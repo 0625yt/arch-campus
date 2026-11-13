@@ -14,6 +14,7 @@ const CATEGORY = {
   시험: "#e0445e",
   팀플: "#7fb38c",
   진로: "#a08bc4",
+  어학: "#6676bd",
 } as const;
 
 type Category = keyof typeof CATEGORY;
@@ -38,6 +39,17 @@ interface Wizard {
 }
 
 const WIZARDS: Wizard[] = [
+  {
+    slug: "japanese",
+    category: "어학",
+    title: "일본어 스튜디오",
+    situation: "히라가나 첫 글자부터 캠퍼스 회화까지",
+    output: "52주 · 단어·문법·대화·간격 복습",
+    minutes: 25,
+    query: "일본어 첫인사부터 연습하고 싶어요",
+    redirectTo: "/dashboard/tools/japanese",
+    redirectHint: "문자부터 대화까지 한 주씩 공부해요",
+  },
   {
     slug: "presentation",
     category: "발표",
@@ -169,12 +181,12 @@ const WIZARDS: Wizard[] = [
 ];
 
 const LIVE_WIZARDS = WIZARDS.filter((w) => wizardHref(w));
-const FILTERS: ("전체" | Category)[] = ["전체", "발표", "과제", "시험"];
+const FILTERS: ("전체" | Category)[] = ["전체", "발표", "과제", "시험", "어학"];
 
 type FilterId = "전체" | Category;
 
 function parseFilter(value: string | null): FilterId {
-  if (value === "발표" || value === "과제" || value === "시험") return value;
+  if (value === "발표" || value === "과제" || value === "시험" || value === "어학") return value;
   return "전체";
 }
 
@@ -485,6 +497,7 @@ function categoryTint(category: Category): string {
       return "var(--color-tint-exam)";
     case "팀플":
       return "var(--color-tint-class)";
+    case "어학":
     case "진로":
       return "var(--color-tint-etc)";
   }
