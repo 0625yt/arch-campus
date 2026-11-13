@@ -49,7 +49,6 @@ const PAGES: { href: string; label: string; hint: string }[] = [
   { href: "/dashboard/review", label: "복습", hint: "오답·약점 큐" },
   { href: "/dashboard/calendar", label: "일정", hint: "수업·마감·개인 일정" },
   { href: "/dashboard/tools", label: "도구", hint: "발표·과제·시험 5분 흐름" },
-  { href: "/dashboard/tools/japanese", label: "일본어 스튜디오", hint: "52주 어휘·문법·회화 과정" },
   { href: "/dashboard/history", label: "약점 로그", hint: "오답과 학습 리듬" },
 ];
 

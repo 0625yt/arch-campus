@@ -9,7 +9,6 @@ const files = [
   "docs/audit/2026-10-15-upgrades.md",
   "docs/PUSH-REMINDERS.md",
   "docs/STUDY-PLANS.md",
-  "docs/JAPANESE-STUDIO.md",
   "docs/audit/2026-10-08-study-plans.md",
   "docs/audit/2026-10-08-student-value.md",
   "docs/superpowers/specs/2026-10-08-study-workspace.md",
