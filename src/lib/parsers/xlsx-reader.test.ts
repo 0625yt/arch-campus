@@ -1,6 +1,6 @@
-import ExcelJS from "exceljs";
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
+import { buildXlsx } from "./xlsx-fixture";
 import { extractTimetableGridFromXlsx } from "./xlsx-grid";
 import {
   actualCounts,
@@ -11,25 +11,23 @@ import {
   resolvedCellText,
 } from "./xlsx-reader";
 
-async function workbookBytes(build: (workbook: ExcelJS.Workbook) => void): Promise<Uint8Array> {
-  const workbook = new ExcelJS.Workbook();
-  build(workbook);
-  return new Uint8Array((await workbook.xlsx.writeBuffer()) as ArrayBuffer);
-}
-
 describe("readXlsx", () => {
   it("reads strings, rich text, numbers, formulas, booleans, errors and dates", async () => {
-    const bytes = await workbookBytes((workbook) => {
-      const sheet = workbook.addWorksheet("가상 성적");
-      sheet.getCell("A1").value = "항목";
-      sheet.getCell("B1").value = { richText: [{ text: "총" }, { text: "점" }] };
-      sheet.getCell("A2").value = 30.5;
-      sheet.getCell("B2").value = { formula: "A2*2", result: 61 };
-      sheet.getCell("C2").value = true;
-      sheet.getCell("D2").value = { error: "#DIV/0!" };
-      sheet.getCell("E2").value = new Date(Date.UTC(2026, 2, 2));
-      sheet.getCell("F2").value = { text: "강의계획서", hyperlink: "https://example.com" };
-    });
+    const bytes = buildXlsx([
+      {
+        name: "가상 성적",
+        cells: {
+          A1: "항목",
+          B1: { rich: ["총", "점"] },
+          A2: 30.5,
+          B2: { formula: "A2*2", result: 61 },
+          C2: true,
+          D2: { error: "#DIV/0!" },
+          E2: { date: "2026-03-02" },
+          F2: { inline: "강의계획서" },
+        },
+      },
+    ]);
 
     const [sheet] = readXlsx(bytes).sheets;
 
@@ -45,11 +43,7 @@ describe("readXlsx", () => {
   });
 
   it("keeps merge ranges and resolves merged children to the master value", async () => {
-    const bytes = await workbookBytes((workbook) => {
-      const sheet = workbook.addWorksheet("시간표");
-      sheet.mergeCells("B2:B4");
-      sheet.getCell("B2").value = "자료구조";
-    });
+    const bytes = buildXlsx([{ name: "시간표", merges: ["B2:B4"], cells: { B2: "자료구조" } }]);
 
     const [sheet] = readXlsx(bytes).sheets;
 
@@ -62,10 +56,7 @@ describe("readXlsx", () => {
   });
 
   it("keeps every sheet, including empty ones, in workbook order", async () => {
-    const bytes = await workbookBytes((workbook) => {
-      workbook.addWorksheet("1학기").getCell("A1").value = "월";
-      workbook.addWorksheet("빈 시트");
-    });
+    const bytes = buildXlsx([{ name: "1학기", cells: { A1: "월" } }, { name: "빈 시트" }]);
 
     expect(readXlsx(bytes).sheets.map((s) => s.name)).toEqual(["1학기", "빈 시트"]);
   });
@@ -107,15 +98,14 @@ describe("readXlsx", () => {
 
 describe("timetable grid with merged lectures", () => {
   it("fills a lecture merged over several periods into each period row", async () => {
-    const bytes = await workbookBytes((workbook) => {
-      const sheet = workbook.addWorksheet("시간표");
-      sheet.getRow(1).values = ["교시", "월", "화", "수", "목", "금"];
-      sheet.getCell("A2").value = "1교시";
-      sheet.getCell("A3").value = "2교시";
-      sheet.mergeCells("B2:B3");
-      sheet.getCell("B2").value = "자료구조";
-      sheet.getCell("D3").value = "운영체제";
-    });
+    const bytes = buildXlsx([
+      {
+        name: "시간표",
+        merges: ["B2:B3"],
+        rows: [["교시", "월", "화", "수", "목", "금"]],
+        cells: { A2: "1교시", A3: "2교시", B2: "자료구조", D3: "운영체제" },
+      },
+    ]);
 
     const result = await extractTimetableGridFromXlsx(bytes, {
       headerKeywords: ["월", "화", "수", "목", "금"],
