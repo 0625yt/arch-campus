@@ -7,7 +7,13 @@ test("등록된 시간표를 펼치고 과목 자료 진입을 확인할 수 있
   });
   await page.clock.setFixedTime(new Date("2026-09-10T00:30:00Z"));
   await page.goto("/dev/campus-preview");
-  await expect(page.getByRole("heading", { name: "지민님의 2026년 2학기" })).toBeVisible();
+  // Phones lead with "오늘"; the semester title stays on wider screens.
+  await expect(
+    page.getByRole("heading", {
+      name: (page.viewportSize()?.width ?? 1280) < 640 ? "오늘" : "지민님의 2026년 2학기",
+      exact: true,
+    }),
+  ).toBeVisible();
   const next = page.getByRole("region", { name: "다음 수업", exact: true });
   await expect(next.getByRole("heading", { name: "인터랙션 디자인" })).toBeVisible();
   await expect(next.getByText("디자인관 201")).toBeVisible();

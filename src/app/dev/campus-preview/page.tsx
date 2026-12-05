@@ -402,7 +402,7 @@ export default async function CampusPreviewPage({
                 hasTimetable
                 studentName="지민"
                 signals={[]}
-                events={[]}
+                events={demo ? calendarDemoEvents().filter((event) => event.kind !== "class") : []}
                 semesterGpa={{
                   gpa: 4.07,
                   registeredCredits: 14,

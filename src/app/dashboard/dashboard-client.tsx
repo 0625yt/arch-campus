@@ -6,6 +6,7 @@ import type { EventView } from "@/lib/data/events";
 import type { CourseListItem } from "@/lib/data/materials";
 import type { SafetySignal } from "@/lib/data/semester-safety";
 import { CourseSheet } from "./course-sheet";
+import { PhoneToday, PhoneTodayTitle } from "./phone-today";
 import { SpineCard } from "./spine-card";
 import { TimetableHeading, TimetableHero } from "./timetable-hero";
 import { TodaySummary } from "./today-summary";
@@ -57,21 +58,37 @@ export function DashboardClient({
       {/* 헤더 + 스파인 카드 = 하나의 그룹. 모바일은 간격을 타이트하게 줄여
           시간표(flex-1)가 화면 대부분을 차지하게 한다(사용자 요청: 시간표 꽉 차게). */}
       <div className="shrink-0">
-        <TimetableHeading
-          courses={courses}
-          studentName={studentName}
-          semesterGpa={semesterGpa}
-          cumulativeGpa={cumulativeGpa}
-          semesterLabel={semesterLabel}
-        />
-        <div className="fade-up fade-up-1 mt-3 sm:mt-4">
-          <TodaySummary signals={signals} events={events} courses={courses} now={now} />
+        {/* Phones lead with today; the semester title, grades and summary cards stay on wider
+            screens (grades remain one tap away on the 성적 screen). */}
+        <div className="hidden sm:block">
+          <TimetableHeading
+            courses={courses}
+            studentName={studentName}
+            semesterGpa={semesterGpa}
+            cumulativeGpa={cumulativeGpa}
+            semesterLabel={semesterLabel}
+          />
+          <div className="fade-up fade-up-1 mt-4">
+            <TodaySummary signals={signals} events={events} courses={courses} now={now} />
+          </div>
         </div>
         {hasTimetable && currentTerm && (
-          <div className="fade-up fade-up-1 mt-3">
+          <div className="fade-up fade-up-1 mt-3 max-sm:mt-0 max-sm:mb-1">
+            <div className="mb-3 sm:hidden">
+              <PhoneTodayTitle now={now} />
+            </div>
             <SpineCard courses={courses} now={now} />
           </div>
         )}
+        <div className="fade-up fade-up-1 mt-2">
+          <PhoneToday
+            courses={courses}
+            events={events}
+            signals={signals}
+            now={now}
+            showTitle={!(hasTimetable && currentTerm)}
+          />
+        </div>
       </div>
 
       {/* 시간표 — 가로 풀폭. 모바일에서 위/아래 요소가 공간을 다 먹으면 flex-1이 0으로
