@@ -908,7 +908,10 @@ body {
   font-family: var(--font-sans);
   /* tnum: 숫자 자리폭 균일. ss01: 한국어 정돈 자형. cv01/cv02: 영문 변형 */
   font-feature-settings: "tnum", "ss01", "cv01", "cv02";
-  font-variation-settings: "wght" 400;
+  /* No inherited font-variation-settings here: an inherited "wght" axis value
+     overrides font-weight on every descendant, which flattened CSS-module
+     headings, <strong> and Tailwind font-semibold to regular weight. The
+     variable font maps font-weight to its wght axis by itself (45–920). */
   letter-spacing: -0.011em;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

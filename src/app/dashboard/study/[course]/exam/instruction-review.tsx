@@ -487,7 +487,7 @@ export function InstructionReview({
 
   const original = draft?.source ?? text;
   return (
-    <div className={styles.workspace}>
+    <div className={styles.workspace} data-reading={(!editing && !draft) || undefined}>
       <section
         className={`${styles.section} ${styles.card} ${styles.importCard}`}
         aria-labelledby="exam-instructions-title"

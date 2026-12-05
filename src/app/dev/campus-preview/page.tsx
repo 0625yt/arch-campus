@@ -309,7 +309,11 @@ export default async function CampusPreviewPage({
           className="dashboard-canvas flex-1 overflow-y-auto overscroll-contain"
         >
           <AppleShell>
-            <ExamEditor courseId="preview-course" courseName="운영체제" />
+            <ExamEditor
+              courseId="preview-course"
+              courseName="운영체제"
+              nextExam={{ title: "운영체제 중간고사", dday: 9, when: "12월 14일 10:30" }}
+            />
           </AppleShell>
         </main>
         <MobileTabBar />

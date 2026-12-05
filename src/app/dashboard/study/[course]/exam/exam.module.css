@@ -183,12 +183,12 @@
 .section .primary,
 .primaryLink {
   border: 1px solid transparent;
-  background: var(--color-fg-strong);
-  color: var(--color-bg);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 .section .primary:hover:not(:disabled),
 .primaryLink:hover {
-  background: var(--color-fg);
+  background: var(--color-accent-strong);
 }
 .section .primary:disabled {
   border-color: var(--color-line-strong);
@@ -452,11 +452,12 @@
   min-block-size: 42px;
   margin: 0;
   padding: 9px 12px;
-  border: 1px solid var(--color-line);
+  border: 1px dashed var(--color-line-strong);
   border-radius: 10px;
-  background: var(--color-surface);
+  background: transparent;
   color: var(--color-fg);
-  font-size: 14px;
+  font-size: 15px;
+  font-weight: 620;
   line-height: 1.55;
   overflow-wrap: anywhere;
   word-break: keep-all;
@@ -846,5 +847,163 @@
   to {
     transform: translateX(0);
     opacity: 1;
+  }
+}
+
+/* Read-only summary values: a filled tile, not an input-looking box. */
+.settingValue dd[data-filled] {
+  border: 1px solid transparent;
+  background: var(--color-accent-soft);
+}
+.settingValue dd:not([data-filled])::after {
+  content: "공지를 분석하면 채워져요";
+  color: var(--color-fg-muted);
+  font-size: 13px;
+  font-weight: 450;
+}
+
+.countdown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 10px 0 0;
+  color: var(--color-fg-muted);
+  font-size: 14px;
+  font-weight: 560;
+}
+.countdown a {
+  color: var(--color-accent);
+  font-weight: 640;
+}
+.countdown a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dday {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 30px;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: 15px;
+  font-weight: 760;
+  font-variant-numeric: tabular-nums;
+}
+.countdown[data-urgent] .dday {
+  background: var(--color-urgent, #d93025);
+}
+.countdown[data-urgent] span {
+  color: var(--color-fg);
+}
+
+.progress {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.progress li {
+  min-inline-size: 0;
+}
+.progress li > a {
+  display: grid;
+  gap: 2px;
+  border-radius: 10px;
+}
+.progress li > a:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+.progress li {
+  display: grid;
+  gap: 2px;
+  padding-block-start: 10px;
+  border-block-start: 3px solid var(--color-line);
+}
+.progress li[data-state="done"] {
+  border-color: var(--color-accent);
+}
+.progress li[data-state="current"] {
+  border-color: var(--color-accent);
+  border-block-start-style: dashed;
+}
+.progressLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+  color: var(--color-fg);
+  font-size: 14px;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+}
+.progress li[data-state="todo"] .progressLabel {
+  color: var(--color-fg-muted);
+}
+.progressNumber {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 20px;
+  block-size: 20px;
+  border-radius: 6px;
+  background: var(--color-surface-strong);
+  color: var(--color-fg-muted);
+  font-size: 11.5px;
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+}
+.progress li[data-state="done"] .progressNumber,
+.progress li[data-state="current"] .progressNumber {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.progressHint {
+  color: var(--color-fg-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.progress li[data-state="current"] .progressHint {
+  color: var(--color-accent);
+  font-weight: 640;
+}
+.progress li > a:hover .progressLabel {
+  color: var(--color-accent);
+}
+@media (max-width: 520px) {
+  .progressHint {
+    display: none;
+  }
+  .progressLabel {
+    font-size: 12.5px;
+  }
+}
+@media (max-width: 719px) {
+  /* Keep the saved exam values on the first phone screen under the D-day and steps. */
+  .originalNotice {
+    min-block-size: 0;
+    max-block-size: 28vh;
+  }
+  .countdown {
+    margin-block-start: 6px;
+    font-size: 13px;
+  }
+  .dday {
+    min-block-size: 26px;
+    font-size: 14px;
+  }
+  .progress {
+    margin-block-start: 12px;
+  }
+}
+@media (max-width: 719px) {
+  /* Once the notice is saved, the extracted values matter more than the raw text. */
+  .workspace[data-reading] .settingsCard {
+    order: -1;
   }
 }
