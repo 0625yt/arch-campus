@@ -1250,6 +1250,32 @@
   }
 }
 
+/* 가로로 눕힌 휴대폰처럼 낮은 화면: 설명과 무대를 나란히 둬서 잘리지 않게 한다. */
+@media (max-width: 899px) and (max-height: 600px) and (orientation: landscape) {
+  .storySticky {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: none;
+    align-items: center;
+    gap: 24px;
+    padding: 60px 20px 12px;
+  }
+
+  .storyIntro {
+    font-size: 22px;
+  }
+
+  .storyNow {
+    min-height: 0;
+    margin-top: 10px;
+  }
+
+  .stage {
+    width: auto;
+    height: calc(100svh - 84px);
+    max-width: 100%;
+  }
+}
+
 @media (max-width: 639px) {
   .heroScreen {
     border-radius: 12px 12px 0 0;

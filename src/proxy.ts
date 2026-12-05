@@ -25,7 +25,7 @@ export async function proxy(request: NextRequest) {
   // 쿠키가 없는 첫 방문자는 기존처럼 원격 조회 없이 정적 랜딩을 받는다.
   const hasAuthCookie = request.cookies
     .getAll()
-    .some(({ name }) => name.startsWith("sb-") && name.includes("-auth-token"));
+    .some(({ name }) => /^sb-.+-auth-token(\.\d+)?$/.test(name));
   const isAuthFreePublicPage =
     (pathname === "/" && !hasAuthCookie) ||
     pathname === "/terms" ||
