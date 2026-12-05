@@ -203,8 +203,16 @@ export function hexPastelBorder(hex: string): string {
 export function hexPastelInk(hex: string): string {
   const { h, s } = rgbToHsl(parseHex(hex) ?? { r: 122, g: 166, b: 214 });
   const hue = Math.round(h);
-  if (s < 6) return `hsl(${hue} 8% 24%)`;
-  return `hsl(${hue} 42% 24%)`;
+  if (s < 6) return `hsl(${hue} 8% 22%)`;
+  return `hsl(${hue} 42% 22%)`;
+}
+
+/** Secondary text (times, rooms) on a pastel fill — opaque, still AA on the 93% fill. */
+export function hexPastelMeta(hex: string): string {
+  const { h, s } = rgbToHsl(parseHex(hex) ?? { r: 122, g: 166, b: 214 });
+  const hue = Math.round(h);
+  if (s < 6) return `hsl(${hue} 6% 34%)`;
+  return `hsl(${hue} 30% 32%)`;
 }
 
 function rgbHex({ r, g, b }: RGB): string {

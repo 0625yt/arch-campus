@@ -41,7 +41,7 @@ export function calendarEventBackground(
     return courseScheduleBackground(event.courseName, event.courseColor, isDark);
   const strength = event.color ? Math.max(17, fallbackOpacity) : fallbackOpacity;
   if (!strength) return "transparent";
-  if (!isDark) return hexPastel(eventColor(event), strength < 15 ? 96 : 93);
+  if (!isDark) return hexPastel(eventColor(event), strength < 15 ? 96 : strength >= 25 ? 89 : 93);
   return `color-mix(in srgb, ${eventColorThemed(event, isDark)} ${strength}%, var(--color-bg))`;
 }
 

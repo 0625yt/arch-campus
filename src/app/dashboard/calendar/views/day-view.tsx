@@ -292,7 +292,7 @@ export function DayView({
                     )}
                   </div>
                   {heightPx >= 38 && event.endsAt && (
-                    <span className="block truncate text-[11px] wght-450 tabular-nums opacity-70">
+                    <span className="block truncate text-[11px] wght-450 tabular-nums opacity-90 [html[data-theme=dark]_&]:opacity-70">
                       {formatTimeRange(event.startsAt, event.endsAt)}
                     </span>
                   )}

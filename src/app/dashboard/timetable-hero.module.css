@@ -183,8 +183,7 @@
 }
 
 .cellTime {
-  color: inherit;
-  opacity: 0.72;
+  color: var(--tt-meta, var(--color-fg-muted));
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
@@ -397,6 +396,13 @@
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.8),
       0 6px 16px -10px rgb(var(--tt-accent-rgb) / 0.45);
+  }
+
+  .cell[data-current="true"]:hover {
+    border-color: var(--color-accent);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.8),
+      0 0 0 3px rgb(var(--tt-accent-rgb) / 0.18);
   }
 
   .agendaCourse:hover {

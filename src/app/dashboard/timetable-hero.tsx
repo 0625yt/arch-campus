@@ -19,6 +19,7 @@ import {
   courseHex,
   courseScheduleBackground,
   hexPastelInk,
+  hexPastelMeta,
 } from "@/lib/course-palette";
 import type { CourseListItem } from "@/lib/data/materials";
 import {
@@ -371,6 +372,7 @@ function TimetableGrid({
                     const cellStyle: CSSProperties & {
                       "--tt-accent-rgb": string;
                       "--tt-ink": string;
+                      "--tt-meta": string;
                     } = {
                       top: `${top + 2}px`,
                       height: `${cellH}px`,
@@ -382,7 +384,12 @@ function TimetableGrid({
                         isDark,
                       ),
                       "--tt-accent-rgb": `${accent.r} ${accent.g} ${accent.b}`,
-                      "--tt-ink": hexPastelInk(courseHex(course.courseName, course.color)),
+                      "--tt-ink": isDark
+                        ? "var(--color-fg)"
+                        : hexPastelInk(courseHex(course.courseName, course.color)),
+                      "--tt-meta": isDark
+                        ? "var(--color-fg-muted)"
+                        : hexPastelMeta(courseHex(course.courseName, course.color)),
                     };
                     const location = course.location?.trim();
                     return (

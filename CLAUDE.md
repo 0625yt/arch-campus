@@ -53,9 +53,11 @@ npm run check:fix    # Biome lint + format --write
 npm run test         # Vitest 1회
 npm run verify:env   # .env.local 설정과 연결 읽기 검사
 npm run verify:migrations  # SQL 파일과 연결 DB 이력 비교
+npm run check:docs   # MD 문서 내부 링크 검사
+npm run test:e2e     # Playwright (mobile-390·ipad-834·laptop-1280)
 ```
 
-린트·포맷은 **Biome**, 테스트는 **Vitest**. UI 검증은 [docs/ARCHITECTURE.md §10](docs/ARCHITECTURE.md#10-디자인-검증-워크플로-ui-작업-끝낼-때마다).
+린트·포맷은 **Biome**, 테스트는 **Vitest**. 로그인 없이 화면을 보려면 `/dev/campus-preview`(홈·시간표)와 `/dev/campus-preview?view=calendar&scale=week|month`(캘린더, 일정은 `/api/events` 목으로 채움)를 쓴다. UI 검증은 [docs/ARCHITECTURE.md §10](docs/ARCHITECTURE.md#10-디자인-검증-워크플로-ui-작업-끝낼-때마다).
 
 ---
 

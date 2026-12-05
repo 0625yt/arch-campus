@@ -72,7 +72,15 @@ export function EventSpanGrid({
               gridColumn: `${first + 1} / ${last + 2}`,
               gridRow: lane + 1,
               color,
-              ...(clipPath ? {} : { backgroundColor, boxShadow: `inset 0 0 0 1px ${borderColor}` }),
+              ...(clipPath
+                ? {}
+                : {
+                    backgroundColor,
+                    boxShadow:
+                      selectedId === event.id
+                        ? `inset 0 0 0 1.5px var(--color-accent)`
+                        : `inset 0 0 0 1px ${borderColor}`,
+                  }),
             }}
           >
             {clipPath && (
