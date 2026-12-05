@@ -17,12 +17,7 @@
       "Bash(git diff*)",
       "Bash(git log*)"
     ],
-    "deny": [
-      "Read(./.env)",
-      "Read(./.env.*)",
-      "Read(./**/.env)",
-      "Read(./**/.env.*)"
-    ]
+    "deny": ["Read(./.env)", "Read(./.env.*)", "Read(./**/.env)", "Read(./**/.env.*)"]
   },
   "enabledPlugins": {
     "superpowers@superpowers-dev": true
