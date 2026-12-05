@@ -117,8 +117,11 @@ test("새 일정의 알림 시각을 저장하고 연결 실패를 화면에서 
     });
   });
   await page.goto("/dev/campus-preview?view=calendar");
+  // Phones open sentence entry from the round add button; wider screens show the entry line.
   await page
-    .getByRole("button", { name: /문장으로 일정 추가|AI로 일정/ })
+    .getByRole("button", {
+      name: (page.viewportSize()?.width ?? 1280) < 640 ? /^일정 추가$/ : /문장으로 일정 추가/,
+    })
     .filter({ visible: true })
     .first()
     .click();
