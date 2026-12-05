@@ -16,7 +16,8 @@
       "*.ts",
       "*.tsx",
       "*.mts",
-      "*.json"
+      "*.json",
+      "!!src/app/fonts"
     ]
   },
   "formatter": {

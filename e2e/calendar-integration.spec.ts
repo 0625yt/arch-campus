@@ -188,9 +188,20 @@ test("달력에서 과목색을 공유하고 학사 일정은 구분된 배경�
     const assignment = page.locator('[title*="알고리즘 과제"]').first();
     await expect(timetable).toBeVisible();
     await expect(assignment).toBeVisible();
-    const color = await timetable.evaluate((element) => getComputedStyle(element).backgroundColor);
-    expect(color).not.toBe("rgba(0, 0, 0, 0)");
-    await expect(assignment).toHaveCSS("background-color", color);
+    // Read both colors together and retry: right after a view switch the first
+    // match can be the outgoing view's node, whose computed style is empty.
+    const background = (element: Element) => getComputedStyle(element).backgroundColor;
+    let color = "";
+    await expect
+      .poll(async () => {
+        const [course, task] = await Promise.all([
+          timetable.evaluate(background),
+          assignment.evaluate(background),
+        ]);
+        color = course;
+        return course !== "" && course !== "rgba(0, 0, 0, 0)" && course === task;
+      })
+      .toBe(true);
     const academicColor = await page
       .locator('[title*="학교 수강신청"]')
       .first()

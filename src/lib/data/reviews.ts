@@ -62,13 +62,15 @@ export async function rateReviewCard(opts: {
   const past = quiz ? null : await getExtractedExam({ ownerId: opts.ownerId, quizId: opts.quizId });
   if (!(quiz ?? past)?.questions.some((question) => question.id === opts.questionId)) return null;
 
-  const { data: existing } = await admin
+  const { data: existing, error: readError } = await admin
     .from("review_cards")
     .select("*")
     .eq("owner_id", opts.ownerId)
     .eq("quiz_id", opts.quizId)
     .eq("question_id", opts.questionId)
     .maybeSingle();
+  // Treating a failed read as a new card would reset the stored FSRS history.
+  if (readError) return null;
 
   const current = existing ? rowToStored(existing as ReviewCardRow) : null;
   const scheduled = scheduleReview(current, opts.rating, opts.reviewedAt);
@@ -109,21 +111,37 @@ export async function rateReviewCard(opts: {
   return scheduled.card;
 }
 
-export async function listReviewQueue(ownerId: string): Promise<ReviewQueueItem[]> {
+export class ReviewDataUnavailableError extends Error {
+  constructor(source: string) {
+    super(`review data unavailable: ${source}`);
+    this.name = "ReviewDataUnavailableError";
+  }
+}
+
+/**
+ * `strict` makes database failures throw instead of returning an empty queue,
+ * so a page can say "could not load" rather than "nothing to review".
+ */
+export async function listReviewQueue(
+  ownerId: string,
+  opts: { strict?: boolean } = {},
+): Promise<ReviewQueueItem[]> {
   const admin = getAdminSupabase();
-  const { data: cards } = await admin
+  const { data: cards, error: cardsError } = await admin
     .from("review_cards")
     .select("id, quiz_id, question_id, due_at, reps, lapses")
     .eq("owner_id", ownerId)
     .order("due_at", { ascending: true })
     .limit(5000);
+  if (cardsError && opts.strict) throw new ReviewDataUnavailableError("review_cards");
   if (!cards?.length) return [];
   const quizIds = Array.from(new Set(cards.map((card) => card.quiz_id)));
-  const { data: quizzes } = await admin
+  const { data: quizzes, error: quizzesError } = await admin
     .from("quizzes")
     .select("id, title, material_id, course_id")
     .eq("owner_id", ownerId)
     .in("id", quizIds);
+  if (quizzesError && opts.strict) throw new ReviewDataUnavailableError("quizzes");
   const quizById = new Map((quizzes ?? []).map((quiz) => [quiz.id, quiz]));
   return cards.flatMap((card) => {
     const quiz = quizById.get(card.quiz_id);

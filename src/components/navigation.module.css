@@ -2,9 +2,9 @@
 .mobileTabBar {
   flex-shrink: 0;
   border-color: var(--color-line);
-  background: color-mix(in srgb, var(--color-surface) 94%, transparent);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: color-mix(in srgb, var(--color-surface) 80%, transparent);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
 }
 
 .topbar {
@@ -16,10 +16,10 @@
   grid-template-columns: minmax(100px, 1fr) auto minmax(100px, 1fr);
   align-items: center;
   gap: 18px;
-  height: 64px;
-  max-width: 1440px;
+  height: 56px;
+  max-width: 1200px;
   margin-inline: auto;
-  padding-inline: 32px;
+  padding-inline: 48px;
 }
 
 .brand {
@@ -96,11 +96,10 @@
 
 .desktopTab:hover {
   color: var(--color-fg);
-  background: var(--color-surface-strong);
 }
 
 .desktopTab.activeTab {
-  color: var(--color-accent);
+  color: var(--color-fg);
   font-weight: 700;
 }
 

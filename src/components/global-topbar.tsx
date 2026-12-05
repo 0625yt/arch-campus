@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, History, LogOut, Settings2, UserRound } from "lucide-react";
+import { ArrowUpRight, BarChart3, History, LogOut, Settings2, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
@@ -10,18 +10,38 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 import styles from "./navigation.module.css";
 
+// Five destinations. "내 문제" lives inside 복습 as a tab, and grades are reached
+// from the home links and the profile menu, so each tab maps to one daily job.
 const NAV = [
   { href: "/dashboard", label: "홈" },
-  { href: "/dashboard/grades", label: "성적" },
   { href: "/dashboard/study", label: "공부" },
-  { href: "/dashboard/quiz", label: "내 문제" },
   { href: "/dashboard/review", label: "복습" },
   { href: "/dashboard/calendar", label: "일정" },
   { href: "/dashboard/tools", label: "도구" },
 ] as const;
 
-export function GlobalTopbar() {
-  const pathname = usePathname();
+const SECTION_ALIASES: Record<string, readonly string[]> = {
+  "/dashboard": ["/dashboard/today", "/dashboard/chat", "/dashboard/grades"],
+  "/dashboard/review": ["/dashboard/quiz"],
+};
+
+export function isNavActive(pathname: string, href: string) {
+  const matches = (base: string) =>
+    base === "/dashboard"
+      ? pathname === base
+      : pathname === base || pathname.startsWith(`${base}/`);
+  return (
+    matches(href) ||
+    (SECTION_ALIASES[href] ?? []).some(
+      (alias) => pathname === alias || pathname.startsWith(`${alias}/`),
+    )
+  );
+}
+
+/** `activePath` lets static previews (landing captures) mark a tab without routing there. */
+export function GlobalTopbar({ activePath }: { activePath?: string } = {}) {
+  const routePath = usePathname();
+  const pathname = activePath ?? routePath;
 
   return (
     <header
@@ -32,11 +52,7 @@ export function GlobalTopbar() {
         <BrandLink />
         <nav aria-label="주 메뉴" className={styles.desktopNav}>
           {NAV.map(({ href, label }) => {
-            const active =
-              pathname === href ||
-              (href === "/dashboard"
-                ? pathname === "/dashboard/today" || pathname === "/dashboard/chat"
-                : pathname.startsWith(`${href}/`));
+            const active = isNavActive(pathname, href);
             return (
               <Link
                 key={href}
@@ -180,6 +196,15 @@ export function ProfileMenu() {
             >
               <Settings2 aria-hidden size={17} strokeWidth={1.7} />
               <span>프로필 및 설정</span>
+              <ArrowUpRight aria-hidden size={15} className={styles.menuArrow} />
+            </Link>
+            <Link
+              href="/dashboard/grades"
+              onClick={() => setOpenedOnPath(null)}
+              className={styles.menuLink}
+            >
+              <BarChart3 aria-hidden size={17} strokeWidth={1.7} />
+              <span>성적·학기 목표</span>
               <ArrowUpRight aria-hidden size={15} className={styles.menuArrow} />
             </Link>
             <Link

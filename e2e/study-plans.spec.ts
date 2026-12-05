@@ -194,11 +194,14 @@ test("저장된 시험 범위를 기다린 뒤 같은 자료 묶음으로 문제
   const plan = samplePlan();
   const extraId = "00000000-0000-4000-8000-000000000021";
   plan.materialIds.push(extraId);
+  // One gate created up front: releasing it before the request reaches the
+  // route handler (or for a repeated request) can no longer leave a fetch hanging.
   let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   await page.route("**/api/study-plans", async (route) => {
-    await new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    await gate;
     return route.fulfill({
       json: { ok: true, workspace: { ...emptyStudyWorkspace(), plans: [plan] }, catalog },
     });

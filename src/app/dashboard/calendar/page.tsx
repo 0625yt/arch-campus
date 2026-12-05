@@ -53,7 +53,7 @@ export default async function CalendarPage() {
     <div>
       {/* 모바일: 페이지 전체 padding·max-width 제거 → 캘린더가 화면 꽉 채움.
           sm+: 기존 컨테이너 톤 유지. */}
-      <div className="mx-auto w-full max-w-[1280px] px-0 pb-0 pt-0 sm:px-10 sm:pb-40 sm:pt-12">
+      <div className="mx-auto w-full max-w-[1200px] px-0 pb-0 pt-0 sm:px-8 sm:pb-40 sm:pt-10 md:px-12">
         <Header />
         <CalendarBoard
           initialDate={kstDateKey(referenceTime)}
@@ -84,16 +84,7 @@ function Header() {
   return (
     <header className="fade-up hidden items-start justify-between gap-3 sm:flex">
       <div className="min-w-0 flex-1">
-        <p
-          className="text-[12px] wght-450 text-[var(--color-apple-muted)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
-          캘린더
-        </p>
-        <h1
-          className="mt-3 text-[30px] leading-[1.07] wght-620 text-[var(--color-apple-ink)] sm:text-[44px] md:text-[52px]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+        <h1 className="break-words text-[32px] leading-[1.08] wght-760 tracking-[-0.04em] text-fg sm:text-[44px]">
           이번 학기 일정
         </h1>
       </div>

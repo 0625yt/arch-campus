@@ -31,7 +31,7 @@ const limit = 12;
 const field =
   "mt-2 w-full rounded-xl border border-[var(--color-apple-hairline)] bg-transparent px-3.5 py-2.5 text-sm leading-relaxed";
 const primary =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[var(--color-apple-ink)] px-4 py-2 text-sm wght-620 text-[var(--color-apple-pearl)] disabled:opacity-45";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-4 py-2 text-sm wght-620 text-on-accent disabled:opacity-45";
 const secondary =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[var(--color-apple-hairline)] px-4 py-2 text-sm wght-560 disabled:opacity-45";
 

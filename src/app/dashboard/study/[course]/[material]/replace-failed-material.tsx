@@ -206,7 +206,7 @@ export function ReplaceFailedMaterial({
           type="button"
           disabled={!file || busy}
           onClick={replaceFile}
-          className="mt-3 inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-[8px] bg-[var(--color-apple-ink)] px-3.5 text-[12px] wght-620 text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35 sm:mt-0"
+          className="mt-3 inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-full bg-accent px-3.5 text-[12px] wght-620 text-on-accent transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35 sm:mt-0"
         >
           {busy && <LoaderCircle size={14} className="animate-spin" />}
           {busy ? "교체하는 중" : "새 파일로 교체"}

@@ -457,7 +457,7 @@ export function TimetableImportFlow({
                 manualTerm.year > 2099 ||
                 !Number.isInteger(manualTerm.year)
               }
-              className="min-h-11 rounded-full bg-[var(--color-apple-ink)] px-5 text-white disabled:opacity-40"
+              className="min-h-11 rounded-full bg-accent px-5 text-on-accent disabled:opacity-40"
               onClick={handleConfirm}
             >
               {extracted.courses.length}개 과목 저장
@@ -858,7 +858,7 @@ function ReviewSection({
           type="button"
           onClick={onConfirm}
           disabled={keepIds.size === 0}
-          className="inline-flex h-[48px] flex-[2] items-center justify-center gap-1.5 rounded-full bg-[var(--color-apple-ink)] px-6 text-[15px] wght-560 text-white transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex h-[48px] flex-[2] items-center justify-center gap-1.5 rounded-full bg-accent px-6 text-[15px] wght-560 text-on-accent transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {keepIds.size === 0 ? "등록할 강의를 골라주세요" : `${keepIds.size}개 강의 등록`}
           {keepIds.size > 0 && <span>→</span>}
@@ -1182,7 +1182,7 @@ function CourseEditCard({
         </button>
         <button
           type="submit"
-          className="rounded-[8px] bg-[var(--color-apple-ink)] px-3 py-1.5 text-[12px] wght-620 text-white hover:opacity-90"
+          className="rounded-full bg-accent px-3 py-1.5 text-[12px] wght-620 text-on-accent hover:opacity-90"
         >
           {saveLabel}
         </button>

@@ -172,7 +172,7 @@ export function AttemptReflectionCard({
             type="button"
             disabled={status === "saving"}
             onClick={save}
-            className="inline-flex h-11 items-center justify-center rounded-full bg-[var(--color-apple-ink)] px-6 text-[13px] font-semibold text-white transition hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(15,23,42,0.2)] disabled:cursor-wait disabled:opacity-60"
+            className="inline-flex h-11 items-center justify-center rounded-full bg-accent px-6 text-[13px] font-semibold text-on-accent transition hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(15,23,42,0.2)] disabled:cursor-wait disabled:opacity-60"
           >
             {status === "saving"
               ? "저장 중…"

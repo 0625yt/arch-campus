@@ -2,6 +2,7 @@ import { ArrowUpRight, CalendarDays, Download, ShieldCheck, Sparkles } from "luc
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppleShell } from "@/components/apple-shell";
+import { PageHeader } from "@/components/page-header";
 import { DEV_FALLBACK_USER_ID, tryGetOwnerId } from "@/lib/auth";
 import { isAdminUserId } from "@/lib/auth/admin";
 import { getMonthlyAiUsage } from "@/lib/data/ai-usage";
@@ -24,18 +25,11 @@ export default async function SettingsPage() {
 
   return (
     <AppleShell width="narrow">
-      <header className="fade-up">
-        <p className="text-[12px] wght-450 text-[var(--color-apple-muted)]">내 계정</p>
-        <h1
-          className="mt-2 text-[32px] leading-[1.08] wght-700 text-[var(--color-apple-ink)] sm:text-[40px]"
-          style={{ letterSpacing: "-0.022em" }}
-        >
-          설정
-        </h1>
-        <p className="mt-4 max-w-[560px] text-[14px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]">
-          이번 달 학습 도구 사용량과 계정 보안을 한곳에서 관리해요.
-        </p>
-      </header>
+      <PageHeader
+        className="fade-up"
+        title="설정"
+        description="이번 달 학습 도구 사용량과 계정 보안을 한곳에서 관리해요"
+      />
 
       {ownerId !== DEV_FALLBACK_USER_ID && isAdminUserId(ownerId) && (
         <Link

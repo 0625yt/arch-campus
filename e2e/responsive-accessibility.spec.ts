@@ -15,6 +15,8 @@ async function expectNoHorizontalOverflow(page: Page) {
 async function expectNoSeriousAccessibilityViolations(page: Page) {
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    // 화면에서만 보이는 장식용 예시 그림(aria-hidden, 같은 내용은 글로 제공)은 대비 검사에서 뺀다.
+    .exclude("[data-illustration]")
     .analyze();
   const blocking = results.violations.filter(
     (violation) => violation.impact === "critical" || violation.impact === "serious",
@@ -44,27 +46,41 @@ test("로그인 화면은 세 기기에서 깨지지 않고 접근 가능하다"
   await expectNoSeriousAccessibilityViolations(page);
 });
 
-test("랜딩의 제품 흐름과 자료 정리 장면은 세 기기에서 깨지지 않는다", async ({ page }) => {
+test("랜딩의 고정 스크롤 장면과 실제 화면 모음은 세 기기에서 깨지지 않는다", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: /이번 학기,.*좀 가볍게/ })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /자료 하나를 열면/ })).toBeAttached();
-  await expect(page.getByText("p.6 → 원문", { exact: true })).toBeAttached();
-  await expect(page.getByRole("heading", { name: /정리한 순간부터/ })).toBeAttached();
+  await expect(
+    page.getByRole("heading", { level: 1, name: /이번 학기,.*한 화면에/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /자료 한 장이.*학기 전체가 됩니다/ }),
+  ).toBeAttached();
+  await expect(page.getByRole("heading", { name: /아침에 열면/ })).toBeAttached();
+  // 히어로 등장 애니메이션 중간의 반투명 글자를 대비 오류로 읽지 않도록 끝까지 기다린다.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getTiming().iterations !== Number.POSITIVE_INFINITY)
+        .map((a) => a.finished.catch(() => {})),
+    ),
+  );
   await expectNoHorizontalOverflow(page);
   await expectNoSeriousAccessibilityViolations(page);
 
-  const calendarTab = page.locator("#product").getByRole("tab", { name: /일정/ });
-  const materialTab = page.locator("#product").getByRole("tab", { name: /자료 정리/ });
-  await calendarTab.focus();
-  await calendarTab.press("ArrowRight");
-  await expect(materialTab).toHaveAttribute("aria-selected", "true");
+  // 단계 버튼으로 이동하면 그 단계가 현재 단계가 된다 (키보드·스크린리더 경로).
+  const story = page.locator("#story");
+  await story.scrollIntoViewIfNeeded();
+  const lastStep = story.getByRole("button", { name: /요약은 문제가 됩니다/ });
+  await page.evaluate(() => {
+    const s = document.getElementById("story");
+    if (s) window.scrollTo(0, s.offsetTop + (s.offsetHeight - window.innerHeight) * 0.9);
+  });
+  await expect(lastStep).toHaveAttribute("aria-current", "step");
+  await expectNoHorizontalOverflow(page);
 
-  await page.locator("#material").scrollIntoViewIfNeeded();
-  await expect(page.getByRole("heading", { name: /시험공부가 끝까지 이어집니다/ })).toBeVisible();
-  const materialSection = page.locator("#material");
-  await expect(
-    materialSection.getByRole("img", { name: /PDF 원문과 출처 페이지가 표시된 요약/ }),
-  ).toBeVisible();
+  const highlights = page.locator("#highlights");
+  await highlights.scrollIntoViewIfNeeded();
+  await expect(highlights.getByRole("img", { name: /페이지 번호가 붙은 요약/ })).toBeAttached();
   await expectNoHorizontalOverflow(page);
 
   await page.getByRole("button", { name: "다크 모드로 전환" }).click();

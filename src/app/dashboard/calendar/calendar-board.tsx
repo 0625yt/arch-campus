@@ -564,16 +564,21 @@ export function CalendarBoard({
     return map;
   }, [visibleEvents]);
 
-  const nextStudy = visibleEvents
+  // Up to three upcoming exams/deadlines: the nearest one alone can hide an exam two days later.
+  const upcomingStudy = visibleEvents
     .filter((event) => {
       if (!event.confirmed || !isStudyEvent(event)) return false;
       const target = studyTargetTime(event);
       return event.allDay ? kstDateKey(target) >= todayKey : Date.parse(target) >= currentTime;
     })
-    .sort((a, b) => Date.parse(studyTargetTime(a)) - Date.parse(studyTargetTime(b)))[0];
-  const studyDaysLeft = nextStudy
-    ? dateKeyToDayNumber(kstDateKey(studyTargetTime(nextStudy))) - dateKeyToDayNumber(todayKey)
-    : 0;
+    .sort((a, b) => Date.parse(studyTargetTime(a)) - Date.parse(studyTargetTime(b)))
+    .map((event) => ({
+      event,
+      daysLeft:
+        dateKeyToDayNumber(kstDateKey(studyTargetTime(event))) - dateKeyToDayNumber(todayKey),
+    }))
+    .filter(({ daysLeft }) => daysLeft < AGENDA_DAYS)
+    .slice(0, 3);
 
   function navigate(delta: number) {
     if (scale === "year") {
@@ -713,10 +718,14 @@ export function CalendarBoard({
             </button>
             <button
               type="button"
+              aria-label="가져오기·연동"
               onClick={() => setLinksOpen(true)}
-              className="ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line px-2.5 text-sm wght-560 text-fg hover:bg-surface-strong"
+              className="inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-lg text-fg hover:bg-surface-strong sm:ml-1 sm:w-auto sm:border sm:border-line sm:px-2.5 sm:text-sm sm:wght-560"
             >
-              <ArrowDownUp size={16} aria-hidden /> 가져오기·연동
+              <ArrowDownUp size={16} aria-hidden />
+              <span aria-hidden className="hidden sm:inline">
+                가져오기·연동
+              </span>
             </button>
           </div>
           <button
@@ -724,7 +733,7 @@ export function CalendarBoard({
             onClick={() =>
               openManualEntry(scale === "month" || scale === "year" ? dateInViewedMonth : focusDate)
             }
-            className="col-start-2 row-start-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-fg px-3 text-sm wght-620 text-[var(--color-bg)] transition-opacity hover:opacity-85"
+            className="col-start-2 row-start-1 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-accent px-3 text-sm wght-620 text-on-accent transition-opacity hover:opacity-90"
           >
             <Plus size={16} aria-hidden /> 일정 추가
           </button>
@@ -749,7 +758,8 @@ export function CalendarBoard({
           </div>
         )}
 
-        <div className="mt-3 flex flex-wrap items-center gap-2 sm:justify-between">
+        {/* Phones: view scale and layers share one swipeable row instead of two wrapped rows. */}
+        <div className="-mx-3 mt-2 flex items-center gap-2 overflow-x-auto px-3 py-1 [scrollbar-width:none] sm:mx-0 sm:mt-3 sm:flex-wrap sm:justify-between sm:overflow-visible sm:p-0">
           <ScaleToggle scale={scale} onChange={setScale} />
           <LayerFilters selected={layers} all={allLayers} onChange={updateLayers} />
         </div>
@@ -767,23 +777,58 @@ export function CalendarBoard({
           />
         )}
 
-        {scale !== "agenda" && nextStudy && studyDaysLeft < AGENDA_DAYS && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 rounded-lg border border-line bg-surface px-3">
-            <p className="min-w-0 py-2.5 text-sm text-fg">
-              <span className="mr-2 whitespace-nowrap text-xs wght-620 tabular-nums text-[var(--color-apple-action)]">
-                {studyDaysLeft === 0 ? "오늘" : `D-${studyDaysLeft}`}
-              </span>
-              {formatEventCompact(nextStudy)}
-            </p>
+        {scale !== "agenda" && upcomingStudy.length > 0 && (
+          <div className="mt-3 flex items-center gap-2 rounded-lg border border-line bg-surface py-1 pr-1 pl-2">
+            <ul
+              aria-label="다가오는 시험·마감"
+              className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-1 [scrollbar-width:none]"
+            >
+              {upcomingStudy.map(({ event, daysLeft }) => {
+                const soon = daysLeft <= 3;
+                return (
+                  <li key={event.id} className="shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => jumpToDate(kstDateKey(studyTargetTime(event)))}
+                      className={`inline-flex min-h-9 items-center gap-2 rounded-full border bg-white px-2.5 text-[13px] text-fg hover:border-[var(--color-apple-action)] ${
+                        event.kind === "exam" ? "border-urgent/40" : "border-line"
+                      }`}
+                    >
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[11px] wght-700 tabular-nums ${
+                          soon
+                            ? "bg-urgent text-white"
+                            : "bg-accent-soft text-[var(--color-apple-action)]"
+                        }`}
+                      >
+                        {daysLeft === 0 ? "오늘" : `D-${daysLeft}`}
+                      </span>
+                      <span className="wght-560">
+                        {event.kind === "exam"
+                          ? "시험"
+                          : event.kind === "assignment"
+                            ? "과제"
+                            : "발표"}
+                      </span>
+                      <span className="max-w-[220px] truncate">{formatEventCompact(event)}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
             <button
               type="button"
               onClick={() => {
                 setAgendaKindFilter("study");
                 setScale("agenda", todayKey);
               }}
-              className="ml-auto inline-flex min-h-11 items-center text-xs wght-620 text-[var(--color-apple-action)] hover:underline"
+              aria-label="시험·마감 모아보기"
+              className="inline-flex min-h-11 shrink-0 items-center px-2 text-xs wght-620 text-[var(--color-apple-action)] hover:underline"
             >
-              시험·마감 모아보기 →
+              <span aria-hidden className="mr-1 hidden sm:inline">
+                시험·마감
+              </span>
+              모아보기 →
             </button>
           </div>
         )}
@@ -1147,7 +1192,7 @@ function ScaleToggle({
     <div
       role="tablist"
       aria-label="보기 스케일"
-      className="inline-flex items-center gap-0.5 rounded-[8px] bg-[var(--color-apple-pearl)] p-0.5"
+      className="inline-flex shrink-0 items-center gap-0.5 rounded-[8px] bg-[var(--color-apple-pearl)] p-0.5"
     >
       {opts.map((o, index) => {
         const active = scale === o.value;
@@ -1206,7 +1251,7 @@ function LayerFilters({
   const controlClass =
     "min-h-11 rounded-lg border border-line px-2.5 text-xs font-semibold text-fg-muted transition-colors hover:bg-surface aria-pressed:border-[var(--color-accent)] aria-pressed:bg-[var(--color-accent-soft)] aria-pressed:text-fg sm:px-3";
   return (
-    <fieldset aria-label="표시할 일정" className="flex flex-wrap gap-1.5">
+    <fieldset aria-label="표시할 일정" className="flex shrink-0 gap-1.5 sm:flex-wrap">
       <button
         type="button"
         aria-pressed={all}
@@ -1408,6 +1453,12 @@ function DayCell({
   );
 }
 
+const STUDY_TAG: Partial<Record<EventView["kind"], { label: string; className: string }>> = {
+  exam: { label: "시험", className: "text-urgent" },
+  assignment: { label: "과제", className: "text-[var(--color-apple-action)]" },
+  presentation: { label: "발표", className: "text-[var(--color-apple-action)]" },
+};
+
 function EventChip({
   event,
   selected,
@@ -1430,6 +1481,14 @@ function EventChip({
   const opacity = selected ? 18 : 0;
   const backgroundColor = calendarEventBackground(event, isDark, opacity);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Exams and deadlines carry a short kind tag and heavier text so they stand out from classes.
+  const studyTag = isStudyEvent(event) ? STUDY_TAG[event.kind] : null;
+  const weight = selected || studyTag ? "wght-700" : "wght-450";
+  const tag = studyTag ? (
+    <span className={`mr-1 shrink-0 text-[10px] wght-700 sm:text-[11px] ${studyTag.className}`}>
+      {studyTag.label}
+    </span>
+  ) : null;
   const btnRef = useRef<HTMLButtonElement>(null);
 
   function handleContext(e: React.MouseEvent) {
@@ -1470,13 +1529,14 @@ function EventChip({
       <span
         aria-hidden
         title={title}
-        className={`relative flex w-full items-center rounded-[3px] px-1 py-0 text-left text-[11px] leading-[1.4] ${selected ? "wght-700" : "wght-450"}`}
+        className={`relative flex w-full items-center rounded-[3px] px-1 py-0 text-left text-[11px] leading-[1.4] ${weight}`}
         style={{
           backgroundColor,
           color: "var(--color-apple-ink)",
           letterSpacing: "-0.03em",
         }}
       >
+        {tag}
         <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-clip">{label}</span>
       </span>
     );
@@ -1495,7 +1555,7 @@ function EventChip({
       onTouchMove={handleTouchEnd}
       title={title}
       className={`group relative flex w-full items-center rounded-[3px] px-1 py-0 text-left text-[11px] leading-[1.4] transition-all duration-150 hover:bg-[var(--color-apple-pearl)] active:scale-[0.98] sm:rounded-[4px] sm:text-[12px] sm:leading-[1.55] ${
-        selected ? "wght-700" : "wght-450"
+        weight
       }`}
       style={{
         backgroundColor,
@@ -1505,6 +1565,7 @@ function EventChip({
     >
       {/* 한 줄 유지 + "…" 없이 글자 최대한 — 넘치면 끝에서 그냥 잘림(ellipsis 안 붙임).
           whitespace-nowrap + overflow-hidden만, text-ellipsis는 빼서 점 세 개 제거. */}
+      {tag}
       <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-clip">{label}</span>
     </button>
   );
@@ -3137,7 +3198,7 @@ function EventCreateForm({
             <button
               type="submit"
               disabled={busy || !kind || !title.trim()}
-              className="min-h-11 rounded-lg bg-fg px-4 py-1.5 text-[13px] wght-620 text-[var(--color-bg)] transition-opacity hover:opacity-85 disabled:opacity-40"
+              className="min-h-11 rounded-full bg-accent px-4 py-1.5 text-[13px] wght-620 text-on-accent transition-opacity hover:opacity-90 disabled:opacity-40"
               style={{ letterSpacing: "-0.012em" }}
             >
               {busy ? "추가 중…" : "추가"}

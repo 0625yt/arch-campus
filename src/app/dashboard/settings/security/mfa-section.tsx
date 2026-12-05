@@ -139,7 +139,7 @@ export function MfaSection({ className }: { className?: string }) {
             <button
               type="button"
               onClick={startEnroll}
-              className="inline-flex h-[40px] items-center rounded-full bg-[var(--color-apple-ink)] px-5 text-[13.5px] wght-560 text-white transition-opacity hover:opacity-90"
+              className="inline-flex h-[40px] items-center rounded-full bg-accent px-5 text-[13.5px] wght-560 text-on-accent transition-opacity hover:opacity-90"
               style={{ letterSpacing: "-0.012em" }}
             >
               2단계 인증 켜기
@@ -202,7 +202,7 @@ export function MfaSection({ className }: { className?: string }) {
                 type="button"
                 onClick={verifyCode}
                 disabled={code.length !== 6 || status === "verifying"}
-                className="inline-flex h-[40px] items-center rounded-full bg-[var(--color-apple-ink)] px-5 text-[13.5px] wght-560 text-white transition-opacity hover:opacity-90 disabled:opacity-30"
+                className="inline-flex h-[40px] items-center rounded-full bg-accent px-5 text-[13.5px] wght-560 text-on-accent transition-opacity hover:opacity-90 disabled:opacity-30"
                 style={{ letterSpacing: "-0.012em" }}
               >
                 {status === "verifying" ? "검증 중…" : "확인하고 활성화"}

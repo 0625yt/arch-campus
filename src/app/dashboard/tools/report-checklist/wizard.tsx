@@ -555,7 +555,7 @@ function PrimaryButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[var(--color-apple-ink)] px-5 text-[13.5px] wght-560 text-white transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-40"
+      className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-accent px-5 text-[13.5px] wght-560 text-on-accent transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-40"
       style={{ letterSpacing: "-0.012em" }}
     >
       {children}

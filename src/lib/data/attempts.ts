@@ -67,13 +67,16 @@ export async function upsertAttemptResults(opts: {
   // 1) 기존 results 로드 (이어쓰기) — attemptId가 본인 것인지 owner_id로 가드.
   let existing: GradedResult[] = [];
   if (opts.attemptId) {
-    const { data } = await admin
+    const { data, error: readError } = await admin
       .from("quiz_attempts")
       .select("results")
       .eq("id", opts.attemptId)
       .eq("owner_id", opts.ownerId)
       .eq("quiz_id", opts.quizId)
       .maybeSingle();
+    // A failed read must not be treated as "no previous answers": the UPDATE
+    // below would then overwrite every earlier answer in this attempt.
+    if (readError) return null;
     if (data) {
       existing = parseAttemptResults(data.results);
     }
@@ -312,10 +315,15 @@ export async function listWrongItems(opts: {
   /** 한 퀴즈의 오답만 필요할 때 DB에서 먼저 좁힌다. */
   quizId?: string;
   limit?: number;
+  /** DB 조회 실패를 빈 목록 대신 오류로 알린다. 복습 화면이 "없음"과 "실패"를 구분할 때 사용. */
+  strict?: boolean;
 }): Promise<WrongItem[]> {
   const requestedLimit = Math.min(Math.max(opts.limit ?? 30, 1), 5000);
   const attempts = await loadAttemptRows({ ownerId: opts.ownerId, quizId: opts.quizId });
-  if (!attempts) return [];
+  if (!attempts) {
+    if (opts.strict) throw new Error("wrong items unavailable: quiz_attempts");
+    return [];
+  }
 
   const sinceDays = opts.sinceDays === undefined ? 14 : opts.sinceDays;
   const sinceMs =

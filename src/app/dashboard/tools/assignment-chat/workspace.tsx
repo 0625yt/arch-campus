@@ -49,7 +49,7 @@ import { AssignmentWorkspace } from "../assignment/workspace";
 const field =
   "w-full resize-y rounded-xl border border-[var(--color-apple-hairline)] bg-transparent px-3.5 py-2.5 text-sm leading-relaxed";
 const action =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-fg px-4 py-2 text-sm wght-620 text-bg hover:opacity-85 disabled:opacity-45";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-4 py-2 text-sm wght-620 text-on-accent hover:opacity-90 disabled:opacity-45";
 const secondary =
   "inline-flex min-h-11 items-center gap-2 rounded-lg border border-line-strong px-3.5 py-2 text-sm wght-560 hover:bg-surface-strong disabled:opacity-45";
 
@@ -496,10 +496,10 @@ export function AssignmentChat({
   }
 
   return (
-    <div className="mt-5 grid min-w-0 items-start gap-4 md:grid-cols-[minmax(164px,210px)_minmax(0,1fr)] lg:gap-6">
+    <div className="mt-3 grid min-w-0 items-start gap-2 md:mt-5 md:grid-cols-[minmax(164px,210px)_minmax(0,1fr)] md:gap-4 lg:gap-6">
       <nav
         aria-label="대화 목록"
-        className="min-w-0 space-y-2 rounded-xl border border-line bg-surface p-3 md:sticky md:top-4"
+        className="min-w-0 space-y-2 border-line md:sticky md:top-4 md:rounded-xl md:border md:bg-surface md:p-3"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="hidden text-sm wght-700 md:block">대화 목록</h2>

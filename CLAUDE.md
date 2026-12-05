@@ -30,7 +30,7 @@
 ## 1. 스택 & 모델 라우팅 (★ 비용 통제)
 
 - **Next.js 16.5.0 + React 19.3.1 (App Router)** — breaking change 큼. 라우팅·서버 컴포넌트·캐싱 코드 작성 전에 `node_modules/next/dist/docs/` 먼저 읽는다.
-- **Tailwind CSS 4.3.5** (`@tailwindcss/postcss`) — 외부 폰트(Pretendard CDN)는 `@import "tailwindcss"` 앞에 와야 함.
+- **Tailwind CSS 4.3.5** (`@tailwindcss/postcss`) — Pretendard는 `src/app/fonts/pretendard/`에 자체 호스팅하고 `layout.tsx`에서 불러온다(외부 CDN 없음). 전역 기본값은 `@layer base` 안에 둔다: 레이어 밖 규칙은 모든 유틸리티를 이긴다.
 - **AI SDK** — Vercel AI SDK 6.0.343와 Anthropic·Google 어댑터로 공급자를 직접 호출한다. 각 공급자의 서버 키를 해당 경로에서 사용한다. 시험 공지 분석은 [전용 Markdown](src/prompts/exam-instructions.md)을 읽는다. 전체 프롬프트 경계와 실행 방법은 [프롬프트 운영](docs/PROMPTS.md)을 따른다.
 - **모델 라우팅** — src/lib/claude.ts의 TOOL_MODEL과 resolveModel()이 기본값과 환경변수 우선순위를 정한다. 요약·문제 생성은 Haiku 5.5가 기본이고, 시험 공지 분석은 EXAM_EXTRACT 경로를 함께 사용한다. [현행 모델·환경 설정](docs/AI-MODELS.md)과 [토큰·비용 상한](docs/AI-OPERATIONS.md)을 확인한다.
   - 모델을 추가할 때 허용 목록, 공급자 분류, 요청 옵션, 단가·실측 평가를 함께 갱신한다. 공급자별 캐시 계량은 [src/lib/claude.ts](src/lib/claude.ts)의 기존 경로를 사용한다.

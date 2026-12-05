@@ -8,11 +8,11 @@ export function AiEntryCard({ onOpen }: { onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
-      className="group flex w-full items-center gap-3 rounded-[14px] border border-[var(--color-apple-action)]/30 bg-[var(--color-apple-action-soft)] px-3 py-3 text-left transition-colors hover:border-[var(--color-apple-action)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-apple-action)] sm:gap-4 sm:px-4"
+      className="group flex w-full items-center gap-3 rounded-[14px] border border-[var(--color-apple-action)]/30 bg-[var(--color-apple-action-soft)] px-3 py-2.5 text-left sm:py-3 transition-colors hover:border-[var(--color-apple-action)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-apple-action)] sm:gap-4 sm:px-4"
     >
       <span
         aria-hidden
-        className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-apple-action)] text-white"
+        className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[var(--color-apple-action)] text-white sm:size-10"
       >
         <CalendarPlus size={20} strokeWidth={1.8} />
       </span>
@@ -20,7 +20,7 @@ export function AiEntryCard({ onOpen }: { onOpen: () => void }) {
         <span className="block text-[15px] wght-700 text-[var(--color-apple-ink)] sm:text-base">
           문장으로 일정 추가
         </span>
-        <span className="mt-0.5 block text-[12.5px] wght-450 text-[var(--color-apple-muted)] sm:text-[13px]">
+        <span className="mt-0.5 hidden text-[13px] wght-450 text-[var(--color-apple-muted)] sm:block">
           <TypeInText text="예시 · 다음 주 화요일 오후 3시 영어 과제" />
         </span>
       </span>

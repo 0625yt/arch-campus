@@ -15,7 +15,6 @@ import { createSignedReadUrl } from "@/lib/storage";
 import { detectSubject } from "@/lib/subject-detector";
 import { ExtractExamView } from "./extract-exam-view";
 import { GenerateButton, type SiblingMaterialOption } from "./generate-button";
-import { JumpToMaterialBottom } from "./jump-to-material-bottom";
 import { MaterialTabs } from "./material-tabs";
 import { MaterialView } from "./material-view";
 import { ReplaceFailedMaterial } from "./replace-failed-material";
@@ -23,6 +22,7 @@ import { ResummarizePanel } from "./resummarize-panel";
 import { SummarizeWithStyles } from "./summarize-with-styles";
 import { SummaryPane } from "./summary-column";
 import { SummaryLoading } from "./summary-loading";
+import { SummaryScrollButtons } from "./summary-scroll-buttons";
 
 export const dynamic = "force-dynamic";
 
@@ -108,7 +108,7 @@ export default async function MaterialDetailPage({
           currentMaterialId={detail.id}
         />
         <Hero detail={detail} />
-        {!isExamType && detail.summary && <JumpToMaterialBottom targetId="generate" />}
+        {!isExamType && detail.summary && <SummaryScrollButtons bottomTargetId="generate" />}
 
         {isExamType ? (
           extracted ? (

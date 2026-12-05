@@ -647,7 +647,7 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
                   resetForNextUpload();
                   inputRef.current?.click();
                 }}
-                className="rounded-[8px] bg-[var(--color-apple-ink)] px-3 py-1.5 text-[12px] wght-560 text-white hover:opacity-90"
+                className="rounded-full bg-accent px-3 py-1.5 text-[12px] wght-560 text-on-accent hover:opacity-90"
                 style={{ letterSpacing: "-0.012em" }}
               >
                 다른 자료 더 올리기
@@ -760,7 +760,7 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
             <button
               type="button"
               onClick={confirmType}
-              className="min-h-11 rounded-full bg-[var(--color-apple-ink)] px-4 text-[13px] wght-560 text-white transition-opacity hover:opacity-90"
+              className="min-h-11 rounded-full bg-accent px-4 text-[13px] wght-560 text-on-accent transition-opacity hover:opacity-90"
             >
               {pendingFiles.length > 1
                 ? mergeMode === "merge" && detectCompatibility(pendingFiles) !== "incompatible"

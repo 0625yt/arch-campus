@@ -5,10 +5,10 @@ import type { GpaSummary } from "@/lib/academic";
 import type { EventView } from "@/lib/data/events";
 import type { CourseListItem } from "@/lib/data/materials";
 import type { SafetySignal } from "@/lib/data/semester-safety";
-import { BottomCards } from "./bottom-cards";
 import { CourseSheet } from "./course-sheet";
 import { SpineCard } from "./spine-card";
 import { TimetableHeading, TimetableHero } from "./timetable-hero";
+import { TodaySummary } from "./today-summary";
 
 /**
  * 대시보드 단일 타이머 — NowBanner·TimetableHero·스파인 카드가 같은 "지금"을 공유.
@@ -64,6 +64,9 @@ export function DashboardClient({
           cumulativeGpa={cumulativeGpa}
           semesterLabel={semesterLabel}
         />
+        <div className="fade-up fade-up-1 mt-3 sm:mt-4">
+          <TodaySummary signals={signals} events={events} courses={courses} now={now} />
+        </div>
         {hasTimetable && currentTerm && (
           <div className="fade-up fade-up-1 mt-3">
             <SpineCard courses={courses} now={now} />
@@ -84,10 +87,6 @@ export function DashboardClient({
           currentTerm={currentTerm}
           timetableImportHref={timetableImportHref}
         />
-      </div>
-
-      <div className="fade-up fade-up-3 mt-2.5 shrink-0 sm:mt-5">
-        <BottomCards signals={signals} events={events} courses={courses} now={now} />
       </div>
 
       <CourseSheet course={openCourse} onClose={() => setOpenCourse(null)} />

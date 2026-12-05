@@ -1,23 +1,29 @@
 .workspace {
   color: var(--color-apple-ink);
 }
+/* Same light page-title pattern as the other dashboard indexes (PageHeader).
+   The cobalt stacked "resume" card keeps the study space's 3D document accent. */
 .hero {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 28px;
-  padding: clamp(22px, 3.5vw, 40px);
-  border: 1px solid #303942;
-  border-radius: 14px;
-  background: #18212e;
-  color: #f8f9fc;
+  gap: 20px 28px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-fg);
 }
 .hero h1 {
-  font-size: clamp(30px, 3.2vw, 42px);
-  font-weight: 680;
-  letter-spacing: -0.045em;
-  line-height: 1.15;
+  font-size: 32px;
+  font-weight: 760;
+  font-variation-settings: "wght" 760;
+  letter-spacing: -0.04em;
+  line-height: 1.08;
+}
+@media (min-width: 640px) {
+  .hero h1 {
+    font-size: 44px;
+  }
 }
 .heroCopy {
   min-width: 0;
@@ -26,8 +32,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 10px;
-  color: #c0cbd9;
+  margin-top: 8px;
+  color: var(--color-fg-muted);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
@@ -36,6 +42,9 @@
   flex-wrap: wrap;
   gap: 8px 20px;
   margin-top: 12px;
+}
+.heroActions a {
+  color: var(--color-accent);
 }
 .heroActions a,
 .textLink {
@@ -490,9 +499,8 @@
 }
 @media (max-width: 767px) {
   .hero {
-    gap: 10px;
+    gap: 12px;
     align-items: flex-start;
-    padding: 20px;
   }
   .resume {
     flex-basis: 100%;

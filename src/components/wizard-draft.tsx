@@ -426,7 +426,7 @@ export function WizardDraft({
           type="button"
           onClick={download}
           disabled={exporting || loading}
-          className="min-h-11 rounded-lg bg-fg px-5 py-2.5 text-sm wght-620 text-bg hover:opacity-85 disabled:opacity-50"
+          className="min-h-11 rounded-full bg-accent px-5 py-2.5 text-sm wght-620 text-on-accent hover:opacity-90 disabled:opacity-50"
         >
           {exporting ? "파일 만드는 중…" : downloadLabel}
         </button>
