@@ -1,4 +1,8 @@
-import { calendarEventBackground, eventColorThemed } from "@/lib/calendar-event-style";
+import {
+  calendarEventBackground,
+  calendarEventBorder,
+  calendarEventInk,
+} from "@/lib/calendar-event-style";
 import type { EventView } from "@/lib/data/events";
 import { formatEventCompact } from "@/lib/format-event";
 import { type EventSpan, eventDateRange, shortDate } from "./time-grid";
@@ -34,7 +38,8 @@ export function EventSpanGrid({
           dark,
           selectedId === event.id ? 29 : 18,
         );
-        const borderColor = `color-mix(in srgb, ${eventColorThemed(event, dark)} 45%, transparent)`;
+        const borderColor = calendarEventBorder(event, dark);
+        const color = calendarEventInk(event, dark);
         const clipPath =
           left || right
             ? `polygon(${left ? "0 50%, 6px 0" : "0 0"}, ${right ? "calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%" : "100% 0, 100% 100%"}, ${left ? "6px 100%" : "0 100%"})`
@@ -66,7 +71,16 @@ export function EventSpanGrid({
             style={{
               gridColumn: `${first + 1} / ${last + 2}`,
               gridRow: lane + 1,
-              ...(clipPath ? {} : { backgroundColor, boxShadow: `inset 0 0 0 1px ${borderColor}` }),
+              color,
+              ...(clipPath
+                ? {}
+                : {
+                    backgroundColor,
+                    boxShadow:
+                      selectedId === event.id
+                        ? `inset 0 0 0 1.5px var(--color-accent)`
+                        : `inset 0 0 0 1px ${borderColor}`,
+                  }),
             }}
           >
             {clipPath && (

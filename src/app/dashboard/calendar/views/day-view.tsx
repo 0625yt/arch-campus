@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { calendarEventBackground, eventColorThemed } from "@/lib/calendar-event-style";
+import { calendarEventSurface } from "@/lib/calendar-event-style";
 import type { EventView } from "@/lib/data/events";
 import { formatEventLabel } from "@/lib/format-event";
 import { kstParts, weekdayOfDateKey } from "@/lib/kst";
@@ -150,8 +150,7 @@ export function DayView({
                   title={formatEventLabel(e)}
                   className="mb-[2px] block w-full max-w-[480px] truncate rounded-[4px] px-2 py-[3px] text-left text-[12px] wght-560 transition-opacity hover:brightness-105"
                   style={{
-                    backgroundColor: calendarEventBackground(e, isDark, 28),
-                    color: "var(--color-apple-ink)",
+                    ...calendarEventSurface(e, isDark),
                     letterSpacing: "-0.012em",
                   }}
                 >
@@ -244,7 +243,6 @@ export function DayView({
             {positioned.map(({ event, topPx, heightPx, columnIdx, totalColumns }) => {
               const widthPct = 100 / totalColumns;
               const leftPct = columnIdx * widthPct;
-              const color = eventColorThemed(event, isDark);
               const adjustedTop = topPx - startHour * HOUR_HEIGHT_PX;
               if (adjustedTop + heightPx <= 0) return null;
               const isRecurring = event.kind === "class" || Boolean(event.repeatGroupId);
@@ -265,9 +263,7 @@ export function DayView({
                     left: `calc(${leftPct}% + 6px)`,
                     width: `calc(${widthPct}% - 12px)`,
                     maxWidth: 540,
-                    backgroundColor: calendarEventBackground(event, isDark, 28),
-                    borderLeft: `3px solid ${color}`,
-                    color: "var(--color-apple-ink)",
+                    ...calendarEventSurface(event, isDark),
                     letterSpacing: "-0.012em",
                   }}
                 >
@@ -296,7 +292,7 @@ export function DayView({
                     )}
                   </div>
                   {heightPx >= 38 && event.endsAt && (
-                    <span className="block truncate text-[11px] wght-450 tabular-nums opacity-70">
+                    <span className="block truncate text-[11px] wght-450 tabular-nums opacity-90 [html[data-theme=dark]_&]:opacity-70">
                       {formatTimeRange(event.startsAt, event.endsAt)}
                     </span>
                   )}

@@ -81,7 +81,7 @@ export function LocalChatGptSettings({ ownerId }: { ownerId: string }) {
       className="elev-1 mt-5 rounded-[18px] bg-white px-6 py-7 sm:px-8"
     >
       <h2 id="local-chatgpt-heading" className="text-lg font-semibold">
-        내 AI 연결
+        ChatGPT 연결 (로컬 개발용)
       </h2>
       <p className="mt-2 text-sm text-fg-muted">
         로컬 개발판에서 ChatGPT 계정을 연결하고 기본 모델을 선택할 수 있어요.

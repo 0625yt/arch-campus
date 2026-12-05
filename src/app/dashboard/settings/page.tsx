@@ -7,6 +7,7 @@ import { DEV_FALLBACK_USER_ID, tryGetOwnerId } from "@/lib/auth";
 import { isAdminUserId } from "@/lib/auth/admin";
 import { getMonthlyAiUsage } from "@/lib/data/ai-usage";
 import { localChatGptEnabled } from "@/lib/local-chatgpt";
+import { AiConnections } from "./ai-connections";
 import { LocalChatGptSettings } from "./local-chatgpt-settings";
 import { PushSettings } from "./push-settings";
 
@@ -137,6 +138,7 @@ export default async function SettingsPage() {
         </div>
       </section>
 
+      <AiConnections />
       {localChatGptEnabled() && <LocalChatGptSettings ownerId={ownerId} />}
       <PushSettings />
 
