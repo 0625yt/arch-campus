@@ -12,11 +12,22 @@ Claude Code와 Codex를 같이 쓰기 위한 설정 기록이다. 규칙은 [AGE
 
 클라우드 세션(웹·모바일·프로젝트 스레드)에는 계정에서 켠 플러그인만 들어온다.
 
-| 플러그인 | 출처 | 쓰는 곳 |
-|---|---|---|
-| Superpowers | obra (Anthropic 디렉터리 파트너) | 기획 → 계획 → 디버깅 → 완료 전 검증 절차 |
-| supabase | Supabase 공식 | Postgres·RLS 모범 사례 스킬, Supabase MCP |
-| claude-code-setup | Anthropic | 저장소에 맞는 hook·skill·MCP 추천 |
+| 플러그인 | 출처 | 상태 | 쓰는 곳 |
+|---|---|---|---|
+| Superpowers | obra (Anthropic 디렉터리 파트너) | 사용 | 기획 → 계획 → 디버깅 → 완료 전 검증 절차 |
+| frontend-design | Anthropic | 사용 | 새 화면·큰 개편의 디자인 방향. 프로젝트 디자인 문서가 우선 |
+| claude-code-setup | Anthropic | 사용 | 저장소에 맞는 hook·skill·MCP 추천 |
+| supabase | Supabase 공식 | 권장, 아직 꺼짐 | Postgres·RLS 모범 사례 스킬, Supabase MCP |
+| databricks, unreal-engine-skills-for-claude-code | — | 프로젝트에서 끔 | 이 프로젝트와 무관. `.claude/settings.json`의 `enabledPlugins`에서 `false` |
+
+예전 로컬 설정의 `superpowers@superpowers-dev`는 계정 플러그인 Superpowers와 같은 것이라 프로젝트 설정에서 뺐다.
+
+## hook (`.claude/settings.json`)
+
+| hook | 하는 일 |
+|---|---|
+| PreToolUse → `.claude/hooks/guard-files.mjs` | 커밋된 마이그레이션·`.env*` 편집 차단 (AGENTS.md §6을 강제) |
+| PostToolUse → `.claude/hooks/format-file.mjs` | 편집한 파일을 Biome으로 포맷. `node_modules`가 없으면 건너뜀 |
 
 ## 내 PC에서만 설치하는 도구 (선택)
 

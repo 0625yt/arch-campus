@@ -24,13 +24,23 @@
 
 외부에서 가져온 에이전트는 [.claude/agents/_GUARDS.md](.claude/agents/_GUARDS.md)를 먼저 읽는다.
 
-## C2. 스킬·플러그인
+## C2. 스킬·플러그인·hook
 
-- **Superpowers**(계정 플러그인): 새 기능은 `brainstorming` → `writing-plans`, 디버깅은 `systematic-debugging`, 끝내기 전에는 `verification-before-completion`. 작은 수정에는 쓰지 않는다. 사용자가 "바로 해"라고 하면 건너뛴다.
-- **Supabase**(계정 플러그인): `supabase-postgres-best-practices` 스킬로 스키마·RLS·쿼리를 검토한다. Supabase MCP로 운영 DB를 바꾸는 작업(SQL 실행·마이그레이션 적용)은 AGENTS.md §6에 따라 사용자 확인 없이 하지 않는다.
-- **claude-code-setup**(계정 플러그인): 자동화(hook·skill·MCP) 추천이 필요할 때만 쓴다.
-- UI 작업은 [ARCH-CAMPUS-STYLE.md](docs/design/ARCH-CAMPUS-STYLE.md)와 DESIGN.md §10을 먼저 따르고, 외부 디자인 스킬의 취향이 이 기준과 부딪히면 프로젝트 기준을 따른다.
-- 스킬이 없는 환경이면 위 내용을 그냥 절차로 따른다.
+계정에서 켠 플러그인 중 이 프로젝트에서 쓰는 것:
+
+- **Superpowers**: 새 기능은 `brainstorming` → `writing-plans`, 디버깅은 `systematic-debugging`, 끝내기 전에는 `verification-before-completion`. 작은 수정에는 쓰지 않는다. 사용자가 "바로 해"라고 하면 건너뛴다.
+- **frontend-design**: 새 화면이나 큰 화면 개편에서만 쓴다. [ARCH-CAMPUS-STYLE.md](docs/design/ARCH-CAMPUS-STYLE.md)와 DESIGN.md §10이 우선이고, 스킬의 취향이 이 기준과 부딪히면 프로젝트 기준을 따른다.
+- **claude-code-setup**: hook·skill·MCP 같은 자동화 추천이 필요할 때만 쓴다.
+- **Supabase**(켜져 있을 때): `supabase-postgres-best-practices`로 스키마·RLS·쿼리를 검토한다. Supabase MCP로 운영 DB를 바꾸는 작업은 AGENTS.md §6에 따라 사용자 확인 없이 하지 않는다.
+
+`databricks`, `unreal-engine-skills-for-claude-code`는 이 프로젝트와 무관해서 `.claude/settings.json`에서 꺼뒀다.
+
+`.claude/settings.json`의 hook:
+
+- 편집 전 [guard-files.mjs](.claude/hooks/guard-files.mjs): 이미 커밋된 `supabase/migrations/*.sql`과 `.env*` 수정을 막는다.
+- 편집 후 [format-file.mjs](.claude/hooks/format-file.mjs): 바뀐 파일을 Biome으로 포맷한다. 의존성이 없으면 건너뛴다.
+
+스킬이 없는 환경이면 위 내용을 그냥 절차로 따른다.
 
 ## C3. 클라우드 세션에서
 
