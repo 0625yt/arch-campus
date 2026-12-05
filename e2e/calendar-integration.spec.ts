@@ -99,19 +99,18 @@ test("일정 종류를 한 개씩 켜고 여러 개를 겹쳐서 볼 수 있다"
   await expect(all).toHaveAttribute("aria-pressed", "true");
   await expect(schoolEvent).toHaveCount(1);
   await expect(schoolEvent).toBeVisible();
-  for (const row of [personalEvent, classEvent]) {
-    await expect(row.locator("..")).toHaveCSS("background-color", "rgb(244, 248, 254)");
+  // Rows are plain hairline-separated lines; each row's kind shows as a slim colour bar.
+  const colourBar = (row: typeof schoolEvent) => row.locator("span[aria-hidden]").first();
+  for (const row of [schoolEvent, personalEvent, classEvent]) {
+    await expect(row.locator("..")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(colourBar(row)).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   }
-  await expect(schoolEvent.locator("..")).not.toHaveCSS("background-color", "rgb(244, 248, 254)");
-  await expect(schoolEvent.locator("..")).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(list.getByRole("list").first()).toHaveCSS("row-gap", "8px");
-  const boxes = await Promise.all(
-    [schoolEvent, personalEvent, classEvent].map((row) => row.boundingBox()),
+  const schoolColour = await colourBar(schoolEvent).evaluate(
+    (el) => getComputedStyle(el).backgroundColor,
   );
-  expect(boxes.every(Boolean)).toBe(true);
-  const ordered = boxes.map((box) => box!).sort((a, b) => a.y - b.y);
-  expect(ordered[1].y - ordered[0].y - ordered[0].height).toBeGreaterThanOrEqual(8);
-  expect(ordered[2].y - ordered[1].y - ordered[1].height).toBeGreaterThanOrEqual(8);
+  await expect(colourBar(personalEvent)).not.toHaveCSS("background-color", schoolColour);
+  await expect(colourBar(classEvent)).not.toHaveCSS("background-color", schoolColour);
   await personal.click();
   await expect(personal).toHaveAttribute("aria-pressed", "true");
   await expect(personal).toHaveCSS("border-top-left-radius", "10px");

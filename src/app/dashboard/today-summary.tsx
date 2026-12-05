@@ -41,9 +41,9 @@ export function TodaySummary({
   return (
     <section aria-labelledby="home-today-title">
       <div className="mb-2 flex items-center justify-between gap-3">
-        <h2 id="home-today-title" className="text-sm wght-700 text-fg">
+        <h2 id="home-today-title" className="text-[15px] wght-560 text-fg">
           오늘 할 일
-          <span className="ml-2 wght-500 text-fg-muted tabular-nums">{todayLabel.format(now)}</span>
+          <span className="ml-2 wght-400 text-fg-muted tabular-nums">{todayLabel.format(now)}</span>
         </h2>
         <Link
           href="/dashboard/today"
@@ -52,7 +52,7 @@ export function TodaySummary({
           전체 보기 <ArrowUpRight aria-hidden size={14} />
         </Link>
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
+      <div className="grid grid-cols-2 gap-x-2 border-y border-line py-1.5 sm:grid-cols-3 sm:gap-x-3">
         <SummaryCard
           href={signal?.href ?? "/dashboard/today"}
           label={signal?.label ?? "오늘의 우선순위"}
@@ -117,7 +117,7 @@ function SummaryCard({
   return (
     <Link
       href={href}
-      className={`group ${className} min-w-0 items-start gap-2.5 glass-card rounded-[18px] px-3 py-3 transition-shadow hover:shadow-[var(--glass-shadow),0_18px_34px_-18px_rgb(30_41_82/20%)] sm:gap-3 sm:px-4`}
+      className={`group ${className} min-w-0 items-start gap-2.5 rounded-xl px-3 py-3 transition-colors hover:bg-[var(--color-surface-cream)] sm:gap-3 sm:px-3`}
     >
       <Icon
         aria-hidden
@@ -125,15 +125,15 @@ function SummaryCard({
         className={`mt-0.5 shrink-0 ${urgent ? "text-urgent-strong" : "text-accent"}`}
       />
       <div className="min-w-0 flex-1">
-        <p className="text-xs wght-620 leading-5 text-fg-muted">{label}</p>
+        <p className="text-[13px] wght-400 leading-5 text-fg-muted">{label}</p>
         <p
-          className="line-clamp-2 break-keep text-sm wght-700 leading-5 text-fg sm:line-clamp-1"
+          className="line-clamp-2 break-keep text-[15px] wght-560 leading-5 text-fg sm:line-clamp-1"
           title={title}
         >
           {title}
         </p>
         <p
-          className="mt-0.5 line-clamp-2 break-keep text-xs leading-5 text-fg-muted tabular-nums sm:line-clamp-1"
+          className="mt-0.5 line-clamp-2 break-keep text-[13px] leading-5 text-fg-muted tabular-nums sm:line-clamp-1"
           title={detail}
         >
           {detail}

@@ -82,12 +82,12 @@ export function YearView({
             <button
               type="button"
               onClick={() => onSelectMonth(year, monthIdx)}
-              className="inline-flex min-h-10 items-center self-start rounded-[4px] px-1 text-left text-[15px] wght-700 text-[var(--color-apple-ink)] transition-colors hover:text-[var(--color-apple-action)]"
+              className="inline-flex min-h-10 items-center self-start rounded-[4px] px-1 text-left text-[15px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:text-[var(--color-apple-action)]"
               style={{ letterSpacing: 0 }}
             >
               {label}
             </button>
-            <div className="mt-1.5 grid grid-cols-7 gap-y-[2px] text-center text-[9.5px] wght-560 uppercase tracking-[0.04em] text-[var(--color-apple-muted)]">
+            <div className="mt-1.5 grid grid-cols-7 gap-y-[2px] text-center text-[11px] text-[var(--color-apple-muted)]">
               {WEEKDAYS.map((d) => (
                 <span key={d} className="py-0.5">
                   {d}
@@ -128,7 +128,7 @@ export function YearView({
                   <span
                     className={
                       c.isToday
-                        ? "inline-flex h-7 min-w-7 items-center justify-center rounded-md bg-[var(--color-apple-action)] px-1"
+                        ? "inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-[var(--color-apple-action)] px-1"
                         : undefined
                     }
                   >

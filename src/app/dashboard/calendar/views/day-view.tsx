@@ -98,41 +98,31 @@ export function DayView({
   }, [mounted, dateKey, startHour]);
 
   return (
-    <div className="mt-4 overflow-hidden rounded-[10px] border border-[var(--color-apple-hairline)] bg-white">
+    <div className="mt-4">
       {/* 헤더 — macOS 톤 두 줄: 큰 "5월 23일" + 다음 줄 "토요일" */}
-      <div className="flex items-start justify-between gap-3 border-b border-[var(--color-apple-hairline)] px-5 py-4">
-        <div className="flex flex-col">
+      <div className="flex items-baseline justify-between gap-3 border-b border-[var(--color-line)] pb-3">
+        <div className="flex items-baseline gap-2">
           <span
-            className={`text-[28px] leading-[1.1] wght-700 tabular-nums ${
-              isToday ? "text-[var(--color-urgent)]" : "text-[var(--color-apple-ink)]"
+            className={`text-[22px] leading-[1.1] wght-500 tabular-nums ${
+              isToday ? "text-[var(--color-apple-action)]" : "text-[var(--color-apple-ink)]"
             }`}
-            style={{ letterSpacing: "-0.018em" }}
+            style={{ letterSpacing: "-0.02em" }}
           >
             {year}년 {monthDay}
           </span>
-          <span
-            className="mt-1 text-[14px] wght-450 text-[var(--color-apple-muted)]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
-            {WEEKDAYS_FULL[dow]}
-          </span>
+          <span className="text-[14px] text-[var(--color-apple-muted)]">{WEEKDAYS_FULL[dow]}</span>
         </div>
         {isToday && (
-          <span
-            className="rounded-md bg-[var(--color-urgent)]/12 px-2 py-1 text-[11px] wght-620 text-[var(--color-urgent)]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
-            오늘
-          </span>
+          <span className="text-[13px] wght-500 text-[var(--color-apple-action)]">오늘</span>
         )}
       </div>
 
       {/* 종일 띠 */}
       {allDay.length > 0 && (
-        <div className="flex border-b border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)]/30">
+        <div className="flex border-b border-[var(--color-line)]">
           <div
             style={{ width: TIME_AXIS_WIDTH_DAY }}
-            className="flex shrink-0 items-start justify-end pr-3 pt-2 text-[10px] wght-450 text-[var(--color-apple-muted)]"
+            className="flex shrink-0 items-start justify-end pr-3 pt-2 text-[11px] text-[var(--color-apple-muted)]"
           >
             종일·기간
           </div>
@@ -148,7 +138,7 @@ export function DayView({
                     onSelectEvent?.(e, rect);
                   }}
                   title={formatEventLabel(e)}
-                  className="mb-[2px] block w-full max-w-[480px] truncate rounded-[4px] px-2 py-[3px] text-left text-[12px] wght-560 transition-opacity hover:brightness-105"
+                  className="mb-[2px] block w-full max-w-[480px] truncate rounded-[6px] px-2 py-[3px] text-left text-[12px] wght-500 transition-opacity hover:brightness-105"
                   style={{
                     ...calendarEventSurface(e, isDark),
                     letterSpacing: "-0.012em",
@@ -173,7 +163,7 @@ export function DayView({
           {/* 시간축 — startHour부터, 현재 시각 슬롯엔 빨간 박스 */}
           <div
             style={{ width: TIME_AXIS_WIDTH_DAY }}
-            className="relative shrink-0 border-r border-[var(--color-apple-hairline)]"
+            className="relative shrink-0 border-r border-[var(--color-line)]"
           >
             {Array.from({ length: visibleHours }, (_, i) => startHour + i).map((h) => {
               const nowInSlot = nowMin >= h * 60 && nowMin < (h + 1) * 60;
@@ -181,7 +171,7 @@ export function DayView({
               return (
                 <div
                   key={h}
-                  className="absolute right-2 -translate-y-1/2 text-[10px] wght-450 tabular-nums text-[var(--color-apple-muted)]"
+                  className="absolute right-2.5 -translate-y-1/2 text-[11px] tabular-nums text-[var(--color-apple-muted)]"
                   style={{ top: (h - startHour) * HOUR_HEIGHT_PX, letterSpacing: "-0.006em" }}
                 >
                   {h === startHour && startHour === 0 ? "" : formatHourLabel(h)}
@@ -192,7 +182,7 @@ export function DayView({
             {isToday && nowMin >= startHour * 60 && (
               <div
                 aria-hidden
-                className="absolute right-1 -translate-y-1/2 rounded-[4px] bg-[var(--color-urgent)] px-1.5 py-[1px] text-[10px] wght-700 tabular-nums text-white"
+                className="absolute right-1 -translate-y-1/2 rounded-full bg-[var(--color-apple-action)] px-1.5 py-[1px] text-[10px] wght-600 tabular-nums text-white"
                 style={{
                   top: (nowMin / 60 - startHour) * HOUR_HEIGHT_PX,
                   letterSpacing: "-0.006em",
@@ -204,22 +194,19 @@ export function DayView({
           </div>
 
           {/* 이벤트 영역 */}
-          <div
-            className="relative flex-1"
-            style={{ backgroundColor: isToday ? "var(--color-surface-cream)" : undefined }}
-          >
+          <div className="relative flex-1">
             {/* 시간 hairline */}
             {Array.from({ length: visibleHours }, (_, i) => startHour + i).map((h) => (
               <div
                 key={h}
-                className="absolute inset-x-0 border-t border-[var(--color-apple-hairline)]/40"
+                className="absolute inset-x-0 border-t border-[var(--color-line)]"
                 style={{ top: (h - startHour) * HOUR_HEIGHT_PX }}
               />
             ))}
             {Array.from({ length: visibleHours }, (_, i) => startHour + i).map((h) => (
               <div
                 key={`half-${h}`}
-                className="absolute inset-x-0 border-t border-[var(--color-apple-hairline-soft)]/40 border-dashed"
+                className="absolute inset-x-0 border-t border-[var(--color-line)] opacity-40"
                 style={{ top: (h - startHour) * HOUR_HEIGHT_PX + HOUR_HEIGHT_PX / 2 }}
               />
             ))}
@@ -256,7 +243,7 @@ export function DayView({
                     onSelectEvent?.(event, rect);
                   }}
                   title={formatEventLabel(event)}
-                  className="absolute z-[2] overflow-hidden rounded-[6px] px-2.5 py-1.5 text-left transition-all hover:z-10 hover:brightness-95 hover:shadow-[0_2px_8px_-2px_rgba(0,0,0,0.18)]"
+                  className="absolute z-[2] overflow-hidden rounded-[8px] px-2.5 py-1.5 text-left transition-[filter] hover:z-10 hover:brightness-95"
                   style={{
                     top: Math.max(0, adjustedTop),
                     height: heightPx + Math.min(0, adjustedTop),
@@ -268,7 +255,7 @@ export function DayView({
                   }}
                 >
                   <div className="flex items-start justify-between gap-1">
-                    <span className="block truncate text-[13px] wght-620 leading-[1.3]">
+                    <span className="block truncate text-[13px] wght-560 leading-[1.3]">
                       {formatEventLabel(event)}
                     </span>
                     {isRecurring && (
@@ -292,7 +279,7 @@ export function DayView({
                     )}
                   </div>
                   {heightPx >= 38 && event.endsAt && (
-                    <span className="block truncate text-[11px] wght-450 tabular-nums opacity-90 [html[data-theme=dark]_&]:opacity-70">
+                    <span className="block truncate text-[12px] tabular-nums opacity-80">
                       {formatTimeRange(event.startsAt, event.endsAt)}
                     </span>
                   )}
@@ -307,7 +294,7 @@ export function DayView({
                 className="pointer-events-none absolute inset-x-0 z-[1]"
                 style={{ top: (nowMin / 60 - startHour) * HOUR_HEIGHT_PX }}
               >
-                <div className="border-t-[1.5px] border-[var(--color-urgent)]" />
+                <div className="border-t-2 border-[var(--color-apple-action)]" />
               </div>
             )}
           </div>
