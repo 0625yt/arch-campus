@@ -75,3 +75,37 @@ describe("MFA page gate", () => {
     expect(new URL(r.headers.get("location")!).pathname).toBe("/auth/mfa");
   });
 });
+
+describe("signed-in landing", () => {
+  const withSession = (url: string) => {
+    const req = new NextRequest(url);
+    req.cookies.set("sb-example-auth-token", "fixture");
+    return req;
+  };
+  it("serves the static landing to first-time visitors without a session lookup", async () => {
+    const r = await proxy(new NextRequest("https://campus.example/"));
+    expect(r.headers.get("location")).toBeNull();
+    expect(r.cookies.get("refreshed-session")).toBeUndefined();
+  });
+  it("sends signed-in visitors from the landing straight to the dashboard", async () => {
+    state.user = { id: "a", factors: [] };
+    const r = await proxy(withSession("https://campus.example/"));
+    expect(new URL(r.headers.get("location")!).pathname).toBe("/dashboard");
+  });
+  it("keeps the landing when the session cookie is stale", async () => {
+    const r = await proxy(withSession("https://campus.example/"));
+    expect(r.headers.get("location")).toBeNull();
+  });
+  it("honours next when a signed-in user opens the login page", async () => {
+    state.user = { id: "a", factors: [] };
+    const r = await proxy(withSession("https://campus.example/login?next=%2Fdashboard%2Fstudy"));
+    expect(new URL(r.headers.get("location")!).pathname).toBe("/dashboard/study");
+  });
+  it("ignores an off-site next on the login page", async () => {
+    state.user = { id: "a", factors: [] };
+    const r = await proxy(withSession("https://campus.example/login?next=%2F%2Fevil.example"));
+    const u = new URL(r.headers.get("location")!);
+    expect(u.host).toBe("campus.example");
+    expect(u.pathname).toBe("/dashboard");
+  });
+});
