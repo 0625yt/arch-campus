@@ -953,6 +953,10 @@ body {
   font-weight: 380;
   font-variation-settings: "wght" 380;
 }
+.wght-400 {
+  font-weight: 400;
+  font-variation-settings: "wght" 400;
+}
 .wght-450 {
   font-weight: 450;
   font-variation-settings: "wght" 450;
@@ -964,6 +968,10 @@ body {
 .wght-560 {
   font-weight: 560;
   font-variation-settings: "wght" 560;
+}
+.wght-600 {
+  font-weight: 600;
+  font-variation-settings: "wght" 600;
 }
 .wght-620 {
   font-weight: 620;
