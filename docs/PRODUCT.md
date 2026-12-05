@@ -330,7 +330,7 @@ P0 핵심 5개 + P1 결정 동력 3개. 나머지는 Phase 2 이후.
 | 영역 | 초기 권장 | **실제 채택 (2026-05-28)** |
 |---|---|---|
 | 디지털 PDF 파싱 | PyMuPDF + pdfplumber | `unpdf` (Node) |
-| DOCX·Office 파싱 | — | `mammoth` · `officeparser` · `exceljs` |
+| DOCX·Office 파싱 | — | `mammoth` · `officeparser` · 자체 XLSX 리더(`fflate`·`@xmldom/xmldom`) |
 | HWPX 파싱 | python-hwpx | 별도 LibreOffice 변환 서비스 (services/hwp-converter) |
 | 임베딩 | OpenAI text-embedding-3-small | **미사용** (RAG는 키워드 기반 청크 hint) |
 | 생성 모델 (저비용·대부분) | GPT-4.1 mini | **Gemini 3.5 Flash-Lite** (2026-07-24 전면 전환) |
