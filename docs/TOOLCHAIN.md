@@ -10,7 +10,7 @@
 | UI | Tailwind CSS·PostCSS 플러그인 4.3.5, CSS Modules, Lucide React 1.73.0, 공용 모달과 디자인 토큰 |
 | 계정·데이터 | Supabase Auth·Postgres·Storage. `@supabase/ssr` 0.12.7과 `@supabase/supabase-js` 2.119.0 |
 | AI | Vercel AI SDK 6.0.332, Anthropic 어댑터 3.0.142, Google 어댑터 3.0.146, Zod 4.6.7. 모델과 비용은 [AI 모델 운영 기준](AI-MODELS.md) 참고 |
-| 문서 | React-PDF 10.5.0·PDF.js 5.4.296으로 PDF 표시, unpdf 1.9.1로 텍스트 추출, pdf-lib로 PDF 결합, OfficeParser 8.1.1·Mammoth·ExcelJS로 Office 자료 처리, file-type 22.3.0으로 파일 형식 확인 |
+| 문서 | React-PDF 10.5.0·PDF.js 5.4.296으로 PDF 표시, unpdf 1.9.1로 텍스트 추출, pdf-lib로 PDF 결합, OfficeParser 8.4.1·Mammoth와 읽기 전용 XLSX 파서(fflate·@xmldom/xmldom)로 Office 자료 처리, file-type 22.3.0으로 파일 형식 확인 |
 | 운영 | Upstash Redis 1.41.0·Ratelimit 2.2.1, Supabase 공유 제한, 관리자 사용량·오류 이력·제보, Web Push 3.6.7 |
 | 검사·자동화 | GitHub Actions Node.js 24, Biome 2.6.8, Vitest 4.1.12, Playwright 1.65.1, axe-core Playwright 4.14.0 |
 
