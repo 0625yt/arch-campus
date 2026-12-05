@@ -241,6 +241,16 @@ export function CalendarBoard({
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
+  /** Laptop width (lg+) — the month view has a side column there; narrower screens list the
+   *  picked day under the grid instead, so tapping a day picks it rather than opening a popover. */
+  const [isWide, setIsWide] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    setIsWide(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setIsWide(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
 
   // Phones open on the month view too (2026-12-06 plan): short titles sit in the cells and the
   // chosen day's events stay listed under the grid, so nothing needs a tap to be read.
@@ -834,7 +844,8 @@ export function CalendarBoard({
         {scale !== "agenda" && upcomingStudy.length > 0 && (
           <div
             className={`mt-3 items-center gap-2 border-y border-line py-1 ${
-              scale === "month" ? "hidden sm:flex lg:hidden" : "flex"
+              // Month view: the list under the grid (or the side column) carries deadlines.
+              scale === "month" ? "hidden" : "flex"
             }`}
           >
             <ul
@@ -986,7 +997,7 @@ export function CalendarBoard({
                               spanRows={spanRows}
                               shownSpans={shownSpans}
                               isSelected={
-                                isDesktop
+                                isWide
                                   ? selectedDate === cell.iso
                                   : dateInViewedMonth === cell.iso && cell.inMonth
                               }
@@ -994,8 +1005,8 @@ export function CalendarBoard({
                               selectedEventId={selected?.id ?? null}
                               isInDragRange={dragRangeIsoSet.has(cell.iso)}
                               onSelectDay={(anchorRect) => {
-                                if (!isDesktop) {
-                                  // Phones: pick the day; its events are already listed below.
+                                if (!isWide) {
+                                  // Phones and tablets: pick the day; its list sits below.
                                   if (cell.inMonth) setFocusDate(cell.iso);
                                   else jumpToDate(cell.iso);
                                   return;
@@ -1038,13 +1049,13 @@ export function CalendarBoard({
                     );
                   })}
                 </section>
-                <div className="md:hidden">
+                <div className="lg:hidden">
                   <button
                     type="button"
                     aria-label="달력 전체 보기"
                     aria-expanded={!weekFolded}
                     onClick={() => setWeekFolded((folded) => !folded)}
-                    className="-mb-2 flex h-11 w-full items-center justify-center"
+                    className="-mb-2 flex h-11 w-full items-center justify-center md:hidden"
                   >
                     <span
                       aria-hidden
@@ -1766,7 +1777,7 @@ function DayCell({
   onDragEnd?: () => void;
 }) {
   // Phones keep three titled rows per day (spans included) and fold the rest into "+N".
-  const maxChips = interactiveEvents ? Math.max(1, 4 - spanRows) : Math.max(0, 3 - spanRows);
+  const maxChips = interactiveEvents ? Math.max(1, 5 - spanRows) : Math.max(0, 3 - spanRows);
   const singleDay = events
     .filter((event) => {
       const { start, end } = eventDateRange(event);
@@ -1804,7 +1815,7 @@ function DayCell({
 
   return (
     <div
-      className={`relative flex min-h-[60px] min-w-0 flex-col border-l border-[var(--color-line)] px-px pb-1 first:border-l-0 sm:min-h-[116px] sm:px-1 ${
+      className={`relative flex min-h-[60px] min-w-0 flex-col border-l border-[var(--color-line)] px-px pb-1 first:border-l-0 sm:min-h-[96px] sm:px-1 lg:min-h-[116px] ${
         isInDragRange ? "ring-2 ring-inset ring-[var(--color-apple-action)]" : ""
       }`}
     >
@@ -1992,6 +2003,10 @@ function EventChip({
     >
       {/* 한 줄 유지 + "…" 없이 글자 최대한 — 넘치면 끝에서 그냥 잘림(ellipsis 안 붙임).
           whitespace-nowrap + overflow-hidden만, text-ellipsis는 빼서 점 세 개 제거. */}
+      {/* Laptops: the start time leads, Google Calendar style; tablets keep the width for the title. */}
+      <span className="mr-1 hidden shrink-0 tabular-nums wght-400 opacity-70 lg:inline">
+        {kstTimeLabel(event.startsAt)}
+      </span>
       {tag}
       <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-clip">{label}</span>
     </button>
