@@ -26,7 +26,7 @@ const dateFormat = new Intl.DateTimeFormat("ko-KR", {
 });
 
 const primaryAction =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-fg px-4 text-sm wght-620 text-bg hover:opacity-85";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-4 text-sm wght-620 text-on-accent hover:opacity-90";
 const textAction =
   "inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm wght-560 text-fg-muted hover:bg-surface-strong hover:text-fg";
 
@@ -34,6 +34,35 @@ function reviewHref(term: string, course?: string) {
   const params = new URLSearchParams({ term });
   if (course) params.set("course", course);
   return `${reviewPath}?${params}`;
+}
+
+function reviewHrefFrom(params: { term?: string; course?: string }) {
+  return params.term ? reviewHref(params.term, params.course) : reviewPath;
+}
+
+function ReviewLoadError({ retryHref }: { retryHref: string }) {
+  return (
+    <AppleShell>
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h1 className="min-w-0 break-words text-[30px] leading-tight wght-700 tracking-tight text-fg sm:text-[38px]">
+          오답 복습
+        </h1>
+      </header>
+      <section
+        role="alert"
+        className="mt-5 rounded-xl border border-l-4 border-line bg-bg p-5 sm:p-6"
+        style={{ borderLeftColor: "var(--color-warn)" }}
+      >
+        <h2 className="text-lg wght-620 text-fg">복습 목록을 불러오지 못했어요</h2>
+        <p className="mt-1.5 text-sm text-fg-muted">
+          복습할 문제가 없는 게 아니라 잠깐 연결이 끊긴 거예요. 잠시 후 다시 불러와 주세요.
+        </p>
+        <a href={retryHref} className={`${primaryAction} mt-5`}>
+          <RotateCcw aria-hidden size={15} /> 다시 불러오기
+        </a>
+      </section>
+    </AppleShell>
+  );
 }
 
 function termName(key: string) {
@@ -55,11 +84,20 @@ export default async function ReviewPage({
   const ownerId = await tryGetOwnerId();
   if (!ownerId) redirect("/login");
 
-  const [allItems, allQueue, params] = await Promise.all([
-    listWrongItems({ ownerId, sinceDays: null, limit: 5000 }),
-    listReviewQueue(ownerId),
-    searchParams,
-  ]);
+  const params = await searchParams;
+  let allItems: WrongItem[];
+  let allQueue: ReviewQueueItem[];
+  try {
+    [allItems, allQueue] = await Promise.all([
+      listWrongItems({ ownerId, sinceDays: null, limit: 5000, strict: true }),
+      listReviewQueue(ownerId, { strict: true }),
+    ]);
+  } catch (error) {
+    // Showing "nothing to review" here would make a student skip reviews
+    // that are actually due, so a load failure gets its own message.
+    console.error("[review] load failed", error);
+    return <ReviewLoadError retryHref={reviewHrefFrom(params)} />;
+  }
   const courseIds = [
     ...new Set(
       [...allItems, ...allQueue].flatMap((item) => (item.courseId ? [item.courseId] : [])),

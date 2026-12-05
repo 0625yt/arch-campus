@@ -46,7 +46,7 @@ export default async function OnboardingPage() {
             어디서 공부하나요?
           </h1>
           <p className="mt-4 text-[14px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]">
-            학교·전공을 알려주면 다른 학생들 데이터로 더 잘 도와드릴 수 있어요.
+            학교를 알려주면 캘린더에 우리 학교 학사 일정을 함께 보여드려요.
           </p>
         </header>
 

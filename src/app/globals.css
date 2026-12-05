@@ -916,26 +916,35 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* 가변폰트 weight 유틸 — Tailwind의 font-weight 대신 사용 가능 */
+/* 가변폰트 weight 유틸 — Tailwind의 font-weight 대신 사용 가능.
+   font-weight도 같이 둔다: Pretendard CDN이 막힌 네트워크(학교 와이파이 등)에서
+   대체 폰트로 바뀌어도 제목·본문 굵기 위계가 무너지지 않게. */
 .wght-300 {
+  font-weight: 300;
   font-variation-settings: "wght" 300;
 }
 .wght-380 {
+  font-weight: 380;
   font-variation-settings: "wght" 380;
 }
 .wght-450 {
+  font-weight: 450;
   font-variation-settings: "wght" 450;
 }
 .wght-500 {
+  font-weight: 500;
   font-variation-settings: "wght" 500;
 }
 .wght-560 {
+  font-weight: 560;
   font-variation-settings: "wght" 560;
 }
 .wght-620 {
+  font-weight: 620;
   font-variation-settings: "wght" 620;
 }
 .wght-700 {
+  font-weight: 700;
   font-variation-settings: "wght" 700;
 }
 
