@@ -1,0 +1,301 @@
+import "server-only";
+import {
+  kstMonthStartIso,
+  LectureBookmarks,
+  type LectureBookmarkT,
+  type LectureNotes,
+  readLectureMonthlyMinutes,
+  TranscriptSegment,
+  type TranscriptSegmentT,
+} from "@/lib/lecture-recording";
+import { getAdminSupabase } from "@/lib/supabase/admin";
+import type { Database } from "@/lib/supabase/types";
+
+type Row = Database["public"]["Tables"]["lecture_recordings"]["Row"];
+
+export const LECTURE_AUDIO_BUCKET = "lecture-audio";
+/** Processing longer than this is treated as abandoned (function killed mid-run). */
+export const LECTURE_STALE_MS = 8 * 60 * 1000;
+
+export interface LectureRecordingSummary {
+  id: string;
+  courseId: string | null;
+  title: string;
+  source: Row["source"];
+  recordedAt: string;
+  durationSeconds: number;
+  status: Row["status"];
+  stage: Row["stage"];
+  errorMessage: string | null;
+  hasServerAudio: boolean;
+  headline: string | null;
+}
+
+export interface LectureRecordingView extends LectureRecordingSummary {
+  mimeType: string;
+  bookmarks: LectureBookmarkT[];
+  transcript: TranscriptSegmentT[];
+  notes: LectureNotes | null;
+  linkedMaterialIds: string[];
+}
+
+const SUMMARY_COLUMNS =
+  "id, course_id, title, source, recorded_at, duration_seconds, status, stage, error_message, storage_path, audio_deleted_at, processing_started_at, notes";
+
+function isStaleProcessing(row: Pick<Row, "status" | "processing_started_at">): boolean {
+  if (row.status !== "processing" || !row.processing_started_at) return false;
+  return Date.now() - new Date(row.processing_started_at).getTime() > LECTURE_STALE_MS;
+}
+
+function effectiveStatus(row: Pick<Row, "status" | "processing_started_at">): Row["status"] {
+  return isStaleProcessing(row) ? "error" : row.status;
+}
+
+function headlineOf(notes: Row["notes"]): string | null {
+  const summary = (notes as { summary?: unknown } | null)?.summary;
+  return Array.isArray(summary) && typeof summary[0] === "string" ? summary[0] : null;
+}
+
+function toSummary(
+  row: Pick<
+    Row,
+    | "id"
+    | "course_id"
+    | "title"
+    | "source"
+    | "recorded_at"
+    | "duration_seconds"
+    | "status"
+    | "stage"
+    | "error_message"
+    | "storage_path"
+    | "audio_deleted_at"
+    | "processing_started_at"
+    | "notes"
+  >,
+): LectureRecordingSummary {
+  const stale = isStaleProcessing(row);
+  return {
+    id: row.id,
+    courseId: row.course_id,
+    title: row.title,
+    source: row.source,
+    recordedAt: row.recorded_at,
+    durationSeconds: row.duration_seconds,
+    status: effectiveStatus(row),
+    stage: stale ? null : row.stage,
+    errorMessage: stale ? "정리 작업이 중단됐어요. 다시 시도해 주세요." : row.error_message,
+    hasServerAudio: Boolean(row.storage_path) && !row.audio_deleted_at,
+    headline: headlineOf(row.notes),
+  };
+}
+
+export async function listLectureRecordings(opts: {
+  ownerId: string;
+  courseId: string;
+}): Promise<LectureRecordingSummary[]> {
+  const { data, error } = await getAdminSupabase()
+    .from("lecture_recordings")
+    .select(SUMMARY_COLUMNS)
+    .eq("owner_id", opts.ownerId)
+    .eq("course_id", opts.courseId)
+    .neq("status", "uploading")
+    .order("recorded_at", { ascending: false })
+    .limit(200);
+  if (error) throw new Error(`녹음 목록을 불러오지 못했어요: ${error.message}`);
+  return (data ?? []).map(toSummary);
+}
+
+export async function getLectureRecording(opts: {
+  ownerId: string;
+  id: string;
+}): Promise<LectureRecordingView | null> {
+  const { data, error } = await getAdminSupabase()
+    .from("lecture_recordings")
+    .select("*")
+    .eq("owner_id", opts.ownerId)
+    .eq("id", opts.id)
+    .maybeSingle();
+  if (error) throw new Error(`녹음을 불러오지 못했어요: ${error.message}`);
+  if (!data) return null;
+  const bookmarks = LectureBookmarks.safeParse(data.bookmarks);
+  const transcript = TranscriptSegment.array().safeParse(data.transcript ?? []);
+  return {
+    ...toSummary(data),
+    mimeType: data.mime_type,
+    bookmarks: bookmarks.success ? bookmarks.data : [],
+    transcript: transcript.success ? transcript.data : [],
+    notes: (data.notes as LectureNotes | null) ?? null,
+    linkedMaterialIds: data.linked_material_ids,
+  };
+}
+
+/** Raw row for the processing service; always scoped by owner. */
+export async function getLectureRow(ownerId: string, id: string): Promise<Row | null> {
+  const { data, error } = await getAdminSupabase()
+    .from("lecture_recordings")
+    .select("*")
+    .eq("owner_id", ownerId)
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw new Error(`녹음을 불러오지 못했어요: ${error.message}`);
+  return data;
+}
+
+/**
+ * `claimedAt` scopes a write to the run that claimed the row, so a run that went
+ * stale and was taken over (or a deleted row) never overwrites newer state.
+ */
+export async function updateLectureRow(
+  ownerId: string,
+  id: string,
+  patch: Database["public"]["Tables"]["lecture_recordings"]["Update"],
+  claimedAt?: string,
+): Promise<void> {
+  let query = getAdminSupabase()
+    .from("lecture_recordings")
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq("owner_id", ownerId)
+    .eq("id", id);
+  if (claimedAt) query = query.eq("processing_started_at", claimedAt);
+  const { error } = await query;
+  if (error) throw new Error(`녹음 상태를 저장하지 못했어요: ${error.message}`);
+}
+
+/**
+ * Claims a recording for processing. The status filter makes concurrent clicks and
+ * retries safe: only one request flips uploading/error (or a stale run) to processing.
+ */
+export async function claimLectureForProcessing(
+  ownerId: string,
+  id: string,
+  opts: { allowReady: boolean },
+): Promise<string | null> {
+  const now = new Date();
+  const staleBefore = new Date(now.getTime() - LECTURE_STALE_MS).toISOString();
+  const claimable = opts.allowReady ? "uploading,error,ready" : "uploading,error";
+  const { data, error } = await getAdminSupabase()
+    .from("lecture_recordings")
+    .update({
+      status: "processing",
+      stage: "transcribing",
+      error_message: null,
+      processing_started_at: now.toISOString(),
+      updated_at: now.toISOString(),
+    })
+    .eq("owner_id", ownerId)
+    .eq("id", id)
+    .or(
+      `status.in.(${claimable}),and(status.eq.processing,processing_started_at.lt."${staleBefore}")`,
+    )
+    .select("id");
+  if (error) throw new Error(`정리 작업을 시작하지 못했어요: ${error.message}`);
+  return (data ?? []).length === 1 ? now.toISOString() : null;
+}
+
+export interface LectureMinutesUsage {
+  usedMinutes: number;
+  limitMinutes: number;
+  remainingMinutes: number;
+}
+
+/**
+ * Minutes billed for transcription this KST month. Counted from `generations`
+ * (append-only, survives deleting a recording, includes failed and continued calls)
+ * plus recordings currently being transcribed, so parallel requests cannot all pass.
+ */
+export async function getLectureMinutesUsage(
+  ownerId: string,
+  now = new Date(),
+): Promise<LectureMinutesUsage> {
+  const limitMinutes = readLectureMonthlyMinutes();
+  const admin = getAdminSupabase();
+  const since = kstMonthStartIso(now);
+  const staleBefore = new Date(now.getTime() - LECTURE_STALE_MS).toISOString();
+  const [billed, inFlight] = await Promise.all([
+    admin
+      .from("generations")
+      .select("payload")
+      .eq("owner_id", ownerId)
+      .eq("tool", "lecture-transcribe")
+      .gte("created_at", since)
+      .limit(2000),
+    admin
+      .from("lecture_recordings")
+      .select("duration_seconds")
+      .eq("owner_id", ownerId)
+      .eq("status", "processing")
+      .eq("stage", "transcribing")
+      .gte("processing_started_at", staleBefore),
+  ]);
+  if (billed.error || inFlight.error) {
+    throw new Error("이번 달 받아쓰기 사용량을 확인하지 못했어요.");
+  }
+  const billedSeconds = (billed.data ?? []).reduce((sum, row) => {
+    const value = Number((row.payload as { billedSeconds?: unknown } | null)?.billedSeconds);
+    return sum + (Number.isFinite(value) && value > 0 ? value : 0);
+  }, 0);
+  const reservedSeconds = (inFlight.data ?? []).reduce((sum, row) => sum + row.duration_seconds, 0);
+  const usedMinutes = Math.ceil((billedSeconds + reservedSeconds) / 60);
+  return { usedMinutes, limitMinutes, remainingMinutes: Math.max(0, limitMinutes - usedMinutes) };
+}
+
+export async function removeLectureAudio(storagePath: string, ownerId: string): Promise<boolean> {
+  if (!storagePath.startsWith(`${ownerId}/`)) return false;
+  const { error } = await getAdminSupabase()
+    .storage.from(LECTURE_AUDIO_BUCKET)
+    .remove([storagePath]);
+  if (error) {
+    console.error("[lecture-audio] delete failed", { storagePath, error: error.message });
+    return false;
+  }
+  return true;
+}
+
+/** Deletes server copies past their retention date. Runs lazily on list requests. */
+export async function purgeExpiredLectureAudio(ownerId: string): Promise<void> {
+  const admin = getAdminSupabase();
+  const { data } = await admin
+    .from("lecture_recordings")
+    .select("id, storage_path")
+    .eq("owner_id", ownerId)
+    .is("audio_deleted_at", null)
+    .not("storage_path", "is", null)
+    .lt("audio_expires_at", new Date().toISOString())
+    .limit(50);
+  for (const row of data ?? []) {
+    if (row.storage_path && (await removeLectureAudio(row.storage_path, ownerId))) {
+      await updateLectureRow(ownerId, row.id, { audio_deleted_at: new Date().toISOString() });
+    }
+  }
+  // Rows whose upload never finished are invisible in the list; drop them after a day.
+  const { data: orphans } = await admin
+    .from("lecture_recordings")
+    .select("id, storage_path, audio_deleted_at")
+    .eq("owner_id", ownerId)
+    .eq("status", "uploading")
+    .lt("created_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
+    .limit(50);
+  for (const row of orphans ?? []) {
+    const removed =
+      !row.storage_path ||
+      row.audio_deleted_at ||
+      (await removeLectureAudio(row.storage_path, ownerId));
+    if (removed) {
+      await admin.from("lecture_recordings").delete().eq("owner_id", ownerId).eq("id", row.id);
+    }
+  }
+}
+
+export async function listCourseMaterialsForLecture(ownerId: string, courseId: string) {
+  const { data, error } = await getAdminSupabase()
+    .from("materials")
+    .select("id, title, full_text, page_count, type, uploaded_at")
+    .eq("owner_id", ownerId)
+    .eq("course_id", courseId)
+    .in("type", ["lecture", "syllabus", "notice"])
+    .order("uploaded_at", { ascending: false })
+    .limit(40);
+  if (error) throw new Error(`강의자료를 불러오지 못했어요: ${error.message}`);
+  return data ?? [];
+}

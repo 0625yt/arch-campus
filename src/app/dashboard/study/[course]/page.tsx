@@ -1,4 +1,12 @@
-import { ArrowDownToLine, ArrowUpRight, ClipboardList, Clock3, MapPin, Plus } from "lucide-react";
+import {
+  ArrowDownToLine,
+  ArrowUpRight,
+  ClipboardList,
+  Clock3,
+  MapPin,
+  Mic,
+  Plus,
+} from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { CSSProperties } from "react";
@@ -68,6 +76,16 @@ export default async function CourseDetailPage({
             <span>
               <strong>시험 준비</strong>
               <small>교수님 공지로 시험 범위와 문제 유형 정리하기</small>
+            </span>
+            <ArrowUpRight size={17} aria-hidden />
+          </Link>
+          <Link href={`/dashboard/study/${course.id}/lectures`} className={styles.lectureLink}>
+            <span className={styles.examIcon}>
+              <Mic size={20} aria-hidden />
+            </span>
+            <span>
+              <strong>강의 녹음</strong>
+              <small>녹음하고 받아쓰기·교수님 강조 포인트를 자료와 이어 정리하기</small>
             </span>
             <ArrowUpRight size={17} aria-hidden />
           </Link>
