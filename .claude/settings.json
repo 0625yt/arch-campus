@@ -11,10 +11,17 @@
       "Bash(git commit -m ' *)",
       "mcp__playwright__browser_navigate",
       "mcp__playwright__browser_snapshot",
-      "Bash(git -C /Users/hong-yuntaeg/개발/arch-campus show HEAD:src/app/dashboard/calendar/calendar-board.tsx)",
       "mcp__playwright__browser_evaluate",
-      "Bash(echo \"EXIT $?\")",
-      "mcp__playwright__browser_type"
+      "mcp__playwright__browser_type",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./**/.env)",
+      "Read(./**/.env.*)"
     ]
   },
   "enabledPlugins": {
