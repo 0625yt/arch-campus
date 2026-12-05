@@ -4,7 +4,7 @@
 
 [12월 5일 서비스 점검](audit/2026-12-05-service-review.md)은 화면·데이터 안정성·디자인 일관성·추가 기능 후보를 정리했다. 수정 사항은 검토용 PR이며 운영 반영 전이다.
 
-2026-12-06 홈 시간표와 일정 캘린더 색을 연한 파스텔·유리 톤으로 바꿨다(검토용 PR, 운영 반영 전). 기준은 [스타일 가이드](design/ARCH-CAMPUS-STYLE.md) 맨 위 메모를 따른다. 설정에 "AI 연결" 칸(ChatGPT·Claude·Gemini, 모두 "준비 중")을 추가했다. 실제 로그인은 공급자 승인 뒤 [AI 모델 기준](AI-MODELS.md#개인-구독-연결)의 조건으로 연다. 기존 로컬 ChatGPT 연결은 개발 전용(`ARCH_LOCAL_CHATGPT=1`)으로 남는다.
+2026-12-06 홈 시간표와 일정 캘린더 색을 연한 파스텔·유리 톤으로 바꿨다. 사용자 요청으로 [PR 20](https://github.com/0625yt/arch-campus/pull/20)을 병합해 운영에 반영했다(병합 `e2ebff8`, Vercel 운영 배포 성공, 운영 CSS에 새 규칙 포함 확인). 로그인 화면 안쪽은 같은 코드의 로컬 미리보기와 Playwright로 확인했다. 기준은 [스타일 가이드](design/ARCH-CAMPUS-STYLE.md) 맨 위 메모를 따른다. 설정에 "AI 연결" 칸(ChatGPT·Claude·Gemini, 모두 "준비 중")을 추가했다. 실제 로그인은 공급자 승인 뒤 [AI 모델 기준](AI-MODELS.md#개인-구독-연결)의 조건으로 연다. 기존 로컬 ChatGPT 연결은 개발 전용(`ARCH_LOCAL_CHATGPT=1`)으로 남는다.
 
 ## 과거 반영 이력
 
