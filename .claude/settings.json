@@ -11,14 +11,48 @@
       "Bash(git commit -m ' *)",
       "mcp__playwright__browser_navigate",
       "mcp__playwright__browser_snapshot",
-      "Bash(git -C /Users/hong-yuntaeg/개발/arch-campus show HEAD:src/app/dashboard/calendar/calendar-board.tsx)",
       "mcp__playwright__browser_evaluate",
-      "Bash(echo \"EXIT $?\")",
       "mcp__playwright__browser_type",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
       "mcp__plugin_lazyweb_lazyweb__lazyweb_search"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./**/.env)",
+      "Read(./**/.env.*)",
+      "Edit(./.env*)",
+      "Write(./.env*)"
     ]
   },
   "enabledPlugins": {
-    "superpowers@superpowers-dev": true
+    "databricks@synced": false,
+    "unreal-engine-skills-for-claude-code@synced": false
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-files.mjs\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-file.mjs\""
+          }
+        ]
+      }
+    ]
   }
 }
