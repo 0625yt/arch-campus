@@ -18,12 +18,7 @@
       "Bash(git log*)",
       "mcp__plugin_lazyweb_lazyweb__lazyweb_search"
     ],
-    "deny": [
-      "Read(./.env)",
-      "Read(./.env.*)",
-      "Read(./**/.env)",
-      "Read(./**/.env.*)"
-    ]
+    "deny": ["Read(./.env)", "Read(./.env.*)", "Read(./**/.env)", "Read(./**/.env.*)"]
   },
   "enabledPlugins": {
     "superpowers@superpowers-dev": true
