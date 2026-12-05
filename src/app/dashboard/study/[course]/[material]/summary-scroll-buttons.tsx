@@ -61,8 +61,7 @@ export function SummaryScrollButtons({ bottomTargetId }: { bottomTargetId: strin
   }
 
   return (
-    <div
-      role="group"
+    <nav
       aria-label="요약 빠른 이동"
       className="fixed right-5 bottom-[calc(56px+env(safe-area-inset-bottom,0px)+72px)] z-30 flex flex-col gap-2 md:right-6 md:bottom-6 lg:right-8 lg:bottom-8 print:hidden"
     >
@@ -76,7 +75,7 @@ export function SummaryScrollButtons({ bottomTargetId }: { bottomTargetId: strin
           <ArrowDown size={20} strokeWidth={2.4} aria-hidden />
         </JumpButton>
       )}
-    </div>
+    </nav>
   );
 }
 
