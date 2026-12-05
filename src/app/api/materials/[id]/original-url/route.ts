@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { createSignedReadUrl } from "@/lib/storage";
 import { getAdminSupabase } from "@/lib/supabase/admin";
+import { isOwnedMaterialPath } from "@/lib/upload-policy";
 
 export const runtime = "nodejs";
 
@@ -49,8 +50,13 @@ export async function GET(
   if (!path) {
     return NextResponse.json({ ok: false, error: "원본 파일이 없어요" }, { status: 404 });
   }
+  if (!isOwnedMaterialPath(ownerId, path))
+    return NextResponse.json(
+      { ok: false, error: "원본 파일의 소유권을 확인하지 못했어요." },
+      { status: 403 },
+    );
   try {
-    const url = await createSignedReadUrl({ storagePath: path });
+    const url = await createSignedReadUrl({ storagePath: path, ownerId });
     return NextResponse.json({ ok: true, url });
   } catch (e) {
     return NextResponse.json(

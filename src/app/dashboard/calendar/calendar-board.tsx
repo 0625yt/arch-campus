@@ -1,21 +1,66 @@
 "use client";
 
+import { ArrowDownUp, CalendarDays, ChevronDown, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ContextMenu, type ContextMenuItem, useContextMenu } from "@/components/context-menu";
 import { Modal } from "@/components/modal";
 import { Popover } from "@/components/popover";
-import { hexTintDark } from "@/lib/course-palette";
+import {
+  ACADEMIC_EVENT_COLOR,
+  calendarEventBackground,
+  eventColor,
+  KIND_FALLBACK_COLOR,
+} from "@/lib/calendar-event-style";
+import { resolveSingleEventTimes, validateEventRange } from "@/lib/calendar-event-time";
+import {
+  CALENDAR_LAYERS,
+  type CalendarLayer,
+  calendarLayerOf,
+  parseCalendarLayers,
+} from "@/lib/calendar-layers";
+import {
+  buildRepeatOccurrences,
+  type CalendarRepeatFrequency,
+  calendarRepeatEndDates,
+  calendarRepeatLabels,
+  type EventChangeScope,
+} from "@/lib/calendar-repetition";
 import type { EventView } from "@/lib/data/events";
 import { formatEventCompact, formatEventLabel } from "@/lib/format-event";
+import {
+  addDaysToDateKey,
+  dateKeyToDayNumber,
+  kstDateKey,
+  kstDateKeyToIso,
+  kstParts,
+  kstTimeLabel,
+  startOfWeekDateKey,
+  weekdayOfDateKey,
+} from "@/lib/kst";
 import { useIsDark } from "../use-mobile";
-import { EventAIDraftPanel } from "./ai-draft-panel";
+import { type AcademicCalendarInfo, AcademicCalendarStatus } from "./academic-calendar-status";
+import { type DraftSaveResult, EventAIDraftPanel } from "./ai-draft-panel";
 import { AiEntryCard } from "./ai-entry-card";
+import { AGENDA_DAYS, AgendaView } from "./calendar-agenda";
+import { CalendarLinksDialog } from "./calendar-links-dialog";
+import { CalendarSearchDialog } from "./calendar-search-dialog";
+import { isStudyEvent, studyAction, studyTargetTime } from "./calendar-study";
+import { EventColorField } from "./event-color-field";
+import { EventConflictNotice } from "./event-conflict-notice";
+import { ReminderField } from "./reminder-field";
 import { DayView } from "./views/day-view";
-import { startOfWeekKst } from "./views/shared/time-grid";
+import { EventSpanGrid } from "./views/shared/event-span-grid";
+import {
+  eventDateRange,
+  eventDisplayDateKeys,
+  eventTimeOnDay,
+  layoutEventSpans,
+  startOfWeekKst,
+} from "./views/shared/time-grid";
 import { WeekView } from "./views/week-view";
 import { YearView } from "./views/year-view";
 
@@ -75,21 +120,26 @@ interface MonthCell {
   isToday: boolean;
 }
 
-/** 일/주/월/년 단위로 캘린더 보기 스케일. URL `?scale=`로 영속. 토글 UI는 미노출. */
-export type CalendarScale = "day" | "week" | "month" | "year";
+/** 일/주/월/년 단위 캘린더 보기. URL `?scale=`로 선택을 유지한다. */
+export type CalendarScale = "day" | "week" | "month" | "year" | "agenda";
 
 export function CalendarBoard({
+  initialDate,
   monthEvents,
+  academicInfo,
   upcoming,
   kindLabel,
   courses,
 }: {
+  initialDate: string;
   monthEvents: EventView[];
+  academicInfo?: AcademicCalendarInfo;
   upcoming: EventView[];
   kindLabel: Record<EventView["kind"], string>;
   courses: CourseOption[];
 }) {
   const router = useRouter();
+  const isDark = useIsDark();
   const searchParams = useSearchParams();
   // URL에 scale이 명시됐는지 — 명시 안 됐을 때만 모바일 자동 week 전환을 적용한다.
   const scaleInUrl = searchParams.get("scale");
@@ -97,51 +147,83 @@ export function CalendarBoard({
     scaleInUrl === "day" ||
     scaleInUrl === "week" ||
     scaleInUrl === "month" ||
-    scaleInUrl === "year";
+    scaleInUrl === "year" ||
+    scaleInUrl === "agenda";
   const initialScale: CalendarScale = scaleExplicit ? (scaleInUrl as CalendarScale) : "month";
   // scale 토글 부활 (2026-05-23) — 일/주/월 3옵션 (년은 식갑 숨김).
   // URL ?scale= 동기화로 새로고침·외부 진입 모두 유지.
   const [scale, setScaleState] = useState<CalendarScale>(initialScale);
-  function setScale(next: CalendarScale) {
+  const [linksOpen, setLinksOpen] = useState(false);
+  const [agendaKindFilter, setAgendaKindFilter] = useState("all");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
+  function setScale(next: CalendarScale, explicitFocusDate?: string) {
+    if (explicitFocusDate) {
+      setFocusDate(explicitFocusDate);
+    } else if (next !== "month" && next !== "year" && (scale === "month" || scale === "year")) {
+      const fallback =
+        scale === "month"
+          ? dateInViewedMonth
+          : focusDate.startsWith(`${view.year}-`)
+            ? focusDate
+            : `${view.year}-01-01`;
+      setFocusDate(fallback);
+    }
+    if ((next === "month" || next === "year") && scale !== "month" && scale !== "year") {
+      const [year, month] = focusDate.split("-").map(Number);
+      setView({ year, month: month - 1 });
+    }
     setScaleState(next);
-    const params = new URLSearchParams(searchParams.toString());
-    if (next === "month") params.delete("scale");
-    else params.set("scale", next);
+    setSelected(null);
+    setSelectedDate(null);
+    setSelectedAnchor(null);
+    const params = new URLSearchParams(window.location.search);
+    params.set("scale", next);
     const qs = params.toString();
     window.history.replaceState(null, "", qs ? `?${qs}` : "?");
   }
 
-  // viewMode: "all" 또는 "timetable" (class 이벤트만). 시간표보기는 주 뷰 의미라
-  // 토글 클릭 시 자동으로 scale도 "week"로 전환 (사용자 합의 ㄱ).
-  const initialViewMode: "all" | "timetable" =
-    searchParams.get("view") === "timetable" ? "timetable" : "all";
-  const [viewMode, setViewModeState] = useState<"all" | "timetable">(initialViewMode);
-  // 일/주 뷰의 anchor 날짜 (ISO date key "YYYY-MM-DD"). 월 뷰는 view.year/month 사용.
-  const [focusDate, setFocusDate] = useState<string>(() => {
-    const d = new Date();
-    const pad = (n: number) => String(n).padStart(2, "0");
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  });
-  function setViewMode(next: "all" | "timetable") {
-    setViewModeState(next);
-    const params = new URLSearchParams(searchParams.toString());
-    if (next === "all") params.delete("view");
-    else params.set("view", "timetable");
-    // 시간표보기 ON이면 자동 주 뷰. 이미 주/일이면 그대로.
-    if (next === "timetable" && scale !== "week") {
-      setScaleState("week");
-      params.set("scale", "week");
-    }
-    const qs = params.toString();
-    window.history.replaceState(null, "", qs ? `?${qs}` : "?");
+  const layers = parseCalendarLayers(searchParams.get("layers"), searchParams.get("view"));
+  const allLayers = !searchParams.has("layers") && searchParams.get("view") !== "timetable";
+  const viewMode = layers.length === 1 && layers[0] === "timetable" ? "timetable" : "all";
+  const targetDate = searchParams.get("date");
+  const safeDate =
+    targetDate &&
+    Number.isFinite(dateKeyToDayNumber(targetDate)) &&
+    addDaysToDateKey(targetDate, 0) === targetDate
+      ? targetDate
+      : initialDate;
+  const [focusDate, setFocusDate] = useState(safeDate);
+  const [todayKey, setTodayKey] = useState(initialDate);
+  const [currentTime, setCurrentTime] = useState(() => Date.parse(kstDateKeyToIso(initialDate)));
+  useEffect(() => {
+    const update = () => {
+      const instant = Date.now();
+      setTodayKey(kstDateKey(instant));
+      setCurrentTime(instant);
+    };
+    update();
+    const timer = window.setInterval(update, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  function updateLayers(next: CalendarLayer[] | null) {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("view") === "timetable") params.delete("view");
+    if (next) params.set("layers", next.join(","));
+    else params.delete("layers");
+    const query = params.toString();
+    window.history.replaceState(null, "", query ? `?${query}` : window.location.pathname);
+    setSelected(null);
+    setSelectedAnchor(null);
   }
   const [view, setView] = useState(() => {
-    const now = new Date();
-    return { year: now.getFullYear(), month: now.getMonth() };
+    const [year, month] = safeDate.split("-").map(Number);
+    return { year, month: month - 1 };
   });
   const [selected, setSelected] = useState<EventView | null>(null);
   /** 일정 칩 클릭 시 popover가 자리 잡을 anchor rect. 데스크톱 popover 전용. */
   const [selectedAnchor, setSelectedAnchor] = useState<DOMRect | null>(null);
+  const [editFromMenu, setEditFromMenu] = useState(false);
   /** 데스크톱(md+) 미디어쿼리 — popover vs bottom sheet 분기 */
   const [isDesktop, setIsDesktop] = useState(false);
   useEffect(() => {
@@ -167,6 +249,7 @@ export function CalendarBoard({
     }
   }, [scaleExplicit]);
   const [creating, setCreating] = useState(false);
+  const [saveNotice, setSaveNotice] = useState("");
   // 날짜 셀 클릭 시 그 날의 일정을 우측에 모아 봄. 일정 클릭이 우선이면 selected가 덮어씀.
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   // 새 일정 추가 시 prefill할 날짜 (YYYY-MM-DD). null이면 기본 오늘.
@@ -174,20 +257,25 @@ export function CalendarBoard({
   // 드래그로 선택한 종료 날짜 (start와 다르면 end). 단일 클릭이면 null.
   const [createPrefillEndDate, setCreatePrefillEndDate] = useState<string | null>(null);
   // 주/일 뷰의 빈 시간 클릭 시 그 시간으로 바로 새 일정 시작.
-  const [createPrefillHour, setCreatePrefillHour] = useState<number | null>(null);
+  const [createPrefillMinute, setCreatePrefillMinute] = useState<number | null>(null);
 
   // 서버 props를 내부 state로 미러링 — optimistic 제거/수정 즉시 반영하기 위함.
   // 서버에서 새 props 도착 시(router.refresh 등) sync.
   const [monthState, setMonthState] = useState(monthEvents);
   const [upcomingState, setUpcomingState] = useState(upcoming);
-  useEffect(() => setMonthState(monthEvents), [monthEvents]);
+  useEffect(() => {
+    setMonthState((previous) => mergeEventsById(previous, monthEvents));
+  }, [monthEvents]);
   useEffect(() => setUpcomingState(upcoming), [upcoming]);
 
   // 우클릭/long-press 컨텍스트 메뉴 — 칩이든 inspector든 어디서든 열 수 있게
   // board 레벨에 한 개의 state로 모음. 메뉴 항목은 ctxEvent로 동적 생성.
   const ctx = useContextMenu();
   const [ctxEvent, setCtxEvent] = useState<EventView | null>(null);
-  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
+  const [pendingDeletion, setPendingDeletion] = useState<{
+    event: EventView;
+    scope: EventChangeScope;
+  } | null>(null);
 
   // 빈 셀에서 드래그로 새 일정 범위 선택. mousedown 셀 → mousemove하며 같은 그리드 안의
   // 다른 셀들로 확장 → mouseup 시 모든 셀 iso가 dragRange에 담겨있다. 그 범위를 시작/끝
@@ -204,9 +292,7 @@ export function CalendarBoard({
     // 단순 문자열 비교 가능 (YYYY-MM-DD ISO)
     while (cur <= hi) {
       out.add(cur);
-      const d = new Date(cur);
-      d.setDate(d.getDate() + 1);
-      cur = isoDate(d);
+      cur = addDaysToDateKey(cur, 1);
     }
     return out;
   }, [dragStartIso, dragEndIso]);
@@ -219,7 +305,7 @@ export function CalendarBoard({
     if (!dragStartIso) return; // mousedown 없이 mouseenter만 들어오는 경우 무시
     setDragEndIso(iso);
   }
-  function endDrag() {
+  const endDrag = useCallback(() => {
     if (!dragStartIso || !dragEndIso) {
       setDragStartIso(null);
       setDragEndIso(null);
@@ -234,9 +320,9 @@ export function CalendarBoard({
     const [lo, hi] = a <= b ? [a, b] : [b, a];
     setCreatePrefillDate(lo);
     setCreatePrefillEndDate(hi);
-    setCreatePrefillHour(null);
+    setCreatePrefillMinute(null);
     setCreating(true);
-  }
+  }, [dragEndIso, dragStartIso]);
 
   // window mouseup으로 드래그 cancel 보장 — 사용자가 셀 밖에서 떼도 정리
   useEffect(() => {
@@ -247,11 +333,12 @@ export function CalendarBoard({
     }
     window.addEventListener("mouseup", onUp);
     return () => window.removeEventListener("mouseup", onUp);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dragStartIso, dragEndIso]);
+  }, [dragStartIso, endDrag]);
 
-  function openMenuFor(e: EventView) {
-    setCtxEvent(e);
+  function openEventMenu(event: EventView, position: { x: number; y: number }) {
+    setCtxDateIso(null);
+    setCtxEvent(event);
+    ctx.openAt(position);
   }
 
   /** 클라 state에서 즉시 제거 — 서버 응답 도착 전 화면 갱신용. */
@@ -261,14 +348,31 @@ export function CalendarBoard({
   }
 
   /** 클라 state에서 부분 수정 즉시 반영. */
-  function patchInState(id: string, patch: Partial<EventView>) {
-    setMonthState((prev) => prev.map((e) => (e.id === id ? { ...e, ...patch } : e)));
-    setUpcomingState((prev) => prev.map((e) => (e.id === id ? { ...e, ...patch } : e)));
+  function patchInState(target: EventView, patch: Partial<EventView>) {
+    const apply = (event: EventView) => {
+      if (event.id === target.id) return { ...event, ...patch };
+      if (patch.courseColor !== undefined && event.courseId === target.courseId)
+        return { ...event, courseColor: patch.courseColor };
+      return event;
+    };
+    setMonthState((prev) => prev.map(apply));
+    setUpcomingState((prev) => prev.map(apply));
   }
 
-  async function quickDelete(ev: EventView, scope: "this" | "all") {
+  async function quickDelete(ev: EventView, scope: EventChangeScope) {
+    if (ev.academicSource) return;
     // 옵티미스틱: 같은 강의·요일·시·분의 모든 회차를 미리 제거 (UTC 아닌 KST 기준)
     const targetIds = new Set<string>([ev.id]);
+    if (ev.repeatGroupId && scope !== "this") {
+      for (const other of [...monthState, ...upcomingState]) {
+        if (
+          other.repeatGroupId === ev.repeatGroupId &&
+          (scope === "all" || (other.repeatIndex ?? -1) >= (ev.repeatIndex ?? 0))
+        ) {
+          targetIds.add(other.id);
+        }
+      }
+    }
     if (scope === "all" && ev.kind === "class" && ev.courseId) {
       const evDate = new Date(ev.startsAt);
       const evKst = new Date(evDate.getTime() + 9 * 60 * 60 * 1000);
@@ -290,16 +394,16 @@ export function CalendarBoard({
     removeFromState((e) => targetIds.has(e.id));
     if (selected && targetIds.has(selected.id)) setSelected(null);
 
-    const res = await fetch(`/api/events/${ev.id}?scope=${scope}`, { method: "DELETE" });
-    const json = await res.json().catch(() => null);
-    if (!res.ok || !json?.ok) {
-      // 롤백
+    try {
+      const res = await fetch(`/api/events/${ev.id}?scope=${scope}`, { method: "DELETE" });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error ?? "일정을 삭제하지 못했어요.");
+      refreshCalendar();
+    } catch (error) {
       setMonthState(snapshotMonth);
       setUpcomingState(snapshotUpcoming);
-      alert(json?.error ?? "삭제 실패");
-      return;
+      setSaveNotice(error instanceof Error ? error.message : "일정을 삭제하지 못했어요.");
     }
-    router.refresh();
   }
 
   // 우클릭 대상이 일정인지(ctxEvent), 빈 셀인지(ctxDateIso)에 따라 메뉴 항목 달라짐
@@ -309,14 +413,24 @@ export function CalendarBoard({
     ? (() => {
         const recurring = ctxEvent.kind === "class" && !!ctxEvent.courseId;
         const items: ContextMenuItem[] = [
-          { label: "수정", onClick: () => setSelected(ctxEvent) },
-          { label: "삭제", destructive: true, onClick: () => quickDelete(ctxEvent, "this") },
+          {
+            label: "수정",
+            onClick: () => {
+              openEventDetails(ctxEvent, new DOMRect(ctx.state.pos.x, ctx.state.pos.y, 1, 1));
+              setEditFromMenu(true);
+            },
+          },
+          {
+            label: "삭제",
+            destructive: true,
+            onClick: () => setPendingDeletion({ event: ctxEvent, scope: "this" }),
+          },
         ];
         if (recurring) {
           items.push({
             label: "학기 전체 회차 삭제",
             destructive: true,
-            onClick: () => setConfirmDeleteAll(true),
+            onClick: () => setPendingDeletion({ event: ctxEvent, scope: "all" }),
           });
         }
         return items;
@@ -328,50 +442,143 @@ export function CalendarBoard({
             onClick: () => {
               setCreatePrefillDate(ctxDateIso);
               setCreatePrefillEndDate(null);
-              setCreatePrefillHour(null);
+              setCreatePrefillMinute(null);
               setCreating(true);
             },
           },
           {
             label: "이 날 일정 보기",
             onClick: () => {
-              setSelectedDate(ctxDateIso);
-              setSelected(null);
+              openDaySchedule(ctxDateIso, new DOMRect(ctx.state.pos.x, ctx.state.pos.y, 1, 1));
             },
           },
         ]
       : [];
 
-  const cells = useMemo(() => buildMonthCells(view.year, view.month), [view]);
+  const cells = useMemo(() => buildMonthCells(view.year, view.month, todayKey), [view, todayKey]);
+  const visibleRange = useMemo(() => {
+    if (scale === "year") {
+      return {
+        from: `${view.year}-01-01`,
+        to: `${view.year + 1}-01-01`,
+      };
+    }
+    if (scale === "month") {
+      return {
+        from: cells[0]?.iso ?? monthStartDateKey(view.year, view.month),
+        to: addDaysToDateKey(cells[cells.length - 1].iso, 1),
+      };
+    }
+    if (scale === "week") {
+      const from = startOfWeekDateKey(focusDate);
+      return { from, to: addDaysToDateKey(from, 7) };
+    }
+    return {
+      from: focusDate,
+      to: addDaysToDateKey(focusDate, scale === "agenda" ? AGENDA_DAYS : 1),
+    };
+  }, [cells, focusDate, scale, view.month, view.year]);
+  const focusedMonthStart = monthStartDateKey(view.year, view.month);
+  const dateInViewedMonth =
+    focusDate.slice(0, 7) === focusedMonthStart.slice(0, 7) ? focusDate : focusedMonthStart;
+  const [rangeLoading, setRangeLoading] = useState(false);
+  const [rangeError, setRangeError] = useState<string | null>(null);
+  const rangeRequest = useRef<AbortController | null>(null);
+
+  const loadVisibleRange = useCallback(async () => {
+    rangeRequest.current?.abort();
+    const controller = new AbortController();
+    rangeRequest.current = controller;
+    const { signal } = controller;
+    setRangeLoading(true);
+    setRangeError(null);
+    try {
+      const params = new URLSearchParams({
+        from: kstDateKeyToIso(visibleRange.from),
+        to: kstDateKeyToIso(visibleRange.to),
+      });
+      const response = await fetch(`/api/events?${params.toString()}`, { signal });
+      const json = (await response.json().catch(() => null)) as
+        | { ok: true; events: EventView[] }
+        | { ok: false; error: string }
+        | null;
+      if (signal.aborted) return;
+      if (!response.ok || !json?.ok) {
+        setRangeError(json && !json.ok ? json.error : "일정을 불러오지 못했어요.");
+        return;
+      }
+      setMonthState((previous) =>
+        replaceEventsInRange(previous, json.events, visibleRange.from, visibleRange.to),
+      );
+    } catch {
+      if (signal.aborted) return;
+      setRangeError("일정을 불러오지 못했어요. 잠시 후 다시 시도해주세요.");
+    } finally {
+      if (!signal.aborted) setRangeLoading(false);
+    }
+  }, [visibleRange.from, visibleRange.to]);
+
+  useEffect(() => {
+    void loadVisibleRange();
+    return () => rangeRequest.current?.abort();
+  }, [loadVisibleRange]);
   const monthLabel = useMemo(() => {
     if (scale === "year") return `${view.year}년`;
     if (scale === "month") return `${view.year}년 ${view.month + 1}월`;
-    const d = new Date(`${focusDate}T00:00:00+09:00`);
-    if (scale === "day") return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`;
-    // 주 뷰: 주 시작일 ~ 끝일
-    const dow = d.getDay();
-    const start = new Date(d);
-    start.setDate(d.getDate() - dow);
-    const end = new Date(start);
-    end.setDate(start.getDate() + 6);
-    const sameMonth = start.getMonth() === end.getMonth();
-    if (sameMonth) {
-      return `${start.getFullYear()}년 ${start.getMonth() + 1}월 ${start.getDate()}–${end.getDate()}일`;
+    const [year, month, day] = focusDate.split("-").map(Number);
+    if (scale === "day") return `${year}년 ${month}월 ${day}일`;
+    if (scale === "agenda") {
+      const [, endMonth, endDay] = addDaysToDateKey(focusDate, AGENDA_DAYS - 1)
+        .split("-")
+        .map(Number);
+      return `${month}월 ${day}일 – ${endMonth}월 ${endDay}일`;
     }
-    return `${start.getMonth() + 1}월 ${start.getDate()}일 – ${end.getMonth() + 1}월 ${end.getDate()}일`;
+    // 주 뷰: 주 시작일 ~ 끝일
+    const startKey = startOfWeekDateKey(focusDate);
+    const endKey = addDaysToDateKey(startKey, 6);
+    const [startYear, startMonth, startDay] = startKey.split("-").map(Number);
+    const [, endMonth, endDay] = endKey.split("-").map(Number);
+    const sameMonth = startMonth === endMonth;
+    if (sameMonth) {
+      return `${startYear}년 ${startMonth}월 ${startDay}–${endDay}일`;
+    }
+    return `${startMonth}월 ${startDay}일 – ${endMonth}월 ${endDay}일`;
   }, [scale, view, focusDate]);
+
+  const layerKey = layers.join(",");
+  const visibleEvents = useMemo(() => {
+    const enabled = new Set(layerKey.split(","));
+    return monthState.filter((event) => enabled.has(calendarLayerOf(event)));
+  }, [monthState, layerKey]);
 
   // 날짜 → 이벤트 그룹
   const byDate = useMemo(() => {
     const map = new Map<string, EventView[]>();
-    for (const e of monthState) {
-      const key = e.startsAt.slice(0, 10);
-      const list = map.get(key) ?? [];
-      list.push(e);
-      map.set(key, list);
+    for (const e of visibleEvents) {
+      for (const key of eventDisplayDateKeys(e)) {
+        const list = map.get(key) ?? [];
+        list.push(e);
+        map.set(key, list);
+      }
     }
     return map;
-  }, [monthState]);
+  }, [visibleEvents]);
+
+  // Up to three upcoming exams/deadlines: the nearest one alone can hide an exam two days later.
+  const upcomingStudy = visibleEvents
+    .filter((event) => {
+      if (!event.confirmed || !isStudyEvent(event)) return false;
+      const target = studyTargetTime(event);
+      return event.allDay ? kstDateKey(target) >= todayKey : Date.parse(target) >= currentTime;
+    })
+    .sort((a, b) => Date.parse(studyTargetTime(a)) - Date.parse(studyTargetTime(b)))
+    .map((event) => ({
+      event,
+      daysLeft:
+        dateKeyToDayNumber(kstDateKey(studyTargetTime(event))) - dateKeyToDayNumber(todayKey),
+    }))
+    .filter(({ daysLeft }) => daysLeft < AGENDA_DAYS)
+    .slice(0, 3);
 
   function navigate(delta: number) {
     if (scale === "year") {
@@ -387,163 +594,254 @@ export function CalendarBoard({
       });
       return;
     }
-    // 일 뷰: 1일씩. 주 뷰: 7일씩.
-    const step = scale === "day" ? delta : delta * 7;
-    const d = new Date(`${focusDate}T00:00:00+09:00`);
-    d.setDate(d.getDate() + step);
-    const pad = (n: number) => String(n).padStart(2, "0");
-    setFocusDate(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
+    const step = delta * (scale === "day" ? 1 : scale === "agenda" ? AGENDA_DAYS : 7);
+    setFocusDate(addDaysToDateKey(focusDate, step));
   }
 
-  function goToday() {
-    const now = new Date();
-    if (scale === "month" || scale === "year") {
-      setView({ year: now.getFullYear(), month: now.getMonth() });
-    }
-    const pad = (n: number) => String(n).padStart(2, "0");
-    setFocusDate(`${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`);
+  function jumpToDate(date: string) {
+    if (!Number.isFinite(dateKeyToDayNumber(date))) return;
+    const [year, month] = date.split("-").map(Number);
+    setView({ year, month: month - 1 });
+    setFocusDate(date);
+    setSelected(null);
+    setSelectedDate(null);
+    setSelectedAnchor(null);
+    setDatePickerOpen(false);
   }
 
-  if (monthEvents.length === 0 && upcoming.length === 0) {
-    return <EmptyState />;
+  function openManualEntry(date: string) {
+    setSelected(null);
+    setSelectedDate(null);
+    setSelectedAnchor(null);
+    setSaveNotice("");
+    setCreatePrefillDate(date);
+    setCreatePrefillEndDate(null);
+    setCreatePrefillMinute(null);
+    setCreating(true);
+  }
+
+  function openDaySchedule(date: string, anchor: DOMRect) {
+    setSelected(null);
+    setSelectedDate(date);
+    setSelectedAnchor(anchor);
+  }
+
+  function openEventDetails(event: EventView, anchor: DOMRect) {
+    setSelected(event);
+    setSelectedDate(null);
+    setEditFromMenu(false);
+    setSelectedAnchor(anchor);
+  }
+
+  function openTextEntry() {
+    setSaveNotice("");
+    setCreatePrefillDate(null);
+    setCreatePrefillEndDate(null);
+    setCreatePrefillMinute(null);
+    setCreating(true);
+  }
+
+  function closeCreateForm() {
+    setCreating(false);
+    setCreatePrefillDate(null);
+    setCreatePrefillEndDate(null);
+    setCreatePrefillMinute(null);
+  }
+
+  function refreshCalendar() {
+    void loadVisibleRange();
+    router.refresh();
+  }
+
+  function handleEventsSaved({ startsAt, count, complete }: DraftSaveResult) {
+    refreshCalendar();
+    if (!complete) return;
+
+    closeCreateForm();
+    const date = kstDateKey(startsAt);
+    const { year, month, day } = kstParts(startsAt);
+    setFocusDate(date);
+    setView({ year, month: month - 1 });
+    if (!layers.includes("personal")) updateLayers([...layers, "personal"]);
+    setSaveNotice(`${month}월 ${day}일 · 일정 ${count}개를 캘린더에 추가했어요.`);
   }
 
   return (
-    <div className="fade-up fade-up-1 sm:mt-8">
-      {/* AiEntryCard는 데스크톱에서만. 모바일은 캘린더 자체에 집중 + 우하단 FAB로 추가 */}
-      <div className="hidden sm:block">
-        <AiEntryCard
-          onOpen={() => {
-            setCreatePrefillDate(null);
-            setCreatePrefillEndDate(null);
-            setCreatePrefillHour(null);
-            setCreating(true);
-          }}
-        />
+    <div className="sm:mt-8">
+      <div className="px-3 py-3 sm:px-0 sm:pt-0 sm:pb-4">
+        <AiEntryCard onOpen={openTextEntry} />
+        <p
+          role="status"
+          className="mt-2 text-sm wght-560 text-[var(--color-apple-ink)] empty:sr-only"
+        >
+          {saveNotice}
+        </p>
       </div>
-      <section className="bg-white p-3 sm:elev-1 sm:rounded-[18px] sm:p-7">
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h2
-            className="text-[20px] wght-620 text-[var(--color-apple-ink)] sm:text-[22px]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
+      <section
+        aria-busy={rangeLoading}
+        className="fade-up fade-up-1 bg-white p-3 sm:elev-1 sm:rounded-[18px] sm:p-7"
+      >
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 sm:flex sm:flex-wrap">
+          <h2 className="col-start-1 row-start-1 text-[20px] wght-620 text-[var(--color-apple-ink)] sm:text-[22px]">
             {monthLabel}
           </h2>
-          {/* 컨트롤 묶음 — 좁은 폭(아이패드 세로·모바일 가로 등)에서 한 줄을 넘치면
-              우측이 잘려 토글·버튼이 사라지던 버그를 막는다. 넘치면 가로 스크롤로 전환해
-              모든 컨트롤에 접근 가능. 내부 항목은 shrink-0이라 찌그러지지 않는다.
-              스크롤바는 숨기되(scrollbar-width:none) 터치/트랙패드로 밀 수 있다. */}
-          <div className="-mx-1 flex max-w-full items-center gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:shrink-0">
-            {/* 모바일 전용 — 자연어 일정 추가. 아이콘만으로 폭 절약. 데스크톱은 본문 상단 카드가 1급. */}
-            <button
-              type="button"
-              onClick={() => {
-                setCreatePrefillDate(null);
-                setCreatePrefillEndDate(null);
-                setCreatePrefillHour(null);
-                setCreating(true);
-              }}
-              aria-label="빠른 일정 추가"
-              title="빠른 일정 추가"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[var(--color-apple-action)] text-white shadow-[0_2px_8px_-2px_rgba(0,113,227,0.35)] transition-transform active:scale-95 sm:hidden"
-            >
-              <svg width="14" height="14" viewBox="0 0 12 12" fill="none" aria-hidden>
-                <path
-                  d="M6 1.5l1 2.3 2.5.5-1.8 1.7.4 2.5L6 7.3l-2.2 1.2.4-2.5L2.5 4.3l2.5-.5L6 1.5z"
-                  stroke="currentColor"
-                  strokeWidth="1.2"
-                  strokeLinejoin="round"
-                  fill="currentColor"
-                />
-              </svg>
-            </button>
-            <NavButton onClick={() => navigate(-1)} aria-label="이전 달">
+          <div className="col-span-2 row-start-2 flex flex-wrap items-center gap-1 sm:ml-auto">
+            <NavButton onClick={() => navigate(-1)} aria-label={`이전 ${scaleLabel(scale)}`}>
               ‹
             </NavButton>
             <button
               type="button"
-              onClick={goToday}
-              className="rounded-full px-3 py-1.5 text-[13px] wght-560 text-[var(--color-apple-action)] hover:bg-[var(--color-apple-pearl)] sm:py-1 sm:text-[12px]"
+              onClick={() => jumpToDate(kstDateKey(new Date()))}
+              className="inline-flex h-11 items-center rounded-lg px-3 text-sm wght-560 text-[var(--color-apple-action)] hover:bg-[var(--color-apple-pearl)]"
             >
               오늘
             </button>
-            <NavButton onClick={() => navigate(1)} aria-label="다음 달">
+            <NavButton onClick={() => navigate(1)} aria-label={`다음 ${scaleLabel(scale)}`}>
               ›
             </NavButton>
-            {/* 스케일 토글 — 일/주/월. 모바일은 폭이 좁아 숨기고 월뷰 고정 (사용자 요구가 모이면 햄버거 메뉴로 이전). */}
-            <ScaleToggle scale={scale} onChange={setScale} className="ml-2 hidden sm:inline-flex" />
-            {/* 뷰 모드 토글 — 시간표만 vs 내 일정. 시간표만 클릭 시 자동 주 뷰.
-                모바일에선 공간 부족으로 숨김 — Phase 2 mobile 전용 UI에서 재배치 예정. */}
-            <ViewModeToggle
-              mode={viewMode}
-              onChange={setViewMode}
-              className="ml-1 hidden sm:inline-flex"
-            />
-            {/* 시간표 다시 올리기 — 데스크톱은 텍스트 링크, 모바일은 아이콘 버튼 */}
-            <span
-              aria-hidden
-              className="mx-1 hidden h-4 w-px bg-[var(--color-apple-hairline)] sm:inline-block"
-            />
-            <Link
-              href="/dashboard/calendar/import?kind=syllabus"
-              className="hidden rounded-full bg-[var(--color-apple-ink)] px-3.5 py-1.5 text-[13px] wght-620 text-white shadow-[0_8px_20px_-14px_rgba(20,30,50,0.45)] transition-all hover:-translate-y-px hover:shadow-[0_10px_26px_-14px_rgba(20,30,50,0.5)] sm:inline-block"
-              style={{ letterSpacing: "-0.012em" }}
+            <button
+              type="button"
+              aria-label="저장한 일정 검색"
+              onClick={() => setSearchOpen(true)}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-fg hover:bg-surface-strong"
             >
-              자료에서 일정 만들기
-            </Link>
-            <Link
-              href="/dashboard/calendar/import?kind=syllabus"
-              aria-label="자료에서 일정 만들기"
-              title="자료에서 일정 만들기"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[var(--color-apple-ink)] text-white shadow-[0_2px_8px_-2px_rgba(20,30,50,0.35)] transition-transform active:scale-95 sm:hidden"
+              <Search size={17} aria-hidden />
+            </button>
+            <button
+              type="button"
+              aria-label="날짜로 이동"
+              aria-expanded={datePickerOpen}
+              onClick={() => setDatePickerOpen((open) => !open)}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-fg hover:bg-surface-strong"
             >
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden>
-                <path
-                  d="M4.25 2.5h5.4L12 4.85v8.65H4.25A1.25 1.25 0 0 1 3 12.25v-8.5A1.25 1.25 0 0 1 4.25 2.5z"
-                  stroke="currentColor"
-                  strokeWidth="1.35"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M9.55 2.65V5h2.35M5.25 8h5.5M5.25 10.25h3.3"
-                  stroke="currentColor"
-                  strokeWidth="1.35"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </Link>
-            <Link
-              href="/dashboard/calendar/import?kind=timetable"
-              aria-label="시간표 다시 올리기"
-              title="시간표 다시 올리기"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] sm:hidden"
+              <CalendarDays size={18} aria-hidden />
+            </button>
+            <button
+              type="button"
+              aria-label="가져오기·연동"
+              onClick={() => setLinksOpen(true)}
+              className="inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-lg text-fg hover:bg-surface-strong sm:ml-1 sm:w-auto sm:border sm:border-line sm:px-2.5 sm:text-sm sm:wght-560"
             >
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-                <path
-                  d="M8 11V3.5M8 3.5l-2.5 2.5M8 3.5l2.5 2.5"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M3 11.5v.5c0 .8.7 1.5 1.5 1.5h7c.8 0 1.5-.7 1.5-1.5v-.5"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </Link>
-            <Link
-              href="/dashboard/calendar/import?kind=timetable"
-              className="hidden rounded-full px-3.5 py-1.5 text-[15px] wght-560 text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] sm:inline-block"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              시간표 다시 올리기
-            </Link>
+              <ArrowDownUp size={16} aria-hidden />
+              <span aria-hidden className="hidden sm:inline">
+                가져오기·연동
+              </span>
+            </button>
           </div>
+          <button
+            type="button"
+            onClick={() =>
+              openManualEntry(scale === "month" || scale === "year" ? dateInViewedMonth : focusDate)
+            }
+            className="col-start-2 row-start-1 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-accent px-3 text-sm wght-620 text-on-accent transition-opacity hover:opacity-90"
+          >
+            <Plus size={16} aria-hidden /> 일정 추가
+          </button>
         </div>
+        {datePickerOpen && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2">
+            <label htmlFor="calendar-date-jump" className="text-sm wght-560 text-fg">
+              이동할 날짜
+            </label>
+            <input
+              id="calendar-date-jump"
+              type="date"
+              value={scale === "month" || scale === "year" ? dateInViewedMonth : focusDate}
+              min="1900-01-01"
+              max="9998-12-31"
+              onChange={(event) => {
+                const value = event.currentTarget.value;
+                if (value && event.currentTarget.validity.valid) jumpToDate(value);
+              }}
+              className="min-h-11 max-w-full rounded-md border border-line bg-white px-3 text-fg"
+            />
+          </div>
+        )}
+
+        {/* Phones: view scale and layers share one swipeable row instead of two wrapped rows. */}
+        <div className="-mx-3 mt-2 flex items-center gap-2 overflow-x-auto px-3 py-1 [scrollbar-width:none] sm:mx-0 sm:mt-3 sm:flex-wrap sm:justify-between sm:overflow-visible sm:p-0">
+          <ScaleToggle scale={scale} onChange={setScale} />
+          <LayerFilters selected={layers} all={allLayers} onChange={updateLayers} />
+        </div>
+        {layers.length === 0 && (
+          <p className="mt-2 text-xs text-fg-muted">표시할 일정 종류를 선택해 주세요.</p>
+        )}
+
+        {academicInfo && layers.includes("academic") && (
+          <AcademicCalendarStatus
+            info={academicInfo}
+            onSchoolChange={() => {
+              setMonthState((events) => events.filter((event) => !event.academicSource));
+              void loadVisibleRange();
+            }}
+          />
+        )}
+
+        {scale !== "agenda" && upcomingStudy.length > 0 && (
+          <div className="mt-3 flex items-center gap-2 rounded-lg border border-line bg-surface py-1 pr-1 pl-2">
+            <ul
+              aria-label="다가오는 시험·마감"
+              className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-1 [scrollbar-width:none]"
+            >
+              {upcomingStudy.map(({ event, daysLeft }) => {
+                const soon = daysLeft <= 3;
+                return (
+                  <li key={event.id} className="shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => jumpToDate(kstDateKey(studyTargetTime(event)))}
+                      className={`inline-flex min-h-9 items-center gap-2 rounded-full border bg-white px-2.5 text-[13px] text-fg hover:border-[var(--color-apple-action)] ${
+                        event.kind === "exam" ? "border-urgent/40" : "border-line"
+                      }`}
+                    >
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[11px] wght-700 tabular-nums ${
+                          soon
+                            ? "bg-urgent text-white"
+                            : "bg-accent-soft text-[var(--color-apple-action)]"
+                        }`}
+                      >
+                        {daysLeft === 0 ? "오늘" : `D-${daysLeft}`}
+                      </span>
+                      <span className="wght-560">
+                        {event.kind === "exam"
+                          ? "시험"
+                          : event.kind === "assignment"
+                            ? "과제"
+                            : "발표"}
+                      </span>
+                      <span className="max-w-[220px] truncate">{formatEventCompact(event)}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <button
+              type="button"
+              onClick={() => {
+                setAgendaKindFilter("study");
+                setScale("agenda", todayKey);
+              }}
+              aria-label="시험·마감 모아보기"
+              className="inline-flex min-h-11 shrink-0 items-center px-2 text-xs wght-620 text-[var(--color-apple-action)] hover:underline"
+            >
+              <span aria-hidden className="mr-1 hidden sm:inline">
+                시험·마감
+              </span>
+              모아보기 →
+            </button>
+          </div>
+        )}
+
+        {rangeError && (
+          <button
+            type="button"
+            onClick={() => void loadVisibleRange()}
+            className="mt-3 text-left text-[12px] wght-560 text-[var(--color-urgent)]"
+          >
+            {rangeError} 다시 불러오기
+          </button>
+        )}
 
         {scale === "month" && (
           <>
@@ -555,87 +853,97 @@ export function CalendarBoard({
               ))}
             </ul>
 
-            <div className="mt-1 grid grid-cols-7 gap-px overflow-hidden rounded-[10px] bg-[var(--color-apple-hairline)]">
-              {cells.map((cell) => {
-                const dayEvents = byDate.get(cell.iso) ?? [];
-                const isSelectedDay = selectedDate === cell.iso;
-                const inDrag = dragRangeIsoSet.has(cell.iso);
+            <section
+              aria-label="월간 달력"
+              className="mt-1 grid gap-px overflow-hidden rounded-[10px] bg-[var(--color-apple-hairline)]"
+            >
+              {Array.from({ length: cells.length / 7 }, (_, index) => {
+                const week = cells.slice(index * 7, index * 7 + 7);
+                const dates = week.map((cell) => cell.iso);
+                const weekEvents = new Map(
+                  week.flatMap((cell) =>
+                    (byDate.get(cell.iso) ?? []).map((event) => [event.id, event] as const),
+                  ),
+                );
+                const spans = layoutEventSpans(
+                  [...weekEvents.values()].filter((event) => {
+                    const { start, end } = eventDateRange(event);
+                    return event.allDay || start !== end;
+                  }),
+                  dates,
+                ).filter((span) => span.lane < 2);
+                const spanRows = Math.max(0, ...spans.map((span) => span.lane + 1));
                 return (
-                  <DayCell
-                    key={cell.iso}
-                    cell={cell}
-                    events={dayEvents}
-                    kindLabel={kindLabel}
-                    isSelected={isSelectedDay}
-                    selectedEventId={selected?.id ?? null}
-                    isInDragRange={inDrag}
-                    onSelectDay={(anchorRect) => {
-                      // 상세(이벤트)나 날짜 패널이 열려 있으면 — 다른 곳을 누른 건 "닫고 싶다"는
-                      // 뜻이지 "추가"가 아니다. 먼저 닫기만 하고 끝낸다. 아무것도 안 열린
-                      // 상태에서 빈 셀을 눌렀을 때만 일정 추가를 띄운다.
-                      if (selected || selectedDate) {
-                        setSelected(null);
-                        setSelectedDate(null);
-                        setSelectedAnchor(null);
-                        return;
-                      }
-                      if (dayEvents.length === 0) {
-                        setCreatePrefillDate(cell.iso);
-                        setCreatePrefillEndDate(null);
-                        setCreatePrefillHour(null);
-                        setCreating(true);
-                        return;
-                      }
-                      setSelectedDate(cell.iso);
-                      setSelected(null);
-                      setSelectedAnchor(anchorRect ?? null);
-                    }}
-                    onSelectEvent={(e, anchorRect) => {
-                      setSelected(e);
-                      setSelectedAnchor(anchorRect);
-                      setSelectedDate(null);
-                    }}
-                    onContextDay={(pos) => {
-                      setCtxEvent(null);
-                      setCtxDateIso(cell.iso);
-                      ctx.bind.onContextMenu({
-                        preventDefault: () => {},
-                        stopPropagation: () => {},
-                        clientX: pos.x,
-                        clientY: pos.y,
-                      } as unknown as React.MouseEvent);
-                    }}
-                    onContextEvent={(e, pos) => {
-                      setCtxDateIso(null);
-                      openMenuFor(e);
-                      ctx.bind.onContextMenu({
-                        preventDefault: () => {},
-                        stopPropagation: () => {},
-                        clientX: pos.x,
-                        clientY: pos.y,
-                      } as unknown as React.MouseEvent);
-                    }}
-                    onDragStart={() => beginDrag(cell.iso)}
-                    onDragOver={() => extendDrag(cell.iso)}
-                    onDragEnd={() => endDrag()}
-                  />
+                  <div key={dates[0]} className="relative grid grid-cols-7 gap-px">
+                    {week.map((cell, column) => {
+                      const dayEvents = byDate.get(cell.iso) ?? [];
+                      const shownSpans = new Set(
+                        spans
+                          .filter((span) => span.first <= column && span.last >= column)
+                          .map((span) => span.event.id),
+                      );
+                      return (
+                        <DayCell
+                          key={cell.iso}
+                          cell={cell}
+                          events={dayEvents}
+                          spanRows={spanRows}
+                          shownSpans={shownSpans}
+                          isSelected={selectedDate === cell.iso}
+                          interactiveEvents={isDesktop}
+                          selectedEventId={selected?.id ?? null}
+                          isInDragRange={dragRangeIsoSet.has(cell.iso)}
+                          onSelectDay={(anchorRect) => {
+                            if (dayEvents.length === 0) {
+                              openManualEntry(cell.iso);
+                              return;
+                            }
+                            openDaySchedule(cell.iso, anchorRect);
+                          }}
+                          onSelectEvent={openEventDetails}
+                          onContextDay={(pos) => {
+                            setCtxEvent(null);
+                            setCtxDateIso(cell.iso);
+                            ctx.bind.onContextMenu({
+                              preventDefault: () => {},
+                              stopPropagation: () => {},
+                              clientX: pos.x,
+                              clientY: pos.y,
+                            } as unknown as React.MouseEvent);
+                          }}
+                          onContextEvent={openEventMenu}
+                          onDragStart={() => beginDrag(cell.iso)}
+                          onDragOver={() => extendDrag(cell.iso)}
+                          onDragEnd={endDrag}
+                        />
+                      );
+                    })}
+                    <EventSpanGrid
+                      view="month"
+                      spans={spans}
+                      dark={isDark}
+                      className="absolute inset-x-0 top-7 z-[2]"
+                      selectedId={selected?.id ?? ""}
+                      onSelect={openEventDetails}
+                      onContext={openEventMenu}
+                    />
+                  </div>
                 );
               })}
-            </div>
+            </section>
           </>
         )}
 
         {scale === "week" && (
           <WeekView
             weekStart={startOfWeekKst(focusDate)}
-            events={monthState}
+            todayKey={todayKey}
+            focusDate={focusDate}
+            events={visibleEvents}
             viewMode={viewMode}
-            onSelectEvent={(e, rect) => {
-              setSelected(e);
-              setSelectedAnchor(rect);
-              setSelectedDate(null);
-            }}
-            onSelectEmpty={(dateKey, hour) => {
+            onSelectDate={(date) => setScale("day", date)}
+            onSelectEvent={openEventDetails}
+            onSelectEmpty={(dateKey, minute) => {
               // 상세가 열려 있으면 빈 시간 클릭은 "닫기"로 해석 — 추가 모달 안 띄움.
               if (selected || selectedDate) {
                 setSelected(null);
@@ -645,7 +953,7 @@ export function CalendarBoard({
               }
               setCreatePrefillDate(dateKey);
               setCreatePrefillEndDate(null);
-              setCreatePrefillHour(hour);
+              setCreatePrefillMinute(minute);
               setCreating(true);
             }}
           />
@@ -654,14 +962,11 @@ export function CalendarBoard({
         {scale === "day" && (
           <DayView
             dateKey={focusDate}
-            events={monthState}
+            todayKey={todayKey}
+            events={visibleEvents}
             viewMode={viewMode}
-            onSelectEvent={(e, rect) => {
-              setSelected(e);
-              setSelectedAnchor(rect);
-              setSelectedDate(null);
-            }}
-            onSelectEmpty={(dateKey, hour) => {
+            onSelectEvent={openEventDetails}
+            onSelectEmpty={(dateKey, minute) => {
               // 상세가 열려 있으면 빈 시간 클릭은 "닫기"로 해석 — 추가 모달 안 띄움.
               if (selected || selectedDate) {
                 setSelected(null);
@@ -671,8 +976,24 @@ export function CalendarBoard({
               }
               setCreatePrefillDate(dateKey);
               setCreatePrefillEndDate(null);
-              setCreatePrefillHour(hour);
+              setCreatePrefillMinute(minute);
               setCreating(true);
+            }}
+          />
+        )}
+
+        {scale === "agenda" && (
+          <AgendaView
+            events={byDate}
+            startDate={focusDate}
+            today={todayKey}
+            kindFilter={agendaKindFilter}
+            onKindFilterChange={setAgendaKindFilter}
+            loading={rangeLoading}
+            onSelect={(event, anchor) => {
+              setSelected(event);
+              setSelectedAnchor(anchor);
+              setSelectedDate(null);
             }}
           />
         )}
@@ -680,42 +1001,18 @@ export function CalendarBoard({
         {scale === "year" && (
           <YearView
             year={view.year}
-            events={monthState}
+            todayIso={todayKey}
+            events={visibleEvents}
             onSelectMonth={(y, m) => {
               setView({ year: y, month: m });
               setScale("month");
             }}
             onSelectDay={(dateKey) => {
-              setFocusDate(dateKey);
-              setScale("day");
+              setScale("day", dateKey);
             }}
           />
         )}
       </section>
-
-      {/* 모바일 전용 FAB — 일정 추가. AiEntryCard 자리를 대체.
-          MobileTabBar(h-14) 위에 떠서 겹치지 않게 bottom 계산. */}
-      <button
-        type="button"
-        onClick={() => {
-          setCreatePrefillDate(null);
-          setCreatePrefillEndDate(null);
-          setCreatePrefillHour(null);
-          setCreating(true);
-        }}
-        aria-label="일정 추가"
-        className="fixed right-4 z-30 inline-flex h-12 w-12 items-center justify-center rounded-full bg-[var(--color-apple-action)] text-white shadow-[0_6px_20px_-4px_rgba(0,113,227,0.5)] transition-transform active:scale-95 sm:hidden"
-        style={{ bottom: "calc(72px + env(safe-area-inset-bottom))" }}
-      >
-        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden>
-          <path
-            d="M10 4v12M4 10h12"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-          />
-        </svg>
-      </button>
 
       {/* 데스크톱: 칩 옆 popover. 모바일: bottom sheet.
           isDesktop으로 한쪽만 렌더 — popover portal이라 CSS hidden 안 먹음. */}
@@ -732,17 +1029,21 @@ export function CalendarBoard({
           >
             {selected && (
               <EventDetailPanel
+                key={`${selected.id}:${editFromMenu}`}
+                initialEditing={editFromMenu}
                 event={selected}
                 kindLabel={kindLabel}
                 onClose={() => {
                   setSelected(null);
                   setSelectedAnchor(null);
                 }}
-                onDelete={(scope) => quickDelete(selected, scope)}
+                onRequestDelete={() => setPendingDeletion({ event: selected, scope: "this" })}
                 onPatched={(patch) => {
-                  patchInState(selected.id, patch);
-                  setSelected({ ...selected, ...patch });
-                  router.refresh();
+                  patchInState(selected, patch);
+                  setSelected((current) =>
+                    current?.id === selected.id ? { ...current, ...patch } : current,
+                  );
+                  refreshCalendar();
                 }}
               />
             )}
@@ -770,7 +1071,7 @@ export function CalendarBoard({
                 onAddOnDay={() => {
                   setCreatePrefillDate(selectedDate);
                   setCreatePrefillEndDate(null);
-                  setCreatePrefillHour(null);
+                  setCreatePrefillMinute(null);
                   setCreating(true);
                 }}
               />
@@ -787,14 +1088,18 @@ export function CalendarBoard({
         >
           {selected && (
             <EventDetailPanel
+              key={`${selected.id}:${editFromMenu}`}
+              initialEditing={editFromMenu}
               event={selected}
               kindLabel={kindLabel}
               onClose={() => setSelected(null)}
-              onDelete={(scope) => quickDelete(selected, scope)}
+              onRequestDelete={() => setPendingDeletion({ event: selected, scope: "this" })}
               onPatched={(patch) => {
-                patchInState(selected.id, patch);
-                setSelected({ ...selected, ...patch });
-                router.refresh();
+                patchInState(selected, patch);
+                setSelected((current) =>
+                  current?.id === selected.id ? { ...current, ...patch } : current,
+                );
+                refreshCalendar();
               }}
             />
           )}
@@ -808,7 +1113,7 @@ export function CalendarBoard({
               onAddOnDay={() => {
                 setCreatePrefillDate(selectedDate);
                 setCreatePrefillEndDate(null);
-                setCreatePrefillHour(null);
+                setCreatePrefillMinute(null);
                 setCreating(true);
               }}
             />
@@ -816,25 +1121,28 @@ export function CalendarBoard({
         </CalendarInspector>
       )}
 
+      <CalendarLinksDialog open={linksOpen} onClose={() => setLinksOpen(false)} />
+      {searchOpen && (
+        <CalendarSearchDialog
+          onClose={() => setSearchOpen(false)}
+          onSelect={(event, anchor) => {
+            const date = kstDateKey(event.startsAt);
+            setSearchOpen(false);
+            jumpToDate(date);
+            setScale("day", date);
+            openEventDetails(event, anchor);
+          }}
+        />
+      )}
+
       <EventCreateForm
         open={creating}
         courses={courses}
         prefillDateIso={createPrefillDate}
         prefillEndDateIso={createPrefillEndDate}
-        prefillHour={createPrefillHour}
-        onClose={() => {
-          setCreating(false);
-          setCreatePrefillDate(null);
-          setCreatePrefillEndDate(null);
-          setCreatePrefillHour(null);
-        }}
-        onCreated={() => {
-          setCreating(false);
-          setCreatePrefillDate(null);
-          setCreatePrefillEndDate(null);
-          setCreatePrefillHour(null);
-          router.refresh();
-        }}
+        prefillMinute={createPrefillMinute}
+        onClose={closeCreateForm}
+        onSaved={handleEventsSaved}
       />
 
       <ContextMenu
@@ -846,23 +1154,18 @@ export function CalendarBoard({
         items={ctxItems}
       />
 
-      <ConfirmDialog
-        open={confirmDeleteAll}
-        title="학기 전체 회차 삭제"
-        description={
-          ctxEvent
-            ? `"${formatEventLabel(ctxEvent)}"\n\n같은 요일·시간의 모든 회차가 삭제돼요. 되돌릴 수 없어요.`
-            : ""
-        }
-        confirmLabel="학기 전체 삭제"
-        destructive
-        onConfirm={async () => {
-          if (!ctxEvent) return;
-          await quickDelete(ctxEvent, "all");
-          setConfirmDeleteAll(false);
-        }}
-        onClose={() => setConfirmDeleteAll(false)}
-      />
+      {pendingDeletion && (
+        <CalendarDeleteDialog
+          event={pendingDeletion.event}
+          scope={pendingDeletion.scope}
+          onScopeChange={(scope) => setPendingDeletion({ ...pendingDeletion, scope })}
+          onClose={() => setPendingDeletion(null)}
+          onConfirm={async () => {
+            await quickDelete(pendingDeletion.event, pendingDeletion.scope);
+            setPendingDeletion(null);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -874,25 +1177,24 @@ export function CalendarBoard({
 function ScaleToggle({
   scale,
   onChange,
-  className,
 }: {
   scale: CalendarScale;
   onChange: (s: CalendarScale) => void;
-  className?: string;
 }) {
   const opts: Array<{ value: CalendarScale; label: string }> = [
     { value: "day", label: "일" },
     { value: "week", label: "주" },
     { value: "month", label: "월" },
     { value: "year", label: "년" },
+    { value: "agenda", label: "목록" },
   ];
   return (
     <div
       role="tablist"
       aria-label="보기 스케일"
-      className={`inline-flex items-center gap-0.5 rounded-[8px] bg-[var(--color-apple-pearl)] p-0.5 ${className ?? ""}`}
+      className="inline-flex shrink-0 items-center gap-0.5 rounded-[8px] bg-[var(--color-apple-pearl)] p-0.5"
     >
-      {opts.map((o) => {
+      {opts.map((o, index) => {
         const active = scale === o.value;
         return (
           <button
@@ -900,8 +1202,29 @@ function ScaleToggle({
             type="button"
             role="tab"
             aria-selected={active}
+            tabIndex={active ? 0 : -1}
             onClick={() => onChange(o.value)}
-            className={`inline-flex h-6 min-w-[26px] items-center justify-center rounded-[6px] px-2 text-[12px] transition-all ${
+            onKeyDown={(event) => {
+              const count = opts.length;
+              const next =
+                event.key === "ArrowRight"
+                  ? (index + 1) % count
+                  : event.key === "ArrowLeft"
+                    ? (index + count - 1) % count
+                    : event.key === "Home"
+                      ? 0
+                      : event.key === "End"
+                        ? count - 1
+                        : null;
+              if (next === null) return;
+              event.preventDefault();
+              event.currentTarget
+                .closest('[role="tablist"]')
+                ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+                [next]?.focus();
+              onChange(opts[next].value);
+            }}
+            className={`inline-flex h-11 min-w-11 items-center justify-center rounded-[6px] px-2 text-[12px] transition-colors ${
               active
                 ? "wght-620 bg-white text-[var(--color-apple-ink)] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
                 : "wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
@@ -916,49 +1239,46 @@ function ScaleToggle({
   );
 }
 
-/**
- * 시간표보기 / 내 일정 다 보기 토글. 시간표보기 클릭 시 부모가 자동으로 주 뷰로 전환.
- */
-function ViewModeToggle({
-  mode,
+function LayerFilters({
+  selected,
+  all,
   onChange,
-  className,
 }: {
-  mode: "all" | "timetable";
-  onChange: (m: "all" | "timetable") => void;
-  className?: string;
+  selected: CalendarLayer[];
+  all: boolean;
+  onChange: (next: CalendarLayer[] | null) => void;
 }) {
-  const opts: Array<{ value: "all" | "timetable"; label: string }> = [
-    { value: "all", label: "내 일정" },
-    { value: "timetable", label: "시간표만" },
-  ];
+  const controlClass =
+    "min-h-11 rounded-lg border border-line px-2.5 text-xs font-semibold text-fg-muted transition-colors hover:bg-surface aria-pressed:border-[var(--color-accent)] aria-pressed:bg-[var(--color-accent-soft)] aria-pressed:text-fg sm:px-3";
   return (
-    <div
-      role="tablist"
-      aria-label="보기 모드"
-      className={`inline-flex items-center gap-0.5 rounded-[8px] bg-[var(--color-apple-pearl)] p-0.5 ${className ?? ""}`}
-    >
-      {opts.map((o) => {
-        const active = mode === o.value;
+    <fieldset aria-label="표시할 일정" className="flex shrink-0 gap-1.5 sm:flex-wrap">
+      <button
+        type="button"
+        aria-pressed={all}
+        onClick={() => onChange(null)}
+        className={controlClass}
+      >
+        모두
+      </button>
+      {CALENDAR_LAYERS.map(({ id, label }) => {
+        const active = !all && selected.includes(id);
         return (
           <button
-            key={o.value}
+            key={id}
             type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => onChange(o.value)}
-            className={`inline-flex h-6 items-center justify-center rounded-[6px] px-2.5 text-[12px] transition-all ${
-              active
-                ? "wght-620 bg-white text-[var(--color-apple-ink)] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
-                : "wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
-            }`}
-            style={{ letterSpacing: "-0.012em" }}
+            aria-pressed={active}
+            className={controlClass}
+            onClick={() =>
+              onChange(
+                all ? [id] : active ? selected.filter((layer) => layer !== id) : [...selected, id],
+              )
+            }
           >
-            {o.label}
+            {label}
           </button>
         );
       })}
-    </div>
+    </fieldset>
   );
 }
 
@@ -976,7 +1296,7 @@ function NavButton({
       type="button"
       onClick={onClick}
       {...rest}
-      className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[16px] text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] sm:h-8 sm:w-8 sm:text-[15px]"
+      className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[16px] text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] sm:text-[15px]"
     >
       {children}
     </button>
@@ -986,8 +1306,10 @@ function NavButton({
 function DayCell({
   cell,
   events,
-  kindLabel,
+  spanRows,
+  shownSpans,
   isSelected,
+  interactiveEvents,
   selectedEventId,
   isInDragRange,
   onSelectDay,
@@ -1000,14 +1322,17 @@ function DayCell({
 }: {
   cell: MonthCell;
   events: EventView[];
-  kindLabel: Record<EventView["kind"], string>;
+  spanRows: number;
+  shownSpans: Set<string>;
   isSelected?: boolean;
+  /** 모바일은 날짜 전체를 눌러 큰 목록에서 선택하고, 데스크톱만 작은 칩을 직접 누른다. */
+  interactiveEvents: boolean;
   /** 클릭된 이벤트 id — 칩이 진해지는 selected 표시 */
   selectedEventId?: string | null;
   /** 드래그로 선택된 범위 안에 들어가있나 — 셀 배경 강조 */
   isInDragRange?: boolean;
   /** 셀 빈 영역 클릭 — 그 날 일정 모음 패널 열기. anchorRect는 데스크톱 popover 자리잡기용. */
-  onSelectDay?: (anchorRect?: DOMRect) => void;
+  onSelectDay?: (anchorRect: DOMRect) => void;
   /** 칩 클릭 — anchorRect는 popover가 옆에 자리 잡는 좌표 */
   onSelectEvent?: (e: EventView, anchorRect: DOMRect) => void;
   /** 셀 빈 영역 우클릭 — "이 날에 일정 추가" 메뉴 */
@@ -1021,20 +1346,21 @@ function DayCell({
   /** 드래그 종료 */
   onDragEnd?: () => void;
 }) {
-  void kindLabel;
+  const maxChips = Math.max(1, (interactiveEvents ? 4 : 3) - spanRows);
+  const singleDay = events
+    .filter((event) => {
+      const { start, end } = eventDateRange(event);
+      return !event.allDay && start === end;
+    })
+    .slice(0, maxChips);
+  const hiddenCount = events.length - singleDay.length - shownSpans.size;
 
-  // 셀에 직접 글씨로 보여줄 일정 최대 개수. 나머지는 "+N개 더"로 접고 날짜 탭 시 전체.
-  // 모바일도 데스크톱과 동일 4개 — "점 말고 글씨로 최대한 다" 요청.
-  const maxChips = 4;
-
-  function handleDayClick(e: React.MouseEvent) {
-    // 칩 클릭은 이벤트 자체에서 stopPropagation으로 막아둠. 빈 영역만 도달.
-    if (e.target !== e.currentTarget && !(e.target as HTMLElement).closest("[data-day-bg]")) {
-      return;
-    }
+  function handleDayClick(e: React.MouseEvent<HTMLButtonElement>) {
     // 데스크톱 popover가 이 셀 옆에 자리 잡도록 셀 자체의 DOMRect를 전달.
     // (anchorRect 없이 호출하면 popover가 화면 밖으로 밀려 빈 셀 클릭 시 안 뜸.)
-    const rect = e.currentTarget.getBoundingClientRect();
+    const rect =
+      e.currentTarget.parentElement?.getBoundingClientRect() ??
+      e.currentTarget.getBoundingClientRect();
     onSelectDay?.(rect);
   }
 
@@ -1045,12 +1371,8 @@ function DayCell({
     onContextDay?.({ x: e.clientX, y: e.clientY });
   }
 
-  function handleMouseDown(e: React.MouseEvent) {
-    // 오직 빈 영역에서만 드래그 시작 (칩 위에선 X)
+  function handleMouseDown(e: React.MouseEvent<HTMLButtonElement>) {
     if (e.button !== 0) return;
-    if (e.target !== e.currentTarget && !(e.target as HTMLElement).closest("[data-day-bg]")) {
-      return;
-    }
     onDragStart?.();
   }
   function handleMouseEnter() {
@@ -1062,84 +1384,68 @@ function DayCell({
 
   return (
     <div
-      data-day-bg
-      onClick={handleDayClick}
-      onContextMenu={handleDayContext}
-      onMouseDown={handleMouseDown}
-      onMouseEnter={handleMouseEnter}
-      onMouseUp={handleMouseUp}
-      // 모바일은 64px — iPhone 14 (844 - topbar 48 - tabbar 56 - 헤더 60 ≈ 680) ÷ 6주 = 약 113px 여유, 64×6 = 384px라 한 달이 풀스크린에 들어옴.
-      // 데스크톱은 118px 그대로.
-      className={`flex min-h-[64px] cursor-pointer flex-col gap-[1px] px-0.5 pt-0.5 pb-0 transition-all duration-200 sm:min-h-[118px] sm:px-0.5 sm:pt-1 sm:pb-0.5 ${
-        cell.inMonth ? "" : "opacity-40"
-      } ${isSelected ? "ring-1 ring-inset ring-[var(--color-apple-action)]" : ""} ${
-        isInDragRange ? "ring-2 ring-inset ring-[var(--color-apple-action)]" : ""
-      }`}
-      style={{
-        // 오늘 셀은 종이 위에 살짝 따뜻한 톤. 다른 날은 day-cell 토큰(다크 자동 swap). 드래그 중은 강조 톤.
-        backgroundColor: isInDragRange
-          ? "var(--color-apple-action-soft, #e6f0ff)"
-          : cell.isToday
-            ? "var(--color-surface-cream)"
-            : "var(--color-day-cell)",
-      }}
+      className={`relative flex min-h-[73px] min-w-0 flex-col px-0.5 pb-0.5 sm:min-h-[112px] ${
+        isSelected ? "ring-1 ring-inset ring-[var(--color-apple-action)]" : ""
+      } ${isInDragRange ? "ring-2 ring-inset ring-[var(--color-apple-action)]" : ""}`}
     >
-      <span
-        className={`self-end text-[12px] wght-450 tabular-nums ${
-          cell.isToday
-            ? "rounded-full bg-[var(--color-apple-action)] px-1.5 py-0.5 text-white"
-            : "text-[var(--color-apple-muted)]"
-        }`}
+      <button
+        type="button"
+        data-day-bg
+        aria-label={`${cell.date.getUTCMonth() + 1}월 ${cell.date.getUTCDate()}일, 일정 ${events.length}개${events.length > 0 ? `: ${events.slice(0, 3).map(formatEventCompact).join(", ")}` : ""}`}
+        onClick={handleDayClick}
+        onContextMenu={handleDayContext}
+        onMouseDown={handleMouseDown}
+        onMouseEnter={handleMouseEnter}
+        onMouseUp={handleMouseUp}
+        className="absolute inset-0 z-0 cursor-pointer outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-apple-action)]"
+        style={{
+          backgroundColor: isInDragRange
+            ? "var(--color-apple-action-soft, #e6f0ff)"
+            : cell.isToday
+              ? "var(--color-surface-cream)"
+              : "var(--color-day-cell)",
+        }}
+      />
+      <div className="pointer-events-none relative z-[1] flex h-7 items-center justify-end">
+        <span
+          className={`px-1 text-xs wght-560 tabular-nums ${
+            cell.isToday
+              ? "rounded-[4px] bg-[var(--color-apple-action)] text-white"
+              : cell.inMonth
+                ? "text-fg"
+                : "text-fg-muted opacity-65"
+          }`}
+        >
+          {cell.date.getUTCDate()}
+        </span>
+      </div>
+      <ul
+        className="pointer-events-none relative z-[1] flex min-w-0 flex-col gap-px"
+        style={{ marginTop: spanRows * 24 }}
       >
-        {cell.date.getDate()}
-      </span>
-      {/* 일정 — 모바일·데스크톱 모두 글씨 칩으로. 좁은 셀에선 이름이 …로 잘리되
-          "무슨 일정인지" 글자로 보이게(사용자 요청: 점 말고 글씨로 최대한 다).
-          모바일은 셀이 낮아 최대 3개, 데스크톱은 4개까지 + 나머지는 "+N개 더". */}
-      <ul className="flex min-w-0 flex-col gap-px">
-        {events.slice(0, maxChips).map((e) => {
-          const fullLabel = formatEventLabel(e);
-          const shortLabel = formatEventCompact(e);
-          const color = eventColor(e);
-          const isSelectedEvent = selectedEventId === e.id;
-          if (e.allDay) {
-            // 하루 종일 — 배경 흐릿 + 흰 텍스트 톤
-            return (
-              <li key={e.id}>
-                <EventChip
-                  event={e}
-                  selected={isSelectedEvent}
-                  allDay
-                  color={color}
-                  label={shortLabel}
-                  title={fullLabel}
-                  onClick={(rect) => onSelectEvent?.(e, rect)}
-                  onContext={(pos) => onContextEvent?.(e, pos)}
-                />
-              </li>
-            );
-          }
-          return (
-            <li key={e.id}>
-              <EventChip
-                event={e}
-                selected={isSelectedEvent}
-                allDay={false}
-                color={color}
-                label={shortLabel}
-                title={fullLabel}
-                onClick={(rect) => onSelectEvent?.(e, rect)}
-                onContext={(pos) => onContextEvent?.(e, pos)}
-              />
-            </li>
-          );
-        })}
-        {events.length > maxChips && (
-          <li
-            className="truncate pl-1 text-[10px] wght-560 text-[var(--color-apple-muted)] sm:pt-0.5 sm:text-[11px]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
-            + {events.length - maxChips}개 더
+        {singleDay.map((e) => (
+          <li key={e.id} className={interactiveEvents ? "pointer-events-auto" : undefined}>
+            <EventChip
+              event={e}
+              selected={selectedEventId === e.id}
+              label={formatEventCompact(e)}
+              title={formatEventLabel(e)}
+              interactive={interactiveEvents}
+              onClick={(rect) => onSelectEvent?.(e, rect)}
+              onContext={e.academicSource ? undefined : (pos) => onContextEvent?.(e, pos)}
+            />
+          </li>
+        ))}
+        {hiddenCount > 0 && (
+          <li className="pointer-events-auto">
+            <button
+              type="button"
+              aria-label={`${cell.date.getUTCMonth() + 1}월 ${cell.date.getUTCDate()}일 일정 ${hiddenCount}개 더 보기`}
+              onClick={handleDayClick}
+              className="block w-full truncate rounded-[4px] px-1 py-0.5 text-left text-[10px] wght-620 text-[var(--color-apple-action)] hover:bg-[var(--color-apple-pearl)] focus-visible:outline-2 sm:text-xs"
+            >
+              +{hiddenCount}개
+            </button>
           </li>
         )}
       </ul>
@@ -1147,40 +1453,42 @@ function DayCell({
   );
 }
 
-/**
- * 이벤트 chip — macOS 캘린더 톤.
- *
- * 시간 지정 일정: 투명 배경 + 좌측 색 도트 + 검은 텍스트. 클릭 시 색 배경 진해짐.
- * 하루 종일 일정: 색 배경 막대 (셀 가로 가득) + 흰 텍스트 톤. selected 시 진한 색.
- *
- * selected 상태:
- *   - 시간 지정: 배경에 옅은 색 + bold
- *   - 하루 종일: 배경 진해짐 + bold
- */
+const STUDY_TAG: Partial<Record<EventView["kind"], { label: string; className: string }>> = {
+  exam: { label: "시험", className: "text-urgent" },
+  assignment: { label: "과제", className: "text-[var(--color-apple-action)]" },
+  presentation: { label: "발표", className: "text-[var(--color-apple-action)]" },
+};
+
 function EventChip({
   event,
   selected,
-  allDay,
-  color,
   label,
   title,
+  interactive,
   onClick,
   onContext,
 }: {
   event: EventView;
   selected?: boolean;
-  allDay: boolean;
-  color: string;
   label: string;
   title?: string;
+  interactive: boolean;
   /** anchorRect: 칩 자체의 DOMRect — popover가 옆에 자리 잡을 좌표 */
   onClick: (anchorRect: DOMRect) => void;
   onContext?: (pos: { x: number; y: number }) => void;
 }) {
-  void event;
-
   const isDark = useIsDark();
+  const opacity = selected ? 18 : 0;
+  const backgroundColor = calendarEventBackground(event, isDark, opacity);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Exams and deadlines carry a short kind tag and heavier text so they stand out from classes.
+  const studyTag = isStudyEvent(event) ? STUDY_TAG[event.kind] : null;
+  const weight = selected || studyTag ? "wght-700" : "wght-450";
+  const tag = studyTag ? (
+    <span className={`mr-1 shrink-0 text-[10px] wght-700 sm:text-[11px] ${studyTag.className}`}>
+      {studyTag.label}
+    </span>
+  ) : null;
   const btnRef = useRef<HTMLButtonElement>(null);
 
   function handleContext(e: React.MouseEvent) {
@@ -1216,35 +1524,24 @@ function EventChip({
     }
   }
 
-  if (allDay) {
+  if (!interactive) {
     return (
-      <button
-        ref={btnRef}
-        type="button"
-        onClick={handleClick}
-        onContextMenu={handleContext}
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-        onTouchCancel={handleTouchEnd}
+      <span
+        aria-hidden
         title={title}
-        className="block w-full overflow-hidden whitespace-nowrap text-clip rounded-[3px] px-[3px] py-0 text-left text-[11px] wght-560 leading-[1.4] transition-all duration-150 hover:brightness-105 active:scale-[0.98] sm:rounded-[4px] sm:px-1 sm:text-[12px] sm:leading-[1.55]"
+        className={`relative flex w-full items-center rounded-[3px] px-1 py-0 text-left text-[11px] leading-[1.4] ${weight}`}
         style={{
-          // 다크: 라이트 파스텔을 alpha로 깔면 진흙 → hue 기반 진한 색으로 재구성(셀과 동일).
-          backgroundColor: selected
-            ? isDark
-              ? hexTintDark(color, true)
-              : toAlpha(color, 0.9)
-            : isDark
-              ? toAlpha(hexTintDark(color, false), 0.28)
-              : toAlpha(color, 0.18),
-          color: selected ? "white" : isDark ? "white" : "var(--color-apple-ink)",
+          backgroundColor,
+          color: "var(--color-apple-ink)",
           letterSpacing: "-0.03em",
         }}
       >
-        {label}
-      </button>
+        {tag}
+        <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-clip">{label}</span>
+      </span>
     );
   }
+
   // 시간 지정 — 글자만(좌측 색 세로 bar 제거. 사용자 요청: 세로선 빼고 글자 최대한).
   return (
     <button
@@ -1255,22 +1552,20 @@ function EventChip({
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       onTouchCancel={handleTouchEnd}
+      onTouchMove={handleTouchEnd}
       title={title}
       className={`group relative flex w-full items-center rounded-[3px] px-1 py-0 text-left text-[11px] leading-[1.4] transition-all duration-150 hover:bg-[var(--color-apple-pearl)] active:scale-[0.98] sm:rounded-[4px] sm:text-[12px] sm:leading-[1.55] ${
-        selected ? "wght-700" : "wght-450"
+        weight
       }`}
       style={{
-        backgroundColor: selected
-          ? isDark
-            ? toAlpha(hexTintDark(color, false), 0.2)
-            : toAlpha(color, 0.12)
-          : "transparent",
+        backgroundColor,
         color: "var(--color-apple-ink)",
         letterSpacing: "-0.03em",
       }}
     >
       {/* 한 줄 유지 + "…" 없이 글자 최대한 — 넘치면 끝에서 그냥 잘림(ellipsis 안 붙임).
           whitespace-nowrap + overflow-hidden만, text-ellipsis는 빼서 점 세 개 제거. */}
+      {tag}
       <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-clip">{label}</span>
     </button>
   );
@@ -1326,7 +1621,7 @@ function CalendarInspector({
     function onOutsideTouchMove(e: TouchEvent) {
       if (!isMobile) return;
       const target = e.target as Node | null;
-      if (target && sheetRef.current && sheetRef.current.contains(target)) return;
+      if (target && sheetRef.current?.contains(target)) return;
       onClose();
     }
     window.addEventListener("touchmove", onOutsideTouchMove, { passive: true });
@@ -1406,7 +1701,7 @@ function CalendarInspector({
           <div className="flex justify-center pt-2.5 pb-1">
             <span
               aria-hidden
-              className="block h-1 w-9 rounded-full bg-[var(--color-apple-hairline)]"
+              className="block h-1 w-9 rounded-[4px] bg-[var(--color-apple-hairline)]"
             />
           </div>
           {children}
@@ -1441,28 +1736,6 @@ function CalendarInspector({
   return createPortal(overlay, document.body);
 }
 
-/**
- * hex/rgb 색을 알파 섞은 rgba로 변환. 간단 hex 가정.
- * 실패 시 원본 그대로 반환 (CSS는 brightness 등으로 보정).
- */
-function toAlpha(input: string, alpha: number): string {
-  const hex = input.trim();
-  if (hex.startsWith("#") && (hex.length === 7 || hex.length === 4)) {
-    let r: number, g: number, b: number;
-    if (hex.length === 7) {
-      r = parseInt(hex.slice(1, 3), 16);
-      g = parseInt(hex.slice(3, 5), 16);
-      b = parseInt(hex.slice(5, 7), 16);
-    } else {
-      r = parseInt(hex[1] + hex[1], 16);
-      g = parseInt(hex[2] + hex[2], 16);
-      b = parseInt(hex[3] + hex[3], 16);
-    }
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-  }
-  return hex;
-}
-
 // ChipButton·UpcomingRow — 사이드바 제거(2026-05-23)로 함께 삭제됨.
 
 /**
@@ -1485,24 +1758,52 @@ function toAlpha(input: string, alpha: number): string {
  */
 function EventDetailPanel({
   event,
+  initialEditing = false,
   kindLabel,
   onClose,
-  onDelete,
+  onRequestDelete,
   onPatched,
 }: {
   event: EventView;
+  initialEditing?: boolean;
   kindLabel: Record<EventView["kind"], string>;
   onClose: () => void;
-  onDelete: (scope: "this" | "all") => Promise<void> | void;
+  onRequestDelete: () => void;
   onPatched: (patch: Partial<EventView>) => void;
 }) {
   void kindLabel; // kindLabel은 더 이상 본문에 표시 안 함. 정보 위계로 충분.
   void onClose; // popover/sheet가 외부 클릭으로 닫혀서 명시 X 버튼 불필요
 
   const mounted = useMounted();
-  const [editing, setEditing] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleteScope, setDeleteScope] = useState<"this" | "all">("this");
+  const [editing, setEditing] = useState(initialEditing);
+
+  if (event.academicSource) {
+    const start = kstParts(event.startsAt);
+    const end = kstParts(event.endsAt ?? event.startsAt);
+    const date = `${start.month}월 ${start.day}일`;
+    return (
+      <article className="grid gap-3 p-6">
+        <p className="text-xs font-semibold text-fg-muted" style={{ color: ACADEMIC_EVENT_COLOR }}>
+          학사 일정 · {event.academicSource.school}
+        </p>
+        <h3 className="break-words text-[22px] font-bold leading-tight text-fg">{event.title}</h3>
+        <p className="text-sm text-fg-muted">
+          {date}
+          {start.month !== end.month || start.day !== end.day
+            ? ` – ${end.month}월 ${end.day}일`
+            : ""}
+        </p>
+        <a
+          href={event.academicSource.url}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-accent)] hover:underline"
+        >
+          학교 공식 일정 보기 ↗
+        </a>
+      </article>
+    );
+  }
 
   const isRecurringClass = event.kind === "class" && !!event.courseId;
 
@@ -1511,7 +1812,7 @@ function EventDetailPanel({
       <EventEditForm
         event={event}
         isRecurringClass={isRecurringClass}
-        accentColor={eventColor(event)}
+        onCourseColorSaved={(courseColor) => onPatched({ courseColor })}
         onCancel={() => setEditing(false)}
         onSaved={(patch) => {
           setEditing(false);
@@ -1521,27 +1822,25 @@ function EventDetailPanel({
     );
   }
 
-  const date = new Date(event.startsAt);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const startOfDay = new Date(date);
-  startOfDay.setHours(0, 0, 0, 0);
-  const days = Math.round((startOfDay.getTime() - today.getTime()) / 86400000);
+  const date = kstParts(event.startsAt);
+  const days =
+    dateKeyToDayNumber(kstDateKey(event.startsAt)) - dateKeyToDayNumber(kstDateKey(new Date()));
   const dDayLabel = !mounted ? "" : days === 0 ? "오늘" : days < 0 ? `D+${-days}` : `D-${days}`;
   const accent = eventColor(event);
 
-  const weekday = ["일", "월", "화", "수", "목", "금", "토"][date.getDay()];
+  const weekday = ["일", "월", "화", "수", "목", "금", "토"][date.weekday];
 
   // 시간 — Apple Inspector는 시간을 큰 타이포로 강조. 종일·구간 일정도 같은 자리.
-  const timeStart = event.allDay
-    ? "종일"
-    : `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
-  const endDate = event.endsAt ? new Date(event.endsAt) : null;
-  const timeEnd =
-    endDate && !event.allDay
-      ? `${String(endDate.getHours()).padStart(2, "0")}:${String(endDate.getMinutes()).padStart(2, "0")}`
-      : null;
-  const dateLine = `${date.getMonth() + 1}월 ${date.getDate()}일 ${weekday}요일`;
+  const timeStart = event.allDay ? "종일" : kstTimeLabel(event.startsAt);
+  const endDate = event.endsAt ? event.endsAt : null;
+  const timeEnd = endDate && !event.allDay ? kstTimeLabel(endDate) : null;
+  const { start, end } = eventDateRange(event);
+  const endParts = kstParts(event.endsAt ?? event.startsAt);
+  const crossesDate =
+    start !== end || (!event.allDay && kstDateKey(event.endsAt ?? event.startsAt) !== start);
+  const dateLine = crossesDate
+    ? `${date.month}월 ${date.day}일 – ${endParts.month}월 ${endParts.day}일`
+    : `${date.month}월 ${date.day}일 ${weekday}요일`;
 
   // 헤드라인 1줄 — 사용자 요청 예시 "D-3 · 글로컬 영어 I". 학생에게 1급 정보.
   // course 없으면 D-day만, course 있으면 D-day · course.
@@ -1549,247 +1848,230 @@ function EventDetailPanel({
   if (dDayLabel) headlineParts.push(dDayLabel);
   if (event.courseName) headlineParts.push(event.courseName);
   const headline = headlineParts.join(" · ");
-
-  async function runDelete() {
-    const scope = isRecurringClass ? deleteScope : "this";
-    setConfirmDelete(false);
-    await onDelete(scope);
-  }
+  const action = studyAction(event);
 
   return (
-    <>
-      <article className="relative">
-        {/* 우상단 액션 — float. 본문 padding 위에 absolute로 띄움 (Apple Mail Inspector 톤). */}
-        <div className="absolute right-3 top-3 z-10 flex items-center gap-0.5">
-          <InspectorIconButton ariaLabel="수정" onClick={() => setEditing(true)}>
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
-              <path
-                d="M9.5 2.5l2 2-7 7H2.5v-2l7-7z"
-                stroke="currentColor"
-                strokeWidth="1.3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </InspectorIconButton>
-          <InspectorIconButton
-            ariaLabel="삭제"
-            destructive
-            onClick={() => {
-              setDeleteScope("this");
-              setConfirmDelete(true);
-            }}
+    <article className="relative">
+      {/* 우상단 액션 — float. 본문 padding 위에 absolute로 띄움 (Apple Mail Inspector 톤). */}
+      <div className="absolute right-3 top-3 z-10 flex items-center gap-0.5">
+        <InspectorIconButton ariaLabel="수정" onClick={() => setEditing(true)}>
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
+            <title>수정</title>
+            <path
+              d="M9.5 2.5l2 2-7 7H2.5v-2l7-7z"
+              stroke="currentColor"
+              strokeWidth="1.3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </InspectorIconButton>
+        <InspectorIconButton ariaLabel="삭제" destructive onClick={onRequestDelete}>
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
+            <title>삭제</title>
+            <path
+              d="M3 4h8M5.5 4V2.5h3V4M4 4l.5 8h5L10 4M6 6.5v3.5M8 6.5v3.5"
+              stroke="currentColor"
+              strokeWidth="1.3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </InspectorIconButton>
+      </div>
+
+      <div className="flex flex-col px-6 pb-6 pt-6">
+        {/* 헤드라인 한 줄 — kind 컬러로 정체성 표현. 점·뱃지 그릇 X.
+              사용자 명시: "D-3 · 글로컬 영어 I 한 줄 헤드라인". */}
+        {headline && (
+          <p
+            className="text-[12px] wght-620 tabular-nums"
+            style={{ letterSpacing: "-0.006em", color: accent }}
           >
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
-              <path
-                d="M3 4h8M5.5 4V2.5h3V4M4 4l.5 8h5L10 4M6 6.5v3.5M8 6.5v3.5"
-                stroke="currentColor"
-                strokeWidth="1.3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </InspectorIconButton>
+            {headline}
+          </p>
+        )}
+
+        {/* Display 제목 — 위계 가장 강함. Pretendard 가변 폰트 wght-620 + tight letter-spacing. */}
+        <h3
+          className="mt-2 text-[22px] leading-[1.2] wght-700 text-[var(--color-apple-ink)] pr-16"
+          style={{ letterSpacing: "-0.018em" }}
+        >
+          {event.title || formatEventLabel(event)}
+        </h3>
+
+        {/* 시간 — Apple Inspector 톤. 큰 타이포로 본 정보임을 표현. tabular-nums로 정렬. */}
+        <div className="mt-5">
+          <p
+            className="text-[14px] wght-450 text-[var(--color-apple-muted)]"
+            style={{ letterSpacing: "-0.012em" }}
+          >
+            {dateLine}
+          </p>
+          <p
+            className="mt-0.5 text-[28px] leading-[1.05] wght-560 tabular-nums text-[var(--color-apple-ink)]"
+            style={{ letterSpacing: "-0.022em" }}
+          >
+            {timeEnd ? (
+              <>
+                {timeStart}
+                <span className="mx-1.5 text-[var(--color-apple-muted)] wght-450">–</span>
+                {timeEnd}
+              </>
+            ) : (
+              timeStart
+            )}
+          </p>
         </div>
 
-        <div className="flex flex-col px-6 pb-6 pt-6">
-          {/* 헤드라인 한 줄 — kind 컬러로 정체성 표현. 점·뱃지 그릇 X.
-              사용자 명시: "D-3 · 글로컬 영어 I 한 줄 헤드라인". */}
-          {headline && (
-            <p
-              className="text-[12px] wght-620 tabular-nums"
-              style={{ letterSpacing: "-0.006em", color: accent }}
-            >
-              {headline}
-            </p>
-          )}
-
-          {/* Display 제목 — 위계 가장 강함. Pretendard 가변 폰트 wght-620 + tight letter-spacing. */}
-          <h3
-            className="mt-2 text-[22px] leading-[1.2] wght-700 text-[var(--color-apple-ink)] pr-16"
-            style={{ letterSpacing: "-0.018em" }}
-          >
-            {event.title || formatEventLabel(event)}
-          </h3>
-
-          {/* 시간 — Apple Inspector 톤. 큰 타이포로 본 정보임을 표현. tabular-nums로 정렬. */}
-          <div className="mt-5">
-            <p
-              className="text-[14px] wght-450 text-[var(--color-apple-muted)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              {dateLine}
-            </p>
-            <p
-              className="mt-0.5 text-[28px] leading-[1.05] wght-560 tabular-nums text-[var(--color-apple-ink)]"
-              style={{ letterSpacing: "-0.022em" }}
-            >
-              {timeEnd ? (
-                <>
-                  {timeStart}
-                  <span className="mx-1.5 text-[var(--color-apple-muted)] wght-450">–</span>
-                  {timeEnd}
-                </>
-              ) : (
-                timeStart
-              )}
-            </p>
-          </div>
-
-          {/* 비중·코스 링크 — 라벨 없이. 코스명은 헤드라인에 이미 나왔으니 비중만 (course 링크는 inline action). */}
-          {(event.weightPercent != null || event.courseName) && (
-            <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              {event.weightPercent != null && (
-                <span
-                  className="text-[13px] wght-560 tabular-nums text-[var(--color-apple-ink)]"
-                  style={{ letterSpacing: "-0.012em" }}
-                >
-                  비중 {event.weightPercent}%
-                </span>
-              )}
-              {event.courseName && (
-                <Link
-                  href={`/dashboard/study/${encodeURIComponent(event.courseName)}`}
-                  className="text-[12.5px] wght-450 text-[var(--color-apple-action)] hover:underline"
-                  style={{ letterSpacing: "-0.012em" }}
-                >
-                  {event.courseName} 자료 →
-                </Link>
-              )}
-            </div>
-          )}
-
-          {/* 메타 정보 — 위치·반복·알림. 라벨 없이 한 줄씩, 작은 회색 텍스트. macOS Inspector 톤. */}
-          {(event.location || event.recurrenceRule || event.reminderMinutes != null) && (
-            <ul className="mt-4 flex flex-col gap-1.5">
-              {event.location && (
-                <li
-                  className="text-[12.5px] wght-450 text-[var(--color-apple-ink)]"
-                  style={{ letterSpacing: "-0.012em" }}
-                >
-                  <span className="text-[var(--color-apple-muted)]">위치 </span>
-                  {event.location}
-                </li>
-              )}
-              {event.recurrenceRule && (
-                <li
-                  className="text-[12.5px] wght-450 text-[var(--color-apple-ink)]"
-                  style={{ letterSpacing: "-0.012em" }}
-                >
-                  <span className="text-[var(--color-apple-muted)]">반복 </span>
-                  {formatRecurrence(event.recurrenceRule)}
-                </li>
-              )}
-              {event.reminderMinutes != null && (
-                <li
-                  className="text-[12.5px] wght-450 text-[var(--color-apple-ink)]"
-                  style={{ letterSpacing: "-0.012em" }}
-                >
-                  <span className="text-[var(--color-apple-muted)]">알림 </span>
-                  {formatReminder(event.reminderMinutes)}
-                </li>
-              )}
-            </ul>
-          )}
-
-          {/* 메모 — 라벨·구분선 없이 공백으로 분리. Apple Notes 톤. */}
-          {event.notes && (
-            <p
-              className="mt-6 whitespace-pre-wrap text-[14px] leading-[1.6] wght-450 text-[var(--color-apple-ink)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              {event.notes}
-            </p>
-          )}
-
-          {(event.sourceMaterialId || event.sourceMaterialTitle || event.confidence != null) && (
-            <div className="mt-6 rounded-[12px] bg-[var(--color-apple-pearl)] px-4 py-4">
-              <p
-                className="text-[11.5px] wght-700 text-[var(--color-apple-muted)]"
+        {/* 비중·코스 링크 — 라벨 없이. 코스명은 헤드라인에 이미 나왔으니 비중만 (course 링크는 inline action). */}
+        {(event.weightPercent != null || event.courseName) && (
+          <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            {event.weightPercent != null && (
+              <span
+                className="text-[13px] wght-560 tabular-nums text-[var(--color-apple-ink)]"
                 style={{ letterSpacing: "-0.012em" }}
               >
-                자료 근거
-              </p>
-              <dl className="mt-3 grid gap-2">
-                <EvidenceLine
-                  label="출처"
-                  value={
-                    event.sourceMaterialTitle ??
-                    (event.sourceMaterialId
-                      ? "자료에서 찾은 일정"
-                      : event.confirmed
-                        ? "직접 확인한 일정"
-                        : "직접 입력한 일정")
-                  }
-                />
-                {event.notes && <EvidenceLine label="메모" value={event.notes} />}
-                <EvidenceLine
-                  label="상태"
-                  value={
-                    event.confirmed
-                      ? "확인됨"
-                      : event.confidence != null && event.confidence < 0.85
-                        ? "확인 필요"
-                        : "검토 전"
-                  }
-                  tone={
-                    !event.confirmed
-                      ? "var(--color-tint-assign-ink)"
-                      : "var(--color-tint-class-ink)"
-                  }
-                />
-                {event.confidence != null && (
-                  <EvidenceLine label="확신도" value={`${Math.round(event.confidence * 100)}%`} />
-                )}
-              </dl>
-            </div>
-          )}
-        </div>
-      </article>
-
-      <ConfirmDialog
-        open={confirmDelete}
-        title={isRecurringClass ? "수업 일정 삭제" : "일정 삭제"}
-        description={
-          isRecurringClass
-            ? `"${formatEventLabel(event)}"\n\n매주 반복되는 수업이에요. 어디까지 지울까요?`
-            : `"${formatEventLabel(event)}"\n\n이 일정을 지울까요? 되돌릴 수 없어요.`
-        }
-        confirmLabel={
-          isRecurringClass
-            ? deleteScope === "all"
-              ? "학기 전체 회차 삭제"
-              : "이 회차만 삭제"
-            : "삭제"
-        }
-        destructive
-        onConfirm={runDelete}
-        onClose={() => setConfirmDelete(false)}
-      >
-        {isRecurringClass && (
-          <div className="flex flex-col gap-1.5">
-            <span
-              className="text-[10px] wght-620 uppercase text-[var(--color-apple-muted)]"
-              style={{ letterSpacing: "0.08em" }}
-            >
-              적용 범위
-            </span>
-            <div className="flex gap-1.5">
-              <ScopeBtn
-                label="이 회차만"
-                active={deleteScope === "this"}
-                onClick={() => setDeleteScope("this")}
-              />
-              <ScopeBtn
-                label="학기 전체"
-                active={deleteScope === "all"}
-                onClick={() => setDeleteScope("all")}
-              />
-            </div>
+                비중 {event.weightPercent}%
+              </span>
+            )}
+            {event.courseName && (
+              <Link
+                href={`/dashboard/study/${event.courseId ?? encodeURIComponent(event.courseName)}`}
+                className="text-[12.5px] wght-450 text-[var(--color-apple-action)] hover:underline"
+                style={{ letterSpacing: "-0.012em" }}
+              >
+                {event.courseName} 자료 →
+              </Link>
+            )}
           </div>
         )}
-      </ConfirmDialog>
-    </>
+
+        {event.reminderMinutes != null && (
+          <p className="mt-4 text-[12.5px] text-[var(--color-apple-muted)]">
+            알림 {event.reminderMinutes === 0 ? "시작 시각" : `${event.reminderMinutes}분 전`}
+          </p>
+        )}
+
+        {action && (
+          <Link
+            href={action.href}
+            className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-line px-3 text-sm wght-620 text-[var(--color-apple-action)] hover:bg-surface-strong"
+          >
+            {action.label} →
+          </Link>
+        )}
+
+        {/* 위치 — 실제 저장·조회가 끝까지 연결된 정보만 노출한다. */}
+        {event.location && (
+          <ul className="mt-4 flex flex-col gap-1.5">
+            <li
+              className="text-[12.5px] wght-450 text-[var(--color-apple-ink)]"
+              style={{ letterSpacing: "-0.012em" }}
+            >
+              <span className="text-[var(--color-apple-muted)]">위치 </span>
+              {event.location}
+            </li>
+          </ul>
+        )}
+
+        {/* 메모 — 라벨·구분선 없이 공백으로 분리. Apple Notes 톤. */}
+        {event.notes && (
+          <p
+            className="mt-6 whitespace-pre-wrap text-[14px] leading-[1.6] wght-450 text-[var(--color-apple-ink)]"
+            style={{ letterSpacing: "-0.012em" }}
+          >
+            {event.notes}
+          </p>
+        )}
+
+        {(event.sourceMaterialId || event.sourceMaterialTitle || event.confidence != null) && (
+          <div className="mt-6 rounded-[12px] bg-[var(--color-apple-pearl)] px-4 py-4">
+            <p
+              className="text-[11.5px] wght-700 text-[var(--color-apple-muted)]"
+              style={{ letterSpacing: "-0.012em" }}
+            >
+              자료 근거
+            </p>
+            <dl className="mt-3 grid gap-2">
+              <EvidenceLine
+                label="출처"
+                value={
+                  event.sourceMaterialTitle ??
+                  (event.sourceMaterialId
+                    ? "자료에서 찾은 일정"
+                    : event.confirmed
+                      ? "직접 확인한 일정"
+                      : "직접 입력한 일정")
+                }
+              />
+              {event.notes && <EvidenceLine label="메모" value={event.notes} />}
+              <EvidenceLine
+                label="상태"
+                value={
+                  event.confirmed
+                    ? "확인됨"
+                    : event.confidence != null && event.confidence < 0.85
+                      ? "확인 필요"
+                      : "검토 전"
+                }
+                tone={
+                  !event.confirmed ? "var(--color-tint-assign-ink)" : "var(--color-tint-class-ink)"
+                }
+              />
+              {event.confidence != null && (
+                <EvidenceLine label="확신도" value={`${Math.round(event.confidence * 100)}%`} />
+              )}
+            </dl>
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function CalendarDeleteDialog({
+  event,
+  scope,
+  onScopeChange,
+  onClose,
+  onConfirm,
+}: {
+  event: EventView;
+  scope: EventChangeScope;
+  onScopeChange: (scope: EventChangeScope) => void;
+  onClose: () => void;
+  onConfirm: () => Promise<void>;
+}) {
+  const classSeries = event.kind === "class" && Boolean(event.courseId);
+  const recurring = classSeries || Boolean(event.repeatGroupId);
+  const affected =
+    scope === "following"
+      ? "이 일정부터"
+      : scope === "all"
+        ? classSeries
+          ? "학기 전체"
+          : "모든 반복 일정"
+        : "이 일정만";
+  return (
+    <ConfirmDialog
+      open
+      title={classSeries ? "수업 일정 삭제" : recurring ? "반복 일정 삭제" : "일정 삭제"}
+      description={`"${formatEventLabel(event)}"\n\n${recurring ? "어떤 일정을 삭제할까요?" : "이 일정을 지울까요? 되돌릴 수 없어요."}`}
+      confirmLabel={recurring ? `${affected} 삭제` : "삭제"}
+      destructive
+      onConfirm={onConfirm}
+      onClose={onClose}
+    >
+      {recurring && (
+        <RepeatScope
+          action="삭제"
+          classSeries={classSeries}
+          value={scope}
+          onChange={onScopeChange}
+        />
+      )}
+    </ConfirmDialog>
   );
 }
 
@@ -1835,8 +2117,8 @@ function InspectorIconButton({
       title={ariaLabel}
       className={
         destructive
-          ? "inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-urgent-soft)] hover:text-[var(--color-urgent)]"
-          : "inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
+          ? "inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-urgent-soft)] hover:text-[var(--color-urgent)]"
+          : "inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
       }
     >
       {children}
@@ -1880,11 +2162,8 @@ function DayDetailPanel({
 
   const mounted = useMounted();
   const [y, m, d] = dateIso.split("-").map(Number);
-  const localDate = new Date(y, m - 1, d);
-  const weekday = ["일", "월", "화", "수", "목", "금", "토"][localDate.getDay()];
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const days = Math.round((localDate.getTime() - today.getTime()) / 86400000);
+  const weekday = ["일", "월", "화", "수", "목", "금", "토"][weekdayOfDateKey(dateIso)];
+  const days = dateKeyToDayNumber(dateIso) - dateKeyToDayNumber(kstDateKey(new Date()));
   const dDayLabel = !mounted ? "" : days === 0 ? "오늘" : days < 0 ? `D+${-days}` : `D-${days}`;
 
   // 시간순 정렬
@@ -1920,21 +2199,18 @@ function DayDetailPanel({
       {sorted.length > 0 && (
         <ul className="mt-5 flex flex-col gap-0.5">
           {sorted.map((e) => {
-            const t = new Date(e.startsAt);
-            const tlabel = e.allDay
-              ? "종일"
-              : `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
+            const tlabel = eventTimeOnDay(e, dateIso);
             const accent = eventColor(e);
             return (
               <li key={e.id}>
                 <button
                   type="button"
                   onClick={() => onSelectEvent(e)}
-                  className="-mx-2 flex w-[calc(100%+1rem)] items-baseline gap-3 rounded-[7px] px-2 py-1.5 text-left transition-colors hover:bg-[var(--color-apple-pearl)]"
+                  className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-3 rounded-[7px] px-2 py-2 text-left transition-colors hover:bg-[var(--color-apple-pearl)]"
                 >
                   {/* 시간 — kind 컬러로 본문 텍스트. 닷·라벨 자리를 색이 대신함. */}
                   <span
-                    className="shrink-0 tabular-nums text-[12px] wght-620 w-[44px]"
+                    className="shrink-0 tabular-nums text-[12px] wght-620 w-[64px]"
                     style={{ letterSpacing: "-0.012em", color: accent }}
                   >
                     {tlabel}
@@ -1956,7 +2232,7 @@ function DayDetailPanel({
       <button
         type="button"
         onClick={onAddOnDay}
-        className="mt-6 inline-flex items-center gap-1 text-[13px] wght-560 text-[var(--color-apple-action)] transition-opacity hover:opacity-70"
+        className="mt-4 inline-flex min-h-11 items-center gap-1 pr-3 text-[13px] wght-560 text-[var(--color-apple-action)] transition-opacity hover:opacity-70"
         style={{ letterSpacing: "-0.012em" }}
       >
         <span aria-hidden className="text-[15px] leading-none">
@@ -1965,30 +2241,6 @@ function DayDetailPanel({
         이 날에 일정 추가
       </button>
     </article>
-  );
-}
-
-function ScopeBtn({
-  label,
-  active,
-  onClick,
-}: {
-  label: string;
-  active: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={
-        active
-          ? "rounded-[7px] bg-[var(--color-apple-ink)] px-2.5 py-1 text-[11.5px] wght-560 text-white"
-          : "rounded-[7px] px-2.5 py-1 text-[11.5px] wght-560 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
-      }
-    >
-      {label}
-    </button>
   );
 }
 
@@ -2003,16 +2255,116 @@ function ScopeBtn({
  *  - 우상단 ✓ (저장) / × (취소) 아이콘 버튼 — 상세와 같은 위치라 자연스럽게 토글
  *  - "일정 수정" 같은 generic 헤더 X — 화면 자체가 폼임을 입력 필드로 표현
  */
+function RepeatScope({
+  action,
+  classSeries,
+  value,
+  onChange,
+}: {
+  action: "수정" | "삭제";
+  classSeries: boolean;
+  value: EventChangeScope;
+  onChange: (scope: EventChangeScope) => void;
+}) {
+  return (
+    <label className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 text-sm text-fg">
+      {classSeries ? "수업 일정" : "반복 일정"} {action}
+      <span className="relative ml-auto">
+        <select
+          aria-label={`반복 일정 ${action}`}
+          className="min-h-11 appearance-none rounded-md bg-transparent pl-2 pr-6 text-right text-sm text-fg-muted outline-offset-2"
+          value={value}
+          onChange={(event) => onChange(event.currentTarget.value as EventChangeScope)}
+        >
+          <option value="this">이 일정만</option>
+          {!classSeries && <option value="following">이 일정부터</option>}
+          <option value="all">{classSeries ? "학기 전체" : "모든 반복 일정"}</option>
+        </select>
+        <ChevronDown
+          size={15}
+          aria-hidden
+          className="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 text-fg-muted"
+        />
+      </span>
+    </label>
+  );
+}
+
+type RepeatChoice = CalendarRepeatFrequency | "" | "legacy";
+
+function RepeatField({
+  frequency,
+  onFrequencyChange,
+  until,
+  onUntilChange,
+  dates,
+  validate = true,
+}: {
+  frequency: RepeatChoice;
+  onFrequencyChange: (frequency: RepeatChoice) => void;
+  until: string;
+  onUntilChange: (date: string) => void;
+  dates: ReturnType<typeof calendarRepeatEndDates> | null;
+  validate?: boolean;
+}) {
+  return (
+    <div className="border-t border-line">
+      <label className="flex min-h-11 items-center justify-between gap-3 text-sm text-fg">
+        반복
+        <span className="relative">
+          <select
+            aria-label="반복"
+            value={frequency}
+            onChange={(event) => onFrequencyChange(event.currentTarget.value as RepeatChoice)}
+            className="min-h-11 appearance-none rounded-md bg-transparent pl-2 pr-6 text-right text-sm text-fg-muted outline-offset-2"
+          >
+            <option value="">안 함</option>
+            {frequency === "legacy" && (
+              <option value="legacy" disabled>
+                기존 반복
+              </option>
+            )}
+            {Object.entries(calendarRepeatLabels).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            size={15}
+            aria-hidden
+            className="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 text-fg-muted"
+          />
+        </span>
+      </label>
+      {dates && (
+        <label className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 border-t border-line text-sm text-fg">
+          반복 종료일
+          <input
+            type="date"
+            value={until}
+            min={validate ? dates.min : undefined}
+            max={validate ? dates.max : undefined}
+            required={validate}
+            onChange={(event) => onUntilChange(event.currentTarget.value)}
+            className="min-h-11 max-w-full rounded-md bg-transparent px-1 text-sm tabular-nums text-fg-muted outline-offset-2"
+          />
+        </label>
+      )}
+    </div>
+  );
+}
+
 function EventEditForm({
   event,
   isRecurringClass,
-  accentColor,
+  onCourseColorSaved,
   onCancel,
   onSaved,
 }: {
   event: EventView;
   isRecurringClass: boolean;
-  accentColor: string;
+  onCourseColorSaved: (color: string | null) => void;
   onCancel: () => void;
   onSaved: (patch: Partial<EventView>) => void;
 }) {
@@ -2020,25 +2372,30 @@ function EventEditForm({
   const [startsAt, setStartsAt] = useState(isoToKstLocalInput(event.startsAt));
   const [endsAt, setEndsAt] = useState(event.endsAt ? isoToKstLocalInput(event.endsAt) : "");
   const [notes, setNotes] = useState(event.notes ?? "");
+  const [reminderMinutes, setReminderMinutes] = useState<number | null>(event.reminderMinutes);
   const [allDay, setAllDay] = useState(event.allDay);
   const [location, setLocation] = useState(event.location ?? "");
-  const [recurrence, setRecurrence] = useState<"" | "weekly" | "daily" | "monthly">(() => {
-    const r = (event.recurrenceRule ?? "").toUpperCase();
-    if (r.includes("FREQ=DAILY")) return "daily";
-    if (r.includes("FREQ=WEEKLY")) return "weekly";
-    if (r.includes("FREQ=MONTHLY")) return "monthly";
-    return "";
-  });
-  const [reminder, setReminder] = useState<"" | "0" | "10" | "60" | "1440">(() => {
-    if (event.reminderMinutes == null) return "";
-    const v = String(event.reminderMinutes);
-    if (v === "0" || v === "10" || v === "60" || v === "1440") return v;
-    return "";
-  });
-  const [color, setColor] = useState<string>(event.color ?? "");
-  const [scope, setScope] = useState<"this" | "all">("this");
+  const courseColorId = isRecurringClass && event.courseName ? event.courseId : null;
+  const originalColor = courseColorId
+    ? event.courseColor === "#0071e3"
+      ? null
+      : event.courseColor
+    : event.color;
+  const [color, setColor] = useState(originalColor ?? "");
+  const [scope, setScope] = useState<EventChangeScope>("this");
+  const initialFrequency = event.repeatFrequency ?? (event.repeatGroupId ? "legacy" : "");
+  const [frequency, setFrequency] = useState<RepeatChoice>(initialFrequency);
+  const [customUntil, setCustomUntil] = useState<string | null>(event.repeatUntil ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const repeatDates =
+    frequency && frequency !== "legacy"
+      ? calendarRepeatEndDates(startsAt.slice(0, 10), frequency)
+      : null;
+  const repeatUntil = repeatDates ? (customUntil ?? repeatDates.suggested) : "";
+  const repeatChanged =
+    frequency !== initialFrequency ||
+    (Boolean(repeatDates) && repeatUntil !== (event.repeatUntil ?? ""));
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -2053,25 +2410,12 @@ function EventEditForm({
         body.notes = notes.trim() || null;
       }
       if (allDay !== event.allDay) body.all_day = allDay;
+      if (reminderMinutes !== event.reminderMinutes) body.reminder_minutes = reminderMinutes;
       if (location.trim() !== (event.location ?? "")) {
         body.location = location.trim() || null;
       }
-      // recurrence: 폼은 단순화 — FREQ만 비교.
-      const currentFreq = (() => {
-        const r = (event.recurrenceRule ?? "").toUpperCase();
-        if (r.includes("FREQ=DAILY")) return "daily";
-        if (r.includes("FREQ=WEEKLY")) return "weekly";
-        if (r.includes("FREQ=MONTHLY")) return "monthly";
-        return "";
-      })();
-      if (recurrence !== currentFreq) {
-        body.recurrence_rule = recurrence ? `FREQ=${recurrence.toUpperCase()}` : null;
-      }
-      const currentReminder = event.reminderMinutes == null ? "" : String(event.reminderMinutes);
-      if (reminder !== currentReminder) {
-        body.reminder_minutes = reminder === "" ? null : Number(reminder);
-      }
-      if ((color || null) !== (event.color || null)) {
+      const colorChanged = color.toLowerCase() !== (originalColor ?? "").toLowerCase();
+      if (colorChanged && !courseColorId) {
         body.color = color || null;
       }
 
@@ -2086,22 +2430,50 @@ function EventEditForm({
         return `${raw.slice(0, 10)}T23:59`;
       };
 
-      // KST로 명시 해석 — 환경 독립 + 서버 매칭과 일관
-      const newStartIso = localInputToKstIso(composeStart(startsAt, allDay));
-      if (newStartIso !== event.startsAt) {
-        body.starts_at = newStartIso;
+      const originalStartInput = isoToKstLocalInput(event.startsAt);
+      const originalEndInput = event.endsAt ? isoToKstLocalInput(event.endsAt) : "";
+      const startsChanged = startsAt !== originalStartInput || allDay !== event.allDay;
+      const endsChanged = endsAt !== originalEndInput || allDay !== event.allDay;
+      const requestedStart = startsChanged
+        ? localInputToKstIso(composeStart(startsAt, allDay))
+        : undefined;
+      const requestedEnd = endsChanged
+        ? endsAt
+          ? localInputToKstIso(composeEnd(endsAt, allDay))
+          : null
+        : undefined;
+      const proposed = resolveSingleEventTimes({
+        originalStart: event.startsAt,
+        originalEnd: event.endsAt,
+        requestedStart,
+        requestedEnd,
+      });
+      if (!proposed.ok) {
+        setError(proposed.error);
+        return;
       }
-      const endLocal = composeEnd(endsAt, allDay);
-      if (endLocal) {
-        const newEndIso = localInputToKstIso(endLocal);
-        if (newEndIso !== event.endsAt) {
-          body.ends_at = newEndIso;
-        }
-      } else if (event.endsAt) {
-        body.ends_at = null;
+      if (requestedStart !== undefined) body.starts_at = proposed.startsAt;
+      if (requestedEnd !== undefined) body.ends_at = proposed.endsAt;
+      if (repeatChanged && frequency !== "legacy") {
+        body.repeat = frequency ? { frequency, until: repeatUntil } : null;
+        body.scope = "following";
       }
 
-      // 변경된 게 scope밖에 없으면 의미 없음
+      if (courseColorId && colorChanged) {
+        // An explicitly picked blue is distinct from the legacy lowercase auto-color marker.
+        const courseColor = color.toUpperCase() || null;
+        const response = await fetch(`/api/courses/${courseColorId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ color: courseColor }),
+        });
+        const result = await response.json();
+        if (!response.ok || !result.ok) {
+          setError(result.error ?? "과목 색상을 저장하지 못했어요.");
+          return;
+        }
+        onCourseColorSaved(courseColor);
+      }
       if (Object.keys(body).length <= 1) {
         onCancel();
         return;
@@ -2122,14 +2494,19 @@ function EventEditForm({
       if (typeof body.title === "string") patch.title = body.title;
       if (body.notes !== undefined) patch.notes = body.notes as string | null;
       if (typeof body.starts_at === "string") patch.startsAt = body.starts_at;
-      if (body.ends_at !== undefined) patch.endsAt = body.ends_at as string | null;
+      if (requestedStart !== undefined || requestedEnd !== undefined)
+        patch.endsAt = proposed.endsAt;
       if (body.all_day !== undefined) patch.allDay = body.all_day as boolean;
       if (body.location !== undefined) patch.location = body.location as string | null;
-      if (body.recurrence_rule !== undefined)
-        patch.recurrenceRule = body.recurrence_rule as string | null;
+      if (body.color !== undefined) patch.color = body.color as string | null;
       if (body.reminder_minutes !== undefined)
         patch.reminderMinutes = body.reminder_minutes as number | null;
-      if (body.color !== undefined) patch.color = body.color as string | null;
+      if (repeatChanged && frequency !== "legacy") {
+        patch.repeatFrequency = frequency || null;
+        patch.repeatUntil = frequency ? repeatUntil : null;
+        patch.repeatGroupId = frequency ? event.id : null;
+        patch.repeatIndex = frequency ? 0 : null;
+      }
       onSaved(patch);
     } catch (e) {
       setError(e instanceof Error ? e.message : "수정 실패");
@@ -2137,9 +2514,6 @@ function EventEditForm({
       setBusy(false);
     }
   }
-
-  // 사용자 강요: 좌측 컬러 바 X. 인스펙터 상세와 일관 — 그릇 없음.
-  void accentColor;
 
   return (
     <form onSubmit={handleSave} className="relative">
@@ -2150,9 +2524,10 @@ function EventEditForm({
           disabled={busy}
           aria-label="저장"
           title="저장"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--color-apple-action)] transition-colors hover:bg-[var(--color-apple-action-soft)] disabled:opacity-40"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--color-apple-action)] transition-colors hover:bg-[var(--color-apple-action-soft)] disabled:opacity-40"
         >
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
+            <title>저장</title>
             <path
               d="M2.5 7.5l3 3 6-7"
               stroke="currentColor"
@@ -2168,9 +2543,10 @@ function EventEditForm({
           disabled={busy}
           aria-label="취소"
           title="취소"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] disabled:opacity-40"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] disabled:opacity-40"
         >
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
+            <title>취소</title>
             <path
               d="M3.5 3.5l7 7M10.5 3.5l-7 7"
               stroke="currentColor"
@@ -2197,7 +2573,6 @@ function EventEditForm({
           onChange={(e) => setTitle(e.target.value)}
           required
           maxLength={120}
-          autoFocus
           placeholder="제목"
           className="mt-2 w-full border-0 bg-transparent p-0 pr-16 text-[22px] leading-[1.2] wght-700 text-[var(--color-apple-ink)] outline-none placeholder:wght-450 placeholder:text-[var(--color-apple-muted)]/55"
           style={{ letterSpacing: "-0.018em" }}
@@ -2205,41 +2580,32 @@ function EventEditForm({
 
         {/* 플로잉 폼 — 라벨 컬럼 X. underline-only 톤. */}
         <div className="mt-5 flex flex-col">
-          {/* 종일 toggle */}
-          <div className="flex items-center justify-between border-t border-[var(--color-apple-hairline-soft)] py-3">
-            <span
-              className="text-[14px] wght-450 text-[var(--color-apple-ink)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              종일
-            </span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={allDay}
-              onClick={() => setAllDay((v) => !v)}
-              className={`relative inline-flex h-[22px] w-[36px] flex-shrink-0 items-center rounded-full transition-colors ${
-                allDay ? "bg-[var(--color-apple-action)]" : "bg-[var(--color-apple-hairline)]"
-              }`}
-            >
-              <span
-                className={`inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow transition-transform ${
-                  allDay ? "translate-x-[16px]" : "translate-x-[2px]"
-                }`}
-              />
-            </button>
-          </div>
+          <AllDaySwitch checked={allDay} onChange={setAllDay} />
           <div className="border-t border-[var(--color-apple-hairline-soft)]">
             <input
               type={allDay ? "date" : "datetime-local"}
               value={allDay ? startsAt.slice(0, 10) : startsAt}
               onChange={(e) => {
-                const v = e.target.value;
-                if (allDay) setStartsAt(`${v}T00:00`);
-                else setStartsAt(v);
+                const value = e.target.value;
+                const next = allDay && value ? `${value}T00:00` : value;
+                if (startsAt && next && endsAt && !allDay) {
+                  const shift =
+                    Date.parse(localInputToKstIso(next)) - Date.parse(localInputToKstIso(startsAt));
+                  setEndsAt(
+                    isoToKstLocalInput(
+                      new Date(Date.parse(localInputToKstIso(endsAt)) + shift).toISOString(),
+                    ),
+                  );
+                } else if (startsAt && next && endsAt && allDay) {
+                  const shift =
+                    dateKeyToDayNumber(next.slice(0, 10)) -
+                    dateKeyToDayNumber(startsAt.slice(0, 10));
+                  setEndsAt(`${addDaysToDateKey(endsAt.slice(0, 10), shift)}T23:59`);
+                }
+                setStartsAt(next);
               }}
               required
-              aria-label="시작 시간"
+              aria-label={allDay ? "시작 날짜" : "시작 시간"}
               className="w-full border-0 bg-transparent py-3 text-[14px] tabular-nums text-[var(--color-apple-ink)] outline-none"
               style={{ letterSpacing: "-0.012em" }}
             />
@@ -2257,7 +2623,7 @@ function EventEditForm({
                 if (allDay) setEndsAt(`${v}T23:59`);
                 else setEndsAt(v);
               }}
-              aria-label="종료 시간"
+              aria-label={allDay ? "종료 날짜" : "종료 시간"}
               placeholder="종료 시간 추가"
               className="w-full border-0 bg-transparent py-3 text-[14px] tabular-nums text-[var(--color-apple-ink)] outline-none placeholder:wght-450 placeholder:text-[var(--color-apple-muted)]/55"
               style={{ letterSpacing: "-0.012em" }}
@@ -2275,87 +2641,46 @@ function EventEditForm({
               style={{ letterSpacing: "-0.012em" }}
             />
           </div>
-          {/* 반복 */}
-          <div className="flex items-center justify-between border-t border-[var(--color-apple-hairline-soft)] py-3">
-            <span
-              className="text-[14px] wght-450 text-[var(--color-apple-ink)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              반복
-            </span>
-            <select
-              value={recurrence}
-              onChange={(e) => setRecurrence(e.target.value as "" | "weekly" | "daily" | "monthly")}
-              aria-label="반복"
-              className="appearance-none border-0 bg-transparent text-right text-[14px] wght-450 text-[var(--color-apple-ink)] outline-none"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              <option value="">안 함</option>
-              <option value="daily">매일</option>
-              <option value="weekly">매주</option>
-              <option value="monthly">매월</option>
-            </select>
-          </div>
-          {/* 알림 */}
-          <div className="flex items-center justify-between border-t border-[var(--color-apple-hairline-soft)] py-3">
-            <span
-              className="text-[14px] wght-450 text-[var(--color-apple-ink)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              알림
-            </span>
-            <select
-              value={reminder}
-              onChange={(e) => setReminder(e.target.value as "" | "0" | "10" | "60" | "1440")}
-              aria-label="알림"
-              className="appearance-none border-0 bg-transparent text-right text-[14px] wght-450 text-[var(--color-apple-ink)] outline-none"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              <option value="">없음</option>
-              <option value="0">정시에</option>
-              <option value="10">10분 전</option>
-              <option value="60">1시간 전</option>
-              <option value="1440">하루 전</option>
-            </select>
-          </div>
-          {/* 색상 */}
-          <div className="flex items-center justify-between border-t border-[var(--color-apple-hairline-soft)] py-3">
-            <span
-              className="text-[14px] wght-450 text-[var(--color-apple-ink)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              색상
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setColor("")}
-                aria-label="자동 색상"
-                className={`relative inline-flex h-5 w-5 items-center justify-center rounded-full border text-[10px] wght-560 transition-colors ${
-                  color === ""
-                    ? "border-[var(--color-apple-ink)] bg-white text-[var(--color-apple-ink)]"
-                    : "border-[var(--color-apple-hairline)] bg-white text-[var(--color-apple-muted)] hover:border-[var(--color-apple-ink)]/40"
-                }`}
-              >
-                자동
-              </button>
-              {COLOR_SWATCHES.map((c) => {
-                const active = color.toLowerCase() === c.toLowerCase();
-                return (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setColor(c)}
-                    aria-label={`색상 ${c}`}
-                    className={`inline-flex h-5 w-5 items-center justify-center rounded-full transition-all ${
-                      active ? "ring-2 ring-offset-1 ring-[var(--color-apple-ink)]" : ""
-                    }`}
-                    style={{ backgroundColor: c }}
-                  />
-                );
-              })}
+          <EventColorField
+            value={color}
+            effectiveColor={eventColor({ ...event, color: null })}
+            course={
+              event.courseName ? { name: event.courseName, color: event.courseColor } : undefined
+            }
+            updatesCourse={Boolean(courseColorId)}
+            onChange={setColor}
+          />
+          {event.kind !== "class" && !event.recurrenceRule && (
+            <RepeatField
+              frequency={frequency}
+              dates={repeatDates}
+              until={repeatUntil}
+              validate={repeatChanged}
+              onUntilChange={setCustomUntil}
+              onFrequencyChange={(next) => {
+                setFrequency(next);
+                setCustomUntil(next === initialFrequency ? (event.repeatUntil ?? null) : null);
+              }}
+            />
+          )}
+          {repeatChanged && event.repeatGroupId && (
+            <p className="mb-2 text-xs text-fg-muted">
+              {frequency
+                ? "반복 변경은 이 일정부터 적용돼요."
+                : "이 일정 뒤의 반복 일정이 삭제돼요."}
+            </p>
+          )}
+          {!repeatChanged && (isRecurringClass || event.repeatGroupId) && (
+            <div className="border-t border-line">
+              <RepeatScope
+                action="수정"
+                classSeries={isRecurringClass}
+                value={scope}
+                onChange={setScope}
+              />
             </div>
-          </div>
+          )}
+          <ReminderField value={reminderMinutes} onChange={setReminderMinutes} allDay={allDay} />
           <div className="border-t border-[var(--color-apple-hairline-soft)]">
             <textarea
               value={notes}
@@ -2369,29 +2694,7 @@ function EventEditForm({
           </div>
         </div>
 
-        {/* 반복 수업 scope — 라벨 없이 segmented + 설명 한 줄. 인스펙터 톤 유지. */}
-        {isRecurringClass && (
-          <div className="mt-4 flex flex-col gap-1.5">
-            <div className="flex items-center gap-1.5">
-              <ScopeBtn
-                label="이 회차만"
-                active={scope === "this"}
-                onClick={() => setScope("this")}
-              />
-              <ScopeBtn
-                label="학기 전체"
-                active={scope === "all"}
-                onClick={() => setScope("all")}
-              />
-            </div>
-            <p className="text-[11px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
-              {scope === "all"
-                ? "같은 요일·시간의 모든 회차에 적용"
-                : "이 회차에만 적용, 다른 주는 그대로"}
-            </p>
-          </div>
-        )}
-
+        {!allDay && <EventConflictNotice start={startsAt} end={endsAt} ignoreId={event.id} />}
         {error && (
           <p className="mt-4 rounded-[8px] bg-[var(--color-urgent-soft)] px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent)]">
             {error}
@@ -2412,127 +2715,98 @@ function EventEditForm({
  * EventCreateForm·EventEditForm 모두 borderless underline-only flowing form으로 전환.
  */
 
-function EmptyState() {
-  return (
-    <div className="elev-1 mt-12 rounded-[18px] bg-white px-7 py-16 text-center fade-up fade-up-1 sm:py-20">
-      <p
-        className="text-[20px] wght-620 text-[var(--color-apple-ink)]"
-        style={{ letterSpacing: "-0.012em" }}
-      >
-        아직 일정이 없어요
-      </p>
-      <p className="mx-auto mt-3 max-w-[420px] text-[14px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]">
-        시간표·강의계획서를 올리면 강의·시험·과제·발표 일정 후보를 확인하고 캘린더에 넣을 수 있어요.
-      </p>
-      <a
-        href="/dashboard/calendar/import"
-        className="mt-7 inline-flex h-[44px] items-center rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-white transition-all hover:bg-[var(--color-apple-action-hover)]"
-      >
-        학교 자료 등록 →
-      </a>
-    </div>
-  );
-}
-
-function buildMonthCells(year: number, month: number): MonthCell[] {
-  const firstDay = new Date(year, month, 1);
-  const startWeekday = firstDay.getDay();
-  const start = new Date(year, month, 1 - startWeekday);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+function buildMonthCells(year: number, month: number, todayKey: string): MonthCell[] {
+  const firstDay = new Date(Date.UTC(year, month, 1));
+  const startWeekday = firstDay.getUTCDay();
+  const start = new Date(Date.UTC(year, month, 1 - startWeekday));
+  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const cellCount = Math.ceil((startWeekday + daysInMonth) / 7) * 7;
 
   const cells: MonthCell[] = [];
-  for (let i = 0; i < 42; i += 1) {
+  for (let i = 0; i < cellCount; i += 1) {
     const d = new Date(start);
-    d.setDate(start.getDate() + i);
+    d.setUTCDate(start.getUTCDate() + i);
     const iso = isoDate(d);
     cells.push({
       date: d,
       iso,
-      inMonth: d.getMonth() === month,
-      isToday: d.getTime() === today.getTime(),
+      inMonth: d.getUTCMonth() === month,
+      isToday: iso === todayKey,
     });
   }
   return cells;
 }
 
+function monthStartDateKey(year: number, zeroBasedMonth: number): string {
+  const date = new Date(Date.UTC(year, zeroBasedMonth, 1));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-01`;
+}
+
+function mergeEventsById(previous: EventView[], incoming: EventView[]): EventView[] {
+  const byId = new Map(previous.map((event) => [event.id, event]));
+  for (const event of incoming) byId.set(event.id, event);
+  return [...byId.values()].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+}
+
+function replaceEventsInRange(
+  previous: EventView[],
+  incoming: EventView[],
+  fromDateKey: string,
+  toDateKey: string,
+): EventView[] {
+  const outsideRange = previous.filter((event) => {
+    const { start, end } = eventDateRange(event);
+    return !(start < toDateKey && end >= fromDateKey);
+  });
+  return mergeEventsById(outsideRange, incoming);
+}
+
+/** 종일 다일 일정은 시작일 한 칸에만 숨지 않고 걸쳐 있는 모든 날짜에 표시한다. */
+function scaleLabel(scale: CalendarScale): string {
+  if (scale === "day") return "날짜";
+  if (scale === "week") return "주";
+  if (scale === "agenda") return "30일";
+  if (scale === "year") return "연도";
+  return "달";
+}
+
 function isoDate(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(d.getUTCDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
 }
 
-/**
- * 색 fallback — courseColor가 우선, 없으면 kind 기준 채도 낮은 컬러.
- * (이전 버전의 kindTint/KIND_TINT 파스텔 배경은 인스펙터 재설계에서 닷·뱃지와 함께 제거됨.)
- */
-export const KIND_FALLBACK_COLOR: Record<EventView["kind"], string> = {
-  exam: "#e0445e", // coral
-  assignment: "#cca06b", // mustard
-  presentation: "#7aa6d6", // cobalt
-  class: "#7fb38c", // sage
-  etc: "#a08bc4", // mauve
-};
-
-/**
- * EventCreateForm·EventEditForm의 색상 swatch row.
- * macOS Calendar 톤 — 채도 낮춘 6색. KIND_FALLBACK과 톤 일치.
- */
-export const COLOR_SWATCHES = [
-  "#e0445e", // coral
-  "#cca06b", // mustard
-  "#7fb38c", // sage
-  "#7aa6d6", // cobalt
-  "#a08bc4", // mauve
-  "#5a6470", // graphite
-] as const;
-
-/** RRULE FREQ만 보고 한국어 라벨 — 폼이 단순화돼 있어 FREQ=DAILY|WEEKLY|MONTHLY 케이스만 본다. */
-function formatRecurrence(rule: string): string {
-  const up = rule.toUpperCase();
-  if (up.includes("FREQ=DAILY")) return "매일";
-  if (up.includes("FREQ=WEEKLY")) return "매주";
-  if (up.includes("FREQ=MONTHLY")) return "매월";
-  if (up.includes("FREQ=YEARLY")) return "매년";
-  return rule;
+function AllDaySwitch({
+  checked,
+  onChange,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="flex min-h-11 w-full items-center justify-between border-t border-[var(--color-apple-hairline-soft)] text-left text-sm text-fg focus-visible:outline-2 focus-visible:outline-[var(--color-apple-action)]"
+    >
+      종일
+      <span
+        aria-hidden
+        className={`inline-flex h-5 w-8 items-center rounded-[4px] transition-colors ${checked ? "bg-[var(--color-apple-action)]" : "bg-[var(--color-apple-hairline)]"}`}
+      >
+        <span
+          className={`h-4 w-4 rounded-[4px] bg-white shadow transition-transform motion-reduce:transition-none ${checked ? "translate-x-3.5" : "translate-x-0.5"}`}
+        />
+      </span>
+    </button>
+  );
 }
 
-/** reminder_minutes → 사람 읽기 좋은 라벨. */
-function formatReminder(min: number): string {
-  if (min === 0) return "정시에";
-  if (min < 60) return `${min}분 전`;
-  if (min < 1440) {
-    const h = Math.round(min / 60);
-    return `${h}시간 전`;
-  }
-  const d = Math.round(min / 1440);
-  return `${d}일 전`;
-}
-
-export function kindColor(kind: EventView["kind"], courseColor: string | null): string {
-  if (courseColor) return courseColor;
-  return KIND_FALLBACK_COLOR[kind];
-}
-
-/**
- * 일정 색 최종 결정: event.color (사용자 직접 지정) > courseColor > kind fallback.
- */
-export function eventColor(e: EventView): string {
-  if (e.color) return e.color;
-  return kindColor(e.kind, e.courseColor);
-}
-
-/**
- * 테마 인지 이벤트 색 — 라이트는 원색(파스텔) 그대로, 다크는 hue 기반 밝은 액센트로.
- *
- * 캘린더 month/week/day 뷰가 `toAlpha(color, 0.18)` 배경 + `borderLeft: solid color`로
- * 칠하는데, 라이트 파스텔(명도 95+)은 다크 배경에서 옅고 둥둥 떠 보인다. 다크에선
- * 같은 hue를 S55 L58로 끌어올려(hexTintDark bg=false) 또렷한 액센트로 만든다.
- */
-export function eventColorThemed(e: EventView, isDark: boolean): string {
-  const base = eventColor(e);
-  return isDark ? hexTintDark(base, false) : base;
+function localClock(minutes: number) {
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
 /**
@@ -2546,9 +2820,9 @@ function EventCreateForm({
   courses,
   prefillDateIso,
   prefillEndDateIso,
-  prefillHour,
+  prefillMinute,
   onClose,
-  onCreated,
+  onSaved,
 }: {
   open: boolean;
   courses: CourseOption[];
@@ -2556,60 +2830,42 @@ function EventCreateForm({
   prefillDateIso?: string | null;
   /** 드래그로 잡은 종료 날짜 — start와 다르면 사용자가 범위 잡은 것 */
   prefillEndDateIso?: string | null;
-  /** 주/일 시간 그리드에서 빈 칸을 눌렀을 때의 KST 시각. */
-  prefillHour?: number | null;
+  /** 주/일 시간 그리드에서 누른 KST 자정 기준 분. */
+  prefillMinute?: number | null;
   onClose: () => void;
-  onCreated: () => void;
+  onSaved: (result: DraftSaveResult) => void;
 }) {
-  const defaultStart = useMemo(() => {
-    // 월 뷰는 기본 21:00, 주/일 시간 칸은 클릭한 KST 시각으로 시작.
-    const hour = Math.min(23, Math.max(0, prefillHour ?? 21));
-    const pad = (n: number) => String(n).padStart(2, "0");
-    if (prefillDateIso && /^\d{4}-\d{2}-\d{2}$/.test(prefillDateIso)) {
-      return `${prefillDateIso}T${pad(hour)}:00`;
-    }
-    const todayKstMs = Date.now() + 9 * 60 * 60 * 1000;
-    const todayKst = new Date(todayKstMs);
-    return `${todayKst.getUTCFullYear()}-${pad(todayKst.getUTCMonth() + 1)}-${pad(todayKst.getUTCDate())}T${pad(hour)}:00`;
-  }, [prefillDateIso, prefillHour]);
-
-  const defaultEnd = useMemo(() => {
-    const pad = (n: number) => String(n).padStart(2, "0");
-    if (prefillEndDateIso && /^\d{4}-\d{2}-\d{2}$/.test(prefillEndDateIso)) {
-      // 드래그로 범위 잡은 경우 — 끝 날짜 22:00 (1시간)
-      return `${prefillEndDateIso}T22:00`;
-    }
-    if (prefillDateIso && prefillHour != null) {
-      const endHour = prefillHour >= 23 ? "23:59" : `${pad(Math.max(0, prefillHour + 1))}:00`;
-      return `${prefillDateIso}T${endHour}`;
-    }
-    return "";
-  }, [prefillDateIso, prefillEndDateIso, prefillHour]);
+  const defaultStart = `${prefillDateIso ?? kstDateKey(new Date())}T${localClock(prefillMinute ?? 21 * 60)}`;
+  const defaultEnd = prefillEndDateIso
+    ? `${prefillEndDateIso}T23:59`
+    : prefillDateIso && prefillMinute != null
+      ? `${prefillMinute >= 1380 ? addDaysToDateKey(prefillDateIso, 1) : prefillDateIso}T${localClock((prefillMinute + 60) % 1440)}`
+      : "";
 
   // 기본 모드는 AI 입력. prefill (캘린더 셀 클릭 후 추가) 흐름은 수동 폼이 자연스러움.
   // 사용자가 명시한 날짜에 한 건 추가 의도가 명확하니 AI를 굳이 거치게 하지 않음.
-  const [mode, setMode] = useState<"ai" | "manual">(prefillDateIso ? "manual" : "ai");
-  useEffect(() => {
-    setMode(prefillDateIso ? "manual" : "ai");
-  }, [prefillDateIso]);
+  const [manualEntry, setManualEntry] = useState(false);
+  const manualMode = Boolean(prefillDateIso) || manualEntry;
 
   // 기본값 강요 X — 사용자가 명시적으로 선택. 그래야 "왜 시험이지?" 같은 어색함이 없음.
   const [kind, setKind] = useState<"exam" | "assignment" | "presentation" | "etc" | "">("");
+  const [frequency, setFrequency] = useState<CalendarRepeatFrequency | "">("");
+  const [customRepeatUntil, setCustomRepeatUntil] = useState<string | null>(null);
+  const requestId = useRef<string | null>(null);
   const [title, setTitle] = useState("");
   const [courseId, setCourseId] = useState<string>("");
   const [startsAt, setStartsAt] = useState(defaultStart);
   const [endsAt, setEndsAt] = useState(defaultEnd);
-  const [allDay, setAllDay] = useState(false);
+  const [allDay, setAllDay] = useState(Boolean(prefillEndDateIso));
   const [location, setLocation] = useState("");
-  /** "" | "weekly" | "daily" | "monthly" — 폼은 단순화. 상세 RRULE은 향후 확장. */
-  const [recurrence, setRecurrence] = useState<"" | "weekly" | "daily" | "monthly">("");
-  /** "" (없음) | "0" | "10" | "60" | "1440" — 분 단위 string으로 select value 운용. */
-  const [reminder, setReminder] = useState<"" | "0" | "10" | "60" | "1440">("");
   /** "" (자동 — courseColor 또는 kind fallback) | "#RRGGBB". */
   const [color, setColor] = useState<string>("");
   const [notes, setNotes] = useState("");
+  const [reminderMinutes, setReminderMinutes] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const repeatDates = frequency ? calendarRepeatEndDates(startsAt.slice(0, 10), frequency) : null;
+  const repeatUntil = repeatDates ? (customRepeatUntil ?? repeatDates.suggested) : "";
 
   // prefillDateIso 또는 defaultStart 바뀌면(=다른 날짜로 다시 열림) startsAt 동기화
   useEffect(() => {
@@ -2617,20 +2873,24 @@ function EventCreateForm({
   }, [defaultStart]);
   useEffect(() => {
     setEndsAt(defaultEnd);
-  }, [defaultEnd]);
+    setAllDay(Boolean(prefillEndDateIso));
+  }, [defaultEnd, prefillEndDateIso]);
 
   function reset() {
+    setManualEntry(false);
     setKind("");
+    setFrequency("");
+    setCustomRepeatUntil(null);
+    requestId.current = null;
     setTitle("");
     setCourseId("");
     setStartsAt(defaultStart);
     setEndsAt("");
     setAllDay(false);
     setLocation("");
-    setRecurrence("");
-    setReminder("");
     setColor("");
     setNotes("");
+    setReminderMinutes(null);
     setError(null);
   }
 
@@ -2662,27 +2922,38 @@ function EventCreateForm({
         const dateOnly = endsAt.slice(0, 10);
         return localInputToKstIso(`${dateOnly}T23:59`);
       })();
+      const rangeError = validateEventRange(startsIso, endsIso);
+      if (rangeError) {
+        setError(rangeError);
+        return;
+      }
 
-      // 반복 → RRULE 단순 매핑 (학기 끝까지 UNTIL은 향후 강의 학기와 연동)
-      const recurrenceRule = (() => {
-        if (!recurrence) return null;
-        if (recurrence === "daily") return "FREQ=DAILY";
-        if (recurrence === "weekly") return "FREQ=WEEKLY";
-        return "FREQ=MONTHLY";
-      })();
-
+      if (frequency) {
+        const result = buildRepeatOccurrences({
+          startsAt: startsIso,
+          endsAt: endsIso,
+          frequency,
+          until: repeatUntil,
+        });
+        if (result.error) {
+          setError(result.error);
+          return;
+        }
+      }
+      requestId.current ??= crypto.randomUUID();
       const body: Record<string, unknown> = {
+        request_id: requestId.current,
         kind,
         title: trimmed,
         starts_at: startsIso,
         notes: notes.trim() || null,
         all_day: allDay,
+        reminder_minutes: reminderMinutes,
       };
       if (courseId) body.course_id = courseId;
+      if (frequency) body.repeat = { frequency, until: repeatUntil };
       if (endsIso) body.ends_at = endsIso;
       if (location.trim()) body.location = location.trim();
-      if (recurrenceRule) body.recurrence_rule = recurrenceRule;
-      if (reminder !== "") body.reminder_minutes = Number(reminder);
       if (color) body.color = color;
 
       const res = await fetch("/api/events", {
@@ -2696,17 +2967,19 @@ function EventCreateForm({
         return;
       }
       reset();
-      onCreated();
+      onSaved({
+        startsAt: json.event?.startsAt ?? startsIso,
+        count: json.count ?? 1,
+        complete: true,
+      });
+    } catch {
+      setError("일정을 저장하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.");
     } finally {
       setBusy(false);
     }
   }
 
-  // 선택된 kind의 accent 컬러 (좌측 3px 바와 카테고리 chip active 톤에 사용)
-  const accentColor = kind ? KIND_FALLBACK_COLOR[kind] : "var(--color-apple-hairline)";
-
-  // accentColor는 더 이상 컬러 바에 사용 안 함. 향후 다른 affordance에 쓰일 수 있어 변수 유지.
-  void accentColor;
+  const course = courses.find((item) => item.id === courseId);
 
   return (
     <Modal
@@ -2722,27 +2995,23 @@ function EventCreateForm({
       // 사용자 요청 (2026-05-23): "폼 좀 더 타이트하게" — 440px sm 사이즈로 압축.
       chromeless
       size="sm"
-      title="새 일정"
+      title={manualMode ? "새 일정" : "문장으로 일정 추가"}
     >
-      {mode === "ai" ? (
+      {!manualMode ? (
         <EventAIDraftPanel
           courses={courses}
+          busy={busy}
+          setBusy={setBusy}
           onClose={() => {
             if (busy) return;
             reset();
             onClose();
           }}
-          onDone={(info) => {
-            // 부분 실패: 모달 유지(reset X)·캘린더만 새로고침. 사용자는 실패한 항목 보고 다시 시도 가능.
-            // 전부 성공: 종전 동작 — reset + 닫기 + 새로고침.
-            if (info?.partial) {
-              onCreated();
-              return;
-            }
-            reset();
-            onCreated();
+          onDone={(result) => {
+            if (result.complete) reset();
+            onSaved(result);
           }}
-          onSwitchToManual={() => setMode("manual")}
+          onSwitchToManual={() => setManualEntry(true)}
         />
       ) : (
         <form onSubmit={handleSubmit} className="flex flex-col gap-3.5 px-5 py-5">
@@ -2755,7 +3024,6 @@ function EventCreateForm({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             required
-            autoFocus
             maxLength={120}
             placeholder="새 일정"
             className="w-full border-0 bg-transparent p-0 text-[18px] leading-[1.2] wght-700 text-[var(--color-apple-ink)] outline-none placeholder:wght-450 placeholder:text-[var(--color-apple-muted)]/55"
@@ -2780,10 +3048,11 @@ function EventCreateForm({
                   key={k}
                   type="button"
                   onClick={() => setKind(k)}
+                  aria-pressed={isActive}
                   className={
                     isActive
-                      ? "rounded-full px-3 py-[5px] text-[12px] wght-620 text-white transition-colors"
-                      : "rounded-full border border-[var(--color-apple-hairline)] bg-white px-3 py-[5px] text-[12px] wght-560 text-[var(--color-apple-muted)] transition-colors hover:border-[var(--color-apple-ink)]/30 hover:text-[var(--color-apple-ink)]"
+                      ? "min-h-11 rounded-lg px-3 py-[5px] text-[12px] wght-620 text-white transition-colors"
+                      : "min-h-11 rounded-lg border border-[var(--color-apple-hairline)] bg-white px-3 py-[5px] text-[12px] wght-560 text-[var(--color-apple-muted)] transition-colors hover:border-[var(--color-apple-ink)]/30 hover:text-[var(--color-apple-ink)]"
                   }
                   style={isActive ? { backgroundColor: c } : undefined}
                 >
@@ -2796,30 +3065,7 @@ function EventCreateForm({
           {/* 플로잉 폼 — 라벨 컬럼 X. placeholder가 라벨 역할. 모든 input이 borderless underline.
             Apple Calendar의 "위치 또는 영상 통화 추가", "2026. 5. 19. ..." 식 placeholder-only. */}
           <div className="flex flex-col">
-            {/* 종일 toggle — Apple Calendar의 "하루 종일" 체크 톤. 좌측 텍스트 + 우측 switch. */}
-            <div className="flex items-center justify-between border-t border-[var(--color-apple-hairline-soft)] py-2.5">
-              <span
-                className="text-[13.5px] wght-450 text-[var(--color-apple-ink)]"
-                style={{ letterSpacing: "-0.012em" }}
-              >
-                종일
-              </span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={allDay}
-                onClick={() => setAllDay((v) => !v)}
-                className={`relative inline-flex h-[20px] w-[32px] flex-shrink-0 items-center rounded-full transition-colors ${
-                  allDay ? "bg-[var(--color-apple-action)]" : "bg-[var(--color-apple-hairline)]"
-                }`}
-              >
-                <span
-                  className={`inline-block h-[16px] w-[16px] transform rounded-full bg-white shadow transition-transform ${
-                    allDay ? "translate-x-[14px]" : "translate-x-[2px]"
-                  }`}
-                />
-              </button>
-            </div>
+            <AllDaySwitch checked={allDay} onChange={setAllDay} />
             {/* 시간 시작 */}
             <div className="border-t border-[var(--color-apple-hairline-soft)]">
               <input
@@ -2831,7 +3077,7 @@ function EventCreateForm({
                   else setStartsAt(v);
                 }}
                 required
-                aria-label="시작 시간"
+                aria-label={allDay ? "시작 날짜" : "시작 시간"}
                 className="w-full border-0 bg-transparent py-2.5 text-[13.5px] tabular-nums text-[var(--color-apple-ink)] outline-none"
                 style={{ letterSpacing: "-0.012em" }}
               />
@@ -2850,7 +3096,7 @@ function EventCreateForm({
                   if (allDay) setEndsAt(`${v}T23:59`);
                   else setEndsAt(v);
                 }}
-                aria-label="종료 시간"
+                aria-label={allDay ? "종료 날짜" : "종료 시간"}
                 placeholder="종료 시간 추가"
                 className="w-full border-0 bg-transparent py-2.5 text-[13.5px] tabular-nums text-[var(--color-apple-ink)] outline-none placeholder:wght-450 placeholder:text-[var(--color-apple-muted)]/55"
                 style={{ letterSpacing: "-0.012em" }}
@@ -2868,89 +3114,12 @@ function EventCreateForm({
                 style={{ letterSpacing: "-0.012em" }}
               />
             </div>
-            {/* 반복 */}
-            <div className="flex items-center justify-between border-t border-[var(--color-apple-hairline-soft)] py-2.5">
-              <span
-                className="text-[13.5px] wght-450 text-[var(--color-apple-ink)]"
-                style={{ letterSpacing: "-0.012em" }}
-              >
-                반복
-              </span>
-              <select
-                value={recurrence}
-                onChange={(e) =>
-                  setRecurrence(e.target.value as "" | "weekly" | "daily" | "monthly")
-                }
-                aria-label="반복"
-                className="appearance-none border-0 bg-transparent text-right text-[13.5px] wght-450 text-[var(--color-apple-ink)] outline-none"
-                style={{ letterSpacing: "-0.012em" }}
-              >
-                <option value="">안 함</option>
-                <option value="daily">매일</option>
-                <option value="weekly">매주</option>
-                <option value="monthly">매월</option>
-              </select>
-            </div>
-            {/* 알림 */}
-            <div className="flex items-center justify-between border-t border-[var(--color-apple-hairline-soft)] py-2.5">
-              <span
-                className="text-[13.5px] wght-450 text-[var(--color-apple-ink)]"
-                style={{ letterSpacing: "-0.012em" }}
-              >
-                알림
-              </span>
-              <select
-                value={reminder}
-                onChange={(e) => setReminder(e.target.value as "" | "0" | "10" | "60" | "1440")}
-                aria-label="알림"
-                className="appearance-none border-0 bg-transparent text-right text-[13.5px] wght-450 text-[var(--color-apple-ink)] outline-none"
-                style={{ letterSpacing: "-0.012em" }}
-              >
-                <option value="">없음</option>
-                <option value="0">정시에</option>
-                <option value="10">10분 전</option>
-                <option value="60">1시간 전</option>
-                <option value="1440">하루 전</option>
-              </select>
-            </div>
-            {/* 색상 — 자동(코스/카테고리 색) + 6개 팔레트. 좌측 점 X — 우측 정렬 swatch row. */}
-            <div className="flex items-center justify-between border-t border-[var(--color-apple-hairline-soft)] py-2.5">
-              <span
-                className="text-[13.5px] wght-450 text-[var(--color-apple-ink)]"
-                style={{ letterSpacing: "-0.012em" }}
-              >
-                색상
-              </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setColor("")}
-                  aria-label="자동 색상"
-                  className={`relative inline-flex h-[18px] w-[18px] items-center justify-center rounded-full border text-[9px] wght-560 transition-colors ${
-                    color === ""
-                      ? "border-[var(--color-apple-ink)] bg-white text-[var(--color-apple-ink)]"
-                      : "border-[var(--color-apple-hairline)] bg-white text-[var(--color-apple-muted)] hover:border-[var(--color-apple-ink)]/40"
-                  }`}
-                >
-                  자동
-                </button>
-                {COLOR_SWATCHES.map((c) => {
-                  const active = color.toLowerCase() === c.toLowerCase();
-                  return (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => setColor(c)}
-                      aria-label={`색상 ${c}`}
-                      className={`inline-flex h-[18px] w-[18px] items-center justify-center rounded-full transition-all ${
-                        active ? "ring-2 ring-offset-1 ring-[var(--color-apple-ink)]" : ""
-                      }`}
-                      style={{ backgroundColor: c }}
-                    />
-                  );
-                })}
-              </div>
-            </div>
+            <EventColorField
+              value={color}
+              effectiveColor={KIND_FALLBACK_COLOR[kind || "etc"]}
+              course={course}
+              onChange={setColor}
+            />
             {/* 강의 선택 */}
             {courses.length > 0 && (
               <div className="border-t border-[var(--color-apple-hairline-soft)]">
@@ -2970,6 +3139,17 @@ function EventCreateForm({
                 </select>
               </div>
             )}
+            <RepeatField
+              frequency={frequency}
+              dates={repeatDates}
+              until={repeatUntil}
+              onUntilChange={setCustomRepeatUntil}
+              onFrequencyChange={(next) => {
+                if (next !== "legacy") setFrequency(next);
+                setCustomRepeatUntil(null);
+              }}
+            />
+            <ReminderField value={reminderMinutes} onChange={setReminderMinutes} allDay={allDay} />
             {/* 메모 */}
             <div className="border-t border-[var(--color-apple-hairline-soft)]">
               <textarea
@@ -2983,6 +3163,15 @@ function EventCreateForm({
               />
             </div>
           </div>
+
+          {!allDay && title.trim() && (
+            <EventConflictNotice
+              start={startsAt}
+              end={endsAt}
+              frequency={frequency || undefined}
+              until={repeatUntil}
+            />
+          )}
 
           {error && (
             <p className="rounded-[8px] bg-[var(--color-urgent-soft)] px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent)]">
@@ -3009,7 +3198,7 @@ function EventCreateForm({
             <button
               type="submit"
               disabled={busy || !kind || !title.trim()}
-              className="rounded-full bg-[var(--color-apple-action)] px-4 py-1.5 text-[13px] wght-620 text-white transition-opacity hover:bg-[var(--color-apple-action-hover)] disabled:opacity-40"
+              className="min-h-11 rounded-full bg-accent px-4 py-1.5 text-[13px] wght-620 text-on-accent transition-opacity hover:opacity-90 disabled:opacity-40"
               style={{ letterSpacing: "-0.012em" }}
             >
               {busy ? "추가 중…" : "추가"}

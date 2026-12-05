@@ -1,10 +1,11 @@
 import Link from "next/link";
+import { BrandMark } from "@/components/brand-mark";
 
 export default function PrivacyPage() {
   return (
     <main className="min-h-screen bg-white px-5 py-8 text-[var(--color-apple-ink)] sm:px-8 sm:py-12">
       <div className="mx-auto max-w-[760px]">
-        <Header eyebrow="Privacy" title="개인정보처리방침" />
+        <Header title="개인정보처리방침" />
 
         <section className="mt-10 space-y-8 text-[14px] leading-[1.8] wght-450 text-[var(--color-apple-muted)]">
           <PolicyBlock title="1. 수집하는 정보">
@@ -17,7 +18,9 @@ export default function PrivacyPage() {
           </PolicyBlock>
           <PolicyBlock title="3. 자료 처리 원칙">
             사용자가 올린 강의자료와 일정 정보는 사용자의 학습 흐름을 만들기 위한 목적으로
-            처리됩니다. 공개 기능이나 팀 공유 기능이 없는 한 다른 사용자에게 노출하지 않습니다.
+            처리됩니다. 공개 기능이나 팀 공유 기능이 없는 한 다른 사용자에게 노출하지 않습니다. 자료
+            처리 오류가 발생하면 담당 관리자가 원인 확인을 위해 관련 원본을 내려받을 수 있으며, 이
+            접근은 운영 기록에 남습니다.
           </PolicyBlock>
           <PolicyBlock title="4. 보관과 삭제">
             사용자는 계정 설정에서 계정 삭제를 요청할 수 있으며, 삭제 요청이 완료되면 관련 데이터와
@@ -33,22 +36,19 @@ export default function PrivacyPage() {
   );
 }
 
-function Header({ eyebrow, title }: { eyebrow: string; title: string }) {
+function Header({ title }: { title: string }) {
   return (
     <header>
       <Link
         href="/"
         className="inline-flex items-center gap-2 text-[13px] wght-620 text-[var(--color-apple-muted)] transition-colors hover:text-[var(--color-apple-ink)]"
       >
-        <span className="flex h-7 w-7 items-center justify-center rounded-[8px] bg-[var(--color-apple-ink)] text-[12px] wght-700 text-white">
-          a
-        </span>
+        <BrandMark size={26} />
         arch
       </Link>
-      <p className="mt-12 text-[12px] wght-700 uppercase text-[var(--color-apple-action)]">
-        {eyebrow}
-      </p>
-      <h1 className="mt-3 text-[38px] leading-[1.08] wght-700 sm:text-[52px]">{title}</h1>
+      <h1 className="mt-12 text-[38px] leading-[1.06] wght-760 tracking-[-0.045em] sm:text-[52px]">
+        {title}
+      </h1>
       <p className="mt-4 text-[13px] wght-450 text-[var(--color-apple-muted)]">
         시행일: 2026년 5월 27일
       </p>

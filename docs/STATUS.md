@@ -1,215 +1,122 @@
-# 현재 구현 상태 (2026-05-28 기준, 최종 갱신)
+# 기능 구현 현황 — 2026-12-05
 
-> 이 문서는 **지금 무엇이 살아있고 무엇이 미구현인지**의 단일 출처다.
-> 청사진(설계 의도)은 [ARCHITECTURE.md](ARCHITECTURE.md), 제품 범위는 [PRODUCT.md](PRODUCT.md).
+[12월 5일 운영·작업 트리 점검](audit/2026-12-05-workspace-refresh.md)과 [파일별 변경 목록](audit/2026-12-05-change-inventory.md)을 기준으로 최신 상태를 확인한다. 해당 점검은 운영 별칭, 연결 DB 이력·예약과 로컬 변경을 구분했다. 아래 10월 수치와 보고서는 당시 기록이다.
 
-## 갱신 이력
+[12월 5일 서비스 점검](audit/2026-12-05-service-review.md)은 화면·데이터 안정성·디자인 일관성·추가 기능 후보를 정리했다. 수정 사항은 검토용 PR이며 운영 반영 전이다.
 
-- **2026-05-28 (최신)** — 자료 업로드 시점에 **자료 종류 선택 모달**(강의자료/기출문제), 기출 추출 동선을 문제 생성 폼과 **통합**(별도 화면 제거), 사이드바·과목 카드 **우클릭 컨텍스트 메뉴**(이름·교수·색상 수정·삭제), 문제 생성 폼의 추천 흐름 프리셋 제거(디자인 정리), **0023 quizzes.question_count cap 30**, **0022 wrong_items_v.topic** 약점 단원 통계, 모바일 UI 8건 + 캘린더 CRUD 2건, 챗 RAG 키워드 hint, SDK 직접 사용(AI Gateway 미사용).
-- **2026-05-28** — AI Gateway 도입 후 SDK 직접 사용으로 복귀 (`anthropic/...`·`google/...` slug 제거). `QUIZ_MODEL_VENDOR`·`SUMMARY_MODEL_VENDOR=google`로 Gemini 2.5 Flash A/B 가능(기본 OFF, prod 강제 차단). 0021 `generations.model_provider` 컬럼 추가. PRICING.haiku 단가 보정($0.8/$4 → $1/$5).
-- **2026-05-28** — 비로그인 랜딩 페이지·약관/개인정보 페이지 신설, 내 캠퍼스 홈을 **학기 안전망** 중심으로 개편, 시간표·강의계획서 import 강화(syllabus-extract Haiku → Sonnet).
+## 과거 반영 이력
 
-## 라이브 데모
+2026-10-20 사용자 요청으로 운영 `AI_MONTHLY_BUDGET_USD=0`을 적용해 사용자별 월간 AI 비용 차단을 해제했다. 배포 `dpl_D8h2KUFgrn5vkUzfVxHP4kfFjXVP`의 운영 별칭/Ready와, 이전 $3 한도를 넘는 임시 계정의 AI 가드 통과·설정 화면을 확인했다. 사용량 집계와 분당 요청 제한은 유지한다. 관련 단위 25개·운영 검사 3개 통과, 검사 계정/합성 사용량 정리 및 추가 AI 호출 0건.
 
-- 프로덕션: https://arch-campus.vercel.app (Vercel + GitHub auto-deploy)
-- GitHub: https://github.com/0625yt/arch-campus
-- `main` push → production 자동 배포 / 다른 브랜치 → preview URL
-- `vercel.json`은 framework preset 고정용 — 지우지 말 것
 
----
+[10월 15일 AI·라이브러리 점검](audit/2026-10-15-upgrades.md): 발표·과제·독후감은 Gemini 3.8 Flash로, 주요 의존성 28개를 갱신했다. 이 초기 평가 뒤 요약·문제는 아래 후속 평가에 따라 변경했다. 벼락치기는 기존 모델을 유지한다. 10월 15일 운영 배포에 반영했다. 실제 검증 범위는 [배포 기록](audit/2026-10-15-release.md)을 따른다. 현재 라우팅·복귀 설정은 [AI 모델 기준](AI-MODELS.md)을 따른다.
 
-## 라우트 — 대부분 실제 DB/AI 연결 (mock 아님)
+[10월 15일 내용 품질 후속](audit/2026-10-15-study-quality.md): 요약·문제 생성은 Haiku 5.5, 요약 검수는 Gemini 3.8 Flash를 적용했다. 보조 채점은 비교 결과 Flash-Lite를 유지한다. 전체 PDF 본문 보존·비교표와 도식·직접 정답 인정도 구현했다. 운영 반영과 실제 흐름 확인은 [최신 배포 기록](audit/2026-10-15-release.md)에 남겼다.
 
-`/dashboard/*`는 전부 `force-dynamic` (SSR, 캐시 X).
 
-| 라우트 | 상태 | 데이터 |
+현재 코드 기준의 단일 현황 문서. [10월 1일 학습·백업 검증](audit/2026-10-01-learning-recovery.md)에 최신 보완과 실사용 흐름 검사 결과를 기록했다. [점검 보고서](audit/2026-09-22-hardening.md)에 테스트 결과·수정·제약을 기록한다. 제품 목표는 [PRODUCT.md](PRODUCT.md), 다음 작업은 [NEXT-STEPS.md](NEXT-STEPS.md).
+
+[10월 3일 순차 실행](audit/2026-10-03-workflow.md), [10월 4일 비용·결과 저장 보완](audit/2026-10-04-workflow.md), [장문 인용·서버 복구](audit/2026-10-04-summary-worker.md)를 운영에 반영했다. 단위 444개·화면 75개와 원격 Quality·빌드·타입·보안 검사를 통과한 코드다. [운영 배포 보고서](audit/2026-10-04-production.md)에서 계정 격리 9개·공유 제한 7개·복구 API 10개·실제 장문 품질 8개·인증 화면 3개·PWA 9개를 확인했다. 1분 간격 운영 예약도 활성화했으며 화면 없이 가상 중단 작업을 재개해 요약과 완료를 저장하는 6개 검사를 통과했다. 적용 커밋과 검사 범위는 보고서에서 구분한다. [검토용 PR #4](https://github.com/0625yt/arch-campus/pull/4)의 `main` 병합은 별개다. 실행 명령과 외부 의존성은 [워크플로](EXECUTION-WORKFLOW.md)를 따른다.
+
+[10월 7일 서비스 점검](audit/2026-10-07-service-gaps.md)에서 일정 알림 설정·구독/해제·예약 전송과 0042를 구현하고, 최신 보안 취약점 5개를 제거했다. 알림의 운영 DB·전송 키·배포·1분 예약은 10월 15일 활성화했다. 실제 스마트폰 수신은 별도 확인이 필요하다. 최종 로컬 단위 493개·화면 87개, 타입·빌드·Biome·문서 링크 147개·npm 보안 검사를 통과했다. 외부 AI 16개와 인증 화면 3개는 기본 검사에서 생략했고 실제 인증 화면은 별도 통과했다. 구현과 운영 제공을 구분한다.
+
+[10월 19일 과목별 시험 대비](diagnostics/2026-10-19-course-exam.md): 교수님 안내·기본 요청 저장, 문항별 범위·배점·답안 형식·연결 자료, 누락 범위 표시, 요구사항 검수와 학습 가이드를 구현했다. 과목별 객관식·단답형·서술형 개수/비율 기본값과 정확한 유형별 개수 검증도 추가했다. 0044 DB 적용과 미리보기 검증 후 10월 20일 사용자 요청으로 운영 앱에 반영했다.
+
+[10월 19일 시험 조건 고도화](diagnostics/2026-10-19-exam-enhancements.md): 자유형/파일 안내 확인, 중간·기말 설정 분리, 페이지 범위·자료 검토, 산술 검산, 평가 수준·기준별 피드백, 검수 통과 문항 재사용과 평가 항목별 약점 연습을 추가했다. 0045 DB 적용과 미리보기 검증을 완료했다. 단위 745개·별도 DB 15개, 최종 미리보기 실제 API·화면·AI 14개와 기존 안내/구성 회귀 14개·7개를 통과했다. 실제 첨부 자료의 적용 문제·부분 점수·재방문·약점 연습을 포함한다. 10월 20일 운영 배포를 완료했으며 마지막 장문/서술형 유료 회귀의 미완료 항목은 아래 기록을 따른다.
+
+[10월 19일 반영 전 실패 경로 점검](diagnostics/2026-10-19-release-adversarial.md): 실제 원본 PDF 6개·실패 경로 23개·전송 복구와 도크 6개·10+10 출제를 확인했다. 긴 UX PDF의 300초 OCR 중단과 서술형 검수 문맥을 보완했다. API 잔액 부족과 사용자의 비용 우려로 추가 유료 검사를 중단했으며, 마지막 장문 요약·서술형 실제 회귀는 당시 남아 있었다. 해당 항목은 아래 10월 20일 후속 실제 검증에서 완료했다. 이후 10월 20일 사용자의 명시적 운영 배포 요청으로 반영했으며, 해당 유료 회귀를 완료한 것으로 세지 않는다.
+
+[10월 20일 토큰·OCR 비용 제어](diagnostics/2026-10-20-ai-efficiency.md): js-tiktoken·lru-cache를 연결해 호출 전 토큰 추정/상한, 같은 서버 내 소유자별 중복 OCR 재사용, 제공자 오류 차단과 전송 재시도 상한, OCR 비용 계량 누락을 보완했다. 전체 단위 800개를 유료 AI 호출 없이 통과했다. 서버 간 영속 캐시와 전체 작업 비용의 새 보장 상한은 포함하지 않는다. 사용자 요청으로 [10월 20일 운영 배포](diagnostics/2026-10-20-production.md)를 완료했고, 유료 AI 호출 없이 배포 후 14개 검사를 통과했다.
+
+[10월 20일 실제 AI 후속 검증](diagnostics/2026-10-20-ai-validation.md): 43쪽 장문 요약의 11구간 검수·DB 저장, 교수 조건에 따른 새 서술형 생성, 정상/사례 누락/반대 주장/빈 답안 채점을 확인했다. 보충 표의 구조 오류 재검수와 결정적 시험 캐시 키를 보완했으며 전체 단위 803개를 통과했다. 운영 배포와 배포 후 16개 검사까지 완료했다. 이번 실제 AI 검사의 누적 추정 비용은 약 $0.45다.
+
+[10월 20일 기출 원문·오답 추적](diagnostics/2026-10-20-past-exams.md): 기출 업로드의 일반 생성 경로와 4보기 강제 변환을 수정했다. 원문 전체/100문항 제한, 5지선다·복수 정답·ㄱ~ㄹ 보기·단답/서술형, 순서 섞기와 서버 풀이 저장, 유형별·문항별 반복 오답과 현재 오답 재연습을 연결했다. 단위 820개·배포 전 45개·운영 45개 및 실제 AI 혼합 추출·서술형 채점이 통과했다. 운영 배포와 종교와 인생 원문 48문항 보정을 완료했으며, 보정·운영 재검사는 추가 유료 호출 없이 진행했다.
+
+## 판정 기준
+
+[10월 8일 구현 검증](audit/2026-10-08-study-plans.md): 단위 520개·화면 111개·임시 DB 13개와 실제 로컬 HTTP 8개, 타입·빌드·Biome 검사를 통과했다. 외부 AI 16개·별도 인증 화면 3개는 기본 검사에서 생략했다. 새 공부 흐름의 운영 적용과 실제 학생 평가를 완료한 것으로 세지 않는다.
+
+[시험 준비실·오늘의 공부](STUDY-PLANS.md)를 코드에 추가했다. 확정 시험·자료·범위 저장, 여러 시험의 공통 하루 시간 배분, 완료/미룸·재배치, 집중 타이머, 5문제 복습, 범위 기반 생성·풀이 결과의 작업 완료 연결을 제공한다. 0043 운영 DB 적용과 서비스 배포를 완료했다. 기존 AI 벼락치기 결과를 자동으로 가져오는 기능이나 학생 이해도에 기반한 계획은 이번 구현에 포함하지 않는다.
+
+- **구현**: 화면과 실행 코드가 연결되어 있음. 모든 운영 조건에서 검증됐다는 의미는 아니다.
+- **부분 구현**: 핵심 일부는 있으나 목표 기능을 끝까지 충족하지 못함.
+- **미구현**: 실행 경로가 없음. 프롬프트·타입·기획 문서만 있는 경우도 포함.
+- 자동 테스트, 외부 서비스 연결, 실제 사용자 흐름 검증을 분리한다.
+
+## 기능별 현황
+
+| 영역 | 판정 | 근거 / 한계 |
 |---|---|---|
-| `/` | 비로그인 랜딩(마케팅) / 로그인 시 대시보드 리다이렉트 | 인증 체크 |
-| `/privacy` · `/terms` | 개인정보처리방침·이용약관 | 정적 |
-| `/login` · `/onboarding` | 폼 | Supabase Auth |
-| `/dashboard` (내 캠퍼스) | 실DB | **학기 안전망** — 마감·시험·오답·방치 자료 신호 + 과목 위험도, 다가오는 일정, 강의 그리드 (`semester-safety.ts`) |
-| `/dashboard/today` | 실DB | 다가오는 일정 + 최근 활동 |
-| `/dashboard/study` | 실DB | 강의 그룹 + 최근 활동, **과목 우클릭 메뉴** (이름·교수·색상 수정·삭제) |
-| `/dashboard/study/[course]` | 실DB | 자료 그리드 + 업로드 존 + **자료 종류 선택 모달**(강의자료 기본 / 기출문제) |
-| `/dashboard/study/[course]/[material]` | 실DB | 자료 + 요약/퀴즈, PDF↔요약 분할 뷰(너비 드래그), 자료 챗, **type=exam이면 기출 추출 통합 폼** |
-| `/dashboard/calendar` | 실DB | 월/주/일 뷰, 이벤트 인라인 편집, 자연어·시간표·강의계획서 추출, **HITL confidence**, 한국어 음성 받아쓰기 |
-| `/dashboard/calendar/import` | 실DB | 시간표/강의계획서 import 플로우(추출→**confidence 확인**→저장) |
-| `/dashboard/chat` | 실(SSE) | 자유 챗 — 클라이언트 상태 + `/api/chat/free` 스트리밍 |
-| `/dashboard/review` | 실DB | 오답 모아보기 + **약점 단원 통계** (wrong_items_v.topic 기반) |
-| `/dashboard/history` · `/history/[gid]` | 실DB | 위저드 결과 목록·재방문 |
-| `/dashboard/quiz/[quizId]` (+result, +wrong) | 실DB | 퀴즈 풀이·채점·오답, **step-by-step 풀이 모드** |
-| `/dashboard/tools` | mock 카탈로그 | 위저드 12종 카드 배열 (4종만 클릭 가능) |
-| `/dashboard/tools/{presentation,exam-cram,report-checklist,report-structure}` | 실(API) | 위저드 본체 — courses/materials 조회 + 비동기 생성 |
-| `/dashboard/settings/security` | UI | — |
-| `/dashboard/dev/*` | 실DB | audit·cache·quiz 디버그 (개발용) |
+| 랜딩·가입 전 학습 체험 | 구현 | `app/landing/semester-demo.tsx`; 일정·요약 출처·문제 해설 체험, 테스트 포함 |
+| 이메일·Google 로그인/가입 | 구현 | `app/login`, `app/signup`, `app/auth/callback`; 실제 신규 가입·메일 도착·OAuth 왕복은 별도 |
+| 온보딩·프로필 | 구현 | `app/onboarding`, `api/profile` |
+| 비밀번호 재설정·전체 로그아웃·계정 삭제 | 구현 | `login/forgot`, `auth/reset`, `settings/security`, `api/account`; 실제 계정 삭제는 이번 점검에서 실행하지 않음 |
+| MFA | **부분** | 로그인 challenge·서버/API AAL2 강제, 실제 TOTP, 운영 DB restrictive policy 0027과 AAL1/AAL2 검사 완료. 복구 코드는 미구현 |
+| 기기별 세션 목록·선택 로그아웃 | 미구현 | 현재는 모든 기기 로그아웃 버튼 |
+| 학기별 시간표·강의실·과목 수정 | 구현 | `dashboard/page.tsx`, `timetable-hero.tsx`, `course-sheet.tsx`; 최근 6년+다음 학년도 학기 선택, 주간/오늘/목록, 강의실 표시 |
+| 학기 성적·평점 | 구현 | `dashboard/grades`, `lib/academic.ts`; 무학점 과목을 포함한 0.5 단위 학점·등급, 4.5 만점 학기/누적 평점, P/NP 제외 |
+| 오늘의 우선순위 | 구현 | `dashboard/today/page.tsx`; 실제 safety 신호+다가오는 일정. 9월 15일 누락 라우트 복구 |
+| 시험 준비실·공부 실행 계획 | **부분** | `dashboard/study/plans`, `components/study-workspace`, `api/study-plans`; 공통 하루 시간·완료/미룸·타이머·출제 범위·풀이 결과 연결. 0043 운영 적용·배포 확인. 실제 학생 사용·재방문 검증은 남음 |
+| 공부 과목 검색·분류 | 구현 | `study/study-workspace.tsx`; 과목·교수·강의실, 학기·개인 공부 |
+| 자료 업로드·이동·삭제·진행 표시 | 구현 | `study/[course]/upload-zone.tsx`, `materials-grid.tsx`, `api/materials/*`; PDF·DOCX·PPTX·XLSX·이미지·텍스트, 검색·요약 필터·실패 복구 테스트. HWP 계열은 변환 안내 |
+| 요약·출처·분할 PDF 보기 | 구현 | `study/[course]/[material]`; 요약 실패 화면에서 파일 즉시 교체 가능. PDF별 원문 추출 정확도·큰 파일 품질은 별도 |
+| 자료 챗·자유 챗 | 구현 | `api/chat/*`, `lib/chat-client.ts`; 스트림 조각/오류 복구 테스트 |
+| 문제 생성·기출 추출·채점·오답 | 구현 | `api/quiz/*`, `api/materials/[id]/*`, `dashboard/review`; 자료별 생성 입력 상한 50, DB 제약 상한 100은 별개 |
+| 교수님 시험 안내·과목 기본 요청 | 구현 · 운영 반영 | `study/[course]/exam`, `api/courses/[id]/exam-*`; 왼쪽 공지 원문, 오른쪽 빈 기본 설정값. 분석 후 확인된 범위·출제 포인트·문제 형식·시간·총점을 채우고 사용자가 저장 |
+| 문제 유형별 개수·비율 기본값 | 구현 · 운영 반영 | 과목별 저장·생성 화면 자동 반영, 10+10·50:50 입력, 명시적 합계 검증, 검수 후 부족 유형 보충. 근거가 부족하면 다른 유형으로 대체하지 않고 저장 중단 |
+| 간격 반복 복습(FSRS) | 구현 | `ts-fsrs` 5.4.2 기반 문제별 기억 상태·리뷰 기록·다음 복습일, 오늘/예정 큐와 4단계 자기평가. 푸시 알림은 별도 |
+| 일정 월·주·일·연 보기·CRUD | 구현 | `dashboard/calendar/calendar-board.tsx`, `api/events/*` |
+| 시간표·강의계획서 추출 | 구현 | `api/timetable`, `api/syllabus`; 사용자 확인 후 저장. 양식별 정확도는 별도 실측 필요 |
+| 외부 캘린더 양방향 동기화 | 미구현 | Google/Apple OAuth calendar scope·sync worker 없음 |
+| 캘린더·학업 데이터 내보내기 | 구현 | 전체 일정을 표준 ICS로, 과목·성적·자료 텍스트·문제·풀이·복습·챗 기록을 JSON으로 다운로드. 페이지 제한을 넘어 끝까지 수집하며 중간 오류 시 불완전한 파일을 제공하지 않음 |
+| 알림 | **부분** | 일정별 알림 UI/API·브라우저 동의·구독/해제·전송 worker·선점/재시도 구현. 단위 40개·임시 DB 22개·화면 12개 통과. 0042·전송 키·배포·1분 예약은 운영 적용. 실기기 수신과 매일 복습 알림은 별도 |
+| PWA | **부분** | manifest·PNG 설치 아이콘·서비스워커·오프라인 안내·연결 상태 구현. 공개 안내 1개·아이콘 3개만 캐시하며 학습 데이터 오프라인 열람·저장은 없음. 푸시 표시/탭은 코드 구현했으며 운영 수신 검사는 남음. 3개 화면 크기 검사 9개 통과, 실제 스마트폰 설치는 별도 |
+| 발표·리포트 구조·요구사항·벼락치기·독후감 | 구현 | 5개 위저드 페이지와 API. 독후감 재표현 API도 있음 |
+| 도구 카탈로그 | 작업 트리 확인 | 과제·발표·시험 11개 항목에 제목·결과물·키워드 검색. 강의 자료 출제와 오답 복습은 기존 공부·복습 화면 진입점 |
+| 과제 도우미·과제 채팅·제출 전 검토·커스텀 도구 | 작업 트리 확인 | 각 화면과 API가 있다. 과제 작업공간 장기 저장용 0056은 연결 DB에서 미확인. 운영 기능별 전체 재검증은 남음 |
+| 구독 계정 연결 | 외부 의존 | ChatGPT 연결과 모델 선택은 로컬 개발 전용. OpenAI 대기 신청 제출, Anthropic 문의 접수, Gemini 개인 구독의 외부 웹 사용은 공개 경로 미확인 |
+| 자체 도메인·회사 메일 | 부분 완료 | `archcampus.kr` 등록 및 다음 스마트워크 발신·수신 확인. 웹 도메인은 Vercel 프로젝트 연결 전 |
+| 팀플·진로 위저드 | 미구현 | 카탈로그에 독립 위저드 없음 |
+| 시험 후 회고(post-mortem) | 구현 | 각 풀이 결과에서 준비 체감·만족도·실수 원인·다음 행동·메모를 저장하고 다시 수정. 점수·취약 주제와 함께 표시 |
+| 결제·Pro·월별 비용 쿼터 | **부분** | 월간 사용량, 비용 예약·실비 정산 구현. 10월 20일 운영 월 비용 차단 해제 기록은 위 참고. 결제·상품별 entitlement는 미구현 |
+| 친구 초대·보상·학과 통계 | 미구현 | referrals 및 entitlement 흐름 없음 |
+| 학기 목표·성과 추적 | 구현 | 학기별 목표 평점·취득학점·회고, 과목별 목표 등급과 현재/예상 평점 차이 제공 |
+| 합격·익명 코호트 통계 | 미구현 | 자격시험 합격 outcome과 개인정보 기준을 갖춘 집단 통계는 별도 |
+| 피드백·관리 화면 | 구현 | `api/feedback`, `admin/feedback`, admin 권한 가드 |
+| 작업 실행 | 구현 | `after()`+jobs+Realtime/폴링, 8분 stale 요약·문제 1회 자동 재시도. 실행 횟수별 상태·이력 보호와 실행권·자료 확인 후 비용 예약. 0040이 결과와 완료를 원자적으로 저장하고 같은 실행의 재전송은 기존 결과를 반환. 0041 서버 전용 선점·1분 운영 예약 활성화, 운영 API 10개·화면 없는 실제 AI 재개 6개 통과. 공급자 호출의 정확히 한 번 실행·중간 토큰 재개는 보장하지 않음 |
 
----
+## 데이터와 운영 경계
 
-## API 라우트 (src/app/api)
+- 사용자 확인은 `getCurrentUser()` → `getOwnerId()`/`tryGetOwnerId()`; 서비스 역할 쿼리는 owner 조건을 별도로 유지한다.
+- Auth 연결·anon 4개 테이블 0행·Storage 연결 확인. 임시 인증 사용자 2개로 과목·자료·일정·문제 조회/삭제/위조 소유자 삽입 차단, 학기 성적 필드 왕복, 실제 TOTP를 검사해 23개 통과했다. 모든 테이블의 모든 작업 검증을 뜻하지 않는다.
+- 기존 스키마 이력 0001~0037의 일치를 확인했고 후속 0038~0041은 검증된 연결 DB에 추가했다. 운영 배포의 실제 API·공유 제한 버킷·원자적 결과 저장·예약 재개로 같은 연결의 동작을 확인했다. 0028은 학기·학점·등급, 0029는 0학점 과목, 0030은 사용자별 월간 AI 사용량 집계, 0031은 동시 요청 비용 예약과 실제 비용 자동 정산, 0032는 핵심 작업의 1회 자동 재시도, 0033~0034는 FSRS 카드·리뷰 이력과 MFA 제한, 0035는 학기 목표·회고, 0036은 풀이별 시험 회고, 0037은 작업 단계·진행률 이력을 추가했다.
+- Upstash 미설정 시 0039의 Supabase 공유 sliding window. 제한 저장소 장애·운영 저장소 미설정 시 503으로 작업 시작을 거절한다. 메모리는 공유 저장소 없는 개발/테스트 전용이다. 월 상한 활성 시 실제 DB 비용과 활성 예약액을 사용자별 잠금 안에서 합산한다. 실제 단일 요청 비용이 예약액을 넘는 차이만큼은 상한을 초과할 수 있어 운영 분포에 맞춰 `AI_REQUEST_RESERVE_USD`를 조정한다.
+- 서버 개발 모드에서는 fallback 사용자가 있으므로 개발 화면이 열린다는 사실만으로 실제 로그인이 검증되지 않는다.
+- 0038은 검증한 연결 DB와 스키마 이력에 추가했다. 실행 횟수별 진행 기록 RPC는 service-role만 호출할 수 있으며 기존 RPC도 최초 실행에만 허용한다. 운영 Vercel의 민감 연결 값은 다운로드로 비교하지 않았고 실제 운영 작업·이력 저장으로 동작을 확인했다.
+- [10월 4일 보완](audit/2026-10-04-workflow.md): 0039를 검증된 연결 DB/이력에 적용했고 공유 제한의 실제 DB 19개·로컬/Preview 각각 인증 API 7개가 통과했다. 공유 제한 단계의 단위 427개·화면 75개·타입·빌드·Biome 통과. 장문 요약 비용 중복 집계와 중간 캐시 덮어쓰기를 수정했다. 후속 0040으로 결과·완료 저장을 연결했고 실제 DB 23개·문제/요약 API 각각 3개를 통과했다. 최신 단위는 434개다. 실제 장문 평가의 1/2 구간만 검증을 통과해 누락 범위·비용을 정확히 표시한다. 당시 결과는 후속의 실제 제목 인용 수정·2종 2/2 통과와 구분한다. 모든 실제 강의 품질이나 운영 코드 반영으로 세지 않는다.
+- 설정의 내보내기는 로그인한 사용자 소유 데이터만 서비스 역할 쿼리의 `owner_id` 조건으로 모은다. JSON에는 자료에서 추출한 본문과 채팅 내용이 포함되므로 사용자가 직접 보관 위치를 선택해야 한다.
 
-AI 호출 라우트는 모두 `guardRateLimit("ai", ownerId)` + `force-dynamic`, 대부분 `maxDuration` 300s (chat 60s).
+## 모델과 품질
 
-- **자료·생성**: `materials`(+upload-url/finalize/[id]/{summarize,quiz,exam-extract,original-url}) · `quiz`(+[id]/submit) · `summarize`
-  - `finalize` 가 `type: "lecture" | "exam" | ...` 받아서 `materials.type`에 박음 (업로드 모달에서 선택)
-- **추출**: `syllabus`(+confirm) · `timetable`(+confirm) · `events/draft`(자연어→일정) · `calendar/imports/reset`(import 초기화)
-- **위저드(비동기)**: `wizards/presentation` · `wizards/exam-cram` · `wizards/report-checklist` · `wizards/report-structure` — 모두 `after()` + `jobs` 테이블 + 폴링(`jobs/[id]`, `jobs/active`)
-- **챗**: `chat/free`(SSE) · `chat/threads`(+[id], +[id]/messages)
-- **CRUD**: `account` · `profile` · `courses`(+[id]) PATCH·DELETE · `events`(+[id]) · `activity`
+[10월 1일 프롬프트 검증](audit/2026-10-01-prompt-quality.md)에서 실행 MD 17종과 공통 규칙을 정비했다. 문제·요약의 구조화 출력, 실제 인용 위치·쪽수 검사, 객관식 유일 정답 확인, 일정 배점/비중 구분을 적용했다. 가상 자료 18문항 검수와 비용 비교의 범위·한계는 보고서를 따른다. 운영 기준은 [PROMPTS](PROMPTS.md).
 
----
+`src/lib/claude.ts`의 `getModelIdFor()`가 실제 라우팅 기준이다. 주석·`TOOL_MODEL`·과거 문서만으로 운영 모델을 단정하지 않는다.
 
-## 위저드 현황 (`/dashboard/tools`)
+9월 17일 로컬 설정에서 Gemini 3.5 Flash-Lite / 3.6 Flash / 3.1 Pro Preview의 모델 메타데이터 조회가 성공했다. 이것은 **API 가용성** 검증이며 생성 품질 점수가 아니다. 과거 A/B 수치는 [COST.md](COST.md) 당시 조건으로 한정한다. 외부 AI 테스트는 기본 단위 테스트에서 생략하며 명시적으로 실행한다.
 
-12종 카탈로그 카드 중:
+## 디자인
 
-| slug | 상태 | 연결 |
-|---|---|---|
-| presentation | ✅ 실동작 | `/api/wizards/presentation` (Sonnet) |
-| report-structure | ✅ 실동작 | `/api/wizards/report-structure` (Sonnet) |
-| report-checklist | ✅ 실동작 | `/api/wizards/report-checklist` (Sonnet) |
-| exam-cram | ✅ 실동작 | `/api/wizards/exam-cram` (Sonnet) |
-| presentation-qa | 🔁 redirect | → presentation 위저드 내 Q&A 포함 |
-| exam-questions | 🔁 redirect | → `/dashboard/study` 자료별 문제 생성 |
-| exam-wrong | 🔁 redirect | → `/dashboard/review` 오답 분석 |
-| team-roles · team-minutes · career-* (5종) | ⚫ 준비 중 | MVP 제외 (PRODUCT §6-1: 팀플·진로 = Phase 3) |
+시간표 정보 밀도와 공부 공간의 그래파이트·코발트·CSS 3D 문서 레이어를 사용한다. 공부 공간은 학기 선택에 따라 정규 과목을 분리하고 개인 공부는 별도로 유지한다. 검색·분류·자료 카드·모바일/다크/동작 줄이기 테스트가 있다. 전체 앱이 동일한 수준으로 접근성 검증된 것은 아니다. 현재 우선 기준은 [ARCH-CAMPUS-STYLE.md](design/ARCH-CAMPUS-STYLE.md).
 
-- 위저드 4종 모두 마지막 단계에 "추가 요청 사항" 자유 입력.
-- 위저드 페이지 우측에 ChatGPT 톤 사이드바 — 전체 위저드 결과 히스토리(탭 필터), 접기/펼치기 localStorage 영속.
-- 결과 재방문: `/dashboard/history/[gid]`에서 `generations.payload`를 Zod로 파싱해 ResultCard 렌더.
+## 2026-10-01 학습·백업 단계 검증
 
----
+- Next.js 16.3.8로 보안 패치, 전체 의존성 취약점 검사 0개. 공지와 영향 범위는 최신 보고서 참조.
 
-## 자료 흐름 (2026-05-28 통합)
+- 단위 테스트 348개 통과, 외부 AI 테스트 7개 생략. 타입 검사와 프로덕션 빌드 통과.
+- 임시 실제 계정 2개로 모바일 풀이→회고 저장→새로고침, JSON·ICS 각각 일정 1,005개와 사용자 격리, 일반 사용자의 관리자 작업 화면 차단을 확인했다. 검증 계정과 데이터는 삭제했다. AI 생성 품질·OAuth 왕복·전체 접근성 검증을 포함하지 않는다.
 
-```
-업로드 존
-  │
-  ▼ 파일 선택
-  ┌─────────────────────┐
-  │ "이 자료의 종류는?" │ ← 모달 (chip: 강의자료 기본 / 기출문제)
-  └─────────────────────┘
-  │
-  ▼ 종류 확정
-  finalize API (type 박힘)
-  │
-  ▼
-  자료 상세 페이지 (type 분기)
-    │
-    ├── type=lecture 등: 요약(Haiku) + 분할 뷰 + "문제 만들기" 폼
-    │     └─ 폼: 난이도·문제수(1~30)·종류(객·단·서)·범위·추가 요청 → quiz API (Sonnet)
-    │
-    └── type=exam: "기출문제 추출하기" 통합 폼
-          └─ 폼: 모든 옵션 숨김, 안내문만 → exam-extract API (Haiku, env로 Sonnet)
-                자료 본문에 실린 문제·정답·해설을 그대로 가져옴 (새 생성 X)
-```
+## 2026-10-01 프롬프트 품질 단계 검증
 
-이전엔 type=exam 자료에서 별도 Empty/Loading/Error 화면이 떠 있었으나, 2026-05-28 동선 통합으로 일반 자료와 같은 "문제 만들기" 진입점을 쓰되 폼 내용만 분기한다.
-
----
-
-## AI 레이어 (실제 호출 중)
-
-- **진입점** [src/lib/claude.ts](../src/lib/claude.ts) — `generate()`(JSON 출력) / `streamChatReply()`(SSE). 모든 system 메시지에 injection guard prepend + 1h ephemeral 캐싱.
-- **모델**: `claude-sonnet-4-6`, `claude-haiku-4-5`. 매핑은 `TOOL_MODEL`.
-  - **Haiku**: summarize · post-mortem · event-parse · exam-extract · chat · chat-free
-  - **Sonnet**: quiz · presentation · wizard-cram · report-structure · timetable-extract(Vision) · **syllabus-extract**(2026-05-28 Haiku→Sonnet 승격)
-  - env override: `QUIZ_MODEL` · `EXTRACT_MODEL` · `CHAT_MODEL` · `CHAT_FREE_MODEL` · `SYLLABUS_MODEL` (`haiku`|`sonnet`)
-- **vendor 분기**: `QUIZ_MODEL_VENDOR=google` · `SUMMARY_MODEL_VENDOR=google` → Gemini 2.5 Flash. **prod에선 강제 무시** (2026-05-28 1회 A/B evidence 매칭 0% — 재측정 전 차단).
-- **프롬프트** [src/lib/prompts.ts](../src/lib/prompts.ts) — `loadPrompt(name)`이 `_shared/persona-schema.md` + `_shared/master-rules.md` + 도구별 `*.md`를 조합.
-  - 도구별: summarize · quiz · presentation · syllabus · timetable · exam-cram · report-checklist · report-structure · event-parse · exam-extract · chat · chat-free
-- **출력 검증** [src/lib/schemas.ts](../src/lib/schemas.ts) — Zod. 위저드 결과는 후처리 검증까지 (예: report-structure는 핵심 질문이 `?`로 끝나는지 — 치팅 가드).
-- **챗 RAG**: 자료 기반 챗은 키워드 매칭으로 관련 청크 hint를 system에 prepend → 발췌 정확도 보강.
-
----
-
-## 데이터·인증 레이어 (실제 동작)
-
-- **Supabase** — Auth + Postgres + Storage + RLS + Realtime.
-  - [src/lib/supabase/](../src/lib/supabase/): `client`(브라우저 anon) · `server`(SSR anon+cookie) · `admin`(service-role, RLS 우회) · `types`
-  - admin client는 항상 `owner_id`를 세션과 재검증 (RLS 우회 가드).
-- **인증** [src/lib/auth.ts](../src/lib/auth.ts) — `getOwnerId()`/`tryGetOwnerId()`. 세션 있으면 user.id, dev는 fallback UUID, prod 세션 없으면 401.
-- **데이터 레이어** [src/lib/data/](../src/lib/data/): `activity` · `attempts` · `events` · `jobs` · `materials` · `profile` · `quizzes` · `wizard-history` · `semester-safety`(홈 학기 안전망 — 마감·시험·오답·방치 자료 신호 + 과목 위험도 집계) — 전부 `server-only` + admin + owner 검증.
-- **레이트리밋** — Upstash Redis. 미설정 시 우아하게 통과.
-
----
-
-## DB 마이그레이션 (0001 ~ 0023, 전부 적용됨)
-
-`supabase/migrations/`. 주요 테이블: `profiles` · `courses` · `materials` · `generations` · `quizzes`(+questions/attempts) · `events` · `jobs` · `chat_threads`(+messages) · `audit_log`. 모두 RLS + `owner_id` 격리.
-
-| # | 무엇이 들어왔나 |
-|---|---|
-| 0001 init | profiles · courses · materials · generations 기본 스키마 |
-| 0002 storage | Supabase Storage 정책 |
-| 0003 dev_seed | 개발용 시드 |
-| 0004 relax_uploads | 업로드 제약 완화 |
-| 0005 quizzes | quizzes + questions + attempts |
-| 0006 material_summaries | 자료 요약 |
-| 0007 events | 캘린더 |
-| 0008 jobs | 비동기 작업 |
-| 0009 attempt_review | 오답 리뷰 |
-| 0010 course_category | semester / personal 분리 |
-| 0011 materials_pdf_convert | HWP·Office → PDF 변환 |
-| 0012 events_enrich | 이벤트 확장 |
-| 0013 quizzes_mode | 퀴즈 모드 (생성 vs 추출) |
-| 0014 jobs exam-extract | 기출 추출 tool 추가 |
-| 0015 jobs realtime | jobs realtime 채널 |
-| 0016 audit_log | 감사 로그 |
-| 0017 drop_unused_pii_indexes | 인덱스 정리 |
-| 0018 chat_threads | 챗 스레드·메시지 |
-| 0019 audit_log_rollup | 감사 로그 집계 |
-| 0020 jobs_tool_check_extend | `report-checklist`·`report-structure`·`chat`·`chat-free` jobs.tool CHECK 추가 |
-| **0021** generations.model_provider | A/B 라벨링 |
-| **0022** wrong_items_v.topic | 약점 단원 통계 view |
-| **0023** quizzes_question_count_check | cap 1~20 → 1~30 (시험 직전 대량 점검) |
-
-> 새 ToolKind를 jobs에 INSERT하려면 0020처럼 CHECK 제약을 확장하는 마이그레이션이 필요하다.
-
----
-
-## 디자인 시스템 (Apple 톤)
-
-- **토큰** [src/app/globals.css](../src/app/globals.css): `--color-apple-pearl/ink/muted/action/hairline` + 시맨틱(success/coral/cobalt/…). 단일 액센트 = action blue `#0071e3`.
-- letterSpacing: 본문 `-0.012em`, uppercase eyebrow `0.06em`. chevron `›`.
-- 가드는 [docs/design/DESIGN.md](design/DESIGN.md) — 특히 §10 AI 티 패턴 금지(좌측 동그라미 점·마침표 카피 남발·generic shadcn 모달).
-- **반응형 1급**: Mobile/iPad/Desktop 동등 지원. 캘린더는 모바일에서 풀스크린(헤더·패딩 제거 + FAB), 위저드 사이드바는 모바일 우하단 pill로 접근.
-
----
-
-## 알아둘 SSR 함정
-
-- 클라이언트에서 `Date.now()`/`new Date()` 상대시간 → hydration mismatch. `mounted` 플래그 + `suppressHydrationWarning` 패턴.
-- localStorage·`matchMedia` 의존 UI(사이드바 접힘, 분할 비율)는 SSR 기본값 → mount 후 반영. 첫 프레임 깜빡임 주의(위저드 사이드바는 mount 전 렌더 차단).
-- App Router는 같은 라우트로 돌아올 때 client 컴포넌트 인스턴스를 캐시 → 입력값 초기화는 `useEffect(() => {...}, [])` 마운트 리셋 필요(챗 입력창에서 사용).
-
----
-
-## 보조 서비스
-
-- **services/hwp-converter** — HWP/HWPX → PDF 변환 마이크로서비스 (LibreOffice + Node, 별도 배포). `HWP_CONVERTER_URL`/`TOKEN` 미설정 시 "PDF로 내보내서 올려주세요" 안내. 호출부 [src/lib/parsers/hwp.ts](../src/lib/parsers/hwp.ts).
-
----
-
-## 의존성 (실재, package.json)
-
-- `next@16.2.4` · `react@19.2.4` · `react-dom@19.2.4`
-- `tailwindcss@4` + `@tailwindcss/postcss`
-- `ai@^6` + `@ai-sdk/anthropic@^3` + `@ai-sdk/google@^3` (Anthropic 기본, Google은 A/B용)
-- `@supabase/ssr@^0.10` · `@supabase/supabase-js@^2`
-- `@upstash/ratelimit@^2` · `@upstash/redis@^1`
-- 파서: `unpdf` · `mammoth` · `exceljs` · `officeparser` · `file-type` · `tiktoken`
-- `zod@^4` · `clsx` · `tailwind-merge` · `lucide-react`
-- dev: `@biomejs/biome@^2` · `vitest@^4` · `typescript@^5` · `husky@^9`
-
----
-
-## 백로그 / 미구현 (Phase 2~3)
-
-- **위저드 8종 (팀플·진로·자기소개서·면접·공모전)** — MVP 제외 (PRODUCT §6-1)
-- **챗 스레드 영속** — 생성 API는 있으나 자유 챗은 클라이언트 상태만
-- **친구 초대 viral loop** — 초대 코드·스터디 모드 (PRODUCT §2-1 기능 4)
-- **성적·합격 추적** — PRODUCT §2-1 기능 5
-- **공모전·대외활동 플레이어** — PRODUCT §2-2 기능 8
-- **post-mortem (시험 후 회고)** — 도구 정의·프롬프트는 있으나 UI 미연결
-- **자료 협업·고급 분석** — Phase 3+
-- **자료 종류 "기타" 직접 입력** — 현재 picker는 강의자료/기출문제 2종. "기타 자유 입력"은 `custom_type_label` 마이그레이션 필요 → 별도 PR
+- 단위 375개 통과 / 실제 AI 11개 기본 생략, 타입·빌드·문서 링크 검사 통과. 화면 66개 통과 / 전용 인증 3개 생략.
+- 명시적으로 실행한 실제 AI 검사 6개 통과: 가상 문제 비교, 정답 검수, 의미/서술 채점, 요약 출처, 과제 조건, 일정 날짜·비중.
+- 코드 `048f9b3` 운영 배포 후 임시 계정으로 실제 요약·3문항 생성/검수/저장·일정 초안과 모바일 회고·1,005개 백업·사용자 격리를 확인했다. 계정/가상 데이터 삭제 완료. 상세 수치와 평가 한계는 [품질 보고서](audit/2026-10-01-prompt-quality.md)를 따른다.

@@ -1,126 +1,109 @@
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
+import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { getCurrentUser } from "@/lib/supabase/server";
-import { CalendarSection } from "./landing/calendar-section";
-import { CategoryMarquee } from "./landing/category-marquee";
-import { LandingHero } from "./landing/hero";
-import { StudySection } from "./landing/study-section";
-import { TodaySection } from "./landing/today-section";
-import { TrustSection } from "./landing/trust-section";
-import { WizardSection } from "./landing/wizard-section";
+import { DaySection } from "./landing/day-section";
+import { HeroDevice } from "./landing/hero-device";
+import { Highlights } from "./landing/highlights";
+import styles from "./landing/home.module.css";
+import { PromiseSection } from "./landing/promise-section";
+import { SemesterStory } from "./landing/semester-story";
 
-export const dynamic = "force-dynamic";
+export const dynamic = "force-static";
+
+const START_HREF = "/signup";
 
 /**
- * 랜딩 — 7섹션, 다크/라이트 토글, 라이브 데모.
- *
- *   ┌─ TopNav (brand + nav + theme toggle + CTA)
- *   ├─ Hero (좌측 카피 + 우측 라이브 미니 시간표 카드)
- *   ├─ CategoryMarquee (강의명 chip 무한 가로 스크롤)
- *   ├─ TodaySection (Today 데모 — 카운트다운 + 일정 리스트)
- *   ├─ CalendarSection (자료→일정 시퀀스 데모)
- *   ├─ StudySection (PDF→요약→문제 흐름)
- *   ├─ WizardSection (위저드 미니 결과)
- *   ├─ TrustSection (신뢰 + CTA)
- *   └─ Footer
- *
- * 다크 모드 토큰 (globals.css html[data-theme="dark"]):
- *   --color-landing-bg, --color-landing-text-*, --color-landing-card-*, --color-landing-hairline
+ * 첫 방문자용 소개 페이지. 로그인 상태면 proxy가 /dashboard로 먼저 보낸다.
  */
-export default async function Home() {
-  const user = await getCurrentUser();
-  const startHref = user ? "/dashboard" : "/login?mode=signup";
-  const startLabel = user ? "내 캠퍼스 열기" : "시작해보세요";
-  const isSignedIn = Boolean(user);
-
+export default function Home() {
   return (
-    <main
-      className="min-h-screen overflow-x-hidden"
-      style={{
-        background: "var(--color-landing-bg)",
-        color: "var(--color-landing-text-strong)",
-      }}
-    >
-      <TopNav isSignedIn={isSignedIn} startHref={startHref} startLabel={startLabel} />
-      <LandingHero startHref={startHref} startLabel={startLabel} />
-      <CategoryMarquee />
-      <TodaySection />
-      <CalendarSection />
-      <StudySection />
-      <WizardSection />
-      <TrustSection startHref={startHref} startLabel={startLabel} />
+    <div className={`min-h-screen overflow-x-clip ${styles.page}`}>
+      <TopNav />
+      <main id="main-content">
+        <section className={styles.hero} aria-labelledby="landing-title">
+          <div className={styles.heroCopy}>
+            <p className={`${styles.heroKicker} ${styles.heroLine}`}>대학생을 위한 학기 앱, arch</p>
+            <h1 id="landing-title" className={styles.display}>
+              <span className={styles.heroLine}>이번 학기,</span>
+              <span className={styles.heroLine}>한 화면에.</span>
+            </h1>
+            <p className={`${styles.lede} ${styles.heroFade}`}>
+              시간표와 마감, 강의자료와 복습까지. 흩어져 있던 학기를 한곳에 모으고, 오늘 할 일부터
+              보여 드려요.
+            </p>
+            <div className={`${styles.ctaRow} ${styles.heroFade}`}>
+              <Link href={START_HREF} className={styles.ctaPrimary}>
+                무료로 시작하기
+              </Link>
+              <a href="#story" className={styles.ctaText}>
+                어떻게 동작하나요
+                <ChevronRight size={18} aria-hidden />
+              </a>
+            </div>
+            <p className={`${styles.heroNote} ${styles.heroFade}`}>
+              베타 기간 무료, 카드 등록 없이 시작해요
+            </p>
+          </div>
+          <HeroDevice />
+        </section>
+
+        <SemesterStory />
+        <DaySection />
+        <Highlights />
+        <PromiseSection />
+
+        <section className={styles.closing} aria-labelledby="closing-title">
+          <div className={styles.closingInner}>
+            <h2 id="closing-title" className={styles.display}>
+              다음 학기 말고,
+              <br />
+              이번 학기부터.
+            </h2>
+            <div className={styles.ctaRow}>
+              <Link href={START_HREF} className={styles.ctaPrimary}>
+                무료로 시작하기
+              </Link>
+              <Link href="/login" className={styles.ctaText}>
+                이미 계정이 있어요
+                <ChevronRight size={18} aria-hidden />
+              </Link>
+            </div>
+          </div>
+        </section>
+      </main>
       <Footer />
-    </main>
+    </div>
   );
 }
 
-function TopNav({
-  isSignedIn,
-  startHref,
-  startLabel,
-}: {
-  isSignedIn: boolean;
-  startHref: string;
-  startLabel: string;
-}) {
+function TopNav() {
   return (
-    <header
-      className="sticky top-0 z-50 backdrop-blur-xl"
-      style={{
-        background: "color-mix(in oklab, var(--color-landing-bg) 78%, transparent)",
-        borderBottom: "1px solid var(--color-landing-hairline)",
-      }}
-    >
-      <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-4 px-5 py-3 sm:px-8">
-        <Link
-          href="/"
-          className="group inline-flex items-center gap-2 transition-opacity hover:opacity-80"
-        >
-          <BrandMark />
-          <span
-            className="text-[15px] wght-700"
-            style={{ color: "var(--color-landing-text-strong)" }}
-          >
-            arch
-          </span>
+    <header className={styles.nav}>
+      <div className={styles.navInner}>
+        <Link href="/" className={styles.brand} aria-label="arch 처음으로">
+          <BrandMark size={22} />
+          arch
         </Link>
-
-        <nav className="flex items-center gap-1.5">
-          <a
-            href="#flow"
-            className="hidden rounded-full px-3 py-1.5 text-[13px] wght-560 transition-colors sm:inline-flex"
-            style={{ color: "var(--color-landing-text-muted)" }}
-          >
-            흐름
+        <nav className={styles.navLinks} aria-label="주요 메뉴">
+          <a href="#story" className={styles.navLink}>
+            동작 방식
           </a>
-          <a
-            href="#features"
-            className="hidden rounded-full px-3 py-1.5 text-[13px] wght-560 transition-colors sm:inline-flex"
-            style={{ color: "var(--color-landing-text-muted)" }}
-          >
-            기능
+          <a href="#day" className={styles.navLink}>
+            오늘
           </a>
-          <a
-            href="#trust"
-            className="hidden rounded-full px-3 py-1.5 text-[13px] wght-560 transition-colors sm:inline-flex"
-            style={{ color: "var(--color-landing-text-muted)" }}
-          >
-            신뢰
+          <a href="#highlights" className={styles.navLink}>
+            실제 화면
           </a>
-          <ThemeToggle className="ml-1" />
-          <Link
-            href={isSignedIn ? "/dashboard" : "/login"}
-            className="rounded-full px-3 py-1.5 text-[13px] wght-560 transition-colors"
-            style={{ color: "var(--color-landing-text-muted)" }}
-          >
-            {isSignedIn ? "대시보드" : "로그인"}
+          <a href="#promise" className={styles.navLink}>
+            내 자료 보호
+          </a>
+          <ThemeToggle className="!h-11 !w-11 !border-transparent !bg-transparent" />
+          <Link href="/login" className={styles.navLogin}>
+            로그인
           </Link>
-          <Link
-            href={startHref}
-            className="spring-press inline-flex h-9 items-center rounded-full bg-[var(--color-apple-action)] px-4 text-[13px] wght-620 text-white shadow-[0_10px_24px_-12px_rgba(0,113,227,0.6)] transition-all hover:bg-[var(--color-apple-action-hover)]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
-            {startLabel}
+          <Link href={START_HREF} className={styles.navStart}>
+            시작하기
           </Link>
         </nav>
       </div>
@@ -128,53 +111,15 @@ function TopNav({
   );
 }
 
-function BrandMark() {
-  return (
-    <div
-      aria-hidden
-      className="relative flex h-7 w-7 items-center justify-center overflow-hidden rounded-[8px] bg-[var(--color-apple-action)] shadow-[0_1px_2px_rgba(0,0,0,0.08),inset_0_0.5px_0_rgba(255,255,255,0.12)]"
-    >
-      <div className="absolute inset-x-1 top-1 h-px rounded-full bg-white/35" />
-      <span className="relative text-[12px] wght-700 text-white">a</span>
-    </div>
-  );
-}
-
 function Footer() {
   return (
-    <footer
-      className="border-t px-5 py-10 sm:px-8 lg:px-12"
-      style={{ borderColor: "var(--color-landing-hairline)" }}
-    >
-      <div className="mx-auto flex max-w-[1180px] flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2">
-          <BrandMark />
-          <span
-            className="text-[13px] wght-620"
-            style={{ color: "var(--color-landing-text-strong)" }}
-          >
-            arch
-          </span>
-          <span className="text-[12px]" style={{ color: "var(--color-landing-text-muted)" }}>
-            공부·일정·AI 한 화면.
-          </span>
-        </div>
-        <div className="flex items-center gap-4 text-[12px] wght-450">
-          <Link
-            href="/terms"
-            style={{ color: "var(--color-landing-text-muted)" }}
-            className="hover:opacity-80"
-          >
-            이용약관
-          </Link>
-          <Link
-            href="/privacy"
-            style={{ color: "var(--color-landing-text-muted)" }}
-            className="hover:opacity-80"
-          >
-            개인정보
-          </Link>
-        </div>
+    <footer className={styles.footer}>
+      <div className={styles.footerInner}>
+        <span>arch, 일정부터 복습까지 한곳에</span>
+        <span className="flex gap-5">
+          <Link href="/terms">이용약관</Link>
+          <Link href="/privacy">개인정보처리방침</Link>
+        </span>
       </div>
     </footer>
   );

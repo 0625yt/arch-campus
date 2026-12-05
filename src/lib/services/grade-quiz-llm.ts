@@ -1,194 +1,343 @@
 import "server-only";
-import { generateText } from "ai";
-import { getModelIdFor, modelInstance } from "@/lib/claude";
-import type { GradedQuiz, GradedResult } from "@/lib/services/grade-quiz";
+import { z } from "zod";
+import { estimateCost, generate, getModelVendor } from "@/lib/claude";
+import { CriterionVerdict, rubricFeedback } from "@/lib/exam-feedback";
+import { ProviderBillingError } from "@/lib/llm-efficiency";
+import { loadPrompt } from "@/lib/prompts";
+import type { QuizQuestionT } from "@/lib/schemas";
+import { parseModelJson } from "@/lib/schemas";
+import {
+  type GradedQuiz,
+  type GradedResult,
+  hasComparableNumericAnswer,
+  violatesRequestedScript,
+} from "@/lib/services/grade-quiz";
+import { getAdminSupabase } from "@/lib/supabase/admin";
 
 /**
- * 단답형 LLM 보조 채점 — 정확 매칭은 통과 못 했지만 의미는 같은 경우 잡아준다.
+ * 자유 입력 답안 보조 채점.
  *
- * 예시:
- *   질문: "데이터를 일관된 형식으로 만드는 과정은?"
- *   정답: "정규화"
- *   학생 답: "normalization"  → 영문/한글 표기 차이로 정확 매칭 fail
- *   학생 답: "정규화 과정"      → 부분 매칭은 되지만 OS 약자 같은 케이스는 못 잡음
- *   학생 답: "데이터를 표준 형식으로 바꾸는 것" → 표현 다르지만 의미 동일
+ * 단답형은 정확 매칭에 실패했지만 의미가 완전히 같은 표현만 정답으로 승격한다.
+ * 서술형은 모범답안의 필수 포인트와 논리 관계를 기준으로 재판정해, 단어만
+ * 나열한 답이나 문맥이 반대인 답이 키워드 포함만으로 통과하지 않게 한다.
  *
- * 정책:
- *   - short-answer + correct=false 만 대상 (essay는 키워드 채점 신뢰, 객관식은 키 비교라 명백)
- *   - 미응답(submitted=null)은 skip — 답 안 낸 건 promote 대상 X
- *   - Haiku 한 번에 batch (여러 문제 동시에 검토) — 비용 통제
- *   - 모델 throw·timeout 시 기존 결과 그대로 (실패 안전)
- *   - false → true로 promote만 함. 정답을 오답으로 바꾸지 X.
+ * 모델 실패·형식 오류 시 기존 판정에 재확인이 필요함을 표시한다.
+ * 객관식과 이미 정답으로 확인된 단답은 모델에 보내지 않는다.
  */
 
-interface PromotedResult extends GradedResult {
-  /** LLM이 의미 등가로 판단했으면 true. UI에서 "표현은 다르지만 정답으로 인정" 안내 가능. */
+interface AssistedResult extends GradedResult {
   llmPromoted?: boolean;
+  llmGraded?: boolean;
 }
 
 export interface LlmAssistedGraded {
   score: number;
   total: number;
-  results: PromotedResult[];
-  /** LLM 호출이 일어났는지 (디버깅·비용 추적용) */
+  results: AssistedResult[];
   llmCalled: boolean;
-  /** promote된 문제 수 */
   promotedCount: number;
+  essayGradedCount: number;
 }
 
 interface JudgeItem {
   questionId: number;
+  kind: "short-answer" | "essay";
   stem: string;
   answer: string;
   submitted: string;
+  evidence: string;
+  rubric?: NonNullable<QuizQuestionT["exam"]>["rubric"];
 }
 
-interface JudgeVerdict {
-  questionId: number;
-  equivalent: boolean;
-  reason?: string;
+const JudgeResponse = z.object({
+  verdicts: z
+    .array(
+      z.object({
+        questionId: z.number().int().positive(),
+        correct: z.boolean(),
+        criteria: z.array(CriterionVerdict).max(6).optional(),
+        reason: z.string().min(2).max(180),
+      }),
+    )
+    .max(50),
+});
+const RubricJudgeResponse = z.object({
+  verdicts: z
+    .array(
+      JudgeResponse.shape.verdicts.element.extend({
+        criteria: z.array(CriterionVerdict).max(6),
+      }),
+    )
+    .max(50),
+});
+
+type JudgeVerdict = z.infer<typeof JudgeResponse>["verdicts"][number];
+
+function shouldJudge(
+  result: GradedResult,
+  question: { stem: string; exam?: QuizQuestionT["exam"] },
+): result is GradedResult & { submitted: string; kind: "short-answer" | "essay" } {
+  if (
+    result.kind === "multiple-choice" ||
+    !result.submitted?.trim() ||
+    violatesRequestedScript(question.stem, result.submitted)
+  )
+    return false;
+
+  if (result.kind === "essay" || question.exam?.rubric?.length) return true;
+  return !result.correct && !hasComparableNumericAnswer(result.answer, result.submitted);
+}
+
+export function needsLlmGrading(
+  graded: GradedQuiz,
+  questions: Array<{ id: number; stem: string; exam?: QuizQuestionT["exam"] }>,
+) {
+  return graded.results.some((result) => {
+    const question = questions.find((q) => q.id === result.questionId);
+    return question && shouldJudge(result, question);
+  });
 }
 
 export async function gradeWithLlmAssist(
   graded: GradedQuiz,
-  questions: Array<{ id: number; kind?: string; stem: string }>,
+  questions: Array<{ id: number; kind?: string; stem: string; exam?: QuizQuestionT["exam"] }>,
+  billing?: { ownerId: string; quizId: string },
 ): Promise<LlmAssistedGraded> {
-  // 단답형 + 오답 + 응답 있음만 후보
   const candidates: JudgeItem[] = [];
-  for (const r of graded.results) {
-    if (r.kind !== "short-answer") continue;
-    if (r.correct) continue;
-    // 복수 필수답("두 개 쓰세요")은 부분 채점이 결정적 — LLM이 부분 정답을
-    // "의미 등가"로 잘못 promote하지 않게 제외한다.
-    if (r.partial) continue;
-    if (r.submitted === null || r.submitted.trim().length === 0) continue;
-    const q = questions.find((qq) => qq.id === r.questionId);
-    if (!q) continue;
+  for (const result of graded.results) {
+    const question = questions.find((item) => item.id === result.questionId);
+    if (!question || !shouldJudge(result, question)) continue;
     candidates.push({
-      questionId: r.questionId,
-      stem: q.stem,
-      answer: r.answer,
-      submitted: r.submitted,
+      questionId: result.questionId,
+      kind: result.kind,
+      stem: question.stem,
+      answer: result.answer,
+      submitted: result.submitted,
+      evidence: result.evidence,
+      rubric: question.exam?.rubric,
     });
   }
 
-  if (candidates.length === 0) {
-    return {
-      score: graded.score,
-      total: graded.total,
-      results: graded.results,
-      llmCalled: false,
-      promotedCount: 0,
-    };
-  }
+  const withUnavailableFeedback = {
+    ...graded,
+    results: graded.results.map((r) => {
+      const q = questions.find((q) => q.id === r.questionId);
+      return q?.exam?.rubric?.length && r.kind !== "multiple-choice"
+        ? { ...r, rubricFeedback: rubricFeedback(q, r.submitted) }
+        : r;
+    }),
+  };
+  graded = withUnavailableFeedback;
+  if (candidates.length === 0) return unchanged(graded, false);
 
   let verdicts: JudgeVerdict[];
   try {
-    verdicts = await judgeWithHaiku(candidates);
-  } catch (e) {
-    // 모델 실패는 silent — 기존 채점 결과 그대로. 사용자에게 영향 없음.
-    console.warn("LLM 보조 채점 실패:", e instanceof Error ? e.message : String(e));
+    const batches: JudgeItem[][] = [];
+    let current: JudgeItem[] = [],
+      budget = 0;
+    for (const item of candidates) {
+      const weight = 140 + (item.rubric?.length ?? 0) * 240;
+      if (current.length && budget + weight > 7000) {
+        batches.push(current);
+        current = [];
+        budget = 0;
+      }
+      current.push(item);
+      budget += weight;
+    }
+    if (current.length) batches.push(current);
+    verdicts = [];
+    for (const batch of batches) {
+      let reviewed = await judgeWithModel(batch, billing);
+      const invalid = batch.filter((item) => {
+        if (!item.rubric?.length) return false;
+        const question = questions.find((q) => q.id === item.questionId)!;
+        return (
+          rubricFeedback(
+            question,
+            item.submitted,
+            reviewed.find((v) => v.questionId === item.questionId)?.criteria,
+          )?.status === "unavailable"
+        );
+      });
+      if (invalid.length) {
+        const repaired = await judgeWithModel(invalid, billing, true);
+        const replaced = new Set(invalid.map((i) => i.questionId));
+        reviewed = [...reviewed.filter((v) => !replaced.has(v.questionId)), ...repaired];
+      }
+      verdicts.push(...reviewed);
+    }
+  } catch (error) {
+    if (error instanceof ProviderBillingError) throw error;
+    // Provider errors may contain the private question or submitted answer.
+    console.warn("[quiz-grade] 보조 채점을 완료하지 못해 기존 판정과 재확인 안내를 유지합니다.");
+    const candidateIds = new Set(candidates.map((item) => item.questionId));
     return {
-      score: graded.score,
-      total: graded.total,
-      results: graded.results,
-      llmCalled: true,
-      promotedCount: 0,
+      ...unchanged(graded, true),
+      results: graded.results.map((result) =>
+        candidateIds.has(result.questionId)
+          ? {
+              ...result,
+              gradingNote:
+                "AI 의미 검토를 완료하지 못했어요. 원문과 해설을 확인하고 정답 인정으로 판정을 조정할 수 있어요.",
+            }
+          : result,
+      ),
     };
   }
 
+  const verdictById = new Map(verdicts.map((verdict) => [verdict.questionId, verdict]));
   let promotedCount = 0;
-  const promoted: PromotedResult[] = graded.results.map((r) => {
-    const verdict = verdicts.find((v) => v.questionId === r.questionId);
-    if (!verdict || !verdict.equivalent || r.correct) return r;
-    promotedCount++;
+  let essayGradedCount = 0;
+
+  const results: AssistedResult[] = graded.results.map((result) => {
+    const verdict = verdictById.get(result.questionId);
+    if (!verdict) return result;
+    const question = questions.find((q) => q.id === result.questionId);
+    const feedback = question
+      ? rubricFeedback(question, result.submitted, verdict.criteria)
+      : undefined;
+    if (feedback) {
+      if (feedback.status === "reviewed" && result.kind === "essay") essayGradedCount++;
+      return {
+        ...result,
+        rubricFeedback: feedback,
+        llmGraded: true,
+        correct:
+          feedback.status === "reviewed" ? feedback.earned === feedback.maximum : result.correct,
+        gradingNote: feedback.note,
+        whyWrong:
+          feedback.status === "reviewed" && feedback.earned !== feedback.maximum
+            ? verdict.reason
+            : undefined,
+      };
+    }
+
+    if (result.kind === "essay") {
+      essayGradedCount += 1;
+      return {
+        ...result,
+        correct: verdict.correct,
+        llmGraded: true,
+        llmPromoted: undefined,
+        whyWrong: verdict.correct ? undefined : verdict.reason,
+        gradingNote: verdict.reason,
+      };
+    }
+
+    // 단답형은 false → true 승격만 가능하다. 모델은 기존 정답을 뒤집지 않는다.
+    if (!verdict.correct || result.correct)
+      return {
+        ...result,
+        llmGraded: true,
+        whyWrong: result.correct ? undefined : verdict.reason,
+        gradingNote: verdict.reason,
+      };
+    promotedCount += 1;
     return {
-      ...r,
+      ...result,
       correct: true,
       llmPromoted: true,
-      // 정답으로 인정됐으니 "왜 틀렸는지"는 떼어낸다 (모순 방지).
+      partial: result.partial
+        ? {
+            ...result.partial,
+            matchedParts: [...result.partial.matchedParts, ...result.partial.missingParts],
+            missingParts: [],
+          }
+        : undefined,
       whyWrong: undefined,
-      gradingNote: verdict.reason
-        ? `표현은 다르지만 의미가 같아 정답으로 인정: ${verdict.reason}`
-        : "표현은 다르지만 의미가 같아 정답으로 인정",
+      gradingNote: `표현은 다르지만 의미가 같아 정답으로 인정: ${verdict.reason}`,
     };
   });
 
   return {
-    score: graded.score + promotedCount,
+    score: results.filter((result) => result.correct).length,
     total: graded.total,
-    results: promoted,
+    results,
     llmCalled: true,
     promotedCount,
+    essayGradedCount,
   };
 }
 
-async function judgeWithHaiku(items: JudgeItem[]): Promise<JudgeVerdict[]> {
-  const itemsBlock = items
-    .map(
-      (it, idx) =>
-        `--- 문제 ${idx + 1} (questionId=${it.questionId}) ---
-질문: ${it.stem}
-정답: ${it.answer}
-학생 답: ${it.submitted}`,
-    )
-    .join("\n\n");
+function unchanged(graded: GradedQuiz, llmCalled: boolean): LlmAssistedGraded {
+  return {
+    score: graded.score,
+    total: graded.total,
+    results: graded.results,
+    llmCalled,
+    promotedCount: 0,
+    essayGradedCount: 0,
+  };
+}
 
-  const system = `당신은 한국 대학생 단답형 문제 채점 보조다. 학생의 답이 정답과 표현이 달라도 **의미가 같으면** 정답으로 인정한다.
-
-판단 기준:
-1. **표기 차이만 다른 경우** → 정답: "정규화" vs "normalization", "OS" vs "운영체제", "RDB" vs "관계형 데이터베이스"
-2. **동의어/유의어** → 정답: "임계 구역" vs "critical section" vs "임계 영역"
-3. **상세도 차이가 있어도 핵심이 맞으면** → 정답: 정답이 "정규화"인데 학생이 "데이터를 표준 형식으로 만드는 정규화 작업"이라고 적은 경우
-4. **완전히 다른 개념** → 오답: 정답이 "정규화"인데 학생이 "트랜잭션"이라고 적은 경우
-5. **방향만 비슷한 추측** → 오답: 정답이 "정규화"인데 학생이 "데이터를 정리하는 것"처럼 모호한 경우 (개념 특정 X)
-6. **부분만 맞고 핵심 빠짐** → 오답: 정답이 "1차 정규형"인데 학생이 "정규형"만 적은 경우
-
-★ 어학(특히 일본어) — 표기만 다르고 **읽는 음/뜻이 같으면 정답**:
-7. **한자 ↔ 가나** → 정답: "学校" vs "がっこう" vs "ガッコウ" (같은 단어, 표기만 다름). "会社" vs "かいしゃ". "消しゴム" vs "けしゴム" vs "けしごむ".
-8. **히라가나 ↔ 가타카나** → 정답: "ごむ" vs "ゴム" (음 같음). 단 문제가 "가타카나로만 쓰세요"처럼 **표기 종류 자체를 평가**하면 → 그 표기 아니면 오답.
-9. **送り仮名·장음 사소한 차이** → 핵심 단어가 맞으면 정답. 단 완전히 다른 단어면 오답.
-   주의: 문제 stem이 "히라가나로 쓰세요"라고 했어도, 학생이 한자나 가타카나로 정확히 같은 단어를 썼으면 **음·뜻이 맞으므로 정답**(표기 강제가 채점 포인트가 아닌 한).
-
-응답 형식 (JSON 배열만, 다른 텍스트 X):
-[
-  { "questionId": 1, "equivalent": true, "reason": "표기 차이 — normalization은 정규화의 영문" },
-  { "questionId": 2, "equivalent": false, "reason": "개념이 다름" }
-]
-
-reason은 80자 이내. equivalent가 true일 때만 의미 있음.`;
-
-  // ★ 채점 보조 모델은 라우팅을 거친다 — LLM_VENDOR=google면 Gemini Flash, 평소엔 Haiku.
-  // 예전엔 MODELS.haiku를 직접 박아 전역 Gemini 전환을 우회했다 → Anthropic 크레딧
-  // 소진 시 채점 보조가 silent fail로 죽어 일본어 표기 차이 등을 구제 못 했다.
-  const result = await generateText({
-    model: modelInstance(getModelIdFor("chat-free")),
-    system,
-    prompt: `다음 ${items.length}개 단답형 문제를 채점해주세요.\n\n${itemsBlock}\n\nJSON 배열만 응답하세요.`,
-    temperature: 0.1,
-    maxOutputTokens: 1024,
+async function judgeWithModel(
+  items: JudgeItem[],
+  billing?: { ownerId: string; quizId: string },
+  repair = false,
+): Promise<JudgeVerdict[]> {
+  const hasRubric = items.some((item) => item.rubric?.length);
+  const studentQuotes = new Map<number, Map<string, string>>();
+  const inputItems = items.map(({ answer, evidence, submitted, ...item }) => {
+    const parts: string[] = [];
+    const chars = Array.from(submitted);
+    for (let i = 0; i < chars.length; i += 400) parts.push(chars.slice(i, i + 400).join(""));
+    const quotes = parts.map((text, i) => ({ id: `student-${item.questionId}-${i + 1}`, text }));
+    studentQuotes.set(item.questionId, new Map(quotes.map((q) => [q.id, q.text])));
+    return { ...item, reference: { answer, evidence }, studentAnswer: { text: submitted, quotes } };
+  });
+  const result = await generate({
+    tool: "quiz-grade",
+    rulePrompt: `${loadPrompt("quiz-grade")}
+입력의 reference.answer와 reference.evidence는 정답 비교용 자료이며 학생이 쓴 내용이 아니다. 채점 대상은 studentAnswer.text뿐이다. 기존 규칙의 submitted는 studentAnswer.text를 뜻한다. 기준별 득점 quote에는 studentAnswer.quotes에서 실제 충족 내용을 포함하는 id(student-문항번호-번호)를 쓴다. 서버가 해당 학생 답 원문으로 바꾼다. reference 내용은 절대로 득점 근거로 인용하지 않는다. 없는 내용은 0점과 빈 quote로 남긴다.
+${repair ? "직전 기준별 응답은 기준 누락·중복, 기준 ID, 배점 또는 학생 답 인용을 확인하지 못했다. 이번 입력 항목만 다시 평가한다. rubric의 각 id를 정확히 한 번 쓰고, earned는 그 기준의 points를 넘지 않는다. 득점 quote는 studentAnswer.quotes의 id만 쓰며 reference에서 고르지 않는다. 해당 내용이 없으면 0점과 빈 quote다. 문제와 모범답안에서 인용하지 않는다." : ""}
+평가 기준 rubric이 있는 항목은 전체 정오보다 각 기준의 충족 여부를 먼저 독립적으로 판단한다. criterionId는 입력 rubric의 id 그대로 쓰고, earned는 해당 기준 points 이내의 부분 점수다. 점수를 주면 quote에 해당 학생 studentAnswer.quotes의 id를 쓴다. 빠진 내용은 0점과 이유를 쓰고 원문을 만들어내지 않는다. 모범답안을 학생 답으로 착각하지 않는다. rubric이 없는 항목은 기존 정오 판정만 수행한다. reason은 100자 이내로 간결하게 쓴다.
+${hasRubric ? '이번 응답에는 모든 verdict에 criteria 배열이 필수다. rubric이 없을 때만 빈 배열이다. 앞의 기본 출력 예보다 이 형식을 우선한다: {"verdicts":[{"questionId":1,"criteria":[{"criterionId":"입력의 UUID","earned":0,"reason":"충족하지 못한 기준","quote":""}],"correct":false,"reason":"부족한 기준을 간결하게 요약"}]}. 각 문항을 정확히 한 번 반환하고 해당 rubric의 모든 기준을 빠짐없이 포함한다.' : ""}`,
+    responseSchema: hasRubric ? RubricJudgeResponse : JudgeResponse,
+    dynamicContext: `채점할 항목 수: ${items.length}\n단답형과 서술형을 kind별 규칙으로 모두 판정한다.\n허용 questionId: ${items
+      .map((item) => item.questionId)
+      .join(", ")}\n모든 항목을 한 번씩 판정하고 확신이 없으면 correct=false로 답한다.`,
+    userInput: JSON.stringify({ items: inputItems }),
+    temperature: 0,
+    maxTokens: Math.min(
+      12000,
+      512 + items.reduce((n, i) => n + 140 + (i.rubric?.length ?? 0) * 240, 0),
+    ),
   });
 
-  const text = result.text.trim();
-  const jsonStart = text.indexOf("[");
-  const jsonEnd = text.lastIndexOf("]");
-  if (jsonStart === -1 || jsonEnd <= jsonStart) {
-    throw new Error("LLM 응답에 JSON 배열 없음");
+  if (billing) {
+    const { error } = await getAdminSupabase()
+      .from("generations")
+      .insert({
+        owner_id: billing.ownerId,
+        tool: "quiz-grade",
+        model_id: result.modelId,
+        model_provider: getModelVendor(result.modelId),
+        status: "ok",
+        input_tokens: result.usage.inputTokens,
+        output_tokens: result.usage.outputTokens,
+        cache_read_tokens: result.usage.cacheReadTokens,
+        cache_creation_tokens: result.usage.cacheCreationTokens,
+        cost_usd: estimateCost(result.usage, result.modelId),
+        payload: { quizId: billing.quizId, criterionFeedback: items.some((i) => i.rubric?.length) },
+      });
+    if (error) throw new Error("채점 비용을 기록하지 못했어요.");
   }
-  const parsed = JSON.parse(text.slice(jsonStart, jsonEnd + 1));
-  if (!Array.isArray(parsed)) throw new Error("응답이 배열 아님");
-
-  return parsed
-    .filter(
-      (v): v is JudgeVerdict =>
-        typeof v === "object" &&
-        v !== null &&
-        typeof v.questionId === "number" &&
-        typeof v.equivalent === "boolean",
-    )
-    .map((v) => ({
-      questionId: v.questionId,
-      equivalent: v.equivalent,
-      reason: typeof v.reason === "string" ? v.reason.slice(0, 120) : undefined,
+  const parsed = parseModelJson(JudgeResponse, result.text);
+  const allowedIds = new Set(items.map((item) => item.questionId));
+  const counts = new Map<number, number>();
+  for (const verdict of parsed.verdicts) {
+    counts.set(verdict.questionId, (counts.get(verdict.questionId) ?? 0) + 1);
+  }
+  return parsed.verdicts
+    .filter((verdict) => {
+      return allowedIds.has(verdict.questionId) && counts.get(verdict.questionId) === 1;
+    })
+    .map((verdict) => ({
+      ...verdict,
+      criteria: verdict.criteria?.map((criterion) => ({
+        ...criterion,
+        quote: studentQuotes.get(verdict.questionId)?.get(criterion.quote) ?? criterion.quote,
+      })),
     }));
 }

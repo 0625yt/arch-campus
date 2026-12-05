@@ -1,8 +1,8 @@
 import { after, NextResponse } from "next/server";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
-import { enqueueJob, markJobDone, markJobError, markJobRunning } from "@/lib/data/jobs";
+import { enqueueJob } from "@/lib/data/jobs";
 import { guardRateLimit } from "@/lib/ratelimit";
-import { runExamExtract } from "@/lib/services/exam-extract";
+import { runRecoveredMaterialJob } from "@/lib/services/recover-material-job";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -74,23 +74,12 @@ export async function POST(
     );
   }
 
-  // 가드 3: 50쪽 초과 PDF는 사전 거부 (Vision 토큰 폭주 방지 — Plan §3 비용 영향)
-  if (material.page_count != null && material.page_count > 50) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: "기출 자료가 50쪽을 넘어 한 번에 추출이 어려워요. 더 짧은 자료로 다시 올려주세요.",
-      },
-      { status: 422 },
-    );
-  }
-
   // 작업 큐 등록
   const { job, isNew } = await enqueueJob({
     ownerId,
     materialId: material.id,
-    tool: "exam-extract",
-    inputParams: { materialId: material.id, title: material.title },
+    tool: "quiz",
+    inputParams: { materialId: material.id, title: material.title, mode: "extract-exam" },
   });
 
   if (!isNew) {
@@ -102,37 +91,7 @@ export async function POST(
     });
   }
 
-  // 백그라운드 실행
-  after(async () => {
-    try {
-      await markJobRunning({ jobId: job.id, ownerId });
-      const result = await runExamExtract({
-        ownerId,
-        materialId: material.id,
-        title: material.title,
-        fullText,
-        sanitizedText: fullText,
-        pageCount: material.page_count ?? null,
-      });
-
-      if (!result.ok) {
-        await markJobError({ jobId: job.id, ownerId, errorMessage: result.error });
-        return;
-      }
-
-      await markJobDone({
-        jobId: job.id,
-        ownerId,
-        result: { quizId: result.quizId, extracted: result.result },
-        modelId: result.modelId,
-        usage: result.usage,
-        costUsd: result.costUsd,
-      });
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      await markJobError({ jobId: job.id, ownerId, errorMessage: msg });
-    }
-  });
+  after(() => runRecoveredMaterialJob(job));
 
   return NextResponse.json({
     ok: true,

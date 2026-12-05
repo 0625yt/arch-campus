@@ -34,6 +34,7 @@ export type AuditAction =
   | "material.upload"
   | "material.delete"
   | "material.download"
+  | "course.delete"
   // 계정
   | "account.delete";
 
@@ -47,7 +48,7 @@ interface AuditEntry {
   metadata?: Record<string, unknown>;
 }
 
-export async function recordAudit(entry: AuditEntry): Promise<void> {
+export async function recordAudit(entry: AuditEntry): Promise<boolean> {
   try {
     const admin = getAdminSupabase();
     // types.ts regen 전이라 from을 typed 경로 우회 — service-role에서만 호출되니 RLS 무관.
@@ -69,11 +70,13 @@ export async function recordAudit(entry: AuditEntry): Promise<void> {
         metadata: entry.metadata ?? {},
       });
     if (error) {
-      console.error("[audit] insert failed", { action: entry.action, error });
+      console.error("[audit] insert failed", { action: entry.action });
     }
-  } catch (e) {
+    return !error;
+  } catch {
     // 감사 실패가 본 요청 막으면 안 됨 — 본 액션의 사용자 응답을 우선
-    console.error("[audit] exception", { action: entry.action, e });
+    console.error("[audit] exception", { action: entry.action });
+    return false;
   }
 }
 

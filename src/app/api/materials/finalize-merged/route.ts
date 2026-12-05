@@ -4,25 +4,23 @@ import { runQuizJob, runSummarizeJob, stripExt } from "@/app/api/materials/route
 import { pickRequestContext, recordAudit } from "@/lib/audit";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { enqueueJob } from "@/lib/data/jobs";
+import {
+  materialUploadFingerprint,
+  reuseMaterialRegistration,
+} from "@/lib/data/material-registrations";
+import { recordUploadFailure } from "@/lib/data/operation-incidents";
 import { detectMergeMode, mergeAsText, mergePdfs } from "@/lib/merge-files";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
+import { dispatchMaterialJob } from "@/lib/services/dispatch-material-job";
 import type { Difficulty } from "@/lib/services/quiz";
 import { downloadMaterialFile, uploadMergedPdf } from "@/lib/storage";
+import { SUMMARY_SCOPES } from "@/lib/summary-scope";
 import { getAdminSupabase } from "@/lib/supabase/admin";
+import { isOwnedMaterialPath } from "@/lib/upload-policy";
 
-/** Office/HWP — PDF 변환 미지원, 업로드 차단 (CloudConvert 제거 2026-05-31). */
-const REJECT_EXTENSIONS = new Set([
-  "pptx",
-  "ppt",
-  "doc",
-  "docx",
-  "hwp",
-  "hwpx",
-  "odt",
-  "odp",
-  "rtf",
-]);
-function hasOfficeFile(filenames: string[]): boolean {
+/** 현재 파서가 읽지 못하는 구형 Office/HWP 계열. 최신 OOXML은 직접 추출한다. */
+const REJECT_EXTENSIONS = new Set(["ppt", "doc", "xls", "hwp", "hwpx", "odt", "odp", "rtf"]);
+function hasUnsupportedFile(filenames: string[]): boolean {
   return filenames.some((name) => {
     const dot = name.lastIndexOf(".");
     if (dot === -1) return false;
@@ -48,6 +46,7 @@ const Body = z.object({
   /** 합칠 파일 목록 — 2개 이상. 첫 번째가 primary 파일 (제목·확장자 기준). */
   sources: z.array(SourceFile).min(2).max(10),
   courseId: z.string().uuid().optional(),
+  studyPeriod: z.enum(["midterm", "final"]).optional(),
   /** 머지된 자료 제목 — 미지정 시 primary filename + "외 N개" */
   title: z.string().max(200).optional(),
   type: z.enum(ALLOWED_TYPES).optional(),
@@ -55,6 +54,7 @@ const Body = z.object({
   count: z.coerce.number().int().min(1).max(50).optional(),
   /** 업로드 모달에서 사용자가 입력한 한 줄 요약 요청. 120자 cap. */
   intentNote: z.string().max(120).optional(),
+  summaryScope: z.enum(SUMMARY_SCOPES).optional(),
 });
 
 interface MergedOk {
@@ -64,8 +64,8 @@ interface MergedOk {
   mergeMode: "pdf" | "text-concat";
   mergedCount: number;
   jobs: {
-    summarize: { id: string; status: "pending" | "running" | "done" | "error" | "cancelled" };
-    quiz: { id: string; status: "pending" | "running" | "done" | "error" | "cancelled" };
+    summarize?: { id: string; status: "pending" | "running" | "done" | "error" | "cancelled" };
+    quiz?: { id: string; status: "pending" | "running" | "done" | "error" | "cancelled" };
   };
 }
 
@@ -127,7 +127,7 @@ export async function POST(
 
   // 모든 storagePath가 본인 영역인지 검증
   for (const s of body.sources) {
-    if (!s.storagePath.startsWith(`${ownerId}/`)) {
+    if (!isOwnedMaterialPath(ownerId, s.storagePath)) {
       return NextResponse.json(
         { ok: false, error: "다른 사용자 영역엔 접근할 수 없어요", reason: "validation" },
         { status: 403 },
@@ -135,13 +135,13 @@ export async function POST(
     }
   }
 
-  // Office/HWP는 자동 변환 지원 X — 파일을 PDF로 저장해 다시 올리도록 안내.
-  if (hasOfficeFile(body.sources.map((s) => s.filename))) {
+  // 구형 Office/HWP는 외부 변환기 없이 본문을 안정적으로 읽을 수 없다.
+  if (hasUnsupportedFile(body.sources.map((s) => s.filename))) {
     return NextResponse.json(
       {
         ok: false,
         error:
-          "PPTX·DOCX·HWP는 자동 변환을 지원하지 않아요. 각 파일을 PDF로 저장한 뒤 다시 올려주세요.",
+          "구형 Office·HWP 파일은 바로 읽을 수 없어요. DOCX·PPTX·XLSX 또는 PDF로 저장한 뒤 다시 올려주세요.",
         reason: "incompatible",
       },
       { status: 422 },
@@ -161,11 +161,59 @@ export async function POST(
     );
   }
 
+  const originalFiles = body.sources.map(({ storagePath, filename }) => ({
+    storagePath,
+    filename,
+  }));
+  const filenames = originalFiles.map(({ filename }) => filename);
   const admin = getAdminSupabase();
+  if (body.courseId) {
+    const course = await admin
+      .from("courses")
+      .select("id")
+      .eq("id", body.courseId)
+      .eq("owner_id", ownerId)
+      .maybeSingle();
+    if (course.error) {
+      recordUploadFailure({
+        ownerId,
+        filenames,
+        files: originalFiles,
+        stage: "register-material",
+        message: `과목 조회 실패 (${course.error.code})`,
+      });
+      return NextResponse.json(
+        { ok: false, error: "과목을 확인하지 못했어요. 다시 시도해주세요." },
+        { status: 503 },
+      );
+    }
+    if (!course.data)
+      return NextResponse.json(
+        { ok: false, error: "자료를 등록할 과목을 찾을 수 없어요." },
+        { status: 404 },
+      );
+  }
   const primary = body.sources[0];
   const title =
     (body.title ?? "").trim() || `${stripExt(primary.filename)} 외 ${body.sources.length - 1}개`;
   const type: MaterialType = body.type ?? "lecture";
+  const summaryScope = type === "exam" ? undefined : body.summaryScope;
+  const uploadFingerprint = materialUploadFingerprint({
+    mode: "merged",
+    courseId: body.courseId ?? null,
+    ...(body.courseId && body.studyPeriod ? { studyPeriod: body.studyPeriod } : {}),
+    title,
+    type,
+    difficulty: body.difficulty ?? "보통",
+    count: body.count ?? 10,
+    intentNote: body.intentNote?.trim() ?? "",
+    ...(summaryScope && summaryScope !== "full" ? { summaryScope } : {}),
+    sources: body.sources.map((s) => ({
+      storagePath: s.storagePath,
+      filename: s.filename,
+      mimeType: s.mimeType ?? "application/octet-stream",
+    })),
+  });
 
   // primary mimeType — pdf merge면 application/pdf, text-concat이면 첫 파일의 mime
   const finalMimeType =
@@ -179,9 +227,11 @@ export async function POST(
       id: body.materialId,
       owner_id: ownerId,
       course_id: body.courseId ?? null,
+      study_period: body.courseId ? (body.studyPeriod ?? null) : null,
       title,
       type,
       original_filename: title,
+      upload_sources: originalFiles,
       mime_type: finalMimeType,
       storage_path: primary.storagePath,
       page_count: null,
@@ -191,10 +241,64 @@ export async function POST(
     .single();
 
   if (materialErr || !material) {
+    if (materialErr?.code === "23505") {
+      try {
+        const existing = await reuseMaterialRegistration({
+          ownerId,
+          materialId: body.materialId,
+          fingerprint: uploadFingerprint,
+          expectQuiz: type !== "exam" && body.count !== undefined,
+        });
+        if (existing.kind === "reused")
+          return NextResponse.json({
+            ok: true,
+            materialId: body.materialId,
+            mergeMode: mode,
+            mergedCount: body.sources.length,
+            jobs: existing.jobs,
+          });
+        return NextResponse.json(
+          {
+            ok: false,
+            error:
+              existing.kind === "pending"
+                ? "자료 등록을 준비하고 있어요. 잠시 후 자료 목록을 확인해주세요."
+                : "이미 다른 조건으로 등록된 자료예요. 자료 목록에서 확인해주세요.",
+            reason: "validation",
+          },
+          { status: 409 },
+        );
+      } catch {
+        recordUploadFailure({
+          ownerId,
+          filenames,
+          files: originalFiles,
+          stage: "register-material",
+          message: "기존 등록 상태를 조회하지 못했어요.",
+        });
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "등록 상태를 확인하지 못했어요. 잠시 후 다시 시도해주세요.",
+            reason: "internal",
+          },
+          { status: 503 },
+        );
+      }
+    }
+    recordUploadFailure({
+      ownerId,
+      filenames,
+      files: originalFiles,
+      stage: "register-material",
+      message: materialErr
+        ? `자료 등록 실패 (${materialErr.code})`
+        : "등록된 자료를 찾을 수 없어요.",
+    });
     return NextResponse.json(
       {
         ok: false,
-        error: `materials 저장 실패: ${materialErr?.message ?? "unknown"}`,
+        error: "자료를 등록하지 못했어요. 원본 파일을 유지한 채 다시 시도해주세요.",
         reason: "internal",
       },
       { status: 500 },
@@ -221,27 +325,42 @@ export async function POST(
   });
 
   // 잡 enqueue
-  const [summarizeEnqueue, quizEnqueue] = await Promise.all([
-    enqueueJob({
-      ownerId,
-      materialId: material.id,
-      tool: "summarize",
-      inputParams: { materialId: material.id, title, type },
-    }),
-    enqueueJob({
-      ownerId,
-      materialId: material.id,
-      tool: "quiz",
-      inputParams: {
-        materialId: material.id,
-        difficulty: body.difficulty ?? "보통",
-        count: body.count ?? 10,
-      },
-    }),
+  const [summaryJob, quizEnqueue] = await Promise.all([
+    type === "exam"
+      ? Promise.resolve(null)
+      : enqueueJob({
+          ownerId,
+          materialId: material.id,
+          tool: "summarize",
+          inputParams: {
+            materialId: material.id,
+            title,
+            type,
+            intentNote: body.intentNote,
+            summaryScope,
+            uploadFingerprint,
+            uploadQuiz: body.count !== undefined,
+          },
+        }),
+    type === "exam" || body.count !== undefined
+      ? enqueueJob({
+          ownerId,
+          materialId: material.id,
+          tool: "quiz",
+          inputParams: {
+            uploadFingerprint,
+            ...(type === "exam" ? { mode: "extract-exam" } : {}),
+            materialId: material.id,
+            difficulty: body.difficulty ?? "보통",
+            count: body.count ?? 10,
+          },
+        })
+      : null,
   ]);
+  const uploadJobs = [summaryJob, quizEnqueue].filter((entry) => entry !== null);
 
   // 백그라운드: download all → merge → update materials → 잡 실행
-  // Office/HWP는 위에서 이미 422 차단. 여기 도달한 자료는 PDF·이미지·텍스트뿐.
+  // PDF·최신 Office·이미지·텍스트를 직접 추출한다.
   after(async () => {
     let downloaded: Array<{ filename: string; mimeType: string; bytes: Uint8Array }>;
     try {
@@ -249,27 +368,25 @@ export async function POST(
         body.sources.map(async (s) => ({
           filename: s.filename,
           mimeType: s.mimeType ?? "application/octet-stream",
-          bytes: await downloadMaterialFile(s.storagePath),
+          bytes: await downloadMaterialFile(s.storagePath, ownerId),
         })),
       );
     } catch (e) {
-      const errMsg = e instanceof Error ? e.message : "파일을 못 찾았어요";
-      await Promise.all([
-        markBgJobError(summarizeEnqueue.job.id, ownerId, errMsg),
-        markBgJobError(quizEnqueue.job.id, ownerId, errMsg),
-      ]);
+      const errMsg =
+        e instanceof Error ? `원본 파일 읽기 실패 · ${e.message}` : "원본 파일을 못 찾았어요";
+      await Promise.all(uploadJobs.map(({ job }) => markBgJobError(job.id, ownerId, errMsg)));
       return;
     }
 
     let merged: Awaited<ReturnType<typeof mergePdfs>>;
     try {
-      merged = mode === "pdf" ? await mergePdfs(downloaded) : await mergeAsText(downloaded);
+      merged =
+        mode === "pdf"
+          ? await mergePdfs(downloaded, ownerId)
+          : await mergeAsText(downloaded, ownerId);
     } catch (e) {
-      const errMsg = e instanceof Error ? e.message : "병합 실패";
-      await Promise.all([
-        markBgJobError(summarizeEnqueue.job.id, ownerId, errMsg),
-        markBgJobError(quizEnqueue.job.id, ownerId, errMsg),
-      ]);
+      const errMsg = e instanceof Error ? `파일 병합 실패 · ${e.message}` : "파일 병합 실패";
+      await Promise.all(uploadJobs.map(({ job }) => markBgJobError(job.id, ownerId, errMsg)));
       return;
     }
 
@@ -284,52 +401,64 @@ export async function POST(
         });
         finalStoragePath = uploaded.storagePath;
       } catch (e) {
-        console.warn(
-          "merged PDF upload 실패 — primary path 유지:",
-          e instanceof Error ? e.message : String(e),
-        );
+        const message = "합쳐진 원본을 저장하지 못했어요. 각각 등록하거나 다시 시도해주세요.";
+        console.error("merged PDF upload 실패:", e instanceof Error ? e.message : String(e));
+        await Promise.all(uploadJobs.map(({ job }) => markBgJobError(job.id, ownerId, message)));
+        return;
       }
     }
 
     // materials row 보정 (storage_path는 PDF 합본이 생겼으면 그쪽, mimeType도 같이)
-    await admin
+    const { error: saveError } = await admin
       .from("materials")
       .update({
         page_count: merged.pageCount,
-        full_text: merged.sanitizedText.slice(0, 200_000),
+        full_text: merged.sanitizedText,
         storage_path: finalStoragePath,
         ...(merged.mode === "pdf" ? { mime_type: "application/pdf" } : {}),
       })
       .eq("id", material.id)
       .eq("owner_id", ownerId);
+    if (saveError) {
+      const message = "합쳐진 본문을 저장하지 못했어요. 다시 시도해주세요.";
+      await Promise.all(uploadJobs.map(({ job }) => markBgJobError(job.id, ownerId, message)));
+      return;
+    }
 
-    // 순차 실행 — Anthropic concurrent/token-per-min 보호.
-    await runSummarizeJob({
-      jobId: summarizeEnqueue.job.id,
-      ownerId,
-      materialId: material.id,
-      title,
-      type,
-      fullText: merged.text,
-      sanitizedText: merged.sanitizedText,
-      pageCount: merged.pageCount,
-      parserWarnings: merged.warnings,
-      intentNote: body.intentNote?.trim() || undefined,
-    });
-    await runQuizJob({
-      jobId: quizEnqueue.job.id,
-      ownerId,
-      materialId: material.id,
-      courseId: body.courseId ?? null,
-      title,
-      type,
-      fullText: merged.text,
-      sanitizedText: merged.sanitizedText,
-      pageCount: merged.pageCount,
-      parserWarnings: merged.warnings,
-      difficulty: (body.difficulty ?? "보통") as Difficulty,
-      requestedCount: body.count ?? 10,
-    });
+    const [summaryDispatched, quizDispatched] = await Promise.all([
+      summaryJob ? dispatchMaterialJob({ ownerId, jobId: summaryJob.job.id }) : true,
+      quizEnqueue ? dispatchMaterialJob({ ownerId, jobId: quizEnqueue.job.id }) : true,
+    ]);
+    if (summaryJob && !summaryDispatched)
+      await runSummarizeJob({
+        jobId: summaryJob.job.id,
+        ownerId,
+        materialId: material.id,
+        title,
+        type,
+        fullText: merged.text,
+        sanitizedText: merged.sanitizedText,
+        pageCount: merged.pageCount,
+        parserWarnings: merged.warnings,
+        intentNote: body.intentNote?.trim() || undefined,
+        summaryScope,
+      });
+    if (quizEnqueue && !quizDispatched)
+      await runQuizJob({
+        jobId: quizEnqueue.job.id,
+        ownerId,
+        materialId: material.id,
+        courseId: body.courseId ?? null,
+        title,
+        type,
+        fullText: merged.text,
+        sanitizedText: merged.sanitizedText,
+        pageCount: merged.pageCount,
+        mimeType: finalMimeType,
+        parserWarnings: merged.warnings,
+        difficulty: (body.difficulty ?? "보통") as Difficulty,
+        requestedCount: body.count ?? 10,
+      });
   });
 
   return NextResponse.json({
@@ -338,8 +467,10 @@ export async function POST(
     mergeMode: mode,
     mergedCount: body.sources.length,
     jobs: {
-      summarize: { id: summarizeEnqueue.job.id, status: summarizeEnqueue.job.status },
-      quiz: { id: quizEnqueue.job.id, status: quizEnqueue.job.status },
+      ...(summaryJob
+        ? { summarize: { id: summaryJob.job.id, status: summaryJob.job.status } }
+        : {}),
+      ...(quizEnqueue ? { quiz: { id: quizEnqueue.job.id, status: quizEnqueue.job.status } } : {}),
     },
   });
 }

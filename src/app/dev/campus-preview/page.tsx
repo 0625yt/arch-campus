@@ -1,0 +1,431 @@
+import { notFound } from "next/navigation";
+import { AppleShell } from "@/components/apple-shell";
+import { GlobalTopbar } from "@/components/global-topbar";
+import { MobileTabBar, MobileTopbar } from "@/components/mobile-nav";
+import type { EventView } from "@/lib/data/events";
+import type { CourseListItem } from "@/lib/data/materials";
+import { kstDateKey } from "@/lib/kst";
+import { CalendarBoard } from "../../dashboard/calendar/calendar-board";
+import styles from "../../dashboard/campus.module.css";
+import { DashboardClient } from "../../dashboard/dashboard-client";
+import { QuizResultView } from "../../dashboard/quiz/[quizId]/quiz-result-view";
+import { GenerateButton } from "../../dashboard/study/[course]/[material]/generate-button";
+import { ReplaceFailedMaterial } from "../../dashboard/study/[course]/[material]/replace-failed-material";
+import { ExamEditor } from "../../dashboard/study/[course]/exam/exam-editor";
+import { UploadZone } from "../../dashboard/study/[course]/upload-zone";
+import { StudyWorkspace } from "../../dashboard/study/study-workspace";
+import { TodayOverview } from "../../dashboard/today/today-overview";
+import { ToolWorkbench } from "../../dashboard/tools/tool-workbench";
+
+export const dynamic = "force-dynamic";
+
+const courses: CourseListItem[] = [
+  {
+    id: "preview-algorithms",
+    name: "알고리즘 기초",
+    professor: "한교수",
+    color: "#8aa6c1",
+    schedule: ["수 13:00-14:30"],
+    location: "공학관 401",
+    materialCount: 3,
+    category: "semester",
+    semesterYear: 2026,
+    semesterTerm: "spring",
+    credits: 3,
+    grade: "A0",
+  },
+  {
+    id: "preview-structures",
+    name: "자료구조",
+    professor: "김교수",
+    color: "#7aa6d6",
+    schedule: ["월 09:00-10:30", "수 09:00-10:30"],
+    location: "공학관 302",
+    materialCount: 4,
+    category: "semester",
+    semesterYear: 2026,
+    semesterTerm: "fall",
+    credits: 3,
+    grade: "A+",
+  },
+  {
+    id: "preview-design",
+    name: "인터랙션 디자인",
+    professor: "이교수",
+    color: "#c7b28e",
+    schedule: ["화 10:00-12:00", "목 10:00-12:00"],
+    location: "디자인관 201",
+    materialCount: 2,
+    category: "semester",
+    semesterYear: 2026,
+    semesterTerm: "fall",
+    credits: 3,
+    grade: "B+",
+  },
+  {
+    id: "preview-statistics",
+    name: "확률과 통계",
+    professor: "박교수",
+    color: "#9ebbaf",
+    schedule: ["월 13:00-14:30", "수 13:00-14:30"],
+    location: "자연과학관 103",
+    materialCount: 3,
+    category: "semester",
+    semesterYear: 2026,
+    semesterTerm: "fall",
+    credits: 3,
+    grade: null,
+  },
+  {
+    id: "preview-english",
+    name: "대학 영어",
+    professor: "최교수",
+    color: "#b0a2c7",
+    schedule: ["화 14:00-15:30", "금 10:00-11:30"],
+    location: "인문관 205",
+    materialCount: 1,
+    category: "semester",
+    semesterYear: 2026,
+    semesterTerm: "fall",
+    credits: 2,
+    grade: "P",
+  },
+  {
+    id: "preview-project",
+    name: "캡스톤 프로젝트",
+    professor: "정교수",
+    color: "#ccaaae",
+    schedule: ["목 14:00-17:00"],
+    location: "공학관 501",
+    materialCount: 0,
+    category: "semester",
+    semesterYear: 2026,
+    semesterTerm: "fall",
+    credits: 3,
+    grade: null,
+  },
+];
+
+const todayDemoEvent: EventView = {
+  id: "preview-deadline",
+  courseId: "preview-structures",
+  courseName: "자료구조",
+  courseColor: "#7aa6d6",
+  courseTermStart: null,
+  courseTermEnd: null,
+  kind: "assignment",
+  title: "스택 실습 보고서",
+  notes: null,
+  startsAt: "2026-09-10T00:00:00Z",
+  endsAt: "2026-09-11T14:59:00Z",
+  allDay: false,
+  weightPercent: null,
+  confidence: null,
+  confirmed: true,
+  sourceMaterialId: null,
+  sourceMaterialTitle: null,
+  sourceMaterialType: null,
+  color: null,
+  location: "LMS 과제함",
+  recurrenceRule: null,
+  reminderMinutes: null,
+};
+
+/** A realistic week for `?view=calendar&demo=1` design checks. */
+function calendarDemoEvents(): EventView[] {
+  const today = kstDateKey(new Date());
+  const at = (offset: number, time: string) => {
+    const d = new Date(`${today}T${time}:00+09:00`);
+    d.setUTCDate(d.getUTCDate() + offset);
+    return d.toISOString();
+  };
+  const make = (
+    id: string,
+    kind: EventView["kind"],
+    title: string,
+    course: [string, string, string] | null,
+    offset: number,
+    start: string,
+    end: string | null,
+    allDay = false,
+  ): EventView => ({
+    ...todayDemoEvent,
+    id,
+    kind,
+    title,
+    courseId: course?.[0] ?? null,
+    courseName: course?.[1] ?? null,
+    courseColor: course?.[2] ?? null,
+    startsAt: at(offset, start),
+    endsAt: end ? at(offset, end) : null,
+    allDay,
+    location: null,
+  });
+  const os: [string, string, string] = ["c-os", "운영체제", "#7aa6d6"];
+  const ds: [string, string, string] = ["c-ds", "자료구조", "#e8a87c"];
+  const db: [string, string, string] = ["c-db", "데이터베이스", "#85c7a3"];
+  return [
+    make("e1", "class", "운영체제", os, 0, "09:00", "10:15"),
+    make("e2", "class", "자료구조", ds, 0, "13:00", "14:15"),
+    make("e3", "assignment", "스택 실습 보고서", ds, 1, "23:59", null),
+    make("e4", "class", "데이터베이스", db, 1, "10:30", "11:45"),
+    make("e5", "exam", "운영체제 중간고사", os, 3, "10:30", "11:45"),
+    make("e6", "presentation", "DB 설계 발표", db, 5, "15:00", "16:00"),
+    make("e7", "etc", "동아리 회의", null, 2, "19:00", "20:00"),
+    make("e8", "class", "운영체제", os, 2, "09:00", "10:15"),
+    make("e9", "assignment", "B-트리 과제", db, 8, "23:59", null),
+  ];
+}
+
+/** UI fixtures with fictional IDs. Never served in production. */
+export default async function CampusPreviewPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string; chrome?: string; demo?: string }>;
+}) {
+  if (process.env.NODE_ENV === "production") notFound();
+  const params = await searchParams;
+  const view = params.view;
+  const demo = params.demo === "1";
+  if (view === "tool-conversations") {
+    return (
+      <main className="mx-auto max-w-[1120px] px-4 py-7">
+        <ToolWorkbench tool="report-structure">
+          <h1>리포트 작업 양식</h1>
+          <label>
+            리포트 주제
+            <input />
+          </label>
+        </ToolWorkbench>
+      </main>
+    );
+  }
+  if (view === "calendar")
+    return (
+      <>
+        {params.chrome === "1" && <GlobalTopbar activePath="/dashboard/calendar" />}
+        <main className="mx-auto max-w-[1280px] p-4">
+          <CalendarBoard
+            initialDate={kstDateKey(new Date())}
+            monthEvents={demo ? calendarDemoEvents() : []}
+            upcoming={demo ? calendarDemoEvents().filter((e) => e.kind !== "class") : []}
+            courses={[]}
+            kindLabel={{
+              exam: "시험",
+              assignment: "과제",
+              presentation: "발표",
+              class: "수업",
+              etc: "기타",
+            }}
+          />
+        </main>
+      </>
+    );
+  if (view === "study-generate")
+    return (
+      <main className="mx-auto max-w-[800px] px-6 py-12">
+        <h1 className="mb-6 text-xl">개발용 시험 범위 연결 확인</h1>
+        <GenerateButton
+          courseSlug="00000000-0000-4000-8000-000000000010"
+          materialId="00000000-0000-4000-8000-000000000020"
+          materialTitle="3주차 강의"
+          materialType="lecture"
+          siblingMaterials={[
+            { id: "00000000-0000-4000-8000-000000000021", title: "4주차 강의", type: "lecture" },
+          ]}
+        />
+      </main>
+    );
+  if (view === "study-result")
+    return (
+      <main className="mx-auto max-w-[800px] px-6 py-12">
+        <h1 className="mb-6 text-xl">개발용 공부 완료 연결 확인</h1>
+        <QuizResultView
+          title="개발용 개념 점검"
+          score={0}
+          total={1}
+          watermark="개발용 예시 데이터"
+          materialId="00000000-0000-4000-8000-000000000020"
+          quizId="00000000-0000-4000-8000-000000000030"
+          attemptId="00000000-0000-4000-8000-000000000040"
+          questions={[
+            {
+              id: 1,
+              kind: "short-answer",
+              topic: "스택",
+              stem: "스택의 처리 순서는?",
+              choices: null,
+              answer: "후입선출",
+              submitted: "선입선출",
+              correct: false,
+              explanation: "마지막 입력을 먼저 꺼냅니다.",
+              evidence: "스택은 후입선출 구조",
+              evidencePage: 1,
+            },
+          ]}
+        />
+      </main>
+    );
+  if (view === "study" || view === "today" || view === "today-filled") {
+    return (
+      <div className="flex h-screen-safe flex-col overflow-hidden">
+        <GlobalTopbar />
+        <MobileTopbar />
+        <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
+          {view === "study" ? (
+            <StudyWorkspace
+              courses={[
+                ...courses,
+                {
+                  id: "preview-legacy",
+                  name: "시각문화 읽기",
+                  professor: "박교수",
+                  color: "#8aa6c1",
+                  schedule: null,
+                  location: "인문관 405",
+                  materialCount: 3,
+                  category: "semester",
+                  semesterYear: null,
+                  semesterTerm: null,
+                  credits: null,
+                  grade: null,
+                },
+                {
+                  id: "preview-personal",
+                  name: "정보처리기사",
+                  professor: null,
+                  color: "#7aa6d6",
+                  schedule: null,
+                  location: null,
+                  materialCount: 2,
+                  category: "personal",
+                  semesterYear: null,
+                  semesterTerm: null,
+                  credits: null,
+                  grade: null,
+                },
+              ]}
+              recent={[
+                {
+                  id: "preview-activity",
+                  kind: "summarize",
+                  kindLabel: "요약",
+                  title: "자료구조 · 스택과 큐",
+                  detail: "핵심 개념을 다시 살펴보세요",
+                  createdAt: "2026-09-10T00:00:00Z",
+                  href: "/dashboard/study/자료구조",
+                },
+              ]}
+            />
+          ) : view === "today-filled" ? (
+            <TodayOverview
+              now={new Date("2026-09-10T00:30:00Z")}
+              signals={[
+                {
+                  id: "due:preview-deadline",
+                  tone: "urgent",
+                  label: "과제 마감",
+                  title: "스택 실습 보고서",
+                  reason: "D-1 · 9월 11일 23:59",
+                  evidence: "",
+                  href: "/dashboard/study/preview-structures",
+                  cta: "과목 자료",
+                },
+              ]}
+              events={[todayDemoEvent]}
+            />
+          ) : (
+            <TodayOverview signals={[]} events={[]} />
+          )}
+        </main>
+        <MobileTabBar />
+      </div>
+    );
+  }
+  if (view === "upload") {
+    return (
+      <main className="mx-auto max-w-[800px] px-6 py-12">
+        <h1 className="mb-6 text-xl">개발용 업로드 복구 확인</h1>
+        <UploadZone courseId="preview-course" />
+      </main>
+    );
+  }
+  if (view === "exam") {
+    return (
+      <div className="flex h-screen-safe flex-col overflow-hidden">
+        <GlobalTopbar />
+        <MobileTopbar />
+        <main
+          data-dashboard-scroll
+          className="dashboard-canvas flex-1 overflow-y-auto overscroll-contain"
+        >
+          <AppleShell>
+            <ExamEditor
+              courseId="preview-course"
+              courseName="운영체제"
+              nextExam={{ title: "운영체제 중간고사", dday: 9, when: "12월 14일 10:30" }}
+            />
+          </AppleShell>
+        </main>
+        <MobileTabBar />
+      </div>
+    );
+  }
+  if (view === "replace") {
+    return (
+      <main className="mx-auto max-w-[760px] px-6 py-12">
+        <h1 className="mb-6 text-xl">개발용 실패 자료 교체 확인</h1>
+        <ReplaceFailedMaterial
+          materialId="11111111-1111-4111-8111-111111111111"
+          courseId="22222222-2222-4222-8222-222222222222"
+          courseRouteKey="22222222-2222-4222-8222-222222222222"
+          title="운영체제 4주차"
+          materialType="lecture"
+        />
+      </main>
+    );
+  }
+  return (
+    <div className="flex h-screen-safe flex-col overflow-hidden">
+      <GlobalTopbar />
+      <MobileTopbar />
+      <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
+        <div className={`${styles.page} ${styles.fittedPage}`}>
+          <div className={styles.container}>
+            <p className="text-[11px] text-[var(--color-apple-muted)]">
+              개발용 화면 확인 · 예시 데이터
+            </p>
+            <div className="flex min-h-0 flex-1 flex-col sm:overflow-hidden">
+              <DashboardClient
+                initialNow={new Date().toISOString()}
+                courses={courses}
+                hasTimetable
+                studentName="지민"
+                signals={[]}
+                events={[]}
+                semesterGpa={{
+                  gpa: 4.07,
+                  registeredCredits: 14,
+                  gradedCredits: 6,
+                  earnedCredits: 8,
+                  gradedCourseCount: 3,
+                  totalCourseCount: 5,
+                }}
+                cumulativeGpa={{
+                  gpa: 4.07,
+                  registeredCredits: 14,
+                  gradedCredits: 6,
+                  earnedCredits: 8,
+                  gradedCourseCount: 3,
+                  totalCourseCount: 5,
+                }}
+                semesterLabel="2026년 2학기"
+              />
+            </div>
+          </div>
+        </div>
+      </main>
+      <MobileTabBar />
+    </div>
+  );
+}

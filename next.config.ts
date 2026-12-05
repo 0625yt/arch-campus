@@ -14,7 +14,7 @@ import type { NextConfig } from "next";
  *   - CSP Report-Only: 일주일 violation 보고 받고 enforce 전환
  *
  * CSP 외부 자원 화이트리스트:
- *   - style-src: jsdelivr (Pretendard 폰트 CSS), 'unsafe-inline' (Tailwind v4가 인라인 스타일)
+ *   - style-src: 'unsafe-inline' (Tailwind v4가 인라인 스타일)
  *   - img-src: data: + supabase storage (signed URL PDF는 frame-src로)
  *   - frame-src: 우리 supabase project 도메인만 (와일드카드 X — 사용자가 다른 project로 우회 못 함)
  *   - connect-src: supabase REST·Realtime·Anthropic (모두 self+같은 도메인 또는 외부)
@@ -35,9 +35,9 @@ const SUPABASE_PROJECT_HOST = (() => {
 const CSP_REPORT_ONLY = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'unsafe-eval'", // Next.js dev에 필요, nonce 도입은 별도 sprint
-  "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+  "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
-  "font-src 'self' data: https://cdn.jsdelivr.net",
+  "font-src 'self' data:",
   `frame-src 'self' https://${SUPABASE_PROJECT_HOST}`,
   // Anthropic 미리 화이트리스트 — 향후 클라이언트 streaming(useChat) 도입 시 enforce 전환에서 막히지 않게
   `connect-src 'self' https://${SUPABASE_PROJECT_HOST} wss://${SUPABASE_PROJECT_HOST} https://api.anthropic.com`,
@@ -59,6 +59,10 @@ const securityHeaders = [
   },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   { key: "X-DNS-Prefetch-Control", value: "on" },
+  {
+    key: "Content-Security-Policy",
+    value: "object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+  },
   // Report-Only — 일주일 운영 후 violation 0~소수면 'Content-Security-Policy'로 enforce 전환.
   // violation은 브라우저 콘솔에서 즉시 확인 가능 (report-uri 별도 설정 안 함).
   { key: "Content-Security-Policy-Report-Only", value: CSP_REPORT_ONLY },
@@ -82,12 +86,36 @@ const nextConfig: NextConfig = {
   //       두 패키지 모두 필요 (officeparser가 file-type을 동적으로 부르므로 file-type만 빼도
   //       서브의존성이 끊김).
   serverExternalPackages: ["officeparser", "file-type"],
+  outputFileTracingIncludes: {
+    "/api/**/*": ["./node_modules/pdfjs-dist/cmaps/**/*"],
+    "/api/wizards/**/*": ["./src/prompts/**/*.md"],
+    "/api/tools/conversations/*/turns": ["./src/prompts/**/*.md"],
+    "/api/courses/*/exam-instructions": ["./src/prompts/exam-instructions.md"],
+  },
 
   async headers() {
     return [
       {
         source: "/:path*",
         headers: securityHeaders,
+      },
+      ...["/admin/:path*", "/api/admin/:path*", "/api/tools/conversations/:path*"].map(
+        (source) => ({
+          source,
+          headers: [
+            { key: "Cache-Control", value: "private, no-store, max-age=0" },
+            { key: "CDN-Cache-Control", value: "private, no-store" },
+            { key: "Referrer-Policy", value: "no-referrer" },
+          ],
+        }),
+      ),
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+        ],
       },
     ];
   },

@@ -1,5 +1,9 @@
 import "server-only";
-import { estimateCost, generate, getModelVendor } from "@/lib/claude";
+import { createHash } from "node:crypto";
+import { estimateCost, generate, getModelIdFor, getModelVendor } from "@/lib/claude";
+import { getJob, type JobView } from "@/lib/data/jobs";
+import { ProviderBillingError } from "@/lib/llm-efficiency";
+import { assertPastExamSource, readNumberedPastExam } from "@/lib/past-exam";
 import { loadPrompt } from "@/lib/prompts";
 import {
   type ExamExtractedQuestionT,
@@ -8,7 +12,6 @@ import {
   hasWatermark,
   parseModelJson,
 } from "@/lib/schemas";
-import { runExamSolve } from "@/lib/services/exam-solve";
 import { detectSubject, SUBJECT_LABEL } from "@/lib/subject-detector";
 import { buildPlaybookSection } from "@/lib/subject-playbook";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -29,7 +32,7 @@ type Json = Database["public"]["Tables"]["quizzes"]["Row"]["questions"];
  *
  * 비용 가드:
  *   - maxTokens 32000 (최대 100문제까지 잘리지 않게)
- *   - PDF 50쪽 초과 자료는 라우트에서 사전 거부 (Vision 토큰 폭주 방지)
+ *   - Large AI inputs disclose a capped range instead of silently claiming full coverage.
  *
  * 치팅 라인 (CLAUDE.md §4):
  *   - "새 문제 생성" 절대 X — 프롬프트가 강하게 가드
@@ -61,6 +64,8 @@ export type ExamExtractResult =
     };
 
 export interface ExamExtractInput {
+  courseId?: string | null;
+  jobExecution?: Pick<JobView, "id" | "retryCount">;
   ownerId: string;
   materialId: string;
   title: string;
@@ -82,8 +87,8 @@ export async function runExamExtract(input: ExamExtractInput): Promise<ExamExtra
     user: input.sanitizedText,
   });
 
-  // 본문이 너무 짧으면 거절 (기출이면 최소 몇 백자는 있어야 함)
-  if (input.sanitizedText.trim().length < 100) {
+  // Short but valid single-question papers must remain usable.
+  if (input.sanitizedText.trim().length < 10) {
     return {
       ok: false,
       stage: "validation",
@@ -92,41 +97,125 @@ export async function runExamExtract(input: ExamExtractInput): Promise<ExamExtra
     };
   }
 
+  const sourceHash = createHash("sha256")
+    .update(`past-exam-v3:${input.sanitizedText}`)
+    .digest("hex");
+  const db = getAdminSupabase();
+  const cached = await db
+    .from("generations")
+    .select("payload,model_id")
+    .eq("owner_id", input.ownerId)
+    .eq("material_id", input.materialId)
+    .eq("tool", "exam-extract")
+    .eq("status", "ok")
+    .contains("payload", { sourceHash })
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const payload = cached.data?.payload;
+  if (
+    payload &&
+    typeof payload === "object" &&
+    !Array.isArray(payload) &&
+    typeof payload.quizId === "string"
+  ) {
+    const quiz = await db
+      .from("quizzes")
+      .select("id,questions,watermark,model_id")
+      .eq("id", payload.quizId)
+      .eq("owner_id", input.ownerId)
+      .eq("material_id", input.materialId)
+      .eq("mode", "extracted")
+      .maybeSingle();
+    if (quiz.data) {
+      try {
+        const coverage =
+          payload.coverage &&
+          typeof payload.coverage === "object" &&
+          !Array.isArray(payload.coverage)
+            ? payload.coverage
+            : {};
+        const value = ExamExtractOutput.parse({
+          ...coverage,
+          questions: quiz.data.questions,
+          watermark: quiz.data.watermark,
+        });
+        if (!value.rejected) {
+          assertPastExamSource(value.questions, input.sanitizedText);
+          return {
+            ok: true,
+            result: value,
+            quizId: quiz.data.id,
+            modelId: quiz.data.model_id,
+            usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 },
+            costUsd: 0,
+            tokenBudget,
+          };
+        }
+      } catch {
+        /* A stale or incompatible draft is never used. */
+      }
+    }
+  }
   let result: Awaited<ReturnType<typeof generate>>;
   try {
-    result = await generate({
-      tool: "exam-extract",
-      rulePrompt,
-      dynamicContext,
-      // 본문 cap — 2~3쪽에 100문제 박힌 기출도 본문 전체를 봐야 끝번호까지 안 빠진다.
-      // 80K → 160K로 (Haiku·Gemini Flash 컨텍스트 여유 안). 입력이 잘려 뒷문제를 못 보던 문제 차단.
-      userInput: input.sanitizedText.slice(0, 160_000),
-      // 100문제 × (stem+보기+정답+해설+sourceQuote) ≈ 300~350토큰 → 최대 ~35K 출력.
-      // 6144는 50문제도 못 담아 뒤가 잘렸음 → 32000으로. (Haiku 4.5·Gemini Flash 모두 수용)
-      maxTokens: 32_000,
-      temperature: 0.1, // 추출은 결정적이어야. 창의성 최소
-      // 자료 본문 캐시 — 재시도·1h 내 재실행 시 cache read. Anthropic(Haiku) 경로에서 큰 입력 절감.
-      cacheUserInput: true,
-    });
+    const local = readNumberedPastExam(input.sanitizedText);
+    result = local
+      ? {
+          text: JSON.stringify(local),
+          modelId: "local/past-exam-v1",
+          usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 },
+          finishReason: "stop",
+        }
+      : await generate({
+          tool: "exam-extract",
+          responseSchema: ExamExtractOutput,
+          rulePrompt,
+          dynamicContext,
+          // 본문 cap — 2~3쪽에 100문제 박힌 기출도 본문 전체를 봐야 끝번호까지 안 빠진다.
+          // 80K → 160K로 (Haiku·Gemini Flash 컨텍스트 여유 안). 입력이 잘려 뒷문제를 못 보던 문제 차단.
+          userInput: input.sanitizedText.slice(0, 160_000),
+          // 100문제 × (stem+보기+정답+해설+sourceQuote) ≈ 300~350토큰 → 최대 ~35K 출력.
+          // 6144는 50문제도 못 담아 뒤가 잘렸음 → 32000으로. (Haiku 4.5·Gemini Flash 모두 수용)
+          maxTokens: 32_000,
+          temperature: 0.1, // 추출은 결정적이어야. 창의성 최소
+          // 자료 본문 캐시 — 재시도·1h 내 재실행 시 cache read. Anthropic(Haiku) 경로에서 큰 입력 절감.
+          cacheUserInput: true,
+        });
   } catch (e) {
     await logGeneration({
       ownerId: input.ownerId,
       materialId: input.materialId,
-      modelId: "claude-haiku-4-5",
+      modelId: getModelIdFor("exam-extract"),
       status: "error",
       errorMessage: e instanceof Error ? e.message : String(e),
     });
     return {
       ok: false,
       stage: "ai",
-      error: "기출문제를 읽지 못했어요. 잠시 후 다시 시도해주세요.",
+      error:
+        e instanceof ProviderBillingError
+          ? e.message
+          : "기출문제를 읽지 못했어요. 잠시 후 다시 시도해주세요.",
     };
   }
 
   // Zod 검증
   let extracted: ExamExtractOutputT;
   try {
+    if (result.finishReason === "length" || result.finishReason === "error")
+      throw new Error("기출 추출 응답이 완성되지 않았어요. 자료를 나누어 다시 시도해주세요.");
     extracted = parseModelJson(ExamExtractOutput, result.text);
+    if (!extracted.rejected) assertPastExamSource(extracted.questions, input.sanitizedText);
+    if (
+      !extracted.rejected &&
+      input.sanitizedText.length > 160_000 &&
+      !result.modelId.startsWith("local/")
+    ) {
+      extracted.truncated = true;
+      extracted.processedCharacters = 160_000;
+      extracted.totalCharacters = input.sanitizedText.length;
+    }
   } catch (e) {
     await logGeneration({
       ownerId: input.ownerId,
@@ -191,25 +280,24 @@ export async function runExamExtract(input: ExamExtractInput): Promise<ExamExtra
   // sourceQuote가 자료 full_text에 substring 매칭되는지 검증 (옵션·경고만 로그)
   const verifiedQuestions = verifyEvidence(extracted.questions, input.fullText);
 
-  // 풀이 후처리 (CLAUDE.md §4) — 본문에 정답이 없던 문제(answer=null)를 추론 강한 모델로
-  // 직접 풀어 "AI 추정" 정답을 채운다. 풀린 문제는 answerSource="ai"로 박혀 UI가 경고를 단다.
-  // 실패해도 추출 결과는 그대로 살린다(runExamSolve가 원본 반환). 풀 게 없으면 LLM 호출 안 함(비용 0).
-  const {
-    questions: solvedQuestions,
-    solvedCount,
-    costUsd: solveCostUsd,
-  } = await runExamSolve({
-    ownerId: input.ownerId,
-    materialId: input.materialId,
-    questions: verifiedQuestions,
-  });
+  // Preserve source answers. Missing answers stay unconfirmed rather than guessed.
+  const solvedQuestions = verifiedQuestions;
+  const solvedCount = 0;
+  const solveCostUsd = 0;
+  if (input.jobExecution) {
+    const current = await getJob({ ownerId: input.ownerId, jobId: input.jobExecution.id });
+    if (current?.status !== "running" || current.retryCount !== input.jobExecution.retryCount)
+      return { ok: false, stage: "db", error: "이전 실행의 추출 결과는 저장하지 않았어요." };
+  }
 
   const admin = getAdminSupabase();
   const quizInsert = await admin
     .from("quizzes")
     .insert({
+      ...(input.jobExecution ? { id: input.jobExecution.id } : {}),
       owner_id: input.ownerId,
       material_id: input.materialId,
+      course_id: input.courseId ?? null,
       title: `${input.title} — 기출 추출`,
       // mode 컬럼은 마이그레이션 0013에서 추가됨. 'extracted'로 박아 생성된 문제와 구분.
       // 마이그레이션 안 돌리면 column 없어 23502 발생 → 사용자에게 안내 필요.
@@ -222,6 +310,29 @@ export async function runExamExtract(input: ExamExtractInput): Promise<ExamExtra
     .select("id")
     .single();
 
+  if (quizInsert.error?.code === "23505" && input.jobExecution) {
+    const prior = await admin
+      .from("quizzes")
+      .select("id,questions")
+      .eq("id", input.jobExecution.id)
+      .eq("owner_id", input.ownerId)
+      .eq("material_id", input.materialId)
+      .eq("mode", "extracted")
+      .single();
+    if (prior.data)
+      return {
+        ok: true,
+        result: {
+          ...extracted,
+          questions: prior.data.questions as unknown as ExamExtractedQuestionT[],
+        },
+        modelId: result.modelId,
+        usage: result.usage,
+        costUsd: estimateCost(result.usage, result.modelId),
+        tokenBudget,
+        quizId: prior.data.id,
+      };
+  }
   if (quizInsert.error || !quizInsert.data) {
     await logGeneration({
       ownerId: input.ownerId,
@@ -250,8 +361,15 @@ export async function runExamExtract(input: ExamExtractInput): Promise<ExamExtra
     cost: estimateCost(result.usage, result.modelId),
     status: "ok",
     payload: {
+      sourceHash,
       questionCount: solvedQuestions.length,
       aiSolvedCount: solvedCount,
+      coverage: {
+        totalQuestions: extracted.totalQuestions,
+        truncated: extracted.truncated,
+        processedCharacters: extracted.processedCharacters,
+        totalCharacters: extracted.totalCharacters,
+      },
       quizId: quizInsert.data.id,
     },
   });
@@ -337,7 +455,7 @@ async function logGeneration(opts: {
     material_id: opts.materialId,
     tool: "exam-extract",
     model_id: opts.modelId,
-    model_provider: getModelVendor(opts.modelId),
+    model_provider: opts.modelId.startsWith("local/") ? null : getModelVendor(opts.modelId),
     input_tokens: opts.usage?.inputTokens ?? 0,
     output_tokens: opts.usage?.outputTokens ?? 0,
     cache_read_tokens: opts.usage?.cacheReadTokens ?? 0,

@@ -1,9 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { OperationReport } from "@/components/operation-report";
 import { useJob } from "@/lib/hooks/use-job";
 import type { SummaryStyle } from "@/lib/material-policy";
+import type { SummaryScope } from "@/lib/summary-scope";
 
 /**
  * "요약 만들기" — 비동기.
@@ -19,27 +21,34 @@ import type { SummaryStyle } from "@/lib/material-policy";
 export function SummarizeNowButton({
   materialId,
   styles,
+  summaryScope = "full",
   intentNote,
 }: {
   materialId: string;
   /** picker에서 고른 스타일 코드들. 없으면 server가 기존 동작 (자동 판단). */
   styles?: SummaryStyle[];
+  summaryScope?: SummaryScope;
   /** 의도 조정 한 줄 요청. 자료 안 강조 조정만 — 서버/프롬프트 가드가 자료 밖 생성 거부. */
   intentNote?: string;
 }) {
   const router = useRouter();
+  const submittingRef = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
   const [jobId, setJobId] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const { job, error: pollError } = useJob(jobId);
 
   async function handle() {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
     setSubmitError(null);
     try {
       // styles 빈 배열이어도 일관되게 body 보냄 — 서버는 어차피 같은 결과 (styles=[])
       const res = await fetch(`/api/materials/${materialId}/summarize`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ styles: styles ?? [], intentNote: intentNote ?? "" }),
+        body: JSON.stringify({ styles: styles ?? [], intentNote: intentNote ?? "", summaryScope }),
       });
       const json = (await res.json()) as {
         ok: boolean;
@@ -53,6 +62,9 @@ export function SummarizeNowButton({
       setJobId(json.jobId);
     } catch (e) {
       setSubmitError(e instanceof Error ? e.message : "네트워크 오류");
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   }
 
@@ -60,16 +72,22 @@ export function SummarizeNowButton({
     if (job?.status === "done") router.refresh();
   }, [job?.status, router]);
 
-  const isRunning = jobId && (job?.status === "pending" || job?.status === "running" || !job);
+  const isRunning =
+    submitting ||
+    Boolean(
+      jobId && !pollError && (job?.status === "pending" || job?.status === "running" || !job),
+    );
   const isError = job?.status === "error" || submitError !== null || pollError !== null;
 
-  const label = !jobId
-    ? "요약 만들기"
-    : job?.status === "done"
-      ? "요약 완료 — 새로고침 중…"
-      : job?.status === "error"
-        ? "요약 실패 — 다시 시도"
-        : "요약 만드는 중… 다른 메뉴 가도 돼요";
+  const label = submitting
+    ? "요청 중…"
+    : !jobId
+      ? "요약 만들기"
+      : job?.status === "done"
+        ? "요약 다시 만들기"
+        : job?.status === "error" || pollError
+          ? "요약 실패 — 다시 시도"
+          : "요약 만드는 중… 다른 메뉴 가도 돼요";
 
   const errorMsg = submitError ?? pollError ?? (job?.status === "error" ? job.errorMessage : null);
 
@@ -88,6 +106,9 @@ export function SummarizeNowButton({
       {isError && errorMsg && (
         <p className="text-[12px] wght-450 text-[var(--color-urgent)]">{errorMsg}</p>
       )}
+      {job?.status === "error" && (
+        <OperationReport key={job.id} context={{ source: "job", jobId: job.id }} />
+      )}
       {isRunning && (
         <p
           className="text-[12px] wght-450 text-[var(--color-apple-muted)]"
@@ -103,6 +124,7 @@ export function SummarizeNowButton({
 function Spinner() {
   return (
     <span
+      role="status"
       aria-label="진행 중"
       className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-[1.5px] border-white/40 border-t-white"
     />

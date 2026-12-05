@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
+import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { ParserRejectedError, parseDocument } from "@/lib/parsers";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
+import { runExamExtract } from "@/lib/services/exam-extract";
 import { type Difficulty, runQuizGeneration } from "@/lib/services/quiz";
 import { storeMaterialFile } from "@/lib/storage";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
-export const maxDuration = 90;
+export const maxDuration = 300;
 
 interface QuizResponseOk {
   ok: true;
@@ -22,11 +24,18 @@ interface QuizResponseOk {
     topic: string;
     stem: string;
     // 객관식 외에는 null
-    choices: { key: "A" | "B" | "C" | "D"; text: string }[] | null;
+    choices: { key: string; text: string }[] | null;
     hint?: string | null;
   }>;
   total: number;
   watermark: string;
+  quality: {
+    requested: number;
+    generated: number;
+    dropped: number;
+    limitedBySource: boolean;
+    reason: "complete" | "source-limited" | "generation-limited";
+  };
   usage: {
     inputTokens: number;
     outputTokens: number;
@@ -110,6 +119,19 @@ export async function POST(
     return NextResponse.json({ ok: false, error: "file 필드가 비어있어요" }, { status: 400 });
   }
 
+  if (courseId) {
+    const owned = await getAdminSupabase()
+      .from("courses")
+      .select("id")
+      .eq("id", courseId)
+      .eq("owner_id", ownerId)
+      .maybeSingle();
+    if (owned.error || !owned.data)
+      return NextResponse.json(
+        { ok: false, error: "자료를 등록할 본인 과목을 선택해주세요." },
+        { status: 404 },
+      );
+  }
   // 1. Storage
   let uploaded: Awaited<ReturnType<typeof storeMaterialFile>>;
   try {
@@ -130,6 +152,7 @@ export async function POST(
   let parsed: Awaited<ReturnType<typeof parseDocument>>;
   try {
     parsed = await parseDocument({
+      ownerId,
       bytes: uploaded.bytes,
       filename: uploaded.filename,
       mimeType: uploaded.mimeType,
@@ -170,7 +193,7 @@ export async function POST(
       mime_type: uploaded.mimeType,
       storage_path: uploaded.storagePath,
       page_count: parsed.pageCount ?? null,
-      full_text: parsed.sanitizedText.slice(0, 200_000),
+      full_text: parsed.sanitizedText,
     })
     .select("id")
     .single();
@@ -182,6 +205,50 @@ export async function POST(
     );
   }
 
+  if (safeType === "exam") {
+    const extracted = await runExamExtract({
+      ownerId,
+      materialId: material.id,
+      courseId: courseId || null,
+      title,
+      fullText: parsed.text,
+      sanitizedText: parsed.sanitizedText,
+      pageCount: parsed.pageCount ?? null,
+    });
+    if (!extracted.ok)
+      return NextResponse.json({ ok: false, error: extracted.error }, { status: 502 });
+    if (extracted.result.rejected || !extracted.quizId)
+      return NextResponse.json(
+        { ok: false, error: "자료에서 기출문제를 찾지 못했어요." },
+        { status: 422 },
+      );
+    const result = extracted.result;
+    return NextResponse.json({
+      ok: true,
+      quizId: extracted.quizId,
+      materialId: material.id,
+      parser: parsed.source,
+      pageCount: parsed.pageCount,
+      questions: result.questions.map((q) => ({
+        id: q.id,
+        kind: q.kind,
+        difficulty: "보통",
+        topic: "기출 원문",
+        stem: q.stem,
+        choices: q.choices ?? null,
+      })),
+      total: result.questions.length,
+      watermark: result.watermark,
+      quality: {
+        requested: result.totalQuestions ?? result.questions.length,
+        generated: result.questions.length,
+        dropped: 0,
+        limitedBySource: result.truncated,
+        reason: result.truncated ? "source-limited" : "complete",
+      },
+      usage: { ...extracted.usage, costUsd: extracted.costUsd },
+    });
+  }
   // 4. 서비스 호출
   const result = await runQuizGeneration({
     ownerId,
@@ -193,6 +260,7 @@ export async function POST(
         type: typeField,
         fullText: parsed.sanitizedText,
         pageCount: parsed.pageCount ?? null,
+        mimeType: parsed.mimeType,
       },
     ],
     parserWarnings: parsed.warnings,
@@ -201,7 +269,13 @@ export async function POST(
     kinds,
     scope,
     intentNote,
+  }).catch((error: unknown) => {
+    if (error instanceof ProviderBillingError) return error;
+    throw error;
   });
+  if (result instanceof ProviderBillingError) {
+    return NextResponse.json({ ok: false, error: result.message }, { status: 402 });
+  }
 
   if (!result.ok) {
     return NextResponse.json(
@@ -227,6 +301,7 @@ export async function POST(
     })),
     total: result.quiz.questions.length,
     watermark: result.quiz.watermark,
+    quality: result.quality,
     usage: {
       inputTokens: result.usage.inputTokens,
       outputTokens: result.usage.outputTokens,

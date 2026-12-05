@@ -1,4 +1,14 @@
+> **2026-12-05 애플 톤 정리(PR #17):** 랜딩은 `src/app/landing/home.module.css` 하나로 구성한다(히어로 → 고정 스크롤 장면 → 오늘 할 일 → 실제 화면 모음 → 약속 → 마무리). 로그인 상태로 `/`에 오면 proxy가 `/dashboard`로 보낸다. 앱 안 다섯 메뉴(홈·공부·복습·일정·도구)는 같은 1200px 폭과 왼쪽 선을 쓰고, 상단바도 같은 폭(56px, 유리 효과)이다. 페이지 제목은 32→44px·760·-0.04em. 주 버튼은 로그인·가입 화면까지 포함해 코발트 알약형(`rounded-full bg-accent text-on-accent`) 하나다. 제목 안 한 단어만 색칠하기, 영문 대문자 라벨은 쓰지 않는다. 로고는 `BrandMark` 하나만 쓴다.
+
+> **2026-12-05 통일 규칙:** 주 메뉴는 `홈 · 공부 · 복습 · 일정 · 도구` 5개다. `내 문제`는 복습 안의 탭이고 성적은 홈 링크와 계정 메뉴로 들어간다. 대시보드 페이지 제목은 `src/components/page-header.tsx`의 `PageHeader`(30→38px, 700)를 쓰고, 공부 화면도 밝은 제목에 코발트 3D 이어가기 카드만 강조로 둔다. 주 버튼은 코발트(`bg-accent` + `text-on-accent`) 하나이며 검정 버튼은 로그인·가입 화면에만 남긴다. 기본 테두리 색은 `@layer base`에 있으므로 테두리 색 유틸리티를 그대로 쓰면 된다. Pretendard는 `src/app/fonts/pretendard/`에서 자체 호스팅한다. 홈은 맨 위에 "오늘 할 일" 요약(`today-summary.tsx`)을 두고 그 아래에 시간표를 보여 준다. 아래 2026-09-10의 "시간표 중심" 원칙보다 이 순서가 우선한다. 랜딩 캡처는 `node scripts/capture-landing.mjs`로 다시 만든다.
+
 # Arch Campus Style Command
+
+> **2026-09-15 공부 공간 갱신:** 공부 인덱스는 그래파이트 배경과 코발트 포인트, CSS 3D 문서 레이어를 사용한다. 과목·교수·강의실 검색과 분류 필터, 최근 공부 이어가기를 제공한다. 시간표는 강의실을 표시하고 요일별 목록 보기를 지원한다. `/dashboard/today`에서 실제 우선순위와 다음 일정을 확인한다. 자료함은 제목 검색·요약 필터·선택 삭제를 유지하며 모바일·다크 모드·동작 줄이기를 함께 검증한다. 진입 애니메이션은 완료 후 호버 transform을 덮지 않도록 구성한다.
+
+> **2026-09-10 갱신 — 현재 구현 우선 사항:** 랜딩은 큰 한국어 타이포와 종이 메모를 닮은 직접 조작 가능한 체험으로 표현한다. 제품 내부는 따뜻한 중립색 캔버스와 코발트 액션을 사용한다. 시간표가 있는 홈은 시간표 중심으로, 첫 방문은 시간표 등록·자료 학습·복습의 세 진입점으로 구성한다. 데스크톱 메뉴는 밑줄로 현재 위치를 표시하고, 검색과 계정 메뉴는 모든 기기에서 접근할 수 있다. 아래 초기 가이드와 다를 경우 이 갱신 사항 및 실제 공통 컴포넌트를 우선한다.
+>
+> 모션은 짧은 순차 등장·탭 전환·호버 반응에 사용하고 자동 재생 체험은 넣지 않는다. `prefers-reduced-motion`에서는 지연까지 제거한다. 강조색 위 글자는 `--color-on-accent`로 테마별 대비를 유지한다. 빈 화면을 고정 높이로 잘라내거나, 동작하지 않는 홈 링크를 상태 카드에 연결하지 않는다.
 
 ---
 version: alpha
@@ -209,7 +219,7 @@ Default rhythm:
 
 ### 3. One Action Color, Small Status Colors
 
-Cobalt is the only interaction color. It marks selected state, primary links, upload focus, and critical navigation affordances. Urgent, warn, success, and course colors are allowed only as small status signals: dots, thin bars, event chips, short badges, and tiny text.
+Cobalt marks selected state, primary links, upload focus, and navigation. Express status with short text, thin lines, or event backgrounds. Use course color as a readable tint on the calendar entry.
 
 Never paint a large surface urgent red or course green. Large colored panels make the app feel like a toy dashboard instead of a campus tool.
 
@@ -287,7 +297,7 @@ Use panels for real grouped tools: upload intake, command palette, settings-like
 
 Rows are the main grammar for academic work. A row should usually contain:
 
-- Small status dot or course color.
+- Status text where the status changes what the user can do.
 - Title.
 - One metadata line.
 - Optional right action revealed on hover.
@@ -303,7 +313,7 @@ Button rules:
 - Minimum touch target: 40px visually, 44px when isolated.
 - One primary action per local surface.
 - Avoid three same-weight buttons in one row.
-- Use `rounded-lg` or 8px unless the control is a pill by nature.
+- Use `rounded-lg` or 8px for actions and filters. Use the border, background, and visible label for selection.
 
 ### Event Chips
 
@@ -364,4 +374,3 @@ Use these existing token classes:
 - `tabular-nums`
 
 When a page feels visually weak, improve information structure before adding decoration.
-

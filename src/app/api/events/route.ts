@@ -1,7 +1,13 @@
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { tryGetOwnerId } from "@/lib/auth";
+import { validateEventRange, validateEventTimestamp } from "@/lib/calendar-event-time";
+import { buildRepeatOccurrences, calendarRepeatFrequencies } from "@/lib/calendar-repetition";
+import { listEventsBetween } from "@/lib/data/events";
+import { loadUniversityCalendar } from "@/lib/data/universities";
+import { ReminderMinutes } from "@/lib/push-schema";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 
@@ -11,12 +17,59 @@ type EventInsert = Database["public"]["Tables"]["events"]["Insert"];
 
 interface OkResponse {
   ok: true;
-  event: { id: string; title: string };
+  event: { id: string; title: string; startsAt: string };
+  count: number;
 }
 
 interface ErrResponse {
   ok: false;
   error: string;
+}
+
+const RangeQuery = z.object({
+  from: z.string().datetime(),
+  to: z.string().datetime(),
+});
+
+/** 일·주·월·년 보기 이동 시 필요한 범위만 다시 불러온다. */
+export async function GET(req: Request): Promise<NextResponse> {
+  const ownerId = await tryGetOwnerId();
+  if (!ownerId) {
+    return NextResponse.json({ ok: false, error: "로그인이 필요해요" }, { status: 401 });
+  }
+
+  const url = new URL(req.url);
+  const parsed = RangeQuery.safeParse({
+    from: url.searchParams.get("from"),
+    to: url.searchParams.get("to"),
+  });
+  if (!parsed.success) {
+    return NextResponse.json({ ok: false, error: "조회 날짜 범위가 잘못됐어요." }, { status: 400 });
+  }
+
+  const fromMs = Date.parse(parsed.data.from);
+  const toMs = Date.parse(parsed.data.to);
+  const maxRangeMs = 370 * 24 * 60 * 60 * 1000;
+  if (toMs <= fromMs || toMs - fromMs > maxRangeMs) {
+    return NextResponse.json(
+      { ok: false, error: "조회 범위는 1일 이상 370일 이하여야 해요." },
+      { status: 400 },
+    );
+  }
+
+  try {
+    const [events, academic] = await Promise.all([
+      listEventsBetween({ ownerId, fromIso: parsed.data.from, toIso: parsed.data.to }),
+      loadUniversityCalendar(ownerId, parsed.data.from, parsed.data.to).catch(() => null),
+    ]);
+    return NextResponse.json({ ok: true, events: [...events, ...(academic?.events ?? [])] });
+  } catch (error) {
+    console.error("[events] 범위 조회 실패", error);
+    return NextResponse.json(
+      { ok: false, error: "일정을 불러오지 못했어요. 잠시 후 다시 시도해주세요." },
+      { status: 500 },
+    );
+  }
 }
 
 /**
@@ -29,6 +82,8 @@ interface ErrResponse {
  */
 const CreateBody = z
   .object({
+    request_id: z.string().uuid().optional(),
+    assignment_project_id: z.uuid().optional(),
     course_id: z.string().uuid().nullable().optional(),
     kind: z.enum(["exam", "assignment", "presentation", "etc"]),
     title: z.string().min(1).max(120),
@@ -37,15 +92,17 @@ const CreateBody = z
     ends_at: z.string().datetime().nullable().optional(),
     all_day: z.boolean().optional().default(false),
     weight_percent: z.number().min(0).max(100).nullable().optional(),
-    // 풍부화 필드 (모두 옵셔널) — DB 제약은 마이그레이션에서.
     color: z
       .string()
       .regex(/^#[0-9A-Fa-f]{6}$/, "색은 #RRGGBB 형식이어야 해요")
       .nullable()
       .optional(),
     location: z.string().max(200).nullable().optional(),
-    recurrence_rule: z.string().max(500).nullable().optional(),
-    reminder_minutes: z.number().int().min(0).max(10080).nullable().optional(),
+    reminder_minutes: ReminderMinutes.optional(),
+    repeat: z
+      .object({ frequency: z.enum(calendarRepeatFrequencies), until: z.iso.date() })
+      .strict()
+      .optional(),
   })
   .strict();
 
@@ -65,27 +122,70 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
     );
   }
 
+  if (
+    body.assignment_project_id &&
+    (body.kind !== "assignment" || body.repeat || body.assignment_project_id !== body.request_id)
+  )
+    return NextResponse.json(
+      { ok: false, error: "과제 마감 정보를 확인해 주세요." },
+      { status: 400 },
+    );
+
   const title = body.title.trim();
   if (!title) {
     return NextResponse.json({ ok: false, error: "제목을 적어주세요" }, { status: 400 });
+  }
+  const rangeError = validateEventRange(body.starts_at, body.ends_at ?? null);
+  if (rangeError) {
+    return NextResponse.json({ ok: false, error: rangeError }, { status: 400 });
   }
 
   const admin = getAdminSupabase();
 
   // course_id 있으면 본인 소유 강의인지 확인
   if (body.course_id) {
-    const { data: course } = await admin
+    const { data: course, error } = await admin
       .from("courses")
       .select("id")
       .eq("id", body.course_id)
       .eq("owner_id", ownerId)
       .maybeSingle();
+    if (error) {
+      return NextResponse.json(
+        { ok: false, error: "강의 정보를 확인하지 못했어요. 잠시 후 다시 시도해주세요." },
+        { status: 500 },
+      );
+    }
     if (!course) {
       return NextResponse.json({ ok: false, error: "강의를 찾을 수 없어요" }, { status: 404 });
     }
   }
 
+  const repeat = body.repeat;
+  const firstId = body.request_id ?? randomUUID();
+  let occurrences = [{ startsAt: body.starts_at, endsAt: body.ends_at ?? null }];
+  if (repeat) {
+    if (validateEventTimestamp(repeat.until)) {
+      return NextResponse.json(
+        { ok: false, error: "반복 종료일을 확인해 주세요." },
+        { status: 400 },
+      );
+    }
+    const result = buildRepeatOccurrences({
+      startsAt: body.starts_at,
+      endsAt: body.ends_at ?? null,
+      until: repeat.until,
+      frequency: repeat.frequency,
+    });
+    if (result.error !== undefined) {
+      return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
+    }
+    occurrences = result.dates;
+  }
+
   const insert: EventInsert = {
+    id: firstId,
+    ...(body.assignment_project_id ? { assignment_project_id: body.assignment_project_id } : {}),
     owner_id: ownerId,
     course_id: body.course_id ?? null,
     kind: body.kind,
@@ -98,15 +198,42 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
     confirmed: true, // 사용자가 직접 입력 = 무조건 확정
     color: body.color ?? null,
     location: body.location?.trim() ? body.location.trim() : null,
-    recurrence_rule: body.recurrence_rule?.trim() ? body.recurrence_rule.trim() : null,
     reminder_minutes: body.reminder_minutes ?? null,
   };
 
-  const { data, error } = await admin.from("events").insert(insert).select("id, title").single();
-
-  if (error || !data) {
+  const rows = occurrences.map(({ startsAt, endsAt }, index) => ({
+    ...insert,
+    id: index === 0 ? firstId : randomUUID(),
+    starts_at: startsAt,
+    ends_at: endsAt,
+    repeat_group_id: repeat ? firstId : null,
+    repeat_index: repeat ? index : null,
+    repeat_frequency: repeat?.frequency ?? null,
+    repeat_until: repeat?.until ?? null,
+  }));
+  const saved = await admin.from("events").insert(rows).select("id, title, starts_at");
+  let first = saved.data?.find((event) => event.id === firstId);
+  let count = saved.data?.length ?? 0;
+  if (saved.error?.code === "23505" && body.request_id) {
+    const previous = await admin
+      .from("events")
+      .select("id, title, starts_at, repeat_group_id")
+      .eq("id", firstId)
+      .eq("owner_id", ownerId)
+      .maybeSingle();
+    first = previous.data ?? undefined;
+    if (previous.data?.repeat_group_id) {
+      const previousCount = await admin
+        .from("events")
+        .select("id", { count: "exact", head: true })
+        .eq("owner_id", ownerId)
+        .eq("repeat_group_id", previous.data.repeat_group_id);
+      count = previousCount.count ?? 1;
+    } else if (first) count = 1;
+  }
+  if (!first) {
     return NextResponse.json(
-      { ok: false, error: `일정을 추가하지 못했어요: ${error?.message ?? "unknown"}` },
+      { ok: false, error: "일정을 추가하지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },
     );
   }
@@ -115,6 +242,9 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
   // today는 "다가오는 일정"을 RSC로 그리므로 빠뜨리면 새 이벤트가 안 보임 (CRUD-2 결함).
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/calendar");
-  revalidatePath("/dashboard");
-  return NextResponse.json({ ok: true, event: { id: data.id, title: data.title } });
+  return NextResponse.json({
+    ok: true,
+    event: { id: first.id, title: first.title, startsAt: first.starts_at },
+    count,
+  });
 }

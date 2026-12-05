@@ -1,6 +1,7 @@
 import "server-only";
 import { PDFDocument } from "pdf-lib";
 import { parseDocument } from "@/lib/parsers";
+import { assertDocumentContent } from "@/lib/parsers/content";
 
 /**
  * 여러 파일을 하나로 합치는 헬퍼.
@@ -39,8 +40,8 @@ export interface MergedResult {
   warnings: string[];
 }
 
-/** PDF만의 진짜 merge — pdf-lib로 페이지 단위로 옮겨붙임. 견고하게: 한 PDF 깨져도 진행. */
-export async function mergePdfs(files: MergeInputFile[]): Promise<MergedResult> {
+/** Preserve every selected PDF; a failed source must not silently disappear. */
+export async function mergePdfs(files: MergeInputFile[], ownerId?: string): Promise<MergedResult> {
   if (files.length === 0) throw new Error("merge할 파일이 없어요");
   if (files.some((f) => f.mimeType !== "application/pdf")) {
     throw new Error("mergePdfs는 PDF만 받아요");
@@ -48,9 +49,6 @@ export async function mergePdfs(files: MergeInputFile[]): Promise<MergedResult> 
 
   const out = await PDFDocument.create();
   const warnings: string[] = [];
-  // 각 파일을 개별 try — 한 PDF가 깨져도 나머지로 진행. pdf-lib는 일부 PDF (특히
-  // 비표준 폰트 테이블 / 암호화 / 손상)에서 throw하는데, 사용자 자료는 강의에서 받은
-  // 다양한 형식이라 한 파일 깨짐으로 전체 막히면 안 됨.
   for (const f of files) {
     try {
       const src = await PDFDocument.load(f.bytes, {
@@ -62,7 +60,9 @@ export async function mergePdfs(files: MergeInputFile[]): Promise<MergedResult> 
       const pages = await out.copyPages(src, src.getPageIndices());
       for (const p of pages) out.addPage(p);
     } catch (e) {
-      warnings.push(`${f.filename}: PDF 병합 실패 — ${e instanceof Error ? e.message : "unknown"}`);
+      throw new Error(
+        `${f.filename}: PDF 병합 실패 — ${e instanceof Error ? e.message : "unknown"}`,
+      );
     }
   }
 
@@ -70,7 +70,7 @@ export async function mergePdfs(files: MergeInputFile[]): Promise<MergedResult> 
   // 이러면 사용자 입장에서 "0/N 자료 안 됨" 대신 "텍스트만 합쳐서 정리해드림" 결과를 받음.
   if (out.getPageCount() === 0) {
     warnings.push("모든 PDF에서 페이지 추출 실패 — 텍스트만 합쳐 정리해요");
-    return await mergeAsText(files);
+    return await mergeAsText(files, ownerId);
   }
 
   let mergedBytes: Uint8Array;
@@ -80,35 +80,21 @@ export async function mergePdfs(files: MergeInputFile[]): Promise<MergedResult> 
     warnings.push(
       `merged PDF save 실패 — 텍스트 fallback: ${e instanceof Error ? e.message : "unknown"}`,
     );
-    const textFallback = await mergeAsText(files);
+    const textFallback = await mergeAsText(files, ownerId);
     return { ...textFallback, warnings: [...warnings, ...textFallback.warnings] };
   }
 
-  // 병합된 PDF를 파서에 넘겨 텍스트도 추출 (full_text 채움) — 실패해도 빈 텍스트로 진행.
+  // Extract the complete merged PDF before generating learning content.
   // unpdf는 받은 Uint8Array의 underlying ArrayBuffer를 worker로 transfer해 detach 시킨다.
   // 그대로 넘기면 호출 후 mergedBytes가 0바이트가 되어 Storage에 빈 객체가 올라간다.
   // (timetable.ts·syllabus.ts와 동일 패턴 — 항상 독립 복사본을 넘긴다.)
-  let parsed: Awaited<ReturnType<typeof parseDocument>>;
-  try {
-    parsed = await parseDocument({
-      bytes: mergedBytes.slice(),
-      filename: "merged.pdf",
-      mimeType: "application/pdf",
-    });
-  } catch (e) {
-    warnings.push(
-      `merged PDF 텍스트 추출 실패 — 빈 본문으로 진행: ${e instanceof Error ? e.message : "unknown"}`,
-    );
-    // 텍스트는 비어도 PDF 자체는 살아있으므로 원본 다운로드는 가능. 요약/문제는 메타로만.
-    parsed = {
-      text: `[병합 PDF 텍스트 추출 실패]`,
-      sanitizedText: `[병합 PDF 텍스트 추출 실패]`,
-      mimeType: "application/pdf",
-      source: "pdf",
-      pageCount: out.getPageCount(),
-      warnings: [],
-    };
-  }
+  const parsed = await parseDocument({
+    ownerId,
+    bytes: mergedBytes.slice(),
+    filename: "merged.pdf",
+    mimeType: "application/pdf",
+  });
+  assertDocumentContent(parsed);
 
   return {
     mode: "pdf",
@@ -124,7 +110,10 @@ export async function mergePdfs(files: MergeInputFile[]): Promise<MergedResult> 
  * 비-PDF 텍스트 형식 합치기 — 파일별 파싱 후 헤더와 함께 concat.
  * 이미지 같은 OCR 케이스도 처리 가능 (parseDocument가 vendor 분기).
  */
-export async function mergeAsText(files: MergeInputFile[]): Promise<MergedResult> {
+export async function mergeAsText(
+  files: MergeInputFile[],
+  ownerId?: string,
+): Promise<MergedResult> {
   if (files.length === 0) throw new Error("merge할 파일이 없어요");
 
   const parts: string[] = [];
@@ -135,18 +124,19 @@ export async function mergeAsText(files: MergeInputFile[]): Promise<MergedResult
     const f = files[i];
     try {
       const parsed = await parseDocument({
+        ownerId,
         bytes: f.bytes,
         filename: f.filename,
         mimeType: f.mimeType,
       });
+      assertDocumentContent(parsed);
       const header = `\n\n===== [파일 ${i + 1}/${files.length}] ${f.filename} =====\n\n`;
       parts.push(header + parsed.text);
       sanitizedParts.push(header + parsed.sanitizedText);
       warnings.push(...parsed.warnings.map((w) => `${f.filename}: ${w}`));
     } catch (e) {
       const msg = e instanceof Error ? e.message : "파싱 실패";
-      warnings.push(`${f.filename}: ${msg}`);
-      parts.push(`\n\n===== [파일 ${i + 1}/${files.length}] ${f.filename} (파싱 실패) =====\n\n`);
+      throw new Error(`${f.filename}: ${msg}`);
     }
   }
 

@@ -1,10 +1,11 @@
 import Link from "next/link";
+import { BrandMark } from "@/components/brand-mark";
 
 export default function TermsPage() {
   return (
     <main className="min-h-screen bg-white px-5 py-8 text-[var(--color-apple-ink)] sm:px-8 sm:py-12">
       <div className="mx-auto max-w-[760px]">
-        <Header eyebrow="Terms" title="이용약관" />
+        <Header title="이용약관" />
 
         <section className="mt-10 space-y-8 text-[14px] leading-[1.8] wght-450 text-[var(--color-apple-muted)]">
           <PolicyBlock title="1. 서비스의 역할">
@@ -33,22 +34,19 @@ export default function TermsPage() {
   );
 }
 
-function Header({ eyebrow, title }: { eyebrow: string; title: string }) {
+function Header({ title }: { title: string }) {
   return (
     <header>
       <Link
         href="/"
         className="inline-flex items-center gap-2 text-[13px] wght-620 text-[var(--color-apple-muted)] transition-colors hover:text-[var(--color-apple-ink)]"
       >
-        <span className="flex h-7 w-7 items-center justify-center rounded-[8px] bg-[var(--color-apple-ink)] text-[12px] wght-700 text-white">
-          a
-        </span>
+        <BrandMark size={26} />
         arch
       </Link>
-      <p className="mt-12 text-[12px] wght-700 uppercase text-[var(--color-apple-action)]">
-        {eyebrow}
-      </p>
-      <h1 className="mt-3 text-[38px] leading-[1.08] wght-700 sm:text-[52px]">{title}</h1>
+      <h1 className="mt-12 text-[38px] leading-[1.06] wght-760 tracking-[-0.045em] sm:text-[52px]">
+        {title}
+      </h1>
       <p className="mt-4 text-[13px] wght-450 text-[var(--color-apple-muted)]">
         시행일: 2026년 5월 27일
       </p>

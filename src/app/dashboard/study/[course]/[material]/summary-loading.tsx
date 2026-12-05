@@ -7,9 +7,8 @@ import { useActiveJobs } from "@/lib/hooks/use-active-jobs";
 /**
  * summary가 아직 DB에 없을 때 박는 클라이언트 분기.
  *
- * 백엔드는 업로드 직후 `after()` 콜백에서 summarize·quiz 두 잡을 백그라운드로 돌린다
- * (src/app/api/materials/route.ts §"4) 두 잡 큐잉"). 이 컴포넌트는 active jobs를
- * 폴링하면서 다음 셋 중 하나를 그린다:
+ * 백엔드는 업로드 직후 `after()` 콜백에서 요약 작업을 실행한다.
+ * 이 컴포넌트는 active jobs를 폴링하면서 다음 셋 중 하나를 그린다:
  *
  *   - 이 materialId 앞으로 summarize 잡이 active(pending/running): 로딩 카드
  *   - active였다가 사라진 직후: router.refresh() → 서버가 detail.summary 채워서

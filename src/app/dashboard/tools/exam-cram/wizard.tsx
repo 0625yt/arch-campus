@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { cloneElement, isValidElement, type ReactElement, useId, useMemo, useState } from "react";
 import { WizardWatermark } from "@/components/wizard-shell";
 import { useJob } from "@/lib/hooks/use-job";
+import { keyedItems } from "@/lib/keyed-items";
 import type { ExamCramOutputT } from "@/lib/schemas";
 
 export interface CourseOption {
@@ -29,12 +30,23 @@ const TIME_PRESETS: { label: string; minutes: number }[] = [
   { label: "12시간", minutes: 720 },
 ];
 
+export interface UpcomingExam {
+  courseId: string;
+  title: string;
+  dday: number;
+}
+
+// Syllabi and past exam papers are not study material for a cram plan.
+const NON_STUDY_TYPES = new Set(["syllabus", "exam"]);
+
 export function ExamCramWizard({
   courses,
   materials,
+  upcomingExams = [],
 }: {
   courses: CourseOption[];
   materials: MaterialOption[];
+  upcomingExams?: UpcomingExam[];
 }) {
   const [step, setStep] = useState<Step>(1);
   const [subject, setSubject] = useState("");
@@ -118,6 +130,18 @@ export function ExamCramWizard({
 
       {step === 1 && (
         <StepOne
+          courses={courses}
+          upcomingExams={upcomingExams}
+          onPickCourse={(course, exam) => {
+            setSubject(exam ? exam.title : `${course.name} 시험`);
+            setSelectedIds(
+              new Set(
+                materials
+                  .filter((m) => m.courseId === course.id && !NON_STUDY_TYPES.has(m.type))
+                  .map((m) => m.id),
+              ),
+            );
+          }}
           subject={subject}
           setSubject={setSubject}
           remainingMin={remainingMin}
@@ -203,6 +227,9 @@ function StepHeader({ step }: { step: Step }) {
 /* ─────────── Step 1: 과목 + 시간 ─────────── */
 
 function StepOne({
+  courses,
+  upcomingExams,
+  onPickCourse,
   subject,
   setSubject,
   remainingMin,
@@ -210,6 +237,9 @@ function StepOne({
   onNext,
   canGoNext,
 }: {
+  courses: CourseOption[];
+  upcomingExams: UpcomingExam[];
+  onPickCourse: (course: CourseOption, exam: UpcomingExam | null) => void;
   subject: string;
   setSubject: (v: string) => void;
   remainingMin: number;
@@ -217,8 +247,47 @@ function StepOne({
   onNext: () => void;
   canGoNext: boolean;
 }) {
+  const examByCourse = new Map(upcomingExams.map((exam) => [exam.courseId, exam]));
+  // Courses with an exam coming up first, nearest exam first.
+  const orderedCourses = [...courses].sort(
+    (a, b) => (examByCourse.get(a.id)?.dday ?? 999) - (examByCourse.get(b.id)?.dday ?? 999),
+  );
   return (
     <div className="flex flex-col gap-7">
+      {orderedCourses.length > 0 && (
+        <fieldset className="flex flex-col gap-2.5">
+          <legend className="mb-2.5 text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+            내 과목에서 고르기
+          </legend>
+          <p className="-mt-1 text-[12.5px] text-[var(--color-apple-muted)]">
+            과목을 고르면 시험 이름과 그 과목 자료가 함께 채워져요
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {orderedCourses.slice(0, 8).map((course) => {
+              const exam = examByCourse.get(course.id) ?? null;
+              return (
+                <button
+                  key={course.id}
+                  type="button"
+                  onClick={() => onPickCourse(course, exam)}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[var(--color-apple-hairline)] bg-white px-3.5 text-[13px] wght-560 text-[var(--color-apple-ink)] hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-action)]"
+                >
+                  {course.name}
+                  {exam && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[11px] wght-700 tabular-nums ${
+                        exam.dday <= 3 ? "bg-urgent text-white" : "bg-accent-soft text-accent"
+                      }`}
+                    >
+                      {exam.dday === 0 ? "오늘" : `D-${exam.dday}`}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
       <Field label="과목·시험 이름" required>
         <input
           type="text"
@@ -227,7 +296,6 @@ function StepOne({
           placeholder="예: 운영체제 중간고사"
           className={inputClass}
           maxLength={120}
-          autoFocus
         />
       </Field>
 
@@ -544,9 +612,9 @@ export function ExamCramResultCard({
           단원 우선순위
         </h3>
         <ul className="mt-5 flex flex-col gap-4">
-          {output.topics.map((t, i) => (
+          {keyedItems(output.topics).map(({ item: t, key: contentKey0 }) => (
             <li
-              key={i}
+              key={contentKey0}
               className="border-b border-[var(--color-apple-hairline-soft)] pb-4 last:border-0 last:pb-0"
             >
               <div className="flex items-baseline gap-2">
@@ -562,9 +630,9 @@ export function ExamCramResultCard({
                 </span>
               </div>
               <ul className="mt-2.5 flex flex-col gap-1">
-                {t.mustReview.map((m, j) => (
+                {keyedItems(t.mustReview).map(({ item: m, key: contentKey1 }) => (
                   <li
-                    key={j}
+                    key={contentKey1}
                     className="flex gap-2 text-[13px] wght-450 leading-[1.55] text-[var(--color-apple-ink)]"
                     style={{ letterSpacing: "-0.012em" }}
                   >
@@ -581,9 +649,9 @@ export function ExamCramResultCard({
                     자주 헷갈리는 부분
                   </p>
                   <ul className="mt-1 flex flex-col gap-1">
-                    {t.commonMistakes.map((m, k) => (
+                    {keyedItems(t.commonMistakes).map(({ item: m, key: contentKey2 }) => (
                       <li
-                        key={k}
+                        key={contentKey2}
                         className="text-[12.5px] wght-450 leading-[1.55] text-[var(--color-urgent-strong)]"
                         style={{ letterSpacing: "-0.012em" }}
                       >
@@ -649,9 +717,9 @@ export function ExamCramResultCard({
           시험 직전 팁
         </h3>
         <ul className="mt-4 flex flex-col gap-2">
-          {output.finalTips.map((t, i) => (
+          {keyedItems(output.finalTips).map(({ item: t, key: contentKey3 }) => (
             <li
-              key={i}
+              key={contentKey3}
               className="flex gap-2 text-[13.5px] wght-450 leading-[1.6] text-[var(--color-apple-ink)]"
               style={{ letterSpacing: "-0.012em" }}
             >
@@ -686,13 +754,16 @@ function Field({
   required?: boolean;
   children: React.ReactNode;
 }) {
+  const controlId = useId();
   return (
-    <label className="flex flex-col gap-2.5">
+    <label htmlFor={controlId} className="flex flex-col gap-2.5">
       <span className="flex items-center gap-1.5 text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
         {label}
         {required && <span className="text-[var(--color-urgent)]">*</span>}
       </span>
-      {children}
+      {isValidElement(children)
+        ? cloneElement(children as ReactElement<{ id?: string }>, { id: controlId })
+        : children}
     </label>
   );
 }
@@ -711,7 +782,7 @@ function PrimaryButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[var(--color-apple-ink)] px-5 text-[13.5px] wght-560 text-white transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-40"
+      className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-accent px-5 text-[13.5px] wght-560 text-on-accent transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-40"
       style={{ letterSpacing: "-0.012em" }}
     >
       {children}
@@ -753,6 +824,7 @@ function CheckBox({ checked }: { checked: boolean }) {
     >
       {checked && (
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
+          <title>아이콘</title>
           <path
             d="M1.5 5 L4 7.5 L8.5 2.5"
             stroke="currentColor"

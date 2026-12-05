@@ -2,16 +2,23 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { confirmTimetable } from "@/lib/services/timetable";
+import { isValidTimeRange } from "@/lib/timetable-validation";
 
 export const runtime = "nodejs";
 
-const Slot = z.object({
-  weekday: z.enum(["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]),
-  startTime: z.string().regex(/^\d{2}:\d{2}$/),
-  endTime: z.string().regex(/^\d{2}:\d{2}$/),
-});
+const Slot = z
+  .object({
+    weekday: z.enum(["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]),
+    startTime: z.string().regex(/^\d{2}:\d{2}$/),
+    endTime: z.string().regex(/^\d{2}:\d{2}$/),
+    location: z.string().max(120).nullable().optional(),
+  })
+  .refine((slot) => isValidTimeRange(slot.startTime, slot.endTime), {
+    message: "수업 시간은 실제 24시간 시각이어야 하고 종료가 시작보다 늦어야 해요",
+  });
 
 const RequestBody = z.object({
+  mode: z.enum(["add", "replace"]).optional(),
   sourceMaterialId: z.string().uuid().nullable().optional(),
   termYear: z.number().int().min(2020).max(2099).nullable().optional(),
   termLabel: z.string().max(40).nullable().optional(),
@@ -21,11 +28,12 @@ const RequestBody = z.object({
         name: z.string().min(1).max(80),
         professor: z.string().max(40).nullable().optional(),
         location: z.string().max(120).nullable().optional(),
-        slots: z.array(Slot).min(0).max(10),
+        credits: z.number().min(0).max(30).multipleOf(0.5).nullable().optional(),
+        slots: z.array(Slot).min(1).max(14),
       }),
     )
-    .min(0)
-    .max(20),
+    .min(1)
+    .max(24),
 });
 
 export async function POST(
@@ -58,6 +66,7 @@ export async function POST(
 
   const result = await confirmTimetable({
     ownerId,
+    mode: body.mode ?? (body.sourceMaterialId ? "replace" : "add"),
     sourceMaterialId: body.sourceMaterialId ?? null,
     termYear: body.termYear ?? null,
     termLabel: body.termLabel ?? null,
@@ -65,12 +74,13 @@ export async function POST(
       name: c.name,
       professor: c.professor ?? null,
       location: c.location ?? null,
+      credits: c.credits ?? null,
       slots: c.slots,
     })),
   });
 
   if (!result.ok) {
-    return NextResponse.json({ ok: false, error: result.error }, { status: 500 });
+    return NextResponse.json({ ok: false, error: result.error }, { status: result.status ?? 500 });
   }
 
   return NextResponse.json({

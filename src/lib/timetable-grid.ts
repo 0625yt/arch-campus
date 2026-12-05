@@ -28,9 +28,21 @@ export interface ParsedSlot {
   endMinute: number;
   startLabel: string;
   endLabel: string;
+  location?: string;
 }
 
-const SLOT_RE = /^([월화수목금토일])\s+(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})$/;
+const SLOT_RE =
+  /^([월화수목금토일])\s+(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})(?: \| ([^\r\n]{1,120}))?$/;
+
+export function formatScheduleString(
+  day: string,
+  start: string,
+  end: string,
+  location?: string | null,
+) {
+  const room = location?.replace(/\s+/g, " ").trim();
+  return `${day} ${start}-${end}${room ? ` | ${room}` : ""}`;
+}
 
 /** 단일 문자열 → ParsedSlot. 형식 안 맞으면 null. */
 export function parseScheduleString(s: string): ParsedSlot | null {
@@ -42,11 +54,13 @@ export function parseScheduleString(s: string): ParsedSlot | null {
   const sm = Number.parseInt(m[3], 10);
   const eh = Number.parseInt(m[4], 10);
   const em = Number.parseInt(m[5], 10);
+  if (sh > 23 || eh > 23 || sm > 59 || em > 59) return null;
   const startMinute = sh * 60 + sm;
   const endMinute = eh * 60 + em;
   if (endMinute <= startMinute) return null;
   return {
     weekday,
+    ...(m[6]?.trim() ? { location: m[6].trim() } : {}),
     startMinute,
     endMinute,
     startLabel: `${String(sh).padStart(2, "0")}:${String(sm).padStart(2, "0")}`,
@@ -61,6 +75,34 @@ export interface CourseSlot {
   location: string | null;
   color: string | null;
   slot: ParsedSlot;
+}
+
+/** Pack one day's overlapping classes into equal lanes for each group. */
+export function layoutCourseSlots(slots: CourseSlot[]) {
+  const sorted = [...slots].sort(
+    (a, b) => a.slot.startMinute - b.slot.startMinute || b.slot.endMinute - a.slot.endMinute,
+  );
+  const groups: CourseSlot[][] = [];
+  let groupEnd = -1;
+  for (const course of sorted) {
+    if (course.slot.startMinute >= groupEnd) {
+      groups.push([]);
+      groupEnd = -1;
+    }
+    groups[groups.length - 1].push(course);
+    groupEnd = Math.max(groupEnd, course.slot.endMinute);
+  }
+
+  return groups.flatMap((group) => {
+    const laneEnds: number[] = [];
+    const positioned = group.map((course) => {
+      const available = laneEnds.findIndex((end) => end <= course.slot.startMinute);
+      const lane = available === -1 ? laneEnds.length : available;
+      laneEnds[lane] = course.slot.endMinute;
+      return { course, lane };
+    });
+    return positioned.map((item) => ({ ...item, laneCount: laneEnds.length }));
+  });
 }
 
 export interface TimetableData {
@@ -98,7 +140,7 @@ export function buildTimetable(courses: CourseLike[]): TimetableData {
         courseId: c.id,
         courseName: c.name,
         professor: c.professor,
-        location: c.location ?? null,
+        location: parsed.location ?? c.location ?? null,
         color: c.color,
         slot: parsed,
       });
@@ -126,10 +168,11 @@ const WEEKDAY_TO_JS_DAY: Record<Weekday, number> = {
   SAT: 6,
 };
 
-/** KST 기준 "지금 진행 중" 슬롯 + "오늘 다음" 슬롯. dashboard now-glow용. */
+/** KST 기준 현재 수업과 다음 수업. 기본값은 오늘 범위만 본다. */
 export function findNowAndNext(
   data: TimetableData,
   now: Date = new Date(),
+  includeFollowingDays = false,
 ): { current: CourseSlot | null; next: CourseSlot | null } {
   const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
   const jsDay = kst.getUTCDay();
@@ -140,15 +183,17 @@ export function findNowAndNext(
   let nextStartGap = Number.POSITIVE_INFINITY;
 
   for (const s of data.slots) {
-    if (WEEKDAY_TO_JS_DAY[s.slot.weekday] !== jsDay) continue;
-    if (nowMin >= s.slot.startMinute && nowMin < s.slot.endMinute) {
+    const dayOffset = (WEEKDAY_TO_JS_DAY[s.slot.weekday] - jsDay + 7) % 7;
+    if (!includeFollowingDays && dayOffset > 0) continue;
+    if (dayOffset === 0 && nowMin >= s.slot.startMinute && nowMin < s.slot.endMinute) {
       current = s;
-    } else if (s.slot.startMinute > nowMin) {
-      const gap = s.slot.startMinute - nowMin;
-      if (gap < nextStartGap) {
-        nextStartGap = gap;
-        next = s;
-      }
+    }
+    const offsetMinutes = dayOffset * 1440 + s.slot.startMinute - nowMin;
+    const gap =
+      includeFollowingDays && offsetMinutes <= 0 ? offsetMinutes + 7 * 1440 : offsetMinutes;
+    if (gap > 0 && gap < nextStartGap) {
+      nextStartGap = gap;
+      next = s;
     }
   }
   return { current, next };

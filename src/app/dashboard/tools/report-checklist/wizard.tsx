@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { cloneElement, isValidElement, type ReactElement, useId, useState } from "react";
 import { WizardWatermark } from "@/components/wizard-shell";
 import { useJob } from "@/lib/hooks/use-job";
+import { keyedItems } from "@/lib/keyed-items";
 import type { ChecklistOutputT, ChecklistRequirementT } from "@/lib/schemas";
 
 type Step = 1 | 2;
@@ -181,7 +182,6 @@ function FormStep(props: {
           placeholder="예: 운영체제 1차 리포트"
           className={inputClass}
           maxLength={120}
-          autoFocus
         />
       </Field>
 
@@ -203,7 +203,7 @@ function FormStep(props: {
           onChange={(e) => props.setNoticeText(e.target.value)}
           placeholder="LMS 공지·이메일·Word 본문을 그대로 붙여주세요. 분량·인용·제출방식·평가기준이 다 들어있을수록 좋아요."
           rows={10}
-          maxLength={20_000}
+          maxLength={12_000}
           className={`${inputClass} resize-y py-3`}
         />
         <p
@@ -300,6 +300,7 @@ export function ReportChecklistResultCard({
   output: ChecklistOutputT;
   onRestart?: () => void;
 }) {
+  const [checked, setChecked] = useState<Set<string>>(() => new Set());
   if (output.rejected) {
     return (
       <div className="rounded-[18px] bg-white p-7 sm:p-9">
@@ -347,9 +348,9 @@ export function ReportChecklistResultCard({
           가장 먼저 챙길 것
         </h3>
         <ol className="mt-4 flex flex-col gap-3">
-          {output.topRisks.map((r, i) => (
+          {keyedItems(output.topRisks).map(({ item: r, key: contentKey0 }, i) => (
             <li
-              key={i}
+              key={contentKey0}
               className="flex gap-3 rounded-[12px] bg-[var(--color-urgent-soft)] px-4 py-3"
             >
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-urgent)] text-[11px] wght-700 tabular-nums text-white">
@@ -372,8 +373,11 @@ export function ReportChecklistResultCard({
           className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]"
           style={{ letterSpacing: "-0.012em" }}
         >
-          요구사항 전체
+          제출 요건 확인
         </h3>
+        <p className="mt-2 text-sm tabular-nums text-[var(--color-apple-muted)]" aria-live="polite">
+          {checked.size} / {output.requirements.length}개 확인
+        </p>
         <div className="mt-5 flex flex-col gap-6">
           {grouped.map(([cat, list]) => (
             <div key={cat}>
@@ -381,20 +385,30 @@ export function ReportChecklistResultCard({
                 {CATEGORY_LABEL[cat]}
               </p>
               <ul className="mt-2.5 flex flex-col gap-3">
-                {list.map((req, i) => (
+                {keyedItems(list).map(({ item: req, key: contentKey1 }) => (
                   <li
-                    key={i}
+                    key={contentKey1}
                     className="border-b border-[var(--color-apple-hairline-soft)] pb-3 last:border-0 last:pb-0"
                   >
-                    <div className="flex items-baseline gap-2">
+                    <label className="flex cursor-pointer items-baseline gap-2">
+                      <input
+                        type="checkbox"
+                        checked={checked.has(contentKey1)}
+                        onChange={(event) => {
+                          const complete = event.target.checked;
+                          setChecked((previous) => {
+                            const next = new Set(previous);
+                            if (complete) next.add(contentKey1);
+                            else next.delete(contentKey1);
+                            return next;
+                          });
+                        }}
+                      />
                       <WeightBadge weight={req.weight} />
-                      <h4
-                        className="flex-1 text-[14px] leading-[1.4] wght-620 text-[var(--color-apple-ink)]"
-                        style={{ letterSpacing: "-0.012em" }}
-                      >
+                      <span className="flex-1 text-[14px] leading-[1.4] wght-620 text-[var(--color-apple-ink)]">
                         {req.title}
-                      </h4>
-                    </div>
+                      </span>
+                    </label>
                     <p
                       className="mt-1.5 text-[12.5px] leading-[1.55] wght-450 text-[var(--color-apple-muted)]"
                       style={{ letterSpacing: "-0.012em" }}
@@ -421,9 +435,9 @@ export function ReportChecklistResultCard({
           쓰기 전 스스로 답할 질문
         </h3>
         <ul className="mt-4 flex flex-col gap-2.5">
-          {output.selfQuestions.map((q, i) => (
+          {keyedItems(output.selfQuestions).map(({ item: q, key: contentKey2 }) => (
             <li
-              key={i}
+              key={contentKey2}
               className="flex gap-2 text-[13.5px] wght-450 leading-[1.6] text-[var(--color-apple-ink)]"
               style={{ letterSpacing: "-0.012em" }}
             >
@@ -445,9 +459,9 @@ export function ReportChecklistResultCard({
             교수님께 확인할 것
           </h3>
           <ul className="mt-4 flex flex-col gap-2.5">
-            {output.openQuestions.map((q, i) => (
+            {keyedItems(output.openQuestions).map(({ item: q, key: contentKey3 }) => (
               <li
-                key={i}
+                key={contentKey3}
                 className="flex gap-2 text-[13.5px] wght-450 leading-[1.6] text-[var(--color-apple-muted)]"
                 style={{ letterSpacing: "-0.012em" }}
               >
@@ -513,13 +527,16 @@ function Field({
   required?: boolean;
   children: React.ReactNode;
 }) {
+  const controlId = useId();
   return (
-    <label className="flex flex-col gap-2.5">
+    <label htmlFor={controlId} className="flex flex-col gap-2.5">
       <span className="flex items-center gap-1.5 text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
         {label}
         {required && <span className="text-[var(--color-urgent)]">*</span>}
       </span>
-      {children}
+      {isValidElement(children)
+        ? cloneElement(children as ReactElement<{ id?: string }>, { id: controlId })
+        : children}
     </label>
   );
 }
@@ -538,7 +555,7 @@ function PrimaryButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[var(--color-apple-ink)] px-5 text-[13.5px] wght-560 text-white transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-40"
+      className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-accent px-5 text-[13.5px] wght-560 text-on-accent transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-40"
       style={{ letterSpacing: "-0.012em" }}
     >
       {children}

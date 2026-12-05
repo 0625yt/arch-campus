@@ -42,7 +42,7 @@ export function Popover({
 
   // Anchor가 바뀌거나 창 크기가 바뀔 때 위치 재계산
   useLayoutEffect(() => {
-    if (!open || !anchorRect) {
+    if (!mounted || !open || !anchorRect) {
       setPos(null);
       return;
     }
@@ -75,13 +75,20 @@ export function Popover({
       setPos({ top, left, arrow });
     }
     compute();
+    function handleScroll(event: Event) {
+      if (event.target instanceof Node && panelRef.current?.contains(event.target)) return;
+      compute();
+    }
+    const resizeObserver = new ResizeObserver(compute);
+    if (panelRef.current) resizeObserver.observe(panelRef.current);
     window.addEventListener("resize", compute);
-    window.addEventListener("scroll", compute, true);
+    window.addEventListener("scroll", handleScroll, true);
     return () => {
       window.removeEventListener("resize", compute);
-      window.removeEventListener("scroll", compute, true);
+      window.removeEventListener("scroll", handleScroll, true);
+      resizeObserver.disconnect();
     };
-  }, [open, anchorRect, width]);
+  }, [open, anchorRect, width, mounted]);
 
   useEffect(() => {
     if (!open) return;
@@ -123,7 +130,7 @@ export function Popover({
       // Apple Inspector 톤 — shadow 거의 제거. 배경과의 분리는 hairline + 살짝의 elevation tint.
       // 사용자 강요: "Apple은 inspector에 그림자 거의 없음, 배경과 분리만". 기존 12px/32px shadow는
       // shadcn 톤이라 거짓 분리감을 만들어 → 미니멀 elevation으로 교체.
-      className={`fixed z-50 overflow-hidden rounded-[12px] border border-[var(--color-apple-hairline)] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04),0_4px_12px_rgba(0,0,0,0.05)] ${className ?? ""}`}
+      className={`fixed z-50 max-h-[calc(100dvh-16px)] overflow-y-auto overscroll-contain rounded-[12px] border border-[var(--color-apple-hairline)] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04),0_4px_12px_rgba(0,0,0,0.05)] ${className ?? ""}`}
       style={{
         top: finalTop,
         left: finalLeft,

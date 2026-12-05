@@ -9,8 +9,8 @@
 //   - 사전 검증 SELECT + BEGIN/COMMIT 주석으로 사용자가 단계 실행 가능.
 //   - 출력 SQL을 사용자가 Supabase SQL Editor에서 직접 실행 (CLAUDE.md §6).
 
-import { createClient } from "@supabase/supabase-js";
 import { readFileSync, writeFileSync } from "node:fs";
+import { createClient } from "@supabase/supabase-js";
 
 const env = {};
 for (const line of readFileSync(".env.local", "utf8").split("\n")) {
@@ -108,5 +108,5 @@ LIMIT 20;
 
 const outPath = "scripts/fix-time-drift.sql";
 writeFileSync(outPath, sql);
-console.log(`오염 ${pollutedIds.length}건 → 교정 SQL 작성: ${outPath}`);
-console.log("Supabase SQL Editor에서 1)확인 → 2)BEGIN+UPDATE → 3)확인 → COMMIT 순으로 실행.");
+console.info(`오염 ${pollutedIds.length}건 → 교정 SQL 작성: ${outPath}`);
+console.info("Supabase SQL Editor에서 1)확인 → 2)BEGIN+UPDATE → 3)확인 → COMMIT 순으로 실행.");

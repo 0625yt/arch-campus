@@ -25,6 +25,7 @@ export function ConfirmDialog({
   confirmLabel = "확인",
   cancelLabel = "취소",
   destructive = false,
+  focusCancel = false,
   onConfirm,
   onClose,
   children,
@@ -35,6 +36,7 @@ export function ConfirmDialog({
   confirmLabel?: string;
   cancelLabel?: string;
   destructive?: boolean;
+  focusCancel?: boolean;
   onConfirm: () => Promise<void> | void;
   onClose: () => void;
   /** 옵션 — 본문 추가 위젯 (scope 토글 같은 것) */
@@ -42,14 +44,15 @@ export function ConfirmDialog({
 }) {
   const [busy, setBusy] = useState(false);
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
 
   // 열리면 primary에 default focus (Enter 키로 즉시 진행)
   useEffect(() => {
     if (open) {
-      const t = setTimeout(() => confirmRef.current?.focus(), 40);
+      const t = setTimeout(() => (focusCancel ? cancelRef : confirmRef).current?.focus(), 40);
       return () => clearTimeout(t);
     }
-  }, [open]);
+  }, [open, focusCancel]);
 
   async function handleConfirm() {
     if (busy) return;
@@ -61,18 +64,9 @@ export function ConfirmDialog({
     }
   }
 
-  // Enter = confirm. 단 textarea·input 안에서는 무시.
-  function handleKeyDown(e: React.KeyboardEvent) {
-    if (e.key !== "Enter") return;
-    const t = e.target as HTMLElement;
-    if (t.tagName === "TEXTAREA" || t.tagName === "INPUT") return;
-    e.preventDefault();
-    handleConfirm();
-  }
-
   return (
     <Modal open={open} onClose={busy ? () => {} : onClose} title={title}>
-      <div className="flex flex-col gap-5" onKeyDown={handleKeyDown}>
+      <div className="flex flex-col gap-5">
         {description && (
           <p
             className="whitespace-pre-wrap text-[14px] wght-450 leading-[1.55] text-[var(--color-apple-muted)]"
@@ -91,6 +85,7 @@ export function ConfirmDialog({
         */}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button
+            ref={cancelRef}
             type="button"
             onClick={onClose}
             disabled={busy}
@@ -106,7 +101,7 @@ export function ConfirmDialog({
             className={
               destructive
                 ? "inline-flex min-h-[44px] items-center justify-center rounded-full bg-[var(--color-apple-coral)] px-5 text-[13.5px] wght-620 text-white shadow-[0_1px_2px_color-mix(in_srgb,var(--color-apple-coral)_18%,transparent),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all hover:-translate-y-px hover:shadow-[0_4px_12px_-2px_color-mix(in_srgb,var(--color-apple-coral)_35%,transparent)] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:transform-none sm:min-h-[36px]"
-                : "inline-flex min-h-[44px] items-center justify-center rounded-full bg-[var(--color-apple-ink)] px-5 text-[13.5px] wght-620 text-white shadow-[0_1px_2px_rgba(0,0,0,0.18),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all hover:-translate-y-px hover:shadow-[0_4px_12px_-2px_rgba(0,0,0,0.28)] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:transform-none sm:min-h-[36px]"
+                : "inline-flex min-h-[44px] items-center justify-center rounded-full bg-accent px-5 text-[13.5px] wght-620 text-on-accent shadow-[0_1px_2px_rgba(0,0,0,0.18),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all hover:-translate-y-px hover:shadow-[0_4px_12px_-2px_rgba(0,0,0,0.28)] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:transform-none sm:min-h-[36px]"
             }
           >
             {busy ? "진행 중…" : confirmLabel}

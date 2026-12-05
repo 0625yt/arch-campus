@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { type ActiveJobRow, useActiveJobs } from "@/lib/hooks/use-active-jobs";
 
 /**
@@ -13,6 +14,7 @@ import { type ActiveJobRow, useActiveJobs } from "@/lib/hooks/use-active-jobs";
  */
 export function JobsDock() {
   const { jobs } = useActiveJobs();
+  const [expanded, setExpanded] = useState(false);
   if (jobs.length === 0) return null;
 
   return (
@@ -21,22 +23,32 @@ export function JobsDock() {
     // bottom-[calc(...)] 임의값 클래스로 모바일은 safe-area 반영, sm+에서는 bottom-6로 덮어쓰기.
     <div className="pointer-events-none fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom)+8px)] z-40 flex justify-center px-4 sm:right-6 sm:bottom-6 sm:left-auto sm:justify-end sm:px-0">
       <div className="pointer-events-auto w-full max-w-[360px] overflow-hidden rounded-[14px] border border-[var(--color-apple-hairline)] bg-white shadow-[0_8px_24px_rgba(0,0,0,0.08),0_2px_6px_rgba(0,0,0,0.04)]">
-        <div className="flex items-center gap-2 border-b border-[var(--color-apple-hairline-soft)] px-4 py-2.5">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls="active-job-list"
+          onClick={() => setExpanded((v) => !v)}
+          className="flex w-full items-center gap-2 border-b border-[var(--color-apple-hairline-soft)] px-4 py-2.5 text-left"
+        >
           <Pulse />
-          <p
+          <span
             className="text-[12px] wght-560 text-[var(--color-apple-ink)]"
             style={{ letterSpacing: "-0.012em" }}
           >
             진행 중 {jobs.length}건
-          </p>
+          </span>
           <span
             className="ml-auto text-[10.5px] wght-450 text-[var(--color-apple-muted)]"
             style={{ letterSpacing: "-0.012em" }}
           >
-            끝나면 화면 갱신
+            {expanded ? "접기" : "자세히 보기"}
           </span>
-        </div>
-        <ul>
+        </button>
+        <ul
+          id="active-job-list"
+          hidden={!expanded}
+          className="max-h-[min(50dvh,320px)] overflow-y-auto"
+        >
           {jobs.slice(0, 3).map((j) => (
             <li key={j.id}>
               <JobRow job={j} />
@@ -55,7 +67,8 @@ export function JobsDock() {
 
 function JobRow({ job }: { job: ActiveJobRow }) {
   const href = jobHref(job);
-  const subtitle = job.materialTitle ?? null;
+  const subtitle = checkpointLabel(job.checkpointStage) ?? job.materialTitle ?? null;
+  const progress = Math.max(0, Math.min(100, job.checkpointProgress ?? 0));
   const inner = (
     <div className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-[var(--color-apple-pearl)]">
       <Spinner />
@@ -74,6 +87,12 @@ function JobRow({ job }: { job: ActiveJobRow }) {
             {subtitle}
           </p>
         )}
+        <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[var(--color-apple-hairline-soft)]">
+          <div
+            className="h-full rounded-full bg-[var(--color-apple-action)] transition-[width] duration-500"
+            style={{ width: `${Math.max(progress, job.status === "running" ? 15 : 4)}%` }}
+          />
+        </div>
       </div>
       <span className="shrink-0 text-[10.5px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
         {job.status === "pending" ? "대기" : "진행"}
@@ -81,6 +100,22 @@ function JobRow({ job }: { job: ActiveJobRow }) {
     </div>
   );
   return href ? <Link href={href}>{inner}</Link> : inner;
+}
+
+function checkpointLabel(stage?: string): string | null {
+  if (!stage) return null;
+  return (
+    {
+      queued: "작업 순서를 기다리는 중",
+      "retry-queued": "자동 복구를 준비하는 중",
+      processing: "입력을 준비하는 중",
+      "rebuilding-input": "저장된 입력을 복구하는 중",
+      "generating-summary": "요약을 만드는 중",
+      "extracting-exam": "기출 원문을 가져오는 중",
+      "generating-quiz": "문제를 만드는 중",
+      "verifying-output": "결과를 확인하고 저장하는 중",
+    }[stage] ?? null
+  );
 }
 
 function jobHref(job: ActiveJobRow): string | null {

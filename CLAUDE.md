@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+> **2026-12-05 구현 기준:** 실제 구조·진행 상태는 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/STATUS.md](docs/STATUS.md), [점검 보고서](docs/audit/2026-12-05-workspace-refresh.md)를 우선 확인한다. 모델 라우팅은 `getModelIdFor()`/`resolveModel()`가 단일 출처이며 `TOOL_MODEL`만으로 판단하지 않는다. 문서의 과거 모델·버전·가격은 lockfile과 공식 자료를 재확인한다.
+
 이 파일은 Claude Code가 이 저장소에서 코드를 작성할 때 따르는 **행동 규칙**입니다.
 규칙 외 정보는 별도 문서로 분리:
 
@@ -27,18 +29,13 @@
 
 ## 1. 스택 & 모델 라우팅 (★ 비용 통제)
 
-- **Next.js 16.2.4 + React 19.2.4 (App Router)** — breaking change 큼. 라우팅·서버 컴포넌트·캐싱 코드 작성 전에 `node_modules/next/dist/docs/` 먼저 읽는다.
-- **Tailwind v4** (`@tailwindcss/postcss`) — 외부 폰트(Pretendard CDN)는 `@import "tailwindcss"` 앞에 와야 함.
-- **AI SDK** — Vercel AI SDK v6 (`ai`) + `@ai-sdk/anthropic` + `@ai-sdk/google` SDK **직접 사용**. AI Gateway는 보류(카드·크레딧 필요). 인증: `ANTHROPIC_API_KEY`(필수) + `GOOGLE_GENERATIVE_AI_API_KEY`(vendor 플래그 켤 때). prompt caching(`cache_control: { type: "ephemeral", ttl: "1h" }`)은 Anthropic에서만 의미. 새 도구는 [src/lib/claude.ts](src/lib/claude.ts) 패턴 복제.
-- **모델 라우팅** (★ 비용 통제) — 무분별한 Sonnet 사용 시 무료 사용자 1인당 월 5,000원 적자. 실제 매핑은 `TOOL_MODEL`.
-  - **Haiku 4.5** (`claude-haiku-4-5`): 요약·자연어 파싱·챗 (빈도 높음) — summarize, exam-extract, event-parse, post-mortem, chat, chat-free
-  - **Sonnet 4.6** (`claude-sonnet-4-6`): 품질·정확도 중요 — quiz, presentation, wizard-cram, report-structure, timetable-extract(Vision), syllabus-extract(강의계획서 추출 정확도)
-  - **Gemini 2.5 Flash** (`gemini-2.5-flash`): A/B용 대안 + **PDF OCR 기본** (`pdf-ocr`). 입력 $0.30·출력 $2.50/1M으로 Sonnet 대비 1/5 이하. 단 evidence 인용 정확도는 자료별로 검증 필요 (2026-05-28 1회 A/B 결과 0% — 프롬프트 보강 또는 자료별 재측정 필요).
-  - 도구별 env override:
-    - tier 분기(Anthropic 안): `QUIZ_MODEL`·`EXTRACT_MODEL`·`CHAT_MODEL`·`CHAT_FREE_MODEL`·`SYLLABUS_MODEL` (`haiku`|`sonnet`)
-    - vendor 분기(Anthropic ↔ Google): `QUIZ_MODEL_VENDOR`·`SUMMARY_MODEL_VENDOR` (`anthropic` 기본 / `google`로 켜면 Gemini Flash로). vendor 분기가 tier 분기보다 우선.
-    - PDF OCR 분기: `PDF_OCR_VENDOR` (기본 `google` / `anthropic`으로 끄면 unpdf 텍스트 추출만). 키(`GOOGLE_GENERATIVE_AI_API_KEY`) 없으면 자동 폴백. 2026-05-31 결정: 스캔본·표·수식·이미지 박힌 PDF가 unpdf만으론 본문 누락이 심해 Gemini Vision OCR을 prod 포함 기본 ON.
-- **Supabase** (Auth + Postgres + Storage + Realtime). RLS 켜둠, 어드민 작업은 service-role로 우회 + userId를 세션과 재검증. (pgvector·임베딩 미사용 — RAG는 풀텍스트 기반.)
+- **Next.js 16.5.0 + React 19.3.1 (App Router)** — breaking change 큼. 라우팅·서버 컴포넌트·캐싱 코드 작성 전에 `node_modules/next/dist/docs/` 먼저 읽는다.
+- **Tailwind CSS 4.3.5** (`@tailwindcss/postcss`) — Pretendard는 `src/app/fonts/pretendard/`에 자체 호스팅하고 `layout.tsx`에서 불러온다(외부 CDN 없음). 전역 기본값은 `@layer base` 안에 둔다: 레이어 밖 규칙은 모든 유틸리티를 이긴다.
+- **AI SDK** — Vercel AI SDK 6.0.343와 Anthropic·Google 어댑터로 공급자를 직접 호출한다. 각 공급자의 서버 키를 해당 경로에서 사용한다. 시험 공지 분석은 [전용 Markdown](src/prompts/exam-instructions.md)을 읽는다. 전체 프롬프트 경계와 실행 방법은 [프롬프트 운영](docs/PROMPTS.md)을 따른다.
+- **모델 라우팅** — src/lib/claude.ts의 TOOL_MODEL과 resolveModel()이 기본값과 환경변수 우선순위를 정한다. 요약·문제 생성은 Haiku 5.5가 기본이고, 시험 공지 분석은 EXAM_EXTRACT 경로를 함께 사용한다. [현행 모델·환경 설정](docs/AI-MODELS.md)과 [토큰·비용 상한](docs/AI-OPERATIONS.md)을 확인한다.
+  - 모델을 추가할 때 허용 목록, 공급자 분류, 요청 옵션, 단가·실측 평가를 함께 갱신한다. 공급자별 캐시 계량은 [src/lib/claude.ts](src/lib/claude.ts)의 기존 경로를 사용한다.
+  - 로컬 잠금 파일과 CI 기준 버전은 [기술 도구 점검](docs/TOOLCHAIN.md)을 따른다.
+- **Supabase** (Auth + Postgres + Storage + Realtime). RLS 켜둠, 어드민 작업은 service-role로 우회 + userId를 세션과 재검증. (pgvector 미사용 — RAG는 풀텍스트 기반. 단 quiz **의미 dedup**은 `gemini-embedding-001` 임베딩을 런타임에서 코사인 비교만 하고 저장 안 함 — [semantic-dedup.ts](src/lib/services/semantic-dedup.ts).)
 - **Remotion 사용 X** — 이전 프로젝트와 혼동 주의. 영상 생성 없음.
 - **언어**: UI·콘텐츠·프롬프트 한국어. 변수명·함수명·주석 영어.
 - **반응형 1급**: Mobile (<640) · iPad (768~1024) · Desktop (≥1280) **동등 지원**. 상세 [DESIGN.md §13](docs/design/DESIGN.md#13-반응형-전략--1급-시민).
@@ -54,7 +51,8 @@ npm run typecheck    # tsc --noEmit (빠른 타입 체크)
 npm run check        # Biome lint + format
 npm run check:fix    # Biome lint + format --write
 npm run test         # Vitest 1회
-npm run verify:env   # .env.local 환경변수 누락 검사
+npm run verify:env   # .env.local 설정과 연결 읽기 검사
+npm run verify:migrations  # SQL 파일과 연결 DB 이력 비교
 ```
 
 린트·포맷은 **Biome**, 테스트는 **Vitest**. UI 검증은 [docs/ARCHITECTURE.md §10](docs/ARCHITECTURE.md#10-디자인-검증-워크플로-ui-작업-끝낼-때마다).

@@ -1,5 +1,7 @@
 # DESIGN.md — arch-campus 디자인 가이드
 
+> **2026-09-17 현재 기준:** [ARCH-CAMPUS-STYLE.md](ARCH-CAMPUS-STYLE.md)의 최신 구현 규칙을 우선한다. 본문의 Apple 톤·과거 PR 지침은 설계 이력이다. 현재 공부 화면에는 그래파이트·코발트·CSS 3D와 동작 줄이기를 적용하며, 새 모션은 진입 이후 hover를 덮지 않아야 한다. 접근성은 화면·상태별 테스트로 판단한다.
+
 > Current product-specific style command: [ARCH-CAMPUS-STYLE.md](ARCH-CAMPUS-STYLE.md)
 
 > **사람이 만든 것처럼 보이는** 깔끔한 UI/UX. ChatGPT·Claude·Linear·Granola 톤.
@@ -341,7 +343,7 @@ AI가 개입하는 진입점은 모두 같은 orb로 표시. 화면 간 "AI"가 
 
 핵심 동작: `phase: "typing" | "hold" | "deleting"` 상태머신 + setTimeout 50~55ms 글자 추가, 24ms 글자 삭제, 1400ms hold.
 
-적용: `start-screen`, `tools/tools-entry-card`, `calendar/ai-entry-card`.
+적용: `start-screen`, `dashboard/tools/page.tsx`, `calendar/ai-entry-card`.
 
 ### 10-B-3. 좌측 ribbon + hover glow (.card-glow-ribbon)
 

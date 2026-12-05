@@ -833,7 +833,7 @@ function ActionFooter({ keepCount, onConfirm }: { keepCount: number; onConfirm: 
         type="button"
         onClick={onConfirm}
         disabled={keepCount === 0}
-        className="inline-flex h-[48px] flex-[2] items-center justify-center gap-1.5 rounded-full bg-[var(--color-apple-ink)] px-6 text-[15px] wght-560 text-white transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+        className="inline-flex h-[48px] flex-[2] items-center justify-center gap-1.5 rounded-full bg-accent px-6 text-[15px] wght-560 text-on-accent transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
       >
         {keepCount === 0 ? "등록할 일정을 골라주세요" : `${keepCount}개 일정 등록`}
         {keepCount > 0 && <span>→</span>}

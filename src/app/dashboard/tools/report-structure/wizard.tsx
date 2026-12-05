@@ -1,11 +1,32 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Kbd } from "@/components/primitives";
+import {
+  type AssignmentEditor,
+  WizardDraft,
+  WizardReferences,
+  WizardReview,
+} from "@/components/wizard-draft";
 import { WizardWatermark } from "@/components/wizard-shell";
+import { REPORT_TYPES, type ReportType } from "@/lib/assignment-types";
 import { useJob } from "@/lib/hooks/use-job";
+import { keyedItems } from "@/lib/keyed-items";
 import type { ReportStructureOutputT } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
+import {
+  WIZARD_MATERIAL_LIMIT,
+  WIZARD_NOTES_LIMIT,
+  WIZARD_RUBRIC_LIMIT,
+} from "@/lib/wizard-limits";
+
+import {
+  NumericChoice,
+  OutputChoice,
+  type OutputMode,
+  RequestReview,
+  ResultTabs,
+} from "./work-controls";
 
 export interface CourseOption {
   id: string;
@@ -21,10 +42,8 @@ export interface MaterialOption {
   pageCount: number | null;
 }
 
-type ReportType = "분석" | "비평" | "주장" | "비교" | "사례 연구" | "조사 보고";
 type Audience = "교수님" | "조교" | "학우 발표용";
 
-const TYPE_OPTIONS: ReportType[] = ["분석", "비평", "주장", "비교", "사례 연구", "조사 보고"];
 const TYPE_HINT: Record<ReportType, string> = {
   분석: "현상 → 원인 → 영향",
   비평: "대상 요약 → 강점·약점 → 평가",
@@ -32,6 +51,8 @@ const TYPE_HINT: Record<ReportType, string> = {
   비교: "기준 → A → B → 종합",
   "사례 연구": "사례 → 맥락 → 분석 → 일반화",
   "조사 보고": "목적 → 방법 → 결과 → 시사점",
+  "실험 보고": "가설 → 재현 절차 → 결과 표 → 불확실성",
+  "프로젝트 제안": "문제 → 대안 비교 → 실행 → 판단 기준",
 };
 
 const PAGE_PRESETS = [1, 2, 3, 4, 6, 8] as const;
@@ -45,15 +66,15 @@ const AUDIENCE_HINT: Record<Audience, string> = {
 interface Answers {
   topic: string;
   reportType: ReportType | null;
-  targetPages: number;
+  targetPages: string;
   audience: Audience | null;
   constraints: string;
-  /** 마지막 단계 자유 입력. constraints에 합쳐서 전송. */
   additionalRequest: string;
+  outputMode: OutputMode;
   materialIds: Set<string>;
 }
 
-const STEP_LABELS = ["주제", "타입·분량", "청중·제약", "참고 자료"] as const;
+const STEP_LABELS = ["주제", "유형·분량", "제출 조건", "자료·결과"] as const;
 
 export function Wizard({
   courses,
@@ -66,16 +87,19 @@ export function Wizard({
   const [answers, setAnswers] = useState<Answers>({
     topic: "",
     reportType: null,
-    targetPages: 4,
+    targetPages: "4",
     audience: null,
     constraints: "",
     additionalRequest: "",
+    outputMode: "outline",
     materialIds: new Set(),
   });
   const [jobId, setJobId] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const submitting = useRef(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const topicInputRef = useRef<HTMLInputElement>(null);
-  const constraintsInputRef = useRef<HTMLInputElement>(null);
+  const constraintsInputRef = useRef<HTMLTextAreaElement>(null);
 
   const { job, error: pollError } = useJob(jobId);
 
@@ -91,12 +115,16 @@ export function Wizard({
   }, [materials]);
 
   useEffect(() => {
-    if (step === 0) topicInputRef.current?.focus();
-    if (step === 2) constraintsInputRef.current?.focus();
+    if (step === 0 && window.matchMedia("(min-width: 768px)").matches) {
+      topicInputRef.current?.focus({ preventScroll: true });
+    }
+    if (step === 2) constraintsInputRef.current?.focus({ preventScroll: true });
   }, [step]);
 
   const isRunning =
-    jobId !== null && (job?.status === "pending" || job?.status === "running" || !job);
+    jobId !== null &&
+    !pollError &&
+    (job?.status === "pending" || job?.status === "running" || !job);
   const isDone = job?.status === "done";
 
   const output = isDone
@@ -105,18 +133,19 @@ export function Wizard({
   const errorMsg = submitError ?? pollError ?? (job?.status === "error" ? job.errorMessage : null);
 
   const canStep1 = answers.topic.trim().length >= 2;
-  const canStep2 = answers.reportType !== null;
+  const pages = Number(answers.targetPages);
+  const canStep2 = answers.reportType !== null && pages >= 1 && pages <= 20;
   const canStep3 = answers.audience !== null;
 
   async function handleSubmit() {
     setSubmitError(null);
-    if (!answers.reportType || !answers.audience) {
-      setSubmitError("타입·청중을 골라주세요");
+    if (!canStep1 || !canStep2 || !answers.reportType || !answers.audience) {
+      setSubmitError("주제, 리포트 유형, 1~20쪽 목표 분량과 청중을 확인해 주세요.");
       return;
     }
-    const mergedConstraints = [answers.constraints.trim(), answers.additionalRequest.trim()]
-      .filter(Boolean)
-      .join(" / ");
+    if (submitting.current) return;
+    submitting.current = true;
+    setIsSubmitting(true);
     try {
       const res = await fetch("/api/wizards/report-structure", {
         method: "POST",
@@ -124,9 +153,11 @@ export function Wizard({
         body: JSON.stringify({
           topic: answers.topic.trim(),
           reportType: answers.reportType,
-          targetPages: answers.targetPages,
+          targetPages: pages,
           audience: answers.audience,
-          constraints: mergedConstraints || undefined,
+          constraints: answers.constraints.trim() || undefined,
+          notes: answers.additionalRequest.trim() || undefined,
+          outputMode: answers.outputMode,
           materialIds: Array.from(answers.materialIds),
         }),
       });
@@ -138,20 +169,23 @@ export function Wizard({
       setJobId(j.jobId);
     } catch (e) {
       setSubmitError(e instanceof Error ? e.message : "네트워크 오류");
+    } finally {
+      submitting.current = false;
+      setIsSubmitting(false);
     }
   }
 
   function resetToForm() {
     setJobId(null);
     setSubmitError(null);
-    setStep(0);
+    setStep(3);
   }
 
   function toggleMaterial(id: string) {
     setAnswers((prev) => {
       const next = new Set(prev.materialIds);
       if (next.has(id)) next.delete(id);
-      else if (next.size < 3) next.add(id);
+      else if (next.size < WIZARD_MATERIAL_LIMIT) next.add(id);
       return { ...prev, materialIds: next };
     });
   }
@@ -163,7 +197,8 @@ export function Wizard({
           output={output}
           topic={answers.topic}
           reportType={answers.reportType}
-          targetPages={answers.targetPages}
+          targetPages={pages}
+          outputMode={answers.outputMode}
           audience={answers.audience}
           onRestart={resetToForm}
         />
@@ -223,9 +258,11 @@ export function Wizard({
           additionalRequest={answers.additionalRequest}
           setAdditionalRequest={(v) => setAnswers((p) => ({ ...p, additionalRequest: v }))}
           summary={answers}
+          setOutputMode={(mode) => setAnswers((previous) => ({ ...previous, outputMode: mode }))}
           onBack={() => setStep(2)}
           onSubmit={handleSubmit}
           errorMsg={errorMsg}
+          isSubmitting={isSubmitting}
         />
       )}
     </div>
@@ -255,11 +292,12 @@ function StepTopic({
       />
       <input
         ref={inputRef}
+        aria-label="리포트 주제"
         type="text"
         value={topic}
         onChange={(e) => setTopic(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && canNext) onNext();
+          if (e.key === "Enter" && !e.nativeEvent.isComposing && canNext) onNext();
         }}
         placeholder="리포트 주제를 한 줄로"
         maxLength={200}
@@ -290,8 +328,8 @@ function StepTypePages({
 }: {
   reportType: ReportType | null;
   setReportType: (v: ReportType) => void;
-  targetPages: number;
-  setTargetPages: (v: number) => void;
+  targetPages: string;
+  setTargetPages: (v: string) => void;
   onBack: () => void;
   onNext: () => void;
   canNext: boolean;
@@ -300,12 +338,12 @@ function StepTypePages({
     <>
       <StepQuestion
         question="어떤 종류의 리포트인가요?"
-        hint="타입으로 섹션 흐름이, 분량으로 섹션 수가 정해져요"
+        hint="과제에 맞는 글의 구조와 목표 분량을 고르세요."
       />
-      <div className="mt-8 flex flex-col gap-7">
-        <FieldGroup label="리포트 타입">
+      <div className="mt-6 flex flex-col gap-6">
+        <FieldGroup label="리포트 유형">
           <div className="grid gap-2 sm:grid-cols-2">
-            {TYPE_OPTIONS.map((opt) => {
+            {REPORT_TYPES.map((opt) => {
               const active = reportType === opt;
               return (
                 <ChoiceButton key={opt} active={active} onClick={() => setReportType(opt)}>
@@ -319,28 +357,16 @@ function StepTypePages({
           </div>
         </FieldGroup>
 
-        <FieldGroup label="목표 분량">
-          <div className="flex flex-wrap gap-2">
-            {PAGE_PRESETS.map((p) => {
-              const active = targetPages === p;
-              return (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => setTargetPages(p)}
-                  className={cn(
-                    "rounded-full px-4 py-2 text-[13px] wght-560 transition-all",
-                    active
-                      ? "bg-[var(--color-apple-ink)] text-white"
-                      : "border border-[var(--color-apple-hairline)] text-[var(--color-apple-muted)] hover:border-[var(--color-apple-ink)] hover:text-[var(--color-apple-ink)]",
-                  )}
-                >
-                  {p}쪽
-                </button>
-              );
-            })}
-          </div>
-        </FieldGroup>
+        <NumericChoice
+          label="목표 분량"
+          value={targetPages}
+          onChange={setTargetPages}
+          presets={PAGE_PRESETS}
+          min={1}
+          max={20}
+          unit="쪽"
+          step="any"
+        />
       </div>
       <ActionRow>
         <SecondaryButton onClick={onBack}>← 이전</SecondaryButton>
@@ -366,7 +392,7 @@ function StepAudienceConstraints({
   setAudience: (v: Audience) => void;
   constraints: string;
   setConstraints: (v: string) => void;
-  constraintsInputRef: React.RefObject<HTMLInputElement | null>;
+  constraintsInputRef: React.RefObject<HTMLTextAreaElement | null>;
   onBack: () => void;
   onNext: () => void;
   canNext: boolean;
@@ -377,7 +403,7 @@ function StepAudienceConstraints({
         question="누가 읽나요? 평가 기준은요?"
         hint="청중으로 톤·깊이가, 제약으로 가점 포인트가 정해져요"
       />
-      <div className="mt-8 flex flex-col gap-7">
+      <div className="mt-6 flex flex-col gap-6">
         <FieldGroup label="청중">
           <div className="grid gap-2 sm:grid-cols-3">
             {AUDIENCE_OPTIONS.map((opt) => {
@@ -394,22 +420,20 @@ function StepAudienceConstraints({
           </div>
         </FieldGroup>
 
-        <FieldGroup label="제약·평가 기준 (선택)">
-          <input
+        <FieldGroup label="제출 양식·평가 기준 (선택)">
+          <textarea
             ref={constraintsInputRef}
-            type="text"
+            aria-label="제출 양식과 평가 기준"
+            rows={4}
             value={constraints}
             onChange={(e) => setConstraints(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && canNext) onNext();
-            }}
-            placeholder="예: 1차 사료 3건 이상, Chicago 양식, 비판적 시각 강조"
-            maxLength={400}
-            className="h-11 w-full rounded-[10px] border border-[var(--color-apple-hairline)] px-3.5 text-[14px] wght-450 text-[var(--color-apple-ink)] placeholder:text-[var(--color-apple-muted)] focus:border-[var(--color-apple-action)] focus:outline-none"
+            placeholder="예: 서론–비교 기준–사례 A·B–결론 순서, APA 7, 원문 근거 2개"
+            maxLength={WIZARD_RUBRIC_LIMIT}
+            className="w-full rounded-[10px] border border-[var(--color-apple-hairline)] px-3.5 py-2.5 text-[14px] wght-450 text-[var(--color-apple-ink)] placeholder:text-[var(--color-apple-muted)] focus:border-[var(--color-apple-action)] focus:outline-none"
             style={{ letterSpacing: "-0.012em" }}
           />
           <p className="mt-1.5 text-[11.5px] wght-450 text-[var(--color-apple-muted)]">
-            교수님이 강조한 기준을 그대로 적으면 가점 섹션이 나와요.
+            교수님이 준 목차와 인용 방식을 넣으면 해당 기준을 중심으로 정리해요.
           </p>
         </FieldGroup>
       </div>
@@ -431,9 +455,11 @@ function StepMaterials({
   additionalRequest,
   setAdditionalRequest,
   summary,
+  setOutputMode,
   onBack,
   onSubmit,
   errorMsg,
+  isSubmitting,
 }: {
   groupedMaterials: [string | null, MaterialOption[]][];
   courseMap: Map<string, CourseOption>;
@@ -442,26 +468,57 @@ function StepMaterials({
   additionalRequest: string;
   setAdditionalRequest: (v: string) => void;
   summary: Answers;
+  setOutputMode: (mode: OutputMode) => void;
   onBack: () => void;
   onSubmit: () => void;
   errorMsg: string | null;
+  isSubmitting: boolean;
 }) {
+  const [query, setQuery] = useState("");
+  const term = query.trim().toLowerCase();
+  const groups = groupedMaterials
+    .map(([courseId, list]) => ({
+      courseId,
+      list: list.filter(
+        (material) =>
+          selectedIds.has(material.id) ||
+          `${material.title} ${courseId ? (courseMap.get(courseId)?.name ?? "") : "강의 미배정"}`
+            .toLowerCase()
+            .includes(term),
+      ),
+    }))
+    .filter(({ list }) => list.length > 0);
   const hasMaterials = groupedMaterials.length > 0;
 
   return (
     <>
       <StepQuestion
         question="참고 자료를 선택해 주세요"
-        hint="고른 자료에서 인용할 위치까지 박아드려요. 없어도 진행 가능."
+        hint="자료와 본인 메모를 함께 넣으면 근거가 확인된 부분부터 초안을 만들어요."
       />
 
       {hasMaterials ? (
         <div className="mt-8 flex flex-col gap-5">
           <p className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-            최대 3개
+            {selectedIds.size} / {WIZARD_MATERIAL_LIMIT}개 선택
           </p>
-          <div className="flex flex-col gap-5">
-            {groupedMaterials.map(([courseId, list]) => {
+          <label className="flex flex-col gap-1.5 text-sm">
+            자료 검색
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="자료 제목 또는 강의명"
+              className="rounded-xl border border-[var(--color-apple-hairline)] px-3 py-2"
+            />
+          </label>
+          {groups.length === 0 && (
+            <p className="text-sm" role="status">
+              일치하는 자료가 없어요.
+            </p>
+          )}
+          <div className="flex max-h-[28rem] flex-col gap-5 overflow-auto">
+            {groups.map(({ courseId, list }) => {
               const course = courseId ? courseMap.get(courseId) : null;
               const courseLabel = course?.name ?? "강의 미배정";
               return (
@@ -469,7 +526,7 @@ function StepMaterials({
                   <header className="mb-2 flex items-center gap-2">
                     <span
                       aria-hidden
-                      className="inline-block h-2 w-2 rounded-full"
+                      className="inline-block h-3 w-0.5 rounded-sm"
                       style={{ backgroundColor: course?.color ?? "#a5a5a8" }}
                     />
                     <h3
@@ -485,7 +542,7 @@ function StepMaterials({
                   <ul className="flex flex-col gap-1.5">
                     {list.map((m) => {
                       const checked = selectedIds.has(m.id);
-                      const limitHit = !checked && selectedIds.size >= 3;
+                      const limitHit = !checked && selectedIds.size >= WIZARD_MATERIAL_LIMIT;
                       return (
                         <li key={m.id}>
                           <label
@@ -542,21 +599,26 @@ function StepMaterials({
       <AdditionalRequestField
         value={additionalRequest}
         onChange={setAdditionalRequest}
-        placeholder="예: 본인 관점 명확히, 통계 인용 2건 이상, 결론에 한계 한 줄"
+        placeholder="예: 두 사례의 차이는 기술보다 도입 환경에 있다고 봤어요. 인터뷰 결과와 수치가 엇갈린 부분을 비교하고 싶어요."
       />
 
+      <OutputChoice value={summary.outputMode} onChange={setOutputMode} kind="report" />
       <SummaryBox summary={summary} />
 
       {errorMsg && (
-        <p className="mt-5 text-[12.5px] wght-450 text-[var(--color-urgent)]">{errorMsg}</p>
+        <p role="alert" className="mt-5 text-[12.5px] wght-450 text-[var(--color-urgent)]">
+          {errorMsg}
+        </p>
       )}
 
       <ActionRow>
         <SecondaryButton onClick={onBack}>← 이전</SecondaryButton>
-        <PrimaryButton onClick={onSubmit}>
-          {selectedIds.size > 0
-            ? `${selectedIds.size}개 자료로 구조 짜기 →`
-            : "자료 없이 구조 짜기 →"}
+        <PrimaryButton onClick={onSubmit} disabled={isSubmitting}>
+          {isSubmitting
+            ? "시작하는 중…"
+            : summary.outputMode === "draft"
+              ? "Word 초안 만들기"
+              : "목차와 작성 가이드 만들기"}
         </PrimaryButton>
       </ActionRow>
     </>
@@ -575,22 +637,27 @@ function AdditionalRequestField({
   onChange: (v: string) => void;
   placeholder: string;
 }) {
+  const id = useId();
   return (
     <div className="mt-6 flex flex-col gap-2">
-      <label className="flex items-center gap-1.5 text-[11.5px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-        추가 요청 사항 (선택)
+      <label
+        htmlFor={id}
+        className="flex items-center gap-1.5 text-[11.5px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]"
+      >
+        내 주장·조사 메모 (선택)
       </label>
       <textarea
+        id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         rows={3}
-        maxLength={500}
+        maxLength={WIZARD_NOTES_LIMIT}
         className="w-full resize-none rounded-[10px] border border-[var(--color-apple-hairline)] bg-white px-3.5 py-2.5 text-[13.5px] wght-450 text-[var(--color-apple-ink)] placeholder:text-[var(--color-apple-muted)] focus:border-[var(--color-apple-action)] focus:outline-none"
         style={{ letterSpacing: "-0.012em" }}
       />
       <p className="text-[11.5px] wght-450 text-[var(--color-apple-muted)]">
-        비워두면 위 입력만으로 만들어요. 적으면 그 강조가 결과에 반영돼요.
+        내가 관찰한 점, 비교할 기준, 잠정 결론을 적어 주세요.
       </p>
     </div>
   );
@@ -598,26 +665,18 @@ function AdditionalRequestField({
 
 function SummaryBox({ summary }: { summary: Answers }) {
   return (
-    <div className="mt-6 rounded-[12px] bg-[var(--color-apple-pearl)] px-4 py-3.5">
-      <p className="text-[11.5px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-        준비된 요청
-      </p>
-      <ul className="mt-2 flex flex-col gap-1 text-[13px] wght-450 text-[var(--color-apple-ink)]">
-        <li>
-          <span className="text-[var(--color-apple-muted)]">주제 </span>
-          {summary.topic || "—"}
-        </li>
-        <li>
-          <span className="text-[var(--color-apple-muted)]">타입·분량 </span>
-          {summary.reportType ?? "—"} · {summary.targetPages}쪽
-        </li>
-        <li>
-          <span className="text-[var(--color-apple-muted)]">청중 </span>
-          {summary.audience ?? "—"}
-          {summary.constraints && ` · ${summary.constraints}`}
-        </li>
-      </ul>
-    </div>
+    <RequestReview
+      fields={[
+        { label: "주제", value: summary.topic.trim() },
+        { label: "유형과 분량", value: `${summary.reportType} · ${summary.targetPages}쪽` },
+        { label: "읽는 사람", value: summary.audience ?? "" },
+        { label: "연결한 자료", value: `${summary.materialIds.size}개` },
+        ...(summary.constraints.trim()
+          ? [{ label: "제출 조건", value: summary.constraints.trim() }]
+          : []),
+      ]}
+      file={summary.outputMode === "draft" ? "Word 초안" : "Word 작성 가이드"}
+    />
   );
 }
 
@@ -655,6 +714,9 @@ export function ReportStructureResultCard({
   targetPages,
   audience,
   onRestart,
+  outputMode,
+  draftKey,
+  assignment,
 }: {
   output: ReportStructureOutputT;
   topic: string;
@@ -662,6 +724,9 @@ export function ReportStructureResultCard({
   targetPages: number;
   audience: Audience;
   onRestart?: () => void;
+  outputMode?: OutputMode;
+  draftKey?: string;
+  assignment?: AssignmentEditor;
 }) {
   if (output.rejected) {
     return (
@@ -684,6 +749,8 @@ export function ReportStructureResultCard({
     );
   }
 
+  const guide =
+    outputMode === "outline" || (!outputMode && !output.sections.some((part) => part.draft));
   const totalPages = output.sections.reduce((a, s) => a + s.estimatedPages, 0);
 
   return (
@@ -691,7 +758,8 @@ export function ReportStructureResultCard({
       {/* Hero */}
       <section className="rounded-[18px] bg-white p-7 sm:p-9">
         <p className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-action)]">
-          리포트 구조 · {output.sections.length}섹션 · 약 {totalPages.toFixed(1)}쪽
+          {guide ? "작성 가이드" : "리포트 초안"} · {output.sections.length}개 항목 ·{" "}
+          {Number(totalPages.toFixed(2))}쪽 배분
         </p>
         <h2
           className="mt-3 text-[24px] leading-[1.2] wght-620 text-[var(--color-apple-ink)] sm:text-[28px]"
@@ -707,142 +775,184 @@ export function ReportStructureResultCard({
         </p>
       </section>
 
-      {/* Thesis */}
-      <section className="rounded-[18px] bg-white p-7 sm:p-9">
-        <h3 className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-          전체 흐름
-        </h3>
-        <p
-          className="mt-3 text-[15px] leading-[1.6] wght-450 text-[var(--color-apple-ink)] sm:text-[16px]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
-          {output.thesis}
-        </p>
-      </section>
-
-      {/* Sections */}
-      <section className="rounded-[18px] bg-white p-7 sm:p-9">
-        <h3
-          className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
-          섹션별 가이드
-        </h3>
-        <ol className="mt-6 flex flex-col gap-7">
-          {output.sections.map((s) => (
-            <li key={s.order} className="flex gap-4">
-              <span
-                className="w-9 shrink-0 text-[22px] wght-620 tabular-nums text-[var(--color-apple-hairline)]"
-                style={{ letterSpacing: "-0.024em" }}
-              >
-                {String(s.order).padStart(2, "0")}
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <h4
-                    className="text-[15px] wght-620 text-[var(--color-apple-ink)] sm:text-[16px]"
+      <ResultTabs
+        label="리포트 결과 보기"
+        panels={[
+          {
+            label: "목차·작성 가이드",
+            content: (
+              <>
+                {/* Thesis */}
+                <section className="rounded-[18px] bg-white p-7 sm:p-9">
+                  <h3 className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+                    전체 흐름
+                  </h3>
+                  <p
+                    className="mt-3 text-[15px] leading-[1.6] wght-450 text-[var(--color-apple-ink)] sm:text-[16px]"
                     style={{ letterSpacing: "-0.012em" }}
                   >
-                    {s.title}
-                  </h4>
-                  <span className="text-[11px] wght-560 tabular-nums text-[var(--color-apple-muted)]">
-                    약 {s.estimatedPages.toFixed(1)}쪽
-                  </span>
-                </div>
-                <p className="mt-1 text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-action)]">
-                  {s.purpose}
-                </p>
-                <div className="mt-3">
-                  <p className="text-[10.5px] wght-700 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-                    본인이 답할 질문
+                    {output.thesis}
                   </p>
-                  <ul
-                    className="mt-2 flex flex-col gap-1.5 text-[13.5px] leading-[1.55] wght-450 text-[var(--color-apple-ink)]"
+                </section>
+
+                {/* Sections */}
+                <section className="rounded-[18px] bg-white p-7 sm:p-9">
+                  <h3
+                    className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]"
                     style={{ letterSpacing: "-0.012em" }}
                   >
-                    {s.keyQuestions.map((q, i) => (
-                      <li key={i} className="flex gap-2">
-                        <span className="shrink-0 wght-560 text-[var(--color-apple-action)]">
-                          {i + 1}.
+                    섹션별 가이드
+                  </h3>
+                  <ol className="mt-6 flex flex-col gap-7">
+                    {output.sections.map((s) => (
+                      <li key={s.order} className="flex gap-4">
+                        <span
+                          className="w-9 shrink-0 text-[22px] wght-620 tabular-nums text-[var(--color-apple-hairline)]"
+                          style={{ letterSpacing: "-0.024em" }}
+                        >
+                          {String(s.order).padStart(2, "0")}
                         </span>
-                        <span>{q}</span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                            <h4
+                              className="text-[15px] wght-620 text-[var(--color-apple-ink)] sm:text-[16px]"
+                              style={{ letterSpacing: "-0.012em" }}
+                            >
+                              {s.title}
+                            </h4>
+                            <span className="text-[11px] wght-560 tabular-nums text-[var(--color-apple-muted)]">
+                              {s.estimatedPages}쪽
+                            </span>
+                          </div>
+                          <p className="mt-1 text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-action)]">
+                            {s.purpose}
+                          </p>
+                          <div className="mt-3">
+                            <p className="text-[10.5px] wght-700 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+                              본인이 답할 질문
+                            </p>
+                            <ul
+                              className="mt-2 flex flex-col gap-1.5 text-[13.5px] leading-[1.55] wght-450 text-[var(--color-apple-ink)]"
+                              style={{ letterSpacing: "-0.012em" }}
+                            >
+                              {keyedItems(s.keyQuestions).map(
+                                ({ item: q, key: contentKey0 }, i) => (
+                                  <li key={contentKey0} className="flex gap-2">
+                                    <span className="shrink-0 wght-560 text-[var(--color-apple-action)]">
+                                      {i + 1}.
+                                    </span>
+                                    <span>{q}</span>
+                                  </li>
+                                ),
+                              )}
+                            </ul>
+                          </div>
+                          {s.citationHint && (
+                            <div className="mt-3 rounded-[8px] border-l-2 border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)] px-3 py-2">
+                              <p className="text-[10.5px] wght-700 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+                                인용 단서
+                              </p>
+                              <p
+                                className="mt-0.5 text-[12.5px] wght-450 leading-[1.55] text-[var(--color-apple-ink)]"
+                                style={{ letterSpacing: "-0.012em" }}
+                              >
+                                {s.citationHint}
+                              </p>
+                            </div>
+                          )}
+                          <WizardReferences references={s.references} assignment={assignment} />
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              </>
+            ),
+          },
+          {
+            label: "편집·다운로드",
+            content: (
+              <WizardDraft
+                title={topic}
+                format="docx"
+                label={guide ? "Word 작성 가이드" : "리포트 초안 편집"}
+                guide={guide}
+                draftKey={draftKey}
+                assignment={assignment}
+                parts={output.sections.map((part) => ({
+                  id: part.order,
+                  heading: part.title,
+                  text: guide ? [part.purpose, ...part.keyQuestions].join("\n") : part.draft,
+                  references: part.references,
+                  table: part.table,
+                }))}
+              />
+            ),
+          },
+          {
+            label: "제출 점검",
+            content: (
+              <>
+                <WizardReview checks={output.rubricChecks} notes={output.evidenceNotes} />
+                {/* Pre-write checks */}
+                <section className="rounded-[18px] bg-white p-7 sm:p-9">
+                  <h3
+                    className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]"
+                    style={{ letterSpacing: "-0.012em" }}
+                  >
+                    본문 쓰기 전 체크
+                  </h3>
+                  <ul className="mt-4 flex flex-col gap-2.5">
+                    {keyedItems(output.preWriteChecks).map(({ item: c, key: contentKey1 }) => (
+                      <li
+                        key={contentKey1}
+                        className="flex gap-2 text-[13.5px] wght-450 leading-[1.6] text-[var(--color-apple-ink)]"
+                        style={{ letterSpacing: "-0.012em" }}
+                      >
+                        <span aria-hidden className="text-[var(--color-apple-action)]">
+                          →
+                        </span>
+                        <span>{c}</span>
                       </li>
                     ))}
                   </ul>
-                </div>
-                {s.citationHint && (
-                  <div className="mt-3 rounded-[8px] border-l-2 border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)] px-3 py-2">
-                    <p className="text-[10.5px] wght-700 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-                      인용 단서
-                    </p>
-                    <p
-                      className="mt-0.5 text-[12.5px] wght-450 leading-[1.55] text-[var(--color-apple-ink)]"
-                      style={{ letterSpacing: "-0.012em" }}
-                    >
-                      {s.citationHint}
-                    </p>
-                  </div>
-                )}
-              </div>
-            </li>
-          ))}
-        </ol>
-      </section>
+                </section>
 
-      {/* Pre-write checks */}
-      <section className="rounded-[18px] bg-white p-7 sm:p-9">
-        <h3
-          className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
-          본문 쓰기 전 체크
-        </h3>
-        <ul className="mt-4 flex flex-col gap-2.5">
-          {output.preWriteChecks.map((c, i) => (
-            <li
-              key={i}
-              className="flex gap-2 text-[13.5px] wght-450 leading-[1.6] text-[var(--color-apple-ink)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              <span aria-hidden className="text-[var(--color-apple-action)]">
-                →
-              </span>
-              <span>{c}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* Pitfalls */}
-      <section className="rounded-[18px] bg-white p-7 sm:p-9">
-        <h3
-          className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
-          자주 빠지는 함정
-        </h3>
-        <ul className="mt-4 flex flex-col gap-2.5">
-          {output.commonPitfalls.map((p, i) => (
-            <li
-              key={i}
-              className="flex gap-2 text-[13.5px] wght-450 leading-[1.6] text-[var(--color-apple-ink)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              <span aria-hidden className="text-[var(--color-urgent)]">
-                ⚠
-              </span>
-              <span>{p}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+                {/* Pitfalls */}
+                <section className="rounded-[18px] bg-white p-7 sm:p-9">
+                  <h3
+                    className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]"
+                    style={{ letterSpacing: "-0.012em" }}
+                  >
+                    자주 빠지는 함정
+                  </h3>
+                  <ul className="mt-4 flex flex-col gap-2.5">
+                    {keyedItems(output.commonPitfalls).map(({ item: p, key: contentKey2 }) => (
+                      <li
+                        key={contentKey2}
+                        className="flex gap-2 text-[13.5px] wght-450 leading-[1.6] text-[var(--color-apple-ink)]"
+                        style={{ letterSpacing: "-0.012em" }}
+                      >
+                        <span aria-hidden className="text-[var(--color-urgent)]">
+                          ⚠
+                        </span>
+                        <span>{p}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              </>
+            ),
+          },
+        ]}
+      />
 
       {/* Watermark + restart */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex-1">
           <WizardWatermark modelText={output.watermark} />
         </div>
-        {onRestart && <SecondaryButton onClick={onRestart}>다른 리포트 →</SecondaryButton>}
+        {onRestart && <SecondaryButton onClick={onRestart}>요청 수정</SecondaryButton>}
       </div>
     </div>
   );
@@ -878,6 +988,7 @@ function ProgressHeader({ step }: { step: 0 | 1 | 2 | 3 }) {
         {STEP_LABELS.map((label, i) => (
           <li
             key={label}
+            aria-current={i === step ? "step" : undefined}
             className={cn(
               "inline-flex items-center gap-1",
               i === step
@@ -901,7 +1012,7 @@ function ProgressHeader({ step }: { step: 0 | 1 | 2 | 3 }) {
 
 function StepQuestion({ question, hint }: { question: string; hint: string }) {
   return (
-    <div className="mt-10">
+    <div className="mt-6 sm:mt-8">
       <h2
         className="text-[24px] leading-[1.2] wght-620 text-[var(--color-apple-ink)] sm:text-[28px]"
         style={{ letterSpacing: "-0.012em" }}
@@ -942,10 +1053,11 @@ function ChoiceButton({
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={active}
       className={cn(
         "flex flex-col items-start gap-1 rounded-[12px] border px-4 py-3.5 text-left text-[14px] transition-colors",
         active
-          ? "border-[var(--color-apple-action)] bg-[#f0f7ff]"
+          ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action-soft)]"
           : "border-[var(--color-apple-hairline-soft)] bg-white hover:border-[var(--color-apple-hairline)] hover:bg-[var(--color-apple-pearl)]",
       )}
       style={{ letterSpacing: "-0.012em" }}
@@ -974,7 +1086,7 @@ function PrimaryButton({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        "group inline-flex h-[44px] items-center justify-center rounded-full px-6 text-[14px] wght-560 transition-all duration-150 active:scale-[0.97]",
+        "group inline-flex h-[44px] items-center justify-center rounded-lg px-5 text-[14px] wght-560 transition-all duration-150 active:scale-[0.97]",
         disabled
           ? "cursor-not-allowed bg-[var(--color-apple-hairline)] text-white"
           : "bg-[var(--color-apple-action)] text-white hover:bg-[var(--color-apple-action-hover)]",
@@ -1000,7 +1112,7 @@ function SecondaryButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex h-[44px] items-center justify-center rounded-full border border-[var(--color-apple-hairline)] px-5 text-[13px] wght-450 text-[var(--color-apple-muted)] transition-all hover:border-[var(--color-apple-ink)] hover:text-[var(--color-apple-ink)] disabled:opacity-40"
+      className="inline-flex h-[44px] items-center justify-center rounded-lg border border-[var(--color-apple-hairline)] px-4 text-[13px] wght-450 text-[var(--color-apple-muted)] transition-all hover:border-[var(--color-apple-ink)] hover:text-[var(--color-apple-ink)] disabled:opacity-40"
       style={{ letterSpacing: "-0.012em" }}
     >
       {children}
@@ -1021,6 +1133,7 @@ function CheckBox({ checked }: { checked: boolean }) {
     >
       {checked && (
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
+          <title>아이콘</title>
           <path
             d="M1.5 5 L4 7.5 L8.5 2.5"
             stroke="currentColor"
@@ -1047,6 +1160,7 @@ function Spinner() {
 function CheckIcon() {
   return (
     <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden>
+      <title>아이콘</title>
       <path
         d="M2 5.2l2 2L8 3"
         stroke="currentColor"

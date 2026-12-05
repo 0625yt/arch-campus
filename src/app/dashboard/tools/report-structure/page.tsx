@@ -1,10 +1,9 @@
 import { redirect } from "next/navigation";
-import { AppleHero, AppleHeroTopBar } from "@/components/apple-hero";
+import { AppleHeroTopBar } from "@/components/apple-hero";
 import { AppleShell } from "@/components/apple-shell";
-import { WizardHistorySidebar } from "@/components/wizard-history-sidebar";
 import { tryGetOwnerId } from "@/lib/auth";
-import { listAllWizardHistory } from "@/lib/data/wizard-history";
 import { getAdminSupabase } from "@/lib/supabase/admin";
+import { ToolWorkbench } from "../tool-workbench";
 import { type CourseOption, type MaterialOption, Wizard } from "./wizard";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +13,7 @@ export default async function ReportStructurePage() {
   if (!ownerId) redirect("/login");
 
   const admin = getAdminSupabase();
-  const [{ data: coursesRaw }, { data: materialsRaw }, history] = await Promise.all([
+  const [{ data: coursesRaw }, { data: materialsRaw }] = await Promise.all([
     admin
       .from("courses")
       .select("id, name, color")
@@ -25,9 +24,9 @@ export default async function ReportStructurePage() {
       .from("materials")
       .select("id, title, type, course_id, page_count, uploaded_at")
       .eq("owner_id", ownerId)
+      .not("full_text", "is", null)
       .order("uploaded_at", { ascending: false })
       .limit(80),
-    listAllWizardHistory({ ownerId }),
   ]);
 
   const courses: CourseOption[] = (coursesRaw ?? []).map((c) => ({
@@ -44,22 +43,19 @@ export default async function ReportStructurePage() {
   }));
 
   return (
-    <div className="lg:pr-[280px]">
-      <WizardHistorySidebar items={history} pageTitle="리포트 구조 설계" />
-      <AppleShell width="narrow">
-        <AppleHeroTopBar back={{ href: "/dashboard/tools", label: "도구" }} chip="과제 · 4단계" />
-        <AppleHero
-          eyebrow="리포트 구조 설계"
-          eyebrowColor="var(--color-apple-warn)"
-          title="본문 쓰기 전,"
-          titleMuted="목차부터"
-          sub="본문은 본인이 직접. 흐름·섹션별 핵심 질문·체크리스트만 잡습니다."
-        />
-
-        <div className="mt-6 fade-up fade-up-3 sm:mt-8">
+    <AppleShell width="wide">
+      <AppleHeroTopBar back={{ href: "/dashboard/tools", label: "도구" }} chip="과제 · Word" />
+      <ToolWorkbench tool="report-structure" materials={materials}>
+        <header className="pt-2">
+          <h1 className="text-3xl wght-700 tracking-tight text-fg sm:text-4xl">리포트 작성</h1>
+          <p className="mt-2 max-w-2xl break-keep text-sm leading-relaxed text-fg-muted">
+            분석문·실험 보고서·프로젝트 제안서의 흐름을 잡고 Word로 이어서 작업할 수 있어요.
+          </p>
+        </header>
+        <div className="mt-4 sm:mt-5">
           <Wizard courses={courses} materials={materials} />
         </div>
-      </AppleShell>
-    </div>
+      </ToolWorkbench>
+    </AppleShell>
   );
 }
