@@ -1,4 +1,4 @@
-> **2026-12-05 통일 규칙:** 주 메뉴는 `홈 · 공부 · 복습 · 일정 · 도구` 5개다. `내 문제`는 복습 안의 탭이고 성적은 홈 링크와 계정 메뉴로 들어간다. 대시보드 페이지 제목은 `src/components/page-header.tsx`의 `PageHeader`(30→38px, 700)를 쓰고, 공부 화면도 밝은 제목에 코발트 3D 이어가기 카드만 강조로 둔다. 주 버튼은 코발트(`bg-accent` + `text-on-accent`) 하나이며 검정 버튼은 로그인·가입 화면에만 남긴다. 기본 테두리 색은 `@layer base`에 있으므로 테두리 색 유틸리티를 그대로 쓰면 된다. Pretendard는 `src/app/fonts/pretendard/`에서 자체 호스팅한다.
+> **2026-12-05 통일 규칙:** 주 메뉴는 `홈 · 공부 · 복습 · 일정 · 도구` 5개다. `내 문제`는 복습 안의 탭이고 성적은 홈 링크와 계정 메뉴로 들어간다. 대시보드 페이지 제목은 `src/components/page-header.tsx`의 `PageHeader`(30→38px, 700)를 쓰고, 공부 화면도 밝은 제목에 코발트 3D 이어가기 카드만 강조로 둔다. 주 버튼은 코발트(`bg-accent` + `text-on-accent`) 하나이며 검정 버튼은 로그인·가입 화면에만 남긴다. 기본 테두리 색은 `@layer base`에 있으므로 테두리 색 유틸리티를 그대로 쓰면 된다. Pretendard는 `src/app/fonts/pretendard/`에서 자체 호스팅한다. 홈은 맨 위에 "오늘 할 일" 요약(`today-summary.tsx`)을 두고 그 아래에 시간표를 보여 준다. 아래 2026-09-10의 "시간표 중심" 원칙보다 이 순서가 우선한다. 랜딩 캡처는 `node scripts/capture-landing.mjs`로 다시 만든다.
 
 # Arch Campus Style Command
 

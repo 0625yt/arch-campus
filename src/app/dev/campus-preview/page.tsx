@@ -135,10 +135,11 @@ const todayDemoEvent: EventView = {
 export default async function CampusPreviewPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string }>;
+  searchParams: Promise<{ view?: string; chrome?: string }>;
 }) {
   if (process.env.NODE_ENV === "production") notFound();
-  const view = (await searchParams).view;
+  const params = await searchParams;
+  const view = params.view;
   if (view === "tool-conversations") {
     return (
       <main className="mx-auto max-w-[1120px] px-4 py-7">
@@ -154,21 +155,24 @@ export default async function CampusPreviewPage({
   }
   if (view === "calendar")
     return (
-      <main className="mx-auto max-w-[1280px] p-4">
-        <CalendarBoard
-          initialDate={kstDateKey(new Date())}
-          monthEvents={[]}
-          upcoming={[]}
-          courses={[]}
-          kindLabel={{
-            exam: "시험",
-            assignment: "과제",
-            presentation: "발표",
-            class: "수업",
-            etc: "기타",
-          }}
-        />
-      </main>
+      <>
+        {params.chrome === "1" && <GlobalTopbar activePath="/dashboard/calendar" />}
+        <main className="mx-auto max-w-[1280px] p-4">
+          <CalendarBoard
+            initialDate={kstDateKey(new Date())}
+            monthEvents={[]}
+            upcoming={[]}
+            courses={[]}
+            kindLabel={{
+              exam: "시험",
+              assignment: "과제",
+              presentation: "발표",
+              class: "수업",
+              etc: "기타",
+            }}
+          />
+        </main>
+      </>
     );
   if (view === "study-generate")
     return (

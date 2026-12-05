@@ -111,9 +111,6 @@ function TopChrome({
         {hasTimetable ? "시간표 수정" : "시간표 등록"}
       </Link>
       <div className={styles.topActions}>
-        <Link href="/dashboard/today" className={styles.todayLink}>
-          오늘 할 일 <ArrowUpRight size={14} aria-hidden />
-        </Link>
         <Link href="/dashboard/study/plans" className={styles.todayLink}>
           시험 준비실 <ArrowUpRight size={14} aria-hidden />
         </Link>

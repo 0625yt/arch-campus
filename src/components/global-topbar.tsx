@@ -38,8 +38,10 @@ export function isNavActive(pathname: string, href: string) {
   );
 }
 
-export function GlobalTopbar() {
-  const pathname = usePathname();
+/** `activePath` lets static previews (landing captures) mark a tab without routing there. */
+export function GlobalTopbar({ activePath }: { activePath?: string } = {}) {
+  const routePath = usePathname();
+  const pathname = activePath ?? routePath;
 
   return (
     <header
