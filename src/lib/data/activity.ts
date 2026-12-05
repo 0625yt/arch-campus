@@ -38,7 +38,6 @@ interface GenerationRow {
     id: string;
     title: string;
     course_id: string | null;
-    courses: { name: string } | null;
   } | null;
 }
 
@@ -78,7 +77,7 @@ export async function getRecentActivities(opts: {
     admin
       .from("generations")
       .select(
-        "id, tool, material_id, cost_usd, status, payload, created_at, materials(id, title, course_id, courses(name))",
+        "id, tool, material_id, cost_usd, status, payload, created_at, materials(id, title, course_id)",
       )
       .eq("owner_id", opts.ownerId)
       .eq("status", "ok")
@@ -154,9 +153,9 @@ function hrefFor(row: GenerationRow): string {
   ]);
   if (WIZARDS.has(row.tool)) return `/dashboard/history/${row.id}`;
   // 자료 기반(summarize·quiz·자료 챗) — 자료 페이지로
-  const courseName = row.materials?.courses?.name;
-  if (courseName && row.materials) {
-    return `/dashboard/study/${encodeURIComponent(courseName)}/${row.materials.id}`;
+  if (row.materials) {
+    const { course_id, id } = row.materials;
+    return `/dashboard/study/${course_id ?? "unassigned"}/${id}`;
   }
   return `/dashboard/history/${row.id}`;
 }

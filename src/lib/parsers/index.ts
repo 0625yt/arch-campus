@@ -1,4 +1,6 @@
-import { sanitizeForPrompt } from "../sanitize";
+import { getModelIdFor } from "../claude";
+import { sanitizeDocumentForPrompt } from "../sanitize";
+import { extractionCacheKey, reuseExtraction } from "./cache";
 import { isHwpEnabled, parseHwp } from "./hwp";
 import { parseImage } from "./image";
 import { parseDocx, parsePptx, parseXlsx } from "./office";
@@ -11,6 +13,7 @@ import {
   ParserRejectedError,
   toUint8Array,
 } from "./types";
+import { recordExtractionUsage } from "./usage";
 
 export type ParserKind = ParsedDocument["source"] | "hwp";
 
@@ -73,7 +76,27 @@ export async function parseDocument(input: ParseInput): Promise<ParseResult> {
   }
 
   const kind = detectParser(input);
-  const normalized: ParseInput = { ...input, bytes };
+  const normalized: ParseInput = {
+    ...input,
+    bytes,
+    onUsage: input.ownerId
+      ? (result) => recordExtractionUsage(input.ownerId!, result)
+      : input.onUsage,
+  };
+  if ((kind === "pdf" || kind === "image") && input.ownerId) {
+    const parsed = await reuseExtraction(
+      extractionCacheKey({
+        ownerId: input.ownerId,
+        bytes,
+        parser: kind,
+        mimeType: input.mimeType || extensionOf(input.filename),
+        modelId: getModelIdFor("pdf-ocr"),
+        ocrMode: `${process.env.PDF_OCR_VENDOR ?? "default"}:${Boolean(process.env.ANTHROPIC_API_KEY)}`,
+      }),
+      () => (kind === "pdf" ? parsePdf(normalized) : parseImage(normalized)),
+    );
+    return { ...parsed, sanitizedText: sanitizeDocumentForPrompt(parsed.text) };
+  }
 
   let parsed: ParsedDocument;
   switch (kind) {
@@ -115,7 +138,7 @@ export async function parseDocument(input: ParseInput): Promise<ParseResult> {
       break;
   }
 
-  return { ...parsed, sanitizedText: sanitizeForPrompt(parsed.text) };
+  return { ...parsed, sanitizedText: sanitizeDocumentForPrompt(parsed.text) };
 }
 
 async function fallbackText(input: ParseInput): Promise<ParsedDocument> {

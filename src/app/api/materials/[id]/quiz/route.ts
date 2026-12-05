@@ -1,21 +1,23 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
-import {
-  enqueueJob,
-  markJobDone,
-  markJobError,
-  markJobRunning,
-  recordJobCheckpoint,
-} from "@/lib/data/jobs";
+import { effectiveExamComposition, effectiveExamRequest } from "@/lib/course-exam";
+import { getExamProfile } from "@/lib/data/course-exams";
+import { enqueueJob, markJobError, markJobRunning, recordJobCheckpoint } from "@/lib/data/jobs";
+import { hasUnreadablePdfPages } from "@/lib/parsers/content";
+import { type KindCounts, QuizComposition, resolveQuizComposition } from "@/lib/quiz-composition";
 import { guardRateLimit } from "@/lib/ratelimit";
-import { runQuizGeneration } from "@/lib/services/quiz";
+import { hasUsableMaterialText, runQuizGeneration } from "@/lib/services/quiz";
+import { runRecoveredMaterialJob } from "@/lib/services/recover-material-job";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
 const RequestBody = z.object({
+  examId: z.string().uuid().nullable().optional(),
+  examScopeRevision: z.number().int().positive().optional(),
+  composition: QuizComposition.nullable().optional(),
   difficulty: z.enum(["쉬움", "보통", "어려움"]).default("보통"),
   // 최대 50 — UI는 1·3·5·10·20·30·50 chip + 자유 입력 1~50. 50개는 청크 분할·보충 호출로 생성.
   count: z.number().int().min(1).max(50).default(5),
@@ -39,7 +41,7 @@ const RequestBody = z.object({
  *  1) 자료 owner 검증
  *  2) jobs에 pending 행 등록 (같은 자료+quiz active 있으면 재사용)
  *  3) 즉시 jobId 응답
- *  4) after()에서 runQuizGeneration → markJobDone/Error
+ *  4) after()의 서비스가 결과와 완료를 함께 저장하고 실패 시 markJobError
  *
  * 폴링: GET /api/jobs/{jobId}
  */
@@ -96,7 +98,102 @@ export async function POST(
   }
   const extras = materialsData.filter((m) => m.id !== materialId);
   const materialsInOrder = [primary, ...extras];
+  if (
+    new Set(allIds).size !== materialsData.length ||
+    extras.some((m) => !primary.course_id || m.course_id !== primary.course_id)
+  )
+    return NextResponse.json(
+      { ok: false, error: "같은 과목의 본인 자료만 선택해주세요." },
+      { status: 400 },
+    );
+  if (
+    body.examScopeRevision !== undefined &&
+    (!primary.course_id ||
+      materialsInOrder.some(
+        (m) =>
+          m.type === "exam" ||
+          !hasUsableMaterialText((m.full_text ?? "").replace(/^=== Page \d+ ===$/gm, "")) ||
+          hasUnreadablePdfPages(m.full_text ?? ""),
+      ))
+  )
+    return NextResponse.json(
+      { ok: false, error: "시험 범위에 있는 자료의 본문과 연결 상태를 확인해주세요." },
+      { status: 422 },
+    );
+  if (primary.type === "exam") {
+    if (extras.length)
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "기출 원문은 자료별로 가져와요. 여러 파일을 하나로 풀려면 합쳐서 등록해주세요.",
+        },
+        { status: 400 },
+      );
+    const { job, isNew } = await enqueueJob({
+      ownerId,
+      materialId: primary.id,
+      tool: "quiz",
+      inputParams: { materialId: primary.id, mode: "extract-exam" },
+    });
+    if (isNew) after(() => runRecoveredMaterialJob(job));
+    return NextResponse.json({ ok: true, jobId: job.id, reused: !isNew, status: job.status });
+  }
+  if (extras.some((m) => m.type === "exam"))
+    return NextResponse.json(
+      { ok: false, error: "기출 자료는 원문 문제 가져오기로 따로 풀어주세요." },
+      { status: 400 },
+    );
+  let courseDefaultRequest = "";
+  let savedComposition: z.infer<typeof QuizComposition> | null = null;
+  try {
+    if (primary.course_id) {
+      const profile = await getExamProfile(ownerId, primary.course_id, body.examId);
+      if (
+        body.examScopeRevision !== undefined &&
+        (profile.revision !== body.examScopeRevision ||
+          profile.scopeMaterialIds[0] !== primary.id ||
+          profile.scopeMaterialIds.length !== materialsInOrder.length ||
+          !profile.scopeMaterialIds.every((id) => allIds.includes(id)))
+      )
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "시험 범위가 바뀌었어요. 시험 준비에서 연결 자료를 다시 확인해주세요.",
+          },
+          { status: 409 },
+        );
+      courseDefaultRequest = effectiveExamRequest(profile);
+      if (body.examScopeRevision !== undefined) {
+        const formats = profile.noticeHighlights?.scopeFormats ?? [];
+        if (formats.length)
+          courseDefaultRequest = [
+            courseDefaultRequest,
+            ...formats.map(({ scope, format }) => `${scope}: ${format}`),
+          ]
+            .filter(Boolean)
+            .join("\n");
+      }
+      savedComposition = effectiveExamComposition(profile);
+    }
+  } catch {
+    return NextResponse.json(
+      { ok: false, error: "과목 기본 요청을 확인하지 못했어요. 다시 시도해주세요." },
+      { status: 503 },
+    );
+  }
 
+  if (body.examId && !primary.course_id)
+    return NextResponse.json(
+      { ok: false, error: "시험 설정이 연결된 과목의 자료를 선택해주세요." },
+      { status: 400 },
+    );
+  const composition = body.composition === undefined ? savedComposition : body.composition;
+  const resolved = composition ? resolveQuizComposition(composition) : null;
+  if (resolved && !resolved.ok)
+    return NextResponse.json({ ok: false, error: resolved.error }, { status: 400 });
+  const count = resolved?.ok ? resolved.total : body.count;
+  const kinds = resolved?.ok ? resolved.kinds : body.kinds;
+  const kindCounts: KindCounts | undefined = resolved?.ok ? resolved.counts : undefined;
   // 작업 큐 등록 (난이도·개수·kinds·scope·extraIds 다른 요청도 primary 자료면 1개만)
   const { job, isNew } = await enqueueJob({
     ownerId,
@@ -104,16 +201,52 @@ export async function POST(
     tool: "quiz",
     inputParams: {
       materialId: primary.id,
+      examId: body.examId ?? null,
       difficulty: body.difficulty,
-      count: body.count,
-      kinds: body.kinds,
+      count,
+      kinds,
+      kindCounts: kindCounts ?? null,
       scope: body.scope,
       intentNote: body.intentNote,
+      examInstruction: courseDefaultRequest,
       extraMaterialIds: extras.map((m) => m.id),
     },
   });
 
   if (!isNew) {
+    const existingCounts = job.inputParams.kindCounts;
+    if (
+      job.inputParams.courseExamProfile ||
+      (job.inputParams.examId ?? null) !== (body.examId ?? null) ||
+      Number(job.inputParams.count) !== count ||
+      job.inputParams.difficulty !== body.difficulty ||
+      JSON.stringify(
+        [...(Array.isArray(job.inputParams.kinds) ? job.inputParams.kinds : [])].sort(),
+      ) !== JSON.stringify([...kinds].sort()) ||
+      job.inputParams.scope !== body.scope ||
+      job.inputParams.intentNote !== body.intentNote ||
+      job.inputParams.examInstruction !== courseDefaultRequest ||
+      JSON.stringify(
+        [
+          ...(Array.isArray(job.inputParams.extraMaterialIds)
+            ? job.inputParams.extraMaterialIds
+            : []),
+        ].sort(),
+      ) !== JSON.stringify(extras.map((m) => m.id).sort()) ||
+      (kindCounts
+        ? !existingCounts ||
+          Object.entries(kindCounts).some(
+            ([k, v]) => (existingCounts as Record<string, unknown>)[k] !== v,
+          )
+        : Boolean(existingCounts))
+    )
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "같은 자료의 다른 구성으로 문제를 만드는 중이에요. 완료 후 다시 시도해주세요.",
+        },
+        { status: 409 },
+      );
     return NextResponse.json({ ok: true, jobId: job.id, reused: true, status: job.status });
   }
 
@@ -127,6 +260,7 @@ export async function POST(
         progress: 45,
       });
       const result = await runQuizGeneration({
+        jobExecution: { jobId: job.id, retryCount: 0 },
         ownerId,
         courseId: primary.course_id ?? null,
         materials: materialsInOrder.map((m) => ({
@@ -139,32 +273,18 @@ export async function POST(
         })),
         parserWarnings: [],
         difficulty: body.difficulty,
-        requestedCount: body.count,
-        kinds: body.kinds,
+        requestedCount: count,
+        kinds,
+        kindCounts,
         scope: body.scope,
         intentNote: body.intentNote,
+        examInstruction: courseDefaultRequest,
       });
 
       if (!result.ok) {
         await markJobError({ jobId: job.id, ownerId, errorMessage: result.error });
         return;
       }
-
-      await recordJobCheckpoint({
-        jobId: job.id,
-        ownerId,
-        stage: "verifying-output",
-        progress: 85,
-      });
-
-      await markJobDone({
-        jobId: job.id,
-        ownerId,
-        result: { quizId: result.quizId, quality: result.quality },
-        modelId: result.modelId,
-        usage: result.usage,
-        costUsd: result.costUsd,
-      });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       await markJobError({ jobId: job.id, ownerId, errorMessage: msg });

@@ -1,5 +1,6 @@
 import "server-only";
 import { estimateCost, generate, getModelVendor } from "@/lib/claude";
+import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { loadPrompt } from "@/lib/prompts";
 import {
   type ExamExtractedQuestionT,
@@ -93,6 +94,7 @@ export async function runExamSolve(input: ExamSolveInput): Promise<ExamSolveOutc
       status: "error",
       errorMessage: e instanceof Error ? e.message : String(e),
     });
+    if (e instanceof ProviderBillingError) throw e;
     // 풀이 실패해도 추출 결과는 살린다 — 원본 그대로 반환.
     return { questions: input.questions, solvedCount: 0, costUsd: 0 };
   }

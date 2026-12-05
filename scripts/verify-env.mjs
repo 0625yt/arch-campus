@@ -1,24 +1,11 @@
 #!/usr/bin/env node
 // Read-only health checks. Never print credentials or create AI generations.
 import { createClient } from "@supabase/supabase-js";
-import { getModelIdFor, getModelVendor } from "../src/lib/claude.ts";
+import { getModelIdFor, getModelVendor, TOOL_MODEL } from "../src/lib/claude.ts";
 
 const checks = [];
 const env = process.env;
-const tools = [
-  "summarize",
-  "quiz",
-  "chat",
-  "chat-free",
-  "presentation",
-  "timetable-extract",
-  "syllabus-extract",
-  "event-parse",
-  "exam-extract",
-  "quiz-grade",
-  "quiz-verify",
-  "report-structure",
-];
+const tools = Object.keys(TOOL_MODEL);
 function record(name, ok, detail = "") {
   checks.push({ name, ok });
   process.stdout.write(`${ok ? "PASS" : "FAIL"} ${name}${detail ? ` — ${detail}` : ""}\n`);
@@ -47,7 +34,7 @@ async function main() {
     );
   }
   process.stdout.write(
-    `분산 호출 제한: ${env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN ? "설정됨" : "미설정 — 인스턴스별 메모리 제한 사용"}\n`,
+    `분산 호출 제한: ${env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN ? "Upstash" : "Supabase (0039 RPC 연결 확인 필요)"}\n`,
   );
   const monthlyBudget = Number(env.AI_MONTHLY_BUDGET_USD);
   process.stdout.write(
@@ -79,12 +66,42 @@ async function main() {
   };
   const anon = createClient(base.href, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, clientOptions);
   const admin = createClient(base.href, env.SUPABASE_SERVICE_ROLE_KEY, clientOptions);
+  if (!env.UPSTASH_REDIS_REST_URL || !env.UPSTASH_REDIS_REST_TOKEN) {
+    const { error: bucketError } = await admin
+      .from("rate_limit_buckets")
+      .select("*", { head: true });
+    record(
+      "공유 요청 제한 저장소",
+      !bucketError,
+      bucketError ? "0039 적용 또는 연결 확인 필요" : "연결됨 (내용 미조회)",
+    );
+    const { error: anonError, status: anonStatus } = await anon
+      .from("rate_limit_buckets")
+      .select("*", { head: true });
+    const denied = Boolean(anonError) && (anonStatus === 401 || anonStatus === 403);
+    record("공유 요청 제한 비로그인 격리", denied, denied ? "접근 거절" : "권한 확인 필요");
+  }
   for (const table of ["profiles", "courses", "materials", "generations"]) {
-    const { error, count } = await anon.from(table).select("*", { count: "exact", head: true });
+    const { error, count, status } = await anon
+      .from(table)
+      .select("*", { count: "exact", head: true });
+    let denied = false;
+    if (error && (status === 401 || status === 403)) {
+      // HEAD responses omit the PostgREST error code. Request zero rows to distinguish
+      // an intentional privilege revocation from invalid authentication.
+      const { error: blocked } = await anon.from(table).select("*").limit(0);
+      denied = blocked?.code === "42501";
+    }
     record(
       `비로그인 ${table} 격리`,
-      !error && count === 0,
-      error ? "조회 실패" : count === 0 ? "공개 행 없음" : "비로그인 조회에 행이 노출됨",
+      denied || (!error && count === 0),
+      denied
+        ? "DB 읽기 권한 거절"
+        : error
+          ? "조회 실패"
+          : count === 0
+            ? "공개 행 없음"
+            : "비로그인 행 격리를 확인하지 못함",
     );
     const { error: adminError } = await admin.from(table).select("*", { head: true }).limit(1);
     record(`서버 ${table} 연결`, !adminError, adminError ? "조회 실패" : "연결됨 (행 내용 미조회)");

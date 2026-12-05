@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
+import { recordUploadFailure } from "@/lib/data/operation-incidents";
 import { createMaterialUploadUrl } from "@/lib/storage";
+import { validateMaterialUpload } from "@/lib/upload-policy";
 
 export const runtime = "nodejs";
 
 const Body = z.object({
   filename: z.string().min(1).max(300),
+  size: z.number().int().nonnegative().optional(),
 });
 
 interface OkResponse {
@@ -58,6 +61,9 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
     );
   }
 
+  const invalid = validateMaterialUpload({ name: body.filename, size: body.size });
+  if (invalid) return NextResponse.json({ ok: false, error: invalid }, { status: 422 });
+
   try {
     const target = await createMaterialUploadUrl({ ownerId, filename: body.filename });
     return NextResponse.json({
@@ -68,9 +74,13 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
       token: target.token,
     });
   } catch (e) {
-    return NextResponse.json(
-      { ok: false, error: e instanceof Error ? e.message : "URL 발급 실패" },
-      { status: 500 },
-    );
+    const message = e instanceof Error ? e.message : "URL 발급 실패";
+    recordUploadFailure({
+      ownerId,
+      filenames: [body.filename],
+      stage: "upload-url",
+      message,
+    });
+    return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }
 }

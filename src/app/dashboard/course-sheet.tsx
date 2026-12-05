@@ -10,7 +10,12 @@ import {
   type CourseGrade,
 } from "@/lib/academic";
 import type { CourseListItem } from "@/lib/data/materials";
-import { parseScheduleString, type Weekday, weekdayKoShort } from "@/lib/timetable-grid";
+import {
+  formatScheduleString,
+  parseScheduleString,
+  type Weekday,
+  weekdayKoShort,
+} from "@/lib/timetable-grid";
 
 /**
  * Dashboard에서 강의 칸 클릭 시 우측에서 spring up되는 시트.
@@ -146,6 +151,7 @@ export function CourseSheet({
                 weekday: s.weekday,
                 start: s.startLabel,
                 end: s.endLabel,
+                location: s.location,
               }))}
               onCancel={() => setEditing(false)}
               onSaved={() => {
@@ -176,6 +182,7 @@ export function CourseSheet({
                           style={{ letterSpacing: "-0.012em" }}
                         >
                           {s.startLabel} – {s.endLabel}
+                          {s.location ? ` · ${s.location}` : ""}
                         </span>
                       </li>
                     ))}
@@ -282,6 +289,7 @@ export function CourseSheet({
 /* ─────────────────────────── Edit Form ─────────────────────────── */
 
 interface SlotDraft {
+  location?: string;
   weekday: Weekday;
   start: string; // "HH:MM"
   end: string;
@@ -357,7 +365,9 @@ function EditForm({
       }
     }
 
-    const schedule = slots.map((s) => `${WEEKDAYS_KO[s.weekday]} ${s.start}-${s.end}`);
+    const schedule = slots.map((s) =>
+      formatScheduleString(WEEKDAYS_KO[s.weekday], s.start, s.end, s.location),
+    );
 
     setBusy(true);
     try {

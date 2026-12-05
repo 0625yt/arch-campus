@@ -34,6 +34,8 @@ export interface MonthlyAiUsage {
 }
 
 const TOOL_LABELS: Record<string, string> = {
+  "pdf-ocr": "자료 문자 인식",
+  "classify-material": "자료 분류",
   summarize: "자료 요약",
   quiz: "문제 생성",
   chat: "자료 질문",
@@ -48,6 +50,14 @@ const TOOL_LABELS: Record<string, string> = {
   "exam-cram": "벼락치기",
   "book-review": "독후감",
   "event-parse": "일정 정리",
+  "assignment-chat": "과제 채팅",
+  "assignment-brief": "과제 안내 분석",
+  "assignment-review": "과제 초안 점검",
+  "exam-plan": "시험 계획",
+  "exam-instructions": "시험 안내 분석",
+  "quiz-grade": "문제 채점",
+  "quiz-verify": "문제 검수",
+  "summary-verify": "요약 검수",
 };
 
 export function readMonthlyBudgetUsd(raw = process.env.AI_MONTHLY_BUDGET_USD): number | null {
@@ -89,7 +99,7 @@ export function summarizeMonthlyAiUsage(
   const breakdown = rows
     .map((row) => ({
       tool: row.tool,
-      label: TOOL_LABELS[row.tool] ?? "AI 도구",
+      label: TOOL_LABELS[row.tool] ?? row.tool,
       calls: Number(row.call_count) || 0,
       costUsd: Number(row.cost_usd) || 0,
     }))

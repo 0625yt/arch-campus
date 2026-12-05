@@ -2,11 +2,17 @@
 
 import { CloudUpload } from "lucide-react";
 import Link from "next/link";
-import { type DragEvent, useRef, useState } from "react";
+import { type DragEvent, useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/modal";
+import { OperationReport } from "@/components/operation-report";
 import { pingSidebarCourses } from "@/components/sidebar";
+import { SummaryScopePicker } from "@/components/summary-scope-picker";
 import { addOptimisticJob, pingActiveJobs, removeOptimisticJob } from "@/lib/hooks/use-active-jobs";
 import { keyedItems } from "@/lib/keyed-items";
+import type { StudyPeriod } from "@/lib/study-period";
+import type { SummaryScope } from "@/lib/summary-scope";
+import { finalizeUploadedMaterial } from "@/lib/upload-finalization";
+import { validateMaterialUpload } from "@/lib/upload-policy";
 import { cn } from "@/lib/utils";
 
 type Phase = "idle" | "uploading" | "done" | "error";
@@ -19,9 +25,27 @@ interface UploadedItem {
   materialId: string;
 }
 
-interface FailedItem {
+interface MaterialSource {
+  storagePath: string;
   filename: string;
+  mimeType?: string;
+  materialId: string;
+}
+interface UploadTask {
+  filename: string;
+  retryable: boolean;
+  run: () => Promise<string>;
+}
+interface FailedItem extends UploadTask {
   reason: string;
+}
+function uploadFailureReason(error: unknown): string {
+  if (
+    error instanceof TypeError ||
+    (error instanceof Error && /Failed to fetch|NetworkError|Load failed/i.test(error.message))
+  )
+    return "파일을 보내는 중 연결이 끊겼어요. 연결을 확인하고 다시 시도해 주세요.";
+  return error instanceof Error ? error.message : "파일을 올리지 못했어요. 다시 선택해 주세요.";
 }
 
 /**
@@ -70,8 +94,31 @@ function guessMimeFromName(name: string): string {
  *   - optimistic job dock에 파일마다 별개 카드 (사용자가 어느게 끝났는지 인지)
  *   - 모달 취소 = 전부 취소
  */
-export function UploadZone({ courseId }: { courseId: string }) {
+export function UploadZone({ courseId, period }: { courseId: string; period?: StudyPeriod }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const inputRef = useRef<HTMLInputElement>(null);
+  const zoneRef = useRef<HTMLLabelElement>(null);
+  useEffect(() => {
+    if (window.location.hash !== "#upload-zone") return;
+    let frame = 0;
+    const restoreUploadAnchor = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          if (window.location.hash === "#upload-zone")
+            zoneRef.current?.scrollIntoView({ block: "start", behavior: "instant" });
+        });
+      });
+    };
+    // The target may finish streaming after the browser's first hash lookup.
+    restoreUploadAnchor();
+    window.addEventListener("pageshow", restoreUploadAnchor);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("pageshow", restoreUploadAnchor);
+    };
+  }, []);
   const [over, setOver] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -80,6 +127,7 @@ export function UploadZone({ courseId }: { courseId: string }) {
   const [uploaded, setUploaded] = useState<UploadedItem[]>([]);
   const [failed, setFailed] = useState<FailedItem[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [retryNotice, setRetryNotice] = useState<string | null>(null);
   // 파일 선택 후 자료 종류를 묻는 단계. N개 파일이 함께 같은 종류로.
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [pickedType, setPickedType] = useState<MaterialType>("lecture");
@@ -88,17 +136,27 @@ export function UploadZone({ courseId }: { courseId: string }) {
   // 첫 요약 한 줄 요청 — 자료 안에서 무엇을 강조할지. 자료 밖 생성은 서버 가드(120자 + 프롬프트)가 거부.
   // 모달에서 입력 → finalize/finalize-merged의 intentNote로 전달 → 첫 요약부터 반영.
   const [intentNote, setIntentNote] = useState("");
+  const [summaryScope, setSummaryScope] = useState<SummaryScope>("full");
 
   /**
    * 한 파일 업로드 — 성공이면 materialId 반환, 실패면 throw.
    * 호출자(uploadAll)가 try/catch로 한 파일 실패를 batch에 기록.
    */
-  async function uploadOne(file: File, type: MaterialType, note: string): Promise<string> {
+  async function uploadOne(
+    file: File,
+    type: MaterialType,
+    note: string,
+    scope: SummaryScope,
+    attempt: { source?: MaterialSource },
+  ): Promise<string> {
+    if (attempt.source) return registerUploadedFile(attempt.source, type, note, scope);
+    const invalid = validateMaterialUpload(file);
+    if (invalid) throw new Error(invalid);
     // 1) signed URL 발급
     const urlRes = await fetch("/api/materials/upload-url", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ filename: file.name }),
+      body: JSON.stringify({ filename: file.name, size: file.size }),
     });
     const urlBody = (await urlRes.json().catch(() => null)) as
       | { ok: true; signedUrl: string; storagePath: string; materialId: string; token: string }
@@ -137,35 +195,45 @@ export function UploadZone({ courseId }: { courseId: string }) {
         throw new Error(`파일 업로드 실패 (HTTP ${putRes.status})`);
       }
 
-      // 3) finalize — 파싱·INSERT·잡 큐잉
-      const finRes = await fetch("/api/materials/finalize", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          storagePath: urlBody.storagePath,
-          filename: file.name,
-          mimeType: file.type || undefined,
-          materialId: urlBody.materialId,
-          courseId,
-          type,
-          intentNote: note || undefined,
-        }),
-      });
-      const finBody = (await finRes.json().catch(() => null)) as
-        | { ok: true; materialId: string }
-        | { ok: false; error: string }
-        | null;
-      if (!finRes.ok || !finBody || finBody.ok === false) {
-        const msg =
-          (finBody && finBody.ok === false && finBody.error) ||
-          `finalize 실패 (HTTP ${finRes.status})`;
-        throw new Error(msg);
-      }
-      return finBody.materialId;
+      attempt.source = {
+        storagePath: urlBody.storagePath,
+        filename: file.name,
+        mimeType: file.type || undefined,
+        materialId: urlBody.materialId,
+      };
+      return await registerUploadedFile(attempt.source, type, note, scope);
     } catch (error) {
       removeOptimisticJob(optimisticId);
       throw error;
     }
+  }
+
+  async function registerUploadedFile(
+    source: MaterialSource,
+    type: MaterialType,
+    note: string,
+    scope: SummaryScope,
+  ) {
+    const response = await finalizeUploadedMaterial(
+      "/api/materials/finalize",
+      {
+        ...source,
+        courseId,
+        type,
+        studyPeriod: period,
+        intentNote: note || undefined,
+        summaryScope: scope,
+      },
+      setRetryNotice,
+    );
+    const body = (await response.json().catch(() => null)) as
+      | { ok: true; materialId: string }
+      | { ok: false; error: string }
+      | null;
+    if (!response.ok || !body?.ok) {
+      throw new Error(body?.ok === false ? body.error : `등록 실패 (HTTP ${response.status})`);
+    }
+    return body.materialId;
   }
 
   /**
@@ -179,7 +247,12 @@ export function UploadZone({ courseId }: { courseId: string }) {
    * 진행 UI는 "N개 중 K번째 올리는 중" + 마지막에 "합치는 중…".
    * 실패 시: 서버가 "incompatible" 반환하면 자동으로 separate 폴백 호출.
    */
-  async function uploadMerged(files: File[], type: MaterialType, note: string): Promise<void> {
+  async function uploadMerged(
+    files: File[],
+    type: MaterialType,
+    note: string,
+    scope: SummaryScope,
+  ): Promise<void> {
     setPhase("uploading");
     setErrorMsg(null);
     setUploaded([]);
@@ -200,10 +273,12 @@ export function UploadZone({ courseId }: { courseId: string }) {
       setCurrentIndex(i + 1);
       setCurrentName(file.name);
       try {
+        const invalid = validateMaterialUpload(file);
+        if (invalid) throw new Error(invalid);
         const urlRes = await fetch("/api/materials/upload-url", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ filename: file.name }),
+          body: JSON.stringify({ filename: file.name, size: file.size }),
         });
         const urlBody = (await urlRes.json().catch(() => null)) as
           | { ok: true; signedUrl: string; storagePath: string; materialId: string; token: string }
@@ -233,9 +308,7 @@ export function UploadZone({ courseId }: { courseId: string }) {
         });
       } catch (e) {
         // 한 파일이라도 PUT 실패하면 merge 불가 — 전체 fail
-        setErrorMsg(
-          `${file.name} 업로드 실패: ${e instanceof Error ? e.message : "알 수 없는 오류"}`,
-        );
+        setErrorMsg(`${file.name} 업로드 실패: ${uploadFailureReason(e)}`);
         setPhase("error");
         return;
       }
@@ -264,14 +337,13 @@ export function UploadZone({ courseId }: { courseId: string }) {
     });
 
     setCurrentIndex(files.length);
-    setCurrentName(`${files.length}개 파일 합치는 중…`);
+    setCurrentName(`${primary.filename} 외 ${files.length - 1}개`);
 
     try {
       // 3) finalize-merged 호출
-      const mergeRes = await fetch("/api/materials/finalize-merged", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
+      const mergeRes = await finalizeUploadedMaterial(
+        "/api/materials/finalize-merged",
+        {
           materialId: primary.materialId,
           sources: sources.map((s) => ({
             storagePath: s.storagePath,
@@ -279,10 +351,13 @@ export function UploadZone({ courseId }: { courseId: string }) {
             mimeType: s.mimeType,
           })),
           courseId,
+          studyPeriod: period,
           type,
           intentNote: note || undefined,
-        }),
-      });
+          summaryScope: scope,
+        },
+        setRetryNotice,
+      );
       const mergeBody = (await mergeRes.json().catch(() => null)) as
         | { ok: true; materialId: string; mergeMode: "pdf" | "text-concat"; mergedCount: number }
         | { ok: false; error: string; reason?: string }
@@ -294,7 +369,13 @@ export function UploadZone({ courseId }: { courseId: string }) {
         // 서버가 "형식 섞임"으로 거부하면 → separate 폴백 자동 호출 (이미 업로드된 파일들로)
         if (mergeBody && "reason" in mergeBody && mergeBody.reason === "incompatible") {
           setErrorMsg(null);
-          await fallbackToSeparate(sources, type, note);
+          await runUploadTasks(
+            sources.map((source) => ({
+              filename: source.filename,
+              retryable: true,
+              run: () => registerUploadedFile(source, type, note, scope),
+            })),
+          );
           return;
         }
 
@@ -327,119 +408,49 @@ export function UploadZone({ courseId }: { courseId: string }) {
     }
   }
 
-  /**
-   * 형식 섞임으로 merge 실패한 경우 — 이미 Storage에 PUT된 파일들로 각각 자료 등록 폴백.
-   * 사용자가 모든 파일을 다시 업로드할 필요 없음.
-   */
-  async function fallbackToSeparate(
-    sources: Array<{ storagePath: string; filename: string; mimeType: string; materialId: string }>,
-    type: MaterialType,
-    note: string,
-  ) {
-    const okList: UploadedItem[] = [];
-    const failList: FailedItem[] = [];
-
-    for (let i = 0; i < sources.length; i++) {
-      const s = sources[i];
-      const optimisticId = `optimistic-${s.materialId}`;
-      setCurrentIndex(i + 1);
-      setCurrentName(s.filename);
-      try {
-        addOptimisticJob({
-          id: optimisticId,
-          tool: "upload",
-          toolLabel: "올리는 중",
-          status: "running",
-          materialId: s.materialId,
-          materialTitle: s.filename,
-          courseId,
-          createdAt: new Date().toISOString(),
-          startedAt: new Date().toISOString(),
-        });
-        const finRes = await fetch("/api/materials/finalize", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            storagePath: s.storagePath,
-            filename: s.filename,
-            mimeType: s.mimeType,
-            materialId: s.materialId,
-            courseId,
-            type,
-            intentNote: note || undefined,
-          }),
-        });
-        const finBody = (await finRes.json().catch(() => null)) as
-          | { ok: true; materialId: string }
-          | { ok: false; error: string }
-          | null;
-        if (!finRes.ok || !finBody || finBody.ok === false) {
-          removeOptimisticJob(optimisticId);
-          throw new Error(
-            (finBody && finBody.ok === false && finBody.error) ||
-              `finalize 실패 (HTTP ${finRes.status})`,
-          );
-        }
-        okList.push({ filename: s.filename, materialId: finBody.materialId });
-      } catch (e) {
-        removeOptimisticJob(optimisticId);
-        failList.push({
-          filename: s.filename,
-          reason: e instanceof Error ? e.message : "알 수 없는 오류",
-        });
-      }
-    }
-
-    setUploaded(okList);
-    setFailed(failList);
-    setErrorMsg("형식이 섞여서 합칠 수 없었어요. 각각 자료로 등록했어요.");
-    if (okList.length > 0) {
-      pingActiveJobs();
-      pingSidebarCourses();
-      setPhase("done");
-    } else {
-      setPhase("error");
-    }
+  function uploadAll(files: File[], type: MaterialType, note: string, scope: SummaryScope) {
+    return runUploadTasks(
+      files.map((file) => {
+        // Finalize retries reuse the first Storage path and material ID.
+        const attempt: { source?: MaterialSource } = {};
+        return {
+          filename: file.name,
+          retryable: !validateMaterialUpload(file),
+          run: () => uploadOne(file, type, note, scope, attempt),
+        };
+      }),
+    );
   }
 
-  /**
-   * N개 파일 순차 업로드. 한 파일 실패해도 나머지 진행.
-   * 한 파일이라도 성공하면 phase="done". 전부 실패면 phase="error".
-   */
-  async function uploadAll(files: File[], type: MaterialType, note: string) {
+  async function runUploadTasks(
+    tasks: UploadTask[],
+    previousUploads: UploadedItem[] = [],
+    skippedFailures: FailedItem[] = [],
+  ) {
     setPhase("uploading");
     setErrorMsg(null);
-    setUploaded([]);
-    setFailed([]);
-    setTotalCount(files.length);
+    setUploaded(previousUploads);
+    setFailed(skippedFailures);
+    setTotalCount(tasks.length);
 
-    const okList: UploadedItem[] = [];
-    const failList: FailedItem[] = [];
-
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      setCurrentIndex(i + 1);
-      setCurrentName(file.name);
+    const okList: UploadedItem[] = [...previousUploads];
+    const failList: FailedItem[] = [...skippedFailures];
+    for (const [index, task] of tasks.entries()) {
+      setCurrentIndex(index + 1);
+      setCurrentName(task.filename);
       try {
-        const materialId = await uploadOne(file, type, note);
-        okList.push({ filename: file.name, materialId });
-      } catch (e) {
-        failList.push({
-          filename: file.name,
-          reason: e instanceof Error ? e.message : "알 수 없는 오류",
-        });
+        okList.push({ filename: task.filename, materialId: await task.run() });
+      } catch (error) {
+        failList.push({ ...task, reason: uploadFailureReason(error) });
       }
     }
 
     setUploaded(okList);
     setFailed(failList);
-
-    // dock·sidebar 최종 갱신 (한 파일이라도 성공했으면)
-    if (okList.length > 0) {
+    if (okList.length > previousUploads.length) {
       pingActiveJobs();
       pingSidebarCourses();
     }
-
     if (okList.length === 0) {
       setErrorMsg(failList[0]?.reason ?? "모두 실패했어요");
       setPhase("error");
@@ -449,6 +460,16 @@ export function UploadZone({ courseId }: { courseId: string }) {
   }
 
   const busy = phase === "uploading";
+  const retryableFiles = failed.filter((item) => item.retryable);
+
+  function retryFailedFiles() {
+    if (busy || !retryableFiles.length) return;
+    void runUploadTasks(
+      retryableFiles,
+      uploaded,
+      failed.filter((item) => !item.retryable),
+    );
+  }
 
   function onDragOver(e: DragEvent<HTMLLabelElement>) {
     e.preventDefault();
@@ -472,6 +493,7 @@ export function UploadZone({ courseId }: { courseId: string }) {
     setPickedType("lecture");
     setMergeMode("separate");
     setIntentNote("");
+    setSummaryScope("full");
     setPendingFiles(files);
   }
 
@@ -480,12 +502,13 @@ export function UploadZone({ courseId }: { courseId: string }) {
     const files = pendingFiles;
     const type = pickedType;
     const mode = mergeMode;
-    const note = intentNote.trim();
+    const note = type === "exam" ? "" : intentNote.trim();
+    const scope = type === "exam" ? "full" : summaryScope;
     setPendingFiles([]);
     if (files.length > 1 && mode === "merge") {
-      void uploadMerged(files, type, note);
+      void uploadMerged(files, type, note, scope);
     } else {
-      void uploadAll(files, type, note);
+      void uploadAll(files, type, note, scope);
     }
   }
 
@@ -517,6 +540,7 @@ export function UploadZone({ courseId }: { courseId: string }) {
   return (
     <>
       <label
+        ref={zoneRef}
         id="upload-zone"
         htmlFor="upload"
         onDragOver={onDragOver}
@@ -524,7 +548,7 @@ export function UploadZone({ courseId }: { courseId: string }) {
         onDrop={onDrop}
         aria-busy={busy}
         className={cn(
-          "flex min-h-[200px] cursor-pointer flex-col items-center justify-center rounded-[12px] border border-dashed px-8 py-10 text-center transition-colors",
+          "relative flex min-h-[200px] scroll-mt-5 cursor-pointer flex-col items-center justify-center rounded-[12px] border border-dashed px-8 py-10 text-center transition-colors focus-within:ring-2 focus-within:ring-[var(--color-accent)]",
           busy && "cursor-wait opacity-90",
           over
             ? "border-[var(--color-apple-action)] bg-[#f0f7ff]"
@@ -537,7 +561,7 @@ export function UploadZone({ courseId }: { courseId: string }) {
           type="file"
           multiple
           accept=".pdf,.pptx,.docx,.xlsx,.xlsm,.txt,.md,.jpg,.jpeg,.png,.webp,.gif,.heic,.hwp,.hwpx"
-          disabled={busy}
+          disabled={busy || !ready}
           className="sr-only"
           onChange={(e) => {
             const picked = Array.from(e.target.files ?? []);
@@ -565,6 +589,11 @@ export function UploadZone({ courseId }: { courseId: string }) {
             >
               {totalCount > 1 ? `${totalCount}개 중 ${currentIndex}번째 올리는 중…` : "올리는 중…"}
             </p>
+            {retryNotice && (
+              <p role="status" className="mt-2 text-[13px] text-[var(--color-apple-muted)]">
+                {retryNotice}
+              </p>
+            )}
           </>
         ) : phase === "done" ? (
           <>
@@ -587,19 +616,9 @@ export function UploadZone({ courseId }: { courseId: string }) {
               style={{ letterSpacing: "-0.022em" }}
             >
               {uploaded.length === 1
-                ? "분석을 시작했어요. 끝나면 자료에서 요약·문제를 확인할 수 있어요."
+                ? "분석을 시작했어요. 끝나면 자료 페이지에서 확인할 수 있어요."
                 : `${uploaded.length}개 자료 분석이 동시에 시작됐어요. 끝나는 대로 자료 페이지에서 확인할 수 있어요.`}
             </p>
-            {failed.length > 0 && (
-              <ul className="mx-auto mt-3 max-w-[420px] space-y-1 text-left text-[11.5px] wght-450 text-[var(--color-urgent)]">
-                {failed.slice(0, 4).map((f) => (
-                  <li key={f.filename} className="truncate">
-                    · {f.filename} — {f.reason}
-                  </li>
-                ))}
-                {failed.length > 4 && <li>· 외 {failed.length - 4}개 더</li>}
-              </ul>
-            )}
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               {uploaded.length === 1 ? (
                 <Link
@@ -680,11 +699,47 @@ export function UploadZone({ courseId }: { courseId: string }) {
               className="mt-3 text-[11px] wght-450 text-[var(--color-apple-muted)]"
               style={{ letterSpacing: "-0.012em" }}
             >
-              HWP는 변환 안내 · 본인만 볼 수 있어요 · 파일당 최대 60MB
+              HWP는 변환 안내 · 파일당 최대 60MB · 자료는 비공개로 저장돼요
+            </p>
+            <p className="mt-1 text-[11px] wght-450 text-[var(--color-apple-muted)]">
+              처리 오류가 나면 관리자가 원인을 확인할 수 있어요
             </p>
           </>
         )}
       </label>
+
+      {!busy && failed.length > 0 && (
+        <div className="mt-3 rounded-xl border border-line bg-surface p-4">
+          <ul className="space-y-2 text-sm text-[var(--color-urgent)]">
+            {keyedItems(failed).map(({ item, key }) => (
+              <li key={key} className="space-y-1">
+                <span className="block break-all wght-560">{item.filename}</span>
+                <span className="block break-words">{item.reason}</span>
+                <OperationReport
+                  context={{ source: "upload", filename: item.filename, error: item.reason }}
+                />
+              </li>
+            ))}
+          </ul>
+          {retryableFiles.length > 0 && (
+            <button
+              type="button"
+              onClick={retryFailedFiles}
+              className="mt-3 min-h-11 rounded-lg border border-line px-3 text-sm wght-560 text-fg hover:bg-surface-strong"
+            >
+              실패한 파일 {retryableFiles.length}개 다시 올리기
+            </button>
+          )}
+        </div>
+      )}
+
+      {phase === "error" && failed.length === 0 && errorMsg && (
+        <div className="mt-3">
+          <OperationReport
+            context={{ source: "upload", filename: currentName ?? undefined, error: errorMsg }}
+          />
+        </div>
+      )}
 
       <Modal
         open={pendingFiles.length > 0}
@@ -692,6 +747,29 @@ export function UploadZone({ courseId }: { courseId: string }) {
         title={modalTitle}
         description={modalDescription}
         size="sm"
+        initialFocus="dialog"
+        footer={
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={cancelType}
+              className="min-h-11 rounded-full px-4 text-[13px] wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
+            >
+              취소
+            </button>
+            <button
+              type="button"
+              onClick={confirmType}
+              className="min-h-11 rounded-full bg-[var(--color-apple-ink)] px-4 text-[13px] wght-560 text-white transition-opacity hover:opacity-90"
+            >
+              {pendingFiles.length > 1
+                ? mergeMode === "merge" && detectCompatibility(pendingFiles) !== "incompatible"
+                  ? `${pendingFiles.length}개 합치기`
+                  : `${pendingFiles.length}개 올리기`
+                : "올리기"}
+            </button>
+          </div>
+        }
       >
         <div>
           <p
@@ -717,7 +795,7 @@ export function UploadZone({ courseId }: { courseId: string }) {
           <ul className="mt-5 -mx-1 flex flex-wrap gap-x-1 gap-y-2">
             {(
               [
-                { value: "lecture", label: "강의자료", subtitle: "요약·문제 만들기" },
+                { value: "lecture", label: "강의자료", subtitle: "자료 요약" },
                 { value: "exam", label: "기출문제", subtitle: "문제·정답 그대로 추출" },
               ] as Array<{ value: MaterialType; label: string; subtitle: string }>
             ).map(({ value, label, subtitle }) => {
@@ -831,52 +909,39 @@ export function UploadZone({ courseId }: { courseId: string }) {
               );
             })()}
 
+          {pickedType !== "exam" && (
+            <div className="mt-6">
+              <SummaryScopePicker value={summaryScope} onChange={setSummaryScope} />
+            </div>
+          )}
           {/* 첫 요약 한 줄 요청 — 자료 안에서 어디를 강조할지. 자료 밖 생성은 서버 가드가 거부.
               비워두면 일반 요약(기존 동작). 120자 cap은 input + 서버 양쪽. */}
-          <div className="mt-6">
-            <h4
-              className="text-[11px] wght-700 tabular-nums uppercase text-[var(--color-apple-muted)]"
+          <div className="mt-6" hidden={pickedType === "exam"}>
+            <label
+              htmlFor="upload-intent-note"
+              className="block text-[12px] wght-700 text-[var(--color-apple-muted)]"
               style={{ letterSpacing: "0.04em" }}
             >
               요약 요청 <span className="wght-450 normal-case opacity-70">(선택)</span>
-            </h4>
+            </label>
             <input
+              id="upload-intent-note"
               type="text"
               value={intentNote}
-              onChange={(e) => setIntentNote(e.target.value.slice(0, 120))}
-              placeholder="원하시는 방향에 맞게 요청해주세요 — 예: 시험 직전 정리, 예문은 영어 그대로"
-              className="mt-2.5 w-full rounded-full border border-[var(--color-apple-hairline)] bg-white px-4 py-2 text-[13px] wght-450 text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)] placeholder:text-[var(--color-apple-muted)]/55"
+              maxLength={120}
+              onChange={(e) => setIntentNote(e.target.value)}
+              placeholder="예시 · 시험에 나오는 공식 중심으로 정리"
+              aria-describedby="upload-intent-help"
+              className="mt-2.5 w-full rounded-lg border border-[var(--color-apple-hairline)] bg-white px-3 py-2 text-base wght-450 text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)] placeholder:text-[var(--color-apple-muted)]"
               style={{ letterSpacing: "-0.012em" }}
             />
             <p
+              id="upload-intent-help"
               className="mt-2 text-[11px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]"
               style={{ letterSpacing: "-0.012em" }}
             >
-              비워두면 일반 요약으로 진행해요. 자료 안에서 강조할 지점만 적어주세요.
+              자료 안에서 강조할 지점을 적어주세요.
             </p>
-          </div>
-
-          <div className="mt-7 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={cancelType}
-              className="rounded-full px-4 py-2 text-[13px] wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              취소
-            </button>
-            <button
-              type="button"
-              onClick={confirmType}
-              className="rounded-full bg-[var(--color-apple-ink)] px-4 py-2 text-[13px] wght-560 text-white transition-opacity hover:opacity-90"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              {pendingFiles.length > 1
-                ? mergeMode === "merge" && detectCompatibility(pendingFiles) !== "incompatible"
-                  ? `${pendingFiles.length}개 합치기`
-                  : `${pendingFiles.length}개 올리기`
-                : "올리기"}
-            </button>
           </div>
         </div>
       </Modal>

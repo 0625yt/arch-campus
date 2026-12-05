@@ -4,6 +4,7 @@ import {
   isValidTimeRange,
   normalizeTimetableOutput,
   parseClockMinutes,
+  prepareTimetableReview,
   resolveTermBounds,
 } from "./timetable-validation";
 
@@ -204,4 +205,38 @@ describe("timetable time and term guards", () => {
       termEnd: "2026-12-21",
     });
   });
+});
+
+it("교시표는 직접 확인할 때까지 보존하고, 확정 단계는 시각 없는 슬롯을 거부한다", () => {
+  const input = output([
+    {
+      name: "자료구조",
+      slots: [
+        {
+          weekday: "TUE",
+          startTime: null,
+          endTime: null,
+          startPeriod: 2,
+          endPeriod: 4,
+          location: "402호",
+        },
+        { weekday: "FRI", startTime: "13:30", endTime: "14:45" },
+      ],
+    },
+  ]);
+  const draft = prepareTimetableReview(input);
+  expect(draft.output.courses[0].slots[0]).toMatchObject({
+    startTime: "",
+    startPeriod: 2,
+    endPeriod: 4,
+    location: "402호",
+  });
+  expect(draft.output.warnings[0].code).toBe("missing-time");
+  expect(normalizeTimetableOutput(draft.output).droppedSlotCount).toBe(1);
+  const mapped = prepareTimetableReview(input, "syu");
+  expect(mapped.output.courses[0].slots).toMatchObject([
+    { weekday: "TUE", startTime: "10:00", endTime: "12:50", location: "402호" },
+    { weekday: "FRI", startTime: "13:30", endTime: "14:45" },
+  ]);
+  expect(mapped.output.warnings[0].code).toBe("school-period-times");
 });

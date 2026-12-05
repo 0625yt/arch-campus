@@ -1,8 +1,11 @@
 import "server-only";
 import { z } from "zod";
 import { generate } from "@/lib/claude";
+import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { sanitizePromptField } from "@/lib/prompt-safety";
 import { loadPrompt } from "@/lib/prompts";
+import { normalizeQuizPassage } from "@/lib/quiz-passage";
+import { readQuizVisual } from "@/lib/quiz-visual";
 import { parseModelJson, type QuizQuestionT } from "@/lib/schemas";
 import { createSourceLocator } from "@/lib/source-grounding";
 
@@ -52,10 +55,21 @@ export async function verifyQuizQuestions(opts: {
     };
   }
   const locate = createSourceLocator(opts.sourceText);
+  const locateExact = opts.questions.some((q) => q.visual)
+    ? createSourceLocator(normalizeQuizPassage(opts.sourceText), "exact")
+    : null;
   const grounded: Array<{ question: QuizQuestionT; sourceContext: string }> = [];
   const missingSource: QuizVerificationResult["dropped"] = [];
   for (const q of opts.questions) {
-    const source = locate(q.evidence ?? "");
+    if (q.visual === "network" && (!q.passage || !readQuizVisual(q.passage, q.visual))) {
+      missingSource.push(drop(q, "가상 그래프의 간선 형식을 확인하지 못함"));
+      continue;
+    }
+    const radius = q.kind === "essay" ? 4000 : 500;
+    const source =
+      q.visual && locateExact
+        ? locateExact(normalizeQuizPassage(q.evidence).trim(), 10, radius)
+        : locate(q.evidence ?? "", 8, radius);
     if (!source) missingSource.push(drop(q, "인용의 실제 자료 위치를 확인하지 못함"));
     else
       grounded.push({
@@ -98,6 +112,9 @@ async function verifyBatch(
       sourceContext,
       evidence: q.evidence,
       stem: q.stem,
+      passage: q.visual === "network" ? null : (q.passage ?? null),
+      hypotheticalScenario: q.visual === "network" ? q.passage : undefined,
+      visual: q.visual ?? null,
       choices: q.choices ?? null,
       answer: q.answer,
       explanation: q.explanation,
@@ -152,7 +169,8 @@ async function verifyBatch(
         );
     }
     return { kept, dropped, technicalFailure: false, modelId, usage };
-  } catch {
+  } catch (error) {
+    if (error instanceof ProviderBillingError) throw error;
     // Never print the provider error/raw response: it may contain private source text.
     return {
       kept: [],

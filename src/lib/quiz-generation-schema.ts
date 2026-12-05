@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { QUIZ_VISUAL_TYPES } from "@/lib/quiz-passage";
 
 // No preprocess/default/union at the root: keep the provider JSON schema simple.
 // Evidence precedes the question to encourage evidence-first construction.
@@ -30,6 +31,15 @@ export const QuizGenerationSchema = z.object({
           .describe(
             "A complete question of 15–400 characters specifying the target and requested answer form.",
           ),
+        passage: z
+          .string()
+          .min(10)
+          .max(5000)
+          .nullable()
+          .describe(
+            "Verbatim source excerpt shown before answering, preserving the layout, operators, and units in tables, code, or figure descriptions. A single code fence may wrap verbatim code. For visual=network only, use a labeled hypothetical edge list as specified in the prompt. Null if no excerpt is needed.",
+          ),
+        visual: z.enum(QUIZ_VISUAL_TYPES).nullable(),
         choices: z
           .array(z.object({ key: z.enum(["A", "B", "C", "D"]), text: z.string().min(1).max(300) }))
           .length(4)

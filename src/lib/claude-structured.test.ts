@@ -2,13 +2,17 @@ import { NoObjectGeneratedError } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-const { generateTextMock } = vi.hoisted(() => ({ generateTextMock: vi.fn() }));
+const { generateTextMock, streamTextMock } = vi.hoisted(() => ({
+  generateTextMock: vi.fn(),
+  streamTextMock: vi.fn(() => ({})),
+}));
 vi.mock("ai", async (importOriginal) => ({
   ...(await importOriginal<typeof import("ai")>()),
   generateText: generateTextMock,
+  streamText: streamTextMock,
 }));
 
-import { generate } from "./claude";
+import { generate, generateWithFile, MODELS, streamChatReply } from "./claude";
 
 const input = {
   tool: "quiz" as const,
@@ -63,5 +67,131 @@ describe("native structured generation", () => {
   it("제공자 인증 실패를 정상 출력으로 둔갑시키지 않는다", async () => {
     generateTextMock.mockRejectedValue(new Error("synthetic provider failure"));
     await expect(generate(input)).rejects.toThrow("synthetic provider failure");
+  });
+  it("stops PDF extraction on a Gemini billing failure after a single model call", async () => {
+    vi.stubEnv("PDF_OCR_MODEL_ID", MODELS.geminiFlashLite);
+    vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "pdf-billing-test");
+    generateTextMock.mockRejectedValue(
+      Object.assign(new Error("Your prepayment credits are depleted"), { statusCode: 429 }),
+    );
+    await expect(
+      generateWithFile({
+        tool: "pdf-ocr",
+        rulePrompt: "원문 추출",
+        dynamicContext: "",
+        fileBytes: new Uint8Array([1]),
+        mediaType: "application/pdf",
+      }),
+    ).rejects.toMatchObject({ name: "ProviderBillingError", issue: "credits" });
+    expect(generateTextMock).toHaveBeenCalledOnce();
+    expect(generateTextMock.mock.calls[0][0]).toMatchObject({
+      model: { modelId: MODELS.geminiFlashLite },
+      maxRetries: 0,
+    });
+  });
+
+  it.each([false, true])(
+    "preserves SDK cache usage including invalid output (invalid=%s)",
+    async (invalid) => {
+      vi.stubEnv("QUIZ_MODEL_ID", "claude-haiku-5-5");
+      const cachedUsage = {
+        ...usage,
+        inputTokenDetails: { noCacheTokens: 20, cacheReadTokens: 60, cacheWriteTokens: 20 },
+      };
+      if (invalid) {
+        generateTextMock.mockRejectedValue(
+          new NoObjectGeneratedError({
+            text: '{"ok":"invalid"}',
+            usage: cachedUsage,
+            finishReason: "stop",
+            response: { id: "synthetic", modelId: "synthetic", timestamp: new Date() },
+          }),
+        );
+      } else {
+        generateTextMock.mockResolvedValue({
+          text: '{"ok":true}',
+          usage: cachedUsage,
+          finishReason: "stop",
+        });
+      }
+      const result = await generate({ ...input, responseSchema: z.object({ ok: z.boolean() }) });
+      expect(result.usage).toEqual({
+        inputTokens: 100,
+        outputTokens: 20,
+        cacheReadTokens: 60,
+        cacheCreationTokens: 20,
+      });
+    },
+  );
+
+  it("streaming uses the same temperature policy as non-streaming generation", () => {
+    vi.stubEnv("CHAT_MODEL_ID", "gemini-3.8-flash");
+    streamChatReply({
+      rulePrompt: "답변",
+      dynamicContext: "",
+      materialBlock: "자료",
+      history: [],
+      userMessage: "질문",
+    });
+    expect(streamTextMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ temperature: undefined }),
+    );
+    vi.stubEnv("CHAT_MODEL_ID", "claude-haiku-4-5");
+    streamChatReply({
+      rulePrompt: "답변",
+      dynamicContext: "",
+      materialBlock: "자료",
+      history: [],
+      userMessage: "질문",
+    });
+    expect(streamTextMock).toHaveBeenLastCalledWith(expect.objectContaining({ temperature: 0.3 }));
+  });
+  it("keeps the configured Anthropic cache settings", async () => {
+    vi.stubEnv("QUIZ_MODEL_ID", MODELS.haiku);
+    await generate({ ...input, cacheUserInput: true });
+    const options = generateTextMock.mock.calls[0][0];
+    expect(options.messages[0].content[0].providerOptions).toHaveProperty("anthropic.cacheControl");
+    expect(options.messages[0].content[1].providerOptions).toBeUndefined();
+  });
+
+  it("surfaces a verification outage after calling only the configured model", async () => {
+    vi.stubEnv("SUMMARY_VERIFY_MODEL_ID", MODELS.gemini38Flash);
+    generateTextMock.mockRejectedValue(new Error("synthetic provider unavailable"));
+    await expect(generate({ ...input, tool: "summary-verify" })).rejects.toThrow(
+      "provider unavailable",
+    );
+    expect(generateTextMock.mock.calls.map(([options]) => options.model.modelId)).toEqual([
+      MODELS.gemini38Flash,
+    ]);
+  });
+
+  it("prevents disabled and oversized calls before reaching any SDK entry point", async () => {
+    vi.stubEnv("AI_PAID_CALLS_DISABLED", "1");
+    await expect(generate(input)).rejects.toThrow("비활성화");
+    await expect(
+      generateWithFile({
+        tool: "pdf-ocr",
+        rulePrompt: "원문",
+        dynamicContext: "",
+        fileBytes: new Uint8Array([1]),
+        mediaType: "application/pdf",
+      }),
+    ).rejects.toThrow("비활성화");
+    expect(() =>
+      streamChatReply({
+        rulePrompt: "답변",
+        dynamicContext: "",
+        materialBlock: "자료",
+        history: [],
+        userMessage: "질문",
+      }),
+    ).toThrow("비활성화");
+    expect(generateTextMock).not.toHaveBeenCalled();
+    vi.stubEnv("AI_PAID_CALLS_DISABLED", "");
+    vi.stubEnv("AI_MAX_INPUT_TOKENS", "2000");
+    await expect(generate({ ...input, userInput: "큰 한국어 자료 ".repeat(1000) })).rejects.toThrow(
+      "나누어",
+    );
+    expect(generateTextMock).not.toHaveBeenCalled();
   });
 });

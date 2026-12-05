@@ -49,7 +49,7 @@ export function MobileTabBar() {
           const active =
             pathname === href ||
             (href === "/dashboard"
-              ? pathname === "/dashboard/chat"
+              ? pathname === "/dashboard/today" || pathname === "/dashboard/chat"
               : pathname.startsWith(`${href}/`));
           return (
             <li key={href} className="min-w-0 flex-1">

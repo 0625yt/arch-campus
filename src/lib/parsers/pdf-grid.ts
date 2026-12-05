@@ -1,4 +1,5 @@
 import { getDocumentProxy } from "unpdf";
+import type { TimetableCourseT, TimetableSlotT } from "../schemas";
 import { type ParseBytes, toUint8Array } from "./types";
 
 /**
@@ -99,6 +100,106 @@ export async function extractTimetableGrid(
         reason: "no-header",
         message: "요일 헤더(일/월/화/수/목/금/토) 행을 못 찾음",
       };
+}
+
+const SYU_TIMETABLE_URL =
+  "https://lms.suwings.syu.ac.kr/ilos/st/main/pop_academic_timetable_form.acl";
+const SYU_WEEKDAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] as const;
+
+/** e-Class browser print order: numbered row, then its cells left to right. */
+export async function extractSahmyookTimetable(
+  bytes: ParseBytes,
+): Promise<TimetableCourseT[] | null> {
+  const pages = await loadAllItemsByPage(bytes).catch(() => []);
+  if (!pages.length || !pages[0].some((item) => item.str === "전체시간표")) return null;
+  const courses = new Map<string, TimetableCourseT>();
+  let lastPeriod = 0;
+  for (const items of pages) {
+    const footer = items.find((item) => item.str === SYU_TIMETABLE_URL);
+    const header = items.find((item) => item.str === "시간");
+    if (!footer || !header || footer.y >= header.y) return null;
+    const dayHeaders = ["월", "화", "수", "목", "금", "토", "일"].map((day) =>
+      items.find((item) => item.str === day && Math.abs(item.y - header.y) < 2),
+    );
+    if (dayHeaders.some((item) => !item)) return null;
+    const centers = dayHeaders.map((item) => (item?.x ?? 0) + (item?.w ?? 0) / 2);
+    if (centers.some((x, index) => index > 0 && x <= centers[index - 1])) return null;
+    const body = items.filter((item) => item.y < header.y - 2 && item.y > footer.y + 2);
+    const anchors = body.flatMap((item, index) =>
+      Math.abs(item.x + item.w / 2 - (header.x + header.w / 2)) < 8 && /^\d{1,2}$/.test(item.str)
+        ? [{ index, period: Number(item.str), y: item.y }]
+        : [],
+    );
+    if (!anchors.length) return null;
+    for (const [index, anchor] of anchors.entries()) {
+      if (
+        anchor.period !== lastPeriod + 1 ||
+        anchor.period > 15 ||
+        (index > 0 && anchor.y >= anchors[index - 1].y)
+      )
+        return null;
+      lastPeriod = anchor.period;
+      const next = anchors[index + 1];
+      const previous = anchors[index - 1];
+      const cells: RawItem[][] = centers.map(() => []);
+      for (const item of body.slice(anchor.index + 1, next?.index)) {
+        if (item.str === "닫기" && !next && anchor.period === 15) continue;
+        if ((previous && item.y >= previous.y) || (next && item.y <= next.y)) return null;
+        const x = item.x + item.w / 2;
+        if (x <= header.x + header.w) return null;
+        const column = centers.findIndex(
+          (center, day) => day === centers.length - 1 || x < (center + centers[day + 1]) / 2,
+        );
+        cells[column].push(item);
+      }
+      for (const [day, cell] of cells.entries()) {
+        if (!cell.length) continue;
+        // SYU published reference, periods 1–11 only:
+        // https://www.syu.ac.kr/supreme/wp-content/uploads/sites/112/2025/03/Q2-시간표.pdf
+        if (anchor.period > 11) return null;
+        const lines: { y: number; text: string }[] = [];
+        for (const item of cell) {
+          const line = lines.at(-1);
+          if (line && Math.abs(line.y - item.y) < 1) line.text += item.str;
+          else lines.push({ y: item.y, text: item.str });
+        }
+        const professor = lines.pop()?.text.trim();
+        const main = lines
+          .map((line) => line.text)
+          .join("")
+          .replaceAll("\u0001", " ")
+          .normalize("NFKC");
+        const match = /^(.+?)\((\d{3,8}-\d{2,3})\)\s*\((.+)\)$/.exec(main);
+        if (!match || !professor) return null;
+        const [, rawName, code, rawLocation] = match;
+        const name = rawName.trim();
+        const location = rawLocation.trim();
+        const hour = String(anchor.period + 8).padStart(2, "0");
+        const slot: TimetableSlotT = {
+          weekday: SYU_WEEKDAYS[day],
+          startTime: `${hour}:00`,
+          endTime: `${hour}:50`,
+          location,
+        };
+        const course = courses.get(code);
+        if (course) {
+          if (course.name !== name || course.professor !== professor) return null;
+          course.slots.push(slot);
+          if (course.location !== location) course.location = null;
+        } else {
+          courses.set(code, {
+            name,
+            professor,
+            location,
+            slots: [slot],
+            credits: null,
+            confidence: 0.85,
+          });
+        }
+      }
+    }
+  }
+  return courses.size > 0 && courses.size <= 24 ? [...courses.values()] : null;
 }
 
 interface TimetableCandidate {

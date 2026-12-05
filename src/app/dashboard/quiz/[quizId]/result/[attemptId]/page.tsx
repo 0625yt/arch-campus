@@ -48,6 +48,8 @@ export default async function AttemptReviewPage({
     kind: q.kind,
     topic: q.topic,
     stem: q.stem,
+    passage: q.passage,
+    visual: q.visual,
     choices: q.choices,
     answer: q.answer,
     submitted: q.submitted,
@@ -56,9 +58,12 @@ export default async function AttemptReviewPage({
     evidence: q.evidence,
     evidencePage: q.evidencePage,
     gradingNote: q.gradingNote,
+    examPoints: q.examPoints,
+    rubricFeedback: q.rubricFeedback,
     partial: q.partial,
     whyWrong: q.whyWrong,
     llmGraded: q.llmGraded,
+    selfAssessment: q.selfAssessment,
   }));
 
   const ratio = summary.total > 0 ? Math.round((summary.score / summary.total) * 100) : 0;

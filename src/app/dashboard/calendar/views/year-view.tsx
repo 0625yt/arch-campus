@@ -15,8 +15,8 @@
  */
 
 import { useMemo } from "react";
+import { ACADEMIC_EVENT_BACKGROUND } from "@/lib/calendar-event-style";
 import type { EventView } from "@/lib/data/events";
-import { kstDateKey } from "@/lib/kst";
 import { eventDisplayDateKeys } from "./shared/time-grid";
 
 interface MiniMonthCell {
@@ -46,29 +46,30 @@ const MONTH_LABELS = [
 
 export function YearView({
   year,
+  todayIso,
   events,
   onSelectMonth,
   onSelectDay,
 }: {
   year: number;
+  todayIso: string;
   events: EventView[];
   /** 월 라벨 클릭 → 그 월의 월 뷰로 이동 (0-base month) */
   onSelectMonth: (year: number, month: number) => void;
   /** 날짜 클릭 → 일 뷰로 이동 */
   onSelectDay: (dateKey: string) => void;
 }) {
-  // 일정이 있는 날짜 집합 (KST 기준)
-  const eventDates = useMemo(() => {
-    const set = new Set<string>();
-    for (const e of events) {
-      for (const dateKey of eventDisplayDateKeys(e)) set.add(dateKey);
+  const { eventDates, academicDates } = useMemo(() => {
+    const eventDates = new Set<string>();
+    const academicDates = new Set<string>();
+    for (const event of events) {
+      for (const date of eventDisplayDateKeys(event)) {
+        eventDates.add(date);
+        if (event.academicSource) academicDates.add(date);
+      }
     }
-    return set;
+    return { eventDates, academicDates };
   }, [events]);
-
-  const todayIso = useMemo(() => {
-    return kstDateKey(new Date());
-  }, []);
 
   return (
     // 모바일(<sm): 1열 — 각 월이 화면 폭 가득 사용해 날짜/요일 글씨 충분히 크게.
@@ -101,7 +102,9 @@ export function YearView({
                   onClick={() => c.inMonth && onSelectDay(c.iso)}
                   disabled={!c.inMonth}
                   aria-label={
-                    c.inMonth ? `${label} ${c.day}일${c.hasEvent ? ", 일정 있음" : ""}` : undefined
+                    c.inMonth
+                      ? `${label} ${c.day}일${academicDates.has(c.iso) ? ", 학사 일정 있음" : c.hasEvent ? ", 일정 있음" : ""}`
+                      : undefined
                   }
                   className={`inline-flex h-10 w-full items-center justify-center text-[10.5px] tabular-nums transition-colors lg:h-8 ${
                     !c.inMonth
@@ -115,15 +118,17 @@ export function YearView({
                   style={{
                     backgroundColor:
                       c.inMonth && !c.isToday && c.hasEvent
-                        ? "var(--color-surface-cream)"
+                        ? academicDates.has(c.iso)
+                          ? ACADEMIC_EVENT_BACKGROUND
+                          : "var(--color-surface-cream)"
                         : undefined,
-                    borderRadius: c.hasEvent && !c.isToday ? "4px" : undefined,
+                    borderRadius: c.inMonth && c.hasEvent && !c.isToday ? "4px" : undefined,
                   }}
                 >
                   <span
                     className={
                       c.isToday
-                        ? "inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-[var(--color-apple-action)] px-1"
+                        ? "inline-flex h-7 min-w-7 items-center justify-center rounded-md bg-[var(--color-apple-action)] px-1"
                         : undefined
                     }
                   >

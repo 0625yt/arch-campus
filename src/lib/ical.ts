@@ -1,3 +1,5 @@
+import { kstTimeLabel } from "./kst";
+
 export interface IcalEvent {
   id: string;
   title: string;
@@ -8,6 +10,7 @@ export interface IcalEvent {
   location: string | null;
   recurrenceRule: string | null;
   reminderMinutes: number | null;
+  updatedAt?: string;
 }
 
 export function createIcalendar(events: IcalEvent[], generatedAt = new Date()): string {
@@ -21,14 +24,17 @@ export function createIcalendar(events: IcalEvent[], generatedAt = new Date()): 
   ];
   for (const event of events) {
     lines.push("BEGIN:VEVENT", `UID:${event.id}@arch-campus.vercel.app`);
-    lines.push(`DTSTAMP:${utcDateTime(generatedAt)}`);
+    const stamp = event.updatedAt ? new Date(event.updatedAt) : generatedAt;
+    lines.push(`DTSTAMP:${utcDateTime(stamp)}`);
+    if (event.updatedAt) lines.push(`LAST-MODIFIED:${utcDateTime(stamp)}`);
     if (event.allDay) {
       const start = kstDate(event.startsAt);
-      const end = event.endsAt ? kstDate(event.endsAt) : addDays(start, 1);
-      lines.push(
-        `DTSTART;VALUE=DATE:${start}`,
-        `DTEND;VALUE=DATE:${end === start ? addDays(start, 1) : end}`,
-      );
+      const last = event.endsAt ? kstDate(event.endsAt) : start;
+      const end =
+        event.endsAt && last > start && kstTimeLabel(event.endsAt) === "00:00"
+          ? last
+          : addDays(last, 1);
+      lines.push(`DTSTART;VALUE=DATE:${start}`, `DTEND;VALUE=DATE:${end}`);
     } else {
       lines.push(`DTSTART:${utcDateTime(new Date(event.startsAt))}`);
       if (event.endsAt) lines.push(`DTEND:${utcDateTime(new Date(event.endsAt))}`);
@@ -36,7 +42,7 @@ export function createIcalendar(events: IcalEvent[], generatedAt = new Date()): 
     lines.push(`SUMMARY:${escapeIcalText(event.title)}`);
     if (event.notes) lines.push(`DESCRIPTION:${escapeIcalText(event.notes)}`);
     if (event.location) lines.push(`LOCATION:${escapeIcalText(event.location)}`);
-    if (event.recurrenceRule && /^[A-Z0-9=;,]+$/.test(event.recurrenceRule)) {
+    if (event.recurrenceRule && /^[A-Z0-9=;,+-]+$/.test(event.recurrenceRule)) {
       lines.push(`RRULE:${event.recurrenceRule}`);
     }
     if (event.reminderMinutes !== null) {
@@ -57,7 +63,7 @@ export function createIcalendar(events: IcalEvent[], generatedAt = new Date()): 
 export function escapeIcalText(value: string): string {
   return value
     .replace(/\\/g, "\\\\")
-    .replace(/\r?\n/g, "\\n")
+    .replace(/\r\n|\r|\n/g, "\\n")
     .replace(/,/g, "\\,")
     .replace(/;/g, "\\;");
 }
@@ -83,13 +89,19 @@ function addDays(dateKey: string, amount: number): string {
 }
 
 function foldLine(line: string): string {
-  if (line.length <= 73) return line;
   const parts: string[] = [];
-  let remaining = line;
-  while (remaining.length > 73) {
-    parts.push(remaining.slice(0, 73));
-    remaining = ` ${remaining.slice(73)}`;
+  let part = "";
+  let bytes = 0;
+  for (const character of line) {
+    const width = Buffer.byteLength(character);
+    if (bytes + width > 75) {
+      parts.push(part);
+      part = " ";
+      bytes = 1;
+    }
+    part += character;
+    bytes += width;
   }
-  parts.push(remaining);
+  parts.push(part);
   return parts.join("\r\n");
 }

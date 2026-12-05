@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { pickRequestContext, recordAudit } from "@/lib/audit";
 import { tryGetOwnerId } from "@/lib/auth";
+import { forgetExtractions } from "@/lib/parsers/cache";
 import { deleteMaterialFile } from "@/lib/storage";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
@@ -157,7 +158,7 @@ export async function DELETE(
 
   // Storage 정리 — 실패해도 DB 트랜잭션은 이미 완료됐고 사용자 화면에선 사라짐
   if (row.storage_path) {
-    await deleteMaterialFile(row.storage_path);
+    await deleteMaterialFile(row.storage_path, ownerId);
   }
 
   // 감사 로그 (fire-and-forget) — PIPA 24h 대응
@@ -172,6 +173,7 @@ export async function DELETE(
     metadata: { storagePath: row.storage_path },
   });
 
+  forgetExtractions(ownerId);
   bustMaterialCache();
   return NextResponse.json({ ok: true });
 }

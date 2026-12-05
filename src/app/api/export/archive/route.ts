@@ -23,6 +23,9 @@ export async function GET() {
       reviewLogs,
       threads,
       messages,
+      toolThreads,
+      toolTurns,
+      studyWorkspace,
     ] = await Promise.all([
       admin.from("profiles").select("*").eq("id", ownerId).maybeSingle(),
       collectExportRows((from, to) =>
@@ -128,8 +131,33 @@ export async function GET() {
           .order("id")
           .range(from, to),
       ),
+      collectExportRows((from, to) =>
+        admin
+          .from("tool_conversations")
+          .select("id,tool,title,job_id,files,plan,created_at,updated_at")
+          .eq("owner_id", ownerId)
+          .order("created_at")
+          .order("id")
+          .range(from, to),
+      ),
+      collectExportRows((from, to) =>
+        admin
+          .from("tool_conversation_turns")
+          .select("id,thread_id,mode,prompt,state,reply,created_at")
+          .eq("owner_id", ownerId)
+          .order("created_at")
+          .order("id")
+          .range(from, to),
+      ),
+      admin
+        .from("study_workspaces")
+        .select("daily_minutes, plans, revision, updated_at")
+        .eq("owner_id", ownerId)
+        .maybeSingle(),
     ]);
     if (profile.error) throw new Error("profile export failed");
+    if (studyWorkspace.error && !["42P01", "PGRST205"].includes(studyWorkspace.error.code))
+      throw new Error("study workspace export failed");
     archiveData = {
       profile: profile.data,
       courses,
@@ -143,6 +171,9 @@ export async function GET() {
       reviewLogs,
       chatThreads: threads,
       chatMessages: messages,
+      toolConversations: toolThreads,
+      toolConversationTurns: toolTurns,
+      studyWorkspace: studyWorkspace.data ?? null,
     };
   } catch {
     return Response.json(

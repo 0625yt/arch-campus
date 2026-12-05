@@ -14,7 +14,7 @@ test("자료 분할 핸들은 키보드로 조절되고 같은 페이지도 다�
   await expect(separator).toHaveAttribute("aria-orientation", "vertical");
   await expect(separator).toHaveAttribute("aria-valuemin", "20");
   await expect(separator).toHaveAttribute("aria-valuemax", "80");
-  await expect(separator).toHaveAttribute("aria-valuenow", "55");
+  await expect(separator).toHaveAttribute("aria-valuenow", "50");
   await expect(separator).toHaveAttribute("tabindex", "0");
 
   await separator.focus();
@@ -59,4 +59,76 @@ test("자료 분할 핸들은 키보드로 조절되고 같은 페이지도 다�
   await expect
     .poll(() => pdfScrollContainer.evaluate((element) => element.scrollTop))
     .toBeGreaterThan(100);
+});
+
+test("핵심 요약으로 전환하고 같은 요약을 PDF로 저장한다", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/dev/landing-material-preview");
+
+  const full = page.getByRole("button", { name: "전체 요약", exact: true });
+  const core = page.getByRole("button", { name: "핵심 요약", exact: true });
+  const summary = page.locator("article[data-summary-view]");
+  await expect(full).toHaveAttribute("aria-pressed", "true");
+  await expect(summary.getByText(/교차 연습은 당장은/)).toBeVisible();
+  if ((page.viewportSize()?.width ?? 0) >= 768) {
+    const separator = page.getByRole("separator", { name: "PDF와 요약 너비 조절" });
+    await separator.press("ArrowRight");
+    await expect(separator).toHaveAttribute("aria-valuenow", "55");
+    await page.getByRole("tab", { name: "PDF만 보기" }).click();
+    await expect(core).toBeHidden();
+    await page.getByRole("tab", { name: "절반씩 보기" }).click();
+    await expect(core).toBeVisible();
+    await expect(separator).toHaveAttribute("aria-valuenow", "50");
+    const [pdf, right] = await Promise.all([
+      page.locator("#arch-pdf-wrap").boundingBox(),
+      page.locator("#arch-summary-wrap").boundingBox(),
+    ]);
+    expect(Math.abs((pdf?.width ?? 0) - (right?.width ?? 0))).toBeLessThan(2);
+  } else {
+    await expect(page.getByRole("link", { name: "PDF 원문 열기" })).toBeVisible();
+  }
+
+  await core.click();
+  await expect(core).toHaveAttribute("aria-pressed", "true");
+  await expect(summary.getByText(/교차 연습은 어떤 상황에/)).toBeVisible();
+  await expect(summary.getByText(/교차 연습은 당장은/)).toHaveCount(0);
+  await expect(summary.getByText(/작업 기억은 용량이 작아/)).toBeVisible();
+  await expect(summary.getByRole("button", { name: "p.7" })).toBeVisible();
+
+  await page.evaluate(() => {
+    window.print = () => {};
+  });
+  await page.getByRole("button", { name: "요약을 PDF로 저장" }).click();
+  await expect(page.locator("[data-summary-print-copy]")).toHaveAttribute(
+    "data-summary-view",
+    "core",
+  );
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await full.click();
+  await expect(summary.getByText(/교차 연습은 당장은/)).toBeVisible();
+});
+
+test("요약에서 맨 아래로 이동하면 문제 영역에 초점이 가고 버튼이 숨는다", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/dev/landing-material-preview");
+
+  const jump = page.getByRole("button", { name: "맨 아래로" });
+  const practice = page.getByRole("region", { name: "자료에서 만든 문제와 추가 생성 예시" });
+  await expect(jump).toBeInViewport();
+  await expect(practice).not.toBeInViewport();
+
+  await jump.focus();
+  await jump.press("Enter");
+
+  await expect(practice).toBeFocused();
+  await expect(practice).toBeInViewport();
+  const remainingScroll = await page.evaluate(() => {
+    const scroller = document.documentElement;
+    return scroller.scrollHeight - scroller.scrollTop - window.innerHeight;
+  });
+  expect(remainingScroll).toBeLessThanOrEqual(1);
+  await expect(jump).toBeHidden();
+
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await expect(jump).toBeInViewport();
 });

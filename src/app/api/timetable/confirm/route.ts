@@ -11,12 +11,14 @@ const Slot = z
     weekday: z.enum(["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]),
     startTime: z.string().regex(/^\d{2}:\d{2}$/),
     endTime: z.string().regex(/^\d{2}:\d{2}$/),
+    location: z.string().max(120).nullable().optional(),
   })
   .refine((slot) => isValidTimeRange(slot.startTime, slot.endTime), {
     message: "수업 시간은 실제 24시간 시각이어야 하고 종료가 시작보다 늦어야 해요",
   });
 
 const RequestBody = z.object({
+  mode: z.enum(["add", "replace"]).optional(),
   sourceMaterialId: z.string().uuid().nullable().optional(),
   termYear: z.number().int().min(2020).max(2099).nullable().optional(),
   termLabel: z.string().max(40).nullable().optional(),
@@ -64,6 +66,7 @@ export async function POST(
 
   const result = await confirmTimetable({
     ownerId,
+    mode: body.mode ?? (body.sourceMaterialId ? "replace" : "add"),
     sourceMaterialId: body.sourceMaterialId ?? null,
     termYear: body.termYear ?? null,
     termLabel: body.termLabel ?? null,

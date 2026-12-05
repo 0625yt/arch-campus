@@ -3,14 +3,23 @@
 import { usePathname } from "next/navigation";
 import { useLayoutEffect } from "react";
 
-/** App Router가 복원하지 않는 dashboard 내부 스크롤을 화면 전환마다 맨 위로 돌린다. */
+/** App Router와 별도로 dashboard의 스크롤 위치와 해시 링크를 관리한다. */
 export function DashboardScrollReset() {
   const pathname = usePathname();
 
   useLayoutEffect(() => {
     void pathname;
     const container = document.querySelector<HTMLElement>("[data-dashboard-scroll]");
-    container?.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    if (!container) return;
+    const target = document.getElementById(window.location.hash.slice(1));
+    const top =
+      target && container.contains(target)
+        ? container.scrollTop +
+          target.getBoundingClientRect().top -
+          container.getBoundingClientRect().top -
+          (Number.parseFloat(getComputedStyle(target).scrollMarginTop) || 0)
+        : 0;
+    container.scrollTo({ top, left: 0, behavior: "instant" });
   }, [pathname]);
 
   return null;

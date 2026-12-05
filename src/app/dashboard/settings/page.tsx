@@ -2,8 +2,12 @@ import { ArrowUpRight, CalendarDays, Download, ShieldCheck, Sparkles } from "luc
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppleShell } from "@/components/apple-shell";
-import { tryGetOwnerId } from "@/lib/auth";
+import { DEV_FALLBACK_USER_ID, tryGetOwnerId } from "@/lib/auth";
+import { isAdminUserId } from "@/lib/auth/admin";
 import { getMonthlyAiUsage } from "@/lib/data/ai-usage";
+import { localChatGptEnabled } from "@/lib/local-chatgpt";
+import { LocalChatGptSettings } from "./local-chatgpt-settings";
+import { PushSettings } from "./push-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +36,15 @@ export default async function SettingsPage() {
           이번 달 학습 도구 사용량과 계정 보안을 한곳에서 관리해요.
         </p>
       </header>
+
+      {ownerId !== DEV_FALLBACK_USER_ID && isAdminUserId(ownerId) && (
+        <Link
+          href="/admin/usage"
+          className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 text-sm font-medium text-fg hover:bg-surface-strong"
+        >
+          관리자 사용량·비용 <ArrowUpRight size={15} aria-hidden />
+        </Link>
+      )}
 
       <section className="mt-10 fade-up fade-up-2 sm:mt-12">
         <div className="elev-1 overflow-hidden rounded-[18px] bg-white px-6 py-7 sm:px-8 sm:py-8">
@@ -129,6 +142,9 @@ export default async function SettingsPage() {
           )}
         </div>
       </section>
+
+      {localChatGptEnabled() && <LocalChatGptSettings ownerId={ownerId} />}
+      <PushSettings />
 
       <section className="mt-5 fade-up fade-up-3">
         <Link

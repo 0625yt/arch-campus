@@ -1,5 +1,6 @@
 import "server-only";
 import { reserveMonthlyAiBudget } from "@/lib/data/ai-usage";
+import { getExamProfile } from "@/lib/data/course-exams";
 import {
   type JobView,
   markJobDone,
@@ -8,8 +9,12 @@ import {
   recordJobCheckpoint,
 } from "@/lib/data/jobs";
 import { STYLE_ORDER, type SummaryStyle } from "@/lib/material-policy";
+import { ExactKindCounts, resolveQuizComposition } from "@/lib/quiz-composition";
+import { runCourseExamJob } from "@/lib/services/course-exam";
+import { runExamExtract } from "@/lib/services/exam-extract";
 import { runQuizGeneration } from "@/lib/services/quiz";
 import { runSummarize } from "@/lib/services/summarize";
+import { readSummaryScope } from "@/lib/summary-scope";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 const DIFFICULTIES = ["쉬움", "보통", "어려움"] as const;
@@ -23,24 +28,23 @@ function stringsFrom(value: unknown): string[] {
 
 /** stale로 판정되어 retry_count=1로 선점된 요약·문제 작업을 저장 입력으로 재구성한다. */
 export async function runRecoveredMaterialJob(job: JobView): Promise<void> {
+  if (job.tool === "quiz" && job.inputParams.courseExamProfile) {
+    await runCourseExamJob(job);
+    return;
+  }
+  const execution = { jobId: job.id, ownerId: job.ownerId, retryCount: job.retryCount };
   try {
-    const reservation = await reserveMonthlyAiBudget({ ownerId: job.ownerId });
-    if (!reservation.allowed) {
-      await markJobError({
-        jobId: job.id,
-        ownerId: job.ownerId,
-        errorMessage: "월간 AI 사용 한도에 도달해 자동 재시도를 멈췄어요.",
-      });
+    // 실행권 없는 중복 콜백은 예약과 AI 호출을 모두 건너뛴다.
+    if (!(await markJobRunning(execution))) return;
+    if (
+      !(await recordJobCheckpoint({
+        ...execution,
+        stage: "rebuilding-input",
+        progress: 25,
+        message: "저장된 입력으로 작업을 복구하고 있어요.",
+      }))
+    )
       return;
-    }
-    if (!(await markJobRunning({ jobId: job.id, ownerId: job.ownerId }))) return;
-    await recordJobCheckpoint({
-      jobId: job.id,
-      ownerId: job.ownerId,
-      stage: "rebuilding-input",
-      progress: 25,
-      message: "저장된 입력으로 작업을 복구하고 있어요.",
-    });
     if (!job.materialId) throw new Error("재시도할 자료 정보가 없어요.");
 
     const admin = getAdminSupabase();
@@ -48,24 +52,69 @@ export async function runRecoveredMaterialJob(job: JobView): Promise<void> {
     const materialIds = Array.from(new Set([job.materialId, ...extraIds]));
     const { data, error } = await admin
       .from("materials")
-      .select("id, course_id, title, type, full_text, page_count, mime_type")
+      .select("id, course_id, title, type, full_text, page_count, mime_type, storage_path")
       .eq("owner_id", job.ownerId)
       .in("id", materialIds);
     if (error || !data) throw new Error("재시도할 자료를 불러오지 못했어요.");
     const primary = data.find((item) => item.id === job.materialId);
     if (!primary?.full_text?.trim()) throw new Error("재시도할 자료 본문이 비어 있어요.");
 
-    if (job.tool === "summarize") {
-      await recordJobCheckpoint({
-        jobId: job.id,
-        ownerId: job.ownerId,
-        stage: "generating-summary",
-        progress: 45,
+    // The initial upload already reserved budget; only automatic retries reserve again.
+    const reservation =
+      job.retryCount > 0
+        ? await reserveMonthlyAiBudget({ ownerId: job.ownerId })
+        : { allowed: true };
+    if (!reservation.allowed) {
+      await markJobError({
+        ...execution,
+        errorMessage: "월간 AI 사용 한도에 도달해 자동 재시도를 멈췄어요.",
       });
+      return;
+    }
+
+    if (job.tool === "quiz" && primary.type === "exam") {
+      await recordJobCheckpoint({
+        ...execution,
+        stage: "extracting-exam",
+        progress: 45,
+        message: "원문 기출문제를 가져오고 있어요.",
+      });
+      const extracted = await runExamExtract({
+        ownerId: job.ownerId,
+        materialId: primary.id,
+        courseId: primary.course_id,
+        title: primary.title,
+        fullText: primary.full_text,
+        sanitizedText: primary.full_text,
+        pageCount: primary.page_count,
+        jobExecution: { id: job.id, retryCount: job.retryCount },
+      });
+      if (!extracted.ok) throw new Error(extracted.error);
+      if (!extracted.quizId)
+        throw new Error("자료에서 기출문제를 찾지 못했어요. 자료 종류와 본문을 확인해주세요.");
+      await markJobDone({
+        ...execution,
+        result: { quizId: extracted.quizId, extracted: extracted.result },
+        modelId: extracted.modelId,
+        usage: extracted.usage,
+        costUsd: extracted.costUsd,
+      });
+      return;
+    }
+    if (job.tool === "summarize") {
+      if (
+        !(await recordJobCheckpoint({
+          ...execution,
+          stage: "generating-summary",
+          progress: 45,
+        }))
+      )
+        return;
       const styles = stringsFrom(job.inputParams.styles).filter((style): style is SummaryStyle =>
         (STYLE_ORDER as readonly string[]).includes(style),
       );
       const result = await runSummarize({
+        jobExecution: execution,
         ownerId: job.ownerId,
         materialId: primary.id,
         title: primary.title,
@@ -74,25 +123,16 @@ export async function runRecoveredMaterialJob(job: JobView): Promise<void> {
         sanitizedText: primary.full_text,
         pageCount: primary.page_count,
         parserWarnings: [],
+        originalFile:
+          primary.storage_path && primary.mime_type
+            ? { storagePath: primary.storage_path, mimeType: primary.mime_type }
+            : null,
         styles,
+        summaryScope: readSummaryScope(job.inputParams.summaryScope),
         intentNote:
           typeof job.inputParams.intentNote === "string" ? job.inputParams.intentNote : undefined,
       });
       if (!result.ok) throw new Error(result.error);
-      await recordJobCheckpoint({
-        jobId: job.id,
-        ownerId: job.ownerId,
-        stage: "verifying-output",
-        progress: 85,
-      });
-      await markJobDone({
-        jobId: job.id,
-        ownerId: job.ownerId,
-        result: { summary: result.summary },
-        modelId: result.modelId,
-        usage: result.usage,
-        costUsd: result.costUsd,
-      });
       return;
     }
 
@@ -109,13 +149,33 @@ export async function runRecoveredMaterialJob(job: JobView): Promise<void> {
       (kind): kind is (typeof KINDS)[number] => (KINDS as readonly string[]).includes(kind),
     );
     const materialsInOrder = [primary, ...data.filter((item) => item.id !== primary.id)];
-    await recordJobCheckpoint({
-      jobId: job.id,
-      ownerId: job.ownerId,
-      stage: "generating-quiz",
-      progress: 45,
-    });
+    if (
+      !(await recordJobCheckpoint({
+        ...execution,
+        stage: "generating-quiz",
+        progress: 45,
+      }))
+    )
+      return;
+    const savedProfile = primary.course_id
+      ? await getExamProfile(
+          job.ownerId,
+          primary.course_id,
+          typeof job.inputParams.examId === "string" ? job.inputParams.examId : null,
+        )
+      : null;
+    const persisted = job.inputParams.kindCounts
+      ? ExactKindCounts.parse(job.inputParams.kindCounts)
+      : undefined;
+    // An explicit snapshot, including null for opt-out, wins over later preference changes.
+    const useDefaults = !Object.hasOwn(job.inputParams, "kindCounts");
+    const composition =
+      useDefaults && savedProfile?.questionComposition
+        ? resolveQuizComposition(savedProfile.questionComposition)
+        : null;
+    if (composition && !composition.ok) throw new Error(composition.error);
     const result = await runQuizGeneration({
+      jobExecution: execution,
       ownerId: job.ownerId,
       courseId: primary.course_id,
       materials: materialsInOrder.map((item) => ({
@@ -128,30 +188,20 @@ export async function runRecoveredMaterialJob(job: JobView): Promise<void> {
       })),
       parserWarnings: [],
       difficulty,
-      requestedCount,
-      kinds,
+      requestedCount: composition?.ok ? composition.total : requestedCount,
+      kinds: composition?.ok ? composition.kinds : kinds,
+      kindCounts: persisted ?? (composition?.ok ? composition.counts : undefined),
       scope: typeof job.inputParams.scope === "string" ? job.inputParams.scope : "",
       intentNote: typeof job.inputParams.intentNote === "string" ? job.inputParams.intentNote : "",
+      examInstruction:
+        typeof job.inputParams.examInstruction === "string"
+          ? job.inputParams.examInstruction
+          : (savedProfile?.defaultRequest ?? ""),
     });
     if (!result.ok) throw new Error(result.error);
-    await recordJobCheckpoint({
-      jobId: job.id,
-      ownerId: job.ownerId,
-      stage: "verifying-output",
-      progress: 85,
-    });
-    await markJobDone({
-      jobId: job.id,
-      ownerId: job.ownerId,
-      result: { quizId: result.quizId, quality: result.quality },
-      modelId: result.modelId,
-      usage: result.usage,
-      costUsd: result.costUsd,
-    });
   } catch (error) {
     await markJobError({
-      jobId: job.id,
-      ownerId: job.ownerId,
+      ...execution,
       errorMessage: `자동 재시도 실패: ${error instanceof Error ? error.message : String(error)}`,
     });
   }

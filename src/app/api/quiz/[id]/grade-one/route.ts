@@ -3,9 +3,11 @@ import { z } from "zod";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { upsertAttemptResults } from "@/lib/data/attempts";
 import { ensureReviewCards } from "@/lib/data/reviews";
+import { ProviderBillingError } from "@/lib/llm-efficiency";
+import { guardRateLimit } from "@/lib/ratelimit";
 import { QuizQuestion } from "@/lib/schemas";
 import { gradeQuiz, type SubmittedAnswer } from "@/lib/services/grade-quiz";
-import { gradeWithLlmAssist } from "@/lib/services/grade-quiz-llm";
+import { gradeWithLlmAssist, needsLlmGrading } from "@/lib/services/grade-quiz-llm";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -39,6 +41,8 @@ const Body = z.object({
 interface OkResponse {
   ok: true;
   result: {
+    examPoints?: number;
+    rubricFeedback?: import("@/lib/exam-feedback").RubricFeedbackT;
     questionId: number;
     kind: "multiple-choice" | "short-answer" | "essay";
     correct: boolean;
@@ -122,12 +126,24 @@ export async function POST(
   }
 
   const base = gradeQuiz([target], [body.answer as SubmittedAnswer]);
+  if (needsLlmGrading(base, [target])) {
+    const blocked = await guardRateLimit("ai", ownerId);
+    if (blocked) return blocked;
+  }
   // ★ 최종 제출(/submit)과 동일한 판정을 위해 여기서도 LLM 보조 채점을 적용.
   // 안 하면 step에서 "틀렸어요" 본 단답형이 최종 결과에선 "맞았어요"로 뒤바뀌어 신뢰가 깨진다.
   // gradeWithLlmAssist는 단답형 오답(복수답 아님)만 후보라, 객관식·정답·복수답은 즉시 통과(무비용).
-  const graded = await gradeWithLlmAssist(base, [
-    { id: target.id, kind: target.kind, stem: target.stem },
-  ]);
+  const graded = await gradeWithLlmAssist(
+    base,
+    [{ id: target.id, kind: target.kind, stem: target.stem, exam: target.exam }],
+    { ownerId, quizId },
+  ).catch((error: unknown) => {
+    if (error instanceof ProviderBillingError) return error;
+    throw error;
+  });
+  if (graded instanceof ProviderBillingError) {
+    return NextResponse.json({ ok: false, error: graded.message }, { status: 402 });
+  }
   const r = graded.results[0];
   if (!r) {
     return NextResponse.json({ ok: false, error: "채점 실패" }, { status: 500 });
@@ -157,6 +173,8 @@ export async function POST(
     attemptId: saved.attemptId,
     result: {
       questionId: r.questionId,
+      examPoints: r.examPoints,
+      rubricFeedback: r.rubricFeedback,
       kind: r.kind,
       correct: r.correct,
       answer: r.answer,

@@ -8,6 +8,16 @@ test("등록된 시간표를 펼치고 과목 자료 진입을 확인할 수 있
   await page.clock.setFixedTime(new Date("2026-09-10T00:30:00Z"));
   await page.goto("/dev/campus-preview");
   await expect(page.getByRole("heading", { name: "지민님의 2026년 2학기" })).toBeVisible();
+  const next = page.getByRole("region", { name: "다음 수업", exact: true });
+  await expect(next.getByRole("heading", { name: "인터랙션 디자인" })).toBeVisible();
+  await expect(next.getByText("디자인관 201")).toBeVisible();
+  await expect(next.getByRole("link", { name: "과목 자료" })).toHaveAttribute(
+    "href",
+    "/dashboard/study/preview-design",
+  );
+  const clock = await page.getByTitle("현재 시각 · 한국 시간").boundingBox();
+  const grid = await page.getByRole("region", { name: "시간표 시간대" }).boundingBox();
+  expect(clock && grid && clock.y + clock.height <= grid.y).toBe(true);
   const classButton = page.getByRole("button", { name: /^자료구조 09:00/ }).first();
   await expect(classButton).toBeVisible();
   const bounds = await classButton.boundingBox();
@@ -21,7 +31,9 @@ test("등록된 시간표를 펼치고 과목 자료 진입을 확인할 수 있
   );
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
-  await page.getByRole("button", { name: "오늘만", exact: true }).click();
+  const today = page.getByRole("button", { name: "오늘만", exact: true });
+  await today.click();
+  await expect(today).toHaveAttribute("aria-pressed", "true");
   await expect(classButton).toBeHidden();
   await expect(page.getByRole("button", { name: /^인터랙션 디자인 10:00/ })).toBeVisible();
   await page.getByRole("button", { name: "한 주", exact: true }).click();

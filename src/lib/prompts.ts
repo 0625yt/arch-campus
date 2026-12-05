@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { PROMPT_QUALITY_RULES } from "@/lib/prompt-quality-rules";
 
 const PROMPT_DIR = join(process.cwd(), "src/prompts");
 const SHARED_DIR = join(PROMPT_DIR, "_shared");
@@ -16,6 +17,7 @@ function read(path: string): string {
 
 export type PromptName =
   | "summarize"
+  | "summary-verify"
   | "quiz"
   | "quiz-verify"
   | "quiz-grade"
@@ -25,6 +27,10 @@ export type PromptName =
   | "exam-cram"
   | "report-checklist"
   | "report-structure"
+  | "assignment-submission"
+  | "assignment-review"
+  | "assignment-brief"
+  | "assignment-chat"
   | "event-parse"
   | "exam-extract"
   | "exam-solve"
@@ -37,5 +43,11 @@ export function loadPrompt(name: PromptName): string {
   const persona = read(join(SHARED_DIR, "persona-schema.md"));
   const master = read(join(SHARED_DIR, "master-rules.md"));
   const tool = read(join(PROMPT_DIR, `${name}.md`));
-  return [persona, master, tool].join("\n\n---\n\n");
+  return [persona, master, tool, `## 도구별 최종 품질 점검\n${PROMPT_QUALITY_RULES[name]}`].join(
+    "\n\n---\n\n",
+  );
+}
+
+export function loadStandalonePrompt(name: "exam-instructions"): string {
+  return read(join(PROMPT_DIR, `${name}.md`));
 }

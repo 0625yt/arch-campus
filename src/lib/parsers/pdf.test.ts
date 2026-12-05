@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { getDocumentProxy, extractText, generateWithFile } = vi.hoisted(() => ({
   getDocumentProxy: vi.fn(),
@@ -7,9 +7,15 @@ const { getDocumentProxy, extractText, generateWithFile } = vi.hoisted(() => ({
 }));
 
 vi.mock("unpdf", () => ({ getDocumentProxy, extractText }));
-vi.mock("../claude", () => ({ generateWithFile }));
+vi.mock("../claude", () => ({ generateWithFile, MODELS: { haiku: "claude-haiku-4-5" } }));
 
+import { ProviderBillingError } from "../llm-efficiency";
 import { parsePdf } from "./pdf";
+
+const destroy = vi.fn();
+beforeEach(() => {
+  getDocumentProxy.mockResolvedValue({ loadingTask: { destroy } });
+});
 
 describe("parsePdf", () => {
   const previousGoogleKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
@@ -26,7 +32,7 @@ describe("parsePdf", () => {
     process.env.GOOGLE_GENERATIVE_AI_API_KEY = "test-key";
     getDocumentProxy.mockImplementation(async (received: Uint8Array) => {
       structuredClone(received.buffer, { transfer: [received.buffer] });
-      return { numPages: 1 };
+      return { loadingTask: { destroy } };
     });
     extractText.mockResolvedValue({ text: ["unpdf text"], totalPages: 1 });
     generateWithFile.mockImplementation(async ({ fileBytes }: { fileBytes: Uint8Array }) => {
@@ -45,4 +51,204 @@ describe("parsePdf", () => {
     expect(parsed.text).toContain("OCR text");
     expect(bytes.byteLength).toBe(6);
   });
+
+  it("preserves native facts missing from a longer OCR response", async () => {
+    process.env.GOOGLE_GENERATIVE_AI_API_KEY = "test-key";
+    extractText.mockResolvedValue({ text: ["Threshold must be exactly 0.017."], totalPages: 1 });
+    generateWithFile.mockResolvedValue({
+      text: "=== Page 1 ===\nA long diagram description with many details that omits the numeric condition.",
+      finishReason: "stop",
+    });
+    const parsed = await parsePdf({ bytes: new Uint8Array([1]), filename: "facts.pdf" });
+    expect(parsed.text).toContain("Threshold must be exactly 0.017.");
+    expect(parsed.text).toContain("A long diagram description");
+  });
+
+  it("uses native content when the OCR provider is unavailable", async () => {
+    vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "test");
+    extractText.mockResolvedValue({ text: ["CSS selectors match HTML elements."], totalPages: 1 });
+    generateWithFile.mockRejectedValue(new Error("provider unavailable"));
+    const parsed = await parsePdf({ bytes: new Uint8Array([1]), filename: "css.pdf" });
+    expect(parsed.text).toContain("CSS selectors");
+    expect(parsed.warnings.join(" ")).toContain("대체");
+    expect(destroy).toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+
+  it("surfaces billing failures even if native PDF text is available", async () => {
+    vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "test");
+    extractText.mockResolvedValue({ text: ["Readable native page"], totalPages: 1 });
+    generateWithFile.mockRejectedValue(new ProviderBillingError("google", "credits"));
+    try {
+      await expect(
+        parsePdf({ bytes: new Uint8Array([1]), filename: "billing.pdf" }),
+      ).rejects.toThrow("Gemini API 크레딧이 부족");
+      expect(generateWithFile).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("rejects a scan when OCR fails instead of sending page-failure labels to AI", async () => {
+    vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "test");
+    extractText.mockResolvedValue({ text: ["", ""], totalPages: 2 });
+    generateWithFile.mockRejectedValue(new Error("provider unavailable"));
+    await expect(
+      parsePdf({ bytes: new Uint8Array([1]), filename: "scan.pdf" }),
+    ).rejects.toMatchObject({
+      reason: "extraction-failed",
+    });
+    vi.unstubAllEnvs();
+  });
+
+  it("does not mistake page markers for complete extraction", async () => {
+    vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "test");
+    extractText.mockResolvedValue({ text: [""], totalPages: 1 });
+    generateWithFile.mockResolvedValue({ text: "=== Page 1 ===\npartial", finishReason: "length" });
+    await expect(
+      parsePdf({ bytes: new Uint8Array([1]), filename: "scan.pdf" }),
+    ).rejects.toMatchObject({
+      reason: "extraction-failed",
+    });
+    vi.unstubAllEnvs();
+  });
+
+  it("releases the PDF worker when text extraction throws", async () => {
+    vi.stubEnv("PDF_OCR_VENDOR", "off");
+    extractText.mockRejectedValue(new Error("corrupt PDF"));
+    await expect(
+      parsePdf({ bytes: new Uint8Array([1]), filename: "corrupt.pdf" }),
+    ).rejects.toThrow();
+    expect(destroy).toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+});
+
+it("keeps all 100 absolute page numbers across locally numbered OCR chunks", async () => {
+  const { PDFDocument } = await import("pdf-lib");
+  const pdf = await PDFDocument.create();
+  for (let i = 0; i < 100; i++) pdf.addPage();
+  vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "test");
+  vi.stubEnv("PDF_OCR_VENDOR", "google");
+  getDocumentProxy.mockResolvedValue({ loadingTask: { destroy } });
+  extractText.mockResolvedValue({
+    text: Array.from({ length: 100 }, (_, i) => `Plain page ${i + 1}`),
+    totalPages: 100,
+  });
+  let start = 0;
+  let active = 0;
+  let peak = 0;
+  generateWithFile.mockImplementation(async ({ fileBytes }: { fileBytes: Uint8Array }) => {
+    const chunk = await PDFDocument.load(fileBytes);
+    const length = chunk.getPageCount();
+    const originalStart = start;
+    start += length;
+    active += 1;
+    peak = Math.max(peak, active);
+    await new Promise((resolve) => setTimeout(resolve, originalStart === 0 ? 25 : 5));
+    const text = Array.from(
+      { length },
+      (_, i) =>
+        `=== Page ${i + 1} ===\nOCR contents from original source page ${originalStart + i + 1}`,
+    ).join("\n\n");
+    active -= 1;
+    return { text, finishReason: "stop" };
+  });
+  try {
+    const output = await parsePdf({
+      bytes: await pdf.save(),
+      filename: "100.pdf",
+      mimeType: "application/pdf",
+    });
+    expect([...output.text.matchAll(/^=== Page (\d+) ===$/gm)].map((m) => Number(m[1]))).toEqual(
+      Array.from({ length: 100 }, (_, i) => i + 1),
+    );
+    expect(output.text).toContain("OCR contents from original source page 100");
+    expect(generateWithFile).toHaveBeenCalledTimes(25);
+    expect(peak).toBe(3);
+  } finally {
+    vi.unstubAllEnvs();
+    generateWithFile.mockReset();
+  }
+});
+
+it("limits scan chunks to two pages and six simultaneous requests", async () => {
+  const { PDFDocument } = await import("pdf-lib");
+  const pdf = await PDFDocument.create();
+  for (let i = 0; i < 13; i++) pdf.addPage();
+  vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "test");
+  vi.stubEnv("PDF_OCR_VENDOR", "google");
+  extractText.mockResolvedValue({ text: Array(13).fill(""), totalPages: 13 });
+  const sizes: number[] = [];
+  let active = 0;
+  let peak = 0;
+  generateWithFile.mockImplementation(async ({ fileBytes }: { fileBytes: Uint8Array }) => {
+    const pages = (await PDFDocument.load(fileBytes)).getPageCount();
+    sizes.push(pages);
+    peak = Math.max(peak, ++active);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    active--;
+    return {
+      text: Array.from({ length: pages }, (_, i) => `=== Page ${i + 1} ===\nScanned text`).join(
+        "\n\n",
+      ),
+      finishReason: "stop",
+    };
+  });
+
+  try {
+    const parsed = await parsePdf({ bytes: await pdf.save(), filename: "scan.pdf" });
+    expect(sizes).toEqual([2, 2, 2, 2, 2, 2, 1]);
+    expect(peak).toBe(6);
+    expect(
+      [...parsed.text.matchAll(/^=== Page (\d+) ===$/gm)].map((match) => Number(match[1])),
+    ).toEqual(Array.from({ length: 13 }, (_, i) => i + 1));
+  } finally {
+    vi.unstubAllEnvs();
+    generateWithFile.mockReset();
+  }
+});
+
+it("aborts slow OCR before the host timeout rather than leaving jobs pending", async () => {
+  vi.useFakeTimers();
+  vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "test");
+  extractText.mockResolvedValue({ text: [""], totalPages: 1 });
+  let extractionSignal: AbortSignal | undefined;
+  generateWithFile.mockImplementation(({ abortSignal }: { abortSignal: AbortSignal }) => {
+    extractionSignal = abortSignal;
+    return new Promise(() => {});
+  });
+  try {
+    const parsing = parsePdf({ bytes: new Uint8Array([1]), filename: "slow.pdf" });
+    const rejected = expect(parsing).rejects.toMatchObject({
+      reason: "extraction-failed",
+      message: expect.stringContaining("나누어"),
+    });
+    await vi.advanceTimersByTimeAsync(260_000);
+    await rejected;
+    expect(extractionSignal?.aborted).toBe(true);
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  }
+});
+
+it("meters a discarded OCR response and stops on an accounting failure", async () => {
+  generateWithFile.mockReset();
+  const { ExtractionUsageError } = await import("./types");
+  vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "test");
+  extractText.mockResolvedValue({ text: ["Native fallback content is readable."], totalPages: 1 });
+  const response = { text: "=== Page 1 ===\npartial output", finishReason: "length" };
+  generateWithFile.mockResolvedValue(response);
+  const onUsage = vi.fn().mockRejectedValue(new ExtractionUsageError("metering failed"));
+  try {
+    await expect(
+      parsePdf({ bytes: new Uint8Array([1]), filename: "meter.pdf", onUsage }),
+    ).rejects.toThrow("metering failed");
+    expect(onUsage).toHaveBeenCalledWith(response);
+    expect(generateWithFile).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllEnvs();
+    generateWithFile.mockReset();
+  }
 });

@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-> **2026-09-17 구현 기준:** 실제 구조·진행 상태는 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/STATUS.md](docs/STATUS.md), [점검 보고서](docs/audit/2026-09-17-feature-audit.md)를 우선 확인한다. 모델 라우팅은 `getModelIdFor()`/`resolveModel()`가 단일 출처이며 `TOOL_MODEL`만으로 판단하지 않는다. 문서의 과거 모델·버전·가격은 lockfile과 공식 자료를 재확인한다.
+> **2026-12-05 구현 기준:** 실제 구조·진행 상태는 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/STATUS.md](docs/STATUS.md), [점검 보고서](docs/audit/2026-12-05-workspace-refresh.md)를 우선 확인한다. 모델 라우팅은 `getModelIdFor()`/`resolveModel()`가 단일 출처이며 `TOOL_MODEL`만으로 판단하지 않는다. 문서의 과거 모델·버전·가격은 lockfile과 공식 자료를 재확인한다.
 
 이 파일은 Claude Code가 이 저장소에서 코드를 작성할 때 따르는 **행동 규칙**입니다.
 규칙 외 정보는 별도 문서로 분리:
@@ -29,17 +29,12 @@
 
 ## 1. 스택 & 모델 라우팅 (★ 비용 통제)
 
-- **Next.js 16.2.4 + React 19.2.4 (App Router)** — breaking change 큼. 라우팅·서버 컴포넌트·캐싱 코드 작성 전에 `node_modules/next/dist/docs/` 먼저 읽는다.
-- **Tailwind v4** (`@tailwindcss/postcss`) — 외부 폰트(Pretendard CDN)는 `@import "tailwindcss"` 앞에 와야 함.
-- **AI SDK** — Vercel AI SDK v6 (`ai`) + `@ai-sdk/anthropic` + `@ai-sdk/google` SDK **직접 사용**. AI Gateway는 보류(카드·크레딧 필요). 인증: `ANTHROPIC_API_KEY`(필수) + `GOOGLE_GENERATIVE_AI_API_KEY`(vendor 플래그 켤 때). prompt caching(`cache_control: { type: "ephemeral", ttl: "1h" }`)은 Anthropic에서만 의미. 새 도구는 [src/lib/claude.ts](src/lib/claude.ts) 패턴 복제.
-- **모델 라우팅** (★ 비용 통제, 2026-07-24 전면 Gemini 전환) — 라우팅은 `resolveModel()`. **전체 표·실측 A/B 근거는 [docs/COST.md](docs/COST.md)가 단일 출처.** 모든 도구가 Gemini(Claude는 env 원복용으로만 남김). 아래는 env override 없는 기본값.
-  - **Gemini 3.5 Flash-Lite** (`gemini-3.5-flash-lite`, $0.30/$2.50) — 대부분: **quiz** · summarize · **chat**(자료RAG) · chat-free · exam-extract · **exam-solve** · **report-structure** · **quiz-grade** · **quiz-verify** · event-parse · pdf-ocr. 실측으로 판정·풀이·요약·챗 다 통과(COST §9). quiz는 강화 파이프라인(verbatim + evidence검증 + **의미 dedup** + 스마트 topup + 2차 검수)이 전제 — 빼면 안 됨.
-  - **Gemini 3.6 Flash** (`gemini-3.6-flash`, $1.50/$7.50) — 위저드: presentation · wizard-assignment/exam/cram. Flash-Lite는 발표 슬라이드 감각 약해 탈락 → 상위 Flash.
-  - **Gemini 3.1 Pro** (`gemini-3.1-pro-preview`, $2/$12, **thinking budget 512**) — Vision: syllabus-extract · timetable-extract. 실측 시간표 요일 9/9(Flash-Lite 오추출). thinking 낮춰 정확도 유지 + 5.6배 빠름. **3.x Pro는 thinking 0 거부** → `callProviderOptions`가 512로 자동 설정.
-  - **모델 추가 시 3곳 동기화 필수**: `modelTier`(tier 분류) + `PRICING`(단가) + `estimateCost`(분기). 하나라도 빠지면 비용 집계 틀어짐.
-  - 도구별 env 원복 안전판(전부 Gemini→Claude): `QUIZ_MODEL_VENDOR=anthropic` · `CHAT_MODEL=haiku` · `EXAM_SOLVE_MODEL=haiku` · `QUIZ_GRADE_MODEL=haiku` · `QUIZ_VERIFY_MODEL=haiku` · `SYLLABUS_MODEL=haiku|sonnet` · `SUMMARY_MODEL_VENDOR=anthropic` 등.
-  - ⚠️ **프로덕션(Vercel) env는 코드에서 확인 불가** — 실제 prod 모델 확정은 `vercel env ls` 필요.
-  - ⚠️ **post-mortem은 미구현**(실제 AI 호출 0건, 라우팅 라벨만).
+- **Next.js 16.5.0 + React 19.3.1 (App Router)** — breaking change 큼. 라우팅·서버 컴포넌트·캐싱 코드 작성 전에 `node_modules/next/dist/docs/` 먼저 읽는다.
+- **Tailwind CSS 4.3.5** (`@tailwindcss/postcss`) — 외부 폰트(Pretendard CDN)는 `@import "tailwindcss"` 앞에 와야 함.
+- **AI SDK** — Vercel AI SDK 6.0.343와 Anthropic·Google 어댑터로 공급자를 직접 호출한다. 각 공급자의 서버 키를 해당 경로에서 사용한다. 시험 공지 분석은 [전용 Markdown](src/prompts/exam-instructions.md)을 읽는다. 전체 프롬프트 경계와 실행 방법은 [프롬프트 운영](docs/PROMPTS.md)을 따른다.
+- **모델 라우팅** — src/lib/claude.ts의 TOOL_MODEL과 resolveModel()이 기본값과 환경변수 우선순위를 정한다. 요약·문제 생성은 Haiku 5.5가 기본이고, 시험 공지 분석은 EXAM_EXTRACT 경로를 함께 사용한다. [현행 모델·환경 설정](docs/AI-MODELS.md)과 [토큰·비용 상한](docs/AI-OPERATIONS.md)을 확인한다.
+  - 모델을 추가할 때 허용 목록, 공급자 분류, 요청 옵션, 단가·실측 평가를 함께 갱신한다. 공급자별 캐시 계량은 [src/lib/claude.ts](src/lib/claude.ts)의 기존 경로를 사용한다.
+  - 로컬 잠금 파일과 CI 기준 버전은 [기술 도구 점검](docs/TOOLCHAIN.md)을 따른다.
 - **Supabase** (Auth + Postgres + Storage + Realtime). RLS 켜둠, 어드민 작업은 service-role로 우회 + userId를 세션과 재검증. (pgvector 미사용 — RAG는 풀텍스트 기반. 단 quiz **의미 dedup**은 `gemini-embedding-001` 임베딩을 런타임에서 코사인 비교만 하고 저장 안 함 — [semantic-dedup.ts](src/lib/services/semantic-dedup.ts).)
 - **Remotion 사용 X** — 이전 프로젝트와 혼동 주의. 영상 생성 없음.
 - **언어**: UI·콘텐츠·프롬프트 한국어. 변수명·함수명·주석 영어.
@@ -56,7 +51,8 @@ npm run typecheck    # tsc --noEmit (빠른 타입 체크)
 npm run check        # Biome lint + format
 npm run check:fix    # Biome lint + format --write
 npm run test         # Vitest 1회
-npm run verify:env   # .env.local 환경변수 누락 검사
+npm run verify:env   # .env.local 설정과 연결 읽기 검사
+npm run verify:migrations  # SQL 파일과 연결 DB 이력 비교
 ```
 
 린트·포맷은 **Biome**, 테스트는 **Vitest**. UI 검증은 [docs/ARCHITECTURE.md §10](docs/ARCHITECTURE.md#10-디자인-검증-워크플로-ui-작업-끝낼-때마다).

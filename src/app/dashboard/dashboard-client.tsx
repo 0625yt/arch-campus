@@ -24,19 +24,6 @@ function useNow(initialNow: string): Date {
   return now;
 }
 
-/**
- * Dashboard client wrapper — 시간표 풀폭 구조 (구조안 A).
- *
- *   ┌─ heading (이름)
- *   ├─ 주간 날짜 strip + 지금/다음 (NowBanner)
- *   ├─ ┌──────────────────────────────────────┐
- *   │  │        시간표 — 가로 풀폭 (주인공)      │
- *   │  └──────────────────────────────────────┘
- *   └─ 하단 3카드 (긴급·다음 일정·진척)
- *
- * 빈 사이드레일 제거 → 시간표가 풀폭으로 넓어짐. "내일 첫 강의"는 다음 일정 카드가 담당.
- * 헤더·배너·하단카드는 shrink-0 고정, 시간표만 flex-1.
- */
 export function DashboardClient({
   courses,
   hasTimetable,
@@ -47,6 +34,8 @@ export function DashboardClient({
   semesterGpa,
   cumulativeGpa,
   semesterLabel,
+  currentTerm = true,
+  timetableImportHref,
 }: {
   courses: CourseListItem[];
   hasTimetable: boolean;
@@ -57,6 +46,8 @@ export function DashboardClient({
   semesterGpa: GpaSummary;
   cumulativeGpa: GpaSummary;
   semesterLabel: string;
+  currentTerm?: boolean;
+  timetableImportHref?: string;
 }) {
   const [openCourse, setOpenCourse] = useState<CourseListItem | null>(null);
   const now = useNow(initialNow);
@@ -73,22 +64,30 @@ export function DashboardClient({
           cumulativeGpa={cumulativeGpa}
           semesterLabel={semesterLabel}
         />
-        <div className="fade-up fade-up-1 mt-2 sm:mt-3">
-          <SpineCard courses={courses} now={now} />
-        </div>
+        {hasTimetable && currentTerm && (
+          <div className="fade-up fade-up-1 mt-3">
+            <SpineCard courses={courses} now={now} />
+          </div>
+        )}
       </div>
 
       {/* 시간표 — 가로 풀폭. 모바일에서 위/아래 요소가 공간을 다 먹으면 flex-1이 0으로
           짜부라져 "요일 헤더만 보이고 강의 칸이 안 보이던" 버그 → min-h로 바닥을 보장.
           이 최소 높이를 넘으면 page가 스크롤되며 강의 칸은 항상 보인다. */}
       <div
-        className={`fade-up fade-up-2 mt-2.5 flex min-w-0 flex-1 flex-col sm:mt-5 ${hasTimetable ? "min-h-[340px] overflow-hidden sm:min-h-0" : ""}`}
+        className={`fade-up fade-up-2 mt-3 flex min-w-0 flex-1 flex-col sm:mt-5 ${hasTimetable ? "min-h-[340px] overflow-hidden sm:min-h-[280px]" : ""}`}
       >
-        <TimetableHero courses={courses} now={now} onPickCourse={(c) => setOpenCourse(c)} />
+        <TimetableHero
+          courses={courses}
+          now={now}
+          onPickCourse={setOpenCourse}
+          currentTerm={currentTerm}
+          timetableImportHref={timetableImportHref}
+        />
       </div>
 
       <div className="fade-up fade-up-3 mt-2.5 shrink-0 sm:mt-5">
-        <BottomCards signals={signals} events={events} courses={courses} />
+        <BottomCards signals={signals} events={events} courses={courses} now={now} />
       </div>
 
       <CourseSheet course={openCourse} onClose={() => setOpenCourse(null)} />

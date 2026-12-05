@@ -25,6 +25,7 @@ export function ConfirmDialog({
   confirmLabel = "확인",
   cancelLabel = "취소",
   destructive = false,
+  focusCancel = false,
   onConfirm,
   onClose,
   children,
@@ -35,6 +36,7 @@ export function ConfirmDialog({
   confirmLabel?: string;
   cancelLabel?: string;
   destructive?: boolean;
+  focusCancel?: boolean;
   onConfirm: () => Promise<void> | void;
   onClose: () => void;
   /** 옵션 — 본문 추가 위젯 (scope 토글 같은 것) */
@@ -42,14 +44,15 @@ export function ConfirmDialog({
 }) {
   const [busy, setBusy] = useState(false);
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
 
   // 열리면 primary에 default focus (Enter 키로 즉시 진행)
   useEffect(() => {
     if (open) {
-      const t = setTimeout(() => confirmRef.current?.focus(), 40);
+      const t = setTimeout(() => (focusCancel ? cancelRef : confirmRef).current?.focus(), 40);
       return () => clearTimeout(t);
     }
-  }, [open]);
+  }, [open, focusCancel]);
 
   async function handleConfirm() {
     if (busy) return;
@@ -82,6 +85,7 @@ export function ConfirmDialog({
         */}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button
+            ref={cancelRef}
             type="button"
             onClick={onClose}
             disabled={busy}

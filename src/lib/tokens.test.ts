@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { breakdown, checkBudget, countTokens } from "./tokens";
+import { breakdown, checkBudget, countTokens, countTokensAsync } from "./tokens";
 
 describe("countTokens", () => {
   it("returns 0 for empty", () => {
@@ -35,4 +35,24 @@ describe("checkBudget", () => {
     expect(result.ok).toBe(false);
     expect(result.message).toMatch(/예산/);
   });
+});
+
+it("uses the same local BPE estimate before and after async calls, including special-token spellings", async () => {
+  for (const text of [
+    "한국어의 띄어쓰기와 자모 한글",
+    "<|endoftext|> literal data",
+    "表 1: x² + y² = r² 😀",
+    "hello world",
+  ]) {
+    const before = countTokens(text);
+    expect(await countTokensAsync(text)).toBe(before);
+    expect(countTokens(text)).toBe(before);
+  }
+  expect(countTokens("hello world")).toBe(2);
+});
+
+it("counts pathological long unbroken text in bounded work", () => {
+  const count = countTokens("x".repeat(100_000));
+  expect(count).toBeGreaterThan(0);
+  expect(count).toBeLessThan(100_000);
 });

@@ -1,10 +1,9 @@
 import { redirect } from "next/navigation";
 import { AppleHero, AppleHeroTopBar } from "@/components/apple-hero";
 import { AppleShell } from "@/components/apple-shell";
-import { WizardHistorySidebar } from "@/components/wizard-history-sidebar";
 import { tryGetOwnerId } from "@/lib/auth";
-import { listAllWizardHistory } from "@/lib/data/wizard-history";
 import { getAdminSupabase } from "@/lib/supabase/admin";
+import { ToolWorkbench } from "../tool-workbench";
 import { type CourseOption, ExamCramWizard, type MaterialOption } from "./wizard";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +13,7 @@ export default async function ExamCramPage() {
   if (!ownerId) redirect("/login");
 
   const admin = getAdminSupabase();
-  const [{ data: coursesRaw }, { data: materialsRaw }, history] = await Promise.all([
+  const [{ data: coursesRaw }, { data: materialsRaw }] = await Promise.all([
     admin
       .from("courses")
       .select("id, name, color")
@@ -27,7 +26,6 @@ export default async function ExamCramPage() {
       .eq("owner_id", ownerId)
       .order("uploaded_at", { ascending: false })
       .limit(80),
-    listAllWizardHistory({ ownerId }),
   ]);
 
   const courses: CourseOption[] = (coursesRaw ?? []).map((c) => ({
@@ -44,10 +42,9 @@ export default async function ExamCramPage() {
   }));
 
   return (
-    <div className="lg:pr-[280px]">
-      <WizardHistorySidebar items={history} pageTitle="시험 벼락치기" />
-      <AppleShell width="narrow">
-        <AppleHeroTopBar back={{ href: "/dashboard/tools", label: "도구" }} chip="시험 · 3단계" />
+    <AppleShell width="wide">
+      <AppleHeroTopBar back={{ href: "/dashboard/tools", label: "도구" }} chip="시험 · 3단계" />
+      <ToolWorkbench tool="exam-cram" materials={materials}>
         <AppleHero
           eyebrow="시험 벼락치기"
           eyebrowColor="var(--color-urgent)"
@@ -55,11 +52,10 @@ export default async function ExamCramPage() {
           titleMuted="한 블록씩"
           sub="자료에서 단원 우선순위 · 시간 블록 · 자기 점검 질문까지. 평균 1분 안쪽."
         />
-
         <div className="mt-6 fade-up fade-up-3 sm:mt-8">
           <ExamCramWizard courses={courses} materials={materials} />
         </div>
-      </AppleShell>
-    </div>
+      </ToolWorkbench>
+    </AppleShell>
   );
 }

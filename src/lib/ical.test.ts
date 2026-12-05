@@ -46,5 +46,28 @@ describe("iCalendar export", () => {
 
   it("escapes backslashes", () => {
     expect(escapeIcalText("A\\B")).toBe("A\\\\B");
+    expect(escapeIcalText("A\rB")).toBe("A\\nB");
+  });
+
+  it("folds Korean titles by byte and preserves an inclusive all-day span", () => {
+    const title = "건축설계 최종 발표 🏛️ ".repeat(8);
+    const text = createIcalendar([
+      {
+        id: "event-3",
+        title,
+        notes: null,
+        startsAt: "2026-09-29T15:00:00Z",
+        endsAt: "2026-10-01T14:59:00Z",
+        allDay: true,
+        location: null,
+        recurrenceRule: null,
+        reminderMinutes: null,
+        updatedAt: "2026-09-30T05:00:00Z",
+      },
+    ]);
+    expect(text).toContain("DTEND;VALUE=DATE:20261002");
+    expect(text).toContain("LAST-MODIFIED:20260930T050000Z");
+    expect(text.replace(/\r\n /g, "")).toContain(`SUMMARY:${title}\r\n`);
+    expect(text.split("\r\n").every((line) => Buffer.byteLength(line) <= 75)).toBe(true);
   });
 });

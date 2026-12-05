@@ -1,7 +1,9 @@
 import "server-only";
 import { z } from "zod";
 import type { CourseGrade, SemesterTerm } from "@/lib/academic";
+import { type CoreSummaryT, readCoreSummary } from "@/lib/core-summary";
 import { SummarizeOutput, type SummarizeOutputT } from "@/lib/schemas";
+import type { StudyPeriod } from "@/lib/study-period";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 
@@ -27,10 +29,12 @@ export interface MaterialDetail {
   uploadedAt: string;
   course: { id: string; name: string; color: string | null } | null;
   summary: SummarizeOutputT | null;
+  coreSummary: CoreSummaryT | null;
   summaryKeywords: string[] | null;
   lastSummarizedAt: string | null;
   mimeType: string | null;
   storagePath: string | null;
+  studyPeriod?: StudyPeriod | null;
 }
 
 export interface MaterialListItem {
@@ -41,6 +45,11 @@ export interface MaterialListItem {
   uploadedAt: string;
   hasSummary: boolean;
   courseId: string | null;
+}
+
+export interface CourseMaterialItem extends MaterialListItem {
+  period: StudyPeriod | null;
+  summaryStatus: "ready" | "unread" | "processing" | "failed";
 }
 
 export interface QuizSourceMaterial {
@@ -90,6 +99,7 @@ interface MaterialDetailRaw {
   courses: Pick<CourseRow, "id" | "name" | "color"> | null;
   mime_type: string | null;
   storage_path: string | null;
+  study_period: StudyPeriod | null;
 }
 
 interface QuizSourceRaw {
@@ -110,7 +120,7 @@ export async function getMaterialDetail(opts: {
   const { data, error } = await admin
     .from("materials")
     .select(
-      "id, title, type, page_count, uploaded_at, summary_payload, summary_keywords, last_summarized_at, course_id, mime_type, storage_path, courses(id, name, color)",
+      "id, title, type, page_count, uploaded_at, summary_payload, summary_keywords, last_summarized_at, course_id, mime_type, storage_path, study_period, courses(id, name, color)",
     )
     .eq("id", opts.materialId)
     .eq("owner_id", opts.ownerId)
@@ -128,32 +138,52 @@ export async function getMaterialDetail(opts: {
     uploadedAt: row.uploaded_at,
     course: extractCourse(row.courses),
     summary: parseSummary(row.summary_payload),
+    coreSummary: readCoreSummary(row.summary_payload),
     summaryKeywords: row.summary_keywords ?? null,
     lastSummarizedAt: row.last_summarized_at,
     mimeType: row.mime_type,
     storagePath: row.storage_path,
+    studyPeriod: row.study_period,
   };
 }
 
 export async function listMaterialsByCourse(opts: {
   ownerId: string;
   courseId: string;
-}): Promise<MaterialListItem[]> {
+}): Promise<CourseMaterialItem[]> {
   const admin = getAdminSupabase();
-  const { data, error } = await admin
-    .from("materials")
-    .select("id, title, type, page_count, uploaded_at, summary_payload, course_id")
-    .eq("owner_id", opts.ownerId)
-    .eq("course_id", opts.courseId)
-    .neq("type", "syllabus")
-    .order("uploaded_at", { ascending: false });
-
-  if (error || !data) return [];
-  return data.map(toListItem);
+  const { data, error } = await admin.rpc("list_course_material_library", {
+    p_owner: opts.ownerId,
+    p_course: opts.courseId,
+  });
+  if (error) throw error;
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    title: row.title,
+    type: row.type,
+    pageCount: row.page_count,
+    uploadedAt: row.uploaded_at,
+    courseId: row.course_id,
+    hasSummary: row.has_summary,
+    period: row.study_period,
+    summaryStatus:
+      row.has_summary || row.job_status === "done"
+        ? "ready"
+        : row.job_status === "error"
+          ? "failed"
+          : row.job_status === "running" || row.job_status === "pending"
+            ? "processing"
+            : "unread",
+  }));
 }
 
-export async function listOrphanMaterials(opts: { ownerId: string }): Promise<MaterialListItem[]> {
+export async function listOrphanMaterials(opts: {
+  ownerId: string;
+  offset?: number;
+  limit?: number;
+}): Promise<MaterialListItem[]> {
   const admin = getAdminSupabase();
+  const offset = opts.offset ?? 0;
   const { data, error } = await admin
     .from("materials")
     .select("id, title, type, page_count, uploaded_at, summary_payload, course_id")
@@ -161,7 +191,8 @@ export async function listOrphanMaterials(opts: { ownerId: string }): Promise<Ma
     .is("course_id", null)
     .neq("type", "syllabus")
     .order("uploaded_at", { ascending: false })
-    .limit(50);
+    .order("id")
+    .range(offset, offset + (opts.limit ?? 50) - 1);
 
   if (error || !data) return [];
   return data.map(toListItem);
@@ -170,18 +201,25 @@ export async function listOrphanMaterials(opts: { ownerId: string }): Promise<Ma
 /** `내 문제` 화면에서 곧바로 출제할 수 있는 최근 자료 목록. */
 export async function listQuizSourceMaterials(opts: {
   ownerId: string;
+  courseId?: string | null;
+  ids?: string[];
   limit?: number;
 }): Promise<QuizSourceMaterial[]> {
   const admin = getAdminSupabase();
-  const { data, error } = await admin
+  if (opts.ids?.length === 0) return [];
+  let query = admin
     .from("materials")
     .select(
       "id, title, type, uploaded_at, course_id, full_text, courses(name, color, semester_year, semester_term)",
     )
     .eq("owner_id", opts.ownerId)
-    .neq("type", "syllabus")
     .order("uploaded_at", { ascending: false })
     .limit(opts.limit ?? 100);
+  if (opts.courseId !== undefined)
+    query =
+      opts.courseId === null ? query.is("course_id", null) : query.eq("course_id", opts.courseId);
+  query = opts.ids ? query.in("id", opts.ids) : query.neq("type", "syllabus");
+  const { data, error } = await query;
 
   if (error || !data) return [];
 
@@ -208,12 +246,17 @@ export async function getCourseByRouteKey(opts: { ownerId: string; key: string }
   location: string | null;
   termStart: string | null;
   termEnd: string | null;
-  materials: MaterialListItem[];
+  category: CourseCategory;
+  semesterYear: number | null;
+  semesterTerm: SemesterTerm | null;
+  materials: CourseMaterialItem[];
 } | null> {
   const admin = getAdminSupabase();
   const baseQuery = admin
     .from("courses")
-    .select("id, name, professor, color, schedule, location, term_start, term_end")
+    .select(
+      "id, name, professor, color, schedule, location, term_start, term_end, category, semester_year, semester_term",
+    )
     .eq("owner_id", opts.ownerId)
     .eq("archived", false);
   const isId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
@@ -239,6 +282,9 @@ export async function getCourseByRouteKey(opts: { ownerId: string; key: string }
     location: course.location,
     termStart: course.term_start,
     termEnd: course.term_end,
+    category: course.category,
+    semesterYear: course.semester_year,
+    semesterTerm: course.semester_term,
     materials,
   };
 }

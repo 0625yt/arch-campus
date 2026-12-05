@@ -215,7 +215,7 @@ Default rhythm:
 
 ### 3. One Action Color, Small Status Colors
 
-Cobalt is the only interaction color. It marks selected state, primary links, upload focus, and critical navigation affordances. Urgent, warn, success, and course colors are allowed only as small status signals: dots, thin bars, event chips, short badges, and tiny text.
+Cobalt marks selected state, primary links, upload focus, and navigation. Express status with short text, thin lines, or event backgrounds. Use course color as a readable tint on the calendar entry.
 
 Never paint a large surface urgent red or course green. Large colored panels make the app feel like a toy dashboard instead of a campus tool.
 
@@ -293,7 +293,7 @@ Use panels for real grouped tools: upload intake, command palette, settings-like
 
 Rows are the main grammar for academic work. A row should usually contain:
 
-- Small status dot or course color.
+- Status text where the status changes what the user can do.
 - Title.
 - One metadata line.
 - Optional right action revealed on hover.
@@ -309,7 +309,7 @@ Button rules:
 - Minimum touch target: 40px visually, 44px when isolated.
 - One primary action per local surface.
 - Avoid three same-weight buttons in one row.
-- Use `rounded-lg` or 8px unless the control is a pill by nature.
+- Use `rounded-lg` or 8px for actions and filters. Use the border, background, and visible label for selection.
 
 ### Event Chips
 

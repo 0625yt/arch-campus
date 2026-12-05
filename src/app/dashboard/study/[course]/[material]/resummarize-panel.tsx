@@ -1,7 +1,9 @@
 "use client";
 
 import { useId, useState } from "react";
+import { SummaryScopePicker } from "@/components/summary-scope-picker";
 import { MAX_STYLES_PER_REQUEST, type SummaryStyle } from "@/lib/material-policy";
+import type { SummaryScope } from "@/lib/summary-scope";
 import { SummarizeNowButton } from "./summarize-now-button";
 
 const SUMMARY_PRESETS: ReadonlyArray<{ style: SummaryStyle; label: string }> = [
@@ -37,6 +39,7 @@ export function ResummarizePanel({
   const inputId = useId();
   const [selectedStyles, setSelectedStyles] = useState<Set<SummaryStyle>>(() => new Set());
   const [intentNote, setIntentNote] = useState("");
+  const [summaryScope, setSummaryScope] = useState<SummaryScope>("full");
   const trimmed = intentNote.trim();
   const atMax = selectedStyles.size >= MAX_STYLES_PER_REQUEST;
 
@@ -59,6 +62,9 @@ export function ResummarizePanel({
         <p className="mt-2 text-[14px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]">
           원하시는 방향에 맞게 요청해주세요. 자료 안에서 강조할 지점만 적어주세요.
         </p>
+        <div className="mt-5">
+          <SummaryScopePicker value={summaryScope} onChange={setSummaryScope} />
+        </div>
         <fieldset className="mt-5">
           <legend className="text-[12px] wght-620 text-[var(--color-apple-ink)]">정리 방식</legend>
           <p className="mt-1 text-[11px] tabular-nums text-[var(--color-apple-muted)]">
@@ -90,20 +96,25 @@ export function ResummarizePanel({
         <label htmlFor={inputId} className="sr-only">
           요약에 반영할 추가 요청
         </label>
-        <input
+        <textarea
           id={inputId}
-          type="text"
+          rows={3}
+          maxLength={120}
           value={intentNote}
           onChange={(e) => setIntentNote(e.target.value.slice(0, 120))}
-          placeholder="예: 시험 직전 정리, 표 위주, 예문은 영어 그대로"
-          className="mt-4 w-full rounded-full border border-[var(--color-apple-hairline)] bg-white px-4 py-2.5 text-[13.5px] wght-450 text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)] placeholder:text-[var(--color-apple-muted)]/55"
+          placeholder="예: 3~5장은 자세히, 차이점은 비교표로, 과정은 단계 도식으로. 영어 예문은 유지"
+          className="mt-4 w-full resize-y rounded-xl border border-[var(--color-apple-hairline)] bg-white px-4 py-2.5 text-[13.5px] wght-450 text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)] placeholder:text-[var(--color-apple-muted)]/55"
         />
+        <p className="mt-2 text-xs text-[var(--color-apple-muted)]">
+          비교표와 단계 도식은 자료에 근거가 있을 때 함께 정리하고 PDF에도 담아요.
+        </p>
         <div className="mt-5 flex items-center justify-between gap-3">
           <p className="text-[11px] wght-450 tabular-nums text-[var(--color-apple-muted)]">
             {trimmed.length}/120
           </p>
           <SummarizeNowButton
             materialId={materialId}
+            summaryScope={summaryScope}
             styles={Array.from(selectedStyles)}
             intentNote={trimmed || undefined}
           />

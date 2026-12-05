@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { pickRequestContext, recordAudit } from "@/lib/audit";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
+import { forgetExtractions } from "@/lib/parsers/cache";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
@@ -143,6 +144,7 @@ export async function DELETE(
   await admin.from("profiles").delete().eq("id", ownerId);
 
   // 3) auth.user 삭제 — 세션·refresh token 즉시 폐기
+  forgetExtractions(ownerId);
   const { error: authErr } = await admin.auth.admin.deleteUser(ownerId);
   if (authErr) {
     console.error("[account.delete] auth deleteUser failed", { error: authErr.message });

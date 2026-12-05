@@ -1,23 +1,30 @@
 import "server-only";
+import type { z } from "zod";
+import type { ReportType } from "@/lib/assignment-types";
+import type { DraftOutputModeT } from "@/lib/assignment-workspace";
 import { estimateCost, generate, getModelIdFor, getModelVendor } from "@/lib/claude";
+import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { loadPrompt } from "@/lib/prompts";
-import { parseModelJson, ReportStructureOutput, type ReportStructureOutputT } from "@/lib/schemas";
+import {
+  AssignmentTableResponse,
+  parseModelJson,
+  ReportSection,
+  ReportStructureOutput,
+  type ReportStructureOutputT,
+} from "@/lib/schemas";
+import { applyAssignmentReview, reviewAssignment } from "@/lib/services/assignment-review";
+import {
+  evidenceNotesForDraft,
+  fitDraftAllocation,
+  outputModeInstruction,
+  verifiedRubricChecks,
+} from "@/lib/services/draft-constraints";
+import { prepareWizardSources } from "@/lib/services/wizard-sources";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import { breakdown } from "@/lib/tokens";
+import { WIZARD_DRAFT_NOTICE } from "@/lib/wizard-limits";
 
-/**
- * 리포트 구조 설계 서비스 — `/api/wizards/report-structure`에서 호출.
- *
- * 사활:
- *   - **본문 문장 출력 0건**. 모든 keyQuestions가 물음표(`?`)로 끝나야 통과.
- *     평서문이 박히면 학생이 그대로 본문에 복붙 → §4 치팅 라인 위반.
- *   - sections[].estimatedPages 합이 targetPages ±25%
- *   - sections[].purpose 모두 unique
- *
- * 모델: Sonnet 4.6. 학기당 1~3건이라 비용 OK.
- */
-
-export type ReportType = "분석" | "비평" | "주장" | "비교" | "사례 연구" | "조사 보고";
+export type { ReportType } from "@/lib/assignment-types";
 export type ReportAudience = "교수님" | "조교" | "학우 발표용";
 
 export interface ReportStructureMaterialInput {
@@ -34,6 +41,9 @@ export interface ReportStructureInput {
   targetPages: number;
   audience: ReportAudience;
   constraints?: string;
+  notes?: string;
+  additionalRequest?: string;
+  outputMode?: DraftOutputModeT;
   materials: ReportStructureMaterialInput[];
 }
 
@@ -57,13 +67,24 @@ export type ReportStructureResult =
       error: string;
     };
 
+const ReportStructureResponse = ReportStructureOutput.options[0]
+  .omit({ rejected: true })
+  .extend({
+    sections: ReportSection.required({ draft: true, references: true })
+      .extend({ table: AssignmentTableResponse })
+      .array()
+      .min(3)
+      .max(8),
+  })
+  .required({ rubricChecks: true, evidenceNotes: true });
+
 export async function runReportStructure(
   input: ReportStructureInput,
 ): Promise<ReportStructureResult> {
   if (!input.topic.trim()) {
     return { ok: false, stage: "input", error: "리포트 주제가 비어 있어요." };
   }
-  if (input.targetPages < 1 || input.targetPages > 20) {
+  if (!Number.isFinite(input.targetPages) || input.targetPages < 1 || input.targetPages > 20) {
     return {
       ok: false,
       stage: "input",
@@ -73,7 +94,21 @@ export async function runReportStructure(
 
   const rulePrompt = loadPrompt("report-structure");
   const dynamicContext = buildDynamicContext(input);
-  const userInput = buildUserInput(input);
+  const sources = prepareWizardSources(
+    input.materials,
+    [input.topic, input.constraints, input.notes, input.additionalRequest]
+      .filter(Boolean)
+      .join(" "),
+  );
+  const userInput = [
+    JSON.stringify({
+      topic: input.topic,
+      rubric: input.constraints ?? "",
+      studentNotes: input.notes ?? "",
+      additionalRequest: input.additionalRequest ?? "",
+    }),
+    sources.prompt || "연결된 참고 자료 없음",
+  ].join("\n\n");
 
   const tokenBudget = breakdown({
     rule: rulePrompt,
@@ -88,7 +123,8 @@ export async function runReportStructure(
       rulePrompt,
       dynamicContext,
       userInput,
-      maxTokens: 4096,
+      responseSchema: ReportStructureResponse,
+      maxTokens: 8192,
       temperature: 0.4,
     });
   } catch (e) {
@@ -102,13 +138,16 @@ export async function runReportStructure(
     return {
       ok: false,
       stage: "ai",
-      error: "리포트 구조를 정리하지 못했어요. 잠시 후 다시 시도해주세요.",
+      error:
+        e instanceof ProviderBillingError
+          ? e.message
+          : "리포트 구조를 정리하지 못했어요. 잠시 후 다시 시도해주세요.",
     };
   }
 
-  let output: ReportStructureOutputT;
+  let output: z.infer<typeof ReportStructureResponse>;
   try {
-    output = parseModelJson(ReportStructureOutput, result.text);
+    output = parseModelJson(ReportStructureResponse, result.text);
   } catch (e) {
     await logGeneration({
       ownerId: input.ownerId,
@@ -117,7 +156,6 @@ export async function runReportStructure(
       cost: estimateCost(result.usage, result.modelId),
       status: "error",
       errorMessage: `Zod 검증 실패: ${e instanceof Error ? e.message : String(e)}`,
-      payload: { rawText: result.text.slice(0, 4000) },
     });
     return {
       ok: false,
@@ -126,25 +164,13 @@ export async function runReportStructure(
     };
   }
 
-  if (output.rejected) {
-    await logGeneration({
-      ownerId: input.ownerId,
-      modelId: result.modelId,
-      usage: result.usage,
-      cost: estimateCost(result.usage, result.modelId),
-      status: "rejected",
-      payload: { reason: output.reason },
-    });
-    return {
-      ok: true,
-      output,
-      modelId: result.modelId,
-      usage: result.usage,
-      costUsd: estimateCost(result.usage, result.modelId),
-      tokenBudget,
-    };
+  output.watermark = WIZARD_DRAFT_NOTICE;
+  output.rubricChecks = verifiedRubricChecks(output.rubricChecks, input.constraints);
+  const draftNotes = input.outputMode === "outline" ? undefined : input.notes;
+  for (const part of output.sections) {
+    sources.checkDraft(part, draftNotes);
+    if (input.materials.length) delete part.citationHint;
   }
-
   const validation = validateOutput(output, input);
   if (!validation.ok) {
     await logGeneration({
@@ -159,7 +185,52 @@ export async function runReportStructure(
     return { ok: false, stage: "validation", error: validation.reason };
   }
 
-  const costUsd = estimateCost(result.usage, result.modelId);
+  const pages = fitDraftAllocation(
+    output.sections.map((part) => part.estimatedPages),
+    input.targetPages,
+    0.1,
+    10,
+    100,
+  );
+  output.sections.forEach((part, index) => {
+    part.estimatedPages = pages[index];
+  });
+  const parts = output.sections.map((part) => ({
+    id: part.order,
+    title: part.title,
+    draft: part.draft,
+    references: part.references,
+  }));
+  const review = await reviewAssignment({
+    kind: input.reportType,
+    topic: input.topic,
+    rubric: input.constraints,
+    studentNotes: draftNotes,
+    additionalRequest: input.additionalRequest,
+    parts,
+  });
+  const costUsd = estimateCost(result.usage, result.modelId) + (review?.costUsd ?? 0);
+  if (review?.billingError) {
+    await logGeneration({
+      ownerId: input.ownerId,
+      modelId: result.modelId,
+      usage: result.usage,
+      cost: costUsd,
+      status: "error",
+      errorMessage: review.billingError,
+    });
+    return { ok: false, stage: "ai", error: review.billingError };
+  }
+  applyAssignmentReview(review, parts, (part) => sources.checkDraft(part, draftNotes), result);
+  parts.forEach((part, index) => {
+    output.sections[index].draft = part.draft;
+  });
+  output.evidenceNotes = evidenceNotesForDraft(
+    input.outputMode,
+    parts,
+    [...new Set([...(review?.reviewed?.notes ?? []), ...(output.evidenceNotes ?? [])])],
+    Boolean(input.constraints?.trim() && !output.rubricChecks.length),
+  );
   await logGeneration({
     ownerId: input.ownerId,
     modelId: result.modelId,
@@ -171,6 +242,7 @@ export async function runReportStructure(
       reportType: input.reportType,
       targetPages: input.targetPages,
       audience: input.audience,
+      outputMode: input.outputMode ?? null,
       output,
     },
   });
@@ -188,52 +260,27 @@ export async function runReportStructure(
 function buildDynamicContext(input: ReportStructureInput): string {
   const lines: string[] = [
     `리포트 정보:`,
-    `- 주제: ${input.topic}`,
     `- 리포트 타입: ${input.reportType}`,
     `- 목표 분량: ${input.targetPages}쪽`,
     `- 청중: ${input.audience}`,
   ];
-  if (input.constraints && input.constraints.trim()) {
-    lines.push(`- 제약·평가 기준: ${input.constraints.trim().slice(0, 400)}`);
-  }
-
-  const sectionHint = sectionCountFor(input.targetPages);
+  const sectionHint = sectionCountFor(input.targetPages, input.reportType);
   lines.push(
     "",
-    `섹션 수 가이드: ${sectionHint.min}~${sectionHint.max}개 (estimatedPages 합 = ${input.targetPages}쪽 ±25%).`,
+    `sections에는 정확히 ${sectionHint.min}개를 넣는다. 서론과 마무리도 섹션으로 센다. estimatedPages 합은 ${input.targetPages}쪽이다. 각 섹션은 0.25쪽 이상이다.`,
   );
-
-  if (input.materials.length === 0) {
-    lines.push(
-      "",
-      '참고 자료 없음 — citationHint는 학생이 직접 찾을 자리 표시로 (예: "본인 강의 자료에서 ~ 부분") 또는 omit.',
-    );
-  } else {
-    lines.push("", `참고 자료 ${input.materials.length}건:`);
-    for (const m of input.materials) {
-      lines.push(`- id=${m.id} · ${m.title}${m.pages ? ` (${m.pages}쪽)` : ""}`);
-    }
-    lines.push(
-      "",
-      "citationHint에 자료를 인용할 때는 자료 본문 substring과 페이지 번호로 정확히 박을 것.",
-    );
-  }
+  if (input.outputMode) lines.push(outputModeInstruction(input.outputMode));
 
   return lines.join("\n");
 }
 
-function buildUserInput(input: ReportStructureInput): string {
-  if (input.materials.length === 0) {
-    return `(참고 자료 없음 — 주제·청중·타입만으로 구조를 잡아주세요)`;
-  }
-  const blocks = input.materials.map((m) => {
-    const text = (m.fullText || "").slice(0, 6000);
-    return `=== 자료 id=${m.id} (${m.title}) ===\n${text}`;
-  });
-  return blocks.join("\n\n");
-}
-
-function sectionCountFor(targetPages: number): { min: number; max: number } {
+function sectionCountFor(
+  targetPages: number,
+  reportType: ReportType,
+): { min: number; max: number } {
+  const supported = Math.floor(targetPages / 0.25);
+  if (reportType === "실험 보고") return { min: 4, max: Math.min(5, supported) };
+  if (reportType === "프로젝트 제안") return { min: 4, max: Math.min(6, supported) };
   if (targetPages <= 2) return { min: 3, max: 4 };
   if (targetPages <= 4) return { min: 3, max: 5 };
   if (targetPages <= 6) return { min: 4, max: 6 };
@@ -247,7 +294,7 @@ function validateOutput(
   if (output.rejected) return { ok: true };
 
   // 1) 섹션 수
-  const hint = sectionCountFor(input.targetPages);
+  const hint = sectionCountFor(input.targetPages, input.reportType);
   if (output.sections.length < hint.min || output.sections.length > hint.max) {
     return {
       ok: false,
@@ -265,18 +312,7 @@ function validateOutput(
     }
   }
 
-  // 3) estimatedPages 합 ±25%
-  const pageSum = output.sections.reduce((a, s) => a + s.estimatedPages, 0);
-  const lower = input.targetPages * 0.75;
-  const upper = input.targetPages * 1.25;
-  if (pageSum < lower || pageSum > upper) {
-    return {
-      ok: false,
-      reason: `섹션 분량 합 ${pageSum.toFixed(1)}쪽이 ${input.targetPages}쪽의 75~125% 벗어남`,
-    };
-  }
-
-  // 4) purpose unique
+  // 3) purpose unique
   const purposes = output.sections.map((s) => s.purpose.trim().slice(0, 20));
   if (new Set(purposes).size < purposes.length) {
     return {
@@ -285,7 +321,7 @@ function validateOutput(
     };
   }
 
-  // 5) ★ keyQuestions가 모두 물음표로 끝남 — 본문 작성 차단의 핵심 가드
+  // 4) keyQuestions가 모두 물음표로 끝남
   for (const section of output.sections) {
     for (const q of section.keyQuestions) {
       const trimmed = q.trim();

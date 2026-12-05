@@ -1,28 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { generateText, getModelIdFor, modelInstance } = vi.hoisted(() => ({
-  generateText: vi.fn(),
-  getModelIdFor: vi.fn(),
-  modelInstance: vi.fn(),
+const { generateWithFile } = vi.hoisted(() => ({
+  generateWithFile: vi.fn(),
 }));
 
-vi.mock("ai", () => ({ generateText }));
-vi.mock("../claude", () => ({ getModelIdFor, modelInstance }));
+vi.mock("../claude", () => ({ generateWithFile, MODELS: { haiku: "claude-haiku-4-5" } }));
 
 import { parseImage } from "./image";
 
 describe("parseImage", () => {
   beforeEach(() => {
-    generateText.mockReset();
-    getModelIdFor.mockReset();
-    modelInstance.mockReset();
+    generateWithFile.mockReset();
   });
 
   it("uses the configured OCR route instead of a hard-coded provider", async () => {
-    const configuredModel = { modelId: "gemini-ocr" };
-    getModelIdFor.mockReturnValue("gemini-3.5-flash-lite");
-    modelInstance.mockReturnValue(configuredModel);
-    generateText.mockResolvedValue({ text: "월요일 데이터구조 10:00" });
+    generateWithFile.mockResolvedValue({ text: "월요일 데이터구조 10:00" });
 
     const result = await parseImage({
       filename: "시간표.jpeg",
@@ -30,9 +22,15 @@ describe("parseImage", () => {
       bytes: new Uint8Array([1, 2, 3]),
     });
 
-    expect(getModelIdFor).toHaveBeenCalledWith("pdf-ocr");
-    expect(modelInstance).toHaveBeenCalledWith("gemini-3.5-flash-lite");
-    expect(generateText).toHaveBeenCalledWith(expect.objectContaining({ model: configuredModel }));
+    expect(generateWithFile).toHaveBeenCalledWith(
+      expect.objectContaining({ tool: "pdf-ocr", mediaType: "image/jpeg" }),
+    );
     expect(result.text).toContain("데이터구조");
+  });
+  it("rejects truncated OCR instead of silently losing the end of an image", async () => {
+    generateWithFile.mockResolvedValue({ text: "잘린 본문", finishReason: "length" });
+    await expect(
+      parseImage({ filename: "notes.png", bytes: new Uint8Array([1]) }),
+    ).rejects.toMatchObject({ reason: "extraction-failed" });
   });
 });

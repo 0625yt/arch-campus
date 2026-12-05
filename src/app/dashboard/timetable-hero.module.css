@@ -25,14 +25,153 @@
   display: none;
 }
 
+.gridHeader {
+  display: grid;
+  flex-shrink: 0;
+  overflow-y: hidden;
+  scrollbar-gutter: stable;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-surface);
+}
+
+.clockHeader,
+.dayHeader {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+.clock {
+  padding: 3px 4px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
+  color: var(--color-accent);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.dayHeader {
+  gap: 4px;
+  border-inline-start: 1px solid var(--color-line);
+  color: var(--color-fg-muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.dayHeader[data-today="true"] {
+  background: color-mix(in srgb, var(--color-surface) 65%, var(--color-accent-soft));
+  box-shadow: inset 0 -2px var(--color-accent);
+  color: var(--color-accent);
+}
+
+.scrollBody {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scroll-padding-block: 10px;
+  overscroll-behavior: contain;
+}
+
+.scrollBody:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.hourLabel {
+  position: absolute;
+  inset-inline-end: 7px;
+  transform: translateY(-50%);
+  color: var(--color-fg-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.hourLine {
+  position: absolute;
+  inset-inline: 0;
+  border-block-start: 1px solid var(--color-line);
+  pointer-events: none;
+}
+
+.dayColumn {
+  position: relative;
+  min-width: 0;
+  border-inline-start: 1px solid var(--color-line);
+}
+
+.nowLine {
+  position: absolute;
+  inset-inline: 0;
+  border-block-start: 1px solid var(--color-accent);
+  pointer-events: none;
+}
+
 .cell {
-  border: 1px solid rgb(var(--tt-accent-rgb) / 0.25);
-  background-image: linear-gradient(140deg, rgb(255 255 255 / 0.28), transparent 65%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45);
-  transform-origin: center bottom;
-  transition:
-    transform 220ms ease,
-    box-shadow 220ms ease;
+  position: absolute;
+  container-type: inline-size;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 3px;
+  overflow: hidden;
+  padding: 6px 9px;
+  border: 1px solid rgb(var(--tt-accent-rgb) / 0.48);
+  border-radius: 8px;
+  text-align: left;
+}
+
+.cell[data-current="true"] {
+  border-color: var(--color-accent);
+}
+
+.cell[data-past="true"] .cellTitle {
+  color: var(--color-fg-muted);
+}
+
+.cell[data-compact="true"] {
+  gap: 2px;
+  padding: 3px;
+}
+
+.cell[data-short="true"] {
+  justify-content: center;
+}
+
+.cellTitle,
+.cellTime {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cellTitle {
+  color: var(--color-fg);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.cell[data-multiline="true"] .cellTitle {
+  display: -webkit-box;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  word-break: keep-all;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.cellTime {
+  color: var(--color-fg-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
 }
 
 .cell:focus-visible,
@@ -48,9 +187,8 @@
   min-width: 0;
   align-items: center;
   gap: 3px;
-  margin-top: 4px;
-  color: var(--color-apple-ink);
-  font-size: 10.5px;
+  color: var(--color-fg);
+  font-size: 11px;
   font-weight: 580;
   line-height: 1.3;
   letter-spacing: -0.02em;
@@ -67,9 +205,17 @@
   white-space: nowrap;
 }
 
+@container (width < 34px) {
+  .cellTime,
+  .cellLocation {
+    display: none;
+  }
+}
+
 .hint {
   display: flex;
   flex-shrink: 0;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 5px;
@@ -77,6 +223,10 @@
   color: var(--color-apple-muted);
   font-size: 10px;
   line-height: 1.5;
+}
+
+.scrollHint {
+  margin-inline-end: auto;
 }
 
 .agenda {
@@ -224,11 +374,7 @@
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .cell:hover {
-    z-index: 25;
-    transform: perspective(600px) translateY(-3px) rotateX(2deg);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.45),
-      0 12px 24px -12px rgb(var(--tt-accent-rgb) / 0.6);
+    border-color: var(--color-accent);
   }
 
   .agendaCourse:hover {
@@ -242,8 +388,30 @@
 }
 
 @media (max-width: 639px) {
+  .scrollBody {
+    overscroll-behavior-y: auto;
+  }
+
+  .clock {
+    font-size: 10px;
+  }
+
+  .hourLabel {
+    inset-inline-end: 6px;
+    font-size: 10px;
+  }
+
+  .cell {
+    gap: 2px;
+    padding: 5px 3px;
+  }
+
+  .cellTitle,
+  .cellTime {
+    font-size: 10px;
+  }
+
   .cellLocation {
-    margin-top: 4px;
     font-size: 9px;
   }
 

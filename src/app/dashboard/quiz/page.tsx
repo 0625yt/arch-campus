@@ -1,152 +1,338 @@
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { AppleEmptyState } from "@/components/apple-empty";
 import { AppleShell } from "@/components/apple-shell";
+import { LearningFolderCard } from "@/components/learning-folder-card";
 import {
   academicTermKey,
   academicTermLabel,
   compareAcademicTerms,
   inferAcademicTerm,
-  isCourseInTerm,
   parseAcademicTermKey,
   type SemesterTerm,
 } from "@/lib/academic";
 import { tryGetOwnerId } from "@/lib/auth";
-import { listQuizSourceMaterials } from "@/lib/data/materials";
-import { listGeneratedQuizzes } from "@/lib/data/quizzes";
+import { getExamProfile } from "@/lib/data/course-exams";
+import { listQuizSourceMaterials, type QuizSourceMaterial } from "@/lib/data/materials";
+import { listGeneratedQuizzes, listQuizFolders } from "@/lib/data/quizzes";
 import { NewQuizLauncher } from "./new-quiz-launcher";
 import { QuizTermSwitcher } from "./quiz-term-switcher";
 import { QuizzesGrid } from "./quizzes-grid";
 
 export const dynamic = "force-dynamic";
 
-/**
- * "내 문제" — 사용자가 만든 모든 퀴즈 인덱스.
- *
- * 결함이 있었던 동선: 자료 detail에서 퀴즈를 만든 직후 페이지를 떠나면
- * 그 퀴즈를 다시 찾아갈 길이 없었다 (오답 페이지·today 카드는 attempt가 있어야 떴음).
- * 이 인덱스는 만든 적 있는 모든 퀴즈를 시간역순으로 노출해 "어디 있지?" 질문을 끊는다.
- *
- * 톤 — review/today 페이지와 동일. 빈 상태에선 자료 업로드로 유도.
- * 카드 우클릭(또는 long-press) → 삭제 메뉴 (QuizzesGrid가 처리).
- */
+const PERSONAL = "personal";
+const UNASSIGNED = "unassigned";
+const PAGE_SIZE = 24;
+
+function folderHref(term: string, course?: string, page?: number) {
+  const query = new URLSearchParams({ term });
+  if (course) query.set("course", course);
+  if (page && page > 1) query.set("page", String(page));
+  return `/dashboard/quiz?${query}`;
+}
+
+function first(value?: string | string[]) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
 export default async function QuizIndexPage({
   searchParams,
 }: {
-  searchParams: Promise<{ material?: string | string[]; term?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const ownerId = await tryGetOwnerId();
   if (!ownerId) redirect("/login");
 
   const params = await searchParams;
-  const initialMaterialId = Array.isArray(params.material) ? params.material[0] : params.material;
-  const requestedTerm = Array.isArray(params.term) ? params.term[0] : params.term;
-  const [quizzes, sources] = await Promise.all([
-    listGeneratedQuizzes({ ownerId, limit: 50 }),
-    listQuizSourceMaterials({ ownerId, limit: 100 }),
+  const materialId = z.uuid().safeParse(first(params.material)).data;
+  const requestedTerm = first(params.term);
+  const requestedCourse = first(params.course);
+  const examCourse = first(params.examCourse);
+  const examId = first(params.examId);
+  const { courses, unassignedCount, unavailable } = await listQuizFolders(ownerId);
+  const termOf = (course: (typeof courses)[number]) =>
+    course.semesterYear && course.semesterTerm
+      ? academicTermKey(course.semesterYear, course.semesterTerm)
+      : PERSONAL;
+  const requestedCourseFolder = courses.find(
+    (course) => course.id === (examCourse ?? requestedCourse),
+  );
+  const withoutCourse = !examCourse && requestedCourse === UNASSIGNED;
+  const selectedCourse = withoutCourse ? null : requestedCourseFolder?.id;
+  const termKey = requestedCourseFolder
+    ? termOf(requestedCourseFolder)
+    : withoutCourse || requestedTerm === PERSONAL
+      ? PERSONAL
+      : parseAcademicTermKey(requestedTerm)
+        ? (requestedTerm ?? "all")
+        : "all";
+  const selectedTerm = parseAcademicTermKey(termKey);
+  const currentTerm = inferAcademicTerm();
+  const terms = new Map<string, { year: number; term: SemesterTerm }>([
+    [academicTermKey(currentTerm.year, currentTerm.term), currentTerm],
   ]);
-  const selectedTerm = parseAcademicTermKey(requestedTerm);
-  const terms = collectTerms(quizzes, sources, selectedTerm);
-  const selectedKey = selectedTerm ? academicTermKey(selectedTerm.year, selectedTerm.term) : "all";
-  const visibleQuizzes = selectedTerm
-    ? quizzes.filter((quiz) => isCourseInTerm(quiz, selectedTerm.year, selectedTerm.term))
-    : quizzes;
-  const visibleSources = selectedTerm
-    ? sources.filter((source) => isCourseInTerm(source, selectedTerm.year, selectedTerm.term))
-    : sources;
-  const termLabel = selectedTerm ? academicTermLabel(selectedTerm.year, selectedTerm.term) : "전부";
-
-  return (
-    <div>
-      <AppleShell>
-        <header className="fade-up flex items-baseline justify-between gap-3">
-          <p
-            className="text-[12px] wght-450 text-[var(--color-apple-muted)]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
-            내 문제
-          </p>
-          <Link
-            href="/dashboard/review"
-            className="inline-flex min-h-11 items-center pl-3 text-[12px] wght-450 text-[var(--color-apple-action)]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
-            오답 복습 ›
-          </Link>
-        </header>
-
-        <header className="mt-6 flex flex-col gap-5 fade-up fade-up-1 sm:mt-8 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1
-              className="text-[28px] leading-[1.08] wght-700 text-[var(--color-apple-ink)] sm:text-[36px] md:text-[42px]"
-              style={{ letterSpacing: "-0.022em" }}
-            >
-              내 문제 <span className="heading-dim">{termLabel}</span>
-            </h1>
-            <p
-              className="mt-3 text-[13.5px] leading-[1.55] wght-450 text-[var(--color-apple-muted)] sm:text-[14.5px]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              {visibleQuizzes.length > 0
-                ? `만든 문제 ${visibleQuizzes.length}세트 · 자료를 골라 바로 새 문제 만들기`
-                : selectedTerm
-                  ? `${termLabel} 문제를 만들 자료를 골라보세요`
-                  : "자료를 골라 바로 첫 문제 만들기"}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <QuizTermSwitcher terms={terms} selectedKey={selectedKey} />
-            <NewQuizLauncher sources={visibleSources} initialMaterialId={initialMaterialId} />
-          </div>
-        </header>
-
-        {visibleQuizzes.length === 0 ? (
-          <EmptyState termLabel={selectedTerm ? termLabel : null} />
-        ) : (
-          <section className="mt-6 fade-up fade-up-2 sm:mt-8">
-            <QuizzesGrid quizzes={visibleQuizzes} />
-          </section>
-        )}
-      </AppleShell>
-    </div>
-  );
-}
-
-function EmptyState({ termLabel }: { termLabel: string | null }) {
-  return (
-    <div className="mt-14 fade-up fade-up-2 sm:mt-20">
-      <AppleEmptyState
-        size="sm"
-        title={termLabel ? `${termLabel}에 만든 문제가 없어요` : "아직 만든 문제가 없어요"}
-        sub={
-          termLabel
-            ? "위의 새 문제 버튼에서 이 학기 자료를 골라 첫 문제를 만들어 보세요"
-            : "자료를 한 번 올리고 요약을 만들면, 그 자리에서 바로 만들 수 있어요"
-        }
-        ctaPrimary={{ href: "/dashboard/study", label: "자료 올리러 가기", tone: "primary" }}
-      />
-    </div>
-  );
-}
-
-function collectTerms(
-  quizzes: Array<{ semesterYear: number | null; semesterTerm: SemesterTerm | null }>,
-  sources: Array<{ semesterYear: number | null; semesterTerm: SemesterTerm | null }>,
-  selected: { year: number; term: SemesterTerm } | null,
-): Array<{ year: number; term: SemesterTerm }> {
-  const current = inferAcademicTerm();
-  const terms = new Map<string, { year: number; term: SemesterTerm }>();
-
-  for (const item of [...quizzes, ...sources]) {
-    if (item.semesterYear && item.semesterTerm) {
-      terms.set(academicTermKey(item.semesterYear, item.semesterTerm), {
-        year: item.semesterYear,
-        term: item.semesterTerm,
-      });
-    }
+  if (selectedTerm) terms.set(termKey, selectedTerm);
+  for (const course of courses) {
+    if (course.semesterYear && course.semesterTerm)
+      terms.set(termOf(course), { year: course.semesterYear, term: course.semesterTerm });
   }
+  const academicTerms = [...terms.values()].sort(compareAcademicTerms);
+  const termLabel = selectedTerm
+    ? academicTermLabel(selectedTerm.year, selectedTerm.term)
+    : termKey === PERSONAL
+      ? "학기 미지정"
+      : null;
+  const visibleCourses = courses.filter((course) => termOf(course) === termKey);
+  const total = withoutCourse ? unassignedCount : (requestedCourseFolder?.count ?? 0);
+  const requestedPage = Number(first(params.page));
+  const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const page = Number.isSafeInteger(requestedPage)
+    ? Math.min(Math.max(1, requestedPage), lastPage)
+    : 1;
+  const sourceTerm = (source: QuizSourceMaterial) => {
+    if (termKey === "all" || source.id === materialId) return true;
+    return source.semesterYear && source.semesterTerm
+      ? academicTermKey(source.semesterYear, source.semesterTerm) === termKey
+      : termKey === PERSONAL;
+  };
+  const scopeProfile =
+    examCourse && requestedCourseFolder && (!examId || z.uuid().safeParse(examId).success)
+      ? await getExamProfile(ownerId, examCourse, examId).catch(() => null)
+      : null;
+  const [quizzes, recentSources, linkedSources] = await Promise.all([
+    selectedCourse === undefined
+      ? []
+      : listGeneratedQuizzes({
+          ownerId,
+          courseId: selectedCourse,
+          offset: (page - 1) * PAGE_SIZE,
+          limit: PAGE_SIZE,
+        }),
+    examCourse
+      ? scopeProfile
+        ? listQuizSourceMaterials({
+            ownerId,
+            courseId: examCourse,
+            ids: scopeProfile.scopeMaterialIds,
+          })
+        : []
+      : listQuizSourceMaterials({ ownerId, courseId: selectedCourse }),
+    !examCourse && materialId && selectedCourse === undefined
+      ? listQuizSourceMaterials({ ownerId, ids: [materialId] })
+      : [],
+  ]);
+  const sources = examCourse
+    ? (scopeProfile?.scopeMaterialIds ?? []).flatMap((id) =>
+        recentSources.filter((source) => source.id === id),
+      )
+    : [
+        ...linkedSources,
+        ...recentSources.filter(
+          (source) => !linkedSources.some((linked) => linked.id === source.id),
+        ),
+      ].filter(sourceTerm);
+  const validScope = Boolean(
+    scopeProfile &&
+      sources.length &&
+      sources.length === scopeProfile.scopeMaterialIds.length &&
+      sources.every((source) => source.canGenerate && source.type !== "exam"),
+  );
+  const courseName = requestedCourseFolder?.name ?? (withoutCourse ? "과목 미지정" : null);
+  const courseKey = requestedCourseFolder?.id ?? (withoutCourse ? UNASSIGNED : undefined);
+  const examHref = requestedCourseFolder
+    ? `/dashboard/study/${requestedCourseFolder.id}/exam${examId && z.uuid().safeParse(examId).success ? `?examId=${examId}` : ""}`
+    : "/dashboard/study";
 
-  terms.set(academicTermKey(current.year, current.term), current);
-  if (selected) terms.set(academicTermKey(selected.year, selected.term), selected);
-  return [...terms.values()].sort(compareAcademicTerms);
+  return (
+    <AppleShell>
+      <nav
+        className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--color-fg-muted)]"
+        aria-label="문제 폴더 경로"
+      >
+        {termLabel ? (
+          <Link
+            className="inline-flex min-h-11 items-center gap-1.5 hover:underline"
+            href="/dashboard/quiz"
+          >
+            <ArrowLeft size={14} aria-hidden /> 전체 학기
+          </Link>
+        ) : null}
+        {termLabel && <ChevronRight aria-hidden size={13} />}
+        {termLabel && courseName ? (
+          <Link
+            className="inline-flex min-h-11 items-center hover:underline"
+            href={folderHref(termKey)}
+          >
+            {termLabel}
+          </Link>
+        ) : (
+          termLabel && <span aria-current="page">{termLabel}</span>
+        )}
+        {courseName && <ChevronRight aria-hidden size={13} />}
+        {courseName && <span aria-current="page">{courseName}</span>}
+        <Link
+          href="/dashboard/review"
+          className="ml-auto inline-flex min-h-11 items-center text-[var(--color-accent)]"
+        >
+          오답 복습 ›
+        </Link>
+      </nav>
+
+      <header className="mt-4 flex flex-col gap-4 sm:mt-6 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="break-words text-[30px] leading-[1.1] font-bold tracking-tight text-[var(--color-fg)] sm:text-[42px]">
+            {courseName ?? "내 문제"}
+          </h1>
+          <p className="mt-2 text-[14px] text-[var(--color-fg-muted)]">
+            {courseName
+              ? `문제 ${total}세트`
+              : termLabel
+                ? `${termLabel} · 과목을 선택하세요`
+                : "학기를 선택하세요"}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <QuizTermSwitcher
+            terms={academicTerms}
+            selectedKey={termKey}
+            hasPersonal={
+              courses.some((course) => termOf(course) === PERSONAL) || unassignedCount > 0
+            }
+          />
+          {(!examCourse || validScope) && (
+            <NewQuizLauncher
+              key={`${materialId ?? ""}:${courseKey ?? ""}:${examId ?? ""}:${scopeProfile?.revision ?? ""}`}
+              sources={sources}
+              initialMaterialId={examCourse ? sources[0]?.id : materialId}
+              examScopeRevision={examCourse && validScope ? scopeProfile?.revision : undefined}
+              examScopeLabel={scopeProfile?.noticeHighlights?.scope}
+            />
+          )}
+        </div>
+      </header>
+
+      {examCourse && (
+        <p className="mt-5 rounded-xl border border-[var(--color-line)] bg-[var(--color-bg)] p-3 text-[13px] text-[var(--color-fg-muted)]">
+          {validScope
+            ? "시험 준비에서 저장한 자료로 문제를 만들어요."
+            : "저장된 연결 자료를 확인해 주세요."}{" "}
+          <Link className="text-[var(--color-accent)] underline" href={examHref}>
+            시험 준비로 돌아가기
+          </Link>
+        </p>
+      )}
+
+      {unavailable ? (
+        <p role="alert" className="mt-6 text-sm text-[var(--color-fg-muted)]">
+          문제 폴더를 불러오지 못했어요. 잠시 후 새로고침해 주세요.
+        </p>
+      ) : courseKey ? (
+        <section className="mt-6 sm:mt-8" aria-label="과목 문제 목록">
+          {quizzes.length ? (
+            <QuizzesGrid quizzes={quizzes} />
+          ) : (
+            <AppleEmptyState
+              size="sm"
+              title="이 폴더에 문제 세트가 없어요"
+              sub="새 문제를 만들면 여기에 모여요."
+              ctaPrimary={{
+                href: requestedCourseFolder
+                  ? `/dashboard/study/${requestedCourseFolder.id}`
+                  : "/dashboard/study",
+                label: "학습 자료 보기",
+                tone: "primary",
+              }}
+            />
+          )}
+          {lastPage > 1 && (
+            <nav
+              aria-label="문제 목록 페이지"
+              className="mt-6 flex flex-wrap items-center justify-center gap-5 text-sm text-[var(--color-fg-muted)]"
+            >
+              {page > 1 && (
+                <Link
+                  className="inline-flex min-h-11 items-center text-[var(--color-accent)]"
+                  href={folderHref(termKey, courseKey, page - 1)}
+                >
+                  이전
+                </Link>
+              )}
+              <span>
+                {page} / {lastPage}
+              </span>
+              {page < lastPage && (
+                <Link
+                  className="inline-flex min-h-11 items-center text-[var(--color-accent)]"
+                  href={folderHref(termKey, courseKey, page + 1)}
+                >
+                  다음
+                </Link>
+              )}
+            </nav>
+          )}
+        </section>
+      ) : (
+        <ul
+          aria-label={termLabel ? "과목 폴더" : "학기 폴더"}
+          className="mt-6 grid grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-2"
+        >
+          {termLabel ? (
+            <>
+              {visibleCourses.map((course) => (
+                <LearningFolderCard
+                  key={course.id}
+                  href={folderHref(termKey, course.id)}
+                  name={course.name}
+                  detail={`문제 ${course.count}세트`}
+                />
+              ))}
+              {termKey === PERSONAL && unassignedCount > 0 && (
+                <LearningFolderCard
+                  href={folderHref(termKey, UNASSIGNED)}
+                  name="과목 미지정"
+                  detail={`문제 ${unassignedCount}세트`}
+                />
+              )}
+              {!visibleCourses.length && !(termKey === PERSONAL && unassignedCount > 0) && (
+                <li className="col-span-full">
+                  <AppleEmptyState
+                    size="sm"
+                    title="이 학기에는 과목이 없어요"
+                    ctaPrimary={{ href: "/dashboard/study", label: "공부로 가기", tone: "primary" }}
+                  />
+                </li>
+              )}
+            </>
+          ) : (
+            <>
+              {academicTerms.map(({ year, term }) => {
+                const key = academicTermKey(year, term);
+                const semesterCourses = courses.filter((course) => termOf(course) === key);
+                return (
+                  <LearningFolderCard
+                    key={key}
+                    href={folderHref(key)}
+                    term
+                    name={academicTermLabel(year, term)}
+                    detail={`과목 ${semesterCourses.length}개 · 문제 ${semesterCourses.reduce((sum, course) => sum + course.count, 0)}세트`}
+                  />
+                );
+              })}
+              {(courses.some((course) => termOf(course) === PERSONAL) || unassignedCount > 0) && (
+                <LearningFolderCard
+                  href={folderHref(PERSONAL)}
+                  term
+                  name="학기 미지정"
+                  detail="개인 공부와 학기가 없는 과목"
+                />
+              )}
+            </>
+          )}
+        </ul>
+      )}
+    </AppleShell>
+  );
 }

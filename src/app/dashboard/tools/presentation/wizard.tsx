@@ -1,12 +1,31 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Kbd } from "@/components/primitives";
+import {
+  type AssignmentEditor,
+  WizardDraft,
+  WizardReferences,
+  WizardReview,
+} from "@/components/wizard-draft";
 import { WizardWatermark } from "@/components/wizard-shell";
 import { useJob } from "@/lib/hooks/use-job";
 import { keyedItems } from "@/lib/keyed-items";
 import type { PresentationOutputT } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
+import {
+  WIZARD_MATERIAL_LIMIT,
+  WIZARD_NOTES_LIMIT,
+  WIZARD_RUBRIC_LIMIT,
+} from "@/lib/wizard-limits";
+
+import {
+  NumericChoice,
+  OutputChoice,
+  type OutputMode,
+  RequestReview,
+  ResultTabs,
+} from "../report-structure/work-controls";
 
 export interface CourseOption {
   id: string;
@@ -24,24 +43,24 @@ export interface MaterialOption {
 
 type Audience = "교수님" | "동기" | "신입생" | "외부";
 type Goal = "이해" | "설득" | "공유" | "토론 유도";
-type Duration = 5 | 10 | 15 | 20;
 
 const AUDIENCE_OPTIONS: Audience[] = ["교수님", "동기", "신입생", "외부"];
 const GOAL_OPTIONS: Goal[] = ["이해", "설득", "공유", "토론 유도"];
-const DURATION_OPTIONS: Duration[] = [5, 10, 15, 20];
+const DURATION_OPTIONS = [5, 10, 15, 20] as const;
 
 interface Answers {
   topic: string;
-  durationMin: Duration;
+  durationMin: string;
+  slideCount: string;
   audience: Audience | null;
   goal: Goal | null;
   constraints: string;
-  /** 마지막 단계 자유 입력 — 사용자가 추가로 강조하고 싶은 점. constraints에 합쳐서 전송. */
   additionalRequest: string;
+  outputMode: OutputMode;
   materialIds: Set<string>;
 }
 
-const STEP_LABELS = ["주제", "시간·청중", "목적·제약", "참고 자료"] as const;
+const STEP_LABELS = ["주제", "시간·청중", "발표 조건", "자료·결과"] as const;
 
 export function Wizard({
   courses,
@@ -53,17 +72,21 @@ export function Wizard({
   const [step, setStep] = useState<0 | 1 | 2 | 3>(0);
   const [answers, setAnswers] = useState<Answers>({
     topic: "",
-    durationMin: 10,
+    durationMin: "10",
+    slideCount: "",
     audience: null,
     goal: null,
     constraints: "",
     additionalRequest: "",
+    outputMode: "outline",
     materialIds: new Set(),
   });
   const [jobId, setJobId] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const submitting = useRef(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const topicInputRef = useRef<HTMLInputElement>(null);
-  const constraintsInputRef = useRef<HTMLInputElement>(null);
+  const constraintsInputRef = useRef<HTMLTextAreaElement>(null);
 
   const { job, error: pollError } = useJob(jobId);
 
@@ -79,12 +102,16 @@ export function Wizard({
   }, [materials]);
 
   useEffect(() => {
-    if (step === 0) topicInputRef.current?.focus();
-    if (step === 2) constraintsInputRef.current?.focus();
+    if (step === 0 && window.matchMedia("(min-width: 768px)").matches) {
+      topicInputRef.current?.focus({ preventScroll: true });
+    }
+    if (step === 2) constraintsInputRef.current?.focus({ preventScroll: true });
   }, [step]);
 
   const isRunning =
-    jobId !== null && (job?.status === "pending" || job?.status === "running" || !job);
+    jobId !== null &&
+    !pollError &&
+    (job?.status === "pending" || job?.status === "running" || !job);
   const isDone = job?.status === "done";
 
   const output = isDone
@@ -93,20 +120,23 @@ export function Wizard({
   const errorMsg = submitError ?? pollError ?? (job?.status === "error" ? job.errorMessage : null);
 
   const canStep1 = answers.topic.trim().length >= 2;
-  const canStep2 = answers.audience !== null;
+  const duration = Number(answers.durationMin);
+  const slides = answers.slideCount === "" ? undefined : Number(answers.slideCount);
+  const validDuration = Number.isInteger(duration) && duration >= 3 && duration <= 40;
+  const validSlides =
+    slides === undefined || (Number.isInteger(slides) && slides >= 4 && slides <= 12);
+  const canStep2 = answers.audience !== null && validDuration && validSlides;
   const canStep3 = answers.goal !== null;
 
   async function handleSubmit() {
     setSubmitError(null);
-    if (!answers.audience || !answers.goal) {
-      setSubmitError("청중·목적을 골라주세요");
+    if (!canStep1 || !canStep2 || !answers.audience || !answers.goal) {
+      setSubmitError("주제, 시간, 슬라이드 수, 청중과 목적을 확인해 주세요.");
       return;
     }
-    // 평가 기준(Step 2)과 마지막 추가 요청(Step 3)을 한 줄로 합쳐 모델에 전달.
-    // 학생 입장에선 다른 시점에 적은 다른 의도지만, 모델은 한 묶음으로 보는 게 깔끔.
-    const mergedConstraints = [answers.constraints.trim(), answers.additionalRequest.trim()]
-      .filter(Boolean)
-      .join(" / ");
+    if (submitting.current) return;
+    submitting.current = true;
+    setIsSubmitting(true);
     try {
       const res = await fetch("/api/wizards/presentation", {
         method: "POST",
@@ -114,9 +144,12 @@ export function Wizard({
         body: JSON.stringify({
           topic: answers.topic.trim(),
           audience: answers.audience,
-          durationMin: answers.durationMin,
+          durationMin: duration,
+          slideCount: slides,
           goal: answers.goal,
-          constraints: mergedConstraints || undefined,
+          constraints: answers.constraints.trim() || undefined,
+          notes: answers.additionalRequest.trim() || undefined,
+          outputMode: answers.outputMode,
           materialIds: Array.from(answers.materialIds),
         }),
       });
@@ -128,20 +161,23 @@ export function Wizard({
       setJobId(j.jobId);
     } catch (e) {
       setSubmitError(e instanceof Error ? e.message : "네트워크 오류");
+    } finally {
+      submitting.current = false;
+      setIsSubmitting(false);
     }
   }
 
   function resetToForm() {
     setJobId(null);
     setSubmitError(null);
-    setStep(0);
+    setStep(3);
   }
 
   function toggleMaterial(id: string) {
     setAnswers((prev) => {
       const next = new Set(prev.materialIds);
       if (next.has(id)) next.delete(id);
-      else if (next.size < 3) next.add(id);
+      else if (next.size < WIZARD_MATERIAL_LIMIT) next.add(id);
       return { ...prev, materialIds: next };
     });
   }
@@ -152,7 +188,8 @@ export function Wizard({
         <PresentationResultCard
           output={output}
           topic={answers.topic}
-          durationMin={answers.durationMin}
+          durationMin={duration}
+          outputMode={answers.outputMode}
           audience={answers.audience}
           goal={answers.goal}
           onRestart={resetToForm}
@@ -183,6 +220,8 @@ export function Wizard({
         <StepTimeAudience
           durationMin={answers.durationMin}
           setDuration={(v) => setAnswers((p) => ({ ...p, durationMin: v }))}
+          slideCount={answers.slideCount}
+          setSlideCount={(v) => setAnswers((p) => ({ ...p, slideCount: v }))}
           audience={answers.audience}
           setAudience={(v) => setAnswers((p) => ({ ...p, audience: v }))}
           onBack={() => setStep(0)}
@@ -213,9 +252,11 @@ export function Wizard({
           additionalRequest={answers.additionalRequest}
           setAdditionalRequest={(v) => setAnswers((p) => ({ ...p, additionalRequest: v }))}
           summary={answers}
+          setOutputMode={(mode) => setAnswers((previous) => ({ ...previous, outputMode: mode }))}
           onBack={() => setStep(2)}
           onSubmit={handleSubmit}
           errorMsg={errorMsg}
+          isSubmitting={isSubmitting}
         />
       )}
     </div>
@@ -245,11 +286,12 @@ function StepTopic({
       />
       <input
         ref={inputRef}
+        aria-label="발표 주제"
         type="text"
         value={topic}
         onChange={(e) => setTopic(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && canNext) onNext();
+          if (e.key === "Enter" && !e.nativeEvent.isComposing && canNext) onNext();
         }}
         placeholder="발표 주제를 한 줄로"
         maxLength={200}
@@ -274,14 +316,18 @@ function StepTopic({
 function StepTimeAudience({
   durationMin,
   setDuration,
+  slideCount,
+  setSlideCount,
   audience,
   setAudience,
   onBack,
   onNext,
   canNext,
 }: {
-  durationMin: Duration;
-  setDuration: (v: Duration) => void;
+  durationMin: string;
+  setDuration: (v: string) => void;
+  slideCount: string;
+  setSlideCount: (v: string) => void;
   audience: Audience | null;
   setAudience: (v: Audience) => void;
   onBack: () => void;
@@ -292,31 +338,28 @@ function StepTimeAudience({
     <>
       <StepQuestion
         question="발표 시간과 청중을 알려주세요"
-        hint="시간으로 슬라이드 수가, 청중으로 어휘·예시 톤이 정해져요"
+        hint="발표 시간과 장수를 정하면 슬라이드마다 시간을 배분해요."
       />
-      <div className="mt-8 flex flex-col gap-7">
-        <FieldGroup label="발표 시간">
-          <div className="flex flex-wrap gap-2">
-            {DURATION_OPTIONS.map((d) => {
-              const active = durationMin === d;
-              return (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => setDuration(d)}
-                  className={cn(
-                    "rounded-full px-4 py-2 text-[13px] wght-560 transition-all",
-                    active
-                      ? "bg-[var(--color-apple-ink)] text-white"
-                      : "border border-[var(--color-apple-hairline)] text-[var(--color-apple-muted)] hover:border-[var(--color-apple-ink)] hover:text-[var(--color-apple-ink)]",
-                  )}
-                >
-                  {d}분
-                </button>
-              );
-            })}
-          </div>
-        </FieldGroup>
+      <div className="mt-6 flex flex-col gap-6">
+        <NumericChoice
+          label="발표 시간"
+          value={durationMin}
+          onChange={setDuration}
+          presets={DURATION_OPTIONS}
+          min={3}
+          max={40}
+          unit="분"
+        />
+        <NumericChoice
+          label="슬라이드 수"
+          value={slideCount}
+          onChange={setSlideCount}
+          presets={[5, 8, 10]}
+          min={4}
+          max={12}
+          unit="장"
+          emptyByDefault
+        />
 
         <FieldGroup label="청중">
           <div className="grid gap-2 sm:grid-cols-2">
@@ -367,7 +410,7 @@ function StepGoalConstraints({
   setGoal: (v: Goal) => void;
   constraints: string;
   setConstraints: (v: string) => void;
-  constraintsInputRef: React.RefObject<HTMLInputElement | null>;
+  constraintsInputRef: React.RefObject<HTMLTextAreaElement | null>;
   onBack: () => void;
   onNext: () => void;
   canNext: boolean;
@@ -378,7 +421,7 @@ function StepGoalConstraints({
         question="발표의 목적·제약은요?"
         hint="목적은 슬라이드 구조 방향을, 제약은 평가 기준에 들어가요"
       />
-      <div className="mt-8 flex flex-col gap-7">
+      <div className="mt-6 flex flex-col gap-6">
         <FieldGroup label="목적">
           <div className="grid gap-2 sm:grid-cols-2">
             {GOAL_OPTIONS.map((opt) => {
@@ -396,17 +439,15 @@ function StepGoalConstraints({
         </FieldGroup>
 
         <FieldGroup label="평가 기준·제약 (선택)">
-          <input
+          <textarea
             ref={constraintsInputRef}
-            type="text"
+            aria-label="발표 양식과 평가 기준"
+            rows={4}
             value={constraints}
             onChange={(e) => setConstraints(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && canNext) onNext();
-            }}
             placeholder="예: 실제 사례 30%, 비판적 시각 강조, 슬라이드 8장 이내"
-            maxLength={400}
-            className="h-11 w-full rounded-[10px] border border-[var(--color-apple-hairline)] px-3.5 text-[14px] wght-450 text-[var(--color-apple-ink)] placeholder:text-[var(--color-apple-muted)] focus:border-[var(--color-apple-action)] focus:outline-none"
+            maxLength={WIZARD_RUBRIC_LIMIT}
+            className="w-full rounded-[10px] border border-[var(--color-apple-hairline)] px-3.5 py-2.5 text-[14px] wght-450 text-[var(--color-apple-ink)] placeholder:text-[var(--color-apple-muted)] focus:border-[var(--color-apple-action)] focus:outline-none"
             style={{ letterSpacing: "-0.012em" }}
           />
           <p className="mt-1.5 text-[11.5px] wght-450 text-[var(--color-apple-muted)]">
@@ -441,9 +482,11 @@ function StepMaterials({
   additionalRequest,
   setAdditionalRequest,
   summary,
+  setOutputMode,
   onBack,
   onSubmit,
   errorMsg,
+  isSubmitting,
 }: {
   groupedMaterials: [string | null, MaterialOption[]][];
   courseMap: Map<string, CourseOption>;
@@ -452,26 +495,57 @@ function StepMaterials({
   additionalRequest: string;
   setAdditionalRequest: (v: string) => void;
   summary: Answers;
+  setOutputMode: (mode: OutputMode) => void;
   onBack: () => void;
   onSubmit: () => void;
   errorMsg: string | null;
+  isSubmitting: boolean;
 }) {
+  const [query, setQuery] = useState("");
+  const term = query.trim().toLowerCase();
+  const groups = groupedMaterials
+    .map(([courseId, list]) => ({
+      courseId,
+      list: list.filter(
+        (material) =>
+          selectedIds.has(material.id) ||
+          `${material.title} ${courseId ? (courseMap.get(courseId)?.name ?? "") : "강의 미배정"}`
+            .toLowerCase()
+            .includes(term),
+      ),
+    }))
+    .filter(({ list }) => list.length > 0);
   const hasMaterials = groupedMaterials.length > 0;
 
   return (
     <>
       <StepQuestion
         question="참고 자료를 선택해 주세요"
-        hint="고른 자료의 본문을 인용해 슬라이드 근거가 박혀요. 없어도 진행 가능."
+        hint="자료와 본인 메모를 함께 넣으면 근거가 확인된 장부터 발표 대본을 만들어요."
       />
 
       {hasMaterials ? (
         <div className="mt-8 flex flex-col gap-5">
           <p className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-            최대 3개 · 발표는 자료 1~2개가 가장 좋아요
+            {selectedIds.size} / {WIZARD_MATERIAL_LIMIT}개 선택
           </p>
-          <div className="flex flex-col gap-5">
-            {groupedMaterials.map(([courseId, list]) => {
+          <label className="flex flex-col gap-1.5 text-sm">
+            자료 검색
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="자료 제목 또는 강의명"
+              className="rounded-xl border border-[var(--color-apple-hairline)] px-3 py-2"
+            />
+          </label>
+          {groups.length === 0 && (
+            <p className="text-sm" role="status">
+              일치하는 자료가 없어요.
+            </p>
+          )}
+          <div className="flex max-h-[28rem] flex-col gap-5 overflow-auto">
+            {groups.map(({ courseId, list }) => {
               const course = courseId ? courseMap.get(courseId) : null;
               const courseLabel = course?.name ?? "강의 미배정";
               return (
@@ -479,7 +553,7 @@ function StepMaterials({
                   <header className="mb-2 flex items-center gap-2">
                     <span
                       aria-hidden
-                      className="inline-block h-2 w-2 rounded-full"
+                      className="inline-block h-3 w-0.5 rounded-sm"
                       style={{ backgroundColor: course?.color ?? "#a5a5a8" }}
                     />
                     <h3
@@ -495,7 +569,7 @@ function StepMaterials({
                   <ul className="flex flex-col gap-1.5">
                     {list.map((m) => {
                       const checked = selectedIds.has(m.id);
-                      const limitHit = !checked && selectedIds.size >= 3;
+                      const limitHit = !checked && selectedIds.size >= WIZARD_MATERIAL_LIMIT;
                       return (
                         <li key={m.id}>
                           <label
@@ -560,19 +634,26 @@ function StepMaterials({
       <AdditionalRequestField
         value={additionalRequest}
         onChange={setAdditionalRequest}
-        placeholder="예: 도입에 본인 경험 한 줄, 청중과 시선 자주 맞추기 강조"
+        placeholder="예: 실습에서 조명이 달라졌을 때 결과 편차가 커졌고, 그 원인을 발표에서 설명하고 싶어요."
       />
 
+      <OutputChoice value={summary.outputMode} onChange={setOutputMode} kind="slides" />
       <SummaryBox summary={summary} />
 
       {errorMsg && (
-        <p className="mt-5 text-[12.5px] wght-450 text-[var(--color-urgent)]">{errorMsg}</p>
+        <p role="alert" className="mt-5 text-[12.5px] wght-450 text-[var(--color-urgent)]">
+          {errorMsg}
+        </p>
       )}
 
       <ActionRow>
         <SecondaryButton onClick={onBack}>← 이전</SecondaryButton>
-        <PrimaryButton onClick={onSubmit}>
-          {selectedIds.size > 0 ? `${selectedIds.size}개 자료로 만들기 →` : "자료 없이 만들기 →"}
+        <PrimaryButton onClick={onSubmit} disabled={isSubmitting}>
+          {isSubmitting
+            ? "시작하는 중…"
+            : summary.outputMode === "draft"
+              ? "PPTX와 대본 만들기"
+              : "슬라이드 구성 만들기"}
         </PrimaryButton>
       </ActionRow>
     </>
@@ -593,26 +674,27 @@ function AdditionalRequestField({
   onChange: (v: string) => void;
   placeholder: string;
 }) {
+  const id = useId();
   return (
     <div className="mt-6 flex flex-col gap-2">
       <label
-        htmlFor="additional-request"
+        htmlFor={id}
         className="flex items-center gap-1.5 text-[11.5px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]"
       >
-        추가 요청 사항 (선택)
+        내 주장·조사 메모 (선택)
       </label>
       <textarea
-        id="additional-request"
+        id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         rows={3}
-        maxLength={500}
+        maxLength={WIZARD_NOTES_LIMIT}
         className="w-full resize-none rounded-[10px] border border-[var(--color-apple-hairline)] bg-white px-3.5 py-2.5 text-[13.5px] wght-450 text-[var(--color-apple-ink)] placeholder:text-[var(--color-apple-muted)] focus:border-[var(--color-apple-action)] focus:outline-none"
         style={{ letterSpacing: "-0.012em" }}
       />
       <p className="text-[11.5px] wght-450 text-[var(--color-apple-muted)]">
-        비워두면 위 입력만으로 만들어요. 적으면 그 강조가 결과에 반영돼요.
+        내가 관찰한 점, 비교할 기준, 잠정 결론을 적어 주세요.
       </p>
     </div>
   );
@@ -620,30 +702,26 @@ function AdditionalRequestField({
 
 function SummaryBox({ summary }: { summary: Answers }) {
   return (
-    <div className="mt-6 rounded-[12px] bg-[var(--color-apple-pearl)] px-4 py-3.5">
-      <p className="text-[11.5px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-        준비된 요청
-      </p>
-      <ul className="mt-2 flex flex-col gap-1 text-[13px] wght-450 text-[var(--color-apple-ink)]">
-        <li>
-          <span className="text-[var(--color-apple-muted)]">주제 </span>
-          {summary.topic || "—"}
-        </li>
-        <li>
-          <span className="text-[var(--color-apple-muted)]">시간·청중 </span>
-          {summary.durationMin}분 · {summary.audience ?? "—"}
-        </li>
-        <li>
-          <span className="text-[var(--color-apple-muted)]">목적 </span>
-          {summary.goal ?? "—"}
-          {summary.constraints && ` · ${summary.constraints}`}
-        </li>
-      </ul>
-    </div>
+    <RequestReview
+      fields={[
+        { label: "주제", value: summary.topic.trim() },
+        {
+          label: "시간과 장수",
+          value: `${summary.durationMin}분 · ${summary.slideCount ? `${summary.slideCount}장` : "추천 장수"}`,
+        },
+        {
+          label: "청중과 목적",
+          value: [summary.audience, summary.goal].filter(Boolean).join(" · "),
+        },
+        { label: "연결한 자료", value: `${summary.materialIds.size}개` },
+        ...(summary.constraints.trim()
+          ? [{ label: "발표 조건", value: summary.constraints.trim() }]
+          : []),
+      ]}
+      file={summary.outputMode === "draft" ? "PPTX · 발표자 노트" : "PPTX 구성"}
+    />
   );
 }
-
-/* ─────────── Running ─────────── */
 
 function RunningCard({ topic }: { topic: string }) {
   return (
@@ -679,14 +757,22 @@ export function PresentationResultCard({
   audience,
   goal,
   onRestart,
+  outputMode,
+  draftKey,
+  assignment,
 }: {
   output: PresentationOutputT;
   topic: string;
-  durationMin: Duration;
+  durationMin: number;
   audience: Audience;
   goal: Goal;
   onRestart?: () => void;
+  outputMode?: OutputMode;
+  draftKey?: string;
+  assignment?: AssignmentEditor;
 }) {
+  const guide =
+    outputMode === "outline" || (!outputMode && !output.outline.some((part) => part.draft));
   const totalSec = output.outline.reduce((a, s) => a + s.estimatedSec, 0);
 
   return (
@@ -694,7 +780,8 @@ export function PresentationResultCard({
       {/* Hero */}
       <section className="rounded-[18px] bg-white p-7 sm:p-9">
         <p className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-action)]">
-          발표 구조 · {output.outline.length}장 · 약 {formatSec(totalSec)}
+          {guide ? "슬라이드 구성" : "발표 초안"} · {output.outline.length}장 ·{" "}
+          {formatSec(totalSec)}
         </p>
         <h2
           className="mt-3 text-[24px] leading-[1.2] wght-620 text-[var(--color-apple-ink)] sm:text-[28px]"
@@ -710,137 +797,181 @@ export function PresentationResultCard({
         </p>
       </section>
 
-      {/* Outline */}
-      <section className="rounded-[18px] bg-white p-7 sm:p-9">
-        <h3
-          className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
-          슬라이드 흐름
-        </h3>
-        <ol className="mt-6 flex flex-col gap-7">
-          {output.outline.map((s) => (
-            <li key={s.slideNo} className="flex gap-4">
-              <span
-                className="w-9 shrink-0 text-[22px] wght-620 tabular-nums text-[var(--color-apple-hairline)]"
-                style={{ letterSpacing: "-0.024em" }}
-              >
-                {String(s.slideNo).padStart(2, "0")}
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <h4
-                    className="text-[15px] wght-620 text-[var(--color-apple-ink)] sm:text-[16px]"
+      <ResultTabs
+        label="발표 결과 보기"
+        panels={[
+          {
+            label: "슬라이드 흐름",
+            content: (
+              <>
+                {/* Outline */}
+                <section className="rounded-[18px] bg-white p-7 sm:p-9">
+                  <h3
+                    className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]"
                     style={{ letterSpacing: "-0.012em" }}
                   >
-                    {s.title}
-                  </h4>
-                  <span className="text-[11px] wght-560 tabular-nums text-[var(--color-apple-muted)]">
-                    {formatSec(s.estimatedSec)}
-                  </span>
-                </div>
-                <p className="mt-1 text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-action)]">
-                  {s.purpose}
-                </p>
-                <ul
-                  className="mt-3 flex flex-col gap-1.5 text-[13.5px] leading-[1.55] wght-450 text-[var(--color-apple-ink)]"
-                  style={{ letterSpacing: "-0.012em" }}
-                >
-                  {keyedItems(s.structure).map(({ item: line, key: contentKey0 }) => (
-                    <li key={contentKey0} className="flex gap-2">
-                      <span className="mt-[10px] h-1 w-1 shrink-0 rounded-full bg-[var(--color-apple-muted)]" />
-                      <span>{line}</span>
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-3 rounded-[8px] border-l-2 border-[var(--color-apple-action)] bg-[var(--color-apple-pearl)] px-3 py-2">
-                  <p className="text-[10.5px] wght-700 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-                    스피커 노트
-                  </p>
-                  <p
-                    className="mt-0.5 text-[12.5px] wght-450 leading-[1.55] text-[var(--color-apple-ink)]"
+                    슬라이드 흐름
+                  </h3>
+                  <ol className="mt-6 flex flex-col gap-7">
+                    {output.outline.map((s) => (
+                      <li key={s.slideNo} className="flex gap-4">
+                        <span
+                          className="w-9 shrink-0 text-[22px] wght-620 tabular-nums text-[var(--color-apple-hairline)]"
+                          style={{ letterSpacing: "-0.024em" }}
+                        >
+                          {String(s.slideNo).padStart(2, "0")}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                            <h4
+                              className="text-[15px] wght-620 text-[var(--color-apple-ink)] sm:text-[16px]"
+                              style={{ letterSpacing: "-0.012em" }}
+                            >
+                              {s.title}
+                            </h4>
+                            <span className="text-[11px] wght-560 tabular-nums text-[var(--color-apple-muted)]">
+                              {formatSec(s.estimatedSec)}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-action)]">
+                            {s.purpose}
+                          </p>
+                          <ul
+                            className="mt-3 flex flex-col gap-1.5 text-[13.5px] leading-[1.55] wght-450 text-[var(--color-apple-ink)]"
+                            style={{ letterSpacing: "-0.012em" }}
+                          >
+                            {keyedItems(s.structure).map(({ item: line, key: contentKey0 }) => (
+                              <li key={contentKey0} className="flex gap-2">
+                                <span className="mt-[10px] h-1 w-1 shrink-0 rounded-full bg-[var(--color-apple-muted)]" />
+                                <span>{line}</span>
+                              </li>
+                            ))}
+                          </ul>
+                          <div className="mt-3 rounded-[8px] border-l-2 border-[var(--color-apple-action)] bg-[var(--color-apple-pearl)] px-3 py-2">
+                            <p className="text-[10.5px] wght-700 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+                              스피커 노트
+                            </p>
+                            <p
+                              className="mt-0.5 text-[12.5px] wght-450 leading-[1.55] text-[var(--color-apple-ink)]"
+                              style={{ letterSpacing: "-0.012em" }}
+                            >
+                              {s.speakerNote}
+                            </p>
+                          </div>
+                          <WizardReferences references={s.references} assignment={assignment} />
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              </>
+            ),
+          },
+          {
+            label: "편집·다운로드",
+            content: (
+              <WizardDraft
+                title={topic}
+                format="pptx"
+                label={guide ? "PPTX 구성 편집" : "발표 대본 편집"}
+                guide={guide}
+                draftKey={draftKey}
+                assignment={assignment}
+                parts={output.outline.map((part) => ({
+                  id: part.slideNo,
+                  heading: part.title,
+                  text: part.draft,
+                  references: part.references,
+                  table: part.table,
+                  points: part.structure,
+                  rehearsalNote: part.speakerNote,
+                  seconds: part.estimatedSec,
+                }))}
+              />
+            ),
+          },
+          {
+            label: "리허설",
+            content: (
+              <>
+                <WizardReview checks={output.rubricChecks} notes={output.evidenceNotes} />
+                {/* Q&A bank */}
+                <section className="rounded-[18px] bg-white p-7 sm:p-9">
+                  <h3
+                    className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]"
                     style={{ letterSpacing: "-0.012em" }}
                   >
-                    {s.speakerNote}
-                  </p>
-                </div>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </section>
+                    예상 질문
+                  </h3>
+                  <ul className="mt-5 flex flex-col gap-5">
+                    {keyedItems(output.qaBank).map(({ item: q, key: contentKey1 }, i) => (
+                      <li
+                        key={contentKey1}
+                        className="border-b border-[var(--color-apple-hairline-soft)] pb-5 last:border-0 last:pb-0"
+                      >
+                        <div className="flex items-baseline gap-2">
+                          <span className="shrink-0 wght-620 tabular-nums text-[var(--color-apple-action)]">
+                            Q{i + 1}
+                          </span>
+                          <h4
+                            className="flex-1 text-[14px] wght-620 leading-[1.5] text-[var(--color-apple-ink)]"
+                            style={{ letterSpacing: "-0.012em" }}
+                          >
+                            {q.question}
+                          </h4>
+                        </div>
+                        <p className="mt-2 text-[11.5px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+                          의도 · {q.intent}
+                        </p>
+                        <p
+                          className="mt-2 text-[13px] wght-450 leading-[1.6] text-[var(--color-apple-ink)]"
+                          style={{ letterSpacing: "-0.012em" }}
+                        >
+                          {q.answerHint}
+                        </p>
+                        <WizardReferences references={q.references} />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
 
-      {/* Q&A bank */}
-      <section className="rounded-[18px] bg-white p-7 sm:p-9">
-        <h3
-          className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
-          예상 질문
-        </h3>
-        <ul className="mt-5 flex flex-col gap-5">
-          {keyedItems(output.qaBank).map(({ item: q, key: contentKey1 }, i) => (
-            <li
-              key={contentKey1}
-              className="border-b border-[var(--color-apple-hairline-soft)] pb-5 last:border-0 last:pb-0"
-            >
-              <div className="flex items-baseline gap-2">
-                <span className="shrink-0 wght-620 tabular-nums text-[var(--color-apple-action)]">
-                  Q{i + 1}
-                </span>
-                <h4
-                  className="flex-1 text-[14px] wght-620 leading-[1.5] text-[var(--color-apple-ink)]"
-                  style={{ letterSpacing: "-0.012em" }}
-                >
-                  {q.question}
-                </h4>
-              </div>
-              <p className="mt-2 text-[11.5px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-                의도 · {q.intent}
-              </p>
-              <p
-                className="mt-2 text-[13px] wght-450 leading-[1.6] text-[var(--color-apple-ink)]"
-                style={{ letterSpacing: "-0.012em" }}
-              >
-                {q.answerHint}
-              </p>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* Delivery tips */}
-      {output.deliveryTips && output.deliveryTips.length > 0 && (
-        <section className="rounded-[18px] bg-white p-7 sm:p-9">
-          <h3
-            className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
-            발표 직전 팁
-          </h3>
-          <ul className="mt-4 flex flex-col gap-2.5">
-            {keyedItems(output.deliveryTips).map(({ item: t, key: contentKey2 }) => (
-              <li
-                key={contentKey2}
-                className="flex gap-2 text-[13.5px] wght-450 leading-[1.6] text-[var(--color-apple-ink)]"
-                style={{ letterSpacing: "-0.012em" }}
-              >
-                <span aria-hidden className="text-[var(--color-apple-action)]">
-                  →
-                </span>
-                <span>{t}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+                {/* Delivery tips */}
+                {output.deliveryTips && output.deliveryTips.length > 0 && (
+                  <section className="rounded-[18px] bg-white p-7 sm:p-9">
+                    <h3
+                      className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]"
+                      style={{ letterSpacing: "-0.012em" }}
+                    >
+                      발표 직전 팁
+                    </h3>
+                    <ul className="mt-4 flex flex-col gap-2.5">
+                      {keyedItems(output.deliveryTips).map(({ item: t, key: contentKey2 }) => (
+                        <li
+                          key={contentKey2}
+                          className="flex gap-2 text-[13.5px] wght-450 leading-[1.6] text-[var(--color-apple-ink)]"
+                          style={{ letterSpacing: "-0.012em" }}
+                        >
+                          <span aria-hidden className="text-[var(--color-apple-action)]">
+                            →
+                          </span>
+                          <span>{t}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+              </>
+            ),
+          },
+        ]}
+      />
 
       {/* Watermark + 다시 */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex-1">
           <WizardWatermark modelText={output.watermark} />
         </div>
-        {onRestart && <SecondaryButton onClick={onRestart}>다시 만들기</SecondaryButton>}
+        {onRestart && <SecondaryButton onClick={onRestart}>요청 수정</SecondaryButton>}
       </div>
     </div>
   );
@@ -876,6 +1007,7 @@ function ProgressHeader({ step }: { step: 0 | 1 | 2 | 3 }) {
         {STEP_LABELS.map((label, i) => (
           <li
             key={label}
+            aria-current={i === step ? "step" : undefined}
             className={cn(
               "inline-flex items-center gap-1",
               i === step
@@ -899,7 +1031,7 @@ function ProgressHeader({ step }: { step: 0 | 1 | 2 | 3 }) {
 
 function StepQuestion({ question, hint }: { question: string; hint: string }) {
   return (
-    <div className="mt-10">
+    <div className="mt-6 sm:mt-8">
       <h2
         className="text-[24px] leading-[1.2] wght-620 text-[var(--color-apple-ink)] sm:text-[28px]"
         style={{ letterSpacing: "-0.012em" }}
@@ -940,10 +1072,11 @@ function ChoiceButton({
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={active}
       className={cn(
         "flex flex-col items-start gap-1 rounded-[12px] border px-4 py-3.5 text-left text-[14px] transition-colors",
         active
-          ? "border-[var(--color-apple-action)] bg-[#f0f7ff]"
+          ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action-soft)]"
           : "border-[var(--color-apple-hairline-soft)] bg-white hover:border-[var(--color-apple-hairline)] hover:bg-[var(--color-apple-pearl)]",
       )}
       style={{ letterSpacing: "-0.012em" }}
@@ -972,7 +1105,7 @@ function PrimaryButton({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        "group inline-flex h-[44px] items-center justify-center rounded-full px-6 text-[14px] wght-560 transition-all duration-150 active:scale-[0.97]",
+        "group inline-flex h-[44px] items-center justify-center rounded-lg px-5 text-[14px] wght-560 transition-all duration-150 active:scale-[0.97]",
         disabled
           ? "cursor-not-allowed bg-[var(--color-apple-hairline)] text-white"
           : "bg-[var(--color-apple-action)] text-white hover:bg-[var(--color-apple-action-hover)]",
@@ -998,7 +1131,7 @@ function SecondaryButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex h-[44px] items-center justify-center rounded-full border border-[var(--color-apple-hairline)] px-5 text-[13px] wght-450 text-[var(--color-apple-muted)] transition-all hover:border-[var(--color-apple-ink)] hover:text-[var(--color-apple-ink)] disabled:opacity-40"
+      className="inline-flex h-[44px] items-center justify-center rounded-lg border border-[var(--color-apple-hairline)] px-4 text-[13px] wght-450 text-[var(--color-apple-muted)] transition-all hover:border-[var(--color-apple-ink)] hover:text-[var(--color-apple-ink)] disabled:opacity-40"
       style={{ letterSpacing: "-0.012em" }}
     >
       {children}

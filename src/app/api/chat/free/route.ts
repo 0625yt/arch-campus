@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
+import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
 import { startChatFreeTurn } from "@/lib/services/chat-free";
 
@@ -56,13 +57,19 @@ export async function POST(
     );
   }
 
-  const result = await startChatFreeTurn({
-    ownerId,
-    userMessage: body.message.trim(),
-    history: body.history,
-  });
-  if (!result.ok) {
-    return NextResponse.json({ ok: false, error: result.error }, { status: result.status });
+  try {
+    const result = await startChatFreeTurn({
+      ownerId,
+      userMessage: body.message.trim(),
+      history: body.history,
+    });
+    if (!result.ok) {
+      return NextResponse.json({ ok: false, error: result.error }, { status: result.status });
+    }
+    return result.response;
+  } catch (error) {
+    if (error instanceof ProviderBillingError)
+      return NextResponse.json({ ok: false, error: error.message }, { status: 502 });
+    throw error;
   }
-  return result.response;
 }

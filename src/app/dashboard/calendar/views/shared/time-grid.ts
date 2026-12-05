@@ -10,13 +10,17 @@
  */
 
 import type { EventView } from "@/lib/data/events";
-import { addDaysToDateKey, kstDateKey, kstParts, startOfWeekDateKey } from "@/lib/kst";
+import {
+  addDaysToDateKey,
+  kstDateKey,
+  kstDateKeyToIso,
+  kstParts,
+  kstTimeLabel,
+  startOfWeekDateKey,
+} from "@/lib/kst";
 
 /** 1시간당 픽셀 높이. 주 뷰·일 뷰 동일 스케일. */
 export const HOUR_HEIGHT_PX = 48;
-
-/** 종일 띠 한 줄 높이. */
-export const ALL_DAY_ROW_PX = 22;
 
 /** 시간 컬럼 폭. 주 뷰 56px, 일 뷰 64px. */
 export const TIME_AXIS_WIDTH_WEEK = 56;
@@ -25,45 +29,100 @@ export const TIME_AXIS_WIDTH_DAY = 64;
 /** 이벤트 최소 높이 — 한 줄 가독 보장. */
 const MIN_EVENT_HEIGHT_PX = 22;
 
-/**
- * ISO datetime → KST 기준 분(0~1439). 자정부터 몇 분 지났는지.
- * 그리드 top 계산용.
- */
-export function isoToKstMinutes(iso: string): number {
-  const parts = kstParts(iso);
-  return parts.hour * 60 + parts.minute;
+/** Pointer slot selection snaps to the visible half-hour; keyboard activates 08:00. */
+export function gridMinuteAtOffset(offset: number, startHour: number, keyboard: boolean) {
+  if (keyboard) return Math.max(startHour, 8) * 60;
+  return Math.min(
+    1410,
+    Math.max(startHour * 60, startHour * 60 + Math.floor((offset / HOUR_HEIGHT_PX) * 2) * 30),
+  );
 }
 
-/** ISO datetime → "YYYY-MM-DD" (KST 기준 날짜). 같은 날 판정용. */
-export function isoToKstDateKey(iso: string): string {
-  return kstDateKey(iso);
+/** 종일 일정의 저장 종료일은 포함하고, 시간 일정은 종료 시각 직전까지만 점유한다. */
+export function eventDateRange(event: EventView) {
+  const start = kstDateKey(event.startsAt);
+  const endMs = Date.parse(event.endsAt ?? "");
+  if (!(endMs > Date.parse(event.startsAt))) return { start, end: start };
+  return { start, end: kstDateKey(event.allDay ? endMs : endMs - 1) };
 }
 
-/**
- * 날짜 뷰에서 이벤트가 표시돼야 하는지 판정한다.
- * 일반 시간 일정은 시작한 날에만, 종일 다일 일정은 종료일까지 매일 표시한다.
- */
 export function eventOccursOnDateKey(event: EventView, dateKey: string): boolean {
-  const startKey = isoToKstDateKey(event.startsAt);
-  if (!event.allDay || !event.endsAt) return startKey === dateKey;
-  const endKey = isoToKstDateKey(event.endsAt);
-  return startKey <= dateKey && dateKey <= endKey;
+  const { start, end } = eventDateRange(event);
+  return start <= dateKey && dateKey <= end;
 }
 
-/** 월·년 뷰용 날짜 목록. 비정상적으로 긴 데이터가 화면을 잠그지 않도록 370일에서 제한한다. */
 export function eventDisplayDateKeys(event: EventView): string[] {
-  const startKey = isoToKstDateKey(event.startsAt);
-  if (!event.allDay || !event.endsAt) return [startKey];
-  const endKey = isoToKstDateKey(event.endsAt);
-  if (endKey <= startKey) return [startKey];
-
+  const { start, end } = eventDateRange(event);
   const keys: string[] = [];
-  let current = startKey;
-  for (let count = 0; current <= endKey && count < 370; count += 1) {
+  for (
+    let current = start;
+    current <= end && keys.length < 370;
+    current = addDaysToDateKey(current, 1)
+  ) {
     keys.push(current);
-    current = addDaysToDateKey(current, 1);
   }
   return keys;
+}
+
+export function isLongTimedEvent(event: EventView): boolean {
+  const { start, end } = eventDateRange(event);
+  return (
+    !event.allDay &&
+    start !== end &&
+    Date.parse(event.endsAt ?? "") - Date.parse(event.startsAt) >= 86_400_000
+  );
+}
+
+export function eventTimeOnDay(event: EventView, dateKey: string): string {
+  const { start, end } = eventDateRange(event);
+  if (event.allDay) return start === end || dateKey === end ? "종일" : `${shortDate(end)}까지`;
+  if (isLongTimedEvent(event) && event.endsAt) {
+    return dateKey === end ? `${kstTimeLabel(event.endsAt)} 종료` : `${shortDate(end)}까지`;
+  }
+  if (start !== dateKey) return event.endsAt ? `~${kstTimeLabel(event.endsAt)}` : "계속";
+  return kstTimeLabel(event.startsAt);
+}
+
+export function shortDate(date: string): string {
+  return `${Number(date.slice(5, 7))}.${Number(date.slice(8, 10))}`;
+}
+
+export interface EventSpan {
+  event: EventView;
+  first: number;
+  last: number;
+  lane: number;
+  continuesBefore: boolean;
+  continuesAfter: boolean;
+}
+
+/** Pack inclusive day segments into rows, clipping at each week edge. */
+export function layoutEventSpans(events: EventView[], dates: readonly string[]): EventSpan[] {
+  const bounds = events
+    .map((event) => ({ event, ...eventDateRange(event) }))
+    .filter(({ start, end }) => start <= dates[dates.length - 1] && dates[0] <= end)
+    .sort(
+      (a, b) =>
+        a.start.localeCompare(b.start) ||
+        b.end.localeCompare(a.end) ||
+        a.event.id.localeCompare(b.event.id),
+    );
+  const rows: number[] = [];
+  return bounds.map(({ event, start, end }) => {
+    const first = dates.findIndex((date) => date >= start);
+    const last = dates.findLastIndex((date) => date <= end);
+    const free = rows.findIndex((previousEnd) => previousEnd < first);
+    const lane = free < 0 ? rows.length : free;
+    rows[lane] = last;
+    return {
+      event,
+      first,
+      last,
+      lane,
+      continuesBefore: start < dates[first],
+      continuesAfter: end > dates[last],
+    };
+  });
 }
 
 /** 한국어 시간 라벨 — "오전 8시", "정오", "오후 1시". macOS Calendar 톤. */
@@ -86,87 +145,50 @@ export interface PositionedEvent {
   totalColumns: number;
 }
 
-/**
- * 하루치 시간 이벤트들을 그리드 위치로 배치.
- *
- * 알고리즘 (greedy column packing):
- *   1) startsAt 순으로 정렬
- *   2) 각 이벤트마다 "비어있는 가장 왼쪽 column"에 배치
- *      - column이 끝나는 시각이 현재 이벤트 시작 시각 이하면 재사용 가능
- *      - 모두 점유 중이면 새 column 추가
- *   3) 겹치는 이벤트 그룹마다 totalColumns를 동일하게 적용
- *
- * 같은 시간대 이벤트 5개 이상이면 5번째부터는 "+N" 칩으로 표시 (호출자 책임).
- *
- * @param events 단일 날짜의 시간 지정 이벤트 (allDay=false). 정렬 안 돼 있어도 됨.
- * @returns 그리드 좌표가 박힌 PositionedEvent 배열
- */
-export function layoutDayEvents(events: EventView[]): PositionedEvent[] {
-  if (events.length === 0) return [];
+/** Lay out the portion of a timed event inside the requested KST day. */
+export function layoutDayEvents(events: EventView[], dateKey: string): PositionedEvent[] {
+  const dayStart = Date.parse(kstDateKeyToIso(dateKey));
+  const minuteOfDay = (iso: string) => (Date.parse(iso) - dayStart) / 60_000;
+  const sorted = events
+    .map((event) => {
+      const actualStart = minuteOfDay(event.startsAt);
+      const start = Math.max(0, actualStart);
+      const actualEnd = event.endsAt ? minuteOfDay(event.endsAt) : actualStart + 60;
+      return { event, start, end: Math.min(1440, Math.max(actualEnd, start + 30)) };
+    })
+    .filter(({ start, end }) => start < end)
+    .sort((a, b) => a.start - b.start || b.end - a.end);
 
-  // 시작 시간 순 정렬. tiebreak: 더 긴 이벤트가 먼저 와야 column 분할이 자연스러움.
-  const sorted = [...events].sort((a, b) => {
-    const aStart = isoToKstMinutes(a.startsAt);
-    const bStart = isoToKstMinutes(b.startsAt);
-    if (aStart !== bStart) return aStart - bStart;
-    const aEnd = a.endsAt ? isoToKstMinutes(a.endsAt) : aStart + 60;
-    const bEnd = b.endsAt ? isoToKstMinutes(b.endsAt) : bStart + 60;
-    return bEnd - aEnd;
-  });
-
-  // columnEndMinutes[i] = column i가 비어지는 시각 (분)
-  const columnEndMinutes: number[] = [];
-  // 임시 결과 — totalColumns는 모든 이벤트 처리 후 그룹 단위로 재계산
-  const tmp: Array<{ event: EventView; startMin: number; endMin: number; columnIdx: number }> = [];
-
-  for (const event of sorted) {
-    const startMin = isoToKstMinutes(event.startsAt);
-    const endMinRaw = event.endsAt ? isoToKstMinutes(event.endsAt) : startMin + 60;
-    // 종료 < 시작이면 다음 날까지 — 그리드 하단까지 채움.
-    const endMin = endMinRaw < startMin ? 24 * 60 : Math.max(endMinRaw, startMin + 30);
-
-    // 가장 왼쪽 비어있는 column 찾기
-    let placed = false;
-    for (let i = 0; i < columnEndMinutes.length; i++) {
-      if (columnEndMinutes[i] <= startMin) {
-        columnEndMinutes[i] = endMin;
-        tmp.push({ event, startMin, endMin, columnIdx: i });
-        placed = true;
-        break;
-      }
-    }
-    if (!placed) {
-      columnEndMinutes.push(endMin);
-      tmp.push({ event, startMin, endMin, columnIdx: columnEndMinutes.length - 1 });
-    }
-  }
-
-  // 겹치는 그룹 식별 — 시간이 한 번이라도 겹치면 같은 그룹.
-  // 각 이벤트의 totalColumns는 그 이벤트가 속한 그룹의 max(columnIdx) + 1.
   const result: PositionedEvent[] = [];
-  for (let i = 0; i < tmp.length; i++) {
-    const me = tmp[i];
-    let groupMaxCol = me.columnIdx;
-    for (const other of tmp) {
-      if (other === me) continue;
-      // 시간이 겹치는 다른 이벤트
-      if (other.startMin < me.endMin && other.endMin > me.startMin) {
-        groupMaxCol = Math.max(groupMaxCol, other.columnIdx);
-      }
+  let group: PositionedEvent[] = [];
+  let columns: number[] = [];
+  let groupEnd = 0;
+  function finishGroup() {
+    for (const item of group) item.totalColumns = columns.length;
+    result.push(...group);
+  }
+  for (const { event, start, end } of sorted) {
+    if (start >= groupEnd && group.length) {
+      finishGroup();
+      group = [];
+      columns = [];
     }
-    const totalColumns = groupMaxCol + 1;
-    const topPx = (me.startMin / 60) * HOUR_HEIGHT_PX;
-    const rawHeight = ((me.endMin - me.startMin) / 60) * HOUR_HEIGHT_PX;
-    const heightPx = Math.max(rawHeight, MIN_EVENT_HEIGHT_PX);
-    result.push({
-      event: me.event,
-      topPx,
-      heightPx,
-      columnIdx: me.columnIdx,
-      totalColumns,
+    const free = columns.findIndex((until) => until <= start);
+    const columnIdx = free < 0 ? columns.length : free;
+    columns[columnIdx] = end;
+    groupEnd = Math.max(groupEnd, end);
+    group.push({
+      event,
+      topPx: (start / 60) * HOUR_HEIGHT_PX,
+      heightPx: Math.min(
+        ((1440 - start) / 60) * HOUR_HEIGHT_PX,
+        Math.max(((end - start) / 60) * HOUR_HEIGHT_PX, MIN_EVENT_HEIGHT_PX),
+      ),
+      columnIdx,
+      totalColumns: 1,
     });
   }
-
+  finishGroup();
   return result;
 }
 

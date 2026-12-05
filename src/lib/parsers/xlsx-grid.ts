@@ -1,13 +1,22 @@
-import ExcelJS from "exceljs";
 import { type ParseBytes, toUint8Array } from "./types";
+import {
+  actualCounts,
+  columnLetters,
+  isMergeChild,
+  lastRowNumber,
+  readXlsx,
+  resolvedCellText,
+  type XlsxSheet,
+  type XlsxWorkbook,
+} from "./xlsx-reader";
 
 /**
  * Excel 격자 재구성 — 시간표/표 자료의 (row, col) 좌표가 PDF와 달리
  * 셀 자체에 박혀있다. 그래서 추측 없이 헤더 row를 찾고 그 row의 열
  * 인덱스로 컬럼을 잡으면 끝.
  *
- * - 셀 병합(merge)도 ExcelJS가 모델로 알려줘서 같은 강의가 여러 행에
- *   걸친 경우 위쪽 셀의 값으로 합쳐 채운다.
+ * - 셀 병합(merge) 범위를 읽어 같은 강의가 여러 행에 걸친 경우 위쪽
+ *   셀의 값으로 합쳐 채운다.
  * - "일/월/화/수/목/금/토" 같은 헤더 키워드를 인자로 받아 일반화 가능.
  */
 
@@ -32,7 +41,7 @@ export interface ExtractXlsxGridResult {
 
 export interface ExtractXlsxGridFailure {
   ok: false;
-  reason: "no-header" | "empty-workbook" | "exceljs-failed";
+  reason: "no-header" | "empty-workbook" | "read-failed";
   message: string;
 }
 
@@ -55,7 +64,7 @@ export interface ExtractXlsxLayoutResult {
 
 export interface ExtractXlsxLayoutFailure {
   ok: false;
-  reason: "empty-workbook" | "exceljs-failed";
+  reason: "empty-workbook" | "read-failed";
   message: string;
 }
 
@@ -66,28 +75,15 @@ export async function extractTimetableGridFromXlsx(
     minMatches: number;
   },
 ): Promise<ExtractXlsxGridResult | ExtractXlsxGridFailure> {
-  let workbook: ExcelJS.Workbook;
-  try {
-    const u8 = toUint8Array(bytes);
-    workbook = new ExcelJS.Workbook();
-    const ab =
-      u8.byteOffset === 0 && u8.byteLength === u8.buffer.byteLength
-        ? (u8.buffer as ArrayBuffer)
-        : (u8.slice().buffer as ArrayBuffer);
-    await workbook.xlsx.load(ab as unknown as Parameters<typeof workbook.xlsx.load>[0]);
-  } catch (e) {
-    return {
-      ok: false,
-      reason: "exceljs-failed",
-      message: e instanceof Error ? e.message : String(e),
-    };
-  }
+  const loaded = loadWorkbook(bytes);
+  if (!loaded.ok) return loaded;
+  const workbook = loaded.workbook;
 
   const grids: XlsxGrid[] = [];
-  workbook.eachSheet((sheet) => {
+  for (const sheet of workbook.sheets) {
     const grid = scanSheet(sheet, opts.headerKeywords, opts.minMatches);
     if (grid) grids.push(grid);
-  });
+  }
 
   if (grids.length === 0) {
     return { ok: false, reason: "no-header", message: "헤더 키워드를 만족하는 표를 못 찾음" };
@@ -107,21 +103,11 @@ export async function extractXlsxLayout(
   bytes: ParseBytes,
   opts: { maxRowsPerSheet?: number; maxChars?: number } = {},
 ): Promise<ExtractXlsxLayoutResult | ExtractXlsxLayoutFailure> {
-  let workbook: ExcelJS.Workbook;
-  try {
-    const u8 = Uint8Array.from(toUint8Array(bytes));
-    workbook = new ExcelJS.Workbook();
-    const ab = u8.buffer as ArrayBuffer;
-    await workbook.xlsx.load(ab as unknown as Parameters<typeof workbook.xlsx.load>[0]);
-  } catch (e) {
-    return {
-      ok: false,
-      reason: "exceljs-failed",
-      message: e instanceof Error ? e.message : String(e),
-    };
-  }
+  const loaded = loadWorkbook(bytes);
+  if (!loaded.ok) return loaded;
+  const workbook = loaded.workbook;
 
-  if (workbook.worksheets.length === 0) {
+  if (workbook.sheets.length === 0) {
     return { ok: false, reason: "empty-workbook", message: "시트가 없는 Excel 파일" };
   }
 
@@ -132,29 +118,32 @@ export async function extractXlsxLayout(
   let length = parts[0].length;
   let truncated = false;
 
-  for (const sheet of workbook.worksheets) {
-    let catalogLikeRows = 0;
-    sheet.eachRow({ includeEmpty: false }, (row) => {
-      const texts: string[] = [];
-      row.eachCell({ includeEmpty: false }, (cell) => {
-        const value = directCellText(cell);
-        if (value) texts.push(value);
-      });
-      if (looksLikeCatalogCourseRow(texts)) catalogLikeRows += 1;
-    });
+  for (const sheet of workbook.sheets) {
+    const rowNumbers = [...sheet.rows.keys()].sort((x, y) => x - y);
+    const directCells = (rowNumber: number): Array<[number, string]> =>
+      [...(sheet.rows.get(rowNumber) ?? new Map<number, string>()).entries()]
+        .filter(([col]) => !isMergeChild(sheet, rowNumber, col))
+        .sort((x, y) => x[0] - y[0]);
 
+    let catalogLikeRows = 0;
+    for (const rowNumber of rowNumbers) {
+      const texts = directCells(rowNumber).map(([, text]) => text);
+      if (looksLikeCatalogCourseRow(texts)) catalogLikeRows += 1;
+    }
+
+    const counts = actualCounts(sheet);
     sheets.push({
       sheetName: sheet.name,
-      rowCount: sheet.actualRowCount,
-      columnCount: sheet.actualColumnCount,
+      rowCount: counts.rows,
+      columnCount: counts.columns,
       catalogLikeRows,
     });
 
-    const merges = ((sheet.model as { merges?: string[] }).merges ?? []).slice(0, 120);
+    const merges = sheet.merges.slice(0, 120).map((m) => m.ref);
     const header = [
       "",
       `## 시트: ${escapeLayoutText(sheet.name)}`,
-      `크기: ${sheet.actualRowCount}행 x ${sheet.actualColumnCount}열`,
+      `크기: ${counts.rows}행 x ${counts.columns}열`,
       merges.length > 0 ? `병합 셀: ${merges.join(", ")}` : "병합 셀: 없음",
     ];
     for (const line of header) {
@@ -168,29 +157,24 @@ export async function extractXlsxLayout(
     if (truncated) break;
 
     let emittedRows = 0;
-    sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
-      if (truncated) return;
+    for (const rowNumber of rowNumbers) {
       if (emittedRows >= maxRows) {
         truncated = true;
-        return;
+        break;
       }
-      const cells: string[] = [];
-      row.eachCell({ includeEmpty: false }, (cell) => {
-        const value = directCellText(cell);
-        if (!value) return;
-        const column = cell.address.replace(/\d+$/, "");
-        cells.push(`${column}="${escapeLayoutText(value)}"`);
-      });
-      if (cells.length === 0) return;
+      const cells = directCells(rowNumber).map(
+        ([col, text]) => `${columnLetters(col)}="${escapeLayoutText(text)}"`,
+      );
+      if (cells.length === 0) continue;
       const line = `R${rowNumber}: ${cells.join(" | ")}`;
       if (length + line.length + 1 > maxChars) {
         truncated = true;
-        return;
+        break;
       }
       parts.push(line);
       length += line.length + 1;
       emittedRows += 1;
-    });
+    }
     if (truncated) break;
   }
 
@@ -207,47 +191,60 @@ export async function extractXlsxLayout(
   };
 }
 
+function loadWorkbook(
+  bytes: ParseBytes,
+): { ok: true; workbook: XlsxWorkbook } | { ok: false; reason: "read-failed"; message: string } {
+  try {
+    return { ok: true, workbook: readXlsx(toUint8Array(bytes)) };
+  } catch (e) {
+    return {
+      ok: false,
+      reason: "read-failed",
+      message: e instanceof Error ? e.message : String(e),
+    };
+  }
+}
+
 function scanSheet(
-  sheet: ExcelJS.Worksheet,
+  sheet: XlsxSheet,
   keywords: readonly string[],
   minMatches: number,
 ): XlsxGrid | null {
   // 1) 헤더 row 찾기 — 한 row 안에 keywords 중 minMatches 이상 일치
   let headerRow = -1;
   let columns: Array<{ label: string; col: number }> = [];
-  sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
-    if (headerRow !== -1) return;
+  const lastRow = lastRowNumber(sheet);
+  const maxCol = Math.max(
+    0,
+    ...[...sheet.rows.values()].flatMap((row) => [...row.keys()]),
+    ...sheet.merges.map((m) => m.end.col),
+  );
+  for (let r = 1; r <= lastRow && headerRow === -1; r += 1) {
     const matched: typeof columns = [];
-    row.eachCell({ includeEmpty: false }, (cell, colNumber) => {
-      const text = cellText(cell);
+    for (let c = 1; c <= maxCol; c += 1) {
+      const text = resolvedCellText(sheet, r, c);
+      if (!text) continue;
       const norm = text.replace(/\s/g, "");
       const kw = keywords.find((k) => k === text || k === norm);
-      if (kw) matched.push({ label: kw, col: colNumber });
-    });
+      if (kw) matched.push({ label: kw, col: c });
+    }
     if (matched.length >= minMatches) {
-      headerRow = rowNumber;
+      headerRow = r;
       columns = matched.sort((a, b) => a.col - b.col);
     }
-  });
+  }
   if (headerRow === -1) return null;
 
-  // 2) 셀 병합 정보 — value가 빈 셀은 위쪽 병합 셀의 master 값을 가져옴.
-  //    ExcelJS는 sheet.getCell(row, col).master 로 master cell 노출.
+  // 2) 병합 셀 — 값이 빈 셀은 병합 범위 시작 셀(master) 값으로 채운다.
   const dataRows: XlsxGrid["rows"] = [];
-  const lastRow = sheet.actualRowCount;
+  const leftmostHeaderCol = columns[0].col;
   for (let r = headerRow + 1; r <= lastRow; r += 1) {
     const cells: Record<string, string> = {};
     let any = false;
-    let rowLabel = "";
     // 첫 컬럼(보통 교시) — 헤더의 leftmost col보다 더 왼쪽 칸이 라벨 위치
-    const leftmostHeaderCol = columns[0].col;
-    if (leftmostHeaderCol > 1) {
-      const leftCell = sheet.getCell(r, 1);
-      rowLabel = mergedText(leftCell);
-    }
+    const rowLabel = leftmostHeaderCol > 1 ? resolvedCellText(sheet, r, 1) : "";
     for (const col of columns) {
-      const cell = sheet.getCell(r, col.col);
-      const text = mergedText(cell);
+      const text = resolvedCellText(sheet, r, col.col);
       cells[col.label] = text;
       if (text.length > 0) any = true;
     }
@@ -262,54 +259,6 @@ function scanSheet(
     rows: dataRows,
     markdown: gridToMarkdown(columns, dataRows),
   };
-}
-
-function cellText(cell: ExcelJS.Cell): string {
-  const v = cell.value;
-  if (v == null) return "";
-  if (typeof v === "string") return v.trim();
-  if (typeof v === "number") return String(v);
-  if (v instanceof Date) return v.toISOString().slice(0, 10);
-  if (typeof v === "object" && "richText" in v) {
-    return v.richText
-      .map((r) => r.text)
-      .join("")
-      .trim();
-  }
-  if (typeof v === "object" && "text" in v && typeof v.text === "string") {
-    return v.text.trim();
-  }
-  if (typeof v === "object" && "result" in v) {
-    // formula cell — 결과만
-    const result = (v as { result?: unknown }).result;
-    if (result == null) return "";
-    return String(result);
-  }
-  if (typeof v === "boolean") return String(v);
-  // ExcelJS의 일부 깨진 병합 child는 MergeValue.toString()에서 예외를 던진다.
-  // 알 수 없는 객체를 억지로 문자열화하지 않아 파일 전체 파싱 실패를 막는다.
-  try {
-    return String(v);
-  } catch {
-    return "";
-  }
-}
-
-function directCellText(cell: ExcelJS.Cell): string {
-  const master = (cell as { master?: ExcelJS.Cell }).master;
-  if (cell.isMerged && master && master !== cell) return "";
-  return cellText(cell);
-}
-
-function mergedText(cell: ExcelJS.Cell): string {
-  const direct = cellText(cell);
-  if (direct.length > 0) return direct;
-  // 빈 셀이면 master(병합 시작 셀) 값으로 채움
-  const master = (cell as { master?: ExcelJS.Cell }).master;
-  if (master && master !== cell) {
-    return cellText(master);
-  }
-  return "";
 }
 
 function looksLikeCatalogCourseRow(cells: string[]): boolean {

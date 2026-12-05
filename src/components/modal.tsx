@@ -21,6 +21,8 @@ export function Modal({
   children,
   size = "md",
   chromeless = false,
+  initialFocus = "input",
+  footer,
 }: {
   open: boolean;
   onClose: () => void;
@@ -34,7 +36,10 @@ export function Modal({
    * 호출자는 자체 닫기 액션(ESC·외부 클릭)에 의존.
    */
   chromeless?: boolean;
+  initialFocus?: "input" | "dialog";
+  footer?: React.ReactNode;
 }) {
+  const overlayRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
@@ -51,7 +56,7 @@ export function Modal({
   }, [onClose]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !mounted) return;
 
     previousFocusRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -75,7 +80,7 @@ export function Modal({
       const root = panelRef.current;
       if (!root) return;
       const focusable = Array.from(root.querySelectorAll<HTMLElement>(focusableSelector)).filter(
-        (element) => element.offsetParent !== null,
+        (element) => element.offsetParent !== null && !element.matches(":disabled"),
       );
       if (focusable.length === 0) {
         e.preventDefault();
@@ -84,7 +89,8 @@ export function Modal({
       }
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || active === root || !root.contains(active))) {
         e.preventDefault();
         last.focus();
       } else if (!e.shiftKey && document.activeElement === last) {
@@ -105,6 +111,10 @@ export function Modal({
       if (!root) return;
       // 이미 패널 안에 포커스가 있으면 (autoFocus든 사용자 클릭이든) 건드리지 않음
       if (root.contains(document.activeElement)) return;
+      if (initialFocus === "dialog") {
+        root.focus({ preventScroll: true });
+        return;
+      }
       // 입력 우선 → 없으면 첫 인터랙티브 (단, 헤더 닫기 버튼은 제외)
       const firstInput = root.querySelector<HTMLElement>("input, textarea, select");
       if (firstInput) {
@@ -124,15 +134,37 @@ export function Modal({
       const previousFocus = previousFocusRef.current;
       if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
     };
-  }, [open]);
+  }, [open, mounted, initialFocus]);
+
+  useEffect(() => {
+    const overlay = overlayRef.current;
+    const viewport = window.visualViewport;
+    if (!open || !mounted || !overlay || !viewport) return;
+
+    function fitViewport() {
+      if (!overlay || !viewport) return;
+      // iOS의 키보드는 CSS 뷰포트를 그대로 두고 실제로 보이는 높이만 줄인다.
+      const fit = viewport.scale === 1 && viewport.height < window.innerHeight - 1;
+      overlay.style.height = fit ? `${viewport.height}px` : "";
+      overlay.style.top = fit ? `${viewport.offsetTop}px` : "";
+    }
+    fitViewport();
+    viewport.addEventListener("resize", fitViewport);
+    viewport.addEventListener("scroll", fitViewport);
+    return () => {
+      viewport.removeEventListener("resize", fitViewport);
+      viewport.removeEventListener("scroll", fitViewport);
+    };
+  }, [open, mounted]);
 
   if (!open || !mounted) return null;
 
   const dialog = (
     <div
+      ref={overlayRef}
       // 모바일(< sm): bottom 정렬 + edge-to-edge → bottom sheet 톤. 작은 폭에서 패딩이 카드 안쪽까지 잡아먹는 문제 해소.
       // sm+: 중앙 정렬 + 패딩 유지.
-      className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6"
+      className="fixed inset-x-0 top-0 z-50 flex h-dvh items-end justify-center p-0 sm:items-center sm:p-6"
     >
       {/* Backdrop */}
       <button
@@ -154,8 +186,8 @@ export function Modal({
         tabIndex={-1}
         className={cn(
           // pb-safe로 iOS 홈 인디케이터 영역 보호. max-h는 모바일에서 더 여유 있게(키보드 떴을 때 대비).
-          "relative w-full max-h-[92vh] rounded-t-[20px] bg-white shadow-[var(--shadow-lift)] fade-up",
-          "sm:max-h-[85vh] sm:rounded-2xl",
+          "relative flex w-full max-h-[92%] flex-col overflow-hidden rounded-t-[20px] bg-white shadow-[var(--shadow-lift)] fade-up",
+          "sm:max-h-full sm:rounded-2xl",
           "pb-[env(safe-area-inset-bottom)] sm:pb-0",
           size === "sm" && "sm:max-w-[440px]",
           size === "md" && "sm:max-w-[560px]",
@@ -165,13 +197,11 @@ export function Modal({
         {chromeless ? (
           // chromeless — 헤더 없이 body 영역만. 콘텐츠가 곧 헤더 역할.
           // macOS Calendar 새 이벤트 popover처럼 grain 없는 단일 표면.
-          <div className="overflow-y-auto overscroll-contain" style={{ maxHeight: "85vh" }}>
-            {children}
-          </div>
+          <div className="min-h-0 overflow-y-auto overscroll-contain">{children}</div>
         ) : (
           <>
             {/* Header */}
-            <div className="flex items-baseline justify-between gap-4 border-b border-[var(--color-apple-hairline)] px-5 py-4 sm:px-6 sm:py-5">
+            <div className="flex shrink-0 items-center justify-between gap-4 border-b border-[var(--color-apple-hairline)] px-5 py-3 sm:px-6 sm:py-4">
               <div className="min-w-0 flex-1">
                 <h2
                   id={titleId}
@@ -199,12 +229,14 @@ export function Modal({
             </div>
 
             {/* Body — 자체 스크롤 */}
-            <div
-              className="overflow-y-auto overscroll-contain px-5 py-5 sm:px-6 sm:py-6"
-              style={{ maxHeight: "calc(85vh - 64px)" }}
-            >
+            <div className="min-h-0 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6 sm:py-6">
               {children}
             </div>
+            {footer && (
+              <div className="shrink-0 border-t border-[var(--color-apple-hairline)] px-5 py-2 sm:px-6">
+                {footer}
+              </div>
+            )}
           </>
         )}
       </div>

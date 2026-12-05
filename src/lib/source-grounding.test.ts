@@ -19,6 +19,18 @@ describe("source locations", () => {
       context: expect.stringContaining(actual),
     });
   });
+  it("OCR와 원문 보강이 같은 페이지 안에서 겹치면 그 페이지를 유지한다", () => {
+    expect(
+      createSourceLocator(`=== Page 6 ===\n${quote}\n[원문 텍스트 보강]\n${quote}`)(quote)?.page,
+    ).toBe(6);
+  });
+  it("서로 다른 자료의 동일 페이지 번호는 같은 출처로 합치지 않는다", () => {
+    expect(
+      createSourceLocator(
+        `=== Page 1 ===\n${quote}\n===== [자료 2] 노트 (lecture) =====\n=== Page 1 ===\n${quote}`,
+      )(quote)?.page,
+    ).toBeNull();
+  });
   it("이전 자료의 쪽수를 다음 자료에 물려주지 않는다", () => {
     expect(
       createSourceLocator(

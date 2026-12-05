@@ -1,76 +1,41 @@
-import type { Tiktoken } from "tiktoken";
+import { createHash } from "node:crypto";
+import { Tiktoken } from "js-tiktoken/lite";
+import o200kBase from "js-tiktoken/ranks/o200k_base";
+import { LRUCache } from "lru-cache";
 
-/**
- * 토큰 카운터.
- *
- * tiktoken은 wasm 의존성이라 Vercel/Turbopack 번들에서 빠지는 경우가 있음 → lazy import + fallback.
- * fallback은 글자수 기반 휴리스틱(한글 위주 자료 평균 ~1.7 char/token).
- */
-
-let encoder: Tiktoken | null = null;
-let encoderInit: Promise<Tiktoken | null> | null = null;
-
-async function loadEncoder(): Promise<Tiktoken | null> {
-  if (encoder) return encoder;
-  if (!encoderInit) {
-    encoderInit = (async () => {
-      try {
-        const mod = await import("tiktoken");
-        try {
-          encoder = mod.encoding_for_model("gpt-4o");
-        } catch {
-          encoder = mod.get_encoding("cl100k_base");
-        }
-        return encoder;
-      } catch {
-        encoder = null;
-        return null;
-      }
-    })();
-  }
-  return encoderInit;
-}
-
-function approximateTokens(text: string): number {
-  // 한글 문자 ~ 1 token, 공백·라틴은 ~ 4 chars/token
-  let total = 0;
-  for (const ch of text) {
-    const code = ch.codePointAt(0) ?? 0;
-    if (code >= 0xac00 && code <= 0xd7af) {
-      total += 1; // 한글 음절
-    } else if (code >= 0x4e00 && code <= 0x9fff) {
-      total += 1; // 한자
-    } else {
-      total += 0.25;
-    }
-  }
-  return Math.ceil(total);
-}
+/** Local BPE estimate, NOT an exact Anthropic/Gemini billing count. */
+let encoder: Tiktoken | undefined;
+// Only hashes and counts are retained, never private prompts or document text.
+const counts = new LRUCache<string, number>({ max: 512, ttl: 60 * 60 * 1000 });
 
 export function countTokens(text: string): number {
   if (!text) return 0;
-  if (encoder) {
-    try {
-      return encoder.encode(text).length;
-    } catch {
-      // fall through
+  const key = createHash("sha256").update(text).digest("hex");
+  const cached = counts.get(key);
+  if (cached !== undefined) return cached;
+  encoder ??= new Tiktoken(o200kBase);
+  // BPE merging on a giant repeated word is quadratic in pure JS. Encode small,
+  // Unicode-safe windows and memoize them as well as the complete input.
+  // Boundary tokens can differ from full-text BPE; this remains a local estimate.
+  let count = 0;
+  if (text.length <= 256) {
+    // Treat special-token spellings in uploaded documents as ordinary data.
+    count = encoder.encode(text, [], []).length;
+  } else {
+    for (let offset = 0; offset < text.length; ) {
+      let end = Math.min(offset + 256, text.length);
+      if (end < text.length && /[\uD800-\uDBFF]/u.test(text[end - 1])) end--;
+      count += countTokens(text.slice(offset, end));
+      offset = end;
     }
   }
-  return approximateTokens(text);
+  counts.set(key, count);
+  return count;
 }
 
-/** 비동기 경로 — tiktoken을 쓸 수 있으면 정확값, 아니면 휴리스틱. */
+/** Compatibility for callers that previously initialized the WASM encoder asynchronously. */
 export async function countTokensAsync(text: string): Promise<number> {
-  if (!text) return 0;
-  const enc = await loadEncoder();
-  if (enc) {
-    try {
-      return enc.encode(text).length;
-    } catch {
-      // fall through
-    }
-  }
-  return approximateTokens(text);
+  return countTokens(text);
 }
 
 export interface TokenBreakdown {

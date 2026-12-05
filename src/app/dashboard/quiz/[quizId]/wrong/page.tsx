@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { ExtractExamView } from "@/app/dashboard/study/[course]/[material]/extract-exam-view";
 import { AppleShell } from "@/components/apple-shell";
 import { tryGetOwnerId } from "@/lib/auth";
 import { listWrongItems } from "@/lib/data/attempts";
-import { getQuizForSolving } from "@/lib/data/quizzes";
+import { getExtractedExam, getQuizForSolving } from "@/lib/data/quizzes";
 import { QuizSolver } from "../quiz-solver";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +26,17 @@ export default async function QuizWrongOnlyPage({
   const { quizId } = await params;
   const ownerId = await tryGetOwnerId();
   if (!ownerId) redirect("/login");
+
+  const past = await getExtractedExam({ ownerId, quizId });
+  if (past)
+    return (
+      <AppleShell pb="tall">
+        <Link href={`/dashboard/quiz/${quizId}`} className="mb-5 inline-block underline">
+          전체 기출로 돌아가기
+        </Link>
+        <ExtractExamView key={past.quizId} extracted={past} initialFilter="wrong" />
+      </AppleShell>
+    );
 
   const wrongItems = await listWrongItems({ ownerId, quizId, sinceDays: null, limit: 200 });
   const wrongIds = Array.from(new Set(wrongItems.map((w) => w.questionId)));
@@ -65,7 +77,7 @@ export default async function QuizWrongOnlyPage({
             오답만 {quiz.questions.length}문제
           </span>
         </header>
-        <QuizSolver quiz={quiz} />
+        <QuizSolver quiz={quiz} scope="wrong" />
       </AppleShell>
     </div>
   );

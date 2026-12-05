@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { getAdminSupabase } from "./supabase/admin";
+import { isOwnedMaterialPath } from "./upload-policy";
 
 const BUCKET = "materials";
 
@@ -53,7 +54,12 @@ export async function storeMaterialFile(opts: {
   };
 }
 
-export async function downloadMaterialFile(storagePath: string): Promise<Uint8Array> {
+export async function downloadMaterialFile(
+  storagePath: string,
+  ownerId: string,
+): Promise<Uint8Array> {
+  if (!isOwnedMaterialPath(ownerId, storagePath))
+    throw new Error("원본 파일의 소유권을 확인하지 못했어요.");
   const admin = getAdminSupabase();
   const { data, error } = await admin.storage.from(BUCKET).download(storagePath);
   if (error || !data) throw new Error(`Storage download 실패: ${error?.message ?? "no data"}`);
@@ -69,16 +75,25 @@ export async function downloadMaterialFile(storagePath: string): Promise<Uint8Ar
  * TTL: 기본 1시간 — 사용자 세션 보호 + 유출 시 자연 만료의 균형.
  */
 export async function createSignedReadUrl(opts: {
+  ownerId: string;
   storagePath: string;
   ttlSec?: number;
+  downloadName?: string;
 }): Promise<string> {
+  if (!isOwnedMaterialPath(opts.ownerId, opts.storagePath))
+    throw new Error("원본 파일의 소유권을 확인하지 못했어요.");
   const admin = getAdminSupabase();
   const ttl = opts.ttlSec ?? 3600;
   const { data, error } = await admin.storage.from(BUCKET).createSignedUrl(opts.storagePath, ttl);
   if (error || !data) {
     throw new Error(`signed read URL 발급 실패: ${error?.message ?? "no data"}`);
   }
-  return data.signedUrl;
+  if (!opts.downloadName) return data.signedUrl;
+
+  // The Storage SDK double-encodes non-ASCII download names in its option.
+  const url = new URL(data.signedUrl);
+  url.searchParams.set("download", opts.downloadName);
+  return url.href;
 }
 
 export interface SignedUploadTarget {
@@ -153,8 +168,8 @@ export async function uploadMergedPdf(opts: {
  * Storage 원본 파일 삭제. DB 행 지우기 전후 어디서든 호출 가능 (idempotent).
  * 잘못된 path가 와도 에러 throw하지 않고 false 반환 — 호출부가 DB 트랜잭션 망치지 않게.
  */
-export async function deleteMaterialFile(storagePath: string): Promise<boolean> {
-  if (!storagePath) return false;
+export async function deleteMaterialFile(storagePath: string, ownerId: string): Promise<boolean> {
+  if (!isOwnedMaterialPath(ownerId, storagePath)) return false;
   const admin = getAdminSupabase();
   const { error } = await admin.storage.from(BUCKET).remove([storagePath]);
   if (error) {

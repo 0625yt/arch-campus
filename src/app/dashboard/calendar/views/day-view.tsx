@@ -1,18 +1,21 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { calendarEventBackground, eventColorThemed } from "@/lib/calendar-event-style";
 import type { EventView } from "@/lib/data/events";
-import { formatEventCompact, formatEventLabel } from "@/lib/format-event";
+import { formatEventLabel } from "@/lib/format-event";
 import { kstParts, weekdayOfDateKey } from "@/lib/kst";
 import { useIsDark } from "../../use-mobile";
-import { eventColorThemed } from "../calendar-board";
 import {
+  eventDateRange,
   eventOccursOnDateKey,
   formatHourLabel,
   getNowKstMinutes,
+  gridMinuteAtOffset,
   HOUR_HEIGHT_PX,
-  isoToKstDateKey,
+  isLongTimedEvent,
   layoutDayEvents,
+  shortDate,
   TIME_AXIS_WIDTH_DAY,
 } from "./shared/time-grid";
 
@@ -32,16 +35,18 @@ const WEEKDAYS_FULL = ["일요일", "월요일", "화요일", "수요일", "목�
 interface DayViewProps {
   /** ISO date key "YYYY-MM-DD" — 표시할 날짜 */
   dateKey: string;
+  todayKey: string;
   /** 이 날의 이벤트들 — 호출자가 prefilter 안 해도 됨 (컴포넌트에서 분류) */
   events: EventView[];
   /** "timetable"이면 수업(class)만, "all"이면 전체. week-view와 동일 정책. */
   viewMode?: "all" | "timetable";
   onSelectEvent?: (event: EventView, anchorRect: DOMRect) => void;
-  onSelectEmpty?: (dateKey: string, hour: number) => void;
+  onSelectEmpty?: (dateKey: string, minute: number) => void;
 }
 
 export function DayView({
   dateKey,
+  todayKey,
   events,
   viewMode = "all",
   onSelectEvent,
@@ -59,7 +64,6 @@ export function DayView({
     return () => clearInterval(t);
   }, []);
 
-  const todayKey = isoToKstDateKey(new Date().toISOString());
   const isToday = dateKey === todayKey;
 
   const [year, month, day] = dateKey.split("-").map(Number);
@@ -70,14 +74,14 @@ export function DayView({
   const dayEvents = events.filter(
     (e) => eventOccursOnDateKey(e, dateKey) && (viewMode === "all" || e.kind === "class"),
   );
-  const allDay = dayEvents.filter((e) => e.allDay);
-  const timed = dayEvents.filter((e) => !e.allDay);
-  const positioned = layoutDayEvents(timed);
+  const allDay = dayEvents.filter((e) => e.allDay || isLongTimedEvent(e));
+  const timed = dayEvents.filter((e) => !e.allDay && !isLongTimedEvent(e));
+  const positioned = layoutDayEvents(timed, dateKey);
 
   // 일 뷰도 새벽(0~5시) 안 보여줌 — 일관성 + 학생 컨텍스트.
   // 단, 0~5시에 시작하는 이벤트가 있으면 자동으로 0시부터 표시.
   const hasEarlyEvent = timed.some((e) => {
-    return kstParts(e.startsAt).hour < 6;
+    return kstParts(e.startsAt).hour < 6 || eventDateRange(e).start < dateKey;
   });
   const startHour = hasEarlyEvent ? 0 : 6;
   const visibleHours = 24 - startHour;
@@ -89,7 +93,7 @@ export function DayView({
     if (scrolledDate.current === `${dateKey}:${startHour}`) return;
     scrolledDate.current = `${dateKey}:${startHour}`;
     // 진입 시 08시로 스크롤 — startHour 보정 후. 보통은 06시 시작이라 약간만 내림.
-    const targetHour = 8;
+    const targetHour = startHour === 0 ? 0 : 8;
     scrollRef.current.scrollTop = Math.max(0, (targetHour - startHour) * HOUR_HEIGHT_PX - 24);
   }, [mounted, dateKey, startHour]);
 
@@ -115,7 +119,7 @@ export function DayView({
         </div>
         {isToday && (
           <span
-            className="rounded-full bg-[var(--color-urgent)]/12 px-2 py-1 text-[11px] wght-620 text-[var(--color-urgent)]"
+            className="rounded-md bg-[var(--color-urgent)]/12 px-2 py-1 text-[11px] wght-620 text-[var(--color-urgent)]"
             style={{ letterSpacing: "-0.012em" }}
           >
             오늘
@@ -130,11 +134,11 @@ export function DayView({
             style={{ width: TIME_AXIS_WIDTH_DAY }}
             className="flex shrink-0 items-start justify-end pr-3 pt-2 text-[10px] wght-450 text-[var(--color-apple-muted)]"
           >
-            종일
+            종일·기간
           </div>
           <div className="flex-1 px-2 py-2">
             {allDay.map((e) => {
-              const color = eventColorThemed(e, isDark);
+              const { start, end } = eventDateRange(e);
               return (
                 <button
                   key={e.id}
@@ -146,11 +150,16 @@ export function DayView({
                   title={formatEventLabel(e)}
                   className="mb-[2px] block w-full max-w-[480px] truncate rounded-[4px] px-2 py-[3px] text-left text-[12px] wght-560 transition-opacity hover:brightness-105"
                   style={{
-                    backgroundColor: toAlpha(color, 0.18),
+                    backgroundColor: calendarEventBackground(e, isDark, 28),
                     color: "var(--color-apple-ink)",
                     letterSpacing: "-0.012em",
                   }}
                 >
+                  {start !== end && (
+                    <span className="mr-2 tabular-nums text-fg-muted">
+                      {shortDate(start)}–{shortDate(end)}
+                    </span>
+                  )}
                   {formatEventLabel(e)}
                 </button>
               );
@@ -169,7 +178,7 @@ export function DayView({
           >
             {Array.from({ length: visibleHours }, (_, i) => startHour + i).map((h) => {
               const nowInSlot = nowMin >= h * 60 && nowMin < (h + 1) * 60;
-              if (nowInSlot) return null;
+              if (nowInSlot && isToday) return null;
               return (
                 <div
                   key={h}
@@ -224,8 +233,8 @@ export function DayView({
                 onClick={(e) => {
                   const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
                   const offsetY = e.clientY - rect.top;
-                  const hour = startHour + Math.floor(offsetY / HOUR_HEIGHT_PX);
-                  onSelectEmpty(dateKey, hour);
+                  const minute = gridMinuteAtOffset(offsetY, startHour, e.detail === 0);
+                  onSelectEmpty(dateKey, minute);
                 }}
                 className="absolute inset-0 cursor-pointer"
               />
@@ -237,8 +246,8 @@ export function DayView({
               const leftPct = columnIdx * widthPct;
               const color = eventColorThemed(event, isDark);
               const adjustedTop = topPx - startHour * HOUR_HEIGHT_PX;
-              if (adjustedTop + heightPx < 0) return null;
-              const isRecurring = event.kind === "class";
+              if (adjustedTop + heightPx <= 0) return null;
+              const isRecurring = event.kind === "class" || Boolean(event.repeatGroupId);
               return (
                 <button
                   key={event.id}
@@ -249,14 +258,14 @@ export function DayView({
                     onSelectEvent?.(event, rect);
                   }}
                   title={formatEventLabel(event)}
-                  className="absolute overflow-hidden rounded-[6px] px-2.5 py-1.5 text-left transition-all hover:z-10 hover:brightness-95 hover:shadow-[0_2px_8px_-2px_rgba(0,0,0,0.18)]"
+                  className="absolute z-[2] overflow-hidden rounded-[6px] px-2.5 py-1.5 text-left transition-all hover:z-10 hover:brightness-95 hover:shadow-[0_2px_8px_-2px_rgba(0,0,0,0.18)]"
                   style={{
                     top: Math.max(0, adjustedTop),
                     height: heightPx + Math.min(0, adjustedTop),
                     left: `calc(${leftPct}% + 6px)`,
                     width: `calc(${widthPct}% - 12px)`,
                     maxWidth: 540,
-                    backgroundColor: toAlpha(color, 0.18),
+                    backgroundColor: calendarEventBackground(event, isDark, 28),
                     borderLeft: `3px solid ${color}`,
                     color: "var(--color-apple-ink)",
                     letterSpacing: "-0.012em",
@@ -299,7 +308,7 @@ export function DayView({
             {isToday && nowMin >= startHour * 60 && (
               <div
                 aria-hidden
-                className="pointer-events-none absolute inset-x-0 z-20"
+                className="pointer-events-none absolute inset-x-0 z-[1]"
                 style={{ top: (nowMin / 60 - startHour) * HOUR_HEIGHT_PX }}
               >
                 <div className="border-t-[1.5px] border-[var(--color-urgent)]" />
@@ -329,22 +338,4 @@ function formatTimeRange(startsAt: string, endsAt: string): string {
     }).format(d);
   };
   return `${fmt(startsAt)} – ${fmt(endsAt)}`;
-}
-
-function toAlpha(input: string, alpha: number): string {
-  const hex = input.trim();
-  if (hex.startsWith("#") && (hex.length === 7 || hex.length === 4)) {
-    let r: number, g: number, b: number;
-    if (hex.length === 7) {
-      r = parseInt(hex.slice(1, 3), 16);
-      g = parseInt(hex.slice(3, 5), 16);
-      b = parseInt(hex.slice(5, 7), 16);
-    } else {
-      r = parseInt(hex[1] + hex[1], 16);
-      g = parseInt(hex[2] + hex[2], 16);
-      b = parseInt(hex[3] + hex[3], 16);
-    }
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-  }
-  return hex;
 }

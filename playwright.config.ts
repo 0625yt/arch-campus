@@ -2,6 +2,8 @@ import { defineConfig } from "@playwright/test";
 
 const externalBaseUrl = process.env.E2E_BASE_URL;
 const baseURL = externalBaseUrl ?? "http://localhost:3010";
+const stubUrl = "http://127.0.0.1:54329";
+const useSupabaseStub = process.env.NEXT_PUBLIC_SUPABASE_URL === stubUrl;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -43,10 +45,21 @@ export default defineConfig({
   ],
   webServer: externalBaseUrl
     ? undefined
-    : {
-        command: "npm run dev -- --port 3010",
-        url: baseURL,
-        reuseExistingServer: true,
-        timeout: 120_000,
-      },
+    : [
+        ...(useSupabaseStub
+          ? [
+              {
+                command: "node scripts/run-e2e-supabase-stub.mjs",
+                url: `${stubUrl}/healthz`,
+                reuseExistingServer: true,
+              },
+            ]
+          : []),
+        {
+          command: "npm run dev -- --port 3010",
+          url: baseURL,
+          reuseExistingServer: true,
+          timeout: 120_000,
+        },
+      ],
 });

@@ -2,10 +2,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { tryGetOwnerId } from "@/lib/auth";
 import { isAdminUserId } from "@/lib/auth/admin";
-import { lastProcessingCheckpoint, parseJobCheckpoints } from "@/lib/job-checkpoints";
+import {
+  jobStageLabel,
+  lastProcessingCheckpoint,
+  parseJobCheckpoints,
+} from "@/lib/job-checkpoints";
 import { keyedItems } from "@/lib/keyed-items";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
+
+import { AdminAutoRefresh } from "../auto-refresh";
 
 export const dynamic = "force-dynamic";
 
@@ -70,12 +76,7 @@ export default async function AdminJobsPage({
             실패한 단계와 자동 재시도 결과를 최근 작업부터 확인합니다.
           </p>
         </div>
-        <Link
-          href="/admin/jobs"
-          className="rounded-full border border-neutral-200 bg-white px-4 py-2 text-xs font-semibold text-neutral-600 hover:border-neutral-300"
-        >
-          새로고침
-        </Link>
+        <AdminAutoRefresh />
       </header>
 
       <section className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -186,7 +187,7 @@ function JobTableRow({ job }: { job: JobRow }) {
       </td>
       <td className="w-[230px] px-4 py-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-medium text-neutral-700">{stageLabel(stage)}</span>
+          <span className="font-medium text-neutral-700">{jobStageLabel(stage)}</span>
           <span className="tabular-nums text-neutral-400">{progress}%</span>
         </div>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-neutral-100">
@@ -206,7 +207,7 @@ function JobTableRow({ job }: { job: JobRow }) {
             <ol className="mt-2 space-y-1 border-l border-neutral-200 pl-2">
               {keyedItems(history).map(({ item, key }) => (
                 <li key={key} className="flex justify-between gap-2">
-                  <span>{stageLabel(item.stage)}</span>
+                  <span>{jobStageLabel(item.stage)}</span>
                   <time dateTime={item.at} className="tabular-nums">
                     {formatDate(item.at)}
                   </time>
@@ -217,11 +218,16 @@ function JobTableRow({ job }: { job: JobRow }) {
         )}
       </td>
       <td className="max-w-[280px] px-4 py-3">
-        <p
-          className={`line-clamp-3 leading-5 ${job.error_message ? "text-red-700" : "text-neutral-300"}`}
-        >
-          {job.error_message ?? "—"}
-        </p>
+        {job.status === "error" || job.retry_count > 0 ? (
+          <Link
+            href={`/admin/incidents?job=${job.id}`}
+            className="inline-flex min-h-11 items-center font-semibold text-blue-700 hover:underline"
+          >
+            오류 이력 보기
+          </Link>
+        ) : (
+          <span className="text-neutral-300">—</span>
+        )}
       </td>
       <td className="px-4 py-3 text-center tabular-nums text-neutral-600">{job.retry_count}</td>
       <td className="whitespace-nowrap px-4 py-3 tabular-nums text-neutral-600">
@@ -335,23 +341,6 @@ function statusLabel(status: string): string {
       error: "실패",
       cancelled: "취소",
     }[status] ?? status
-  );
-}
-
-function stageLabel(stage: string): string {
-  return (
-    {
-      queued: "대기",
-      "retry-queued": "자동 복구 대기",
-      processing: "입력 준비",
-      "rebuilding-input": "입력 복구",
-      "generating-summary": "요약 생성",
-      "generating-quiz": "문제 생성",
-      "verifying-output": "결과 검증·저장",
-      completed: "완료",
-      failed: "실패",
-      cancelled: "취소",
-    }[stage] ?? stage
   );
 }
 

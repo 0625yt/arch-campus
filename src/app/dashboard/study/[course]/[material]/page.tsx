@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { WizardWatermark } from "@/components/wizard-shell";
+import { OperationReport } from "@/components/operation-report";
 import { tryGetOwnerId } from "@/lib/auth";
 import { getLatestJob } from "@/lib/data/jobs";
 import {
@@ -10,19 +10,18 @@ import {
   type MaterialListItem,
 } from "@/lib/data/materials";
 import { getExtractedExam, listQuizzesForMaterial } from "@/lib/data/quizzes";
-import { keyedItems } from "@/lib/keyed-items";
 import { getDefaultStyles, type SummaryStyle } from "@/lib/material-policy";
-import type { SummarizeOutputT } from "@/lib/schemas";
 import { createSignedReadUrl } from "@/lib/storage";
 import { detectSubject } from "@/lib/subject-detector";
-import { DownloadSummaryButton } from "./download-summary-button";
 import { ExtractExamView } from "./extract-exam-view";
 import { GenerateButton, type SiblingMaterialOption } from "./generate-button";
+import { JumpToMaterialBottom } from "./jump-to-material-bottom";
 import { MaterialTabs } from "./material-tabs";
 import { MaterialView } from "./material-view";
 import { ReplaceFailedMaterial } from "./replace-failed-material";
 import { ResummarizePanel } from "./resummarize-panel";
 import { SummarizeWithStyles } from "./summarize-with-styles";
+import { SummaryPane } from "./summary-column";
 import { SummaryLoading } from "./summary-loading";
 
 export const dynamic = "force-dynamic";
@@ -34,8 +33,7 @@ export default async function MaterialDetailPage({
 }: {
   params: Promise<{ course: string; material: string }>;
 }) {
-  const { course: courseParam, material: materialParam } = await params;
-  const courseSlug = decodeURIComponent(courseParam);
+  const { material: materialParam } = await params;
   const materialId = decodeURIComponent(materialParam);
 
   if (!UUID_RE.test(materialId)) notFound();
@@ -46,7 +44,8 @@ export default async function MaterialDetailPage({
   const detail = await getMaterialDetail({ ownerId, materialId });
   if (!detail) notFound();
 
-  const courseLabel = detail.course?.name ?? courseSlug;
+  const courseLabel = detail.course?.name ?? "과목 미분류 자료";
+  const courseRouteKey = detail.course?.id ?? "unassigned";
   const dotColor = detail.course?.color ?? "var(--color-apple-action)";
 
   // PDF는 원문과 요약을 함께 보여주고, Office·이미지·텍스트는 추출된 요약을 보여준다.
@@ -54,7 +53,7 @@ export default async function MaterialDetailPage({
   let pdfUrl: string | null = null;
   if (isPdf && detail.storagePath) {
     try {
-      pdfUrl = await createSignedReadUrl({ storagePath: detail.storagePath });
+      pdfUrl = await createSignedReadUrl({ storagePath: detail.storagePath, ownerId });
     } catch {
       pdfUrl = null;
     }
@@ -64,16 +63,18 @@ export default async function MaterialDetailPage({
   const summarizeJob = detail.summary
     ? null
     : await getLatestJob({ ownerId, materialId: detail.id, tool: "summarize" });
-  const summarizeStatus = summarizeJob?.status ?? null;
   const summarizeError = summarizeJob?.errorMessage ?? null;
 
   // type=exam은 별도 흐름 — 본문에서 기출문제·정답·해설 추출
   // (요약 생성 X. CLAUDE.md §4 치팅 라인)
   const isExamType = detail.type === "exam";
   const extracted = isExamType ? await getExtractedExam({ ownerId, materialId: detail.id }) : null;
+  const quizJob = extracted
+    ? null
+    : await getLatestJob({ ownerId, materialId: detail.id, tool: "quiz" });
   const extractJob =
     isExamType && !extracted
-      ? await getLatestJob({ ownerId, materialId: detail.id, tool: "exam-extract" })
+      ? (quizJob ?? (await getLatestJob({ ownerId, materialId: detail.id, tool: "exam-extract" })))
       : null;
 
   // 요약 스타일 default — 강의명·자료 제목에서 과목 추론 후 type별 추천 (2~3개)
@@ -100,19 +101,14 @@ export default async function MaterialDetailPage({
   return (
     <div>
       <div className="mx-auto w-full max-w-[920px] px-5 pb-24 pt-6 sm:px-8 sm:pb-28 sm:pt-8 md:max-w-[1400px] md:px-10">
-        <Breadcrumb courseLabel={courseLabel} dotColor={dotColor} />
+        <Breadcrumb courseLabel={courseLabel} courseRouteKey={courseRouteKey} dotColor={dotColor} />
         <MaterialTabs
           courseLabel={courseLabel}
           materials={siblingMaterials}
           currentMaterialId={detail.id}
         />
         <Hero detail={detail} />
-
-        {!isExamType && detail.summary && (
-          <div className="mt-4 flex flex-wrap items-center gap-2 fade-up fade-up-2">
-            <DownloadSummaryButton filename={`${detail.title} 요약`} />
-          </div>
-        )}
+        {!isExamType && detail.summary && <JumpToMaterialBottom targetId="generate" />}
 
         {isExamType ? (
           extracted ? (
@@ -123,9 +119,7 @@ export default async function MaterialDetailPage({
             <ExtractExamEmpty
               courseLabel={courseLabel}
               detail={detail}
-              extractError={
-                extractJob?.status === "error" ? (extractJob.errorMessage ?? null) : null
-              }
+              failedJob={extractJob?.status === "error" ? extractJob : null}
               className="mt-6 fade-up fade-up-3 sm:mt-8"
               siblingMaterials={siblingMaterials.map((s) => ({
                 id: s.id,
@@ -137,23 +131,34 @@ export default async function MaterialDetailPage({
         ) : detail.summary ? (
           isPdf && pdfUrl ? (
             <MaterialView
+              key={`${detail.id}:${detail.lastSummarizedAt ?? detail.summary.requestedScope ?? "full"}`}
               pdfUrl={pdfUrl}
               summary={detail.summary}
+              coreSummary={detail.coreSummary}
               materialId={detail.id}
               materialTitle={detail.title}
               className="mt-6 fade-up fade-up-3 sm:mt-8"
             />
           ) : (
-            <SummaryArticle summary={detail.summary} className="mt-6 fade-up fade-up-3 sm:mt-8" />
+            <SummaryPane
+              key={`${detail.id}:${detail.lastSummarizedAt ?? detail.summary.requestedScope ?? "full"}`}
+              summary={detail.summary}
+              coreSummary={detail.coreSummary}
+              materialId={detail.id}
+              materialTitle={detail.title}
+              className="mt-6 fade-up fade-up-3 sm:mt-8"
+            />
           )
-        ) : summarizeStatus === "error" ? (
+        ) : summarizeJob?.status === "error" ? (
           <SummaryErrorCard
             materialId={detail.id}
             filename={detail.title}
             courseId={detail.course?.id ?? null}
-            courseRouteKey={detail.course?.id ?? courseSlug}
+            courseRouteKey={courseRouteKey}
+            studyPeriod={detail.studyPeriod ?? null}
             materialType={detail.type}
             summarizeError={summarizeError}
+            jobId={summarizeJob.id}
             defaultStyles={defaultStyles}
             className="mt-6 fade-up fade-up-3 sm:mt-8"
           />
@@ -181,6 +186,12 @@ export default async function MaterialDetailPage({
           />
         )}
 
+        {!isExamType && quizJob?.status === "error" && quizJob.errorMessage && (
+          <p role="status" className="mt-6 text-sm text-[var(--color-urgent)]">
+            {quizJob.errorMessage}
+          </p>
+        )}
+
         <CtaCard
           detail={detail}
           courseLabel={courseLabel}
@@ -196,7 +207,15 @@ export default async function MaterialDetailPage({
   );
 }
 
-function Breadcrumb({ courseLabel, dotColor }: { courseLabel: string; dotColor: string }) {
+function Breadcrumb({
+  courseLabel,
+  courseRouteKey,
+  dotColor,
+}: {
+  courseLabel: string;
+  courseRouteKey: string;
+  dotColor: string;
+}) {
   return (
     <nav
       className="fade-up flex min-w-0 items-center gap-1.5 text-[12px] wght-450 text-[var(--color-apple-muted)]"
@@ -209,7 +228,7 @@ function Breadcrumb({ courseLabel, dotColor }: { courseLabel: string; dotColor: 
         ›
       </span>
       <Link
-        href={`/dashboard/study/${courseLabel}`}
+        href={`/dashboard/study/${courseRouteKey}`}
         className="shrink-0 wght-560 hover:opacity-80"
         style={{ color: dotColor }}
       >
@@ -281,17 +300,17 @@ function Keywords({ keywords, className }: { keywords: string[]; className?: str
 function ExtractExamEmpty({
   courseLabel,
   detail,
-  extractError,
+  failedJob,
   className,
   siblingMaterials,
 }: {
   courseLabel: string;
   detail: MaterialDetail;
-  extractError: string | null;
+  failedJob: { id: string; errorMessage: string | null } | null;
   className?: string;
   siblingMaterials: SiblingMaterialOption[];
 }) {
-  const isErrorState = extractError !== null;
+  const isErrorState = failedJob !== null;
   return (
     <section className={className}>
       <div className="elev-1 rounded-[18px] bg-white px-7 py-12 text-center sm:py-16">
@@ -313,15 +332,16 @@ function ExtractExamEmpty({
           className="mx-auto mt-3 max-w-[460px] text-[14px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]"
           style={{ letterSpacing: "-0.022em" }}
         >
-          {isErrorState
-            ? (extractError ??
+          {failedJob
+            ? (failedJob.errorMessage ??
               "잠시 후 다시 시도하면 보통 풀려요. 자료가 시험지가 아니라면 자료 종류를 다시 설정해 주세요.")
             : "이 자료의 문제·정답·해설을 그대로 가져와요. 새 문제를 만들지 않아요. 본인이 풀어보고 답을 적은 뒤 정답을 확인할 수 있어요."}
         </p>
-        <div className="mt-7 flex justify-center">
+        <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
           <GenerateButton
             variant="primary"
             courseSlug={courseLabel}
+            courseId={detail.course?.id}
             materialId={detail.id}
             materialTitle={detail.title}
             materialType={detail.type}
@@ -331,6 +351,9 @@ function ExtractExamEmpty({
               type: s.type,
             }))}
           />
+          {failedJob && (
+            <OperationReport key={failedJob.id} context={{ source: "job", jobId: failedJob.id }} />
+          )}
         </div>
       </div>
     </section>
@@ -399,8 +422,10 @@ function SummaryErrorCard({
   filename,
   courseId,
   courseRouteKey,
+  studyPeriod,
   materialType,
   summarizeError,
+  jobId,
   defaultStyles,
   className,
 }: {
@@ -408,8 +433,10 @@ function SummaryErrorCard({
   filename: string;
   courseId: string | null;
   courseRouteKey: string;
+  studyPeriod: NonNullable<MaterialDetail["studyPeriod"]> | null;
   materialType: MaterialDetail["type"];
   summarizeError: string | null;
+  jobId: string;
   defaultStyles: SummaryStyle[];
   className?: string;
 }) {
@@ -447,11 +474,13 @@ function SummaryErrorCard({
           >
             다른 자료 올리러 가기
           </Link>
+          <OperationReport key={jobId} context={{ source: "job", jobId }} />
         </div>
         <ReplaceFailedMaterial
           materialId={materialId}
           courseId={courseId}
           courseRouteKey={courseRouteKey}
+          studyPeriod={studyPeriod}
           title={filename}
           materialType={materialType}
         />
@@ -598,7 +627,12 @@ function CtaCard({
   return (
     // 결과 화면 "새 문제 만들기"가 #generate 해시로 직진하면 여기로 스크롤된다.
     // scroll-mt-* 는 sticky 헤더 가림 보정 — 윗 헤더 약 56px + 여백 여유로 80px.
-    <section id="generate" className="mt-8 fade-up fade-up-4 scroll-mt-[80px] sm:mt-10">
+    <section
+      id="generate"
+      aria-labelledby="generate-heading"
+      tabIndex={-1}
+      className="mt-8 fade-up fade-up-4 scroll-mt-[80px] sm:mt-10"
+    >
       {/* 캘린더 EventChip 톤 — 좌측 컬러 ribbon + hover 시 살짝 글로우. dotColor가 카테고리 단서. */}
       <div
         className="card-glow-ribbon elev-1 relative overflow-hidden rounded-[18px] bg-white px-7 py-9 sm:px-12 sm:py-12"
@@ -611,10 +645,11 @@ function CtaCard({
           {detail.summary ? "요약을 다 읽었다면" : "요약 없이도 문제 생성 가능"}
         </p>
         <h2
+          id="generate-heading"
           className="mt-3 text-[26px] leading-[1.12] wght-620 text-[var(--color-apple-ink)] sm:text-[34px]"
           style={{ letterSpacing: "-0.012em" }}
         >
-          직접 풀어보면서 점검
+          {detail.summary ? "연습문제를 만들까요?" : "직접 풀어보면서 점검"}
         </h2>
         <p
           className="mt-4 max-w-[520px] text-[14px] leading-[1.6] wght-450 text-[var(--color-apple-muted)] sm:text-[15px]"
@@ -626,11 +661,14 @@ function CtaCard({
 
         <div className="mt-7">
           <GenerateButton
+            key={detail.id}
             variant="primary"
             courseSlug={courseLabel}
+            courseId={detail.course?.id}
             materialId={detail.id}
             materialTitle={detail.title}
             materialType={detail.type}
+            showCountChoices={Boolean(detail.summary)}
             siblingMaterials={siblingMaterials.map((s) => ({
               id: s.id,
               title: s.title,
@@ -640,146 +678,6 @@ function CtaCard({
         </div>
       </div>
     </section>
-  );
-}
-
-/* ─────────── 요약 본문 ─────────── */
-
-function SummaryArticle({ summary, className }: { summary: SummarizeOutputT; className?: string }) {
-  return (
-    <section className={className}>
-      <article className="arch-print-target elev-1 rounded-[18px] bg-white px-7 py-9 sm:px-10 sm:py-12">
-        <p
-          className="text-[15px] leading-[1.65] wght-560 text-[var(--color-apple-ink)] sm:text-[16px]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
-          {summary.leadSentence}
-        </p>
-
-        <SummaryBlocks blocks={summary.blocks} />
-
-        {summary.reviewSpots.length > 0 && (
-          <div className="mt-12 border-t border-[var(--color-apple-hairline)] pt-7">
-            <h3 className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-              한 번 더 보면 좋은 부분
-            </h3>
-            <ul className="mt-4 flex flex-col gap-4">
-              {keyedItems(summary.reviewSpots).map(({ item: spot, key: contentKey0 }) => (
-                <li key={contentKey0}>
-                  <p
-                    className="text-[15px] wght-560 text-[var(--color-apple-ink)]"
-                    style={{ letterSpacing: "-0.012em" }}
-                  >
-                    {spot.title}
-                  </p>
-                  <p
-                    className="mt-1 text-[13.5px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]"
-                    style={{ letterSpacing: "-0.022em" }}
-                  >
-                    {spot.why}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </article>
-
-      <div className="mt-4 px-2">
-        <WizardWatermark modelText={summary.watermark} />
-      </div>
-    </section>
-  );
-}
-
-function SummaryBlocks({ blocks }: { blocks: SummarizeOutputT["blocks"] }) {
-  return (
-    <div>
-      {keyedItems(blocks).map(({ item: b, key: contentKey1 }) => {
-        const pageHint = "sourcePage" in b && b.sourcePage ? `p.${b.sourcePage}` : null;
-        if (b.type === "h2") {
-          return (
-            <h3
-              key={contentKey1}
-              className="mt-9 flex items-baseline gap-2 first:mt-0 text-[19px] wght-620 text-[var(--color-apple-ink)] sm:text-[21px]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              <span>{b.content}</span>
-              {pageHint && (
-                <span className="text-[11px] wght-450 tabular-nums text-[var(--color-apple-muted)]">
-                  {pageHint}
-                </span>
-              )}
-            </h3>
-          );
-        }
-        if (b.type === "para") {
-          return (
-            <p
-              key={contentKey1}
-              className="mt-4 text-[15px] leading-[1.7] text-[var(--color-apple-ink)] sm:text-[16px]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              {b.content}
-              {pageHint && (
-                <span className="ml-1.5 text-[11px] wght-450 tabular-nums text-[var(--color-apple-muted)]">
-                  ({pageHint})
-                </span>
-              )}
-            </p>
-          );
-        }
-        if (b.type === "bullets") {
-          return (
-            <ul
-              key={contentKey1}
-              className="mt-4 flex flex-col gap-2 text-[15px] leading-[1.65] text-[var(--color-apple-ink)] sm:text-[16px]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              {keyedItems(b.items).map(({ item, key: contentKey2 }, j) => (
-                <li key={contentKey2} className="flex gap-3">
-                  <span
-                    aria-hidden
-                    className="mt-[10px] h-1 w-1 shrink-0 select-none rounded-full bg-[var(--color-apple-muted)]"
-                  />
-                  <span>
-                    {item}
-                    {j === 0 && pageHint && (
-                      <span className="ml-1.5 text-[11px] wght-450 tabular-nums text-[var(--color-apple-muted)]">
-                        ({pageHint})
-                      </span>
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          );
-        }
-        const isWarn = b.tone === "warn";
-        return (
-          <aside
-            key={contentKey1}
-            className={`mt-5 rounded-[12px] px-5 py-4 ${
-              isWarn ? "bg-[var(--color-urgent-soft)]" : "bg-[var(--color-apple-pearl)]"
-            }`}
-          >
-            <p
-              className={`text-[14px] leading-[1.6] wght-450 ${
-                isWarn ? "text-[var(--color-urgent-strong)]" : "text-[var(--color-apple-ink)]"
-              }`}
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              {b.content}
-              {pageHint && (
-                <span className="ml-1.5 text-[11px] wght-450 tabular-nums opacity-70">
-                  ({pageHint})
-                </span>
-              )}
-            </p>
-          </aside>
-        );
-      })}
-    </div>
   );
 }
 

@@ -115,6 +115,7 @@ export async function POST(
       let parsed: Awaited<ReturnType<typeof parseDocument>>;
       try {
         parsed = await parseDocument({
+          ownerId,
           bytes: bytesForParse,
           filename: uploaded.filename,
           mimeType,

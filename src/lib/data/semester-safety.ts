@@ -1,10 +1,18 @@
 import "server-only";
-import { formatEventLabel } from "@/lib/format-event";
+import {
+  calendarDayHref,
+  formatEventHeading,
+  formatEventLabel,
+  isStudyEvent,
+  studyAction,
+  studyTargetTime,
+} from "@/lib/format-event";
+import { dateKeyToDayNumber, kstDateKey, kstParts, kstTimeLabel } from "@/lib/kst";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 import { listWrongItems } from "./attempts";
 import { type EventView, listUpcomingEvents } from "./events";
-import { listCoursesGrouped } from "./materials";
+import { listReviewQueue } from "./reviews";
 
 type MaterialType = Database["public"]["Tables"]["materials"]["Row"]["type"];
 
@@ -22,151 +30,50 @@ export interface SafetySignal {
   cta: string;
 }
 
-export interface CourseRiskItem {
-  courseId: string;
-  courseName: string;
-  color: string | null;
-  professor: string | null;
-  materialCount: number;
-  risk: RiskLevel;
-  score: number;
-  reasons: string[];
-  actionHref: string;
-  actionLabel: string;
-  counts: {
-    unreadMaterials: number;
-    wrongItems: number;
-    upcomingChecks: number;
-    unconfirmedEvents: number;
+export async function getTodayOverview(ownerId: string) {
+  const now = new Date();
+  const [upcoming, reviewQueue, material] = await Promise.all([
+    listUpcomingEvents({ ownerId, limit: 80 }),
+    listReviewQueue(ownerId),
+    latestMaterialWithoutSummary(ownerId),
+  ]);
+  const dueReview = reviewQueue.filter((item) => Date.parse(item.dueAt) <= now.getTime());
+  return {
+    events: upcoming.slice(0, 6),
+    signals: buildSignals({ upcoming, material, dueReview, now }),
+    now,
   };
 }
 
-export interface SemesterSafetySnapshot {
-  signals: SafetySignal[];
-  courseRisks: CourseRiskItem[];
-  totals: {
-    danger: number;
-    watch: number;
-    safe: number;
-    unreadMaterials: number;
-    wrongItems: number;
-    upcomingChecks: number;
-    unconfirmedEvents: number;
-  };
-}
-
-interface MaterialRow {
-  id: string;
-  title: string;
-  type: MaterialType;
-  uploaded_at: string;
-  /** summary_payload(jsonb)는 페치 비용이 커서 hasSummary boolean으로 좁힘 (P0 fix). */
-  hasSummary: boolean;
-  course_id: string | null;
-}
-
-export async function getSemesterSafetySnapshot(ownerId: string): Promise<SemesterSafetySnapshot> {
-  const [grouped, upcoming, wrongItems, materials] = await Promise.all([
-    listCoursesGrouped({ ownerId }),
+export async function getCourseSafetyDetail(
+  ownerId: string,
+  courseId: string,
+  materials: {
+    id: string;
+    title: string;
+    type: MaterialType;
+    uploadedAt: string;
+    hasSummary: boolean;
+  }[],
+) {
+  const [upcoming, wrongItems] = await Promise.all([
     listUpcomingEvents({ ownerId, limit: 80 }),
     listWrongItems({ ownerId, sinceDays: 21, limit: 300 }),
-    listRecentMaterials(ownerId),
   ]);
-
-  const courses = [...grouped.semester, ...grouped.personal];
-  const materialsByCourse = groupBy(materials, (m) => m.course_id ?? "__orphan__");
-  const eventsByCourse = groupBy(upcoming, (event) => event.courseId ?? "__none__");
-  const wrongByCourse = groupBy(wrongItems, (item) => item.courseId ?? "__none__");
-
-  const courseRisks = courses
-    .map((course): CourseRiskItem => {
-      const courseMaterials = materialsByCourse.get(course.id) ?? [];
-      const courseEvents = eventsByCourse.get(course.id) ?? [];
-      const courseWrong = wrongByCourse.get(course.id) ?? [];
-      const unreadMaterials = courseMaterials.filter((m) => !hasSummary(m)).length;
-      const upcomingChecks = courseEvents
-        .filter(isCriticalEvent)
-        .filter((e) => daysUntil(e) <= 14).length;
-      const unconfirmedEvents = courseEvents.filter(needsConfirmation).length;
-      const wrongCount = courseWrong.length;
-
-      let score = 0;
-      const reasons: string[] = [];
-      const nearestCritical = courseEvents.filter(isCriticalEvent).sort(byStartTime)[0] ?? null;
-      if (nearestCritical) {
-        const d = daysUntil(nearestCritical);
-        if (d <= 1) score += 42;
-        else if (d <= 3) score += 28;
-        else if (d <= 7) score += 18;
-        else if (d <= 14) score += 10;
-        reasons.push(`${formatDday(d)} ${formatEventLabel(nearestCritical)}`);
-      }
-      if (unreadMaterials > 0) {
-        score += Math.min(30, unreadMaterials * 7);
-        reasons.push(`안 본 자료 ${unreadMaterials}개`);
-      }
-      if (wrongCount > 0) {
-        score += Math.min(30, wrongCount * 5);
-        reasons.push(`최근 오답 ${wrongCount}개`);
-      }
-      if (unconfirmedEvents > 0) {
-        score += Math.min(18, unconfirmedEvents * 6);
-        reasons.push(`확인 필요한 일정 ${unconfirmedEvents}개`);
-      }
-
-      const risk: RiskLevel = score >= 45 ? "danger" : score >= 15 ? "watch" : "safe";
-      return {
-        courseId: course.id,
-        courseName: course.name,
-        color: course.color,
-        professor: course.professor,
-        materialCount: course.materialCount,
-        risk,
-        score,
-        reasons: reasons.length > 0 ? reasons.slice(0, 3) : ["놓친 신호 없음"],
-        actionHref: `/dashboard/study/${course.id}`,
-        actionLabel: risk === "safe" ? "자료 보기" : "지금 정리",
-        counts: {
-          unreadMaterials,
-          wrongItems: wrongCount,
-          upcomingChecks,
-          unconfirmedEvents,
-        },
-      };
-    })
-    .sort((a, b) => b.score - a.score);
-
-  const signals = buildSignals({ upcoming, materials, wrongCount: wrongItems.length });
-  const totals = {
-    danger: courseRisks.filter((c) => c.risk === "danger").length,
-    watch: courseRisks.filter((c) => c.risk === "watch").length,
-    safe: courseRisks.filter((c) => c.risk === "safe").length,
-    unreadMaterials: materials.filter((m) => !hasSummary(m)).length,
-    wrongItems: wrongItems.length,
-    upcomingChecks: upcoming.filter(isCriticalEvent).filter((e) => daysUntil(e) <= 14).length,
-    unconfirmedEvents: upcoming.filter(needsConfirmation).length,
-  };
-
-  return { signals, courseRisks, totals };
-}
-
-export async function getCourseSafetyDetail(ownerId: string, courseId: string) {
-  const [upcoming, wrongItems, materials] = await Promise.all([
-    listUpcomingEvents({ ownerId, limit: 80 }),
-    listWrongItems({ ownerId, sinceDays: 21, limit: 300 }),
-    listRecentMaterials(ownerId),
-  ]);
+  const now = new Date();
   const courseEvents = upcoming.filter((event) => event.courseId === courseId);
   const courseWrong = wrongItems.filter((item) => item.courseId === courseId);
-  const courseMaterials = materials.filter((material) => material.course_id === courseId);
-  const unreadMaterials = courseMaterials.filter((m) => !hasSummary(m));
-  const nextCritical = courseEvents.filter(isCriticalEvent).sort(byStartTime)[0] ?? null;
+  const unreadMaterials = materials.filter(
+    (material) => material.type !== "exam" && !material.hasSummary,
+  );
+  const nextCritical =
+    courseEvents.filter((event) => hasUpcomingDeadline(event, now)).sort(byDeadline)[0] ?? null;
   const unconfirmedEvents = courseEvents.filter(needsConfirmation);
 
   let score = 0;
   const reasons: string[] = [];
   if (nextCritical) {
-    const d = daysUntil(nextCritical);
+    const d = daysUntil(nextCritical, now);
     if (d <= 1) score += 42;
     else if (d <= 3) score += 28;
     else if (d <= 7) score += 18;
@@ -191,78 +98,61 @@ export async function getCourseSafetyDetail(ownerId: string, courseId: string) {
     score,
     reasons: reasons.length > 0 ? reasons.slice(0, 4) : ["현재 크게 막힌 신호는 없어요"],
     nextCritical,
-    unreadMaterials: unreadMaterials.slice(0, 4).map((m) => ({
-      id: m.id,
-      title: m.title,
-      type: m.type,
-      uploadedAt: m.uploaded_at,
-    })),
+    unreadCount: unreadMaterials.length,
+    unreadMaterials: unreadMaterials.slice(0, 4),
     wrongCount: courseWrong.length,
     unconfirmedCount: unconfirmedEvents.length,
   };
 }
 
-async function listRecentMaterials(ownerId: string): Promise<MaterialRow[]> {
-  const admin = getAdminSupabase();
-  // P0: summary_payload(jsonb)는 매 dashboard 진입마다 200행 풀 페치되면 비용 큼.
-  // 메타데이터 1회 + summary 있는 id 집합 1회로 분리 → jsonb 전송 0.
-  const [metaRes, summaryIdRes] = await Promise.all([
-    admin
-      .from("materials")
-      .select("id, title, type, uploaded_at, course_id")
-      .eq("owner_id", ownerId)
-      .neq("type", "syllabus")
-      .order("uploaded_at", { ascending: false })
-      .limit(200),
-    admin
-      .from("materials")
-      .select("id")
-      .eq("owner_id", ownerId)
-      .neq("type", "syllabus")
-      .not("summary_payload", "is", null)
-      .order("uploaded_at", { ascending: false })
-      .limit(200),
-  ]);
-
-  if (metaRes.error || !metaRes.data) return [];
-  const summaryIds = new Set((summaryIdRes.data ?? []).map((r) => r.id));
-  return metaRes.data.map((row) => ({
-    id: row.id,
-    title: row.title,
-    type: row.type,
-    uploaded_at: row.uploaded_at,
-    hasSummary: summaryIds.has(row.id),
-    course_id: row.course_id,
-  }));
+async function latestMaterialWithoutSummary(ownerId: string) {
+  const { data } = await getAdminSupabase()
+    .from("materials")
+    .select("id, title, course_id")
+    .eq("owner_id", ownerId)
+    .not("type", "in", "(syllabus,exam)")
+    .is("summary_payload", null)
+    .order("uploaded_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return data;
 }
 
 function buildSignals({
   upcoming,
-  materials,
-  wrongCount,
+  material,
+  dueReview,
+  now,
 }: {
   upcoming: EventView[];
-  materials: MaterialRow[];
-  wrongCount: number;
+  material: Awaited<ReturnType<typeof latestMaterialWithoutSummary>>;
+  dueReview: Awaited<ReturnType<typeof listReviewQueue>>;
+  now: Date;
 }): SafetySignal[] {
   const signals: SafetySignal[] = [];
-  const critical = upcoming.filter(isCriticalEvent).sort(byStartTime);
+  const critical = upcoming
+    .filter((event) => hasUpcomingDeadline(event, now) && !needsConfirmation(event))
+    .sort(byDeadline);
 
   for (const event of critical.slice(0, 6)) {
-    const d = daysUntil(event);
+    const d = daysUntil(event, now);
     if (d > 7) continue;
     const isDueSoon = d <= 1;
+    const action = studyAction(event);
     signals.push({
       id: `due:${event.id}`,
       tone: isDueSoon ? "urgent" : "warn",
-      label: event.kind === "exam" ? "시험 대비" : "마감 위험",
-      title: formatEventLabel(event),
+      label:
+        event.kind === "exam"
+          ? "시험 준비"
+          : event.kind === "assignment"
+            ? "과제 마감"
+            : "발표 준비",
+      title: formatEventHeading(event),
       reason: `${formatDday(d)} · ${formatWhen(event)}`,
-      evidence: event.notes
-        ? `유의: ${event.notes}`
-        : "유의: 제출 형식·범위·장소를 직접 확인하세요",
-      href: "/dashboard/calendar",
-      cta: "일정 확인",
+      evidence: event.notes?.trim() ?? "",
+      href: action?.href ?? calendarDayHref(studyTargetTime(event)),
+      cta: action?.label ?? "일정 확인",
     });
   }
 
@@ -280,100 +170,75 @@ function buildSignals({
         unconfirmed.confidence == null
           ? "근거를 확인하고 저장 상태를 봐야 해요"
           : `확신도 ${Math.round(unconfirmed.confidence * 100)}%`,
-      href: "/dashboard/calendar",
+      href: calendarDayHref(unconfirmed.startsAt),
       cta: "일정 확인",
     });
   }
 
-  const unread = materials.find((m) => !hasSummary(m));
-  if (unread) {
+  if (material) {
     signals.push({
-      id: `material:${unread.id}`,
+      id: `material:${material.id}`,
       tone: "calm",
-      label: "자료 방치",
-      title: unread.title,
-      reason: "자료를 넣었지만 아직 학습 루프로 들어가지 않았어요",
-      evidence: "요약을 읽고 문제로 점검해야 시험 전에 남습니다",
-      href: "/dashboard/study",
+      label: "자료 정리",
+      title: material.title,
+      reason: "이 자료에 저장된 요약이 아직 없어요",
+      evidence: "",
+      href: material.course_id
+        ? `/dashboard/study/${material.course_id}/${material.id}`
+        : `/dashboard/study/unassigned/${material.id}`,
       cta: "자료 정리",
     });
   }
 
-  if (wrongCount > 0) {
+  const nextReview = dueReview[0];
+  if (nextReview) {
     signals.push({
-      id: "wrong-review",
-      tone: wrongCount >= 5 ? "urgent" : "warn",
-      label: "오답 복습",
-      title: `다시 봐야 할 오답 ${wrongCount}개`,
-      reason: "틀린 문제를 그대로 두면 시험 직전에 다시 틀릴 확률이 높아요",
-      evidence: "새 공부보다 오답 재확인이 점수 방어에 더 빠릅니다",
-      href: "/dashboard/review",
-      cta: "오답만 보기",
+      id: "scheduled-review",
+      tone: "warn",
+      label: "복습",
+      title: `지금 복습할 문제 ${dueReview.length}개`,
+      reason: nextReview.quizTitle,
+      evidence: "",
+      href: `/dashboard/quiz/${nextReview.quizId}/review?limit=5`,
+      cta: "복습 시작",
     });
   }
 
   return signals.sort((a, b) => toneRank(b.tone) - toneRank(a.tone)).slice(0, 3);
 }
 
-function hasSummary(material: MaterialRow): boolean {
-  return material.hasSummary;
-}
-
-function isCriticalEvent(event: EventView): boolean {
-  return event.kind === "exam" || event.kind === "assignment" || event.kind === "presentation";
+function hasUpcomingDeadline(event: EventView, now: Date) {
+  if (!isStudyEvent(event)) return false;
+  const target = studyTargetTime(event);
+  return event.allDay ? kstDateKey(target) >= kstDateKey(now) : Date.parse(target) >= now.getTime();
 }
 
 function needsConfirmation(event: EventView): boolean {
+  return !!event.sourceMaterialId && !event.confirmed;
+}
+
+function daysUntil(event: EventView, now: Date) {
   return (
-    !!event.sourceMaterialId &&
-    (!event.confirmed || (event.confidence != null && event.confidence < 0.85))
+    dateKeyToDayNumber(kstDateKey(studyTargetTime(event))) - dateKeyToDayNumber(kstDateKey(now))
   );
 }
 
-function daysUntil(event: EventView): number {
-  return kstDayNumber(new Date(event.startsAt)) - kstDayNumber(new Date());
-}
-
-function byStartTime(a: EventView, b: EventView): number {
-  return new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime();
+function byDeadline(a: EventView, b: EventView): number {
+  return Date.parse(studyTargetTime(a)) - Date.parse(studyTargetTime(b));
 }
 
 function formatDday(days: number): string {
-  if (days === 0) return "오늘";
-  if (days < 0) return `D+${Math.abs(days)}`;
-  return `D-${days}`;
+  return days === 0 ? "오늘" : `D-${days}`;
 }
 
 function formatWhen(event: EventView): string {
-  const date = toKstDate(event.startsAt);
-  const month = date.getUTCMonth() + 1;
-  const day = date.getUTCDate();
-  if (event.allDay) return `${month}/${day}`;
-  return `${month}/${day} ${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}`;
-}
-
-function toKstDate(iso: string): Date {
-  return new Date(new Date(iso).getTime() + 9 * 60 * 60 * 1000);
-}
-
-function kstDayNumber(date: Date): number {
-  const kst = new Date(date.getTime() + 9 * 60 * 60 * 1000);
-  return Math.floor(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate()) / 86400000);
+  const target = studyTargetTime(event);
+  const { month, day } = kstParts(target);
+  return `${month}월 ${day}일${event.allDay ? "" : ` ${kstTimeLabel(target)}`}`;
 }
 
 function toneRank(tone: SignalTone): number {
   if (tone === "urgent") return 3;
   if (tone === "warn") return 2;
   return 1;
-}
-
-function groupBy<T>(items: T[], keyOf: (item: T) => string): Map<string, T[]> {
-  const map = new Map<string, T[]>();
-  for (const item of items) {
-    const key = keyOf(item);
-    const list = map.get(key) ?? [];
-    list.push(item);
-    map.set(key, list);
-  }
-  return map;
 }

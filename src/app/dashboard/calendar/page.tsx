@@ -1,10 +1,9 @@
-import { Download } from "lucide-react";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { tryGetOwnerId } from "@/lib/auth";
 import { type EventView, listEventsBetween, listUpcomingEvents } from "@/lib/data/events";
 import { listCoursesWithMaterialCount } from "@/lib/data/materials";
-import { kstDateKeyToIso, kstParts } from "@/lib/kst";
+import { loadUniversityCalendar } from "@/lib/data/universities";
+import { kstDateKey, kstDateKeyToIso, kstParts } from "@/lib/kst";
 import { CalendarBoard } from "./calendar-board";
 
 export const dynamic = "force-dynamic";
@@ -22,11 +21,12 @@ export default async function CalendarPage() {
   if (!ownerId) redirect("/login");
 
   // 이번 달 + 다음 달 한꺼번에 (내비게이션 시 클라이언트가 자체 fetch도 가능, 일단 SSR 한 달치)
-  const now = kstParts(new Date());
+  const referenceTime = new Date();
+  const now = kstParts(referenceTime);
   const monthStart = monthDateKey(now.year, now.month - 2);
   const monthEnd = monthDateKey(now.year, now.month + 1);
 
-  const [monthEvents, upcoming, courses] = await Promise.all([
+  const [monthEvents, upcoming, courses, academic] = await Promise.all([
     listEventsBetween({
       ownerId,
       fromIso: kstDateKeyToIso(monthStart),
@@ -37,6 +37,9 @@ export default async function CalendarPage() {
     }),
     listUpcomingEvents({ ownerId, limit: 10 }),
     listCoursesWithMaterialCount({ ownerId }),
+    loadUniversityCalendar(ownerId, kstDateKeyToIso(monthStart), kstDateKeyToIso(monthEnd)).catch(
+      () => ({ school: null, years: [], events: [], sourceUrl: null, checkedAt: null }),
+    ),
   ]);
 
   // EventCreateForm용 — id/name/color만
@@ -53,7 +56,14 @@ export default async function CalendarPage() {
       <div className="mx-auto w-full max-w-[1280px] px-0 pb-0 pt-0 sm:px-10 sm:pb-40 sm:pt-12">
         <Header />
         <CalendarBoard
-          monthEvents={monthEvents}
+          initialDate={kstDateKey(referenceTime)}
+          monthEvents={[...monthEvents, ...academic.events]}
+          academicInfo={{
+            school: academic.school,
+            years: academic.years,
+            sourceUrl: academic.sourceUrl,
+            checkedAt: academic.checkedAt,
+          }}
           upcoming={upcoming}
           kindLabel={KIND_LABEL}
           courses={courseOptions}
@@ -87,13 +97,6 @@ function Header() {
           이번 학기 일정
         </h1>
       </div>
-      <Link
-        href="/api/export/calendar"
-        download
-        className="inline-flex h-11 items-center gap-2 rounded-full border border-[var(--color-apple-hairline)] bg-white px-4 text-[12.5px] wght-620 text-[var(--color-apple-ink)] transition-all hover:-translate-y-0.5 hover:shadow-sm"
-      >
-        <Download size={15} aria-hidden /> 일정 내보내기
-      </Link>
     </header>
   );
 }

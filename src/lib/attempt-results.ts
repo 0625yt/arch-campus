@@ -1,7 +1,10 @@
 import { z } from "zod";
+import { RubricFeedback } from "@/lib/exam-feedback";
 import type { GradedResult } from "@/lib/services/grade-quiz";
 
 const GradedResultSchema = z.object({
+  examPoints: z.number().positive().optional(),
+  rubricFeedback: RubricFeedback.optional(),
   questionId: z.number().int(),
   kind: z.enum(["multiple-choice", "short-answer", "essay"]).default("multiple-choice"),
   correct: z.boolean(),
@@ -21,6 +24,14 @@ const GradedResultSchema = z.object({
   whyWrong: z.string().optional(),
   llmPromoted: z.boolean().optional(),
   llmGraded: z.boolean().optional(),
+  selfAssessment: z
+    .object({
+      accepted: z.boolean(),
+      originalCorrect: z.boolean(),
+      originalWhyWrong: z.string().optional(),
+      originalGradingNote: z.string().optional(),
+    })
+    .optional(),
   gradedAt: z.string().datetime({ offset: true }).optional(),
 });
 

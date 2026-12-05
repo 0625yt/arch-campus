@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AppleShell } from "@/components/apple-shell";
+import { REPORT_TYPES } from "@/lib/assignment-types";
+import { PRESENTATION_MINUTES } from "@/lib/assignment-workspace";
 import { tryGetOwnerId } from "@/lib/auth";
 import {
   ChecklistOutput,
@@ -123,19 +125,8 @@ function ResultBody({ tool, payload }: { tool: string; payload: Record<string, u
   return <UnavailableNotice tool={tool} />;
 }
 
-function asReportType(
-  v: unknown,
-): "분석" | "비평" | "주장" | "비교" | "사례 연구" | "조사 보고" | null {
-  if (
-    v === "분석" ||
-    v === "비평" ||
-    v === "주장" ||
-    v === "비교" ||
-    v === "사례 연구" ||
-    v === "조사 보고"
-  )
-    return v;
-  return null;
+function asReportType(value: unknown) {
+  return REPORT_TYPES.find((type) => type === value);
 }
 
 function asReportAudience(v: unknown): "교수님" | "조교" | "학우 발표용" | null {
@@ -184,9 +175,9 @@ function asString(v: unknown): string | null {
   return typeof v === "string" ? v : null;
 }
 
-function asDuration(v: unknown): 5 | 10 | 15 | 20 | null {
-  if (v === 5 || v === 10 || v === 15 || v === 20) return v;
-  return null;
+function asDuration(value: unknown): number | null {
+  const parsed = PRESENTATION_MINUTES.safeParse(value);
+  return parsed.success ? parsed.data : null;
 }
 
 function asAudience(v: unknown): "교수님" | "동기" | "신입생" | "외부" | null {

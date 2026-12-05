@@ -26,6 +26,8 @@ node_modules/
 # misc
 .DS_Store
 *.pem
+__pycache__/
+*.pyc
 
 # debug
 npm-debug.log*
@@ -69,3 +71,7 @@ supabase/.temp/
 /design/
 .playwright-mcp/
 .env*.local
+
+# Local generated PDF fixtures and rendered verification pages
+/tmp/
+/output/

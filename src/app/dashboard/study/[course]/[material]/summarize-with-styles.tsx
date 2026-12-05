@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { SummaryScopePicker } from "@/components/summary-scope-picker";
 import {
   MAX_STYLES_PER_REQUEST,
   STYLE_LABEL,
   STYLE_ORDER,
   type SummaryStyle,
 } from "@/lib/material-policy";
+import type { SummaryScope } from "@/lib/summary-scope";
 import { SummarizeNowButton } from "./summarize-now-button";
 
 /**
@@ -44,12 +46,14 @@ export function SummarizeWithStyles({
   }
 
   const [intentNote, setIntentNote] = useState("");
+  const [summaryScope, setSummaryScope] = useState<SummaryScope>("full");
 
   const atMax = selected.size >= MAX_STYLES_PER_REQUEST;
   const stylesArray: SummaryStyle[] = Array.from(selected);
 
   return (
     <div className="flex flex-col items-center gap-5">
+      <SummaryScopePicker value={summaryScope} onChange={setSummaryScope} />
       <div className="w-full max-w-[460px]">
         <div className="flex items-baseline justify-between gap-3">
           <p
@@ -103,6 +107,7 @@ export function SummarizeWithStyles({
       </div>
       <SummarizeNowButton
         materialId={materialId}
+        summaryScope={summaryScope}
         styles={stylesArray}
         intentNote={intentNote.trim()}
       />

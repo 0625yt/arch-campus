@@ -15,7 +15,9 @@ import { useRouter } from "next/navigation";
 import { type CSSProperties, useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { pingSidebarCourses } from "@/components/sidebar";
+import type { CourseMaterialItem } from "@/lib/data/materials";
 import { useActiveJobs } from "@/lib/hooks/use-active-jobs";
+import { type StudyPeriodView, studyPeriodLabels } from "@/lib/study-period";
 import styles from "./course.module.css";
 import { MaterialActionsMenu } from "./material-actions-menu";
 
@@ -27,7 +29,7 @@ const TYPE_LABEL = {
   syllabus: "강의계획서",
   notice: "공지",
 } as const;
-type SummaryFilter = "all" | "ready" | "unread";
+type SummaryFilter = "all" | CourseMaterialItem["summaryStatus"];
 interface MaterialItem {
   id: string;
   title: string;
@@ -35,6 +37,7 @@ interface MaterialItem {
   pageCount: number | null;
   uploadedAt: string;
   hasSummary: boolean;
+  summaryStatus?: CourseMaterialItem["summaryStatus"];
 }
 
 export function MaterialsGrid({
@@ -43,26 +46,32 @@ export function MaterialsGrid({
   dotColor,
   moveTargets,
   currentCourseId,
+  period = "all",
+  allowPeriodActions = false,
 }: {
   courseId: string;
   materials: MaterialItem[];
   dotColor: string;
   moveTargets: { id: string; name: string }[];
   currentCourseId: string;
+  period?: StudyPeriodView;
+  allowPeriodActions?: boolean;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<SummaryFilter>("all");
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<"selected" | "period" | null>(null);
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(new Set());
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
+  const [moving, setMoving] = useState(false);
   const { jobs: activeJobs } = useActiveJobs();
   const knownIds = new Set(materials.map((m) => m.id));
   const pendingMaterials = new Map<string, string>();
   for (const job of activeJobs) {
-    if (!job.materialId || knownIds.has(job.materialId)) continue;
+    if (!job.materialId || knownIds.has(job.materialId) || period !== "all") continue;
     if (job.courseId && job.courseId !== currentCourseId) continue;
     pendingMaterials.set(job.materialId, job.materialTitle ?? "새 자료");
   }
@@ -71,10 +80,12 @@ export function MaterialsGrid({
   const filteredMaterials = visibleMaterials.filter(
     (m) =>
       m.title.toLocaleLowerCase("ko-KR").includes(normalizedQuery) &&
-      (filter === "all" || (filter === "ready" ? m.hasSummary : !m.hasSummary)),
+      (filter === "all" || filter === materialStatus(m)),
   );
   const filteredPending = Array.from(pendingMaterials.entries()).filter(
-    ([, title]) => filter !== "ready" && title.toLocaleLowerCase("ko-KR").includes(normalizedQuery),
+    ([, title]) =>
+      (filter === "all" || filter === "processing") &&
+      title.toLocaleLowerCase("ko-KR").includes(normalizedQuery),
   );
   const allSelected =
     filteredMaterials.length > 0 && filteredMaterials.every((m) => selected.has(m.id));
@@ -98,10 +109,33 @@ export function MaterialsGrid({
   }
 
   async function handleBulkDelete() {
+    if (confirmDelete === "period") {
+      setDeleteError(null);
+      setMessage("");
+      try {
+        const response = await fetch(`/api/courses/${courseId}/materials`, {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ period, ids: visibleMaterials.map((item) => item.id) }),
+        });
+        const result = await response.json();
+        if (!response.ok || !result.ok)
+          throw new Error(result.error ?? "자료를 삭제하지 못했어요.");
+        setHiddenIds((previous) => new Set([...previous, ...result.ids]));
+        setMessage(`자료 ${result.ids.length}개를 삭제했어요.`);
+        router.refresh();
+        pingSidebarCourses();
+      } catch (error) {
+        setDeleteError(error instanceof Error ? error.message : "자료를 삭제하지 못했어요.");
+      } finally {
+        setConfirmDelete(null);
+      }
+      return;
+    }
     const ids = Array.from(selected);
     setDeleteError(null);
     setHiddenIds((prev) => new Set([...prev, ...ids]));
-    setConfirmDelete(false);
+    setConfirmDelete(null);
     exitSelectMode();
     const results = await Promise.allSettled(
       ids.map((id) =>
@@ -128,6 +162,31 @@ export function MaterialsGrid({
     pingSidebarCourses();
     router.refresh();
   }
+
+  async function moveToPeriod(target: "midterm" | "final" | "unassigned") {
+    if (!selected.size || moving) return;
+    setMoving(true);
+    setDeleteError(null);
+    setMessage("");
+    try {
+      const response = await fetch(`/api/courses/${courseId}/materials`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ period: target, ids: [...selected] }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error ?? "자료를 이동하지 못했어요.");
+      if (period !== "all" && period !== target)
+        setHiddenIds((previous) => new Set([...previous, ...result.ids]));
+      setMessage(`${studyPeriodLabels[target]}에 자료 ${result.ids.length}개를 옮겼어요.`);
+      exitSelectMode();
+      router.refresh();
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "자료를 이동하지 못했어요.");
+    } finally {
+      setMoving(false);
+    }
+  }
   function hideMaterial(id: string) {
     setHiddenIds((prev) => new Set([...prev, id]));
   }
@@ -146,6 +205,11 @@ export function MaterialsGrid({
           <FileText size={30} strokeWidth={1.3} />
         </span>
         <div>
+          {message && (
+            <p role="status" className="mb-1 text-sm text-fg-muted">
+              {message}
+            </p>
+          )}
           <h3>첫 자료가 들어올 자리</h3>
           <p>강의 자료를 올리고, 핵심 요약과 연습 문제를 만들어 보세요.</p>
           <a href="#upload-zone" className={styles.textLink}>
@@ -165,6 +229,8 @@ export function MaterialsGrid({
               { value: "all", label: "전체" },
               { value: "ready", label: "요약 완료" },
               { value: "unread", label: "요약 전" },
+              { value: "processing", label: "처리 중" },
+              { value: "failed", label: "처리 실패" },
             ] as const
           ).map((item) => (
             <button
@@ -213,30 +279,66 @@ export function MaterialsGrid({
               </button>
               <button
                 type="button"
-                onClick={() => setConfirmDelete(true)}
+                onClick={() => setConfirmDelete("selected")}
                 disabled={selected.size === 0}
                 className={styles.deleteButton}
               >
                 선택 삭제
               </button>
+              {allowPeriodActions && (
+                <select
+                  aria-label="선택 자료 이동"
+                  className="min-h-11 rounded-lg border border-line bg-transparent px-2 text-xs text-fg"
+                  value=""
+                  disabled={selected.size === 0 || moving}
+                  onChange={(event) => {
+                    const target = event.currentTarget.value;
+                    if (target === "midterm" || target === "final" || target === "unassigned")
+                      void moveToPeriod(target);
+                  }}
+                >
+                  <option value="" disabled>
+                    시험 구분 이동
+                  </option>
+                  <option value="midterm">중간고사</option>
+                  <option value="final">기말고사</option>
+                  <option value="unassigned">미분류</option>
+                </select>
+              )}
               <button type="button" onClick={exitSelectMode}>
                 취소 <X size={13} aria-hidden />
               </button>
             </>
           ) : (
-            <button
-              type="button"
-              onClick={() => setSelectMode(true)}
-              disabled={filteredMaterials.length === 0}
-            >
-              <CheckCheck size={15} aria-hidden /> 선택 모드
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setSelectMode(true)}
+                disabled={filteredMaterials.length === 0}
+              >
+                <CheckCheck size={15} aria-hidden /> 선택 모드
+              </button>
+              {allowPeriodActions && visibleMaterials.length > 0 && (
+                <button
+                  type="button"
+                  className={styles.deleteButton}
+                  onClick={() => setConfirmDelete("period")}
+                >
+                  자료 전체 삭제
+                </button>
+              )}
+            </>
           )}
         </div>
       </div>
       {deleteError && (
         <p className={styles.deleteError} role="alert">
           {deleteError}
+        </p>
+      )}
+      {message && (
+        <p role="status" className="pb-2 text-sm text-fg-muted">
+          {message}
         </p>
       )}
       {filteredMaterials.length === 0 && filteredPending.length === 0 ? (
@@ -300,13 +402,22 @@ export function MaterialsGrid({
         </ul>
       )}
       <ConfirmDialog
-        open={confirmDelete}
-        title={`자료 ${selected.size}개 삭제`}
-        description="선택한 자료와 원본 파일이 모두 사라져요. 되돌릴 수 없어요."
+        open={confirmDelete !== null}
+        title={
+          confirmDelete === "period"
+            ? `${studyPeriodLabels[period]} 자료 ${visibleMaterials.length}개 삭제`
+            : `자료 ${selected.size}개 삭제`
+        }
+        description={
+          confirmDelete === "period"
+            ? "표시된 시험 구분의 모든 자료와 원본 파일을 삭제해요. 과목과 시간표, 이미 만든 문제는 보관돼요. 삭제는 되돌릴 수 없어요."
+            : "선택한 자료와 원본 파일이 모두 사라져요. 되돌릴 수 없어요."
+        }
         confirmLabel="삭제"
         destructive
+        focusCancel={confirmDelete === "period"}
         onConfirm={handleBulkDelete}
-        onClose={() => setConfirmDelete(false)}
+        onClose={() => setConfirmDelete(null)}
       />
     </>
   );
@@ -319,6 +430,7 @@ function CardInner({
   material: MaterialItem;
   selectMode?: boolean;
 }) {
+  const status = materialStatus(material);
   return (
     <>
       <div className={styles.materialTop}>
@@ -333,9 +445,20 @@ function CardInner({
       <h3>{material.title}</h3>
       <div className={styles.materialBottom}>
         <div className={styles.materialMeta}>
-          <span className={styles.summaryStatus} data-ready={material.hasSummary}>
+          <span
+            className={`${styles.summaryStatus} ${status === "failed" ? "text-[var(--color-urgent)]" : ""}`}
+            data-ready={status === "ready"}
+          >
             <span />
-            {material.hasSummary ? "요약 완료" : "요약 전"}
+            {status === "failed"
+              ? "처리 실패 · 복구 열기"
+              : status === "processing"
+                ? "처리 중"
+                : status === "ready"
+                  ? material.type === "exam"
+                    ? "기출 처리 완료"
+                    : "요약 완료"
+                  : "요약 전"}
           </span>
           <time dateTime={material.uploadedAt}>{formatRelative(material.uploadedAt)}</time>
         </div>
@@ -349,6 +472,10 @@ function CardInner({
   );
 }
 
+function materialStatus(item: MaterialItem) {
+  return item.summaryStatus ?? (item.hasSummary ? "ready" : "unread");
+}
+
 function PendingCard({ title }: { title: string }) {
   return (
     <div aria-busy="true" className={styles.pendingCard}>
@@ -356,7 +483,7 @@ function PendingCard({ title }: { title: string }) {
         <LoaderCircle size={17} aria-hidden /> 생성 중
       </div>
       <h3>{title}</h3>
-      <p>요약·문제를 준비하고 있어요</p>
+      <p>자료를 분석하고 있어요</p>
       <span className={styles.pendingProgress} aria-hidden />
     </div>
   );

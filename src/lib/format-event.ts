@@ -57,6 +57,7 @@ export function formatEventHeading(event: EventView): string {
 }
 
 function formatBracket(event: EventView): string {
+  if (event.academicSource) return "학사 일정";
   if (event.kind === "class") {
     const week = computeWeekNumber(event);
     if (week != null) return `${week}주차`;
@@ -106,4 +107,38 @@ function computeWeekNumber(event: EventView): number | null {
   const week = Math.floor((targetDayNumber - firstSameDay) / 7) + 1;
   if (week < 1 || week > 30) return null;
   return week;
+}
+
+export function isStudyEvent(event: EventView) {
+  return (
+    !event.academicSource &&
+    (event.kind === "exam" || event.kind === "assignment" || event.kind === "presentation")
+  );
+}
+
+export function studyTargetTime(event: EventView) {
+  return event.kind === "assignment" ? (event.endsAt ?? event.startsAt) : event.startsAt;
+}
+
+export function assignmentProjectHref(id: string) {
+  return `/dashboard/tools/assignment?project=${encodeURIComponent(id)}`;
+}
+
+export function studyAction(event: EventView) {
+  if (event.assignmentProjectId)
+    return { href: assignmentProjectHref(event.assignmentProjectId), label: "과제 이어서 하기" };
+  if (!event.courseId || !isStudyEvent(event)) return null;
+  const course = `/dashboard/study/${encodeURIComponent(event.courseId)}`;
+  if (event.kind === "exam") return { href: `${course}/exam`, label: "시험 준비" };
+  if (event.sourceMaterialId) {
+    return {
+      href: `${course}/${encodeURIComponent(event.sourceMaterialId)}`,
+      label: event.kind === "assignment" ? "과제 안내" : "발표 자료",
+    };
+  }
+  return { href: course, label: "과목 자료" };
+}
+
+export function calendarDayHref(when: string | Date): string {
+  return `/dashboard/calendar?scale=day&date=${kstDateKey(when)}`;
 }

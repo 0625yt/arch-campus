@@ -295,20 +295,16 @@ describe("ChecklistOutput schema", () => {
     expect(ChecklistOutput.parse(output)).toBeTruthy();
   });
 
-  it("rejects requirements under min count", () => {
-    expect(() =>
-      ChecklistOutput.parse({
-        headline: "헤드라인이 충분히 길게 적혀있어요",
-        topRisks: ["risk a 충분히 길게", "risk b 충분히 길게"],
-        requirements: [validRequirement],
-        selfQuestions: [
-          "질문 1 충분히 길게 적혀있어요",
-          "질문 2 충분히 길게 적혀있어요",
-          "질문 3 충분히 길게 적혀있어요",
-        ],
-        watermark: "이 자료는 학습 보조용이며",
-      }),
-    ).toThrow();
+  it("accepts one explicit requirement and rejects an empty checklist", () => {
+    const output = {
+      headline: "헤드라인이 충분히 길게 적혀있어요",
+      topRisks: ["분량 조건 확인하기"],
+      requirements: [validRequirement],
+      selfQuestions: ["분량 조건을 지켰는지 확인했나요?"],
+      watermark: "이 자료는 학습 보조용이며",
+    };
+    expect(ChecklistOutput.safeParse(output).success).toBe(true);
+    expect(ChecklistOutput.safeParse({ ...output, requirements: [] }).success).toBe(false);
   });
 
   it("accepts rejected branch", () => {

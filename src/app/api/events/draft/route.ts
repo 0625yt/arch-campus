@@ -1,18 +1,19 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { tryGetOwnerId } from "@/lib/auth";
-import { estimateCost, generate } from "@/lib/claude";
+import { estimateCost, generate, getModelVendor } from "@/lib/claude";
 import { supportedEventWeight } from "@/lib/event-weight";
+import { kstDateKey } from "@/lib/kst";
 import { loadPrompt } from "@/lib/prompts";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
+import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
-// Haiku 호출 1건이지만 외부 영향 시간이 길어질 수 있어 명시.
 export const maxDuration = 30;
 
 const ReqBody = z
   .object({
-    text: z.string().min(1).max(2000),
+    text: z.string().trim().min(1).max(2000),
   })
   .strict();
 
@@ -54,7 +55,6 @@ export async function POST(
     return NextResponse.json({ ok: false, error: "로그인이 필요해요" }, { status: 401 });
   }
 
-  // Haiku지만 ai 버킷(6회/분) 가드 — 자연어 일정 추출이 무한 호출되는 케이스 차단.
   const aiBlock = await guardRateLimit("ai", ownerId);
   if (aiBlock) return aiBlock;
 
@@ -70,11 +70,8 @@ export async function POST(
 
   // today를 모델에 명시. "내일·다음 주" 같은 상대 표현 절대화에 필요.
   const today = new Date();
-  const todayKst = new Intl.DateTimeFormat("sv-SE", {
+  const weekdayKst = new Intl.DateTimeFormat("ko-KR", {
     timeZone: "Asia/Seoul",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
     weekday: "long",
   }).format(today);
 
@@ -83,16 +80,16 @@ export async function POST(
     result = await generate({
       tool: "event-parse",
       rulePrompt: loadPrompt("event-parse"),
-      dynamicContext: `오늘은 ${todayKst} (KST, UTC+09:00).`,
+      dynamicContext: `오늘은 ${kstDateKey(today)} ${weekdayKst} (KST, UTC+09:00).`,
       userInput: body.text,
-      maxTokens: 1500,
+      maxTokens: 4096,
       temperature: 0.2,
     });
   } catch (e) {
     return NextResponse.json(
       {
         ok: false,
-        error: `자료 문장을 읽지 못했어요: ${e instanceof Error ? e.message : "unknown"}`,
+        error: `일정 문장을 읽지 못했어요: ${e instanceof Error ? e.message : "unknown"}`,
       },
       { status: 502 },
     );
@@ -105,7 +102,7 @@ export async function POST(
     .replace(/\s*```\s*$/i, "")
     .trim();
 
-  let parsed: z.infer<typeof DraftSchema>;
+  let parsed: z.infer<typeof DraftSchema> | null = null;
   try {
     const json = JSON.parse(cleaned);
     parsed = DraftSchema.parse(json);
@@ -113,25 +110,34 @@ export async function POST(
       ...event,
       weight_percent: supportedEventWeight(event.weight_percent, body.text),
     }));
-  } catch (e) {
+  } catch {
+    parsed = null;
+  }
+
+  // Even a rejected model response may be billed.
+  await (async () => {
+    const { error } = await getAdminSupabase()
+      .from("generations")
+      .insert({
+        owner_id: ownerId,
+        tool: "event-parse",
+        model_id: result.modelId,
+        model_provider: getModelVendor(result.modelId),
+        input_tokens: result.usage.inputTokens,
+        output_tokens: result.usage.outputTokens,
+        cache_read_tokens: result.usage.cacheReadTokens,
+        cache_creation_tokens: result.usage.cacheCreationTokens,
+        cost_usd: estimateCost(result.usage, result.modelId),
+        status: parsed ? "ok" : "rejected",
+      });
+    if (error) console.error("[event-parse] usage record failed", error.code);
+  })().catch(() => console.error("[event-parse] usage record unavailable"));
+
+  if (!parsed) {
     return NextResponse.json(
-      {
-        ok: false,
-        error: `AI 응답 해석 실패: ${e instanceof Error ? e.message : "unknown"}`,
-      },
+      { ok: false, error: "일정 미리보기를 만들지 못했어요. 문장을 나눠 다시 시도해 주세요." },
       { status: 502 },
     );
   }
-
-  // 비용 로깅. 적자 추적용 — 실패해도 응답엔 영향 X.
-  try {
-    const cost = estimateCost(result.usage, result.modelId);
-    console.log(
-      `[event-parse] owner=${ownerId.slice(0, 8)} events=${parsed.events.length} cost=$${cost.toFixed(5)} model=${result.modelId}`,
-    );
-  } catch {
-    /* noop */
-  }
-
   return NextResponse.json({ ok: true, events: parsed.events, modelId: result.modelId });
 }

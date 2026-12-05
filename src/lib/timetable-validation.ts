@@ -22,7 +22,10 @@ export interface NormalizedTimetable {
   droppedSlotCount: number;
 }
 
-export function normalizeTimetableOutput(input: TimetableOutputT): NormalizedTimetable {
+export function normalizeTimetableOutput(
+  input: TimetableOutputT,
+  { allowPeriods = false } = {},
+): NormalizedTimetable {
   const warnings: TimetableReviewWarningT[] = [];
   const mergedCourses: TimetableCourseT[] = [];
   let droppedCourseCount = 0;
@@ -38,7 +41,18 @@ export function normalizeTimetableOutput(input: TimetableOutputT): NormalizedTim
     const validSlots: TimetableSlotT[] = [];
     let invalidForCourse = 0;
     for (const rawSlot of rawCourse.slots) {
-      const slot = normalizeSlot(rawSlot);
+      const slot =
+        normalizeSlot(rawSlot) ??
+        (allowPeriods && validPeriods(rawSlot)
+          ? {
+              weekday: rawSlot.weekday,
+              startTime: "",
+              endTime: "",
+              startPeriod: rawSlot.startPeriod,
+              endPeriod: rawSlot.endPeriod ?? rawSlot.startPeriod,
+              location: cleanOptional(rawSlot.location),
+            }
+          : null);
       if (!slot) {
         invalidForCourse += 1;
         droppedSlotCount += 1;
@@ -130,6 +144,52 @@ export function normalizeTimetableOutput(input: TimetableOutputT): NormalizedTim
   };
 }
 
+function validPeriods(slot: TimetableSlotT) {
+  return slot.startPeriod != null && (slot.endPeriod ?? slot.startPeriod) >= slot.startPeriod;
+}
+
+export function prepareTimetableReview(input: TimetableOutputT, periodSchedule?: "syu") {
+  let usedSchoolTimes = false;
+  const courses = input.courses.map((course) => ({
+    ...course,
+    slots: course.slots.map((slot) => {
+      if (
+        periodSchedule !== "syu" ||
+        isValidTimeRange(slot.startTime, slot.endTime) ||
+        !validPeriods(slot) ||
+        slot.startPeriod == null
+      )
+        return slot;
+      const end = slot.endPeriod ?? slot.startPeriod;
+      if (slot.startPeriod < 1 || end > 11) return slot;
+      usedSchoolTimes = true;
+      return {
+        ...slot,
+        startTime: `${String(slot.startPeriod + 8).padStart(2, "0")}:00`,
+        endTime: `${end + 8}:50`,
+      };
+    }),
+  }));
+  const result = normalizeTimetableOutput({ ...input, courses }, { allowPeriods: true });
+  if (usedSchoolTimes)
+    result.output.warnings.unshift({
+      code: "school-period-times",
+      courseNames: [],
+      message:
+        "선택한 삼육대 공개 시간표 기준으로 교시를 변환했어요. 저장 전에 이번 학기의 실제 시각을 확인해 주세요.",
+    });
+  if (result.output.courses.some((course) => course.slots.some((slot) => !slot.startTime))) {
+    result.output.warnings.unshift({
+      code: "missing-time",
+      courseNames: [],
+      message:
+        "교시만 읽은 수업이 있어요. 과목의 수정 버튼에서 실제 시작·종료 시간을 입력해 주세요.",
+    });
+  }
+  result.output.warnings = result.output.warnings.slice(0, 30);
+  return result;
+}
+
 export function parseClockMinutes(value: string): number | null {
   const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
   if (!match) return null;
@@ -154,6 +214,7 @@ function normalizeSlot(slot: TimetableSlotT): TimetableSlotT | null {
     weekday: slot.weekday,
     startTime: formatClock(start),
     endTime: formatClock(end),
+    ...(slot.location ? { location: slot.location.trim() } : {}),
   };
 }
 
@@ -165,7 +226,7 @@ function mergeCourseSlots(slots: TimetableSlotT[]): TimetableSlotT[] {
   const merged: TimetableSlotT[] = [];
   for (const slot of sorted) {
     const previous = merged.at(-1);
-    if (!previous || previous.weekday !== slot.weekday) {
+    if (!previous || previous.weekday !== slot.weekday || !slot.startTime || !previous.startTime) {
       merged.push({ ...slot });
       continue;
     }
@@ -173,7 +234,10 @@ function mergeCourseSlots(slots: TimetableSlotT[]): TimetableSlotT[] {
     const currentStart = parseClockMinutes(slot.startTime) ?? 0;
     const currentEnd = parseClockMinutes(slot.endTime) ?? 0;
     // 대학 교시 사이의 5~15분 쉬는 시간은 같은 연속 수업으로 본다.
-    if (currentStart <= previousEnd + 15) {
+    if (
+      currentStart <= previousEnd + 15 &&
+      (previous.location ?? null) === (slot.location ?? null)
+    ) {
       previous.endTime = formatClock(Math.max(previousEnd, currentEnd));
     } else {
       merged.push({ ...slot });

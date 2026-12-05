@@ -78,7 +78,7 @@ test("첫 자료도 생성 진행 상태가 나타난다", async ({ page }) => {
   await page.goto("/dev/study-preview?empty=1");
   await expect(page.locator('[aria-busy="true"]')).toBeVisible();
   await expect(page.getByRole("heading", { name: "첫 번째 강의 자료", exact: true })).toBeVisible();
-  await expect(page.getByText("요약·문제를 준비하고 있어요", { exact: true })).toBeVisible();
+  await expect(page.getByText("자료를 분석하고 있어요", { exact: true })).toBeVisible();
   await expect(page.getByText("첫 자료가 들어올 자리", { exact: true })).toHaveCount(0);
 });
 

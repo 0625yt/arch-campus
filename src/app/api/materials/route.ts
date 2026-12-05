@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
+import { getExamProfile } from "@/lib/data/course-exams";
 import { markJobDone, markJobError, markJobRunning, recordJobCheckpoint } from "@/lib/data/jobs";
+import { resolveQuizComposition } from "@/lib/quiz-composition";
+import { runExamExtract } from "@/lib/services/exam-extract";
 import { type Difficulty, runQuizGeneration } from "@/lib/services/quiz";
 import { runSummarize } from "@/lib/services/summarize";
+import type { SummaryScope } from "@/lib/summary-scope";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -43,6 +47,7 @@ export async function runSummarizeJob(opts: {
   parserWarnings: string[];
   /** 업로드 시 사용자가 입력한 한 줄 요청 — 첫 요약부터 반영. 120자 cap은 라우트에서. */
   intentNote?: string;
+  summaryScope?: SummaryScope;
 }): Promise<void> {
   try {
     if (!(await markJobRunning({ jobId: opts.jobId, ownerId: opts.ownerId }))) return;
@@ -53,6 +58,7 @@ export async function runSummarizeJob(opts: {
       progress: 45,
     });
     const result = await runSummarize({
+      jobExecution: { jobId: opts.jobId, retryCount: 0 },
       ownerId: opts.ownerId,
       materialId: opts.materialId,
       title: opts.title,
@@ -62,25 +68,12 @@ export async function runSummarizeJob(opts: {
       pageCount: opts.pageCount,
       parserWarnings: opts.parserWarnings,
       intentNote: opts.intentNote,
+      summaryScope: opts.summaryScope,
     });
     if (!result.ok) {
       await markJobError({ jobId: opts.jobId, ownerId: opts.ownerId, errorMessage: result.error });
       return;
     }
-    await recordJobCheckpoint({
-      jobId: opts.jobId,
-      ownerId: opts.ownerId,
-      stage: "verifying-output",
-      progress: 85,
-    });
-    await markJobDone({
-      jobId: opts.jobId,
-      ownerId: opts.ownerId,
-      result: { summary: result.summary },
-      modelId: result.modelId,
-      usage: result.usage,
-      costUsd: result.costUsd,
-    });
   } catch (e) {
     await markJobError({
       jobId: opts.jobId,
@@ -113,7 +106,37 @@ export async function runQuizJob(opts: {
       stage: "generating-quiz",
       progress: 45,
     });
+    if (opts.type === "exam") {
+      const extracted = await runExamExtract({
+        ownerId: opts.ownerId,
+        materialId: opts.materialId,
+        courseId: opts.courseId,
+        title: opts.title,
+        fullText: opts.fullText,
+        sanitizedText: opts.sanitizedText,
+        pageCount: opts.pageCount,
+        jobExecution: { id: opts.jobId, retryCount: 0 },
+      });
+      if (!extracted.ok) throw new Error(extracted.error);
+      if (!extracted.quizId)
+        throw new Error("자료에서 기출문제를 찾지 못했어요. 자료 종류와 본문을 확인해주세요.");
+      await markJobDone({
+        jobId: opts.jobId,
+        ownerId: opts.ownerId,
+        result: { quizId: extracted.quizId, extracted: extracted.result },
+        modelId: extracted.modelId,
+        usage: extracted.usage,
+        costUsd: extracted.costUsd,
+      });
+      return;
+    }
+    const profile = opts.courseId ? await getExamProfile(opts.ownerId, opts.courseId) : null;
+    const composition = profile?.questionComposition
+      ? resolveQuizComposition(profile.questionComposition)
+      : null;
+    if (composition && !composition.ok) throw new Error(composition.error);
     const result = await runQuizGeneration({
+      jobExecution: { jobId: opts.jobId, retryCount: 0 },
       ownerId: opts.ownerId,
       courseId: opts.courseId,
       materials: [
@@ -128,26 +151,15 @@ export async function runQuizJob(opts: {
       ],
       parserWarnings: opts.parserWarnings,
       difficulty: opts.difficulty,
-      requestedCount: opts.requestedCount,
+      requestedCount: composition?.ok ? composition.total : opts.requestedCount,
+      kinds: composition?.ok ? composition.kinds : undefined,
+      kindCounts: composition?.ok ? composition.counts : undefined,
+      examInstruction: profile?.defaultRequest ?? "",
     });
     if (!result.ok) {
       await markJobError({ jobId: opts.jobId, ownerId: opts.ownerId, errorMessage: result.error });
       return;
     }
-    await recordJobCheckpoint({
-      jobId: opts.jobId,
-      ownerId: opts.ownerId,
-      stage: "verifying-output",
-      progress: 85,
-    });
-    await markJobDone({
-      jobId: opts.jobId,
-      ownerId: opts.ownerId,
-      result: { quizId: result.quizId, quality: result.quality },
-      modelId: result.modelId,
-      usage: result.usage,
-      costUsd: result.costUsd,
-    });
   } catch (e) {
     await markJobError({
       jobId: opts.jobId,

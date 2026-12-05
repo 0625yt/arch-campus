@@ -13,10 +13,9 @@ import {
   type SemesterTerm,
 } from "@/lib/academic";
 import { tryGetOwnerId } from "@/lib/auth";
-import { listUpcomingEvents } from "@/lib/data/events";
 import { listCoursesGrouped } from "@/lib/data/materials";
 import { getProfile } from "@/lib/data/profile";
-import { getSemesterSafetySnapshot } from "@/lib/data/semester-safety";
+import { getTodayOverview } from "@/lib/data/semester-safety";
 import { buildTimetable } from "@/lib/timetable-grid";
 import styles from "./campus.module.css";
 import { DashboardClient } from "./dashboard-client";
@@ -33,17 +32,18 @@ export default async function DashboardHomePage({
   const ownerId = await tryGetOwnerId();
   if (!ownerId) redirect("/login");
 
-  const [profile, grouped, upcoming, safety] = await Promise.all([
+  const [profile, grouped, today] = await Promise.all([
     getProfile(ownerId),
     listCoursesGrouped({ ownerId }),
-    listUpcomingEvents({ ownerId, limit: 6 }),
-    getSemesterSafetySnapshot(ownerId),
+    getTodayOverview(ownerId),
   ]);
 
   const inferred = inferAcademicTerm();
   const requested = parseAcademicTermKey((await searchParams).term);
   const selected = requested ?? inferred;
   const selectedKey = academicTermKey(selected.year, selected.term);
+  const currentTerm = selectedKey === academicTermKey(inferred.year, inferred.term);
+  const timetableImportHref = `/dashboard/calendar/import?kind=timetable&term=${selectedKey}`;
   const semesterCourses = grouped.semester.filter((course) =>
     isCourseInTerm(course, selected.year, selected.term),
   );
@@ -65,18 +65,25 @@ export default async function DashboardHomePage({
   return (
     <div className={`${styles.page} ${hasTimetable ? styles.fittedPage : ""}`}>
       <div className={styles.container}>
-        <TopChrome terms={terms} selectedKey={selectedKey} hasCourses={hasTimetable} />
+        <TopChrome
+          terms={terms}
+          selectedKey={selectedKey}
+          hasTimetable={hasTimetable}
+          timetableImportHref={timetableImportHref}
+        />
         <div className={`flex min-h-0 flex-1 flex-col ${hasTimetable ? "sm:overflow-hidden" : ""}`}>
           <DashboardClient
-            initialNow={new Date().toISOString()}
+            initialNow={today.now.toISOString()}
             courses={visibleCourses}
             hasTimetable={hasTimetable}
             studentName={profile?.displayName ?? null}
-            signals={safety.signals}
-            events={upcoming}
+            signals={today.signals}
+            events={today.events}
             semesterGpa={semesterGpa}
             cumulativeGpa={cumulativeGpa}
             semesterLabel={academicTermLabel(selected.year, selected.term)}
+            currentTerm={currentTerm}
+            timetableImportHref={timetableImportHref}
           />
         </div>
       </div>
@@ -88,28 +95,30 @@ export default async function DashboardHomePage({
 function TopChrome({
   terms,
   selectedKey,
-  hasCourses,
+  hasTimetable,
+  timetableImportHref,
 }: {
   terms: Array<{ year: number; term: SemesterTerm }>;
   selectedKey: string;
-  hasCourses: boolean;
+  hasTimetable: boolean;
+  timetableImportHref: string;
 }) {
   return (
     <header className={styles.topline}>
       <SemesterSwitcher terms={terms} selectedKey={selectedKey} />
+      <Link href={timetableImportHref} className={styles.editTimetable}>
+        <CalendarPlus size={15} aria-hidden />
+        {hasTimetable ? "시간표 수정" : "시간표 등록"}
+      </Link>
       <div className={styles.topActions}>
         <Link href="/dashboard/today" className={styles.todayLink}>
           오늘 할 일 <ArrowUpRight size={14} aria-hidden />
         </Link>
+        <Link href="/dashboard/study/plans" className={styles.todayLink}>
+          시험 준비실 <ArrowUpRight size={14} aria-hidden />
+        </Link>
         <Link href={`/dashboard/grades?term=${selectedKey}`} className={styles.todayLink}>
           <BarChart3 size={14} aria-hidden /> 성적
-        </Link>
-        <Link
-          href={`/dashboard/calendar/import?kind=timetable&term=${selectedKey}`}
-          className={styles.editTimetable}
-        >
-          <CalendarPlus size={15} aria-hidden />
-          {hasCourses ? "시간표 수정" : "시간표 등록"}
         </Link>
       </div>
     </header>

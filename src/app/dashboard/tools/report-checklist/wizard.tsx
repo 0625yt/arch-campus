@@ -203,7 +203,7 @@ function FormStep(props: {
           onChange={(e) => props.setNoticeText(e.target.value)}
           placeholder="LMS 공지·이메일·Word 본문을 그대로 붙여주세요. 분량·인용·제출방식·평가기준이 다 들어있을수록 좋아요."
           rows={10}
-          maxLength={20_000}
+          maxLength={12_000}
           className={`${inputClass} resize-y py-3`}
         />
         <p
@@ -300,6 +300,7 @@ export function ReportChecklistResultCard({
   output: ChecklistOutputT;
   onRestart?: () => void;
 }) {
+  const [checked, setChecked] = useState<Set<string>>(() => new Set());
   if (output.rejected) {
     return (
       <div className="rounded-[18px] bg-white p-7 sm:p-9">
@@ -372,8 +373,11 @@ export function ReportChecklistResultCard({
           className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]"
           style={{ letterSpacing: "-0.012em" }}
         >
-          요구사항 전체
+          제출 요건 확인
         </h3>
+        <p className="mt-2 text-sm tabular-nums text-[var(--color-apple-muted)]" aria-live="polite">
+          {checked.size} / {output.requirements.length}개 확인
+        </p>
         <div className="mt-5 flex flex-col gap-6">
           {grouped.map(([cat, list]) => (
             <div key={cat}>
@@ -386,15 +390,25 @@ export function ReportChecklistResultCard({
                     key={contentKey1}
                     className="border-b border-[var(--color-apple-hairline-soft)] pb-3 last:border-0 last:pb-0"
                   >
-                    <div className="flex items-baseline gap-2">
+                    <label className="flex cursor-pointer items-baseline gap-2">
+                      <input
+                        type="checkbox"
+                        checked={checked.has(contentKey1)}
+                        onChange={(event) => {
+                          const complete = event.target.checked;
+                          setChecked((previous) => {
+                            const next = new Set(previous);
+                            if (complete) next.add(contentKey1);
+                            else next.delete(contentKey1);
+                            return next;
+                          });
+                        }}
+                      />
                       <WeightBadge weight={req.weight} />
-                      <h4
-                        className="flex-1 text-[14px] leading-[1.4] wght-620 text-[var(--color-apple-ink)]"
-                        style={{ letterSpacing: "-0.012em" }}
-                      >
+                      <span className="flex-1 text-[14px] leading-[1.4] wght-620 text-[var(--color-apple-ink)]">
                         {req.title}
-                      </h4>
-                    </div>
+                      </span>
+                    </label>
                     <p
                       className="mt-1.5 text-[12.5px] leading-[1.55] wght-450 text-[var(--color-apple-muted)]"
                       style={{ letterSpacing: "-0.012em" }}
