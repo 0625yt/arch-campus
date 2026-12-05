@@ -112,3 +112,11 @@ describe("read-before-write guards", () => {
     expect(calls.filter((call) => call.table === "review_cards")).toEqual([]);
   });
 });
+
+describe("semester goal read", () => {
+  it("throws instead of returning an empty goal when the read fails", async () => {
+    const { getSemesterGoal } = await import("./semester-goals");
+    reads.semester_goals = { data: null, error: { message: "timeout" } };
+    await expect(getSemesterGoal({ ownerId: "owner", year: 2026, term: "fall" })).rejects.toThrow();
+  });
+});

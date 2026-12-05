@@ -124,7 +124,7 @@ export function CourseSheet({
               <button
                 type="button"
                 onClick={() => setEditing(true)}
-                className="spring-press inline-flex h-9 items-center gap-1 rounded-full bg-[var(--color-apple-ink)] px-3.5 text-[12px] wght-620 text-white transition-opacity hover:opacity-90"
+                className="spring-press inline-flex h-9 items-center gap-1 rounded-full bg-accent px-3.5 text-[12px] wght-620 text-on-accent transition-opacity hover:opacity-90"
                 style={{ letterSpacing: "-0.012em" }}
                 aria-label="강의 수정"
               >
@@ -263,7 +263,7 @@ export function CourseSheet({
                 <Link
                   href={courseHref}
                   onClick={onClose}
-                  className="spring-press inline-flex h-[48px] flex-1 items-center justify-center gap-1 rounded-full bg-[var(--color-apple-ink)] px-5 text-[14px] wght-560 text-white transition-opacity hover:opacity-90"
+                  className="spring-press inline-flex h-[48px] flex-1 items-center justify-center gap-1 rounded-full bg-accent px-5 text-[14px] wght-560 text-on-accent transition-opacity hover:opacity-90"
                   style={{ letterSpacing: "-0.012em" }}
                 >
                   강의로 들어가기
@@ -551,7 +551,7 @@ function EditForm({
           type="button"
           onClick={save}
           disabled={busy}
-          className="spring-press inline-flex h-[44px] flex-1 items-center justify-center rounded-full bg-[var(--color-apple-ink)] px-5 text-[13.5px] wght-620 text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+          className="spring-press inline-flex h-[44px] flex-1 items-center justify-center rounded-full bg-accent px-5 text-[13.5px] wght-620 text-on-accent transition-opacity hover:opacity-90 disabled:opacity-50"
           style={{ letterSpacing: "-0.012em" }}
         >
           {busy ? "저장 중…" : "저장"}

@@ -1,18 +1,17 @@
 "use client";
 
-import { BookOpen, CalendarDays, Home, ListChecks, RotateCcw, Wrench } from "lucide-react";
+import { BookOpen, CalendarDays, Home, RotateCcw, Wrench } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BrandLink, ProfileMenu } from "@/components/global-topbar";
+import { BrandLink, isNavActive, ProfileMenu } from "@/components/global-topbar";
 import { SearchTrigger } from "@/components/search-trigger";
 import { cn } from "@/lib/utils";
 import styles from "./navigation.module.css";
 
-// Six destinations stay independently reachable, with 44px touch targets at 320px.
+// Same five destinations as the desktop bar; 내 문제 is a tab inside 복습.
 const NAV = [
   { href: "/dashboard", label: "홈", Icon: Home },
   { href: "/dashboard/study", label: "공부", Icon: BookOpen },
-  { href: "/dashboard/quiz", label: "내 문제", Icon: ListChecks },
   { href: "/dashboard/review", label: "복습", Icon: RotateCcw },
   { href: "/dashboard/calendar", label: "일정", Icon: CalendarDays },
   { href: "/dashboard/tools", label: "도구", Icon: Wrench },
@@ -46,11 +45,7 @@ export function MobileTabBar() {
     >
       <ul className={styles.mobileTabs}>
         {NAV.map(({ href, label, Icon }) => {
-          const active =
-            pathname === href ||
-            (href === "/dashboard"
-              ? pathname === "/dashboard/today" || pathname === "/dashboard/chat"
-              : pathname.startsWith(`${href}/`));
+          const active = isNavActive(pathname, href);
           return (
             <li key={href} className="min-w-0 flex-1">
               <Link

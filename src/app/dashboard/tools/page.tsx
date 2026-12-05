@@ -2,6 +2,7 @@ import { ArrowRight, FileText, MessageSquareText, Presentation } from "lucide-re
 import Link from "next/link";
 import { Suspense } from "react";
 import { AppleShell } from "@/components/apple-shell";
+import { PageHeader } from "@/components/page-header";
 import { TOOL_CATALOG } from "./tool-catalog";
 import { ToolsRecent } from "./tools-recent";
 
@@ -59,23 +60,20 @@ export default async function ToolsPage({
 
   return (
     <AppleShell>
-      <header className="flex items-start justify-between gap-4 border-b border-line pb-5">
-        <div className="min-w-0">
-          <h1 className="text-[29px] leading-tight wght-700 tracking-tight text-fg sm:text-[36px]">
-            도구
-          </h1>
-          <p className="mt-2 break-keep text-sm leading-relaxed text-fg-muted">
-            과제 조건을 확인하고 내 자료와 생각을 연결해, 필요한 결과물로 정리해요.
-          </p>
-        </div>
-        <Link
-          href="/dashboard/chat"
-          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-[8px] border border-line bg-surface px-3 text-sm wght-560 text-fg hover:border-line-strong hover:bg-surface-strong"
-        >
-          <MessageSquareText aria-hidden size={15} strokeWidth={1.8} />
-          AI 코치
-        </Link>
-      </header>
+      <PageHeader
+        className="border-b border-line pb-5"
+        title="도구"
+        description="과제 조건을 확인하고 내 자료와 생각을 연결해, 필요한 결과물로 정리해요"
+        actions={
+          <Link
+            href="/dashboard/chat"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-[8px] border border-line bg-surface px-3 text-sm wght-560 text-fg hover:border-line-strong hover:bg-surface-strong"
+          >
+            <MessageSquareText aria-hidden size={15} strokeWidth={1.8} />
+            AI 코치
+          </Link>
+        }
+      />
 
       {showFeatured && (
         <Suspense fallback={null}>

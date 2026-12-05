@@ -14,13 +14,16 @@ export async function getSemesterGoal(opts: {
   term: SemesterTerm;
 }): Promise<SemesterGoal> {
   const admin = getAdminSupabase();
-  const { data } = await admin
+  const { data, error } = await admin
     .from("semester_goals")
     .select("target_gpa, target_credits, reflection")
     .eq("owner_id", opts.ownerId)
     .eq("semester_year", opts.year)
     .eq("semester_term", opts.term)
     .maybeSingle();
+  // An empty goal form after a failed read would let the next save erase the
+  // stored goal and reflection, so surface the failure to the error boundary.
+  if (error) throw new Error("학기 목표를 불러오지 못했어요.");
   return {
     targetGpa: data?.target_gpa ?? null,
     targetCredits: data?.target_credits ?? null,

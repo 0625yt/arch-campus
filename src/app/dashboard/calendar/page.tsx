@@ -84,16 +84,8 @@ function Header() {
   return (
     <header className="fade-up hidden items-start justify-between gap-3 sm:flex">
       <div className="min-w-0 flex-1">
-        <p
-          className="text-[12px] wght-450 text-[var(--color-apple-muted)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
-          캘린더
-        </p>
-        <h1
-          className="mt-3 text-[30px] leading-[1.07] wght-620 text-[var(--color-apple-ink)] sm:text-[44px] md:text-[52px]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+        <p className="text-[12.5px] wght-560 text-fg-muted">캘린더</p>
+        <h1 className="mt-1.5 break-words text-[30px] leading-[1.12] wght-700 tracking-[-0.022em] text-fg sm:text-[38px]">
           이번 학기 일정
         </h1>
       </div>

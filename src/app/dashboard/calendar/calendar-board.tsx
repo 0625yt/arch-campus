@@ -713,10 +713,14 @@ export function CalendarBoard({
             </button>
             <button
               type="button"
+              aria-label="가져오기·연동"
               onClick={() => setLinksOpen(true)}
-              className="ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line px-2.5 text-sm wght-560 text-fg hover:bg-surface-strong"
+              className="inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-lg text-fg hover:bg-surface-strong sm:ml-1 sm:w-auto sm:border sm:border-line sm:px-2.5 sm:text-sm sm:wght-560"
             >
-              <ArrowDownUp size={16} aria-hidden /> 가져오기·연동
+              <ArrowDownUp size={16} aria-hidden />
+              <span aria-hidden className="hidden sm:inline">
+                가져오기·연동
+              </span>
             </button>
           </div>
           <button
@@ -724,7 +728,7 @@ export function CalendarBoard({
             onClick={() =>
               openManualEntry(scale === "month" || scale === "year" ? dateInViewedMonth : focusDate)
             }
-            className="col-start-2 row-start-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-fg px-3 text-sm wght-620 text-[var(--color-bg)] transition-opacity hover:opacity-85"
+            className="col-start-2 row-start-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-accent px-3 text-sm wght-620 text-on-accent transition-opacity hover:opacity-90"
           >
             <Plus size={16} aria-hidden /> 일정 추가
           </button>
@@ -749,7 +753,8 @@ export function CalendarBoard({
           </div>
         )}
 
-        <div className="mt-3 flex flex-wrap items-center gap-2 sm:justify-between">
+        {/* Phones: view scale and layers share one swipeable row instead of two wrapped rows. */}
+        <div className="-mx-3 mt-2 flex items-center gap-2 overflow-x-auto px-3 py-1 [scrollbar-width:none] sm:mx-0 sm:mt-3 sm:flex-wrap sm:justify-between sm:overflow-visible sm:p-0">
           <ScaleToggle scale={scale} onChange={setScale} />
           <LayerFilters selected={layers} all={allLayers} onChange={updateLayers} />
         </div>
@@ -1147,7 +1152,7 @@ function ScaleToggle({
     <div
       role="tablist"
       aria-label="보기 스케일"
-      className="inline-flex items-center gap-0.5 rounded-[8px] bg-[var(--color-apple-pearl)] p-0.5"
+      className="inline-flex shrink-0 items-center gap-0.5 rounded-[8px] bg-[var(--color-apple-pearl)] p-0.5"
     >
       {opts.map((o, index) => {
         const active = scale === o.value;
@@ -1206,7 +1211,7 @@ function LayerFilters({
   const controlClass =
     "min-h-11 rounded-lg border border-line px-2.5 text-xs font-semibold text-fg-muted transition-colors hover:bg-surface aria-pressed:border-[var(--color-accent)] aria-pressed:bg-[var(--color-accent-soft)] aria-pressed:text-fg sm:px-3";
   return (
-    <fieldset aria-label="표시할 일정" className="flex flex-wrap gap-1.5">
+    <fieldset aria-label="표시할 일정" className="flex shrink-0 gap-1.5 sm:flex-wrap">
       <button
         type="button"
         aria-pressed={all}
@@ -3137,7 +3142,7 @@ function EventCreateForm({
             <button
               type="submit"
               disabled={busy || !kind || !title.trim()}
-              className="min-h-11 rounded-lg bg-fg px-4 py-1.5 text-[13px] wght-620 text-[var(--color-bg)] transition-opacity hover:opacity-85 disabled:opacity-40"
+              className="min-h-11 rounded-lg bg-accent px-4 py-1.5 text-[13px] wght-620 text-on-accent transition-opacity hover:opacity-90 disabled:opacity-40"
               style={{ letterSpacing: "-0.012em" }}
             >
               {busy ? "추가 중…" : "추가"}

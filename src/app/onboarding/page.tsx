@@ -41,7 +41,7 @@ export default async function OnboardingPage() {
             className="mt-3 text-[30px] leading-[1.15] wght-620 text-[var(--color-apple-ink)] sm:text-[36px]"
             style={{ letterSpacing: "-0.012em" }}
           >
-            안녕하세요.
+            안녕하세요,
             <br />
             어디서 공부하나요?
           </h1>

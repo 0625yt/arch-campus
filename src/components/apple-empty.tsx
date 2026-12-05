@@ -47,7 +47,7 @@ const TITLE_SIZE = {
 
 const CTA_CLASS = {
   primary:
-    "inline-flex h-[44px] items-center rounded-full bg-[var(--color-apple-ink)] px-6 text-[14px] wght-560 text-white transition-opacity hover:opacity-90",
+    "inline-flex h-[44px] items-center rounded-full bg-accent px-6 text-[14px] wght-560 text-on-accent transition-opacity hover:opacity-90",
   action:
     "inline-flex h-[44px] items-center rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-white transition-all hover:bg-[var(--color-apple-action-hover)]",
   ghost:

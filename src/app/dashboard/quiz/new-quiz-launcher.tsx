@@ -38,7 +38,7 @@ export function NewQuizLauncher({
         type="button"
         onClick={() => setOpen(true)}
         disabled={sources.length === 0}
-        className="spring-press inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-[var(--color-apple-ink)] px-4 text-[13px] wght-620 text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35 sm:w-auto"
+        className="spring-press inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-accent px-4 text-[13px] wght-620 text-on-accent transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35 sm:w-auto"
       >
         <Plus aria-hidden size={15} strokeWidth={2} />새 문제
       </button>

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { AppleEmptyState } from "@/components/apple-empty";
 import { AppleShell } from "@/components/apple-shell";
 import { LearningFolderCard } from "@/components/learning-folder-card";
+import { ReviewSectionTabs } from "@/components/page-header";
 import {
   academicTermKey,
   academicTermLabel,
@@ -148,42 +149,39 @@ export default async function QuizIndexPage({
 
   return (
     <AppleShell>
-      <nav
-        className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--color-fg-muted)]"
-        aria-label="문제 폴더 경로"
-      >
-        {termLabel ? (
-          <Link
-            className="inline-flex min-h-11 items-center gap-1.5 hover:underline"
-            href="/dashboard/quiz"
-          >
-            <ArrowLeft size={14} aria-hidden /> 전체 학기
-          </Link>
-        ) : null}
-        {termLabel && <ChevronRight aria-hidden size={13} />}
-        {termLabel && courseName ? (
-          <Link
-            className="inline-flex min-h-11 items-center hover:underline"
-            href={folderHref(termKey)}
-          >
-            {termLabel}
-          </Link>
-        ) : (
-          termLabel && <span aria-current="page">{termLabel}</span>
-        )}
-        {courseName && <ChevronRight aria-hidden size={13} />}
-        {courseName && <span aria-current="page">{courseName}</span>}
-        <Link
-          href="/dashboard/review"
-          className="ml-auto inline-flex min-h-11 items-center text-[var(--color-accent)]"
+      <ReviewSectionTabs current="quiz" />
+      {termLabel && (
+        <nav
+          className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--color-fg-muted)]"
+          aria-label="문제 폴더 경로"
         >
-          오답 복습 ›
-        </Link>
-      </nav>
+          {termLabel ? (
+            <Link
+              className="inline-flex min-h-11 items-center gap-1.5 hover:underline"
+              href="/dashboard/quiz"
+            >
+              <ArrowLeft size={14} aria-hidden /> 전체 학기
+            </Link>
+          ) : null}
+          {termLabel && <ChevronRight aria-hidden size={13} />}
+          {termLabel && courseName ? (
+            <Link
+              className="inline-flex min-h-11 items-center hover:underline"
+              href={folderHref(termKey)}
+            >
+              {termLabel}
+            </Link>
+          ) : (
+            termLabel && <span aria-current="page">{termLabel}</span>
+          )}
+          {courseName && <ChevronRight aria-hidden size={13} />}
+          {courseName && <span aria-current="page">{courseName}</span>}
+        </nav>
+      )}
 
       <header className="mt-4 flex flex-col gap-4 sm:mt-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="break-words text-[30px] leading-[1.1] font-bold tracking-tight text-[var(--color-fg)] sm:text-[42px]">
+          <h1 className="break-words text-[30px] leading-[1.12] wght-700 tracking-[-0.022em] text-fg sm:text-[38px]">
             {courseName ?? "내 문제"}
           </h1>
           <p className="mt-2 text-[14px] text-[var(--color-fg-muted)]">

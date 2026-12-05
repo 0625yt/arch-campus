@@ -295,7 +295,7 @@ export function MaterialView({
         <button
           type="button"
           onClick={() => setChatOpen(true)}
-          className="fixed right-5 z-30 inline-flex h-12 items-center gap-2 rounded-full bg-[var(--color-apple-ink)] px-5 text-[13px] wght-560 text-white shadow-lg transition-opacity hover:opacity-90 md:hidden"
+          className="fixed right-5 z-30 inline-flex h-12 items-center gap-2 rounded-full bg-accent px-5 text-[13px] wght-560 text-on-accent shadow-lg transition-opacity hover:opacity-90 md:hidden"
           style={{
             letterSpacing: "-0.012em",
             bottom: "calc(56px + env(safe-area-inset-bottom, 0px) + 12px)",

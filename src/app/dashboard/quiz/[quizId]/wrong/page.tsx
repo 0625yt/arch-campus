@@ -112,7 +112,7 @@ function EmptyWrong({
         {/* 카피에 "한 번 더 풀거나"라 써있는데 버튼이 없던 누락 — 다시 풀기 CTA를 1급으로. */}
         <Link
           href={`/dashboard/quiz/${quizId}`}
-          className="inline-flex h-[44px] items-center justify-center rounded-full bg-[var(--color-apple-ink)] px-6 text-[14px] wght-560 text-white hover:opacity-90"
+          className="inline-flex h-[44px] items-center justify-center rounded-full bg-accent px-6 text-[14px] wght-560 text-on-accent hover:opacity-90"
         >
           이 퀴즈 다시 풀기
         </Link>

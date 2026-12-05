@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { PwaStatus } from "@/components/pwa-status";
+// Self-hosted Pretendard (OFL 1.1, license in the file header): unicode-range
+// subsets load on demand, with no third-party CDN on the critical path.
+import "./fonts/pretendard/pretendard.css";
 import "./globals.css";
 
 export const metadata: Metadata = {

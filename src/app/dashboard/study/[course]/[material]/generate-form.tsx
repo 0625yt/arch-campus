@@ -654,7 +654,7 @@ export function GenerateForm({
         {doneQuizId && !isExamMaterial ? (
           <Link
             href={studyQuizHref(doneQuizId, studyPlanId, studyTaskId)}
-            className="group inline-flex items-center gap-2 rounded-full bg-[var(--color-apple-ink)] px-5 py-2.5 text-[13.5px] wght-560 text-white transition-opacity hover:opacity-90"
+            className="group inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-[13.5px] wght-560 text-on-accent transition-opacity hover:opacity-90"
             style={{ letterSpacing: "-0.012em" }}
           >
             새 문제 풀러가기
@@ -676,7 +676,7 @@ export function GenerateForm({
               "group inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[13.5px] wght-560 transition-all duration-[var(--duration-fast)]",
               busy
                 ? "cursor-wait bg-[var(--color-apple-pearl)] text-[var(--color-apple-muted)]"
-                : "bg-[var(--color-apple-ink)] text-white hover:opacity-90",
+                : "bg-accent text-on-accent hover:opacity-90",
             )}
           >
             {busy && <Spinner />}

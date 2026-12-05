@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppleShell } from "@/components/apple-shell";
 import { LearningFolderCard } from "@/components/learning-folder-card";
+import { PageHeader, ReviewSectionTabs } from "@/components/page-header";
 import {
   academicTermKey,
   academicTermLabel,
@@ -43,15 +44,11 @@ function reviewHrefFrom(params: { term?: string; course?: string }) {
 function ReviewLoadError({ retryHref }: { retryHref: string }) {
   return (
     <AppleShell>
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h1 className="min-w-0 break-words text-[30px] leading-tight wght-700 tracking-tight text-fg sm:text-[38px]">
-          오답 복습
-        </h1>
-      </header>
+      <ReviewSectionTabs current="review" />
+      <PageHeader title="오답 복습" />
       <section
         role="alert"
-        className="mt-5 rounded-xl border border-l-4 border-line bg-bg p-5 sm:p-6"
-        style={{ borderLeftColor: "var(--color-warn)" }}
+        className="mt-5 rounded-xl border border-l-4 border-line border-l-warn bg-bg p-5 sm:p-6"
       >
         <h2 className="text-lg wght-620 text-fg">복습 목록을 불러오지 못했어요</h2>
         <p className="mt-1.5 text-sm text-fg-muted">
@@ -185,6 +182,7 @@ export default async function ReviewPage({
 
   return (
     <AppleShell>
+      <ReviewSectionTabs current="review" />
       {termKey && (
         <nav
           aria-label="복습 폴더 경로"
@@ -212,14 +210,7 @@ export default async function ReviewPage({
         </nav>
       )}
 
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h1 className="min-w-0 break-words text-[30px] leading-tight wght-700 tracking-tight text-fg sm:text-[38px]">
-          {selected ? courseName(selected) : "오답 복습"}
-        </h1>
-        <Link href="/dashboard/quiz" className={textAction}>
-          내 문제 <ArrowRight aria-hidden size={15} />
-        </Link>
-      </header>
+      <PageHeader title={selected ? courseName(selected) : "오답 복습"} />
 
       {hasItems && (
         <dl className="mt-5 grid grid-cols-3 divide-x divide-line rounded-lg border border-line bg-surface">

@@ -218,7 +218,7 @@ export function MaterialActionsMenu({
             <button
               type="submit"
               disabled={busy}
-              className="min-h-11 rounded-[8px] bg-[var(--color-apple-ink)] px-3.5 text-[13px] wght-620 text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+              className="min-h-11 rounded-[8px] bg-accent px-3.5 text-[13px] wght-620 text-on-accent transition-opacity hover:opacity-90 disabled:opacity-50"
             >
               {busy ? "저장 중…" : "저장"}
             </button>
@@ -262,7 +262,7 @@ export function MaterialActionsMenu({
             <button
               type="submit"
               disabled={busy}
-              className="min-h-11 rounded-[8px] bg-[var(--color-apple-ink)] px-3.5 text-[13px] wght-620 text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+              className="min-h-11 rounded-[8px] bg-accent px-3.5 text-[13px] wght-620 text-on-accent transition-opacity hover:opacity-90 disabled:opacity-50"
             >
               {busy ? "이동 중…" : "이동"}
             </button>

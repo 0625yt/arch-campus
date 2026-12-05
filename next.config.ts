@@ -14,7 +14,7 @@ import type { NextConfig } from "next";
  *   - CSP Report-Only: 일주일 violation 보고 받고 enforce 전환
  *
  * CSP 외부 자원 화이트리스트:
- *   - style-src: jsdelivr (Pretendard 폰트 CSS), 'unsafe-inline' (Tailwind v4가 인라인 스타일)
+ *   - style-src: 'unsafe-inline' (Tailwind v4가 인라인 스타일)
  *   - img-src: data: + supabase storage (signed URL PDF는 frame-src로)
  *   - frame-src: 우리 supabase project 도메인만 (와일드카드 X — 사용자가 다른 project로 우회 못 함)
  *   - connect-src: supabase REST·Realtime·Anthropic (모두 self+같은 도메인 또는 외부)
@@ -35,9 +35,9 @@ const SUPABASE_PROJECT_HOST = (() => {
 const CSP_REPORT_ONLY = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'unsafe-eval'", // Next.js dev에 필요, nonce 도입은 별도 sprint
-  "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+  "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
-  "font-src 'self' data: https://cdn.jsdelivr.net",
+  "font-src 'self' data:",
   `frame-src 'self' https://${SUPABASE_PROJECT_HOST}`,
   // Anthropic 미리 화이트리스트 — 향후 클라이언트 streaming(useChat) 도입 시 enforce 전환에서 막히지 않게
   `connect-src 'self' https://${SUPABASE_PROJECT_HOST} wss://${SUPABASE_PROJECT_HOST} https://api.anthropic.com`,

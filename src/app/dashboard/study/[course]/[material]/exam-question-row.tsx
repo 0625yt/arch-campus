@@ -219,7 +219,7 @@ export function ExamQuestionRow({
             type="button"
             onClick={() => reveal(true)}
             disabled={!myAnswer.trim() || busy}
-            className="inline-flex items-center rounded-full bg-[var(--color-apple-ink)] px-4 py-1.5 text-[13px] wght-560 text-white transition-opacity hover:opacity-90 disabled:opacity-30"
+            className="inline-flex items-center rounded-full bg-accent px-4 py-1.5 text-[13px] wght-560 text-on-accent transition-opacity hover:opacity-90 disabled:opacity-30"
             style={{ letterSpacing: "-0.012em" }}
           >
             {busy ? "저장·채점 중…" : "확인"}
