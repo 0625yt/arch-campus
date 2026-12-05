@@ -623,7 +623,7 @@ test("휴대폰 월 보기는 칸 안 제목과 고른 날 목록을 누르지 �
       startsAt: kstDateKeyToIso(tomorrow, "23:59"),
       endsAt: null,
     },
-  ].map((event) => ({ ...event, allDay: false, confirmed: true }));
+  ].map((event) => ({ ...event, allDay: false, confirmed: true })) as Partial<EventView>[];
   await page.route(/\/api\/events\?/, (route) =>
     route.fulfill({ json: { ok: true, events: fixtures } }),
   );
@@ -648,6 +648,9 @@ test("휴대폰 월 보기는 칸 안 제목과 고른 날 목록을 누르지 �
   await expect(list.getByRole("button", { name: /^23:59 과제 스택 실습 보고서/ })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "달력을 한 주로 접기" }).click();
+  const fold = page.getByRole("button", { name: "달력 전체 보기" });
+  await expect(fold).toHaveAttribute("aria-expanded", "true");
+  await fold.click();
+  await expect(fold).toHaveAttribute("aria-expanded", "false");
   await expect(grid.locator("[data-day-bg]")).toHaveCount(7);
 });

@@ -244,10 +244,14 @@ export function CalendarBoard({
 
   // Phones open on the month view too (2026-12-06 plan): short titles sit in the cells and the
   // chosen day's events stay listed under the grid, so nothing needs a tap to be read.
-  // Swiping up on the grid folds it to one week to give the list more room.
+  // The grabber under the grid folds it to one week to give the list more room.
   const [weekFolded, setWeekFolded] = useState(false);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  // The year tab is hidden on phones; an old ?scale=year link falls back to the month view there.
+  useEffect(() => {
+    if (scale === "year" && window.matchMedia("(max-width: 639px)").matches) setScaleState("month");
+  }, [scale]);
   const [creating, setCreating] = useState(false);
   const [saveNotice, setSaveNotice] = useState("");
   // 날짜 셀 클릭 시 그 날의 일정을 우측에 모아 봄. 일정 클릭이 우선이면 selected가 덮어씀.
@@ -917,6 +921,10 @@ export function CalendarBoard({
                 <section
                   aria-label="월간 달력"
                   className="grid border-b border-[var(--color-line)]"
+                  style={{ touchAction: "pan-y" }}
+                  onTouchCancel={() => {
+                    swipeStart.current = null;
+                  }}
                   onTouchStart={(touch) => {
                     const point = touch.touches[0];
                     swipeStart.current = point ? { x: point.clientX, y: point.clientY } : null;
@@ -932,9 +940,8 @@ export function CalendarBoard({
                       if (weekFolded)
                         jumpToDate(addDaysToDateKey(dateInViewedMonth, dx < 0 ? 7 : -7));
                       else navigate(dx < 0 ? 1 : -1);
-                    } else if (Math.abs(dy) > 48 && Math.abs(dy) > Math.abs(dx) * 1.5) {
-                      setWeekFolded(dy < 0);
                     }
+                    // Vertical moves stay page scrolling; folding lives on the grabber below.
                   }}
                 >
                   {Array.from({ length: cells.length / 7 }, (_, index) => {
@@ -1034,10 +1041,10 @@ export function CalendarBoard({
                 <div className="md:hidden">
                   <button
                     type="button"
-                    aria-label={weekFolded ? "달력 펼치기" : "달력을 한 주로 접기"}
+                    aria-label="달력 전체 보기"
                     aria-expanded={!weekFolded}
                     onClick={() => setWeekFolded((folded) => !folded)}
-                    className="flex h-6 w-full items-center justify-center"
+                    className="-mb-2 flex h-11 w-full items-center justify-center"
                   >
                     <span
                       aria-hidden
