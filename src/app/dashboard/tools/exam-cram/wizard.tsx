@@ -30,12 +30,23 @@ const TIME_PRESETS: { label: string; minutes: number }[] = [
   { label: "12시간", minutes: 720 },
 ];
 
+export interface UpcomingExam {
+  courseId: string;
+  title: string;
+  dday: number;
+}
+
+// Syllabi and past exam papers are not study material for a cram plan.
+const NON_STUDY_TYPES = new Set(["syllabus", "exam"]);
+
 export function ExamCramWizard({
   courses,
   materials,
+  upcomingExams = [],
 }: {
   courses: CourseOption[];
   materials: MaterialOption[];
+  upcomingExams?: UpcomingExam[];
 }) {
   const [step, setStep] = useState<Step>(1);
   const [subject, setSubject] = useState("");
@@ -119,6 +130,18 @@ export function ExamCramWizard({
 
       {step === 1 && (
         <StepOne
+          courses={courses}
+          upcomingExams={upcomingExams}
+          onPickCourse={(course, exam) => {
+            setSubject(exam ? exam.title : `${course.name} 시험`);
+            setSelectedIds(
+              new Set(
+                materials
+                  .filter((m) => m.courseId === course.id && !NON_STUDY_TYPES.has(m.type))
+                  .map((m) => m.id),
+              ),
+            );
+          }}
           subject={subject}
           setSubject={setSubject}
           remainingMin={remainingMin}
@@ -204,6 +227,9 @@ function StepHeader({ step }: { step: Step }) {
 /* ─────────── Step 1: 과목 + 시간 ─────────── */
 
 function StepOne({
+  courses,
+  upcomingExams,
+  onPickCourse,
   subject,
   setSubject,
   remainingMin,
@@ -211,6 +237,9 @@ function StepOne({
   onNext,
   canGoNext,
 }: {
+  courses: CourseOption[];
+  upcomingExams: UpcomingExam[];
+  onPickCourse: (course: CourseOption, exam: UpcomingExam | null) => void;
   subject: string;
   setSubject: (v: string) => void;
   remainingMin: number;
@@ -218,8 +247,47 @@ function StepOne({
   onNext: () => void;
   canGoNext: boolean;
 }) {
+  const examByCourse = new Map(upcomingExams.map((exam) => [exam.courseId, exam]));
+  // Courses with an exam coming up first, nearest exam first.
+  const orderedCourses = [...courses].sort(
+    (a, b) => (examByCourse.get(a.id)?.dday ?? 999) - (examByCourse.get(b.id)?.dday ?? 999),
+  );
   return (
     <div className="flex flex-col gap-7">
+      {orderedCourses.length > 0 && (
+        <fieldset className="flex flex-col gap-2.5">
+          <legend className="mb-2.5 text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+            내 과목에서 고르기
+          </legend>
+          <p className="-mt-1 text-[12.5px] text-[var(--color-apple-muted)]">
+            과목을 고르면 시험 이름과 그 과목 자료가 함께 채워져요
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {orderedCourses.slice(0, 8).map((course) => {
+              const exam = examByCourse.get(course.id) ?? null;
+              return (
+                <button
+                  key={course.id}
+                  type="button"
+                  onClick={() => onPickCourse(course, exam)}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[var(--color-apple-hairline)] bg-white px-3.5 text-[13px] wght-560 text-[var(--color-apple-ink)] hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-action)]"
+                >
+                  {course.name}
+                  {exam && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[11px] wght-700 tabular-nums ${
+                        exam.dday <= 3 ? "bg-urgent text-white" : "bg-accent-soft text-accent"
+                      }`}
+                    >
+                      {exam.dday === 0 ? "오늘" : `D-${exam.dday}`}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
       <Field label="과목·시험 이름" required>
         <input
           type="text"

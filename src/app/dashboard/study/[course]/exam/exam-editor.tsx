@@ -2,6 +2,7 @@
 import {
   ArrowLeft,
   ArrowRight,
+  CalendarDays,
   Check,
   ChevronDown,
   ClipboardList,
@@ -36,7 +37,17 @@ import { ExamScope } from "./exam-scope";
 import { ExamWeaknesses } from "./exam-weaknesses";
 import { InstructionReview } from "./instruction-review";
 
-export function ExamEditor({ courseId, courseName }: { courseId: string; courseName: string }) {
+export type NextExam = { title: string; dday: number; when: string };
+
+export function ExamEditor({
+  courseId,
+  courseName,
+  nextExam = null,
+}: {
+  courseId: string;
+  courseName: string;
+  nextExam?: NextExam | null;
+}) {
   const router = useRouter();
   const search = useSearchParams();
   const examId = search.get("examId");
@@ -260,6 +271,14 @@ export function ExamEditor({ courseId, courseName }: { courseId: string; courseN
           </button>
         )}
       </div>
+      <ExamCountdown nextExam={nextExam} />
+      {!loading && !loadError && (
+        <ExamProgress
+          noticeDone={hasSettings && !needsImport && !dirty}
+          scopeDone={scopeReady}
+          practiceHref={scopeReady && !dirty && !needsImport ? scopeHref : null}
+        />
+      )}
     </header>
   );
   if (loading || loadError) {
@@ -1191,5 +1210,72 @@ function ExamRequestPreview({ requests }: { requests: string[] }) {
       </summary>
       <p>{text}</p>
     </details>
+  );
+}
+
+function ExamCountdown({ nextExam }: { nextExam: NextExam | null }) {
+  if (!nextExam) {
+    return (
+      <p className={styles.countdown} data-empty>
+        <CalendarDays size={16} aria-hidden />
+        <span>시험 날짜를 일정에 넣으면 남은 날짜에 맞춰 준비할 수 있어요</span>
+        <Link href="/dashboard/calendar">일정 추가</Link>
+      </p>
+    );
+  }
+  const urgent = nextExam.dday <= 3;
+  return (
+    <p className={styles.countdown} data-urgent={urgent || undefined}>
+      <strong className={styles.dday}>{nextExam.dday === 0 ? "오늘" : `D-${nextExam.dday}`}</strong>
+      <span>
+        {nextExam.title} · {nextExam.when}
+      </span>
+    </p>
+  );
+}
+
+function ExamProgress({
+  noticeDone,
+  scopeDone,
+  practiceHref,
+}: {
+  noticeDone: boolean;
+  scopeDone: boolean;
+  practiceHref: string | null;
+}) {
+  const steps = [
+    { label: "공지 정리", hint: "범위·형식·배점", done: noticeDone },
+    { label: "범위 자료 연결", hint: "시험에 나올 자료", done: scopeDone },
+    { label: "연습 문제", hint: "공지 기준으로 출제", done: false },
+  ];
+  const current = steps.findIndex((step) => !step.done);
+  return (
+    <ol className={styles.progress} aria-label="시험 준비 단계">
+      {steps.map((step, index) => {
+        const state = step.done ? "done" : index === current ? "current" : "todo";
+        const body = (
+          <>
+            <span className={styles.progressLabel}>
+              <span className={styles.progressNumber}>
+                {step.done ? <Check size={12} strokeWidth={3} aria-hidden /> : index + 1}
+              </span>
+              {step.label}
+            </span>
+            <span className={styles.progressHint}>
+              {state === "done" ? "완료" : state === "current" ? "지금 할 일" : step.hint}
+            </span>
+          </>
+        );
+        return (
+          <li
+            key={step.label}
+            data-state={state}
+            aria-current={state === "current" ? "step" : undefined}
+          >
+            {index === 2 && practiceHref ? <Link href={practiceHref}>{body}</Link> : body}
+          </li>
+        );
+      })}
+    </ol>
   );
 }

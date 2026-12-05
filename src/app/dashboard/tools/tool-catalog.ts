@@ -42,6 +42,13 @@ export const TOOL_CATALOG = [
     keywords: "루브릭 평가 기준 요강",
   },
   {
+    title: "과목별 시험 준비",
+    href: "/dashboard/study/plans",
+    category: "시험",
+    output: "교수님 공지로 시험 범위·문제 형식 정리 · 범위 자료로 연습 문제와 D-day 계획",
+    keywords: "중간고사 기말고사 시험 범위 공지 출제 D-day 준비실",
+  },
+  {
     title: "벼락치기 학습 계획",
     href: "/dashboard/tools/exam-cram",
     category: "시험",

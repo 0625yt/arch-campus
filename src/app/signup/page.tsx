@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { BrandMark } from "@/components/brand-mark";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { SignupPanel } from "./signup-panel";
 
@@ -25,7 +26,7 @@ export default async function SignupPage({
       <div className="relative mx-auto flex min-h-screen w-full max-w-[420px] flex-col justify-center px-7 py-16">
         <header className="text-center">
           <div className="inline-flex items-center gap-2">
-            <BrandMark />
+            <BrandMark size={28} />
             <span
               className="text-[13px] wght-560 text-[var(--color-apple-ink)]"
               style={{ letterSpacing: "-0.012em" }}
@@ -55,17 +56,5 @@ export default async function SignupPage({
         <SignupPanel next={next} error={error} />
       </div>
     </main>
-  );
-}
-
-function BrandMark() {
-  return (
-    <div
-      aria-hidden
-      className="relative flex h-7 w-7 items-center justify-center overflow-hidden rounded-[8px] bg-[var(--color-apple-ink)] shadow-[0_1px_2px_rgba(0,0,0,0.08),inset_0_0.5px_0_rgba(255,255,255,0.12)]"
-    >
-      <div className="absolute inset-x-1 top-1 h-px rounded-full bg-white/35" />
-      <span className="relative text-[12px] wght-620 text-white">a</span>
-    </div>
   );
 }

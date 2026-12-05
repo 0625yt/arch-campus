@@ -131,15 +131,62 @@ const todayDemoEvent: EventView = {
   reminderMinutes: null,
 };
 
+/** A realistic week for `?view=calendar&demo=1` design checks. */
+function calendarDemoEvents(): EventView[] {
+  const today = kstDateKey(new Date());
+  const at = (offset: number, time: string) => {
+    const d = new Date(`${today}T${time}:00+09:00`);
+    d.setUTCDate(d.getUTCDate() + offset);
+    return d.toISOString();
+  };
+  const make = (
+    id: string,
+    kind: EventView["kind"],
+    title: string,
+    course: [string, string, string] | null,
+    offset: number,
+    start: string,
+    end: string | null,
+    allDay = false,
+  ): EventView => ({
+    ...todayDemoEvent,
+    id,
+    kind,
+    title,
+    courseId: course?.[0] ?? null,
+    courseName: course?.[1] ?? null,
+    courseColor: course?.[2] ?? null,
+    startsAt: at(offset, start),
+    endsAt: end ? at(offset, end) : null,
+    allDay,
+    location: null,
+  });
+  const os: [string, string, string] = ["c-os", "운영체제", "#7aa6d6"];
+  const ds: [string, string, string] = ["c-ds", "자료구조", "#e8a87c"];
+  const db: [string, string, string] = ["c-db", "데이터베이스", "#85c7a3"];
+  return [
+    make("e1", "class", "운영체제", os, 0, "09:00", "10:15"),
+    make("e2", "class", "자료구조", ds, 0, "13:00", "14:15"),
+    make("e3", "assignment", "스택 실습 보고서", ds, 1, "23:59", null),
+    make("e4", "class", "데이터베이스", db, 1, "10:30", "11:45"),
+    make("e5", "exam", "운영체제 중간고사", os, 3, "10:30", "11:45"),
+    make("e6", "presentation", "DB 설계 발표", db, 5, "15:00", "16:00"),
+    make("e7", "etc", "동아리 회의", null, 2, "19:00", "20:00"),
+    make("e8", "class", "운영체제", os, 2, "09:00", "10:15"),
+    make("e9", "assignment", "B-트리 과제", db, 8, "23:59", null),
+  ];
+}
+
 /** UI fixtures with fictional IDs. Never served in production. */
 export default async function CampusPreviewPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; chrome?: string }>;
+  searchParams: Promise<{ view?: string; chrome?: string; demo?: string }>;
 }) {
   if (process.env.NODE_ENV === "production") notFound();
   const params = await searchParams;
   const view = params.view;
+  const demo = params.demo === "1";
   if (view === "tool-conversations") {
     return (
       <main className="mx-auto max-w-[1120px] px-4 py-7">
@@ -160,8 +207,8 @@ export default async function CampusPreviewPage({
         <main className="mx-auto max-w-[1280px] p-4">
           <CalendarBoard
             initialDate={kstDateKey(new Date())}
-            monthEvents={[]}
-            upcoming={[]}
+            monthEvents={demo ? calendarDemoEvents() : []}
+            upcoming={demo ? calendarDemoEvents().filter((e) => e.kind !== "class") : []}
             courses={[]}
             kindLabel={{
               exam: "시험",
@@ -313,7 +360,11 @@ export default async function CampusPreviewPage({
           className="dashboard-canvas flex-1 overflow-y-auto overscroll-contain"
         >
           <AppleShell>
-            <ExamEditor courseId="preview-course" courseName="운영체제" />
+            <ExamEditor
+              courseId="preview-course"
+              courseName="운영체제"
+              nextExam={{ title: "운영체제 중간고사", dday: 9, when: "12월 14일 10:30" }}
+            />
           </AppleShell>
         </main>
         <MobileTabBar />

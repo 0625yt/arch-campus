@@ -131,7 +131,7 @@ test("도구 목록에서 작업을 골라 필터와 관계없이 정확한 화�
     .getByRole("link")
     .or(rest.getByRole("link"))
     .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
-  expect(hrefs.length).toBe(11);
+  expect(hrefs.length).toBe(12);
   expect(new Set(hrefs).size).toBe(hrefs.length);
 
   const filter = page.getByRole("navigation", { name: "도구 분류" });
@@ -141,6 +141,10 @@ test("도구 목록에서 작업을 골라 필터와 관계없이 정확한 화�
   await expect(examTools.getByRole("link", { name: "벼락치기 학습 계획" })).toHaveAttribute(
     "href",
     "/dashboard/tools/exam-cram",
+  );
+  await expect(examTools.getByRole("link", { name: "과목별 시험 준비" })).toHaveAttribute(
+    "href",
+    "/dashboard/study/plans",
   );
   await page.reload();
   await expect(examTools).toBeVisible();

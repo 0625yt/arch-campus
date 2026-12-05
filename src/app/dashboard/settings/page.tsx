@@ -27,7 +27,6 @@ export default async function SettingsPage() {
     <AppleShell width="narrow">
       <PageHeader
         className="fade-up"
-        eyebrow="내 계정"
         title="설정"
         description="이번 달 학습 도구 사용량과 계정 보안을 한곳에서 관리해요"
       />

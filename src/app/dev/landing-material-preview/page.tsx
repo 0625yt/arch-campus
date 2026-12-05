@@ -7,8 +7,8 @@ import type { ExtractedExamView, QuizSolveView } from "@/lib/data/quizzes";
 import type { SummarizeOutputT } from "@/lib/schemas";
 import { QuizSolver } from "../../dashboard/quiz/[quizId]/quiz-solver";
 import { ExtractExamView } from "../../dashboard/study/[course]/[material]/extract-exam-view";
-import { JumpToMaterialBottom } from "../../dashboard/study/[course]/[material]/jump-to-material-bottom";
 import { MaterialView } from "../../dashboard/study/[course]/[material]/material-view";
+import { SummaryScrollButtons } from "../../dashboard/study/[course]/[material]/summary-scroll-buttons";
 import { PreviewThemeLock } from "./preview-theme-lock";
 
 export const dynamic = "force-dynamic";
@@ -298,7 +298,7 @@ export default async function LandingMaterialPreviewPage({
               </span>
             </div>
 
-            <JumpToMaterialBottom targetId="preview-practice" />
+            <SummaryScrollButtons bottomTargetId="preview-practice" />
             <MaterialView
               pdfUrl="/landing/demo-material.pdf"
               summary={demoSummary}

@@ -73,7 +73,7 @@ export function ResetPanel() {
         </p>
         <a
           href="/login/forgot"
-          className="mt-5 flex h-[52px] w-full items-center justify-center rounded-full bg-[var(--color-apple-ink)] text-[15px] wght-560 text-white shadow-[0_2px_8px_rgba(15,23,42,0.12)] transition-all hover:opacity-90 active:scale-[0.98]"
+          className="mt-5 flex h-[52px] w-full items-center justify-center rounded-full bg-accent text-[15px] wght-620 text-on-accent shadow-[0_2px_8px_rgba(29,78,216,0.18)] transition-all hover:opacity-90 active:scale-[0.98]"
           style={{ letterSpacing: "-0.012em" }}
         >
           재설정 다시 요청하기
@@ -118,7 +118,7 @@ export function ResetPanel() {
       <button
         type="submit"
         disabled={loading}
-        className="mt-2 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[var(--color-apple-ink)] text-[15px] wght-560 text-white shadow-[0_2px_8px_rgba(15,23,42,0.12)] transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-60"
+        className="mt-2 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-accent text-[15px] wght-620 text-on-accent shadow-[0_2px_8px_rgba(29,78,216,0.18)] transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-60"
         style={{ letterSpacing: "-0.012em" }}
       >
         {loading ? (
