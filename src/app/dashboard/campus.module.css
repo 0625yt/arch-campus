@@ -168,8 +168,11 @@
   flex-direction: column;
   justify-content: center;
   min-height: 400px;
-  background: var(--color-bg);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
   border-radius: 18px;
   overflow: hidden;
 }

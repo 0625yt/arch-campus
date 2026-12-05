@@ -394,7 +394,7 @@ export function LectureRecorder({
   return (
     <section className="rounded-xl border border-line bg-bg p-5 sm:p-6" aria-label="강의 녹음">
       {draftInfo ? (
-        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border-l-[3px] border-warn bg-warn-soft px-3 py-2.5 text-sm text-fg">
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl bg-warn-soft px-3 py-2.5 text-sm text-fg">
           <span className="mr-auto">
             정리하지 않은 녹음이 있어요 ({formatClock(draftInfo.seconds)})
           </span>

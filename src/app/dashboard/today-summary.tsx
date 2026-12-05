@@ -117,7 +117,7 @@ function SummaryCard({
   return (
     <Link
       href={href}
-      className={`group ${className} min-w-0 items-start gap-2.5 rounded-xl border border-line bg-bg px-3 py-3 transition-colors hover:border-line-strong hover:bg-surface sm:gap-3 sm:px-4`}
+      className={`group ${className} min-w-0 items-start gap-2.5 glass-card rounded-[18px] px-3 py-3 transition-shadow hover:shadow-[var(--glass-shadow),0_18px_34px_-18px_rgb(30_41_82/20%)] sm:gap-3 sm:px-4`}
     >
       <Icon
         aria-hidden

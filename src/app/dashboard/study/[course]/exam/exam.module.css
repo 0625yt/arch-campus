@@ -567,7 +567,8 @@
   background: var(--color-surface);
 }
 .compactItem[data-needs-review="true"] {
-  border-inline-start: 3px solid var(--color-warn);
+  border-color: transparent;
+  background: var(--color-warn-soft);
 }
 .compactItem > summary span {
   display: block;

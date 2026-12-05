@@ -374,10 +374,7 @@ export function LectureView({
       </section>
 
       {processing ? (
-        <div
-          className="mt-4 rounded-xl border-l-[3px] border-accent bg-accent-soft px-4 py-3 text-sm text-fg"
-          role="status"
-        >
+        <div className="mt-4 rounded-2xl bg-accent-soft px-4 py-3 text-sm text-fg" role="status">
           {recording.stage === "organizing"
             ? "받아쓰기 완료. 요약과 강의자료 연결을 정리하는 중이에요."
             : "받아쓰는 중이에요. 75분 강의는 보통 2~3분 걸려요. 이 화면을 나가도 계속 진행돼요."}
@@ -385,7 +382,7 @@ export function LectureView({
       ) : null}
       {recording.errorMessage || message ? (
         <div
-          className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border-l-[3px] border-urgent bg-urgent-soft px-4 py-3 text-sm text-fg"
+          className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-urgent-soft px-4 py-3 text-sm text-fg"
           role="alert"
         >
           <span className="mr-auto">{message ?? recording.errorMessage}</span>

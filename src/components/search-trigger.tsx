@@ -32,7 +32,7 @@ export function SearchTrigger({
         aria-haspopup="dialog"
         aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"}
         className={cn(
-          "inline-flex h-11 w-11 items-center justify-center rounded-[9px] text-fg-muted transition-colors hover:bg-surface-strong hover:text-fg",
+          "inline-flex h-11 w-11 items-center justify-center rounded-full text-fg-muted transition-colors hover:bg-surface-strong hover:text-fg",
           className,
         )}
       >
@@ -49,13 +49,16 @@ export function SearchTrigger({
         aria-haspopup="dialog"
         aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"}
         className={cn(
-          "inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-[9px] px-2.5 text-fg-muted transition-colors hover:bg-surface-strong hover:text-fg xl:border xl:border-line xl:px-3",
+          "inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-full px-2.5 text-fg-muted transition-colors hover:bg-surface-strong hover:text-fg xl:h-9 xl:bg-surface-strong/70 xl:px-3.5 xl:hover:bg-surface-strong",
           className,
         )}
       >
         <Search aria-hidden size={17} strokeWidth={1.7} />
         <span className="sr-only text-[12px] wght-560 xl:not-sr-only xl:inline">검색</span>
-        <kbd aria-hidden className="ml-3 hidden text-[10px] wght-450 text-fg-muted xl:inline">
+        <kbd
+          aria-hidden
+          className="ml-3 hidden font-sans text-[11px] wght-450 text-fg-subtle xl:inline"
+        >
           {shortcut}
         </kbd>
       </button>

@@ -70,24 +70,30 @@
   justify-content: center;
   gap: 10px;
   padding: 18px 22px;
-  margin: 0 5px 5px 0;
-  color: #1b2e50;
-  border-radius: 8px;
-  box-shadow:
-    4px 4px 0 #7693be,
-    7px 7px 0 #394e6c;
-  background: #edf2fc;
-  transition: background-color 150ms ease;
+  margin: 0;
+  color: var(--color-fg);
+  border-radius: 20px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  transition:
+    transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.25s;
 }
 .resume:hover {
-  background: white;
+  transform: translateY(-2px);
+  box-shadow:
+    var(--glass-shadow),
+    0 18px 34px -18px rgb(30 41 82 / 20%);
 }
 .resumeLabel,
 .resumeFoot {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #405774;
+  color: var(--color-fg-muted);
   font-size: 12px;
   font-weight: 550;
 }
@@ -272,30 +278,31 @@
 .courseCard {
   position: relative;
   height: 100%;
-  border: 1px solid var(--color-line-strong);
-  border-radius: 12px;
-  background: var(--color-bg);
+  border-radius: 20px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
   transition:
     transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.25s,
-    border-color 0.25s;
+    box-shadow 0.25s;
   animation: card-arrive 0.55s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--card-order) * 35ms)
     backwards;
 }
-.courseCard::before {
-  content: "";
-  position: absolute;
-  top: -1px;
-  left: 20px;
-  right: 20px;
-  height: 3px;
-  border-radius: 0 0 3px 3px;
-  background: rgb(var(--course-rgb));
-}
 .courseCard:hover {
-  transform: translateY(-5px);
-  border-color: rgb(var(--course-rgb) / 0.7);
-  box-shadow: 0 16px 25px -16px rgb(var(--course-rgb) / 0.45);
+  transform: translateY(-3px);
+  box-shadow: 0 18px 30px -18px rgb(var(--course-rgb) / 0.45);
+}
+.courseTop > span::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 7px;
+  border-radius: 3px;
+  vertical-align: middle;
+  background: rgb(var(--course-rgb));
 }
 .courseMenu {
   position: absolute;
@@ -309,7 +316,7 @@
   height: 100%;
   flex-direction: column;
   padding: 20px 19px 16px;
-  border-radius: 12px;
+  border-radius: 20px;
 }
 .courseTop {
   display: flex;

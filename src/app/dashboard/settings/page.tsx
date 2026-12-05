@@ -41,7 +41,7 @@ export default async function SettingsPage() {
       )}
 
       <section className="mt-10 fade-up fade-up-2 sm:mt-12">
-        <div className="elev-1 overflow-hidden rounded-[18px] bg-white px-6 py-7 sm:px-8 sm:py-8">
+        <div className="glass-card overflow-hidden rounded-[18px] px-6 py-7 sm:px-8 sm:py-8">
           <div className="flex items-start justify-between gap-4">
             <div className="flex min-w-0 items-start gap-3.5">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#edf4ff] text-[var(--color-apple-action)]">
@@ -143,7 +143,7 @@ export default async function SettingsPage() {
       <section className="mt-5 fade-up fade-up-3">
         <Link
           href="/dashboard/settings/security"
-          className="elev-1 group flex items-center gap-4 rounded-[18px] bg-white px-6 py-6 transition-transform hover:-translate-y-0.5 sm:px-8"
+          className="glass-card group flex items-center gap-4 rounded-[18px] px-6 py-6 transition-transform hover:-translate-y-0.5 sm:px-8"
         >
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#eef7f1] text-[#34885a]">
             <ShieldCheck aria-hidden size={20} strokeWidth={1.8} />
@@ -168,7 +168,7 @@ export default async function SettingsPage() {
         <Link
           href="/api/export/calendar"
           download
-          className="elev-1 group flex items-center gap-4 rounded-[18px] bg-white px-6 py-6 transition-transform hover:-translate-y-0.5"
+          className="glass-card group flex items-center gap-4 rounded-[18px] px-6 py-6 transition-transform hover:-translate-y-0.5"
         >
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#edf4ff] text-[var(--color-apple-action)]">
             <CalendarDays aria-hidden size={20} strokeWidth={1.8} />
@@ -186,7 +186,7 @@ export default async function SettingsPage() {
         <Link
           href="/api/export/archive"
           download
-          className="elev-1 group flex items-center gap-4 rounded-[18px] bg-white px-6 py-6 transition-transform hover:-translate-y-0.5"
+          className="glass-card group flex items-center gap-4 rounded-[18px] px-6 py-6 transition-transform hover:-translate-y-0.5"
         >
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#f4f1ff] text-[#6d55b8]">
             <Download aria-hidden size={20} strokeWidth={1.8} />
