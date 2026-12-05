@@ -1,8 +1,21 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import type { EventView } from "../src/lib/data/events";
 import { addDaysToDateKey, kstDateKey, kstDateKeyToIso } from "../src/lib/kst";
 
 test.use({ serviceWorkers: "block" });
+
+const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 640;
+
+/** Phones keep layer chips and import links in the filter sheet instead of the top bar. */
+async function openFilterSheet(page: Page) {
+  if (isPhone(page)) await page.getByRole("button", { name: /표시할 일정 고르기/ }).click();
+}
+
+/** Phones open sentence entry from the round add button; the manual form is one tap inside. */
+async function openManualForm(page: Page) {
+  await page.getByRole("button", { name: "일정 추가", exact: true }).click();
+  if (isPhone(page)) await page.getByRole("button", { name: "직접 적기" }).click();
+}
 
 test("터치로 일정 목록을 열고 연동 메뉴에서 구독 주소를 발급 및 해제한다", async ({ page }) => {
   const firstVersion = "2026-11-16T00:00:00.000Z";
@@ -46,6 +59,7 @@ test("터치로 일정 목록을 열고 연동 메뉴에서 구독 주소를 발
   await expect(event).toBeVisible();
   expect((await event.boundingBox())?.height).toBeGreaterThanOrEqual(44);
 
+  await openFilterSheet(page);
   const integration = page.getByRole("button", { name: "가져오기·연동" });
   expect((await integration.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await integration.click();
@@ -87,6 +101,7 @@ test("일정 종류를 한 개씩 켜고 여러 개를 겹쳐서 볼 수 있다"
     await route.fulfill({ json: { ok: true, events } });
   });
   await page.goto("/dev/campus-preview?view=calendar&scale=agenda");
+  await openFilterSheet(page);
   const layers = page.getByRole("group", { name: "표시할 일정" });
   const all = layers.getByRole("button", { name: "모두", exact: true });
   const personal = layers.getByRole("button", { name: "내 일정", exact: true });
@@ -128,6 +143,7 @@ test("일정 종류를 한 개씩 켜고 여러 개를 겹쳐서 볼 수 있다"
   await expect(classEvent).toHaveCount(0);
   await expect(personalEvent).toHaveCount(0);
   await page.reload();
+  await openFilterSheet(page);
   await expect(academic).toHaveAttribute("aria-pressed", "true");
   await expect(schoolEvent).toBeVisible();
   await schoolEvent.click();
@@ -361,7 +377,7 @@ test("새 반복 일정의 겹침을 미리 확인하고 과거 일정을 검색
   });
 
   await page.goto("/dev/campus-preview?view=calendar&scale=month");
-  await page.getByRole("button", { name: "일정 추가", exact: true }).click();
+  await openManualForm(page);
   const form = page.getByRole("dialog", { name: "새 일정" });
   await form.getByPlaceholder("새 일정").fill("팀플 정기 회의");
   await form.getByRole("button", { name: "기타", exact: true }).click();
@@ -449,7 +465,7 @@ test("색상 프리셋과 직접 지정 색상을 일정에 저장한다", async
     return route.fulfill({ json: { ok: true, count: 1, event: { startsAt: body.starts_at } } });
   });
   await page.goto("/dev/campus-preview?view=calendar&scale=month");
-  await page.getByRole("button", { name: "일정 추가", exact: true }).click();
+  await openManualForm(page);
   const form = page.getByRole("dialog", { name: "새 일정" });
   await form.getByPlaceholder("새 일정").fill("색 표시 테스트");
   await form.getByRole("button", { name: "기타", exact: true }).click();
@@ -472,7 +488,7 @@ test("매월과 매년 반복을 선택하면 해당 주기에 맞는 종료일�
     return route.fulfill({ json: { ok: true, count: 2, event: { startsAt: body.starts_at } } });
   });
   await page.goto("/dev/campus-preview?view=calendar&scale=month");
-  await page.getByRole("button", { name: "일정 추가", exact: true }).click();
+  await openManualForm(page);
   const form = page.getByRole("dialog", { name: "새 일정" });
   await form.getByPlaceholder("새 일정").fill("동아리 정기 행사");
   await form.getByRole("button", { name: "기타", exact: true }).click();
@@ -569,9 +585,10 @@ test("캘린더 보기 탭은 방향키로 선택하고 반복 일정의 주기�
     return route.fulfill({ json: { ok: true, affected: 4 } });
   });
   await page.goto("/dev/campus-preview?view=calendar&scale=year");
-  const year = page.getByRole("tab", { name: "년", exact: true });
-  await year.focus();
-  await year.press("ArrowRight");
+  // Phones hide the year tab, so arrow keys start from the month tab there.
+  const start = page.getByRole("tab", { name: isPhone(page) ? "월" : "년", exact: true });
+  await start.focus();
+  await start.press("ArrowRight");
   const agenda = page.getByRole("tab", { name: "목록", exact: true });
   await expect(agenda).toBeFocused();
   await expect(agenda).toHaveAttribute("aria-selected", "true");
@@ -583,4 +600,54 @@ test("캘린더 보기 탭은 방향키로 선택하고 반복 일정의 주기�
   await expect(page.getByText("반복 변경은 이 일정부터 적용돼요.")).toBeVisible();
   await page.getByRole("button", { name: "저장", exact: true }).click();
   await expect(frequency).toHaveCount(0);
+});
+
+test("휴대폰 월 보기는 칸 안 제목과 고른 날 목록을 누르지 않고 보여준다", async ({ page }) => {
+  test.skip(!isPhone(page), "휴대폰 전용 배치");
+  const today = kstDateKey(new Date());
+  const tomorrow = addDaysToDateKey(today, 1);
+  const fixtures: Partial<EventView>[] = [
+    {
+      id: "phone-class",
+      kind: "class",
+      title: "운영체제",
+      courseName: "운영체제",
+      location: "공학관 301",
+      startsAt: kstDateKeyToIso(today, "09:00"),
+      endsAt: kstDateKeyToIso(today, "10:15"),
+    },
+    {
+      id: "phone-task",
+      kind: "assignment",
+      title: "스택 실습 보고서",
+      startsAt: kstDateKeyToIso(tomorrow, "23:59"),
+      endsAt: null,
+    },
+  ].map((event) => ({ ...event, allDay: false, confirmed: true }));
+  await page.route(/\/api\/events\?/, (route) =>
+    route.fulfill({ json: { ok: true, events: fixtures } }),
+  );
+  await page.goto("/dev/campus-preview?view=calendar");
+  await expect(page.getByRole("tab", { name: "월", exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByRole("tab", { name: "년", exact: true })).toBeHidden();
+  const grid = page.getByRole("region", { name: "월간 달력" });
+  await expect(grid.getByText("운영체제", { exact: true })).toBeVisible();
+  const box = await grid.boundingBox();
+  expect(box?.y ?? 999).toBeLessThan(844 / 3);
+
+  const list = page.getByRole("region", { name: /일 일정$/ });
+  await expect(list.getByRole("button", { name: /09:00.*운영체제.*공학관 301/ })).toBeVisible();
+  await expect(list.getByRole("button", { name: /시험·마감 모아보기/ })).toBeVisible();
+
+  await grid
+    .getByRole("button", { name: new RegExp(`${Number(tomorrow.slice(8))}일, 일정 1개`) })
+    .click();
+  await expect(list.getByRole("button", { name: /^23:59 과제 스택 실습 보고서/ })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "달력을 한 주로 접기" }).click();
+  await expect(grid.locator("[data-day-bg]")).toHaveCount(7);
 });
