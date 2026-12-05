@@ -57,7 +57,7 @@ export function SearchTrigger({
         <span className="sr-only text-[12px] wght-560 xl:not-sr-only xl:inline">검색</span>
         <kbd
           aria-hidden
-          className="ml-3 hidden font-sans text-[11px] wght-450 text-fg-subtle xl:inline"
+          className="ml-3 hidden font-sans text-[11px] wght-450 text-fg-muted xl:inline"
         >
           {shortcut}
         </kbd>

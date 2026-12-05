@@ -226,7 +226,7 @@ export function MaterialView({
         {/* 좌: PDF — flex item. 드래그 중엔 transition off (style 직접 변경) */}
         <div
           ref={leftRef}
-          className={`sticky top-4 hidden h-[calc(100dvh-2rem)] min-w-0 shrink-0 overflow-hidden rounded-[18px] border border-[var(--glass-border)] bg-[color-mix(in_srgb,var(--color-bg)_92%,transparent)] shadow-[var(--glass-shadow)] transition-[flex-basis] duration-300 ease-out md:block ${view === "summary-only" ? "invisible" : ""}`}
+          className={`sticky top-4 hidden h-[calc(100dvh-2rem)] min-w-0 shrink-0 overflow-hidden rounded-[18px] bg-[color-mix(in_srgb,var(--color-bg)_92%,transparent)] shadow-[var(--glass-shadow)] transition-[flex-basis] duration-300 ease-out md:block ${view === "summary-only" ? "invisible" : ""}`}
           style={{ flexBasis: leftBasis }}
         >
           <div className="h-full w-full" id="arch-pdf-wrap">

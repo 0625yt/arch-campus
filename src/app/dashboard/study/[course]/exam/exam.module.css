@@ -568,7 +568,7 @@
 }
 .compactItem[data-needs-review="true"] {
   border-color: transparent;
-  background: var(--color-warn-soft);
+  background: color-mix(in srgb, var(--color-warn) 12%, var(--color-bg));
 }
 .compactItem > summary span {
   display: block;
