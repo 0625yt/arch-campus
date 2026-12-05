@@ -48,6 +48,8 @@ export function loadPrompt(name: PromptName): string {
   );
 }
 
-export function loadStandalonePrompt(name: "exam-instructions"): string {
+export function loadStandalonePrompt(
+  name: "exam-instructions" | "lecture-transcribe" | "lecture-notes",
+): string {
   return read(join(PROMPT_DIR, `${name}.md`));
 }

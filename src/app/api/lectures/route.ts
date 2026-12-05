@@ -1,0 +1,120 @@
+import { randomUUID } from "node:crypto";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { getOwnerId, UnauthorizedError } from "@/lib/auth";
+import { LECTURE_AUDIO_BUCKET } from "@/lib/data/lecture-recordings";
+import {
+  audioExtension,
+  LECTURE_MAX_BYTES,
+  LECTURE_MAX_SECONDS,
+  LECTURE_TITLE_MAX,
+  LectureBookmarks,
+  normalizeAudioMime,
+  validateLectureUpload,
+} from "@/lib/lecture-recording";
+import { guardRateLimit } from "@/lib/ratelimit";
+import { getAdminSupabase } from "@/lib/supabase/admin";
+
+export const runtime = "nodejs";
+
+const Body = z
+  .object({
+    courseId: z.string().uuid(),
+    title: z.string().trim().min(1).max(LECTURE_TITLE_MAX),
+    source: z.enum(["record", "upload"]),
+    filename: z.string().max(300).default(""),
+    mimeType: z.string().max(120),
+    sizeBytes: z.number().int().positive().max(LECTURE_MAX_BYTES),
+    durationSeconds: z.number().positive().max(LECTURE_MAX_SECONDS),
+    recordedAt: z.string().datetime().optional(),
+    bookmarks: LectureBookmarks.default([]),
+    /** false when only the free in-browser transcript will be used. */
+    uploadAudio: z.boolean().default(true),
+    consent: z.literal(true),
+  })
+  .strict();
+
+/**
+ * Creates a recording row and, when audio goes to the server, a signed upload URL.
+ * The browser PUTs the file straight to Storage (Vercel caps request bodies at 4.5MB).
+ * Guards: session owner, course ownership, owner-prefixed storage path.
+ */
+export async function POST(req: Request) {
+  let ownerId: string;
+  try {
+    ownerId = await getOwnerId();
+  } catch (e) {
+    if (e instanceof UnauthorizedError) {
+      return NextResponse.json({ ok: false, error: e.message }, { status: 401 });
+    }
+    throw e;
+  }
+  const blocked = await guardRateLimit("upload", ownerId);
+  if (blocked) return blocked;
+
+  const parsed = Body.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json(
+      { ok: false, error: "요청 형식이 올바르지 않아요. 녹음 동의가 필요해요." },
+      { status: 400 },
+    );
+  }
+  const body = parsed.data;
+  const mime = normalizeAudioMime(body.mimeType, body.filename);
+  const invalid = validateLectureUpload({
+    mime,
+    sizeBytes: body.sizeBytes,
+    durationSeconds: body.durationSeconds,
+  });
+  if (invalid || !mime) return NextResponse.json({ ok: false, error: invalid }, { status: 422 });
+
+  const admin = getAdminSupabase();
+  const { data: course } = await admin
+    .from("courses")
+    .select("id")
+    .eq("id", body.courseId)
+    .eq("owner_id", ownerId)
+    .maybeSingle();
+  if (!course)
+    return NextResponse.json({ ok: false, error: "과목을 찾지 못했어요." }, { status: 404 });
+
+  const id = randomUUID();
+  const storagePath = body.uploadAudio ? `${ownerId}/${id}.${audioExtension(mime)}` : null;
+  let upload: { signedUrl: string; token: string; path: string } | null = null;
+  if (storagePath) {
+    const { data, error } = await admin.storage
+      .from(LECTURE_AUDIO_BUCKET)
+      .createSignedUploadUrl(storagePath);
+    if (error || !data) {
+      return NextResponse.json(
+        { ok: false, error: "녹음 파일 업로드 주소를 만들지 못했어요." },
+        { status: 500 },
+      );
+    }
+    upload = { signedUrl: data.signedUrl, token: data.token, path: storagePath };
+  }
+
+  const { error } = await admin.from("lecture_recordings").insert({
+    id,
+    owner_id: ownerId,
+    course_id: body.courseId,
+    title: body.title,
+    source: body.source,
+    recorded_at: body.recordedAt ?? new Date().toISOString(),
+    duration_seconds: Math.ceil(body.durationSeconds),
+    mime_type: mime,
+    size_bytes: body.sizeBytes,
+    storage_path: storagePath,
+    // An abandoned upload is purged after a day.
+    audio_expires_at: storagePath ? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() : null,
+    bookmarks: body.bookmarks,
+    consent_at: new Date().toISOString(),
+  });
+  if (error) {
+    return NextResponse.json(
+      { ok: false, error: "녹음 정보를 저장하지 못했어요." },
+      { status: 500 },
+    );
+  }
+  return NextResponse.json({ ok: true, id, upload });
+}

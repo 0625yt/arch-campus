@@ -1,0 +1,98 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { getOwnerId, UnauthorizedError } from "@/lib/auth";
+import {
+  getLectureRecording,
+  getLectureRow,
+  removeLectureAudio,
+  updateLectureRow,
+} from "@/lib/data/lecture-recordings";
+import { LECTURE_TITLE_MAX, LectureBookmarks, MAX_LINKED_MATERIALS } from "@/lib/lecture-recording";
+import { getAdminSupabase } from "@/lib/supabase/admin";
+
+export const runtime = "nodejs";
+
+const Id = z.string().uuid();
+
+async function owner(): Promise<string | NextResponse> {
+  try {
+    return await getOwnerId();
+  } catch (e) {
+    if (e instanceof UnauthorizedError) {
+      return NextResponse.json({ ok: false, error: e.message }, { status: 401 });
+    }
+    throw e;
+  }
+}
+
+export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const ownerId = await owner();
+  if (ownerId instanceof NextResponse) return ownerId;
+  const id = Id.safeParse((await ctx.params).id);
+  if (!id.success)
+    return NextResponse.json({ ok: false, error: "잘못된 주소예요." }, { status: 400 });
+  const recording = await getLectureRecording({ ownerId, id: id.data });
+  if (!recording)
+    return NextResponse.json({ ok: false, error: "녹음을 찾지 못했어요." }, { status: 404 });
+  return NextResponse.json({ ok: true, recording });
+}
+
+const Patch = z
+  .object({
+    title: z.string().trim().min(1).max(LECTURE_TITLE_MAX).optional(),
+    bookmarks: LectureBookmarks.optional(),
+    linkedMaterialIds: z.array(z.string().uuid()).max(MAX_LINKED_MATERIALS).optional(),
+  })
+  .strict();
+
+export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const ownerId = await owner();
+  if (ownerId instanceof NextResponse) return ownerId;
+  const id = Id.safeParse((await ctx.params).id);
+  const body = Patch.safeParse(await req.json().catch(() => null));
+  if (!id.success || !body.success) {
+    return NextResponse.json({ ok: false, error: "요청 형식이 올바르지 않아요." }, { status: 400 });
+  }
+  const row = await getLectureRow(ownerId, id.data);
+  if (!row)
+    return NextResponse.json({ ok: false, error: "녹음을 찾지 못했어요." }, { status: 404 });
+
+  let linked = body.data.linkedMaterialIds;
+  if (linked?.length) {
+    // Only materials the user owns in the same course can be linked.
+    const { data } = await getAdminSupabase()
+      .from("materials")
+      .select("id")
+      .eq("owner_id", ownerId)
+      .eq("course_id", row.course_id ?? "")
+      .in("id", linked);
+    const owned = new Set((data ?? []).map((m) => m.id));
+    linked = linked.filter((m) => owned.has(m));
+  }
+  await updateLectureRow(ownerId, id.data, {
+    ...(body.data.title ? { title: body.data.title } : {}),
+    ...(body.data.bookmarks ? { bookmarks: body.data.bookmarks } : {}),
+    ...(linked ? { linked_material_ids: linked } : {}),
+  });
+  return NextResponse.json({ ok: true });
+}
+
+export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const ownerId = await owner();
+  if (ownerId instanceof NextResponse) return ownerId;
+  const id = Id.safeParse((await ctx.params).id);
+  if (!id.success)
+    return NextResponse.json({ ok: false, error: "잘못된 주소예요." }, { status: 400 });
+  const row = await getLectureRow(ownerId, id.data);
+  if (!row) return NextResponse.json({ ok: true });
+  if (row.storage_path && !row.audio_deleted_at)
+    await removeLectureAudio(row.storage_path, ownerId);
+  const { error } = await getAdminSupabase()
+    .from("lecture_recordings")
+    .delete()
+    .eq("owner_id", ownerId)
+    .eq("id", id.data);
+  if (error)
+    return NextResponse.json({ ok: false, error: "녹음을 지우지 못했어요." }, { status: 500 });
+  return NextResponse.json({ ok: true });
+}

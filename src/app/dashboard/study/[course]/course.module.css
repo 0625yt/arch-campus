@@ -63,7 +63,8 @@
   font-size: 14px;
   color: var(--color-fg-muted);
 }
-.examLink {
+.examLink,
+.lectureLink {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -75,26 +76,33 @@
   background: var(--color-bg);
   color: var(--color-fg);
 }
-.examLink:hover {
+.examLink:hover,
+.lectureLink:hover {
   border-color: var(--color-accent);
 }
-.examLink:focus-visible {
+.examLink:focus-visible,
+.lectureLink:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 3px;
 }
-.examLink > svg {
+.examLink > svg,
+.lectureLink > svg {
   color: var(--color-accent);
 }
 .examLink strong,
-.examLink small {
+.examLink small,
+.lectureLink strong,
+.lectureLink small {
   display: block;
   overflow-wrap: anywhere;
 }
-.examLink strong {
+.examLink strong,
+.lectureLink strong {
   font-size: 14px;
   font-weight: 650;
 }
-.examLink small {
+.examLink small,
+.lectureLink small {
   margin-top: 4px;
   color: var(--color-fg-muted);
   font-size: 12px;
@@ -949,4 +957,8 @@
     width: 100%;
     opacity: 0.4;
   }
+}
+
+.lectureLink {
+  margin-top: 10px;
 }

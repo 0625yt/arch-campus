@@ -58,6 +58,8 @@ const TOOL_LABELS: Record<string, string> = {
   "quiz-grade": "문제 채점",
   "quiz-verify": "문제 검수",
   "summary-verify": "요약 검수",
+  "lecture-transcribe": "강의 받아쓰기",
+  "lecture-notes": "강의 정리",
 };
 
 export function readMonthlyBudgetUsd(raw = process.env.AI_MONTHLY_BUDGET_USD): number | null {

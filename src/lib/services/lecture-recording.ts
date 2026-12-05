@@ -1,0 +1,369 @@
+import "server-only";
+import {
+  estimateAudioCost,
+  estimateCost,
+  type GenerateUsage,
+  generate,
+  generateWithAudio,
+  getModelVendor,
+} from "@/lib/claude";
+import {
+  getLectureRow,
+  LECTURE_AUDIO_BUCKET,
+  listCourseMaterialsForLecture,
+  removeLectureAudio,
+  updateLectureRow,
+} from "@/lib/data/lecture-recordings";
+import { deleteGeminiFile, type GeminiFile, uploadGeminiFile } from "@/lib/gemini-files";
+import {
+  audioInputTokens,
+  fallbackLectureNotes,
+  findEmphasisCandidates,
+  formatClock,
+  geminiAudioMime,
+  groundLectureNotes,
+  LectureBookmarks,
+  type LectureBookmarkT,
+  type LectureNotes,
+  LectureNotesModel,
+  type LinkedMaterialView,
+  type MaterialCandidate,
+  materialsToPrompt,
+  mergeTranscripts,
+  parseTranscriptLines,
+  rankMaterialsForLecture,
+  readAudioRetentionDays,
+  splitMaterialPages,
+  TranscriptSegment,
+  type TranscriptSegmentT,
+  transcribeWindows,
+  transcriptToPrompt,
+} from "@/lib/lecture-recording";
+import { loadStandalonePrompt } from "@/lib/prompts";
+import { parseModelJson } from "@/lib/schemas";
+import { getAdminSupabase } from "@/lib/supabase/admin";
+
+type Logged = { costUsd: number };
+
+async function logGeneration(opts: {
+  ownerId: string;
+  tool: "lecture-transcribe" | "lecture-notes";
+  modelId: string;
+  usage: GenerateUsage;
+  costUsd: number;
+  status: "ok" | "error";
+  payload: Record<string, unknown>;
+  errorMessage?: string;
+}): Promise<Logged> {
+  const { error } = await getAdminSupabase()
+    .from("generations")
+    .insert({
+      owner_id: opts.ownerId,
+      tool: opts.tool,
+      model_id: opts.modelId,
+      model_provider: getModelVendor(opts.modelId),
+      status: opts.status,
+      input_tokens: opts.usage.inputTokens,
+      output_tokens: opts.usage.outputTokens,
+      cache_read_tokens: opts.usage.cacheReadTokens,
+      cache_creation_tokens: opts.usage.cacheCreationTokens,
+      cost_usd: opts.costUsd,
+      error_message: opts.errorMessage?.slice(0, 500) ?? null,
+      payload: opts.payload,
+    });
+  if (error) console.error("[lecture] generation log failed", error.message);
+  return { costUsd: opts.costUsd };
+}
+
+function userMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  if (/abort|timeout/i.test(message)) return "처리 시간이 너무 오래 걸렸어요. 다시 시도해 주세요.";
+  return message.slice(0, 300) || "알 수 없는 오류가 났어요.";
+}
+
+/** Transcribes with Gemini; each window bills the whole file, so windows are rare (>90 min). */
+async function transcribeWithGemini(opts: {
+  ownerId: string;
+  recordingId: string;
+  storagePath: string;
+  mimeType: string;
+  durationSeconds: number;
+  signal: AbortSignal;
+}): Promise<{ segments: TranscriptSegmentT[]; costUsd: number }> {
+  const { data, error } = await getAdminSupabase()
+    .storage.from(LECTURE_AUDIO_BUCKET)
+    .download(opts.storagePath);
+  if (error || !data) throw new Error("서버에 올라간 녹음 파일을 찾지 못했어요. 다시 올려 주세요.");
+  const bytes = new Uint8Array(await data.arrayBuffer());
+  const mediaType = geminiAudioMime(opts.mimeType);
+
+  let file: GeminiFile | null = null;
+  try {
+    file = await uploadGeminiFile({
+      bytes,
+      mimeType: mediaType,
+      displayName: `lecture-${opts.recordingId}`,
+      signal: opts.signal,
+    });
+    const rulePrompt = loadStandalonePrompt("lecture-transcribe");
+    const windows = transcribeWindows(opts.durationSeconds);
+    const parts: TranscriptSegmentT[][] = [];
+    let costUsd = 0;
+    let continuations = 0;
+    // Sequential: a failure stops before paying for the next full-file pass.
+    for (let w = 0; w < windows.length; w += 1) {
+      const window = windows[w];
+      const whole = windows.length === 1 && window.start === 0;
+      const range = whole
+        ? "녹음 전체를 받아쓰세요."
+        : `녹음 중 ${formatClock(window.start)}부터 ${formatClock(window.end)}까지만 받아쓰세요. 시각은 녹음 맨 처음 기준 절대 시각으로 적으세요.`;
+      const result = await generateWithAudio({
+        tool: "lecture-transcribe",
+        rulePrompt,
+        fileUri: file.uri,
+        mediaType,
+        userText: range,
+        maxTokens: 32_000,
+        timeoutMs: 200_000,
+        abortSignal: opts.signal,
+      });
+      const cost = estimateAudioCost(
+        result.usage,
+        result.modelId,
+        audioInputTokens(opts.durationSeconds),
+      );
+      costUsd += cost;
+      const segments = parseTranscriptLines(result.text, window);
+      await logGeneration({
+        ownerId: opts.ownerId,
+        tool: "lecture-transcribe",
+        modelId: result.modelId,
+        usage: result.usage,
+        costUsd: cost,
+        status: segments.length ? "ok" : "error",
+        payload: {
+          recordingId: opts.recordingId,
+          window,
+          segments: segments.length,
+          truncated: result.finishReason === "length",
+        },
+      });
+      parts.push(segments);
+      // Output cap reached: continue from the last line instead of losing the tail.
+      const last = segments.at(-1)?.start ?? window.start;
+      if (
+        result.finishReason === "length" &&
+        continuations < 2 &&
+        last > window.start &&
+        last < window.end - 60
+      ) {
+        continuations += 1;
+        windows.splice(w + 1, 0, { start: last + 1, end: window.end });
+      }
+    }
+    return { segments: mergeTranscripts(parts), costUsd };
+  } finally {
+    if (file) await deleteGeminiFile(file.name);
+  }
+}
+
+async function organize(opts: {
+  ownerId: string;
+  recordingId: string;
+  courseId: string | null;
+  title: string;
+  durationSeconds: number;
+  segments: TranscriptSegmentT[];
+  bookmarks: LectureBookmarkT[];
+  linkedMaterialIds: string[];
+  signal: AbortSignal;
+}): Promise<{ notes: LectureNotes; costUsd: number; materialIds: string[]; failed: boolean }> {
+  const transcriptText = transcriptToPrompt(opts.segments);
+  const rows = opts.courseId
+    ? await listCourseMaterialsForLecture(opts.ownerId, opts.courseId)
+    : [];
+  const candidates: MaterialCandidate[] = rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    fullText: row.full_text,
+    uploadedAt: row.uploaded_at,
+  }));
+  const chosen = opts.linkedMaterialIds.length
+    ? candidates.filter((m) => opts.linkedMaterialIds.includes(m.id))
+    : rankMaterialsForLecture(transcriptText, candidates, 3);
+  const materials: LinkedMaterialView[] = chosen.map((material, i) => ({
+    key: `M${i + 1}`,
+    id: material.id,
+    title: material.title,
+    pageCount: Math.max(
+      1,
+      rows.find((r) => r.id === material.id)?.page_count ?? 0,
+      ...splitMaterialPages(material.fullText).map((p) => p.page),
+    ),
+  }));
+  const hints = findEmphasisCandidates(opts.segments, opts.bookmarks)
+    .map(
+      (c) =>
+        `[${formatClock(c.at)}] ${c.source === "bookmark" ? "학생 표시" : "강조 후보"}${c.note ? ` (메모: ${c.note})` : ""}: ${c.quote}`,
+    )
+    .join("\n");
+
+  try {
+    const result = await generate({
+      tool: "lecture-notes",
+      rulePrompt: loadStandalonePrompt("lecture-notes"),
+      dynamicContext: `강의 제목: ${opts.title}\n녹음 길이: ${formatClock(opts.durationSeconds)} (${Math.ceil(opts.durationSeconds)}초)`,
+      userInput: [
+        `<transcript>\n${transcriptText}\n</transcript>`,
+        `<materials>\n${materialsToPrompt(chosen)}\n</materials>`,
+        `<emphasis_hints>\n${hints || "(없음)"}\n</emphasis_hints>`,
+      ].join("\n\n"),
+      responseSchema: LectureNotesModel,
+      maxTokens: 12_000,
+      temperature: 0.2,
+      timeoutMs: 120_000,
+      abortSignal: opts.signal,
+    });
+    const costUsd = estimateCost(result.usage, result.modelId);
+    let notes: LectureNotes;
+    let failed = false;
+    try {
+      notes = groundLectureNotes(parseModelJson(LectureNotesModel, result.text), {
+        segments: opts.segments,
+        durationSeconds: opts.durationSeconds,
+        materials,
+      });
+    } catch {
+      notes = { ...fallbackLectureNotes(opts.segments, opts.bookmarks), materials };
+      failed = true;
+    }
+    await logGeneration({
+      ownerId: opts.ownerId,
+      tool: "lecture-notes",
+      modelId: result.modelId,
+      usage: result.usage,
+      costUsd,
+      status: failed ? "error" : "ok",
+      payload: {
+        recordingId: opts.recordingId,
+        materials: materials.length,
+        dropped: notes.droppedItems,
+      },
+    });
+    return { notes, costUsd, materialIds: materials.map((m) => m.id), failed };
+  } catch (error) {
+    console.error("[lecture] organize failed", userMessage(error));
+    return {
+      notes: { ...fallbackLectureNotes(opts.segments, opts.bookmarks), materials },
+      costUsd: 0,
+      materialIds: materials.map((m) => m.id),
+      failed: true,
+    };
+  }
+}
+
+/**
+ * Runs after the route has claimed the recording (status=processing).
+ * `liveTranscript` is the free in-browser recognition captured while recording;
+ * when present, Gemini transcription is skipped.
+ */
+export async function processLectureRecording(opts: {
+  ownerId: string;
+  recordingId: string;
+  liveTranscript?: TranscriptSegmentT[];
+}): Promise<void> {
+  const signal = AbortSignal.timeout(285_000);
+  const row = await getLectureRow(opts.ownerId, opts.recordingId);
+  if (!row) return;
+  const bookmarks = LectureBookmarks.safeParse(row.bookmarks);
+  let costUsd = Number(row.cost_usd) || 0;
+
+  try {
+    const existing = TranscriptSegment.array().safeParse(row.transcript);
+    let segments: TranscriptSegmentT[] =
+      existing.success && existing.data.length ? existing.data : [];
+    let source = row.transcript_source;
+    if (!segments.length && opts.liveTranscript?.length) {
+      segments = opts.liveTranscript;
+      source = "live";
+    }
+    if (!segments.length) {
+      if (!row.storage_path || row.audio_deleted_at) {
+        throw new Error("서버에 녹음 파일이 없어요. 녹음 파일을 다시 올려 주세요.");
+      }
+      const transcribed = await transcribeWithGemini({
+        ownerId: opts.ownerId,
+        recordingId: row.id,
+        storagePath: row.storage_path,
+        mimeType: row.mime_type,
+        durationSeconds: row.duration_seconds,
+        signal,
+      });
+      segments = transcribed.segments;
+      source = "gemini";
+      costUsd += transcribed.costUsd;
+      if (!segments.length) throw new Error("녹음에서 말소리를 알아듣지 못했어요.");
+    }
+    await updateLectureRow(opts.ownerId, row.id, {
+      transcript: segments,
+      transcript_source: source,
+      stage: "organizing",
+      cost_usd: costUsd,
+    });
+
+    // Transcript saved: the server copy is no longer needed under the default policy.
+    await applyAudioRetention(opts.ownerId, row.id, row.storage_path, row.audio_deleted_at);
+
+    const organized = await organize({
+      ownerId: opts.ownerId,
+      recordingId: row.id,
+      courseId: row.course_id,
+      title: row.title,
+      durationSeconds: row.duration_seconds,
+      segments,
+      bookmarks: bookmarks.success ? bookmarks.data : [],
+      linkedMaterialIds: row.linked_material_ids,
+      signal,
+    });
+    await updateLectureRow(opts.ownerId, row.id, {
+      status: "ready",
+      stage: null,
+      notes: organized.notes as unknown as Record<string, never>,
+      linked_material_ids: organized.materialIds,
+      cost_usd: costUsd + organized.costUsd,
+      error_message: organized.failed
+        ? "자동 정리를 끝내지 못해 받아쓰기와 강조 표시만 보여 드려요. 다시 정리할 수 있어요."
+        : null,
+    });
+  } catch (error) {
+    await updateLectureRow(opts.ownerId, row.id, {
+      status: "error",
+      stage: null,
+      error_message: userMessage(error),
+      cost_usd: costUsd,
+      // Keep a failed upload for one day so a retry does not need a re-upload.
+      audio_expires_at: row.audio_deleted_at
+        ? row.audio_expires_at
+        : new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+    }).catch((e) => console.error("[lecture] failed to record error", e));
+  }
+}
+
+async function applyAudioRetention(
+  ownerId: string,
+  id: string,
+  storagePath: string | null,
+  deletedAt: string | null,
+): Promise<void> {
+  if (!storagePath || deletedAt) return;
+  const days = readAudioRetentionDays();
+  if (days === 0) {
+    if (await removeLectureAudio(storagePath, ownerId)) {
+      await updateLectureRow(ownerId, id, { audio_deleted_at: new Date().toISOString() });
+    }
+    return;
+  }
+  await updateLectureRow(ownerId, id, {
+    audio_expires_at: new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString(),
+  });
+}

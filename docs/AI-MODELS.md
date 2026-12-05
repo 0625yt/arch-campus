@@ -14,6 +14,8 @@
 | 발표·과제 체크리스트·독후감 | `gemini-3.8-flash` | 3.6과 같은 공식 가격대의 최신 안정 Flash. 실제 서비스 검증 범위는 보고서 참고 |
 | 벼락치기 | `gemini-3.6-flash` | 3.8 평가에서 실패해 기존 모델 유지. 양쪽 모델의 priority 값 문제를 프롬프트에서 수정 후 3.6 재검증 통과 |
 | 시간표·강의계획서 Vision | `gemini-3.1-pro-preview` | 모델 API 정상, 공식 종료일 미정. 표 추출 품질을 재측정하지 않았으므로 유지 |
+| 강의 받아쓰기 | `gemini-3.1-flash-lite` | 오디오 입력 단가 $0.50/1M으로 가장 낮음. Google 모델만 허용. [강의 녹음](LECTURE-RECORDING.md) |
+| 강의 녹음 정리 | `gemini-3.5-flash-lite` | 받아쓰기·자료 연결은 텍스트 단계. 개인 계정 연동 시 옮길 수 있게 분리 |
 | AI 회고 예약 슬롯 | `claude-haiku-4-5` | 기존 기본 유지. 학생이 직접 작성하는 회고와 별개이며 현재 서비스의 AI 호출 없음 |
 
 `wizard-exam`은 현재 호출자가 없는 예약 슬롯이다. 모델을 바꾼 사실을 새 기능 제공으로 세지 않는다.
@@ -42,7 +44,7 @@ QUIZ_MODEL_VENDOR=anthropic
 QUIZ_MODEL=sonnet
 ```
 
-접두사는 `SUMMARY`, `SUMMARY_VERIFY`, `CLASSIFY`, `QUIZ`, `QUIZ_GRADE`, `QUIZ_VERIFY`, `PRESENTATION`, `WIZARD_ASSIGNMENT`, `WIZARD_EXAM`, `WIZARD_CRAM`, `REPORT_STRUCTURE`, `SYLLABUS`, `TIMETABLE`, `POST_MORTEM`, `EVENT_PARSE`, `EXAM_EXTRACT`, `EXAM_SOLVE`, `CHAT`, `CHAT_FREE`, `PDF_OCR`이다.
+접두사는 `SUMMARY`, `SUMMARY_VERIFY`, `CLASSIFY`, `QUIZ`, `QUIZ_GRADE`, `QUIZ_VERIFY`, `PRESENTATION`, `WIZARD_ASSIGNMENT`, `WIZARD_EXAM`, `WIZARD_CRAM`, `REPORT_STRUCTURE`, `SYLLABUS`, `TIMETABLE`, `POST_MORTEM`, `EVENT_PARSE`, `EXAM_EXTRACT`, `EXAM_SOLVE`, `CHAT`, `CHAT_FREE`, `PDF_OCR`, `LECTURE_TRANSCRIBE`, `LECTURE_NOTES`이다.
 
 ID는 코드 `MODELS`의 허용 목록으로 검증한다. 현재 허용값은 `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-3.1-pro-preview`, `gemini-2.5-flash`, `gemini-2.5-pro`, `claude-haiku-5-5`, `claude-haiku-4-5`, `claude-sonnet-4-6`, `claude-sonnet-5`. 알 수 없는 ID는 유료 요청 전에 오류로 중단한다. 오래된 모델은 계정별 가용성을 먼저 확인한다.
 

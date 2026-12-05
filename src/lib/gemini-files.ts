@@ -1,0 +1,105 @@
+import "server-only";
+
+const API_BASE = "https://generativelanguage.googleapis.com";
+
+export interface GeminiFile {
+  /** "files/abc123" — used for status checks and deletion. */
+  name: string;
+  /** Full URI passed to the model as a file part. */
+  uri: string;
+  mimeType: string;
+}
+
+function apiKey(): string {
+  const key = process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim();
+  if (!key)
+    throw new Error("GOOGLE_GENERATIVE_AI_API_KEY가 설정되지 않아 받아쓰기를 할 수 없어요.");
+  return key;
+}
+
+interface FileResource {
+  name?: string;
+  uri?: string;
+  mimeType?: string;
+  state?: "STATE_UNSPECIFIED" | "PROCESSING" | "ACTIVE" | "FAILED";
+}
+
+/**
+ * Resumable upload (start + upload/finalize in one PUT). Files expire on Google's
+ * side after 48 hours; callers still delete them as soon as transcription ends.
+ */
+export async function uploadGeminiFile(opts: {
+  bytes: Uint8Array;
+  mimeType: string;
+  displayName: string;
+  signal?: AbortSignal;
+}): Promise<GeminiFile> {
+  const key = apiKey();
+  const start = await fetch(`${API_BASE}/upload/v1beta/files`, {
+    method: "POST",
+    signal: opts.signal,
+    headers: {
+      "x-goog-api-key": key,
+      "X-Goog-Upload-Protocol": "resumable",
+      "X-Goog-Upload-Command": "start",
+      "X-Goog-Upload-Header-Content-Length": String(opts.bytes.byteLength),
+      "X-Goog-Upload-Header-Content-Type": opts.mimeType,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ file: { display_name: opts.displayName.slice(0, 100) } }),
+  });
+  const uploadUrl = start.headers.get("x-goog-upload-url");
+  if (!start.ok || !uploadUrl) {
+    throw new Error(`음성 파일 업로드를 시작하지 못했어요 (HTTP ${start.status}).`);
+  }
+
+  const done = await fetch(uploadUrl, {
+    method: "POST",
+    signal: opts.signal,
+    headers: {
+      "Content-Length": String(opts.bytes.byteLength),
+      "X-Goog-Upload-Offset": "0",
+      "X-Goog-Upload-Command": "upload, finalize",
+    },
+    body: opts.bytes as unknown as BodyInit,
+  });
+  if (!done.ok) throw new Error(`음성 파일 업로드에 실패했어요 (HTTP ${done.status}).`);
+  const json = (await done.json()) as { file?: FileResource };
+  const file = json.file;
+  if (!file?.name || !file.uri) throw new Error("음성 파일 업로드 응답이 비어 있어요.");
+  const active = await waitUntilActive(file, key, opts.signal);
+  return { name: active.name ?? file.name, uri: active.uri ?? file.uri, mimeType: opts.mimeType };
+}
+
+async function waitUntilActive(
+  file: FileResource,
+  key: string,
+  signal?: AbortSignal,
+): Promise<FileResource> {
+  let current = file;
+  for (let attempt = 0; attempt < 30 && current.state === "PROCESSING"; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    const res = await fetch(`${API_BASE}/v1beta/${current.name}`, {
+      headers: { "x-goog-api-key": key },
+      signal,
+    });
+    if (!res.ok) throw new Error(`음성 파일 상태를 확인하지 못했어요 (HTTP ${res.status}).`);
+    current = (await res.json()) as FileResource;
+  }
+  if (current.state === "FAILED") throw new Error("Gemini가 음성 파일을 읽지 못했어요.");
+  if (current.state === "PROCESSING") throw new Error("음성 파일 준비가 너무 오래 걸려요.");
+  return current;
+}
+
+/** Best effort; Google deletes unused files after 48 hours anyway. */
+export async function deleteGeminiFile(name: string): Promise<void> {
+  if (!/^files\/[\w-]+$/.test(name)) return;
+  try {
+    await fetch(`${API_BASE}/v1beta/${name}`, {
+      method: "DELETE",
+      headers: { "x-goog-api-key": apiKey() },
+    });
+  } catch (error) {
+    console.warn("[gemini-files] delete failed", { name, error: String(error) });
+  }
+}
