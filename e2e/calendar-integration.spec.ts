@@ -587,6 +587,8 @@ test("캘린더 보기 탭은 방향키로 선택하고 반복 일정의 주기�
   await page.goto("/dev/campus-preview?view=calendar&scale=year");
   // Phones hide the year tab, so arrow keys start from the month tab there.
   const start = page.getByRole("tab", { name: isPhone(page) ? "월" : "년", exact: true });
+  // Wait for the page to settle on its starting tab (phones switch from year to month first).
+  await expect(start).toHaveAttribute("aria-selected", "true");
   await start.focus();
   await start.press("ArrowRight");
   const agenda = page.getByRole("tab", { name: "목록", exact: true });
