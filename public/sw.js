@@ -56,14 +56,18 @@ self.addEventListener("push", (event) => {
     icon: "/pwa/icon-192.png",
     badge: "/pwa/icon-192.png",
     tag: typeof data.tag === "string" ? data.tag : "arch-reminder",
-    data: { url: "/dashboard/calendar" },
+    data: { url: data.url },
   }));
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   event.waitUntil((async () => {
-    const url = new URL("/dashboard/calendar", self.location.origin).href;
+    const candidate = event.notification.data?.url;
+    const path = typeof candidate === "string" && /^\/dashboard\/tools\/assignment\?project=[0-9a-f-]{36}$/i.test(candidate)
+      ? candidate
+      : "/dashboard/calendar";
+    const url = new URL(path, self.location.origin).href;
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const existing = windows.find((client) => new URL(client.url).origin === self.location.origin);
     if (existing) {

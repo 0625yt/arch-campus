@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { QuizQuestionT } from "@/lib/schemas";
 import {
+  areNearDuplicateQuestions,
   areNearDuplicateStems,
   balanceMultipleChoiceAnswers,
   questionFingerprint,
@@ -218,6 +219,87 @@ describe("validateQuestionIntegrity — 보기·정답·선택 종류", () => {
 
   it("정상 객관식은 통과한다", () => {
     expect(validateQuestionIntegrity([validQuestion()]).kept).toHaveLength(1);
+  });
+
+  it.each([
+    "아래 표에서 가장 큰 값을 갖는 항목을 고르세요.",
+    "다음 코드의 출력 결과로 맞는 보기를 고르세요.",
+    "이 그림에서 출발점 다음에 방문하는 정점을 고르세요.",
+    "Use the table below to choose the matching measurement.",
+  ])("참조하는 제시문이 빠진 문항을 제외한다 (%s)", (stem) => {
+    const { dropped } = validateQuestionIntegrity([{ ...validQuestion(), stem }]);
+    expect(dropped[0]?.reason).toContain("제공되지 않음");
+  });
+
+  it("표의 숫자 부호나 행 배치가 원문과 달라지면 제외한다", () => {
+    const table = "| 구간 | 온도 |\n| --- | --- |\n| 오전 | -10°C |\n| 오후 | 20°C |";
+    const questions = [
+      { ...validQuestion(), passage: table },
+      { ...validQuestion(), id: 2, passage: table.replace("-10", "+10") },
+      { ...validQuestion(), id: 3, passage: table.replace("|\n| 오후", "|| 오후") },
+    ];
+    const { kept, dropped } = validateQuestionIntegrity(questions, {
+      sourceText: `원문\n${table}\n해설`,
+    });
+    expect(kept.map((item) => item.id)).toEqual([1]);
+    expect(dropped.map((item) => item.questionId)).toEqual([2, 3]);
+  });
+
+  it("코드 바깥의 표시용 울타리를 허용하고 연산자와 들여쓰기는 그대로 검증한다", () => {
+    const code = "if count >= 2:\n    print(count)";
+    const passage = ["```python", code, "```"].join("\n");
+    const questions = [
+      { ...validQuestion(), passage },
+      { ...validQuestion(), id: 2, passage: passage.replace(">=", "<=") },
+      { ...validQuestion(), id: 3, passage: passage.replace("    print", "print") },
+    ];
+    const { kept, dropped } = validateQuestionIntegrity(questions, {
+      sourceText: `조건문 예제\r\n${code.replaceAll("\n", "\r\n")}\r\n출력 결과`,
+    });
+    expect(kept.map((item) => item.id)).toEqual([1]);
+    expect(dropped.map((item) => item.questionId)).toEqual([2, 3]);
+  });
+
+  it("표준이나 코드값에 대한 일반 문제는 제시문 없이 출제할 수 있다", () => {
+    const question = { ...validQuestion(), stem: "자료의 아래 표준을 적용하는 조건은 무엇인가요?" };
+    expect(validateQuestionIntegrity([question]).kept).toHaveLength(1);
+  });
+
+  it("only allows a numeric graph on an unchanged source table", () => {
+    const table = "| x | y |\n| --- | --- |\n| -2 | 3 |\n| 2 | 8 |";
+    const question = { ...validQuestion(), passage: table, visual: "line-graph" as const };
+    expect(validateQuestionIntegrity([question], { sourceText: table }).kept).toHaveLength(1);
+    const changed = { ...question, passage: table.replace("| 2 | 8 |", "| 2 | 9 |") };
+    expect(validateQuestionIntegrity([changed], { sourceText: table }).kept).toHaveLength(0);
+    const malformed = { ...question, passage: table.replace("| 2 | 8 |", "| 2 | 불명 |") };
+    expect(validateQuestionIntegrity([malformed]).dropped[0]?.reason).toContain("그래프");
+  });
+
+  it("keeps positive and negative choices distinct while detecting equivalent numeric options", () => {
+    const question = validQuestion();
+    question.choices = [
+      { key: "A", text: "−2" },
+      { key: "B", text: "2" },
+      { key: "C", text: "0" },
+      { key: "D", text: "0.2" },
+    ];
+    expect(validateQuestionIntegrity([question]).kept).toHaveLength(1);
+    question.choices[3].text = "-2.0";
+    expect(validateQuestionIntegrity([question]).dropped[0]?.reason).toContain("중복");
+  });
+
+  it("requires a labeled hypothetical network and a verbatim source rule", () => {
+    const evidence = "최단 경로는 사용한 간선의 가중치 합이 가장 작은 경로이다.";
+    const passage = "[가상 방향 그래프]\nA → B (2)\nB → C (4)\nA → C (9)";
+    const question = { ...validQuestion(), evidence, passage, visual: "network" as const };
+    expect(validateQuestionIntegrity([question], { sourceText: evidence }).kept).toHaveLength(1);
+    expect(
+      validateQuestionIntegrity([question], { sourceText: "관련 알고리즘 본문이 없어요." }).kept,
+    ).toHaveLength(0);
+    const ambiguous = { ...question, passage: `${passage}\nB → A (3)` };
+    expect(validateQuestionIntegrity([ambiguous], { sourceText: evidence }).kept).toHaveLength(0);
+    const mixed = { ...question, passage: passage.replace("B → C", "B — C") };
+    expect(validateQuestionIntegrity([mixed], { sourceText: evidence }).kept).toHaveLength(0);
   });
 
   it("중복 보기와 잘못된 정답 키를 차단한다", () => {
@@ -480,5 +562,43 @@ describe("어학 표기 훼손", () => {
   });
   it("원어 뒤의 정상적인 한국어 조사는 유지한다", () => {
     expect(validateQuestionIntegrity([base], { sourceText: source }).kept).toHaveLength(1);
+  });
+});
+
+describe("open-question duplicate fallback", () => {
+  const a = {
+    kind: "essay" as const,
+    stem: "자료에 제시된 Problem-based Learning과 Project-based Learning의 목적을 각각 비교하여 설명하시오.",
+    answer:
+      "핵심 키워드: 현실 사회의 문제 인식, 논리적·객관적 분석, 합리적 판단과 제안 / 문제 해결의 방향 모색, 실행 가능성 탐색, 협업과 상생",
+  };
+  const b = {
+    kind: "essay" as const,
+    stem: "자료가 구분하는 Problem-based Learning과 Project-based Learning 각각의 목적을 비교하여 설명하시오. 두 방식이 강조하는 활동의 차이가 드러나도록 쓰시오.",
+    answer:
+      "핵심 키워드: Problem-based Learning은 현실 사회의 문제 인식, 논리적·객관적 분석, 합리적 판단과 제안에 중점을 둔다. Project-based Learning은 문제 해결의 방향 모색, 실행 가능성 탐색, 협업과 상생에 중점을 둔다.",
+  };
+  it("rejects a paraphrased comparison with the same long answer", () => {
+    expect(areNearDuplicateQuestions(a, b)).toBe(true);
+    expect(areNearDuplicateQuestions(b, a)).toBe(true);
+  });
+  it("preserves different learning goals, short answers, and opposite polarity", () => {
+    expect(
+      areNearDuplicateQuestions(a, {
+        ...b,
+        answer:
+          "현실 문제를 토대로 가설을 세우고 관련 정보를 조사한 뒤 소집단 토론에서 학습 결과를 평가한다.",
+      }),
+    ).toBe(false);
+    expect(
+      areNearDuplicateQuestions(a, {
+        ...b,
+        stem: "협업과 상생을 강조하는 학습 방법을 실제로 적용한 경험과 개선점을 설명하시오.",
+      }),
+    ).toBe(false);
+    expect(areNearDuplicateQuestions({ ...a, answer: "PBL" }, { ...b, answer: "PBL" })).toBe(false);
+    expect(
+      areNearDuplicateQuestions(a, { ...b, stem: b.stem.replace("목적을", "목적이 아닌 것을") }),
+    ).toBe(false);
   });
 });

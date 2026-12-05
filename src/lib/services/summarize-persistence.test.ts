@@ -95,6 +95,110 @@ beforeEach(() => {
 });
 
 describe("summary chunk persistence and accounting", () => {
+  it("saves the selected summary scope with the full verified content in one job", async () => {
+    const output = await runSummarize({
+      ...input,
+      fullText: quote.repeat(4),
+      sanitizedText: quote.repeat(4),
+      pageCount: 1,
+      summaryScope: "core",
+      jobExecution: { jobId: "job", retryCount: 0 },
+    });
+    expect(output.ok).toBe(true);
+    expect(mocks.generate).toHaveBeenCalledOnce();
+    expect(mocks.audit).toHaveBeenCalledOnce();
+    expect(mocks.commit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        result: {
+          summary: expect.objectContaining({
+            requestedScope: "core",
+            blocks: expect.arrayContaining([expect.objectContaining({ content: quote })]),
+          }),
+        },
+      }),
+    );
+  });
+
+  it("retries a native format rejection as JSON and verifies the repaired summary before saving", async () => {
+    const broken = response();
+    const invalid = JSON.parse(broken.text);
+    invalid.blocks = "[{type: para}]";
+    mocks.generate.mockResolvedValueOnce({
+      ...broken,
+      text: JSON.stringify(invalid),
+      invalidStructuredOutput: true,
+      finishReason: "error",
+    });
+    const output = await runSummarize({
+      ...input,
+      fullText: quote.repeat(4),
+      sanitizedText: quote.repeat(4),
+      pageCount: 1,
+    });
+    expect(output.ok).toBe(true);
+    expect(mocks.generate).toHaveBeenCalledTimes(2);
+    expect(mocks.generate.mock.calls[0][0].responseSchema).toBeDefined();
+    expect(mocks.generate.mock.calls[1][0].responseSchema).toBeUndefined();
+    expect(mocks.audit).toHaveBeenCalledOnce();
+    expect(mocks.updates).toHaveLength(1);
+    expect(mocks.generations.map((row) => row.status)).toEqual(["error", "ok", "ok"]);
+    if (output.ok) expect(output.usage.inputTokens).toBe(200);
+  });
+
+  it("decodes a serialized blocks array only when the complete summary validates", async () => {
+    const original = response();
+    const encoded = JSON.parse(original.text);
+    encoded.blocks = JSON.stringify(encoded.blocks);
+    mocks.generate.mockResolvedValueOnce({
+      ...original,
+      text: JSON.stringify(encoded),
+      invalidStructuredOutput: true,
+      finishReason: "error",
+    });
+    const output = await runSummarize({
+      ...input,
+      fullText: quote.repeat(4),
+      sanitizedText: quote.repeat(4),
+      pageCount: 1,
+    });
+    expect(output.ok).toBe(true);
+    expect(mocks.generate).toHaveBeenCalledOnce();
+    expect(mocks.audit).toHaveBeenCalledOnce();
+  });
+
+  it("rewrites a summary after a format repair and meters every actual attempt", async () => {
+    const broken = response();
+    const payload = JSON.parse(broken.text);
+    payload.blocks.push({
+      type: "table",
+      caption: "개념 비교",
+      headers: ["항목", "값"],
+      rows: ["잘못된 행"],
+    });
+    mocks.generate.mockResolvedValueOnce({ ...broken, text: JSON.stringify(payload) });
+    mocks.audit.mockResolvedValueOnce({
+      summary: null,
+      error: "원문 불일치",
+      issues: ["원문과 반대 의미인 설명"],
+      modelId: "gemini-3.5-flash-lite",
+      usage,
+      costUsd: 0.01,
+    });
+    const result = await runSummarize({
+      ...input,
+      fullText: quote.repeat(4),
+      sanitizedText: quote.repeat(4),
+      pageCount: 1,
+    });
+    expect(result.ok).toBe(true);
+    expect(mocks.generate).toHaveBeenCalledTimes(3);
+    expect(mocks.generate.mock.calls[1][0].dynamicContext).toContain(
+      "표(type=table)를 사용하지 마세요",
+    );
+    expect(mocks.generate.mock.calls[2][0].dynamicContext).toContain("원문과 반대 의미인 설명");
+    const costs = mocks.generations.reduce((n, g) => n + Number(g.cost_usd ?? 0), 0);
+    if (result.ok) expect(result.costUsd).toBeCloseTo(costs, 8);
+  });
   it("commits a job summary and completion together without a separate cache write", async () => {
     const jobExecution = { jobId: "job", retryCount: 1 };
     const output = await runSummarize({ ...input, jobExecution });
@@ -158,14 +262,18 @@ describe("summary chunk persistence and accounting", () => {
   });
 
   it("retains billed failed calls without saving partial summaries to the material", async () => {
-    mocks.generate.mockResolvedValueOnce({ ...response(), text: "invalid JSON" });
+    mocks.generate.mockImplementation(async ({ dynamicContext }) =>
+      dynamicContext.includes("3개 중 1번째 구간")
+        ? { ...response(), text: "invalid JSON" }
+        : response(),
+    );
     const output = await runSummarize(input);
     expect(output.ok).toBe(false);
     if (output.ok) return;
-    expect(mocks.generations.filter((r) => r.tool === "summarize")).toHaveLength(3);
+    expect(mocks.generations.filter((r) => r.tool === "summarize")).toHaveLength(4);
     expect(mocks.updates).toHaveLength(0);
     expect(mocks.commit).not.toHaveBeenCalled();
-    expect(output.billed?.usage.inputTokens).toBe(300);
+    expect(output.billed?.usage.inputTokens).toBe(400);
     expect(output.billed?.costUsd).toBeCloseTo(
       mocks.generations.reduce((sum, row) => sum + Number(row.cost_usd), 0),
       10,
@@ -272,10 +380,50 @@ describe("summary chunk persistence and accounting", () => {
     const output = await runSummarize(input);
     expect(output).toMatchObject({ ok: false, stage: "ai" });
     expect(mocks.updates).toHaveLength(0);
-    expect(mocks.generations.filter((r) => r.tool === "summarize")).toHaveLength(3);
+    expect(mocks.generations.filter((r) => r.tool === "summarize")).toHaveLength(6);
     expect(
       mocks.generations.every((row) => row.status === "error" && Number(row.cost_usd) > 0),
     ).toBe(true);
+  });
+
+  it("splits only a repeatedly invalid region and keeps code fences inside JSON text", async () => {
+    const text = Array.from(
+      { length: 5 },
+      (_, i) => `=== Page ${i + 1} ===\n${quote.repeat(4)}`,
+    ).join("\n\n");
+    const generated = response();
+    const summary = JSON.parse(generated.text);
+    summary.blocks[1].content = [quote, "", "```c", "int sampleSize = 100;", "```"].join("\n");
+    mocks.generate.mockImplementation(async ({ userInput }) =>
+      userInput.includes("=== Page 1 ===") && userInput.includes("=== Page 4 ===")
+        ? { ...generated, text: "invalid JSON" }
+        : { ...generated, text: JSON.stringify(summary) },
+    );
+
+    const output = await runSummarize({
+      ...input,
+      fullText: text,
+      sanitizedText: text,
+      pageCount: 5,
+      jobExecution: { jobId: "job", retryCount: 0 },
+    });
+    expect(output.ok).toBe(true);
+    if (!output.ok) return;
+    expect(output.summary.coverage).toMatchObject({
+      processedChunks: 3,
+      totalChunks: 3,
+      sourcePages: [1, 2, 3, 4, 5],
+    });
+    expect(output.summary.blocks).toContainEqual(
+      expect.objectContaining({
+        type: "para",
+        content: expect.stringContaining("int sampleSize = 100;"),
+      }),
+    );
+    expect(mocks.generate).toHaveBeenCalledTimes(5);
+    expect(mocks.audit).toHaveBeenCalledTimes(3);
+    expect(output.usage.inputTokens).toBe(500);
+    expect(mocks.commit).toHaveBeenCalledOnce();
   });
 });
 

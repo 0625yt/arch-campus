@@ -49,6 +49,55 @@ describe("verified question selection", () => {
     ]);
     expect(selected.map((item) => item.id)).toEqual([1, 2, 7, 8, 9, 10]);
   });
+  it("never fills an explicit essay quota with surplus multiple-choice questions", () => {
+    const candidates = [
+      question(1, "multiple-choice"),
+      question(2, "multiple-choice"),
+      question(3, "multiple-choice"),
+    ];
+    expect(
+      selectQuizQuestions(candidates, 3, ["multiple-choice", "essay"], {
+        "multiple-choice": 1,
+        "short-answer": 0,
+        essay: 2,
+      }),
+    ).toEqual([candidates[0]]);
+    expect(
+      missingQuizKinds(candidates, 3, ["multiple-choice", "essay"], {
+        "multiple-choice": 1,
+        "short-answer": 0,
+        essay: 2,
+      }),
+    ).toEqual(["essay"]);
+  });
+  it("includes different visual formats without changing exact answer-kind quotas", () => {
+    const table = "| 항목 | 수치 |\n| --- | --- |\n| A | 12 |\n| B | 20 |";
+    const candidates = [
+      question(1, "multiple-choice"),
+      { ...question(2, "multiple-choice"), visual: "bar-chart" as const, passage: table },
+      { ...question(3, "short-answer"), passage: table },
+      { ...question(4, "essay"), passage: "서로 다른 상황을 비교하기 위한 별도 지문입니다." },
+      { ...question(5, "short-answer"), passage: table.replace("12", "15") },
+    ];
+    const selected = selectQuizQuestions(candidates, 3, undefined, {
+      "multiple-choice": 1,
+      "short-answer": 1,
+      essay: 1,
+    });
+    expect(selected.map((item) => item.id)).toEqual([2, 4, 5]);
+  });
+
+  it("uses a new excerpt before repeating an already selected excerpt", () => {
+    const passage = "문제 풀이에 필요한 첫 번째 지문입니다.";
+    const candidates = [
+      { ...question(1, "short-answer"), passage },
+      { ...question(2, "short-answer"), passage },
+      { ...question(3, "short-answer"), passage: "별도의 조건을 설명하는 두 번째 지문입니다." },
+    ];
+    expect(selectQuizQuestions(candidates, 2, ["short-answer"]).map((item) => item.id)).toEqual([
+      1, 3,
+    ]);
+  });
   it("fills unavailable quotas with other verified candidates without inventing questions", () => {
     const candidates = [
       question(1, "multiple-choice"),

@@ -1,39 +1,17 @@
 "use client";
-import { cloneElement, isValidElement, type ReactElement, useId, useState } from "react";
+import {
+  cloneElement,
+  isValidElement,
+  type ReactElement,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import { validateEventRange } from "@/lib/calendar-event-time";
 import { useSpeechInput } from "@/lib/hooks/use-speech-input";
+import { dateKeyToDayNumber, kstDateKey, kstParts, kstTimeLabel } from "@/lib/kst";
 import type { CourseOption } from "./calendar-board";
-
-/**
- * 자연어 → 일정 draft → 사용자 검증 → 일괄 추가.
- *
- * 디자인 결정 (3차 — Cron/Notion Calendar 톤 SaaS):
- *   - DESIGN.md §10 위반 잔재 제거:
- *       · "AI" 단어 X · 마침표 카피 X · 좌측 ● 도트 X · generic shadcn 모달 X
- *       · pill segmented control 무분별 사용 X (예시 칩은 학습 어포던스로 정당화)
- *   - 1차/2차에서 사용자가 화났던 톤 ("AI 양산형", "Apple 미니멀 너무 비어있음") 둘 다 버림.
- *   - 입력 단계:
- *       · 헤더는 eyebrow X — 작은 sparkle 아이콘 1개 + 큰 헤드라인 1줄 (Cron 톤)
- *       · textarea = **확실한 그릇** (12px border + focus cobalt ring + 내부 패딩)
- *       · 예시 = **클릭 가능한 칩** (rounded-full + hairline + hover cobalt + 미세 라벨로 어포던스)
- *       · 첫 클릭은 replace, 이후는 newline append
- *   - 검토 단계:
- *       · 카드 그릇 살림 (rounded-xl + shadow-sm + 흰 배경)
- *       · 좌측 4px **kind color bar** — 도트 없이 색으로만 kind 표현 (§10 우회)
- *       · 우측 **D-day 큰 숫자** (32px tabular-nums wght-700) — 사용자 명시 1급 정보
- *       · D+0(오늘) / D-3 이내 → urgent · D-7 이내 → kind color · 그 외 → muted
- *       · 선택 시 lift + accent ring · 비선택 시 opacity 0.4 (의도 불명확 X)
- *       · 호버 시 우측에 편집·휴지통 작은 액션 (Linear/Granola 톤)
- *       · 인라인 편집은 명시적 "편집" 클릭으로 expand (focus-within implicit 폐기)
- *
- * 흐름:
- *   1) 자유 문장 입력 (예: "다음주 화 3시 영어 과제, 5/30 알바 6~10시")
- *   2) POST /api/events/draft → Haiku가 events[] 반환
- *   3) 각 draft 카드 — 행 클릭으로 선택 토글, 편집 아이콘으로 펼침
- *   4) "N개 캘린더에 추가" → POST /api/events 일괄 호출
- *
- * 사용자 검증을 강제로 두는 이유: confidence 0.7~0.9. 자동 추가 X.
- * CLAUDE.md §4 (학습 보조, 자동화 X) — 타이핑만 줄이고 결정은 본인이.
- */
 
 type Kind = "exam" | "assignment" | "presentation" | "etc";
 
@@ -68,28 +46,42 @@ const KIND_BAR_COLOR: Record<Kind, string> = {
   etc: "#a08bc4", // mauve
 };
 
+export interface DraftSaveResult {
+  startsAt: string;
+  count: number;
+  complete: boolean;
+}
+
 export function EventAIDraftPanel({
   courses,
+  busy: saving,
+  setBusy,
   onClose,
   onDone,
   onSwitchToManual,
 }: {
   courses: CourseOption[];
+  busy: boolean;
+  setBusy: (busy: boolean) => void;
   onClose: () => void;
-  /**
-   * @param info.partial true면 일부만 성공한 부분 실패. 모달은 닫지 않고 호출자는 캘린더만 refresh.
-   *                     생략(undefined)이면 전부 성공한 일반 완료 — 모달 닫고 refresh.
-   */
-  onDone: (info?: { partial: boolean }) => void;
+  onDone: (result: DraftSaveResult) => void;
   onSwitchToManual: () => void;
 }) {
   const [text, setText] = useState("");
   const [phase, setPhase] = useState<"input" | "review">("input");
+  const [parsing, setParsing] = useState(false);
   const [drafts, setDrafts] = useState<Draft[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [savedCount, setSavedCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  // 인라인 편집 펼침은 명시적 — focus-within implicit 패턴 폐기.
-  const [expandedIdx, setExpandedIdx] = useState<number | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const reviewTitleRef = useRef<HTMLHeadingElement>(null);
+  const parseRequest = useRef<AbortController | null>(null);
+  const busy = parsing || saving;
+
+  useEffect(() => () => parseRequest.current?.abort(), []);
+  useEffect(() => {
+    if (phase === "review") reviewTitleRef.current?.focus();
+  }, [phase]);
 
   // 음성 입력 — 한국어 받아쓰기. 지원 안 되는 브라우저면 버튼 자체 안 보임.
   const speech = useSpeechInput("ko-KR");
@@ -121,13 +113,17 @@ export function EventAIDraftPanel({
       setError("일정을 자유롭게 적어주세요");
       return;
     }
-    setBusy(true);
+    if (speech.listening) speech.stop();
+    const controller = new AbortController();
+    parseRequest.current = controller;
+    setParsing(true);
     setError(null);
     try {
       const res = await fetch("/api/events/draft", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: trimmed }),
+        signal: controller.signal,
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
@@ -149,90 +145,94 @@ export function EventAIDraftPanel({
       );
       setPhase("review");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "네트워크 오류");
+      if (!controller.signal.aborted) {
+        setError(e instanceof Error ? e.message : "네트워크 오류");
+      }
     } finally {
-      setBusy(false);
+      if (!controller.signal.aborted) setParsing(false);
     }
   }
 
   async function handleConfirm() {
     if (busy) return;
-    const picked = drafts.filter((d) => d.selected);
-    if (picked.length === 0) {
-      setError("추가할 일정을 골라주세요");
-      return;
+    const picked = drafts.filter((draft) => draft.selected);
+    if (picked.length === 0) return;
+
+    for (const draft of picked) {
+      const problem = draft.title.trim()
+        ? validateEventRange(draft.starts_at, draft.ends_at, { allowDateOnly: false })
+        : "제목을 적어주세요.";
+      if (problem) {
+        setExpandedId(draft.editorId);
+        setError(`"${draft.title || "이름 없음"}" · ${problem}`);
+        return;
+      }
     }
+
     setBusy(true);
     setError(null);
+    const saved = new Set<string>();
+    let failure: string | null = null;
     try {
-      // 순차 POST — batch endpoint가 없으므로.
-      // 부분 실패 시: 성공한 항목은 selected=false로 해제 → 사용자가 실패한 것만 명확히 보고
-      //              다시 시도하거나 수정 가능. 종전엔 added>0이면 모달 닫아버려 사용자가
-      //              뭐가 실패했는지 모르고 partial 상태를 인식 못 했음.
-      const successIdxByDraftIdx = new Set<number>();
-      const draftIdxByPickedIdx = new Map<number, number>();
-      picked.forEach((p, pickIdx) => {
-        const dIdx = drafts.indexOf(p);
-        if (dIdx >= 0) draftIdxByPickedIdx.set(pickIdx, dIdx);
-      });
-
-      let added = 0;
-      for (let i = 0; i < picked.length; i++) {
-        const d = picked[i];
-        const res = await fetch("/api/events", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            course_id: d.course_id,
-            kind: d.kind,
-            title: d.title,
-            notes: d.notes,
-            // /api/events zod는 Z 종료 ISO만 받음.
-            starts_at: toUtcIso(d.starts_at),
-            ends_at: d.ends_at ? toUtcIso(d.ends_at) : null,
-            all_day: d.all_day,
-            weight_percent: d.weight_percent,
-          }),
-        });
-        const json = await res.json();
-        if (!res.ok || !json.ok) {
-          // 실패한 draft 제목 노출 + 성공한 것 선택 해제. 모달은 닫지 않음.
-          const failedTitle = d.title || "이름 없음";
-          setError(
-            added > 0
-              ? `${added}/${picked.length}개 추가 완료. "${failedTitle}" 추가 실패: ${json.error ?? "알 수 없는 오류"}. 남은 일정만 다시 시도해 주세요.`
-              : `"${failedTitle}" 추가 실패: ${json.error ?? "알 수 없는 오류"}`,
-          );
-          if (added > 0) {
-            // 성공한 항목은 selected 해제 → 다시 confirm 시 실패한 것만 재시도
-            setDrafts((prev) =>
-              prev.map((draft, idx) => {
-                const successPickedIdx = Array.from(successIdxByDraftIdx);
-                return successPickedIdx.includes(idx) ? { ...draft, selected: false } : draft;
-              }),
-            );
-            // 캘린더는 일부 새 이벤트 보유 — 부모에게 refresh 신호
-            onDone({ partial: true });
+      for (const draft of picked) {
+        try {
+          const response = await fetch("/api/events", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              request_id: draft.editorId,
+              course_id: draft.course_id,
+              kind: draft.kind,
+              title: draft.title,
+              notes: draft.notes,
+              starts_at: new Date(draft.starts_at).toISOString(),
+              ends_at: draft.ends_at ? new Date(draft.ends_at).toISOString() : null,
+              all_day: draft.all_day,
+              weight_percent: draft.weight_percent,
+            }),
+          });
+          const json = await response.json();
+          if (!response.ok || !json.ok) {
+            failure = `"${draft.title}" 일정을 추가하지 못했어요. ${json.error ?? "다시 시도해 주세요."}`;
+            break;
           }
-          return;
+          saved.add(draft.editorId);
+        } catch {
+          failure = `"${draft.title}" 일정을 저장했는지 확인하지 못했어요. 연결을 확인하고 다시 시도해 주세요.`;
+          break;
         }
-        const dIdx = draftIdxByPickedIdx.get(i);
-        if (dIdx !== undefined) successIdxByDraftIdx.add(dIdx);
-        added += 1;
       }
-      onDone();
+
+      if (failure) {
+        if (saved.size) {
+          setDrafts((previous) => previous.filter((draft) => !saved.has(draft.editorId)));
+          setSavedCount(savedCount + saved.size);
+          setExpandedId(null);
+        }
+        setError(failure);
+      }
+
+      if (saved.size) {
+        onDone({
+          startsAt: picked[0].starts_at,
+          count: savedCount + saved.size,
+          complete: failure === null,
+        });
+      }
     } finally {
       setBusy(false);
     }
   }
 
-  function updateDraft(idx: number, patch: Partial<Draft>) {
-    setDrafts((prev) => prev.map((d, i) => (i === idx ? { ...d, ...patch } : d)));
+  function updateDraft(id: string, patch: Partial<Draft>) {
+    setDrafts((previous) =>
+      previous.map((draft) => (draft.editorId === id ? { ...draft, ...patch } : draft)),
+    );
   }
 
-  function removeDraft(idx: number) {
-    setDrafts((prev) => prev.filter((_, i) => i !== idx));
-    setExpandedIdx((cur) => (cur === idx ? null : cur));
+  function removeDraft(id: string) {
+    setDrafts((previous) => previous.filter((draft) => draft.editorId !== id));
+    setExpandedId((current) => (current === id ? null : current));
   }
 
   // ─── 검토 단계 ────────────────────────────────────────────────────────
@@ -244,9 +244,10 @@ export function EventAIDraftPanel({
         <button
           type="button"
           onClick={onClose}
+          disabled={busy}
           aria-label="닫기"
           title="닫기"
-          className="absolute right-3 top-3 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
+          className="absolute right-3 top-3 z-10 inline-flex h-7 w-7 items-center justify-center rounded-lg text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
         >
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
             <title>아이콘</title>
@@ -262,17 +263,19 @@ export function EventAIDraftPanel({
         <div className="flex flex-col px-5 pb-5 pt-6 sm:px-6">
           {/* 헤드라인 — eyebrow X. Cron/Notion은 굵은 한 줄로 시작. */}
           <h3
+            ref={reviewTitleRef}
+            tabIndex={-1}
             className="pr-10 text-[20px] leading-[1.25] wght-700 text-[var(--color-apple-ink)] sm:text-[22px]"
             style={{ letterSpacing: "-0.018em" }}
           >
-            추가할 일정을 골라주세요
+            일정을 확인하고 추가하세요
           </h3>
           <p
             className="mt-1.5 text-[13px] wght-450 text-[var(--color-apple-muted)]"
             style={{ letterSpacing: "-0.012em" }}
           >
             <span className="tabular-nums wght-560 text-[var(--color-apple-ink)]">
-              {drafts.length}개
+              {savedCount > 0 ? `${savedCount}개 추가됨` : `후보 ${drafts.length}개`}
             </span>
             <span className="mx-1.5 text-[var(--color-apple-hairline)]">·</span>
             <span className="tabular-nums wght-560 text-[var(--color-apple-action)]">
@@ -281,56 +284,57 @@ export function EventAIDraftPanel({
           </p>
 
           {/* 카드 리스트 — 그릇 살림. shadow-sm + rounded-xl + 흰 배경. */}
-          <ul className="mt-5 flex flex-col gap-2.5">
-            {drafts.map((d, i) => (
-              <DraftCard
-                key={d.editorId}
-                draft={d}
-                courses={courses}
-                expanded={expandedIdx === i}
-                onToggle={() => updateDraft(i, { selected: !d.selected })}
-                onChange={(patch) => updateDraft(i, patch)}
-                onExpand={() => setExpandedIdx((cur) => (cur === i ? null : i))}
-                onRemove={() => removeDraft(i)}
-              />
-            ))}
-          </ul>
+          <fieldset disabled={busy} className="mt-5 min-w-0">
+            <legend className="sr-only">추가할 일정</legend>
+            <ul className="flex flex-col gap-2.5">
+              {drafts.map((draft) => (
+                <DraftCard
+                  key={draft.editorId}
+                  draft={draft}
+                  courses={courses}
+                  expanded={expandedId === draft.editorId}
+                  onToggle={() => updateDraft(draft.editorId, { selected: !draft.selected })}
+                  onChange={(patch) => updateDraft(draft.editorId, patch)}
+                  onExpand={() =>
+                    setExpandedId((id) => (id === draft.editorId ? null : draft.editorId))
+                  }
+                  onRemove={() => removeDraft(draft.editorId)}
+                />
+              ))}
+            </ul>
+          </fieldset>
 
           {error && (
-            <p className="mt-4 rounded-[8px] bg-[var(--color-urgent-soft)] px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent)]">
+            <p
+              role="alert"
+              className="mt-4 rounded-[8px] bg-[var(--color-urgent-soft)] px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent)]"
+            >
               {error}
             </p>
           )}
 
-          {/* 워터마크 — §4 의무. 카드 리스트와 액션 바 사이 작게. */}
-          <p
-            className="mt-5 text-[11px] wght-450 text-[var(--color-apple-muted)]"
-            style={{ letterSpacing: "-0.006em" }}
-          >
-            본인 검토 후 추가
-          </p>
-
-          {/* 액션 — 우측 큰 cobalt 버튼. */}
-          <div className="mt-3 flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setPhase("input");
-                setDrafts([]);
-                setExpandedIdx(null);
-                setError(null);
-              }}
-              disabled={busy}
-              className="rounded-[8px] px-3 py-2 text-[13px] wght-560 text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] disabled:opacity-50"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              다시 적기
-            </button>
+          <div className="mt-5 flex items-center justify-between gap-2">
+            {savedCount === 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPhase("input");
+                  setDrafts([]);
+                  setExpandedId(null);
+                  setError(null);
+                }}
+                disabled={busy}
+                className="rounded-[8px] px-3 py-2 text-[13px] wght-560 text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] disabled:opacity-50"
+                style={{ letterSpacing: "-0.012em" }}
+              >
+                다시 적기
+              </button>
+            )}
             <button
               type="button"
               onClick={handleConfirm}
               disabled={busy || selectedCount === 0}
-              className="inline-flex items-center gap-2 rounded-[10px] bg-[var(--color-apple-action)] px-4 py-2.5 text-[13.5px] wght-620 text-white shadow-[0_1px_2px_rgba(0,0,0,0.06),0_4px_12px_-4px_rgba(0,113,227,0.32)] transition-all duration-200 hover:bg-[var(--color-apple-action-hover)] hover:shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_20px_-4px_rgba(0,113,227,0.42)] active:scale-[0.98] disabled:opacity-40 disabled:shadow-none disabled:hover:bg-[var(--color-apple-action)]"
+              className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-[10px] bg-[var(--color-apple-action)] px-4 py-2.5 text-[13.5px] wght-620 text-white transition-colors hover:bg-[var(--color-apple-action-hover)] disabled:opacity-40"
               style={{ letterSpacing: "-0.012em" }}
             >
               {busy ? (
@@ -339,9 +343,7 @@ export function EventAIDraftPanel({
                   추가 중
                 </>
               ) : (
-                <>
-                  <span className="tabular-nums">{selectedCount}</span>개 캘린더에 추가
-                </>
+                `${selectedCount}개 캘린더에 추가`
               )}
             </button>
           </div>
@@ -359,7 +361,7 @@ export function EventAIDraftPanel({
         onClick={onClose}
         aria-label="닫기"
         title="닫기"
-        className="absolute right-3 top-3 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
+        className="absolute right-3 top-3 z-10 inline-flex h-7 w-7 items-center justify-center rounded-lg text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
       >
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
           <title>아이콘</title>
@@ -377,7 +379,7 @@ export function EventAIDraftPanel({
         <div className="flex items-center gap-2">
           <span
             aria-hidden
-            className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--color-apple-action-soft)] text-[var(--color-apple-action)]"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[var(--color-apple-action-soft)] text-[var(--color-apple-action)]"
           >
             <SparkleIcon />
           </span>
@@ -385,27 +387,29 @@ export function EventAIDraftPanel({
             className="text-[20px] leading-[1.25] wght-700 text-[var(--color-apple-ink)] sm:text-[22px]"
             style={{ letterSpacing: "-0.018em" }}
           >
-            어떤 일정을 추가할까요
+            문장으로 일정 추가
           </h3>
         </div>
         <p
           className="mt-1.5 pl-8 text-[13px] wght-450 text-[var(--color-apple-muted)]"
           style={{ letterSpacing: "-0.012em" }}
         >
-          한 줄에 하나씩 자유롭게 적어주세요
+          한 줄에 일정 하나씩 적으면 날짜와 시간을 찾아드려요.
         </p>
 
         {/* textarea 그릇 — 12px rounded + border + focus-within cobalt ring + 패딩.
             placeholder가 곧 라벨 역할인 borderless 톤은 사용자가 비어있다고 화남 → 명시적 그릇.
             우측 하단에 mic 버튼 — 한국어 받아쓰기. 지원 안 되는 브라우저에선 자체적으로 안 보임. */}
-        <label className="mt-4 flex flex-col rounded-[12px] border border-[var(--color-apple-hairline)] bg-white px-4 py-3 transition-all duration-150 focus-within:border-[var(--color-apple-action)] focus-within:shadow-[0_0_0_3px_rgba(0,113,227,0.15)]">
+        <div className="mt-4 flex flex-col rounded-[12px] border border-[var(--color-apple-hairline)] bg-white px-4 py-3 transition-all duration-150 focus-within:border-[var(--color-apple-action)] focus-within:shadow-[0_0_0_3px_rgba(0,113,227,0.15)]">
           <textarea
+            aria-label="일정 문장"
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={4}
             maxLength={2000}
+            readOnly={busy}
             placeholder={EXAMPLE_PLACEHOLDER}
-            className="w-full resize-none border-0 bg-transparent p-0 text-[15px] leading-[1.55] wght-450 text-[var(--color-apple-ink)] outline-none placeholder:text-[var(--color-apple-muted)]/55"
+            className="w-full resize-none border-0 bg-transparent p-0 text-base leading-[1.55] wght-450 text-[var(--color-apple-ink)] outline-none placeholder:text-[var(--color-apple-muted)]"
             style={{ letterSpacing: "-0.012em" }}
           />
           {/* interim 미리보기 + mic 버튼. interim은 회색 italic으로 "지금 듣고 있어요" 느낌만. */}
@@ -426,12 +430,13 @@ export function EventAIDraftPanel({
                 <button
                   type="button"
                   onClick={handleToggleMic}
+                  disabled={busy}
                   aria-pressed={speech.listening}
                   aria-label={speech.listening ? "음성 입력 중지" : "음성 입력 시작"}
                   className={
                     speech.listening
-                      ? "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--color-urgent)] text-white shadow-[0_2px_8px_-2px_rgba(255,69,58,0.6)] transition-all duration-150 hover:scale-105"
-                      : "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--color-apple-hairline)] bg-white text-[var(--color-apple-muted)] transition-all duration-150 hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-action)]"
+                      ? "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--color-urgent)] text-white shadow-[0_2px_8px_-2px_rgba(255,69,58,0.6)] transition-all duration-150 hover:scale-105"
+                      : "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--color-apple-hairline)] bg-white text-[var(--color-apple-muted)] transition-all duration-150 hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-action)]"
                   }
                 >
                   <MicIcon active={speech.listening} />
@@ -439,7 +444,7 @@ export function EventAIDraftPanel({
               )}
             </div>
           )}
-        </label>
+        </div>
 
         {/* 예시 칩 — 클릭 가능. 학습 어포던스를 미세 라벨로 분명히. */}
         <div className="mt-4 flex flex-col gap-2">
@@ -454,6 +459,7 @@ export function EventAIDraftPanel({
               <button
                 key={ex}
                 type="button"
+                disabled={busy}
                 onClick={() =>
                   setText((prev) => {
                     const cur = prev.trim();
@@ -463,7 +469,7 @@ export function EventAIDraftPanel({
                     return `${cur}\n${ex}`;
                   })
                 }
-                className="inline-flex items-center gap-1 rounded-full border border-[var(--color-apple-hairline)] bg-white px-3 py-1.5 text-[12.5px] wght-450 text-[var(--color-apple-ink)] transition-all duration-150 hover:-translate-y-px hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-action)] hover:shadow-[0_1px_2px_rgba(0,113,227,0.12)] active:translate-y-0 active:scale-[0.98]"
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-apple-hairline)] bg-white px-3 py-1.5 text-[12.5px] wght-450 text-[var(--color-apple-ink)] transition-all duration-150 hover:-translate-y-px hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-action)] hover:shadow-[0_1px_2px_rgba(0,113,227,0.12)] active:translate-y-0 active:scale-[0.98]"
                 style={{ letterSpacing: "-0.012em" }}
               >
                 <PlusIcon />
@@ -474,7 +480,10 @@ export function EventAIDraftPanel({
         </div>
 
         {error && (
-          <p className="mt-4 rounded-[8px] bg-[var(--color-urgent-soft)] px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent)]">
+          <p
+            role="alert"
+            className="mt-4 rounded-[8px] bg-[var(--color-urgent-soft)] px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent)]"
+          >
             {error}
           </p>
         )}
@@ -503,7 +512,7 @@ export function EventAIDraftPanel({
                 정리 중
               </>
             ) : (
-              "정리"
+              "일정 미리보기"
             )}
           </button>
         </div>
@@ -512,16 +521,6 @@ export function EventAIDraftPanel({
   );
 }
 
-/**
- * Draft 카드 — Cron/Notion Calendar 톤.
- *  - rounded-xl + 1px hairline + shadow-sm + 흰 배경 → 그릇 살림 (사용자 1·2차에서 평탄하다고 화남)
- *  - 좌측 4px **kind color bar** (§10 도트 우회) — 비선택 시 30% opacity로 옅게
- *  - 우측 **D-day 큰 숫자** (32px tabular-nums wght-700) — 사용자 명시 1급 정보
- *  - 선택 시: cobalt border + lift -1px + shadow-md
- *  - 비선택 시: opacity 0.45 (의도 명확)
- *  - 호버 시 우측 작은 편집·휴지통 아이콘 (Linear 톤)
- *  - 인라인 편집은 explicit "편집" 클릭으로 expand
- */
 function DraftCard({
   draft,
   courses,
@@ -539,17 +538,15 @@ function DraftCard({
   onExpand: () => void;
   onRemove: () => void;
 }) {
-  const localStart = isoToKstLocal(draft.starts_at);
   const lowConfidence = draft.confidence < 0.75;
   const courseName = courses.find((c) => c.id === draft.course_id)?.name;
   const barColor = KIND_BAR_COLOR[draft.kind];
 
   const dDay = computeDDay(draft.starts_at);
-  const dDayTone = dDay.tone; // "urgent" | "warm" | "muted"
   const dDayColor =
-    dDayTone === "urgent"
+    dDay.tone === "urgent"
       ? "var(--color-urgent)"
-      : dDayTone === "warm"
+      : dDay.tone === "warm"
         ? barColor
         : "var(--color-apple-muted)";
 
@@ -573,109 +570,63 @@ function DraftCard({
         }}
       />
 
-      {/* 카드 본체 — 행 클릭으로 선택 토글. 내부 input·아이콘은 stopPropagation. */}
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-pressed={draft.selected}
-        aria-label={draft.selected ? `${draft.title} 선택 해제` : `${draft.title} 선택`}
-        className="absolute inset-0 z-0 cursor-pointer rounded-[12px]"
-      />
-
-      <div className="relative z-[1] flex items-center gap-3 px-4 py-3.5 pl-5">
-        <div className="min-w-0 flex-1">
-          {/* 상단: 제목 + (low confidence 시 우측 작은 캡션) */}
-          <div className="flex items-baseline justify-between gap-3">
-            <p
-              className="truncate text-[15px] wght-700 text-[var(--color-apple-ink)]"
-              style={{ letterSpacing: "-0.014em" }}
-            >
-              {draft.title}
-            </p>
+      <div className="flex items-start py-1 pl-1.5 pr-1.5">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-pressed={draft.selected}
+          className="min-w-0 flex-1 rounded-lg px-2.5 py-2 text-left"
+        >
+          <span className="flex flex-wrap items-baseline gap-x-2">
+            <span className="text-[15px] wght-700 text-[var(--color-apple-ink)] [overflow-wrap:anywhere]">
+              {draft.title || "이름 없음"}
+            </span>
             {lowConfidence && (
-              <span
-                className="shrink-0 text-[10.5px] wght-560 text-[#b27a00]"
-                style={{ letterSpacing: "-0.006em" }}
-                title={`자신감 ${Math.round(draft.confidence * 100)}%`}
-              >
+              <span className="text-[11px] wght-560 text-[var(--color-apple-muted)]">
                 확인 필요
               </span>
             )}
-          </div>
-          {/* 메타 — 시간 · kind · 강의 */}
-          <p
-            className="mt-1 truncate text-[12.5px] wght-450 text-[var(--color-apple-muted)]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
-            <span className="tabular-nums">{meta}</span>
-            <span className="mx-1.5 text-[var(--color-apple-hairline)]">·</span>
-            <span>{KIND_CAPTION[draft.kind]}</span>
-            {courseName && (
-              <>
-                <span className="mx-1.5 text-[var(--color-apple-hairline)]">·</span>
-                <span>{courseName}</span>
-              </>
-            )}
-          </p>
-        </div>
-
-        {/* 우측 D-day 큰 숫자 — 사용자 명시 1급 정보. */}
-        <div className="flex shrink-0 flex-col items-end leading-none">
-          <span
-            className="text-[28px] tabular-nums wght-700 sm:text-[30px]"
-            style={{ letterSpacing: "-0.024em", color: dDayColor }}
-          >
-            {dDay.label}
           </span>
-          {dDay.sub && (
-            <span
-              className="mt-0.5 text-[10.5px] wght-560 uppercase text-[var(--color-apple-muted)]"
-              style={{ letterSpacing: "0.06em" }}
-            >
-              {dDay.sub}
+          <span className="mt-1 block text-[12.5px] wght-450 text-[var(--color-apple-muted)]">
+            <span className="tabular-nums">{meta}</span>
+            <span className="mx-1.5">·</span>
+            <span>{KIND_CAPTION[draft.kind]}</span>
+            {courseName && <span> · {courseName}</span>}
+          </span>
+        </button>
+
+        <div className="flex shrink-0 flex-col items-end">
+          <div className="flex items-center gap-0.5">
+            <CardIconButton ariaLabel={expanded ? "편집 접기" : "편집"} onClick={onExpand}>
+              <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden>
+                <title>아이콘</title>
+                <path
+                  d="M9.5 2.5l2 2-7 7H2.5v-2l7-7z"
+                  stroke="currentColor"
+                  strokeWidth="1.3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </CardIconButton>
+            <CardIconButton ariaLabel="이 일정 빼기" destructive onClick={onRemove}>
+              <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden>
+                <title>아이콘</title>
+                <path
+                  d="M3 4h8M5.5 4V2.5h3V4M4 4l.5 8h5L10 4M6 6.5v3.5M8 6.5v3.5"
+                  stroke="currentColor"
+                  strokeWidth="1.3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </CardIconButton>
+          </div>
+          {dDay.label && (
+            <span className="px-2 text-[13px] tabular-nums wght-700" style={{ color: dDayColor }}>
+              {dDay.label}
             </span>
           )}
-        </div>
-
-        {/* 호버 액션 — 편집·삭제. 카드 우상단에 absolute. */}
-        <div className="absolute right-2 top-2 z-[2] flex items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
-          <CardIconButton
-            ariaLabel={expanded ? "편집 접기" : "편집"}
-            onClick={(e) => {
-              e.stopPropagation();
-              onExpand();
-            }}
-          >
-            <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden>
-              <title>아이콘</title>
-              <path
-                d="M9.5 2.5l2 2-7 7H2.5v-2l7-7z"
-                stroke="currentColor"
-                strokeWidth="1.3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </CardIconButton>
-          <CardIconButton
-            ariaLabel="이 일정 빼기"
-            destructive
-            onClick={(e) => {
-              e.stopPropagation();
-              onRemove();
-            }}
-          >
-            <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden>
-              <title>아이콘</title>
-              <path
-                d="M3 4h8M5.5 4V2.5h3V4M4 4l.5 8h5L10 4M6 6.5v3.5M8 6.5v3.5"
-                stroke="currentColor"
-                strokeWidth="1.3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </CardIconButton>
         </div>
       </div>
 
@@ -687,20 +638,29 @@ function DraftCard({
             <input
               type="text"
               value={draft.title}
+              maxLength={120}
               onChange={(e) => onChange({ title: e.target.value })}
-              className="w-full rounded-[6px] border border-[var(--color-apple-hairline)] bg-white px-2.5 py-1.5 text-[13px] wght-560 text-[var(--color-apple-ink)] outline-none transition-colors focus:border-[var(--color-apple-action)]"
+              className="w-full rounded-[6px] border border-[var(--color-apple-hairline)] bg-white px-2.5 py-1.5 text-base wght-560 text-[var(--color-apple-ink)] outline-none transition-colors focus:border-[var(--color-apple-action)]"
               style={{ letterSpacing: "-0.012em" }}
             />
           </FieldRow>
-          {/* 시간 + 강의 한 줄 */}
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <FieldRow label="시작">
+          <div className="grid gap-3">
+            <FieldRow label="시작 (한국 시간)">
               <input
-                type="datetime-local"
-                value={localStart}
-                onChange={(e) => onChange({ starts_at: kstLocalToIso(e.target.value) })}
-                className="w-full rounded-[6px] border border-[var(--color-apple-hairline)] bg-white px-2.5 py-1.5 text-[12.5px] tabular-nums wght-450 text-[var(--color-apple-ink)] outline-none transition-colors focus:border-[var(--color-apple-action)]"
-                style={{ letterSpacing: "-0.012em" }}
+                type={draft.all_day ? "date" : "datetime-local"}
+                value={eventTimeInputValue(draft.starts_at, draft.all_day)}
+                onChange={(e) => onChange({ starts_at: kstInputToIso(e.target.value, "00:00") })}
+                className="w-full rounded-[6px] border border-[var(--color-apple-hairline)] bg-white px-2.5 py-1.5 text-base tabular-nums text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)]"
+              />
+            </FieldRow>
+            <FieldRow label="종료 (선택)">
+              <input
+                type={draft.all_day ? "date" : "datetime-local"}
+                value={eventTimeInputValue(draft.ends_at, draft.all_day)}
+                onChange={(e) =>
+                  onChange({ ends_at: kstInputToIso(e.target.value, "23:59") || null })
+                }
+                className="w-full rounded-[6px] border border-[var(--color-apple-hairline)] bg-white px-2.5 py-1.5 text-base tabular-nums text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)]"
               />
             </FieldRow>
             {courses.length > 0 && (
@@ -754,7 +714,7 @@ function CardIconButton({
 }: {
   ariaLabel: string;
   destructive?: boolean;
-  onClick: (e: React.MouseEvent) => void;
+  onClick: () => void;
   children: React.ReactNode;
 }) {
   return (
@@ -763,7 +723,7 @@ function CardIconButton({
       onClick={onClick}
       aria-label={ariaLabel}
       title={ariaLabel}
-      className={`inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/80 backdrop-blur-[2px] text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] ${
+      className={`inline-flex size-11 items-center justify-center rounded-lg sm:size-9 text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] ${
         destructive ? "hover:bg-[var(--color-urgent-soft)] hover:text-[var(--color-urgent)]" : ""
       }`}
     >
@@ -807,10 +767,7 @@ function MicIcon({ active }: { active: boolean }) {
       aria-label={active ? "녹음 중" : "마이크"}
       className={active ? "animate-pulse" : ""}
     >
-      <title>
-        <title>아이콘</title>
-        {active ? "녹음 중" : "마이크"}
-      </title>
+      <title>{active ? "녹음 중" : "마이크"}</title>
       <path
         d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"
         stroke="currentColor"
@@ -856,80 +813,48 @@ function guessCourseId(title: string, courses: CourseOption[]): string | null {
   return null;
 }
 
-/** ISO with offset → datetime-local input value ("YYYY-MM-DDTHH:mm"), KST 기준. */
-function isoToKstLocal(iso: string): string {
-  const d = new Date(iso);
-  const kstMs = d.getTime() + 9 * 60 * 60 * 1000;
-  const k = new Date(kstMs);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${k.getUTCFullYear()}-${pad(k.getUTCMonth() + 1)}-${pad(k.getUTCDate())}T${pad(k.getUTCHours())}:${pad(k.getUTCMinutes())}`;
+function eventTimeInputValue(iso: string | null, allDay: boolean): string {
+  if (!iso || !Number.isFinite(Date.parse(iso))) return "";
+  const date = kstDateKey(iso);
+  return allDay ? date : `${date}T${kstTimeLabel(iso)}`;
 }
 
-/** ISO → UTC ISO with trailing Z. /api/events zod가 Z만 받음. */
-function toUtcIso(iso: string): string {
-  return new Date(iso).toISOString();
-}
-
-/** datetime-local input value → ISO with +09:00 offset. */
-function kstLocalToIso(local: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local)) {
-    return new Date().toISOString();
-  }
+function kstInputToIso(input: string, allDayTime: string): string {
+  if (!input) return "";
+  const local = input.includes("T") ? input : `${input}T${allDayTime}`;
   return `${local}:00+09:00`;
 }
 
-/**
- * D-day 계산 — KST 자정 기준.
- *  - tone: "urgent" (D+0 또는 D-3 이내) · "warm" (D-7 이내, kind 색) · "muted" (그 외)
- *  - label: "오늘" / "D-3" / "D+1" 식
- *  - sub: 라벨 아래 microcaption (예: D-7 이상이면 "ㄴ월 ㄴ일" 같은 보조). 짧게.
- */
-function computeDDay(iso: string): {
-  label: string;
-  sub: string | null;
-  tone: "urgent" | "warm" | "muted";
-} {
-  const d = new Date(iso);
-  const now = new Date();
-  // KST 자정 기준으로 일수 계산
-  const kstNowMs = now.getTime() + 9 * 60 * 60 * 1000;
-  const kstNowDay = Math.floor(kstNowMs / 86400000);
-  const kstDMs = d.getTime() + 9 * 60 * 60 * 1000;
-  const kstDDay = Math.floor(kstDMs / 86400000);
-  const days = kstDDay - kstNowDay;
-
-  if (days === 0) return { label: "오늘", sub: null, tone: "urgent" };
-  if (days < 0) {
-    // 과거 (드물지만 사용자가 잘못 적었거나 어제 마감) — muted
-    return { label: `D+${-days}`, sub: null, tone: "muted" };
-  }
-  if (days <= 3) return { label: `D-${days}`, sub: null, tone: "urgent" };
-  if (days <= 7) return { label: `D-${days}`, sub: null, tone: "warm" };
-  return { label: `D-${days}`, sub: null, tone: "muted" };
+function computeDDay(iso: string): { label: string; tone: "urgent" | "warm" | "muted" } {
+  const days = dateKeyToDayNumber(kstDateKey(iso)) - dateKeyToDayNumber(kstDateKey(new Date()));
+  if (!Number.isFinite(days)) return { label: "", tone: "muted" };
+  if (days === 0) return { label: "오늘", tone: "urgent" };
+  if (days < 0) return { label: `D+${-days}`, tone: "muted" };
+  const tone = days <= 3 ? "urgent" : days <= 7 ? "warm" : "muted";
+  return { label: `D-${days}`, tone };
 }
 
-/** 메타 라인 — "5월 26일 화 · 오후 3:00" 또는 종일이면 "5월 26일 화 · 종일". */
-function formatMetaLine(iso: string, _endsAt: string | null, allDay: boolean): string {
-  void _endsAt;
-  const d = new Date(iso);
-  const month = d.getMonth() + 1;
-  const day = d.getDate();
-  const weekday = ["일", "월", "화", "수", "목", "금", "토"][d.getDay()];
-  if (allDay) return `${month}월 ${day}일 ${weekday} · 종일`;
-  const hour = d.getHours();
-  const min = d.getMinutes();
-  const ampm = hour < 12 ? "오전" : "오후";
-  const h12 = hour % 12 === 0 ? 12 : hour % 12;
-  const minLabel = min === 0 ? "" : `:${String(min).padStart(2, "0")}`;
-  return `${month}월 ${day}일 ${weekday} · ${ampm} ${h12}${minLabel}`;
+function formatMetaLine(startsAt: string, endsAt: string | null, allDay: boolean): string {
+  if (!Number.isFinite(Date.parse(startsAt))) return "시작 날짜를 선택해 주세요";
+
+  function formatDate(iso: string) {
+    const { month, day, weekday } = kstParts(iso);
+    return `${month}월 ${day}일 ${["일", "월", "화", "수", "목", "금", "토"][weekday]}`;
+  }
+
+  const date = formatDate(startsAt);
+  const endDate = endsAt && kstDateKey(startsAt) !== kstDateKey(endsAt) ? formatDate(endsAt) : "";
+  if (allDay) return endDate ? `${date} ~ ${endDate} · 종일` : `${date} · 종일`;
+  const start = `${date} · ${kstTimeLabel(startsAt)}`;
+  if (!endsAt) return start;
+  const end = endDate ? `${endDate} · ${kstTimeLabel(endsAt)}` : kstTimeLabel(endsAt);
+  return `${start} ~ ${end}`;
 }
 
 const EXAMPLES = [
-  "다음 주 화 3시 영어 과제",
-  "5월 30일 알바 6시~10시",
-  "6월 9일 영어 기말고사 20%",
+  "다음 주 화요일 오후 3시 영어 과제",
+  "내일 저녁 6시부터 10시까지 알바",
+  "다음 주 금요일 기말고사 20%",
 ];
 
-const EXAMPLE_PLACEHOLDER = `다음 주 화 3시 영어 과제
-5/30 알바 6~10시
-6월 9일 영어 기말고사 20%`;
+const EXAMPLE_PLACEHOLDER = EXAMPLES.join("\n");

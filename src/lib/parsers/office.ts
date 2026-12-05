@@ -1,7 +1,7 @@
-import ExcelJS from "exceljs";
 import mammoth from "mammoth";
 import { parseOffice } from "officeparser";
 import { type ParsedDocument, type ParseInput, ParserRejectedError, toUint8Array } from "./types";
+import { isMergeChild, readXlsx } from "./xlsx-reader";
 
 export async function parseDocx(input: ParseInput): Promise<ParsedDocument> {
   const bytes = toUint8Array(input.bytes);
@@ -25,37 +25,19 @@ export async function parseXlsx(input: ParseInput): Promise<ParsedDocument> {
   const bytes = toUint8Array(input.bytes);
   if (bytes.byteLength === 0) throw new ParserRejectedError("빈 xlsx", "empty");
 
-  const workbook = new ExcelJS.Workbook();
-  const ab =
-    bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
-      ? (bytes.buffer as ArrayBuffer)
-      : (bytes.slice().buffer as ArrayBuffer);
-  await workbook.xlsx.load(ab as unknown as Parameters<typeof workbook.xlsx.load>[0]);
-
+  const workbook = readXlsx(bytes);
   const sheetTexts: string[] = [];
-  workbook.eachSheet((sheet) => {
+  for (const sheet of workbook.sheets) {
     const lines: string[] = [`# ${sheet.name}`];
-    sheet.eachRow((row) => {
-      const cells: string[] = [];
-      row.eachCell({ includeEmpty: false }, (cell) => {
-        const v = cell.value;
-        if (v == null) return;
-        if (typeof v === "object" && "richText" in v) {
-          cells.push(v.richText.map((r) => r.text).join(""));
-        } else if (typeof v === "object" && "text" in v && typeof v.text === "string") {
-          cells.push(v.text);
-        } else if (typeof v === "object" && ("formula" in v || "sharedFormula" in v)) {
-          cells.push(cell.text);
-        } else if (v instanceof Date) {
-          cells.push(v.toISOString().slice(0, 10));
-        } else {
-          cells.push(String(v));
-        }
-      });
+    for (const rowNumber of [...sheet.rows.keys()].sort((x, y) => x - y)) {
+      const cells = [...(sheet.rows.get(rowNumber) ?? new Map<number, string>()).entries()]
+        .filter(([col]) => !isMergeChild(sheet, rowNumber, col))
+        .sort((x, y) => x[0] - y[0])
+        .map(([, text]) => text);
       if (cells.length > 0) lines.push(cells.join(" | "));
-    });
+    }
     sheetTexts.push(lines.join("\n"));
-  });
+  }
 
   return {
     text: sheetTexts.join("\n\n"),

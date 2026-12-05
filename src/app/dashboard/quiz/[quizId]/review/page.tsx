@@ -56,7 +56,7 @@ export default async function QuizReviewPage({
           지금 {quiz.questions.length}문제
         </span>
       </header>
-      <QuizSolver quiz={quiz} />
+      <QuizSolver quiz={quiz} scope="review" />
     </AppleShell>
   );
 }

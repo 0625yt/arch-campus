@@ -9,6 +9,7 @@
  */
 
 import type { z } from "zod";
+import type { RubricFeedbackT } from "@/lib/exam-feedback";
 import type { QuizQuestion } from "@/lib/schemas";
 
 export type Choice = "A" | "B" | "C" | "D";
@@ -28,6 +29,8 @@ export type SubmittedAnswer =
     };
 
 export interface GradedResult {
+  examPoints?: number;
+  rubricFeedback?: RubricFeedbackT;
   questionId: number;
   kind: "multiple-choice" | "short-answer" | "essay";
   correct: boolean;
@@ -102,6 +105,7 @@ export function gradeQuiz(questions: Question[], answers: SubmittedAnswer[]): Gr
     if (graded.correct) score++;
     return {
       questionId: q.id,
+      examPoints: q.exam?.points,
       kind,
       correct: graded.correct,
       answer: graded.answer,
@@ -460,41 +464,49 @@ function diagnoseJapaneseKanaSlip(correct: string, submitted: string): string | 
 }
 
 /** Only single numeric quantities: no arbitrary expression execution or loose substring match. */
-function equivalentQuantity(expected: string, submitted: string, stem: string): boolean {
-  const parse = (raw: string) => {
-    const match = raw
-      .normalize("NFKC")
-      .replace(/(?<=\d),(?=\d{3}(?:\D|$))/g, "")
-      .trim()
-      .match(
-        /^([+-]?(?:\d+(?:\.\d+)?|\.\d+))(?:\s*\/\s*([+-]?\d+(?:\.\d+)?))?\s*(%|mm|cm|km|m|mg|kg|g|ms|s|분|초)?$/i,
-      );
-    if (!match || (match[2] && Number(match[2]) === 0)) return null;
-    const units: Record<string, [string, number]> = {
-      "%": ["number", 0.01],
-      mm: ["length", 0.001],
-      cm: ["length", 0.01],
-      m: ["length", 1],
-      km: ["length", 1000],
-      mg: ["mass", 0.001],
-      g: ["mass", 1],
-      kg: ["mass", 1000],
-      ms: ["time", 0.001],
-      s: ["time", 1],
-      초: ["time", 1],
-      분: ["time", 60],
-    };
-    const unit = match[3]?.toLowerCase() ?? "";
-    const [dimension, scale] = units[unit] ?? ["number", 1];
-    return {
-      value: (Number(match[1]) / Number(match[2] ?? 1)) * scale,
-      dimension,
-      unit,
-      fraction: !!match[2],
-    };
+function parseQuantity(raw: string) {
+  const match = raw
+    .normalize("NFKC")
+    .replaceAll("−", "-")
+    .replace(/(?<=\d),(?=\d{3}(?:\D|$))/g, "")
+    .trim()
+    .match(
+      /^([+-]?(?:\d+(?:\.\d+)?|\.\d+))(?:\s*\/\s*([+-]?\d+(?:\.\d+)?))?\s*(%|mm|cm|km|m|mg|kg|g|ms|s|분|초)?$/i,
+    );
+  if (!match || (match[2] && Number(match[2]) === 0)) return null;
+  const units: Record<string, [string, number]> = {
+    "%": ["number", 0.01],
+    mm: ["length", 0.001],
+    cm: ["length", 0.01],
+    m: ["length", 1],
+    km: ["length", 1000],
+    mg: ["mass", 0.001],
+    g: ["mass", 1],
+    kg: ["mass", 1000],
+    ms: ["time", 0.001],
+    s: ["time", 1],
+    초: ["time", 1],
+    분: ["time", 60],
   };
-  const a = parse(expected),
-    b = parse(submitted);
+  const unit = match[3]?.toLowerCase() ?? "";
+  const [dimension, scale] = units[unit] ?? ["number", 1];
+  return {
+    value: (Number(match[1]) / Number(match[2] ?? 1)) * scale,
+    dimension,
+    unit,
+    fraction: !!match[2],
+  };
+}
+
+export function hasComparableNumericAnswer(expected: string, submitted: string): boolean {
+  const answer = parseQuantity(expected);
+  const response = parseQuantity(submitted);
+  return !!answer && !!response && Number.isFinite(answer.value) && Number.isFinite(response.value);
+}
+
+function equivalentQuantity(expected: string, submitted: string, stem: string): boolean {
+  const a = parseQuantity(expected);
+  const b = parseQuantity(submitted);
   if (
     !a ||
     !b ||

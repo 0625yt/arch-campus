@@ -35,7 +35,7 @@ export function GlobalTopbar() {
             const active =
               pathname === href ||
               (href === "/dashboard"
-                ? pathname === "/dashboard/chat"
+                ? pathname === "/dashboard/today" || pathname === "/dashboard/chat"
                 : pathname.startsWith(`${href}/`));
             return (
               <Link
@@ -61,7 +61,7 @@ export function GlobalTopbar() {
 
 export function BrandLink() {
   return (
-    <Link href="/dashboard" aria-label="arch 홈" className={styles.brand}>
+    <Link href="/dashboard" className={styles.brand}>
       <span aria-hidden className={styles.brandMark}>
         <BrandMark size={26} monochrome />
       </span>

@@ -1,3 +1,4 @@
+import type { QuizVisual } from "@/lib/quiz-passage";
 import "server-only";
 import { z } from "zod";
 import {
@@ -7,7 +8,8 @@ import {
   parseAttemptResults,
   reconcileAttemptTotals,
 } from "@/lib/attempt-results";
-import { QuizQuestion } from "@/lib/schemas";
+import { pastReviewQuestion } from "@/lib/past-exam-progress";
+import { ExamExtractedQuestion, QuizQuestion } from "@/lib/schemas";
 import type { GradedResult } from "@/lib/services/grade-quiz";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
@@ -49,6 +51,7 @@ export async function upsertAttemptResults(opts: {
   newResults: GradedResult[];
   /** 이어쓸 attempt. 없으면 새로 만든다. */
   attemptId?: string | null;
+  submissionId?: string;
   durationMs?: number | null;
 }): Promise<{
   attemptId: string;
@@ -108,6 +111,7 @@ export async function upsertAttemptResults(opts: {
   const { data, error } = await admin
     .from("quiz_attempts")
     .insert({
+      ...(opts.submissionId ? { id: opts.submissionId } : {}),
       owner_id: opts.ownerId,
       quiz_id: opts.quizId,
       answers: [], // step별 누적이라 answers는 results로 대체 — 빈 배열로 둠.
@@ -119,6 +123,17 @@ export async function upsertAttemptResults(opts: {
     })
     .select("id")
     .single();
+  if (error?.code === "23505" && opts.submissionId) {
+    const results = await getAttemptResults({ ...opts, attemptId: opts.submissionId });
+    if (results) {
+      return {
+        attemptId: opts.submissionId,
+        score: results.filter((result) => result.correct).length,
+        total: results.length,
+        results,
+      };
+    }
+  }
   if (error || !data) return null;
   return { attemptId: data.id, score, total, results: merged };
 }
@@ -168,7 +183,8 @@ export interface AttemptSummary {
     difficulty: string;
     stem: string;
     passage?: string | null;
-    choices: { key: "A" | "B" | "C" | "D"; text: string }[] | null;
+    visual?: QuizVisual | null;
+    choices: { key: string; text: string; sourceLabel?: string }[] | null;
     answer: string;
     explanation: string;
     evidence: string;
@@ -177,6 +193,8 @@ export interface AttemptSummary {
     submitted: string | null;
     correct: boolean;
     gradingNote?: string;
+    examPoints?: number;
+    rubricFeedback?: GradedResult["rubricFeedback"];
     partial?: {
       matchedParts: string[];
       missingParts: string[];
@@ -204,10 +222,13 @@ export async function getAttemptSummary(opts: {
   if (error || !data) return null;
 
   const questionsParsed = z.array(QuizQuestion).safeParse(data.questions);
-  if (!questionsParsed.success) {
-    console.error("attempt_summary_v.questions 파싱 실패:", questionsParsed.error.message);
-    return null;
-  }
+  const past = z.array(ExamExtractedQuestion).safeParse(data.questions);
+  const questions = questionsParsed.success
+    ? questionsParsed.data
+    : past.success
+      ? past.data.map(pastReviewQuestion)
+      : null;
+  if (!questions) return null;
 
   // 0009 이전 데이터는 results=[] — questions만 살리고 결과는 빈 채로 매핑
   const parsedResults = parseAttemptResults(data.results);
@@ -228,7 +249,7 @@ export async function getAttemptSummary(opts: {
     watermark: data.watermark,
     // 부분 풀이 attempt에는 실제로 채점한 문제만 보여준다. 결과가 없는 문제를
     // correct=false로 꾸며 오답처럼 보이게 하면 점수·복습 신뢰가 깨진다.
-    questions: questionsParsed.data
+    questions: questions
       .filter((q) => resultsByQid.has(q.id))
       .map((q) => {
         const r = resultsByQid.get(q.id);
@@ -239,6 +260,7 @@ export async function getAttemptSummary(opts: {
           difficulty: q.difficulty,
           stem: q.stem,
           passage: q.passage,
+          visual: "visual" in q ? q.visual : undefined,
           choices: q.choices ?? null,
           answer: r?.answer ?? q.answer,
           explanation: q.explanation,
@@ -247,6 +269,8 @@ export async function getAttemptSummary(opts: {
           submitted: r?.submitted ?? null,
           correct: r?.correct ?? false,
           gradingNote: r?.gradingNote,
+          examPoints: r?.examPoints,
+          rubricFeedback: r?.rubricFeedback,
           partial: r?.partial,
           whyWrong: r?.whyWrong,
           llmPromoted: r?.llmPromoted,
@@ -502,7 +526,7 @@ interface QuizAttemptMetadata {
   materialId: string | null;
   courseId: string | null;
   title: string;
-  questions: Array<z.infer<typeof QuizQuestion>>;
+  questions: Array<{ id: number; topic: string }>;
 }
 
 async function loadQuizMetadata(
@@ -527,7 +551,11 @@ async function loadQuizMetadata(
         materialId: row.material_id,
         courseId: row.course_id,
         title: row.title,
-        questions: parsed.success ? parsed.data : [],
+        questions: parsed.success
+          ? parsed.data
+          : (z.array(ExamExtractedQuestion).safeParse(row.questions).data ?? []).map(
+              pastReviewQuestion,
+            ),
       });
     }
   }

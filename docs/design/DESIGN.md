@@ -343,7 +343,7 @@ AI가 개입하는 진입점은 모두 같은 orb로 표시. 화면 간 "AI"가 
 
 핵심 동작: `phase: "typing" | "hold" | "deleting"` 상태머신 + setTimeout 50~55ms 글자 추가, 24ms 글자 삭제, 1400ms hold.
 
-적용: `start-screen`, `tools/tools-entry-card`, `calendar/ai-entry-card`.
+적용: `start-screen`, `dashboard/tools/page.tsx`, `calendar/ai-entry-card`.
 
 ### 10-B-3. 좌측 ribbon + hover glow (.card-glow-ribbon)
 

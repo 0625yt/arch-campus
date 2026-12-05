@@ -54,7 +54,7 @@ describe.skipIf(process.env.RUN_PROMPT_EVAL !== "1")("other prompt regressions l
     expect(output.rejected).not.toBe(true);
     if (output.rejected) return;
     for (const requirement of output.requirements)
-      expect(evidenceMatches(source, requirement.quote)).toBe(true);
+      expect(evidenceMatches(source, requirement.quote), JSON.stringify(requirement)).toBe(true);
     expect(output.requirements.some((requirement) => requirement.weight === "high")).toBe(true);
   }, 120_000);
 

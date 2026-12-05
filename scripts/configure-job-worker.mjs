@@ -53,7 +53,7 @@ try {
         await db.query("select vault.update_secret($1,$2,$3)", [found.rows[0].id, value, key]);
       else await db.query("select vault.create_secret($1,$2)", [value, key]);
     }
-    const command = `select net.http_post(url:=(select decrypted_secret from vault.decrypted_secrets where name='arch_job_worker_url'),headers:=jsonb_build_object('Content-Type','application/json','Authorization','Bearer '||(select decrypted_secret from vault.decrypted_secrets where name='arch_job_worker_secret')),body:='{}'::jsonb,timeout_milliseconds:=10000);`;
+    const command = `select net.http_post(url:=(select decrypted_secret from vault.decrypted_secrets where name='arch_job_worker_url'),headers:=jsonb_build_object('Content-Type','application/json','Authorization','Bearer '||(select decrypted_secret from vault.decrypted_secrets where name='arch_job_worker_secret')),body:='{}'::jsonb,timeout_milliseconds:=55000);`;
     await db.query("select cron.schedule($1,$2,$3)", [name, "* * * * *", command]);
     await db.query("commit");
     process.stdout.write("Production recovery scheduled every minute; secret encrypted in Vault\n");

@@ -1,5 +1,10 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
+import {
+  PRESENTATION_MINUTES,
+  PRESENTATION_SLIDE_COUNT,
+  WorkspaceDraftFields,
+} from "@/lib/assignment-workspace";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { enqueueJob, markJobDone, markJobError, markJobRunning } from "@/lib/data/jobs";
 import { guardRateLimit } from "@/lib/ratelimit";
@@ -8,7 +13,8 @@ import {
   type PresentationGoal,
   runPresentation,
 } from "@/lib/services/presentation";
-import { getAdminSupabase } from "@/lib/supabase/admin";
+import { loadWizardMaterials, WizardMaterialIds } from "@/lib/services/wizard-sources";
+import { WIZARD_NOTES_LIMIT, WIZARD_RUBRIC_LIMIT } from "@/lib/wizard-limits";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -17,13 +23,16 @@ const AUDIENCE: PresentationAudience[] = ["교수님", "동기", "신입생", "�
 const GOAL: PresentationGoal[] = ["이해", "설득", "공유", "토론 유도"];
 
 const RequestSchema = z.object({
+  ...WorkspaceDraftFields,
+  conversationTool: z.literal("assignment").optional(),
   topic: z.string().min(1).max(200),
   audience: z.enum(AUDIENCE as [PresentationAudience, ...PresentationAudience[]]),
-  durationMin: z.union([z.literal(5), z.literal(10), z.literal(15), z.literal(20)]),
+  durationMin: PRESENTATION_MINUTES,
+  slideCount: PRESENTATION_SLIDE_COUNT.optional(),
   goal: z.enum(GOAL as [PresentationGoal, ...PresentationGoal[]]),
-  constraints: z.string().max(400).optional(),
-  /** 0~3개. 발표는 보통 자료 1건이라 cram보다 적게 */
-  materialIds: z.array(z.string().min(1)).max(3),
+  constraints: z.string().max(WIZARD_RUBRIC_LIMIT).optional(),
+  notes: z.string().max(WIZARD_NOTES_LIMIT).optional(),
+  materialIds: WizardMaterialIds,
 });
 
 /**
@@ -59,33 +68,15 @@ export async function POST(req: Request): Promise<NextResponse> {
     );
   }
 
-  // 자료 0건이면 본문 없이 진행. 1건 이상이면 본인 자료인지 확인.
-  let materials: Array<{
-    id: string;
-    title: string;
-    page_count: number | null;
-    full_text: string | null;
-  }> = [];
-  if (body.materialIds.length > 0) {
-    const admin = getAdminSupabase();
-    const { data, error: materialErr } = await admin
-      .from("materials")
-      .select("id, title, page_count, full_text")
-      .eq("owner_id", ownerId)
-      .in("id", body.materialIds);
-    if (materialErr) {
-      return NextResponse.json(
-        { ok: false, error: `자료 조회 실패: ${materialErr.message}` },
-        { status: 500 },
-      );
-    }
-    if (!data || data.length === 0) {
-      return NextResponse.json(
-        { ok: false, error: "선택한 자료가 본인 자료가 아니거나 삭제됐어요" },
-        { status: 404 },
-      );
-    }
-    materials = data;
+  if (body.materialIds.length + (body.workspaceSources?.length ?? 0) > 8) {
+    return NextResponse.json(
+      { ok: false, error: "참고 자료를 8개까지 연결할 수 있어요." },
+      { status: 400 },
+    );
+  }
+  const selected = await loadWizardMaterials(ownerId, body.materialIds);
+  if (!selected.ok) {
+    return NextResponse.json({ ok: false, error: selected.error }, { status: selected.status });
   }
 
   const { job } = await enqueueJob({
@@ -96,8 +87,13 @@ export async function POST(req: Request): Promise<NextResponse> {
       topic: body.topic,
       audience: body.audience,
       durationMin: body.durationMin,
+      slideCount: body.slideCount ?? null,
       goal: body.goal,
-      constraints: body.constraints ?? null,
+      constraints: body.assignmentRubric ?? body.constraints ?? null,
+      additionalRequest: body.additionalRequest ?? null,
+      outputMode: body.outputMode ?? null,
+      notes: body.notes ?? null,
+      conversationTool: body.conversationTool ?? null,
       materialIds: body.materialIds,
     },
   });
@@ -111,14 +107,13 @@ export async function POST(req: Request): Promise<NextResponse> {
         topic: body.topic,
         audience: body.audience,
         durationMin: body.durationMin,
+        slideCount: body.slideCount,
         goal: body.goal,
-        constraints: body.constraints,
-        materials: materials.map((m) => ({
-          id: m.id,
-          title: m.title,
-          pages: m.page_count,
-          fullText: m.full_text ?? "",
-        })),
+        constraints: body.assignmentRubric ?? body.constraints,
+        additionalRequest: body.additionalRequest,
+        outputMode: body.outputMode,
+        notes: body.notes,
+        materials: [...selected.materials, ...(body.workspaceSources ?? [])],
       });
 
       if (!result.ok) {

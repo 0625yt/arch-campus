@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  ArrowDown,
   ArrowUpRight,
   BookOpen,
   CalendarPlus,
@@ -12,13 +11,15 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { type CSSProperties, useMemo, useRef, useState } from "react";
 import { AppleShell } from "@/components/apple-shell";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { pingSidebarCourses } from "@/components/sidebar";
 import {
   academicTermKey,
   academicTermLabel,
   compareAcademicTerms,
-  isCourseInTerm,
   parseAcademicTermKey,
   type SemesterTerm,
 } from "@/lib/academic";
@@ -39,107 +40,119 @@ const filters = [
 export function StudyWorkspace({
   courses,
   recent,
+  hasUnassigned = false,
 }: {
   courses: CourseListItem[];
   recent: Activity[];
+  hasUnassigned?: boolean;
 }) {
+  const router = useRouter();
   const [filter, setFilter] = useState<(typeof filters)[number]["id"]>("all");
   const [query, setQuery] = useState("");
+  const [semesterConfirmation, setSemesterConfirmation] = useState<{
+    term: string;
+    label: string;
+    ids: string[];
+  } | null>(null);
+  const [semesterNotice, setSemesterNotice] = useState<{ error: boolean; text: string } | null>(
+    null,
+  );
   const searchRef = useRef<HTMLInputElement>(null);
   const termOptions = useMemo(() => collectCourseTerms(courses), [courses]);
-  const [selectedTermKey, setSelectedTermKey] = useState(() =>
-    termOptions[0] ? academicTermKey(termOptions[0].year, termOptions[0].term) : "",
-  );
-  const selectedTerm = parseAcademicTermKey(selectedTermKey);
+  const [selectedTermKey, setSelectedTermKey] = useState(termOptions[0]?.key ?? "");
+  const activeTerm = termOptions.find((option) => option.key === selectedTermKey) ?? termOptions[0];
+  const activeTermKey = activeTerm?.key ?? "";
+  const selectedTerm = parseAcademicTermKey(activeTermKey);
   const totalMaterials = courses.reduce((sum, course) => sum + course.materialCount, 0);
-  const normalized = query.trim().toLocaleLowerCase("ko-KR");
+  const searchTerms = searchText(query).split(/\s+/u).filter(Boolean);
+  const semesterCourses = courses.filter(
+    (course) => course.category === "semester" && courseTermKey(course) === activeTermKey,
+  );
   const visible = courses.filter(
     (course) =>
       (course.category === "personal"
         ? filter !== "semester"
-        : filter !== "personal" &&
-          Boolean(selectedTerm && isCourseInTerm(course, selectedTerm.year, selectedTerm.term))) &&
-      [course.name, course.professor, course.location].some((value) =>
-        value?.toLocaleLowerCase("ko-KR").includes(normalized),
+        : filter !== "personal" && courseTermKey(course) === activeTermKey) &&
+      searchTerms.every((term) =>
+        searchText(
+          [course.name, course.professor, course.location].filter(Boolean).join(" "),
+        ).includes(term),
       ),
   );
-  const visibleSemesterCount = courses.filter(
-    (course) =>
-      course.category === "semester" &&
-      Boolean(selectedTerm && isCourseInTerm(course, selectedTerm.year, selectedTerm.term)),
-  ).length;
+  const visibleSemesterCount = semesterCourses.length;
   const personalCount = courses.filter((course) => course.category === "personal").length;
-  const latest = recent[0];
+  const [latest, ...activityHistory] = recent;
+  const timetableHref = `/dashboard/calendar/import?kind=timetable${selectedTerm ? `&term=${activeTermKey}` : ""}`;
+
+  async function clearSemester() {
+    if (!semesterConfirmation) return;
+    try {
+      const response = await fetch("/api/courses/semester", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ term: semesterConfirmation.term, ids: semesterConfirmation.ids }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok)
+        throw new Error(result.error ?? "학기 과목을 삭제하지 못했어요.");
+      setSemesterNotice({
+        error: false,
+        text: `${semesterConfirmation.label} 과목 ${result.count}개를 삭제했어요.`,
+      });
+      setSemesterConfirmation(null);
+      pingSidebarCourses();
+      router.refresh();
+    } catch (error) {
+      setSemesterConfirmation(null);
+      setSemesterNotice({
+        error: true,
+        text: error instanceof Error ? error.message : "학기 과목을 삭제하지 못했어요.",
+      });
+    }
+  }
 
   return (
     <AppleShell width="wide" className={s.workspace}>
-      <div className={s.topline}>
-        <span>공부 공간</span>
-        <Link href="/dashboard">
-          내 캠퍼스 <ArrowUpRight size={14} aria-hidden />
-        </Link>
-      </div>
       <header className={s.hero}>
         <div className={s.heroCopy}>
-          <p className={s.eyebrow}>
-            MY STUDY SPACE <span aria-hidden> / 01</span>
-          </p>
-          <h1>
-            쌓이는 자료가
-            <br />
-            <span>내 실력이 되는 곳.</span>
-          </h1>
-          <p className={s.heroDescription}>
-            강의마다 한 공간. 자료를 읽고, 질문하고,
-            <br className={s.mobileBreak} /> 내 것으로 만드는 공부.
+          <h1>공부 공간</h1>
+          <p className={s.heroCount}>
+            과목 {courses.length}개 <span aria-hidden>·</span> 과목 자료 {totalMaterials}개
           </p>
           <div className={s.heroActions}>
-            <a href="#study-library" className={s.heroButton}>
-              내 과목 살펴보기 <ArrowDown size={15} aria-hidden />
-            </a>
-            <Link href="/dashboard/study/plans" className={s.heroButton}>
+            <Link href="/dashboard/study/plans">
               시험 준비실 <ArrowUpRight size={15} aria-hidden />
             </Link>
-            <span className={s.heroCount}>
-              과목 <b>{courses.length}</b>
-              <i aria-hidden />
-              자료 <b>{totalMaterials}</b>
-            </span>
+            <Link href="/dashboard/review">
+              오답 복습 <ArrowUpRight size={15} aria-hidden />
+            </Link>
           </div>
         </div>
-        <StudySculpture />
-      </header>
-
-      {latest && (
-        <Link href={latest.href} className={s.continue}>
-          <span className={s.continueIcon}>
-            <Clock3 size={18} aria-hidden />
-          </span>
-          <span className={s.continueBody}>
-            <small>마지막 공부에서 이어서</small>
+        {latest && (
+          <Link href={latest.href} className={s.resume}>
+            <span className={s.resumeLabel}>
+              <Clock3 size={14} aria-hidden /> 최근 활동 이어가기
+            </span>
             <strong>{latest.title}</strong>
-          </span>
-          <span className={s.continueKind}>{latest.kindLabel}</span>
-          <ArrowUpRight size={18} aria-hidden />
-        </Link>
-      )}
+            <span className={s.resumeFoot}>
+              {latest.kindLabel} <ArrowUpRight size={17} aria-hidden />
+            </span>
+          </Link>
+        )}
+      </header>
 
       <section id="study-library" className={s.library} aria-labelledby="study-library-title">
         <div className={s.sectionHeading}>
           <div>
-            <p className={s.sectionIndex}>YOUR LIBRARY</p>
-            <h2 id="study-library-title">
-              내 과목 <span>{courses.length.toString().padStart(2, "0")}</span>
-            </h2>
+            <h2 id="study-library-title">내 과목</h2>
           </div>
           <div className={s.libraryActions}>
-            <Link
-              href={`/dashboard/calendar/import?kind=timetable${selectedTermKey ? `&term=${selectedTermKey}` : ""}`}
-            >
+            <Link href={timetableHref}>
               <CalendarPlus size={15} aria-hidden />
               <span>시간표 등록</span>
             </Link>
             <AddPersonalButton variant="ghost" />
+            {hasUnassigned && <Link href="/dashboard/study/unassigned">과목 미분류 자료</Link>}
           </div>
         </div>
         <div className={s.toolbar}>
@@ -148,20 +161,17 @@ export function StudyWorkspace({
               <label className={s.termPicker}>
                 <span className="sr-only">공부할 학기</span>
                 <select
-                  value={selectedTermKey}
+                  value={activeTermKey}
                   onChange={(event) => {
                     setSelectedTermKey(event.target.value);
                     if (filter === "personal") setFilter("semester");
                   }}
                 >
-                  {termOptions.map(({ year, term }) => {
-                    const key = academicTermKey(year, term);
-                    return (
-                      <option key={key} value={key}>
-                        {academicTermLabel(year, term)}
-                      </option>
-                    );
-                  })}
+                  {termOptions.map(({ key, label }) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
                 </select>
               </label>
             )}
@@ -210,13 +220,42 @@ export function StudyWorkspace({
             )}
           </div>
         </div>
-        <p role="status" className={s.resultCount}>
-          {query
-            ? `“${query}” 검색 결과 ${visible.length}개`
-            : filter === "personal" || !selectedTerm
-              ? `${visible.length}개의 과목`
-              : `${academicTermLabel(selectedTerm.year, selectedTerm.term)} · ${visible.length}개의 과목`}
-        </p>
+        <div className={s.libraryStatus}>
+          <p role="status" className={s.resultCount}>
+            {searchTerms.length > 0
+              ? `“${query.trim()}” 검색 결과 ${visible.length}개`
+              : filter === "personal" || !activeTerm
+                ? `${visible.length}개의 과목`
+                : `${activeTerm.label} · ${visible.length}개의 과목`}
+          </p>
+          {selectedTerm && visibleSemesterCount > 0 && filter !== "personal" && (
+            <details className={s.management}>
+              <summary>학기 관리</summary>
+              <button
+                type="button"
+                className="ml-auto min-h-11 rounded-md px-2 text-xs text-fg-muted hover:bg-surface-strong hover:text-[var(--color-urgent)]"
+                onClick={() => {
+                  setSemesterNotice(null);
+                  setSemesterConfirmation({
+                    term: activeTermKey,
+                    label: academicTermLabel(selectedTerm.year, selectedTerm.term),
+                    ids: semesterCourses.map((course) => course.id),
+                  });
+                }}
+              >
+                이 학기 과목 전체 삭제
+              </button>
+            </details>
+          )}
+        </div>
+        {semesterNotice && (
+          <p
+            role={semesterNotice.error ? "alert" : "status"}
+            className="pb-2 text-sm text-fg-muted"
+          >
+            {semesterNotice.text}
+          </p>
+        )}
         {visible.length > 0 ? (
           <div className={s.courseGrid}>
             {visible.map((course, index) => (
@@ -227,20 +266,22 @@ export function StudyWorkspace({
           <div className={s.empty}>
             <BookOpen size={30} strokeWidth={1.2} aria-hidden />
             <h3>
-              {query
+              {searchTerms.length > 0
                 ? "찾는 과목이 없어요"
-                : courses.length === 0
-                  ? "첫 공부 공간을 만들어 보세요"
-                  : filter === "personal"
-                    ? "관심 있는 공부도 한곳에"
+                : filter === "personal"
+                  ? "개인 공부 주제를 추가해 보세요"
+                  : courses.length === 0
+                    ? "첫 공부 공간을 만들어 보세요"
                     : "이번 학기 과목을 불러오세요"}
             </h3>
             <p>
-              {query
+              {searchTerms.length > 0
                 ? "과목 이름이나 강의실을 짧게 입력해 보세요."
-                : "시간표를 올리면 과목이 한 번에 만들어져요. 개인 공부는 주제를 직접 추가할 수 있어요."}
+                : filter === "personal"
+                  ? "자격증이나 관심 분야 자료를 주제별로 모을 수 있어요."
+                  : "시간표를 올리면 과목이 한 번에 만들어져요. 개인 공부는 주제를 직접 추가할 수 있어요."}
             </p>
-            {query ? (
+            {searchTerms.length > 0 ? (
               <button
                 type="button"
                 onClick={() => {
@@ -253,34 +294,32 @@ export function StudyWorkspace({
               </button>
             ) : (
               <div className={s.emptyActions}>
-                <Link
-                  href={`/dashboard/calendar/import?kind=timetable${selectedTermKey ? `&term=${selectedTermKey}` : ""}`}
-                >
-                  시간표로 시작하기 <ArrowUpRight size={15} aria-hidden />
-                </Link>
-                <AddPersonalButton variant="ghost" />
+                {filter !== "personal" && (
+                  <Link href={timetableHref}>
+                    시간표로 시작하기 <ArrowUpRight size={15} aria-hidden />
+                  </Link>
+                )}
+                <AddPersonalButton variant={filter === "personal" ? "primary" : "ghost"} />
               </div>
             )}
           </div>
         )}
       </section>
 
-      {recent.length > 0 && (
+      {activityHistory.length > 0 && (
         <section className={s.activity} aria-labelledby="recent-study-title">
           <div className={s.sectionHeading}>
             <div>
-              <p className={s.sectionIndex}>IN PROGRESS</p>
-              <h2 id="recent-study-title">공부의 발자취</h2>
+              <h2 id="recent-study-title">최근 학습 기록</h2>
             </div>
             <Link className={s.textLink} href="/dashboard/history">
               전체 기록 <ArrowUpRight size={15} aria-hidden />
             </Link>
           </div>
           <ul>
-            {recent.map((activity, index) => (
+            {activityHistory.map((activity) => (
               <li key={activity.id}>
                 <Link href={activity.href}>
-                  <span className={s.activityNumber}>{String(index + 1).padStart(2, "0")}</span>
                   <span className={s.activityBody}>
                     <strong>{activity.title}</strong>
                     {activity.detail && <small>{activity.detail}</small>}
@@ -292,6 +331,18 @@ export function StudyWorkspace({
             ))}
           </ul>
         </section>
+      )}
+      {semesterConfirmation && (
+        <ConfirmDialog
+          open
+          title={`${semesterConfirmation.label} 과목 ${semesterConfirmation.ids.length}개 삭제`}
+          description="이 학기의 과목, 수업 시간표, 과목 성적과 시험 설정이 삭제돼요. 자료와 만들어 둔 문제는 과목 미분류에 보관돼요. 다른 학기와 개인 공부 과목은 유지됩니다."
+          confirmLabel="이 학기 과목 삭제"
+          destructive
+          focusCancel
+          onClose={() => setSemesterConfirmation(null)}
+          onConfirm={clearSemester}
+        />
       )}
     </AppleShell>
   );
@@ -321,9 +372,11 @@ function CourseCard({ course, index }: { course: CourseListItem; index: number }
         <div className={s.courseMenu}>
           <CourseActionsMenu {...props} />
         </div>
-        <Link className={s.courseLink} href={`/dashboard/study/${course.id}`}>
+        <Link
+          className={s.courseLink}
+          href={`/dashboard/study/${course.id}${course.materialCount ? "" : "#upload-zone"}`}
+        >
           <div className={s.courseTop}>
-            <span className={s.courseNumber}>{String(index + 1).padStart(2, "0")}</span>
             <span>
               {isPersonal
                 ? "개인 공부"
@@ -368,69 +421,31 @@ function CourseCard({ course, index }: { course: CourseListItem; index: number }
   );
 }
 
-function collectCourseTerms(
-  courses: CourseListItem[],
-): Array<{ year: number; term: SemesterTerm }> {
+function courseTermKey(course: CourseListItem) {
+  return course.semesterYear && course.semesterTerm
+    ? academicTermKey(course.semesterYear, course.semesterTerm)
+    : "undated";
+}
+
+function searchText(value: string) {
+  return value.normalize("NFC").trim().toLocaleLowerCase("ko-KR");
+}
+
+function collectCourseTerms(courses: CourseListItem[]) {
   const terms = new Map<string, { year: number; term: SemesterTerm }>();
   for (const course of courses) {
     if (course.category !== "semester" || !course.semesterYear || !course.semesterTerm) continue;
     const value = { year: course.semesterYear, term: course.semesterTerm };
     terms.set(academicTermKey(value.year, value.term), value);
   }
-  return [...terms.values()].sort(compareAcademicTerms);
-}
-
-function StudySculpture() {
-  const sculpture = useRef<HTMLDivElement>(null);
-  return (
-    <div
-      className={s.sculpture}
-      aria-hidden="true"
-      onPointerMove={(event) => {
-        if (
-          event.pointerType !== "mouse" ||
-          window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        )
-          return;
-        const box = event.currentTarget.getBoundingClientRect();
-        sculpture.current?.style.setProperty(
-          "--tilt-x",
-          `${((event.clientY - box.top) / box.height - 0.5) * -12}deg`,
-        );
-        sculpture.current?.style.setProperty(
-          "--tilt-y",
-          `${((event.clientX - box.left) / box.width - 0.5) * 16}deg`,
-        );
-      }}
-      onPointerLeave={() => {
-        sculpture.current?.style.setProperty("--tilt-x", "0deg");
-        sculpture.current?.style.setProperty("--tilt-y", "0deg");
-      }}
-    >
-      <div className={s.orbit} />
-      <div className={s.orbitSmall} />
-      <div ref={sculpture} className={s.sculptureTilt}>
-        <div className={s.documentStack}>
-          <div className={`${s.document} ${s.backDocument}`} />
-          <div className={`${s.document} ${s.midDocument}`} />
-          <div className={`${s.document} ${s.frontDocument}`}>
-            <span className={s.documentLabel}>arch / STUDY</span>
-            <BookOpen size={35} strokeWidth={1} />
-            <span className={s.documentTitle}>
-              작은 이해가
-              <br />
-              쌓이는 중.
-            </span>
-            <span className={s.documentLine} />
-            <span className={s.documentLine} />
-            <span className={s.documentFooter}>READ. THINK. CONNECT.</span>
-          </div>
-          <span className={s.floatingChip}>
-            <span>↗</span> 생각을 연결하다
-          </span>
-        </div>
-      </div>
-      <span className={s.sculptureCaption}>A SPACE FOR YOUR NEXT IDEA</span>
-    </div>
-  );
+  const options = [...terms.values()].sort(compareAcademicTerms).map(({ year, term }) => ({
+    key: academicTermKey(year, term),
+    label: academicTermLabel(year, term),
+  }));
+  if (
+    courses.some((course) => course.category === "semester" && courseTermKey(course) === "undated")
+  ) {
+    options.push({ key: "undated", label: "학기 미지정" });
+  }
+  return options;
 }

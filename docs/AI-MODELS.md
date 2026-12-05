@@ -1,6 +1,8 @@
-# AI 모델 운영 기준 — 2026-10-15
+# AI 모델 운영 기준 — 2026-12-05
 
 실제 호출 모델은 [`getModelIdFor()`](../src/lib/claude.ts)가 환경변수를 반영해 결정한다. `TOOL_MODEL`은 환경변수가 없는 기본값과 일치한다. 과거 비용 실측은 [COST.md](COST.md), 세부 내용 품질과 대용량 처리 변경은 [학습 품질 보고서](audit/2026-10-15-study-quality.md), 초기 평가와 라이브러리 변경은 [업그레이드 보고서](audit/2026-10-15-upgrades.md)를 참고한다.
+
+2026-10-15 운영 반영 당시 요약·출제·요약 검수·문제 검수·보조 채점을 기능별 모델 ID로 명시했고, 실제 PPTX 생성 기록과 장문 요약으로 확인했다. [운영 배포 기록](audit/2026-10-15-release.md)에 연결·검증 결과를 남겼다.
 
 ## 기본 모델
 
@@ -15,6 +17,13 @@
 | AI 회고 예약 슬롯 | `claude-haiku-4-5` | 기존 기본 유지. 학생이 직접 작성하는 회고와 별개이며 현재 서비스의 AI 호출 없음 |
 
 `wizard-exam`은 현재 호출자가 없는 예약 슬롯이다. 모델을 바꾼 사실을 새 기능 제공으로 세지 않는다.
+
+## 개인 구독 연결
+
+- 로컬의 ChatGPT 로그인과 모델 선택은 공식 Codex CLI를 사용하며 요약·출제를 실행하는 경로와 아직 연결되지 않았다.
+- OpenAI의 외부 웹서비스용 구독 사용 대기 신청을 제출했다. 운영 배포는 OpenAI의 구독 사용 권한과 웹 OAuth 클라이언트 심사 후 진행한다. [OpenAI 연동 안내](https://developers.openai.com/siwc/quickstart)
+- Anthropic 도입 문의는 접수를 확인했다. Claude 계정 구독과 API의 Linked billing은 서로 다른 정책이다. [Claude 지원 정책](https://code.claude.com/docs/en/legal-and-compliance)
+- Gemini API는 프로젝트 기준으로 사용량을 관리한다. 개인 구독으로 arch-campus의 외부 API 요청을 처리할 공개 승인 경로는 확인되지 않았다. [Gemini API 요금과 한도](https://ai.google.dev/gemini-api/docs/pricing)
 
 ## 지정 및 되돌리기
 
@@ -37,7 +46,9 @@ QUIZ_MODEL=sonnet
 
 ID는 코드 `MODELS`의 허용 목록으로 검증한다. 현재 허용값은 `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-3.1-pro-preview`, `gemini-2.5-flash`, `gemini-2.5-pro`, `claude-haiku-5-5`, `claude-haiku-4-5`, `claude-sonnet-4-6`, `claude-sonnet-5`. 알 수 없는 ID는 유료 요청 전에 오류로 중단한다. 오래된 모델은 계정별 가용성을 먼저 확인한다.
 
-`LLM_VENDOR=google|gemini`는 Google을 강제하지만 도구별 `*_MODEL_VENDOR=anthropic|claude`를 존중한다. 과거 `EXTRACT_MODEL`, `CHAT_MODEL`, `CHAT_FREE_MODEL`, `SYLLABUS_MODEL`, `QUIZ_GRADE_MODEL`, `QUIZ_VERIFY_MODEL` 설정도 지원한다. `QUIZ_MODEL`은 Anthropic 공급자를 선택했을 때만 사용한다. `PDF_OCR_VENDOR=anthropic`은 PDF 파서의 기존 OCR 비활성 스위치이기도 하므로 PDF OCR을 재활성화할 때 함께 제거해야 한다.
+`LLM_VENDOR=google|gemini`는 Google을 강제하지만 도구별 `*_MODEL_VENDOR=anthropic|claude`를 존중한다. 과거 `EXTRACT_MODEL`, `CHAT_MODEL`, `CHAT_FREE_MODEL`, `SYLLABUS_MODEL`, `QUIZ_GRADE_MODEL`, `QUIZ_VERIFY_MODEL` 설정도 지원한다. `QUIZ_MODEL`은 Anthropic 공급자를 선택했을 때만 사용한다. `PDF_OCR_VENDOR=off|none`은 PDF OCR을 비활성화한다. `PDF_OCR_VENDOR=anthropic`은 모델 ID나 공급자가 별도로 지정되지 않았을 때 OCR 공급자로 Anthropic을 선택한다.
+
+기능은 지정된 모델로만 실행한다. 공급자가 크레딧 부족이나 결제 계정 오류를 반환하면 작업을 중단하고 이유를 표시한다. 결제 상태를 해결한 뒤 같은 기능을 다시 실행한다.
 
 ## 비용 및 검증
 

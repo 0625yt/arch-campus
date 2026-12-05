@@ -3,12 +3,21 @@ import { z } from "zod";
 import { runQuizJob, runSummarizeJob, stripExt } from "@/app/api/materials/route";
 import { pickRequestContext, recordAudit } from "@/lib/audit";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
-import { enqueueJob } from "@/lib/data/jobs";
-import { ParserRejectedError, parseDocument } from "@/lib/parsers";
+import { enqueueJob, markJobError } from "@/lib/data/jobs";
+import {
+  materialUploadFingerprint,
+  reuseMaterialRegistration,
+} from "@/lib/data/material-registrations";
+import { recordUploadFailure } from "@/lib/data/operation-incidents";
+import { parseDocument } from "@/lib/parsers";
+import { assertDocumentContent } from "@/lib/parsers/content";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
+import { dispatchMaterialJob } from "@/lib/services/dispatch-material-job";
 import type { Difficulty } from "@/lib/services/quiz";
 import { downloadMaterialFile } from "@/lib/storage";
+import { SUMMARY_SCOPES } from "@/lib/summary-scope";
 import { getAdminSupabase } from "@/lib/supabase/admin";
+import { isOwnedMaterialPath } from "@/lib/upload-policy";
 
 /** 현재 파서가 읽지 못하는 구형 Office/HWP 계열. 최신 OOXML은 직접 추출한다. */
 const REJECT_EXTENSIONS = new Set(["ppt", "doc", "xls", "hwp", "hwpx", "odt", "odp", "rtf"]);
@@ -34,13 +43,15 @@ const Body = z.object({
   /** UploadZone이 라우팅에 쓸 materialId — upload-url 응답으로 받음 */
   materialId: z.string().uuid(),
   courseId: z.string().uuid().optional(),
+  studyPeriod: z.enum(["midterm", "final"]).optional(),
   title: z.string().max(200).optional(),
   type: z.enum(ALLOWED_TYPES).optional(),
   difficulty: z.enum(["쉬움", "보통", "어려움"]).optional(),
-  // direct-upload도 동일 — 1~50, 미지정 시 10
+  // 명시한 개수는 API 호출자의 업로드 시 출제 요청이다.
   count: z.coerce.number().int().min(1).max(50).optional(),
   /** 업로드 모달에서 사용자가 입력한 한 줄 요약 요청. 120자 cap. */
   intentNote: z.string().max(120).optional(),
+  summaryScope: z.enum(SUMMARY_SCOPES).optional(),
 });
 
 interface PipelineOk {
@@ -49,8 +60,8 @@ interface PipelineOk {
   parser: string;
   pageCount: number | null;
   jobs: {
-    summarize: { id: string; status: "pending" | "running" | "done" | "error" | "cancelled" };
-    quiz: { id: string; status: "pending" | "running" | "done" | "error" | "cancelled" };
+    summarize?: { id: string; status: "pending" | "running" | "done" | "error" | "cancelled" };
+    quiz?: { id: string; status: "pending" | "running" | "done" | "error" | "cancelled" };
   };
 }
 
@@ -70,7 +81,7 @@ interface PipelineErr {
  *   3) Storage에서 파일 다운로드
  *   4) 파싱 (실패는 placeholder)
  *   5) materials 행 INSERT (id = 클라이언트가 받은 materialId)
- *   6) summarize · quiz 잡 큐잉 + after()로 백그라운드 실행
+ *   6) 요약 또는 기출 추출 작업을 백그라운드에서 실행
  *
  * 기존 /api/materials POST(멀티파트)와 5단계 이후는 동일 — runSummarizeJob·runQuizJob을
  * 그대로 import해서 재사용.
@@ -106,7 +117,7 @@ export async function POST(
   }
 
   // storagePath가 본인 영역인지 확인 — admin.ts §4-1 storage 가드
-  if (!body.storagePath.startsWith(`${ownerId}/`)) {
+  if (!isOwnedMaterialPath(ownerId, body.storagePath)) {
     return NextResponse.json(
       { ok: false, error: "다른 사용자 영역엔 접근할 수 없어요" },
       { status: 403 },
@@ -126,6 +137,7 @@ export async function POST(
   }
 
   const mimeType = body.mimeType ?? "application/octet-stream";
+  const originalFiles = [{ storagePath: body.storagePath, filename: body.filename }];
   const admin = getAdminSupabase();
   if (body.courseId) {
     const course = await admin
@@ -134,11 +146,19 @@ export async function POST(
       .eq("id", body.courseId)
       .eq("owner_id", ownerId)
       .maybeSingle();
-    if (course.error)
+    if (course.error) {
+      recordUploadFailure({
+        ownerId,
+        filenames: [body.filename],
+        files: originalFiles,
+        stage: "register-material",
+        message: `과목 조회 실패 (${course.error.code})`,
+      });
       return NextResponse.json(
         { ok: false, error: "과목을 확인하지 못했어요. 다시 시도해주세요." },
         { status: 503 },
       );
+    }
     if (!course.data)
       return NextResponse.json(
         { ok: false, error: "자료를 등록할 과목을 찾을 수 없어요." },
@@ -147,6 +167,19 @@ export async function POST(
   }
   const title = (body.title ?? "").trim() || stripExt(body.filename);
   const type: MaterialType = body.type ?? "lecture";
+  const summaryScope = type === "exam" ? undefined : body.summaryScope;
+  const uploadFingerprint = materialUploadFingerprint({
+    mode: "single",
+    courseId: body.courseId ?? null,
+    ...(body.courseId && body.studyPeriod ? { studyPeriod: body.studyPeriod } : {}),
+    title,
+    type,
+    difficulty: body.difficulty ?? "보통",
+    count: body.count ?? 10,
+    intentNote: body.intentNote?.trim() ?? "",
+    ...(summaryScope && summaryScope !== "full" ? { summaryScope } : {}),
+    sources: [{ storagePath: body.storagePath, filename: body.filename, mimeType }],
+  });
 
   // 1) materials 행 즉시 INSERT (placeholder — full_text·page_count는 after()에서 채움)
   //    parse를 응답 전에 돌리면 5~15초 걸려 사용자가 dock을 못 보고 페이지 이동 시
@@ -158,6 +191,7 @@ export async function POST(
       id: body.materialId,
       owner_id: ownerId,
       course_id: body.courseId ?? null,
+      study_period: body.courseId ? (body.studyPeriod ?? null) : null,
       title,
       type,
       original_filename: body.filename,
@@ -170,8 +204,62 @@ export async function POST(
     .single();
 
   if (materialErr || !material) {
+    if (materialErr?.code === "23505") {
+      try {
+        const existing = await reuseMaterialRegistration({
+          ownerId,
+          materialId: body.materialId,
+          fingerprint: uploadFingerprint,
+          expectQuiz: type !== "exam" && body.count !== undefined,
+          legacySingle: {
+            storagePath: body.storagePath,
+            filename: body.filename,
+            courseId: body.courseId ?? null,
+          },
+        });
+        if (existing.kind === "reused")
+          return NextResponse.json({
+            ok: true,
+            materialId: body.materialId,
+            parser: "registered",
+            pageCount: existing.pageCount,
+            jobs: existing.jobs,
+          });
+        return NextResponse.json(
+          {
+            ok: false,
+            error:
+              existing.kind === "pending"
+                ? "자료 등록을 준비하고 있어요. 잠시 후 자료 목록을 확인해주세요."
+                : "이미 다른 조건으로 등록된 자료예요. 자료 목록에서 확인해주세요.",
+          },
+          { status: 409 },
+        );
+      } catch {
+        recordUploadFailure({
+          ownerId,
+          filenames: [body.filename],
+          files: originalFiles,
+          stage: "register-material",
+          message: "기존 등록 상태를 조회하지 못했어요.",
+        });
+        return NextResponse.json(
+          { ok: false, error: "등록 상태를 확인하지 못했어요. 잠시 후 다시 시도해주세요." },
+          { status: 503 },
+        );
+      }
+    }
+    recordUploadFailure({
+      ownerId,
+      filenames: [body.filename],
+      files: originalFiles,
+      stage: "register-material",
+      message: materialErr
+        ? `자료 등록 실패 (${materialErr.code})`
+        : "등록된 자료를 찾을 수 없어요.",
+    });
     return NextResponse.json(
-      { ok: false, error: `materials 저장 실패: ${materialErr?.message ?? "unknown"}` },
+      { ok: false, error: "자료를 등록하지 못했어요. 원본 파일을 유지한 채 다시 시도해주세요." },
       { status: 500 },
     );
   }
@@ -189,69 +277,70 @@ export async function POST(
   });
 
   // 2) 잡 enqueue도 응답 전에 — dock 폴링이 즉시 잡음
-  const [summarizeEnqueue, quizEnqueue] = await Promise.all([
-    enqueueJob({
-      ownerId,
-      materialId: material.id,
-      tool: "summarize",
-      inputParams: { materialId: material.id, title, type },
-    }),
-    enqueueJob({
-      ownerId,
-      materialId: material.id,
-      tool: "quiz",
-      inputParams: {
-        materialId: material.id,
-        difficulty: body.difficulty ?? "보통",
-        count: body.count ?? 10,
-      },
-    }),
+  const [summaryJob, quizEnqueue] = await Promise.all([
+    type === "exam"
+      ? Promise.resolve(null)
+      : enqueueJob({
+          ownerId,
+          materialId: material.id,
+          tool: "summarize",
+          inputParams: {
+            materialId: material.id,
+            title,
+            type,
+            intentNote: body.intentNote,
+            summaryScope,
+            uploadFingerprint,
+            uploadQuiz: body.count !== undefined,
+          },
+        }),
+    type === "exam" || body.count !== undefined
+      ? enqueueJob({
+          ownerId,
+          materialId: material.id,
+          tool: "quiz",
+          inputParams: {
+            uploadFingerprint,
+            ...(type === "exam" ? { mode: "extract-exam" } : {}),
+            materialId: material.id,
+            difficulty: body.difficulty ?? "보통",
+            count: body.count ?? 10,
+          },
+        })
+      : null,
   ]);
+  const uploadJobs = [summaryJob, quizEnqueue].filter((entry) => entry !== null);
 
   // 3) 무거운 작업 전부 백그라운드: download → parseDocument → summarize/quiz
   //    PDF·최신 Office·이미지·텍스트를 여기서 직접 추출한다.
   after(async () => {
     let bytes: Uint8Array;
     try {
-      bytes = await downloadMaterialFile(body.storagePath);
+      bytes = await downloadMaterialFile(body.storagePath, ownerId);
     } catch (e) {
-      const errMsg = e instanceof Error ? e.message : "파일을 못 찾았어요";
-      await Promise.all([
-        markBgJobError(summarizeEnqueue.job.id, ownerId, errMsg),
-        markBgJobError(quizEnqueue.job.id, ownerId, errMsg),
-      ]);
+      const errMsg =
+        e instanceof Error ? `원본 파일 읽기 실패 · ${e.message}` : "원본 파일을 못 찾았어요";
+      await Promise.all(uploadJobs.map(({ job }) => markBgJobError(job.id, ownerId, errMsg)));
       return;
     }
 
     let parsed: Awaited<ReturnType<typeof parseDocument>>;
     try {
       parsed = await parseDocument({
+        ownerId,
         bytes,
         filename: body.filename,
         mimeType,
       });
+      assertDocumentContent(parsed);
     } catch (e) {
-      if (e instanceof ParserRejectedError) {
-        const message = e.message;
-        parsed = {
-          text: `[자동 추출 실패]\n파일명: ${body.filename}\n사유: ${message}`,
-          sanitizedText: `[자동 추출 실패]\n파일명: ${body.filename}\n사유: ${message}`,
-          mimeType,
-          source: "rejected",
-          warnings: [message],
-        };
-      } else {
-        const errMsg = e instanceof Error ? e.message : "파싱 실패";
-        await Promise.all([
-          markBgJobError(summarizeEnqueue.job.id, ownerId, errMsg),
-          markBgJobError(quizEnqueue.job.id, ownerId, errMsg),
-        ]);
-        return;
-      }
+      const errMsg = e instanceof Error ? `본문 추출 실패 · ${e.message}` : "본문 추출 실패";
+      await Promise.all(uploadJobs.map(({ job }) => markBgJobError(job.id, ownerId, errMsg)));
+      return;
     }
 
     // parse 결과로 materials row 보정
-    await admin
+    const { error: saveError } = await admin
       .from("materials")
       .update({
         page_count: parsed.pageCount ?? null,
@@ -259,35 +348,47 @@ export async function POST(
       })
       .eq("id", material.id)
       .eq("owner_id", ownerId);
+    if (saveError) {
+      const message = "추출한 본문을 저장하지 못했어요. 다시 시도해주세요.";
+      await Promise.all(uploadJobs.map(({ job }) => markBgJobError(job.id, ownerId, message)));
+      return;
+    }
 
-    // 순차 실행 — Anthropic concurrent connection · 분당 토큰 limit 보호.
-    await runSummarizeJob({
-      jobId: summarizeEnqueue.job.id,
-      ownerId,
-      materialId: material.id,
-      title,
-      type,
-      fullText: parsed.text,
-      sanitizedText: parsed.sanitizedText,
-      pageCount: parsed.pageCount ?? null,
-      parserWarnings: parsed.warnings,
-      intentNote: body.intentNote?.trim() || undefined,
-    });
-    await runQuizJob({
-      jobId: quizEnqueue.job.id,
-      ownerId,
-      materialId: material.id,
-      courseId: body.courseId ?? null,
-      title,
-      type,
-      fullText: parsed.text,
-      sanitizedText: parsed.sanitizedText,
-      pageCount: parsed.pageCount ?? null,
-      mimeType: parsed.mimeType,
-      parserWarnings: parsed.warnings,
-      difficulty: (body.difficulty ?? "보통") as Difficulty,
-      requestedCount: body.count ?? 10,
-    });
+    // Slow OCR must not consume the generation jobs' entire function lifetime.
+    const [summaryDispatched, quizDispatched] = await Promise.all([
+      summaryJob ? dispatchMaterialJob({ ownerId, jobId: summaryJob.job.id }) : true,
+      quizEnqueue ? dispatchMaterialJob({ ownerId, jobId: quizEnqueue.job.id }) : true,
+    ]);
+    if (summaryJob && !summaryDispatched)
+      await runSummarizeJob({
+        jobId: summaryJob.job.id,
+        ownerId,
+        materialId: material.id,
+        title,
+        type,
+        fullText: parsed.text,
+        sanitizedText: parsed.sanitizedText,
+        pageCount: parsed.pageCount ?? null,
+        parserWarnings: parsed.warnings,
+        intentNote: body.intentNote?.trim() || undefined,
+        summaryScope,
+      });
+    if (quizEnqueue && !quizDispatched)
+      await runQuizJob({
+        jobId: quizEnqueue.job.id,
+        ownerId,
+        materialId: material.id,
+        courseId: body.courseId ?? null,
+        title,
+        type,
+        fullText: parsed.text,
+        sanitizedText: parsed.sanitizedText,
+        pageCount: parsed.pageCount ?? null,
+        mimeType: parsed.mimeType,
+        parserWarnings: parsed.warnings,
+        difficulty: (body.difficulty ?? "보통") as Difficulty,
+        requestedCount: body.count ?? 10,
+      });
   });
 
   return NextResponse.json({
@@ -296,13 +397,14 @@ export async function POST(
     parser: "pending",
     pageCount: null,
     jobs: {
-      summarize: { id: summarizeEnqueue.job.id, status: summarizeEnqueue.job.status },
-      quiz: { id: quizEnqueue.job.id, status: quizEnqueue.job.status },
+      ...(summaryJob
+        ? { summarize: { id: summaryJob.job.id, status: summaryJob.job.status } }
+        : {}),
+      ...(quizEnqueue ? { quiz: { id: quizEnqueue.job.id, status: quizEnqueue.job.status } } : {}),
     },
   });
 }
 
 async function markBgJobError(jobId: string, ownerId: string, message: string): Promise<void> {
-  const { markJobError } = await import("@/lib/data/jobs");
   await markJobError({ jobId, ownerId, errorMessage: message });
 }

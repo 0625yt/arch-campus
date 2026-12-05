@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
+import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
 import { type ChatCitation, startChatTurn } from "@/lib/services/chat";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -119,9 +120,15 @@ export async function POST(
     return NextResponse.json({ ok: false, error: "메시지가 비어있어요" }, { status: 400 });
   }
 
-  const result = await startChatTurn({ ownerId, threadId, userMessage: message });
-  if (!result.ok) {
-    return NextResponse.json({ ok: false, error: result.error }, { status: result.status });
+  try {
+    const result = await startChatTurn({ ownerId, threadId, userMessage: message });
+    if (!result.ok) {
+      return NextResponse.json({ ok: false, error: result.error }, { status: result.status });
+    }
+    return result.response;
+  } catch (error) {
+    if (error instanceof ProviderBillingError)
+      return NextResponse.json({ ok: false, error: error.message }, { status: 502 });
+    throw error;
   }
-  return result.response;
 }

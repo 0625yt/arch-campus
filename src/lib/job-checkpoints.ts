@@ -31,3 +31,22 @@ export function lastProcessingCheckpoint(value: unknown): JobCheckpoint | null {
     ) ?? null
   );
 }
+
+export function jobStageLabel(stage: string): string {
+  return (
+    {
+      queued: "대기",
+      "retry-queued": "자동 복구 대기",
+      processing: "입력 준비",
+      "rebuilding-input": "입력 복구",
+      "generating-summary": "요약 생성",
+      "generating-quiz": "문제 생성",
+      "verifying-output": "결과 검증·저장",
+      "upload-url": "업로드 URL 발급",
+      "register-material": "자료 등록",
+      completed: "완료",
+      failed: "실패",
+      cancelled: "취소",
+    }[stage] ?? stage
+  );
+}

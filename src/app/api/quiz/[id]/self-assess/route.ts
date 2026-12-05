@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { getAttemptResults, upsertAttemptResults } from "@/lib/data/attempts";
+import { savePastAttempt } from "@/lib/services/save-past-attempt";
 import { applySelfAssessment } from "@/lib/services/self-assessment";
+import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
 const Body = z.object({
@@ -29,7 +31,20 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
   if (!current?.submitted)
     return NextResponse.json({ error: "채점된 답안을 찾지 못했어요" }, { status: 404 });
   const result = applySelfAssessment(current, body.data.accepted);
-  const stored = await upsertAttemptResults({ ...scope, newResults: [result] });
+  const quiz = await getAdminSupabase()
+    .from("quizzes")
+    .select("mode")
+    .eq("id", quizId)
+    .eq("owner_id", ownerId)
+    .maybeSingle();
+  const stored =
+    quiz.data?.mode === "extracted"
+      ? await (async () => {
+          await savePastAttempt({ ...scope, result });
+          const all = await getAttemptResults(scope);
+          return all ? { score: all.filter((r) => r.correct).length, total: all.length } : null;
+        })()
+      : await upsertAttemptResults({ ...scope, newResults: [result] });
   if (!stored)
     return NextResponse.json({ error: "채점 변경을 저장하지 못했어요" }, { status: 500 });
   return NextResponse.json({ ok: true, result, score: stored.score, total: stored.total });

@@ -34,6 +34,7 @@ export async function proxy(request: NextRequest) {
   if (!supabaseUrl || !supabaseKey) return response;
 
   const supabase = createServerClient<Database>(supabaseUrl, supabaseKey, {
+    cookieOptions: { secure: process.env.NODE_ENV === "production" },
     cookies: {
       getAll() {
         return request.cookies.getAll();

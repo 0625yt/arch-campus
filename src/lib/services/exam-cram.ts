@@ -1,5 +1,6 @@
 import "server-only";
 import { estimateCost, generate, getModelIdFor, getModelVendor } from "@/lib/claude";
+import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { loadPrompt } from "@/lib/prompts";
 import {
   ExamCramOutput,
@@ -124,7 +125,10 @@ export async function runExamCram(input: ExamCramInput): Promise<ExamCramResult>
     return {
       ok: false,
       stage: "ai",
-      error: "벼락치기 계획을 만들지 못했어요. 잠시 후 다시 시도해주세요.",
+      error:
+        e instanceof ProviderBillingError
+          ? e.message
+          : "벼락치기 계획을 만들지 못했어요. 잠시 후 다시 시도해주세요.",
     };
   }
 

@@ -5,14 +5,15 @@
 강의자료 업로드 → 요약·자료 질문 → 연습 문제 → 채점·오답 복습을 연결한다. 학기별 시간표와 수강 과목의 학점·등급·누적 평점을 한곳에서 관리한다.
 
 - [운영 사이트](https://arch-campus.vercel.app)
-- [시험 준비실·오늘의 공부](docs/STUDY-PLANS.md): 시험 범위·하루 시간·완료/미룸·집중 타이머 연결, 0043 운영 적용은 남음
+- [2026-12-05 변경·삭제·운영 점검](docs/audit/2026-12-05-workspace-refresh.md) · [파일별 변경 목록](docs/audit/2026-12-05-change-inventory.md)
+- [시험 준비실·오늘의 공부](docs/STUDY-PLANS.md): 시험 범위·하루 시간·완료/미룸·집중 타이머 연결
 - [2026-10-07 서비스 점검](docs/audit/2026-10-07-service-gaps.md): 일정 알림 구현·보안 패치·남은 우선순위
 - [기능 현황](docs/STATUS.md): 구현·부분 구현·미구현 구분
 - [2026-09-22 보완 보고서](docs/audit/2026-09-22-hardening.md): 테스트 근거·제약·수정 사항
 - [2026-09-25 학기·성적 보고서](docs/audit/2026-09-25-semester-gradebook.md): 학기 시간표·학점·평점 구현과 운영 DB 검증
 - [2026-10-01 학습·백업 검증](docs/audit/2026-10-01-learning-recovery.md): 모바일 회고 저장·1,005개 일정 내보내기·관리자 접근 차단
 - [2026-10-01 프롬프트 품질 검증](docs/audit/2026-10-01-prompt-quality.md): 가상 문항 정확성·비용 비교와 출처·일정 보완
-- [프롬프트 운영](docs/PROMPTS.md): 실행되는 MD·검증 경계·실제 AI 평가 방법
+- [프롬프트 운영](docs/PROMPTS.md) · [기술 도구와 라이브러리 점검](docs/TOOLCHAIN.md)
 - [다음 작업](docs/NEXT-STEPS.md), [실제 구조](docs/ARCHITECTURE.md), [제품 로드맵](docs/PRODUCT.md)
 
 ## 현재 제공하는 기능
@@ -25,13 +26,13 @@
 | 자료함 | 업로드, 제목 검색·요약 필터, 이동·삭제, 비동기 처리 상태·오류 복구 |
 | 학습 | 요약, PDF 분할 보기, 출처 이동, 자료 챗·자유 챗, 문제 생성·기출 추출·채점·오답, FSRS 복습, 풀이별 회고 |
 | 일정 | 월·주·일·연 뷰, 일정 CRUD, 자연어 입력, 시간표·강의계획서 추출·확인·저장, ICS·학업 데이터 JSON 내보내기 |
-| 도구 | 발표, 리포트 구조, 요구사항 체크, 벼락치기 계획, 독후감의 5개 위저드 |
+| 도구 | 도구 카탈로그의 과제·발표·시험 11개 항목. 과제 도우미·채팅·제출 전 검토·발표·리포트·벼락치기·독후감·커스텀 도구와 공부·복습 연결. 최신 검색은 작업 트리에 있음 |
 | 계정 | 이메일/Google 로그인, 온보딩, 비밀번호 재설정, 전체 로그아웃·계정 삭제, TOTP 등록 UI |
 | 운영 | 피드백 수집·관리, 작업 상태, 사용자별 데이터 격리, 호출 제한 |
 
-**운영 제공 전:** 일정 푸시 알림은 코드 구현·회귀 검사까지 완료했으며, 0042·전송 키·배포·예약·실기기 수신 검사가 남아 있습니다. [알림 운영 가이드](docs/PUSH-REMINDERS.md) 참고.
+**운영 확인:** 일정 알림과 시험 준비실의 DB 설정을 확인했다. 작업 복구와 일정 알림 예약은 활성 상태이며, 실기기 푸시 수신과 실제 학생의 준비실 재사용은 후속 검사 항목이다. [알림 운영](docs/PUSH-REMINDERS.md) · [시험 준비실](docs/STUDY-PLANS.md)
 
-시험 준비실과 Today의 공부 실행 계획은 코드에 추가했습니다. 여러 시험의 하루 시간 배분, 완료·미룸·재배치, 집중 타이머, 최대 5문제 복습, 시험 범위와 풀이 완료 연결을 제공합니다. 실제 서비스 제공에는 0043 DB 적용과 배포가 필요합니다. [기능·운영 가이드](docs/STUDY-PLANS.md) 참고.
+**계정 연결:** `yt030625@archcampus.kr`은 다음 메일에서 수신을 확인했다. 서비스 웹 주소는 Vercel 주소를 사용한다. ChatGPT는 로컬 계정 연결·모델 선택을 구현했고, OpenAI 대기 신청을 제출했다. Claude는 Anthropic에 문의를 접수했다. [운영 점검과 공급자별 상태](docs/audit/2026-12-05-workspace-refresh.md)
 
 **아직 제공하지 않음:** 매일 복습 푸시, 외부 캘린더 양방향 동기화, 결제·사용량 과금, 친구 초대 보상, 합격·코호트 성과 통계, 팀플·진로 위저드. MFA 로그인 화면·서버 AAL2 검증과 DB 직접 접근 제한 정책은 운영 DB에 적용했다. 복구 코드는 아직 제공하지 않는다.
 
@@ -55,21 +56,22 @@ npm run test:e2e                # 로컬 3010, 모바일·태블릿·노트북
 npm run test:prompt-flows      # 실제 API·요약·문제·일정, 임시 계정·기존 키 AI 과금; 서버 필요
 npm run test:learning-flows    # 실제 DB 임시 계정·모바일 회고·1,005개 일정 백업; 실행 중인 서버 필요
 npm run typecheck
+npm run verify:migrations       # 로컬 SQL 목록과 연결 DB 이력만 비교
 npm run build
-npm run check                  # 저장소 전체 규칙 검사; 잔여 문제는 점검 보고서 참조
+npm run check                  # 소스 코드 규칙 검사; 문서 링크는 check:docs
 ```
 
 `E2E_BASE_URL`은 테스트할 외부 주소, `E2E_STORAGE_STATE`는 전용 테스트 계정의 세션 파일이다. 세션 파일은 비밀정보이며 커밋하지 않는다. `test:learning-flows`는 `.env.local`의 Supabase에 임시 계정 2개와 검증 데이터를 생성하고 끝나면 삭제한다. AI 호출·메일 발송은 하지 않는다. UI 테스트 일부는 로컬 개발용 예시 데이터와 가짜 네트워크 응답을 사용한다. 테스트 통과를 실제 AI 품질·다른 사용자 데이터 격리 전체 검증으로 해석하지 않는다.
 
 ## 기술 구성
 
-Next.js App Router · React 19 · TypeScript · Tailwind CSS 4 · Supabase Auth/Postgres/Storage · Vercel AI SDK 6 · Zod · Vitest · Playwright/axe · Biome.
+Next.js App Router · React 19 · TypeScript · Tailwind CSS 4 · Supabase Auth/Postgres/Storage · Vercel AI SDK 6 · Zod · Vitest · Playwright/axe · Biome. 버전과 도입 후보는 [기술 도구 점검](docs/TOOLCHAIN.md)에 정리했다.
 
 - 모델 선택의 단일 출처: `src/lib/claude.ts`의 **`getModelIdFor()`/`resolveModel()`**. `TOOL_MODEL`만 읽으면 분기에서 바뀌는 기본값을 놓친다.
-- 기본 주요 모델: 요약·문제·챗은 Gemini 3.5 Flash-Lite, 발표 등 위저드는 Gemini 3.6 Flash, 시간표·강의계획서는 Gemini 3.1 Pro Preview. 환경변수로 달라질 수 있다.
+- 코드 기본값은 요약·문제 생성 Haiku 5.5, 발표·과제 Gemini 3.8 Flash, 챗 Gemini 3.5 Flash-Lite, 시간표·강의계획서 Gemini 3.1 Pro Preview다. 운영 환경변수가 우선한다.
 - Google 기본 경로는 `GOOGLE_GENERATIVE_AI_API_KEY`, Anthropic을 선택한 경로는 `ANTHROPIC_API_KEY` 필요. 자동으로 다른 회사의 모델로 전환되는 장애 복구를 가정하지 않는다.
 - 자료: PDF/DOCX/PPTX/XLSX/TXT/MD 및 이미지. HWP/HWPX는 별도 변환 서비스 설정 필요. 구형 DOC/PPT/XLS는 기본 파서에서 거절한다.
-- 저장소의 0001~0041 SQL 마이그레이션은 검증된 연결 DB에 적용했다. 알림용 0042는 새 파일이며 운영에는 미적용이다. 학기·성적, 비용 예약, FSRS 복습, 학기 목표, 풀이 회고, 작업 단계 이력을 포함한다.
+- 2026-12-05 읽기 전용 조회 기준 연결 DB에 0001~0055 이력이 있고, 과제 작업공간용 0056은 작업 트리에 있다. 새 환경의 DB 상태는 `npm run verify:migrations`로 확인한다.
 - 분산 호출 제한: `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`. 없으면 **Supabase 공유 제한**을 사용한다. 공유 저장소 장애·운영 설정 누락은 503으로 차단하며 메모리는 공유 저장소가 없는 개발/테스트 전용이다.
 
 ## 개발과 배포

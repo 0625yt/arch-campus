@@ -1,16 +1,21 @@
 import { notFound } from "next/navigation";
+import { AppleShell } from "@/components/apple-shell";
 import { GlobalTopbar } from "@/components/global-topbar";
 import { MobileTabBar, MobileTopbar } from "@/components/mobile-nav";
+import type { EventView } from "@/lib/data/events";
 import type { CourseListItem } from "@/lib/data/materials";
+import { kstDateKey } from "@/lib/kst";
 import { CalendarBoard } from "../../dashboard/calendar/calendar-board";
 import styles from "../../dashboard/campus.module.css";
 import { DashboardClient } from "../../dashboard/dashboard-client";
 import { QuizResultView } from "../../dashboard/quiz/[quizId]/quiz-result-view";
 import { GenerateButton } from "../../dashboard/study/[course]/[material]/generate-button";
 import { ReplaceFailedMaterial } from "../../dashboard/study/[course]/[material]/replace-failed-material";
+import { ExamEditor } from "../../dashboard/study/[course]/exam/exam-editor";
 import { UploadZone } from "../../dashboard/study/[course]/upload-zone";
 import { StudyWorkspace } from "../../dashboard/study/study-workspace";
 import { TodayOverview } from "../../dashboard/today/today-overview";
+import { ToolWorkbench } from "../../dashboard/tools/tool-workbench";
 
 export const dynamic = "force-dynamic";
 
@@ -101,6 +106,31 @@ const courses: CourseListItem[] = [
   },
 ];
 
+const todayDemoEvent: EventView = {
+  id: "preview-deadline",
+  courseId: "preview-structures",
+  courseName: "자료구조",
+  courseColor: "#7aa6d6",
+  courseTermStart: null,
+  courseTermEnd: null,
+  kind: "assignment",
+  title: "스택 실습 보고서",
+  notes: null,
+  startsAt: "2026-09-10T00:00:00Z",
+  endsAt: "2026-09-11T14:59:00Z",
+  allDay: false,
+  weightPercent: null,
+  confidence: null,
+  confirmed: true,
+  sourceMaterialId: null,
+  sourceMaterialTitle: null,
+  sourceMaterialType: null,
+  color: null,
+  location: "LMS 과제함",
+  recurrenceRule: null,
+  reminderMinutes: null,
+};
+
 /** UI fixtures with fictional IDs. Never served in production. */
 export default async function CampusPreviewPage({
   searchParams,
@@ -109,10 +139,24 @@ export default async function CampusPreviewPage({
 }) {
   if (process.env.NODE_ENV === "production") notFound();
   const view = (await searchParams).view;
+  if (view === "tool-conversations") {
+    return (
+      <main className="mx-auto max-w-[1120px] px-4 py-7">
+        <ToolWorkbench tool="report-structure">
+          <h1>리포트 작업 양식</h1>
+          <label>
+            리포트 주제
+            <input />
+          </label>
+        </ToolWorkbench>
+      </main>
+    );
+  }
   if (view === "calendar")
     return (
       <main className="mx-auto max-w-[1280px] p-4">
         <CalendarBoard
+          initialDate={kstDateKey(new Date())}
           monthEvents={[]}
           upcoming={[]}
           courses={[]}
@@ -171,7 +215,7 @@ export default async function CampusPreviewPage({
         />
       </main>
     );
-  if (view === "study" || view === "today") {
+  if (view === "study" || view === "today" || view === "today-filled") {
     return (
       <div className="flex h-screen-safe flex-col overflow-hidden">
         <GlobalTopbar />
@@ -181,6 +225,20 @@ export default async function CampusPreviewPage({
             <StudyWorkspace
               courses={[
                 ...courses,
+                {
+                  id: "preview-legacy",
+                  name: "시각문화 읽기",
+                  professor: "박교수",
+                  color: "#8aa6c1",
+                  schedule: null,
+                  location: "인문관 405",
+                  materialCount: 3,
+                  category: "semester",
+                  semesterYear: null,
+                  semesterTerm: null,
+                  credits: null,
+                  grade: null,
+                },
                 {
                   id: "preview-personal",
                   name: "정보처리기사",
@@ -208,6 +266,23 @@ export default async function CampusPreviewPage({
                 },
               ]}
             />
+          ) : view === "today-filled" ? (
+            <TodayOverview
+              now={new Date("2026-09-10T00:30:00Z")}
+              signals={[
+                {
+                  id: "due:preview-deadline",
+                  tone: "urgent",
+                  label: "과제 마감",
+                  title: "스택 실습 보고서",
+                  reason: "D-1 · 9월 11일 23:59",
+                  evidence: "",
+                  href: "/dashboard/study/preview-structures",
+                  cta: "과목 자료",
+                },
+              ]}
+              events={[todayDemoEvent]}
+            />
           ) : (
             <TodayOverview signals={[]} events={[]} />
           )}
@@ -222,6 +297,23 @@ export default async function CampusPreviewPage({
         <h1 className="mb-6 text-xl">개발용 업로드 복구 확인</h1>
         <UploadZone courseId="preview-course" />
       </main>
+    );
+  }
+  if (view === "exam") {
+    return (
+      <div className="flex h-screen-safe flex-col overflow-hidden">
+        <GlobalTopbar />
+        <MobileTopbar />
+        <main
+          data-dashboard-scroll
+          className="dashboard-canvas flex-1 overflow-y-auto overscroll-contain"
+        >
+          <AppleShell>
+            <ExamEditor courseId="preview-course" courseName="운영체제" />
+          </AppleShell>
+        </main>
+        <MobileTabBar />
+      </div>
     );
   }
   if (view === "replace") {

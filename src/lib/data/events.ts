@@ -8,6 +8,8 @@ type EventRow = Database["public"]["Tables"]["events"]["Row"];
 
 export interface EventView {
   id: string;
+  assignmentProjectId?: string | null;
+  academicSource?: { school: string; url: string };
   courseId: string | null;
   courseName: string | null;
   courseColor: string | null;
@@ -34,12 +36,17 @@ export interface EventView {
   location: string | null;
   /** iCalendar RRULE 문자열. NULL이면 단발성. */
   recurrenceRule: string | null;
+  repeatGroupId?: string | null;
+  repeatIndex?: number | null;
+  repeatFrequency?: EventRow["repeat_frequency"];
+  repeatUntil?: string | null;
   /** 시작 N분 전 알림. NULL이면 알림 없음. 0/10/60/1440 같은 값. */
   reminderMinutes: number | null;
 }
 
 interface EventJoinRaw {
   id: string;
+  assignment_project_id: string | null;
   course_id: string | null;
   kind: EventRow["kind"];
   title: string;
@@ -54,6 +61,10 @@ interface EventJoinRaw {
   color: string | null;
   location: string | null;
   recurrence_rule: string | null;
+  repeat_group_id: string | null;
+  repeat_index: number | null;
+  repeat_frequency: EventRow["repeat_frequency"];
+  repeat_until: string | null;
   reminder_minutes: number | null;
   courses: {
     id: string;
@@ -74,6 +85,7 @@ function mapEvent(
   const source = row.source_material_id ? sourceById?.get(row.source_material_id) : null;
   return {
     id: row.id,
+    assignmentProjectId: row.assignment_project_id,
     courseId: row.course_id,
     courseName: row.courses?.name ?? null,
     courseColor: row.courses?.color ?? null,
@@ -94,12 +106,16 @@ function mapEvent(
     color: row.color,
     location: row.location,
     recurrenceRule: row.recurrence_rule,
+    repeatGroupId: row.repeat_group_id,
+    repeatIndex: row.repeat_index,
+    repeatFrequency: row.repeat_frequency,
+    repeatUntil: row.repeat_until,
     reminderMinutes: row.reminder_minutes,
   };
 }
 
 const SELECT_COLS =
-  "id, course_id, kind, title, notes, starts_at, ends_at, all_day, weight_percent, confidence, confirmed, source_material_id, color, location, recurrence_rule, reminder_minutes, courses(id, name, color, term_start, term_end)";
+  "id, course_id, assignment_project_id, kind, title, notes, starts_at, ends_at, all_day, weight_percent, confidence, confirmed, source_material_id, color, location, recurrence_rule, repeat_group_id, repeat_index, repeat_frequency, repeat_until, reminder_minutes, courses(id, name, color, term_start, term_end)";
 
 export async function listEventsBetween(opts: {
   ownerId: string;
@@ -121,6 +137,34 @@ export async function listEventsBetween(opts: {
   const rows = data as unknown as EventJoinRaw[];
   const sourceById = await loadSourceMaterialMap(opts.ownerId, rows);
   return rows.map((row) => mapEvent(row, sourceById)).filter(isImportedClassInsideCourseTerm);
+}
+
+export async function searchSavedCalendarEvents(ownerId: string, search: string) {
+  const admin = getAdminSupabase();
+  const { data: matches, error } = await admin.rpc("find_saved_calendar_events", {
+    p_owner: ownerId,
+    p_query: search,
+  });
+  if (error) throw error;
+  const ids = (matches ?? []).slice(0, 50).map(({ id }) => id);
+  if (ids.length === 0) return { events: [], more: false };
+
+  const { data, error: eventError } = await admin
+    .from("events")
+    .select(SELECT_COLS)
+    .eq("owner_id", ownerId)
+    .in("id", ids);
+  if (eventError) throw eventError;
+  const rows = new Map(((data ?? []) as unknown as EventJoinRaw[]).map((row) => [row.id, row]));
+  const ordered = ids.flatMap((id) => {
+    const event = rows.get(id);
+    return event ? [event] : [];
+  });
+  const sourceById = await loadSourceMaterialMap(ownerId, ordered);
+  return {
+    events: ordered.map((row) => mapEvent(row, sourceById)).filter(isImportedClassInsideCourseTerm),
+    more: (matches?.length ?? 0) > ids.length,
+  };
 }
 
 export async function listUpcomingEvents(opts: {

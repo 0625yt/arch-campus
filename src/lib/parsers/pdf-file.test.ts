@@ -28,12 +28,11 @@ describe("real PDF extraction without OCR", () => {
     expect(result.text.match(/Synthetic lecture page/g)).toHaveLength(16);
   });
 
-  it("reports corrupt PDF input as empty extraction with a warning", async () => {
+  it("rejects corrupt PDF input before content generation", async () => {
     vi.stubEnv("PDF_OCR_VENDOR", "off");
-    const result = await parsePdf({ filename: "broken.pdf", bytes: new Uint8Array([1, 2, 3]) });
-    expect(result.pageCount).toBe(0);
-    expect(result.text).toBe("");
-    expect(result.warnings.length).toBeGreaterThan(0);
+    await expect(
+      parsePdf({ filename: "broken.pdf", bytes: new Uint8Array([1, 2, 3]) }),
+    ).rejects.toMatchObject({ reason: "extraction-failed" });
   });
 
   it("rejects a zero-byte PDF", async () => {

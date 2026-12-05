@@ -1,0 +1,21 @@
+.example {
+  position: relative;
+  overflow-wrap: anywhere;
+}
+.character {
+  animation: appear 260ms both;
+  animation-delay: calc(120ms + var(--character) * 22ms);
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .character {
+    animation: none;
+  }
+}

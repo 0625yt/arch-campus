@@ -8,7 +8,7 @@ test("시간표와 목록에서 강의실을 확인하고 기존 강의 수정�
   await expect(gridCourse.getByText("공학관 302", { exact: true })).toBeVisible();
   await expect(gridCourse).toHaveAccessibleName(/공학관 302/);
   const courseBounds = await gridCourse.boundingBox();
-  const timeBounds = await timetable.locator(".time-bar-pulse").boundingBox();
+  const timeBounds = await timetable.locator("[data-now-line]").boundingBox();
   // Thursday's current-time marker must not cover the room in Monday's class.
   expect(timeBounds?.x).toBeGreaterThan((courseBounds?.x ?? 0) + (courseBounds?.width ?? 0));
 
@@ -41,6 +41,35 @@ test("시간표와 목록에서 강의실을 확인하고 기존 강의 수정�
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     page.viewportSize()!.width + 1,
   );
+});
+
+test("현재 시각은 강의 내용과 시간 눈금을 가리지 않고 갱신 때 스크롤이 유지된다", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2026-09-07T00:40:00Z") });
+  await page.goto("/dev/campus-preview");
+  const timetable = page.getByRole("region", { name: "내 강의 시간표", exact: true });
+  const current = timetable.locator('time[datetime="09:40"]');
+  const classCard = timetable.getByRole("button", { name: /^자료구조.*진행 중/ });
+  const nowLine = timetable.locator("[data-now-line]");
+  await expect(current).toBeVisible();
+  await expect(classCard.getByText("공학관 302", { exact: true })).toBeVisible();
+  const clockBox = (await current.boundingBox())!;
+  const cardBox = (await classCard.boundingBox())!;
+  const lineBox = (await nowLine.boundingBox())!;
+  expect(clockBox.y + clockBox.height).toBeLessThan(cardBox.y);
+  expect(lineBox.y).toBeGreaterThan(cardBox.y);
+  expect(lineBox.y).toBeLessThan(cardBox.y + cardBox.height);
+  await expect(nowLine).toHaveText("");
+
+  const scroll = timetable.getByRole("region", { name: "시간표 시간대" });
+  const oldOffset = await scroll.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+    return element.scrollTop;
+  });
+  await page.clock.fastForward(60_000);
+  await expect(timetable.locator('time[datetime="09:41"]')).toBeVisible();
+  expect(await scroll.evaluate((element) => element.scrollTop)).toBe(oldOffset);
 });
 
 test("동작 줄이기 설정에서는 시간표 목록 전환 애니메이션이 재생되지 않는다", async ({ page }) => {

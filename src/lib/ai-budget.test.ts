@@ -54,6 +54,7 @@ describe("AI 월간 사용량", () => {
 
   it("잘못된 환경값은 한도로 사용하지 않는다", () => {
     expect(readMonthlyBudgetUsd("")).toBeNull();
+    expect(readMonthlyBudgetUsd("0")).toBeNull();
     expect(readMonthlyBudgetUsd("free")).toBeNull();
     expect(readMonthlyBudgetUsd("-1")).toBeNull();
     expect(readMonthlyBudgetUsd("3")).toBe(3);

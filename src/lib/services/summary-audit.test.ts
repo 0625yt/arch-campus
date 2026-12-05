@@ -18,7 +18,8 @@ const summary = {
   reviewSpots: [{ title: "핵심 확인", why: "자료의 주요 개념을 다시 확인하세요." }],
   watermark: "원문과 함께 확인하는 학습 자료입니다.",
 } as SummarizeOutputT;
-beforeEach(() =>
+beforeEach(() => {
+  generate.mockReset();
   generate.mockResolvedValue({
     modelId: "gemini-3.5-flash-lite",
     usage: { inputTokens: 100, outputTokens: 20, cacheReadTokens: 0, cacheCreationTokens: 0 },
@@ -26,15 +27,15 @@ beforeEach(() =>
       faithful: true,
       complete: true,
       issues: [],
-      additions: [{ type: "para", content: source, sourceQuote: source }],
+      additions: [{ content: source, sourceQuote: "source-1" }],
     }),
-  }),
-);
+  });
+});
 it("adds missing definitions using a validated source quote", async () => {
   const result = await auditSummary({ summary, source: `=== Page 2 ===\n${source}` });
   expect(result.summary?.blocks.at(-1)).toMatchObject({
     content: source,
-    sourceQuote: source,
+    sourceQuote: expect.stringContaining(source),
     sourcePage: 2,
   });
 });
@@ -46,8 +47,8 @@ it("does not publish contradictions or an incomplete audit", async () => {
   });
   expect((await auditSummary({ summary, source })).summary).toBeNull();
 });
-it("rejects fabricated citations on supplemental visuals", async () => {
-  generate.mockResolvedValueOnce({
+it("rejects fabricated source IDs on supplemental content", async () => {
+  generate.mockResolvedValue({
     modelId: "gemini-3.5-flash-lite",
     usage: { inputTokens: 100, outputTokens: 20, cacheReadTokens: 0, cacheCreationTokens: 0 },
     text: JSON.stringify({
@@ -56,14 +57,82 @@ it("rejects fabricated citations on supplemental visuals", async () => {
       issues: [],
       additions: [
         {
-          type: "table",
-          caption: "거짓 비교",
-          headers: ["기준", "값"],
-          rows: [["수치", "100"]],
-          sourceQuote: "원문에 없는 새로운 수치와 설명입니다.",
+          content: "원문에 없는 새로운 수치와 설명입니다.",
+          sourceQuote: "source-99",
         },
       ],
     }),
   });
   expect((await auditSummary({ summary, source })).summary).toBeNull();
+  expect(generate).toHaveBeenCalledTimes(2);
+});
+it("rechecks grounded additions once and meters both attempts", async () => {
+  const response = {
+    modelId: "gemini-3.5-flash-lite",
+    usage: { inputTokens: 100, outputTokens: 20, cacheReadTokens: 0, cacheCreationTokens: 0 },
+  };
+  generate.mockResolvedValueOnce({
+    ...response,
+    text: JSON.stringify({
+      faithful: true,
+      complete: false,
+      issues: ["정의 보충"],
+      additions: [{ content: source, sourceQuote: "source-1" }],
+    }),
+  });
+  generate.mockResolvedValueOnce({
+    ...response,
+    text: JSON.stringify({ faithful: true, complete: true, issues: [], additions: [] }),
+  });
+  const result = await auditSummary({ summary, source });
+  expect(result.summary?.blocks.at(-1)?.type).toBe("para");
+  expect(result.usage.inputTokens).toBe(200);
+  expect(generate).toHaveBeenCalledTimes(2);
+});
+it("does not retry an incomplete audit without a grounded repair", async () => {
+  generate.mockResolvedValueOnce({
+    modelId: "gemini-3.5-flash-lite",
+    usage: { inputTokens: 100, outputTokens: 20, cacheReadTokens: 0, cacheCreationTokens: 0 },
+    text: JSON.stringify({ faithful: true, complete: false, issues: ["누락"], additions: [] }),
+  });
+  expect((await auditSummary({ summary, source })).summary).toBeNull();
+  expect(generate).toHaveBeenCalledTimes(1);
+});
+
+it("retries malformed native additions once, preserving both calls' usage", async () => {
+  generate.mockResolvedValueOnce({
+    modelId: "gemini-3.8-flash",
+    usage: { inputTokens: 200, outputTokens: 50, cacheReadTokens: 0, cacheCreationTokens: 0 },
+    finishReason: "error",
+    text: JSON.stringify({
+      faithful: true,
+      complete: true,
+      issues: [],
+      additions: [{ content: source }],
+    }),
+  });
+  const result = await auditSummary({ summary, source });
+  expect(result.summary).not.toBeNull();
+  expect(generate).toHaveBeenCalledTimes(2);
+  expect(generate.mock.calls[1][0].dynamicContext).toContain("sourceQuote");
+  expect(result.usage).toEqual({
+    inputTokens: 300,
+    outputTokens: 70,
+    cacheReadTokens: 0,
+    cacheCreationTokens: 0,
+  });
+  expect(result.costUsd).toBeGreaterThan(0);
+});
+it("withholds repeated invalid output without a third call or fabricated cells", async () => {
+  generate.mockResolvedValue({
+    modelId: "gemini-3.8-flash",
+    usage: { inputTokens: 200, outputTokens: 50, cacheReadTokens: 0, cacheCreationTokens: 0 },
+    finishReason: "error",
+    text: '{"faithful":true,"additions":[',
+  });
+  const result = await auditSummary({ summary, source });
+  expect(result.summary).toBeNull();
+  expect(generate).toHaveBeenCalledTimes(2);
+  expect(result.usage.inputTokens).toBe(400);
+  expect(result.usage.outputTokens).toBe(100);
 });

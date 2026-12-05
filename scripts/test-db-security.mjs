@@ -55,9 +55,39 @@ try {
           and schemaname in ('public', 'storage')
       ) as policy_count
   `);
+  const requiredMfaTables = [
+    "profiles",
+    "courses",
+    "materials",
+    "generations",
+    "quizzes",
+    "quiz_attempts",
+    "events",
+    "jobs",
+    "chat_threads",
+    "chat_messages",
+    "audit_log",
+    "review_cards",
+    "review_logs",
+    "semester_goals",
+    "attempt_reflections",
+    "push_subscriptions",
+  ]
+    .map((table) => `public.${table}`)
+    .concat("storage.objects");
+  const policies = await client.query(`
+    select p.schemaname||'.'||p.tablename as name
+    from pg_policies p
+    join pg_namespace n on n.nspname=p.schemaname
+    join pg_class c on c.relnamespace=n.oid and c.relname=p.tablename
+    where p.policyname='require_verified_mfa' and p.permissive='RESTRICTIVE'
+      and p.cmd='ALL' and 'authenticated'=any(p.roles) and c.relrowsecurity
+      and p.qual like '%has_required_assurance%' and p.with_check like '%has_required_assurance%'
+  `);
   check(
     "MFA migration is fully installed",
-    installedState.rows[0].function_exists && installedState.rows[0].policy_count === 16,
+    installedState.rows[0].function_exists &&
+      requiredMfaTables.every((name) => policies.rows.some((row) => row.name === name)),
   );
   const a = randomUUID(),
     b = randomUUID();
@@ -152,6 +182,26 @@ try {
     (await client.query("select public.has_required_assurance() as allowed")).rows[0].allowed ===
       true,
   );
+  await client.query("reset role");
+  const { rows: operationalGrants } = await client.query(`
+    select name,
+      has_table_privilege('anon', 'public.'||name, 'select') as guest_read,
+      has_table_privilege('authenticated', 'public.'||name, 'select') as user_read,
+      has_table_privilege('authenticated', 'public.'||name, 'insert')
+        or has_table_privilege('authenticated', 'public.'||name, 'update')
+        or has_table_privilege('authenticated', 'public.'||name, 'delete') as user_write,
+      has_table_privilege('service_role', 'public.'||name, 'select') as service_read
+    from unnest(array['audit_log_daily','audit_log','jobs','generations']) as name
+  `);
+  for (const row of operationalGrants) {
+    check(
+      `${row.name}: server privileges and read-only user access`,
+      !row.guest_read &&
+        !row.user_write &&
+        row.service_read &&
+        row.user_read === (row.name !== "audit_log_daily"),
+    );
+  }
   process.stdout.write(`${checks} security checks passed; rolling back all changes.\n`);
 } catch (error) {
   // Never print connection strings or raw driver error objects.

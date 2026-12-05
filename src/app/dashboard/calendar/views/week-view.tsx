@@ -2,19 +2,21 @@
 
 import { Repeat2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { calendarEventBackground, eventColorThemed } from "@/lib/calendar-event-style";
 import type { EventView } from "@/lib/data/events";
 import { formatEventCompact, formatEventLabel } from "@/lib/format-event";
 import { weekdayOfDateKey } from "@/lib/kst";
 import { useIsDark } from "../../use-mobile";
-import { eventColorThemed } from "../calendar-board";
+import { EventSpanGrid } from "./shared/event-span-grid";
 import {
-  ALL_DAY_ROW_PX,
   eventOccursOnDateKey,
   formatHourLabel,
   getNowKstMinutes,
+  gridMinuteAtOffset,
   HOUR_HEIGHT_PX,
-  isoToKstDateKey,
+  isLongTimedEvent,
   layoutDayEvents,
+  layoutEventSpans,
   TIME_AXIS_WIDTH_WEEK,
   weekDateKeys,
 } from "./shared/time-grid";
@@ -38,26 +40,33 @@ const WEEKDAYS_FULL = ["일", "월", "화", "수", "목", "금", "토"];
 interface WeekViewProps {
   /** 주의 시작일 (일요일) ISO date key "YYYY-MM-DD" */
   weekStart: string;
+  todayKey: string;
+  focusDate: string;
   /** 이 주 범위의 이벤트들 (호출자에서 prefilter 불필요 — 컴포넌트에서 날짜로 분류) */
   events: EventView[];
   /** "all" | "timetable" — timetable이면 class kind만 표시 */
   viewMode: "all" | "timetable";
   onSelectEvent?: (event: EventView, anchorRect: DOMRect) => void;
-  onSelectEmpty?: (dateKey: string, hour: number) => void;
+  onSelectEmpty?: (dateKey: string, minute: number) => void;
+  onSelectDate?: (dateKey: string) => void;
 }
 
 export function WeekView({
   weekStart,
+  todayKey,
+  focusDate,
   events,
   viewMode,
   onSelectEvent,
   onSelectEmpty,
+  onSelectDate,
 }: WeekViewProps) {
   const isDark = useIsDark();
   const horizontalRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false);
   const [nowMin, setNowMin] = useState(-1);
+  const [expandedWeek, setExpandedWeek] = useState<string | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -76,14 +85,13 @@ export function WeekView({
   }, [mounted, viewMode, startHourForScroll]);
 
   const dateKeys = useMemo(() => weekDateKeys(weekStart), [weekStart]);
-  const todayKey = isoToKstDateKey(new Date().toISOString());
 
   // 모바일 주간표는 한 칸을 읽을 수 있는 너비로 유지해 가로 스크롤한다. 첫 진입 때
   // 일요일에 고정되면 오늘이 화면 밖에 숨으므로, 오늘 컬럼을 가능한 한 중앙에 둔다.
   useEffect(() => {
     if (!mounted || !horizontalRef.current) return;
     if (!window.matchMedia("(max-width: 639px)").matches) return;
-    const todayIndex = dateKeys.indexOf(todayKey);
+    const todayIndex = dateKeys.indexOf(focusDate);
     if (todayIndex < 0) return;
     const frame = window.requestAnimationFrame(() => {
       const scroller = horizontalRef.current;
@@ -94,27 +102,18 @@ export function WeekView({
       scroller.scrollLeft = Math.max(0, dayCenter - scroller.clientWidth / 2);
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [dateKeys, mounted, todayKey]);
+  }, [dateKeys, focusDate, mounted]);
 
   // viewMode 필터
   const filtered = viewMode === "timetable" ? events.filter((e) => e.kind === "class") : events;
 
-  // 날짜별 분류 (allDay / timed 분리)
-  const byDate = new Map<string, { allDay: EventView[]; timed: EventView[] }>();
-  for (const key of dateKeys) byDate.set(key, { allDay: [], timed: [] });
-  for (const e of filtered) {
-    if (e.allDay) {
-      for (const key of dateKeys) {
-        if (eventOccursOnDateKey(e, key)) byDate.get(key)?.allDay.push(e);
-      }
-      continue;
-    }
-    byDate.get(isoToKstDateKey(e.startsAt))?.timed.push(e);
-  }
-
-  // allDay 띠 높이 — 7컬럼 중 최대 allDay 개수만큼
-  const maxAllDay = Math.max(0, ...dateKeys.map((k) => byDate.get(k)?.allDay.length ?? 0));
-  const allDayBandHeight = maxAllDay === 0 ? 0 : maxAllDay * (ALL_DAY_ROW_PX + 2) + 8;
+  const spans = layoutEventSpans(
+    filtered.filter((event) => event.allDay || isLongTimedEvent(event)),
+    dateKeys,
+  );
+  const expanded = expandedWeek === weekStart;
+  const hiddenCount = spans.filter((span) => span.lane >= 3).length;
+  const timed = filtered.filter((event) => !event.allDay && !isLongTimedEvent(event));
 
   // 시간표만 모드는 06시부터 (새벽은 학생 컨텍스트 X). 일반 모드는 0시부터.
   const startHour = viewMode === "timetable" ? 6 : 0;
@@ -139,11 +138,17 @@ export function WeekView({
             const dow = weekdayOfDateKey(key);
             const isToday = key === todayKey;
             return (
-              <div key={key} className="flex flex-1 items-baseline justify-center gap-1.5 py-2.5">
+              <button
+                key={key}
+                type="button"
+                onClick={() => onSelectDate?.(key)}
+                className="flex min-h-11 flex-1 items-center justify-center gap-1.5 hover:bg-[var(--color-apple-pearl)] focus-visible:outline-2 focus-visible:outline-[var(--color-apple-action)]"
+                aria-label={`${Number(key.slice(5, 7))}월 ${day}일 ${WEEKDAYS_FULL[dow]}요일 보기`}
+              >
                 <span
                   className={`tabular-nums text-[15px] wght-620 ${
                     isToday
-                      ? "inline-flex h-7 min-w-[28px] items-center justify-center rounded-full bg-[var(--color-urgent)] px-1 text-white"
+                      ? "inline-flex h-7 min-w-[28px] items-center justify-center rounded-md bg-[var(--color-urgent)] px-1 text-white"
                       : "text-[var(--color-apple-ink)]"
                   }`}
                   style={{ letterSpacing: "-0.012em" }}
@@ -160,50 +165,37 @@ export function WeekView({
                 >
                   ({WEEKDAYS_FULL[dow]})
                 </span>
-              </div>
+              </button>
             );
           })}
         </div>
 
-        {/* 종일 띠 (이벤트 있을 때만) */}
-        {allDayBandHeight > 0 && (
-          <div
-            className="flex border-b border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)]/30"
-            style={{ height: allDayBandHeight }}
-          >
+        {spans.length > 0 && (
+          <div className="flex border-b border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)]/30 py-1">
             <div
               style={{ width: TIME_AXIS_WIDTH_WEEK }}
-              className="flex shrink-0 items-center justify-end pr-2 text-[10px] wght-450 text-[var(--color-apple-muted)]"
+              className="shrink-0 px-1 pt-1.5 text-center text-[10px] wght-560 text-fg-muted"
             >
-              종일
+              종일·기간
             </div>
-            {dateKeys.map((key) => (
-              <div key={key} className="relative flex-1 px-1 pt-1">
-                {(byDate.get(key)?.allDay ?? []).map((e, i) => {
-                  const color = eventColorThemed(e, isDark);
-                  return (
-                    <button
-                      key={e.id}
-                      type="button"
-                      onClick={(ev) => {
-                        const rect = (ev.currentTarget as HTMLElement).getBoundingClientRect();
-                        onSelectEvent?.(e, rect);
-                      }}
-                      title={formatEventLabel(e)}
-                      className="mb-[2px] block w-full truncate rounded-[3px] px-1.5 py-[1px] text-left text-[11px] wght-560 leading-[1.45] transition-opacity hover:brightness-105"
-                      style={{
-                        backgroundColor: toAlpha(color, 0.18),
-                        color: "var(--color-apple-ink)",
-                        letterSpacing: "-0.012em",
-                        top: i * (ALL_DAY_ROW_PX + 2),
-                      }}
-                    >
-                      {formatEventCompact(e)}
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
+            <div className="min-w-0 flex-1">
+              <EventSpanGrid
+                view="week"
+                spans={expanded ? spans : spans.filter((span) => span.lane < 3)}
+                dark={isDark}
+                onSelect={onSelectEvent}
+              />
+              {hiddenCount > 0 && (
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  onClick={() => setExpandedWeek(expanded ? null : weekStart)}
+                  className="mx-1 inline-flex min-h-11 items-center px-2 text-xs wght-620 text-[var(--color-apple-action)] hover:underline"
+                >
+                  {expanded ? "기간 일정 접기" : `기간 일정 ${hiddenCount}개 더 보기`}
+                </button>
+              )}
+            </div>
           </div>
         )}
 
@@ -218,7 +210,7 @@ export function WeekView({
               {Array.from({ length: visibleHours }, (_, i) => startHour + i).map((h) => {
                 // 현재 시각이 이 1시간 슬롯 안에 있으면 라벨 숨김 (빨간 박스가 자리 가져감)
                 const nowInSlot = nowMin >= h * 60 && nowMin < (h + 1) * 60;
-                if (nowInSlot) return null;
+                if (nowInSlot && dateKeys.includes(todayKey)) return null;
                 return (
                   <div
                     key={h}
@@ -230,7 +222,7 @@ export function WeekView({
                 );
               })}
               {/* 현재 시각 빨간 박스 — macOS Calendar 톤 */}
-              {nowMin >= startHour * 60 && (
+              {dateKeys.includes(todayKey) && nowMin >= startHour * 60 && (
                 <div
                   aria-hidden
                   className="absolute right-1 -translate-y-1/2 rounded-[4px] bg-[var(--color-urgent)] px-1.5 py-[1px] text-[10px] wght-700 tabular-nums text-white"
@@ -246,8 +238,10 @@ export function WeekView({
 
             {/* 7일 컬럼 */}
             {dateKeys.map((key) => {
-              const bucket = byDate.get(key);
-              const positioned = bucket ? layoutDayEvents(bucket.timed) : [];
+              const positioned = layoutDayEvents(
+                timed.filter((event) => eventOccursOnDateKey(event, key)),
+                key,
+              );
               const isToday = key === todayKey;
               return (
                 <div
@@ -282,8 +276,8 @@ export function WeekView({
                       onClick={(e) => {
                         const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
                         const offsetY = e.clientY - rect.top;
-                        const hour = startHour + Math.floor(offsetY / HOUR_HEIGHT_PX);
-                        onSelectEmpty(key, hour);
+                        const minute = gridMinuteAtOffset(offsetY, startHour, e.detail === 0);
+                        onSelectEmpty(key, minute);
                       }}
                       className="absolute inset-0 cursor-pointer"
                     />
@@ -296,8 +290,8 @@ export function WeekView({
                     const color = eventColorThemed(event, isDark);
                     const adjustedTop = topPx - startHour * HOUR_HEIGHT_PX;
                     // 시작 시간이 startHour 이전이면 그리드에서 숨김 (시간표 모드 06시 이전 X)
-                    if (adjustedTop + heightPx < 0) return null;
-                    const isRecurring = event.kind === "class";
+                    if (adjustedTop + heightPx <= 0) return null;
+                    const isRecurring = event.kind === "class" || Boolean(event.repeatGroupId);
                     return (
                       <button
                         key={event.id}
@@ -308,13 +302,13 @@ export function WeekView({
                           onSelectEvent?.(event, rect);
                         }}
                         title={formatEventLabel(event)}
-                        className="absolute overflow-hidden rounded-[4px] px-1.5 py-[2px] text-left transition-all hover:z-10 hover:brightness-95 hover:shadow-[0_2px_8px_-2px_rgba(0,0,0,0.18)]"
+                        className="absolute z-[2] overflow-hidden rounded-[4px] px-1.5 py-[2px] text-left transition-all hover:z-10 hover:brightness-95 hover:shadow-[0_2px_8px_-2px_rgba(0,0,0,0.18)]"
                         style={{
                           top: Math.max(0, adjustedTop),
                           height: heightPx + Math.min(0, adjustedTop),
                           left: `calc(${leftPct}% + 2px)`,
                           width: `calc(${widthPct}% - 4px)`,
-                          backgroundColor: toAlpha(color, 0.18),
+                          backgroundColor: calendarEventBackground(event, isDark, 28),
                           borderLeft: `2.5px solid ${color}`,
                           color: "var(--color-apple-ink)",
                           letterSpacing: "-0.012em",
@@ -352,7 +346,7 @@ export function WeekView({
                   {isToday && nowMin >= 0 && nowMin >= startHour * 60 && (
                     <div
                       aria-hidden
-                      className="pointer-events-none absolute inset-x-0 z-20"
+                      className="pointer-events-none absolute inset-x-0 z-[1]"
                       style={{ top: (nowMin / 60 - startHour) * HOUR_HEIGHT_PX }}
                     >
                       <div className="relative">
@@ -388,23 +382,4 @@ function formatTimeRange(startsAt: string, endsAt: string): string {
     }).format(d);
   };
   return `${fmt(startsAt)} – ${fmt(endsAt)}`;
-}
-
-/** hex/rgb 색을 알파 섞은 rgba로. (calendar-board의 동명 함수와 중복이지만 의존 줄이려 인라인.) */
-function toAlpha(input: string, alpha: number): string {
-  const hex = input.trim();
-  if (hex.startsWith("#") && (hex.length === 7 || hex.length === 4)) {
-    let r: number, g: number, b: number;
-    if (hex.length === 7) {
-      r = parseInt(hex.slice(1, 3), 16);
-      g = parseInt(hex.slice(3, 5), 16);
-      b = parseInt(hex.slice(5, 7), 16);
-    } else {
-      r = parseInt(hex[1] + hex[1], 16);
-      g = parseInt(hex[2] + hex[2], 16);
-      b = parseInt(hex[3] + hex[3], 16);
-    }
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-  }
-  return hex;
 }

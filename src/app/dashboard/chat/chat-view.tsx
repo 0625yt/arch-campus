@@ -179,7 +179,14 @@ export function ChatView() {
             >
               공부 → 강의 → 자료
             </Link>{" "}
-            안의 자료 챗에서 열어 주세요. 여기는 자료 없이도 막힌 부분을 같이 풀어보는 코치 챗.
+            안의 자료 챗에서 열어 주세요. 과제 문항이나 초안을 검토하려면{" "}
+            <Link
+              href="/dashboard/tools/assignment-chat"
+              className="wght-560 text-[var(--color-apple-action)] hover:underline"
+            >
+              과제 채팅
+            </Link>
+            에서 시작할 수 있어요.
           </p>
         </div>
 

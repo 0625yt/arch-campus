@@ -1,10 +1,11 @@
 import { notFound } from "next/navigation";
 import { BrandMark } from "@/components/brand-mark";
+import type { CoreSummaryT } from "@/lib/core-summary";
 import type { ExtractedExamView, QuizSolveView } from "@/lib/data/quizzes";
 import type { SummarizeOutputT } from "@/lib/schemas";
 import { QuizSolver } from "../../dashboard/quiz/[quizId]/quiz-solver";
-import { DownloadSummaryButton } from "../../dashboard/study/[course]/[material]/download-summary-button";
 import { ExtractExamView } from "../../dashboard/study/[course]/[material]/extract-exam-view";
+import { JumpToMaterialBottom } from "../../dashboard/study/[course]/[material]/jump-to-material-bottom";
 import { MaterialView } from "../../dashboard/study/[course]/[material]/material-view";
 import { PreviewThemeLock } from "./preview-theme-lock";
 
@@ -76,6 +77,32 @@ const demoSummary: SummarizeOutputT = {
   watermark: "이 자료는 학습 보조용이며 원문과 함께 검토해야 학습이 완성돼요.",
 };
 
+const demoCoreSummary: CoreSummaryT = {
+  overview:
+    "배운 내용을 오래 기억하려면 처음 이해할 때 연결하고, 시간이 지난 뒤 스스로 떠올려 보세요.",
+  sections: [
+    {
+      title: "기억의 시작",
+      points: [
+        "새 정보는 이미 아는 내용과 연결하면 이해하기 쉬워요.",
+        "작업 기억은 용량이 작아 비슷한 내용을 묶어야 해요.",
+      ],
+      details: [],
+      pages: [2, 3],
+    },
+    {
+      title: "오래 기억하는 복습",
+      points: [
+        "복습에 간격을 두고 답을 보지 않은 채 떠올려 보세요.",
+        "교차 연습은 어떤 상황에 어떤 개념을 써야 하는지 익히는 방법이에요.",
+      ],
+      details: ["다시 읽기와 인출 연습을 구분해 보세요."],
+      pages: [5, 7, 8],
+    },
+  ],
+  review: ["간격을 두는 것과 답을 떠올리는 것은 각각 어떤 도움이 되나요?"],
+};
+
 const quizSets = [
   {
     difficulty: "보통",
@@ -141,6 +168,8 @@ const demoQuiz: QuizSolveView = {
 };
 
 const demoExam: ExtractedExamView = {
+  materialId: "00000000-0000-4000-8000-000000000004",
+  courseId: null,
   quizId: "00000000-0000-4000-8000-000000000004",
   title: "2025학년도 인지심리학 중간고사 — 기출 추출",
   watermark: "이 자료는 학습 보조용이며 반드시 본인이 검토·수정해야 합니다.",
@@ -267,13 +296,11 @@ export default async function LandingMaterialPreviewPage({
               </span>
             </div>
 
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <DownloadSummaryButton filename="기억과 학습 전략 요약" />
-            </div>
-
+            <JumpToMaterialBottom targetId="preview-practice" />
             <MaterialView
               pdfUrl="/landing/demo-material.pdf"
               summary={demoSummary}
+              coreSummary={demoCoreSummary}
               materialId={MATERIAL_ID}
               materialTitle="기억과 학습 전략.pdf"
               className="mt-6"
@@ -282,8 +309,10 @@ export default async function LandingMaterialPreviewPage({
 
           <Keywords keywords={demoSummary.keywords} />
           <section
+            id="preview-practice"
             data-testid="landing-material-practice-capture"
             aria-label="자료에서 만든 문제와 추가 생성 예시"
+            tabIndex={-1}
             className="mt-8"
           >
             <div className="flex justify-end">
@@ -356,7 +385,7 @@ function ExamCapturePage() {
               </span>
             </div>
 
-            <ExtractExamView extracted={demoExam} className="mt-7" />
+            <ExtractExamView recordProgress={false} extracted={demoExam} className="mt-7" />
           </section>
         </div>
       </main>

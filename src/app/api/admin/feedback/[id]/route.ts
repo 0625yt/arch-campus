@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { isAdminUserId } from "@/lib/auth/admin";
+import { hasAdminMfa, isAdminJsonRequest } from "@/lib/auth/admin-assurance";
 import { FeedbackPatchBody } from "@/lib/schemas/feedback";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
@@ -18,6 +19,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
   if (!isAdminUserId(ownerId)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  if (!isAdminJsonRequest(req) || !(await hasAdminMfa())) {
+    return NextResponse.json({ error: "2단계 인증이 필요해요." }, { status: 403 });
   }
 
   const { id } = await params;
@@ -46,7 +50,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     .eq("id", id);
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "피드백 상태를 저장하지 못했어요." }, { status: 500 });
   }
   return NextResponse.json({ ok: true });
 }

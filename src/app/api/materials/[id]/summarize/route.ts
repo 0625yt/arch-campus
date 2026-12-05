@@ -4,6 +4,7 @@ import { enqueueJob, markJobError, markJobRunning, recordJobCheckpoint } from "@
 import { MAX_STYLES_PER_REQUEST, STYLE_ORDER, type SummaryStyle } from "@/lib/material-policy";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { runSummarize } from "@/lib/services/summarize";
+import { readSummaryScope, type SummaryScope } from "@/lib/summary-scope";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -44,10 +45,16 @@ export async function POST(
   // body는 옵션 — { styles?: string[], intentNote?: string } 또는 빈 body 모두 허용
   let styles: SummaryStyle[] = [];
   let intentNote = "";
+  let summaryScope: SummaryScope = "full";
   try {
     const raw = await req.text();
     if (raw.trim()) {
-      const parsed = JSON.parse(raw) as { styles?: unknown; intentNote?: unknown };
+      const parsed = JSON.parse(raw) as {
+        styles?: unknown;
+        intentNote?: unknown;
+        summaryScope?: unknown;
+      };
+      summaryScope = readSummaryScope(parsed.summaryScope);
       if (Array.isArray(parsed.styles)) {
         styles = parsed.styles
           .filter(
@@ -96,6 +103,7 @@ export async function POST(
       type: material.type,
       styles,
       intentNote,
+      summaryScope,
     },
   });
 
@@ -135,6 +143,7 @@ export async function POST(
             : null,
         styles,
         intentNote,
+        summaryScope,
       });
 
       if (!result.ok) {

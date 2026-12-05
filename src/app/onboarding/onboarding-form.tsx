@@ -1,5 +1,6 @@
 "use client";
 import { cloneElement, isValidElement, type ReactElement, useActionState, useId } from "react";
+import { UniversityPicker } from "@/components/university-picker";
 import type { OnboardingState } from "./actions";
 
 const TERM_LABEL: Record<"spring" | "fall", string> = {
@@ -28,23 +29,14 @@ export function OnboardingForm({
         <input
           type="text"
           name="displayName"
-          defaultValue={defaultDisplayName || defaultEmail.split("@")[0]}
+          defaultValue={(defaultDisplayName || defaultEmail.split("@")[0]).slice(0, 40)}
           placeholder="이름 또는 닉네임"
           className={inputClass}
           maxLength={40}
         />
       </Field>
 
-      <Field label="학교" required>
-        <input
-          type="text"
-          name="university"
-          required
-          placeholder="예: 한국대학교"
-          className={inputClass}
-          maxLength={60}
-        />
-      </Field>
+      <UniversityPicker allowManual />
 
       <Field label="전공" required>
         <input
@@ -94,7 +86,7 @@ export function OnboardingForm({
         <button
           type="submit"
           disabled={pending}
-          className="inline-flex h-[52px] items-center justify-center rounded-full bg-[var(--color-apple-action)] text-[15px] wght-560 text-white transition-all hover:bg-[var(--color-apple-action-hover)] active:scale-[0.98] disabled:opacity-60"
+          className="inline-flex h-[52px] items-center justify-center rounded-lg bg-fg text-[15px] wght-560 text-[var(--color-bg)] transition-all hover:opacity-85 active:scale-[0.98] disabled:opacity-60"
         >
           {pending ? "저장 중…" : "시작하기 →"}
         </button>

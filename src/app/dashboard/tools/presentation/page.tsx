@@ -1,10 +1,9 @@
 import { redirect } from "next/navigation";
-import { AppleHero, AppleHeroTopBar } from "@/components/apple-hero";
+import { AppleHeroTopBar } from "@/components/apple-hero";
 import { AppleShell } from "@/components/apple-shell";
-import { WizardHistorySidebar } from "@/components/wizard-history-sidebar";
 import { tryGetOwnerId } from "@/lib/auth";
-import { listAllWizardHistory } from "@/lib/data/wizard-history";
 import { getAdminSupabase } from "@/lib/supabase/admin";
+import { ToolWorkbench } from "../tool-workbench";
 import { type CourseOption, type MaterialOption, Wizard } from "./wizard";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +13,7 @@ export default async function PresentationWizardPage() {
   if (!ownerId) redirect("/login");
 
   const admin = getAdminSupabase();
-  const [{ data: coursesRaw }, { data: materialsRaw }, history] = await Promise.all([
+  const [{ data: coursesRaw }, { data: materialsRaw }] = await Promise.all([
     admin
       .from("courses")
       .select("id, name, color")
@@ -25,9 +24,9 @@ export default async function PresentationWizardPage() {
       .from("materials")
       .select("id, title, type, course_id, page_count, uploaded_at")
       .eq("owner_id", ownerId)
+      .not("full_text", "is", null)
       .order("uploaded_at", { ascending: false })
       .limit(80),
-    listAllWizardHistory({ ownerId }),
   ]);
 
   const courses: CourseOption[] = (coursesRaw ?? []).map((c) => ({
@@ -44,22 +43,19 @@ export default async function PresentationWizardPage() {
   }));
 
   return (
-    <div className="lg:pr-[280px]">
-      <WizardHistorySidebar items={history} pageTitle="발표자료 구조화" />
-      <AppleShell width="narrow">
-        <AppleHeroTopBar back={{ href: "/dashboard/tools", label: "도구" }} chip="발표 · 5단계" />
-        <AppleHero
-          eyebrow="발표자료 구조화"
-          eyebrowColor="var(--color-apple-cobalt)"
-          title="5단계로"
-          titleMuted="발표 한 세트"
-          sub="슬라이드 구조 · 스피커 노트 · 예상 질문 5개. 자료 올린 게 있으면 슬라이드 인용도 박힙니다."
-        />
-
-        <div className="mt-6 fade-up fade-up-3 sm:mt-8">
+    <AppleShell width="wide">
+      <AppleHeroTopBar back={{ href: "/dashboard/tools", label: "도구" }} chip="발표 · PPTX" />
+      <ToolWorkbench tool="presentation" materials={materials}>
+        <header className="pt-2">
+          <h1 className="text-3xl wght-700 tracking-tight text-fg sm:text-4xl">발표 준비</h1>
+          <p className="mt-2 max-w-2xl break-keep text-sm leading-relaxed text-fg-muted">
+            발표 시간과 슬라이드 수를 정하고, PPTX·발표자 노트·예상 질문을 확인하세요.
+          </p>
+        </header>
+        <div className="mt-4 sm:mt-5">
           <Wizard courses={courses} materials={materials} />
         </div>
-      </AppleShell>
-    </div>
+      </ToolWorkbench>
+    </AppleShell>
   );
 }

@@ -241,7 +241,9 @@ function QuizCard({
         >
           <span className="tabular-nums">{quiz.questionCount}문제</span>
           <span className="dot-sep">·</span>
-          <span>{quiz.difficulty}</span>
+          <span>
+            {quiz.mode === "extracted" ? "기출 원문" : `${quiz.difficulty} · AI 예상문제`}
+          </span>
           {quiz.semesterYear && quiz.semesterTerm ? (
             <>
               <span className="dot-sep">·</span>

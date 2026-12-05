@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+test.use({ serviceWorkers: "block" });
+
 test("채팅이 답변을 표시하고 연결 오류 뒤에도 질문을 보낼 수 있다", async ({ page }) => {
   test.skip(
     Boolean(process.env.E2E_BASE_URL) && !process.env.E2E_STORAGE_STATE,
@@ -32,6 +34,43 @@ test("채팅이 답변을 표시하고 연결 오류 뒤에도 질문을 보낼 
   await page.getByRole("button", { name: "전송", exact: true }).click();
   await expect(page.getByText("스택은 후입선출이에요 🎓", { exact: true })).toHaveCount(2);
   expect(requestCount).toBe(3);
+});
+
+test("자료 선택 후 키보드를 열어도 업로드 버튼과 취소 버튼에 닿을 수 있다", async ({ page }) => {
+  await page.goto("/dev/campus-preview?view=upload");
+  const files = Array.from({ length: 6 }, (_, i) => ({
+    name: `긴 이름의 강의자료 1주차 ${i + 1}.txt`,
+    mimeType: "text/plain",
+    buffer: Buffer.from("강의 자료"),
+  }));
+  const picker = page.locator('input[type="file"]');
+  await picker.setInputFiles(files);
+  const dialog = page.getByRole("dialog", { name: "자료 6개 종류는?" });
+  const upload = dialog.getByRole("button", { name: "6개 올리기" });
+  const cancel = dialog.getByRole("button", { name: "취소" });
+  await expect(dialog).toBeFocused();
+  await expect(upload).toBeInViewport({ ratio: 1 });
+
+  await dialog.getByRole("textbox", { name: /요약 요청/ }).fill("공식 중심으로 정리");
+  const visibleBottom = await page.evaluate(() => {
+    const viewport = window.visualViewport!;
+    const height = Math.floor(window.innerHeight * 0.55);
+    const top = 20;
+    Object.defineProperty(viewport, "height", { value: height, configurable: true });
+    Object.defineProperty(viewport, "offsetTop", { value: top, configurable: true });
+    viewport.dispatchEvent(new Event("resize"));
+    return top + height;
+  });
+  for (const button of [upload, cancel]) {
+    await expect
+      .poll(() => button.evaluate((element) => element.getBoundingClientRect().bottom))
+      .toBeLessThanOrEqual(visibleBottom + 1);
+  }
+  await cancel.click();
+  await expect(dialog).toBeHidden();
+  await picker.setInputFiles(files);
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("textbox", { name: /요약 요청/ })).toHaveValue("");
 });
 
 test("파일 합치기 연결 실패 후 같은 파일을 다시 선택할 수 있다", async ({ page }) => {
@@ -123,4 +162,140 @@ test("요약 실패 교체 칸은 지원하지 않는 파일을 즉시 안내한
   });
   await expect(page.getByText(/PDF, DOCX, PPTX, XLSX, TXT/)).toBeVisible();
   await expect(page.getByRole("button", { name: "새 파일로 교체" })).toBeDisabled();
+});
+
+test("일부 등록 실패 후 파일 선택 없이 실패 건만 같은 자료 ID로 다시 등록한다", async ({
+  page,
+}) => {
+  const uploads: string[] = [];
+  const finalize: string[] = [];
+  await page.route("**/api/materials/upload-url", async (route) => {
+    const filename = route.request().postDataJSON().filename as string;
+    uploads.push(filename);
+    await route.fulfill({
+      json: {
+        ok: true,
+        signedUrl: new URL(`/test-storage/${filename}`, page.url()).href,
+        storagePath: `fixture/${filename}`,
+        materialId: filename,
+        token: "fixture",
+      },
+    });
+  });
+  await page.route("**/test-storage/*", (route) => route.fulfill({ status: 200, body: "" }));
+  await page.route("**/api/materials/finalize", async (route) => {
+    const materialId = route.request().postDataJSON().materialId as string;
+    const alreadyTried = finalize.includes(materialId);
+    finalize.push(materialId);
+    if (materialId === "second.txt" && !alreadyTried) {
+      return route.fulfill({
+        status: 422,
+        json: { ok: false, error: "등록을 완료하지 못했어요." },
+      });
+    }
+    return route.fulfill({ json: { ok: true, materialId } });
+  });
+
+  await page.goto("/dev/campus-preview?view=upload");
+  const chooser = page.locator('input[type="file"]');
+  await expect(chooser).toBeEnabled();
+  await chooser.setInputFiles(
+    ["first.txt", "second.txt"].map((name) => ({
+      name,
+      mimeType: "text/plain",
+      buffer: Buffer.from("강의 노트"),
+    })),
+  );
+  await page.getByRole("button", { name: "2개 올리기" }).click();
+  const retry = page.getByRole("button", { name: "실패한 파일 1개 다시 올리기" });
+  await retry.click();
+  await expect(page.getByText("자료 2개 올렸어요", { exact: true })).toBeVisible();
+  await expect(retry).toHaveCount(0);
+  expect(uploads).toEqual(["first.txt", "second.txt"]);
+  expect(finalize).toEqual(["first.txt", "second.txt", "second.txt"]);
+});
+
+test("자료 추가 링크가 브라우저 바깥이 아닌 자료 목록 안에서 스크롤한다", async ({ page }) => {
+  await page.goto("/dev/campus-preview?view=upload");
+  const input = page.locator("#upload-zone input[type=file]");
+  await expect(input).toBeAttached();
+  await page.evaluate(() => {
+    const main = document.querySelector("main")!;
+    main.style.cssText = "height:100dvh;overflow:auto";
+    const anchor = document.createElement("a");
+    anchor.href = "#upload-zone";
+    anchor.textContent = "업로드 위치로 이동";
+    anchor.style.display = "block";
+    anchor.style.height = "140vh";
+    main.prepend(anchor);
+  });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight))
+    .toBe(0);
+  await page.getByRole("link", { name: "업로드 위치로 이동" }).click();
+  await expect(page.locator("#upload-zone")).toBeInViewport();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+
+  await input.setInputFiles({
+    name: "시험범위.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("합성 자료"),
+  });
+  const dialog = page.getByRole("dialog", { name: "이 자료의 종류는?" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "취소" }).click();
+  await expect(page.locator("#upload-zone")).toBeInViewport();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test("첫 업로드에서 전체 요약이 기본이고 선택한 핵심 요약이 합본 요청까지 전달된다", async ({
+  page,
+}) => {
+  await page.route("**/api/materials/upload-url", async (route) => {
+    const { filename } = route.request().postDataJSON();
+    await route.fulfill({
+      json: {
+        ok: true,
+        signedUrl: new URL(`/test-storage/${filename}`, page.url()).href,
+        storagePath: `fixture/${filename}`,
+        materialId: filename,
+        token: "fixture",
+      },
+    });
+  });
+  await page.route("**/test-storage/*", (route) => route.fulfill({ status: 200, body: "" }));
+  await page.route("**/api/materials/finalize*", (route) =>
+    route.fulfill({ json: { ok: true, materialId: "fixture", mergedCount: 2 } }),
+  );
+
+  await page.goto("/dev/campus-preview?view=upload");
+  const file = (name: string) => ({
+    name,
+    mimeType: "text/plain",
+    buffer: Buffer.from("합성 강의 노트"),
+  });
+  const chooser = page.locator('input[type="file"]');
+  const dialog = page.getByRole("dialog");
+  const full = dialog.getByRole("checkbox", { name: "전체 요약" });
+  const core = dialog.getByRole("checkbox", { name: "핵심 요약" });
+
+  await chooser.setInputFiles(file("first.txt"));
+  await expect(full).toBeChecked();
+  await expect(core).not.toBeChecked();
+  await core.check();
+  await expect(full).toBeChecked();
+  await full.uncheck();
+  const single = page.waitForRequest("**/api/materials/finalize");
+  await dialog.getByRole("button", { name: "올리기", exact: true }).click();
+  expect((await single).postDataJSON().summaryScope).toBe("core");
+  await expect(chooser).toBeEnabled();
+
+  await chooser.setInputFiles([file("second.txt"), file("third.txt")]);
+  await expect(full).toBeChecked();
+  await expect(core).not.toBeChecked();
+  await core.check();
+  await dialog.getByRole("button", { name: /하나로 합치기/ }).click();
+  const merged = page.waitForRequest("**/api/materials/finalize-merged");
+  await dialog.getByRole("button", { name: "2개 합치기", exact: true }).click();
+  expect((await merged).postDataJSON().summaryScope).toBe("both");
 });

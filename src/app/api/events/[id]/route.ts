@@ -3,6 +3,11 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { tryGetOwnerId } from "@/lib/auth";
 import { resolveSeriesOccurrenceTimes, resolveSingleEventTimes } from "@/lib/calendar-event-time";
+import {
+  buildRepeatOccurrences,
+  calendarRepeatFrequencies,
+  type EventChangeScope,
+} from "@/lib/calendar-repetition";
 import { ReminderMinutes } from "@/lib/push-schema";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
@@ -74,11 +79,16 @@ const PatchBody = z
       .optional(),
     location: z.string().max(200).nullable().optional(),
     reminder_minutes: ReminderMinutes.optional(),
-    scope: z.enum(["this", "all"]).default("this"),
+    repeat: z
+      .object({ frequency: z.enum(calendarRepeatFrequencies), until: z.iso.date() })
+      .strict()
+      .nullable()
+      .optional(),
+    scope: z.enum(["this", "following", "all"]).default("this"),
   })
   .strict();
 
-const DeleteQuery = z.enum(["this", "all"]).default("this");
+const DeleteQuery = z.enum(["this", "following", "all"]).default("this");
 
 export async function PATCH(
   req: Request,
@@ -125,7 +135,7 @@ export async function PATCH(
   if (body.starts_at !== undefined) update.starts_at = body.starts_at;
   if (body.ends_at !== undefined) update.ends_at = body.ends_at;
 
-  if (Object.keys(update).length === 0) {
+  if (Object.keys(update).length === 0 && body.repeat === undefined) {
     return NextResponse.json({ ok: false, error: "수정할 항목이 없어요" }, { status: 400 });
   }
 
@@ -134,7 +144,9 @@ export async function PATCH(
   // 원본 이벤트 조회 — scope=all 적용 시 매칭 패턴 만들기 위해
   const { data: original, error: fetchErr } = await admin
     .from("events")
-    .select("id, owner_id, course_id, kind, starts_at, ends_at, title")
+    .select(
+      "id, owner_id, course_id, kind, starts_at, ends_at, title, repeat_group_id, recurrence_rule, updated_at",
+    )
     .eq("id", id)
     .eq("owner_id", ownerId)
     .maybeSingle();
@@ -147,6 +159,59 @@ export async function PATCH(
   }
   if (!original) {
     return NextResponse.json({ ok: false, error: "일정을 찾을 수 없어요" }, { status: 404 });
+  }
+
+  if (body.repeat !== undefined) {
+    if (original.kind === "class" || original.recurrence_rule)
+      return NextResponse.json(
+        { ok: false, error: "이 일정의 반복 주기는 변경할 수 없어요." },
+        { status: 400 },
+      );
+    const dates = resolveSingleEventTimes({
+      originalStart: original.starts_at,
+      originalEnd: original.ends_at,
+      requestedStart: body.starts_at,
+      requestedEnd: body.ends_at,
+    });
+    if (!dates.ok) return NextResponse.json({ ok: false, error: dates.error }, { status: 400 });
+    const { startsAt, endsAt } = dates;
+    const occurrences = body.repeat
+      ? buildRepeatOccurrences({ startsAt, endsAt, ...body.repeat })
+      : { dates: [{ startsAt, endsAt }] };
+    if (!occurrences.dates)
+      return NextResponse.json({ ok: false, error: occurrences.error }, { status: 400 });
+    const result = await admin.rpc("reschedule_calendar_repeat", {
+      p_owner: ownerId,
+      p_event: id,
+      p_version: original.updated_at,
+      p_frequency: body.repeat?.frequency ?? null,
+      p_until: body.repeat?.until ?? null,
+      p_dates: occurrences.dates,
+      p_patch: update,
+    });
+    if (result.error?.code === "40001")
+      return NextResponse.json(
+        { ok: false, error: "다른 곳에서 일정이 바뀌었어요. 다시 열고 시도해 주세요." },
+        { status: 409 },
+      );
+    if (result.error)
+      return NextResponse.json(
+        { ok: false, error: "반복 일정을 바꾸지 못했어요." },
+        { status: 500 },
+      );
+    if (!result.data)
+      return NextResponse.json({ ok: false, error: "일정을 찾을 수 없어요." }, { status: 404 });
+    bustCalendarCache();
+    return NextResponse.json({ ok: true, affected: result.data });
+  }
+  if (original.repeat_group_id) {
+    return changePersonalRepeat(ownerId, id, body.scope, false, update);
+  }
+  if (body.scope === "following") {
+    return NextResponse.json(
+      { ok: false, error: "이 일정은 이후 회차를 선택할 수 없어요." },
+      { status: 400 },
+    );
   }
 
   // scope=all 은 class kind이고 course_id 있을 때만 의미 있음
@@ -347,7 +412,7 @@ export async function DELETE(
 
   const { data: original, error: fetchErr } = await admin
     .from("events")
-    .select("id, course_id, kind, starts_at")
+    .select("id, course_id, kind, starts_at, repeat_group_id")
     .eq("id", id)
     .eq("owner_id", ownerId)
     .maybeSingle();
@@ -360,6 +425,16 @@ export async function DELETE(
   }
   if (!original) {
     return NextResponse.json({ ok: false, error: "일정을 찾을 수 없어요" }, { status: 404 });
+  }
+
+  if (original.repeat_group_id) {
+    return changePersonalRepeat(ownerId, id, scope, true, {});
+  }
+  if (scope === "following") {
+    return NextResponse.json(
+      { ok: false, error: "이 일정은 이후 회차를 선택할 수 없어요." },
+      { status: 400 },
+    );
   }
 
   const useAll = scope === "all" && original.kind === "class" && !!original.course_id;
@@ -415,4 +490,37 @@ export async function DELETE(
   }
   bustCalendarCache();
   return NextResponse.json({ ok: true, affected: count });
+}
+
+async function changePersonalRepeat(
+  ownerId: string,
+  eventId: string,
+  scope: EventChangeScope,
+  deleting: boolean,
+  patch: EventUpdate,
+): Promise<NextResponse<OkResponse | ErrResponse>> {
+  const { data, error } = await getAdminSupabase().rpc("change_calendar_repeat", {
+    p_owner: ownerId,
+    p_event: eventId,
+    p_scope: scope,
+    p_delete: deleting,
+    p_patch: patch,
+  });
+  if (error?.code === "22023") {
+    return NextResponse.json(
+      { ok: false, error: "반복 일정의 시작과 종료 시간을 확인해 주세요." },
+      { status: 400 },
+    );
+  }
+  if (error) {
+    return NextResponse.json(
+      { ok: false, error: "반복 일정을 변경하지 못했어요." },
+      { status: 500 },
+    );
+  }
+  if (!data) {
+    return NextResponse.json({ ok: false, error: "일정을 찾을 수 없어요." }, { status: 404 });
+  }
+  bustCalendarCache();
+  return NextResponse.json({ ok: true, affected: data });
 }

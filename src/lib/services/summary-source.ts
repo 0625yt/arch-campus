@@ -1,5 +1,6 @@
 import "server-only";
 import { parseDocument } from "@/lib/parsers";
+import { assertDocumentContent, hasUnreadablePdfPages } from "@/lib/parsers/content";
 import { downloadMaterialFile } from "@/lib/storage";
 import { sourcePages } from "@/lib/summary-chunks";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -16,7 +17,9 @@ export async function restoreSummarySource(input: {
   const original = input.originalFile;
   if (
     original?.mimeType !== "application/pdf" ||
-    (sourcePages(input.text).length > 0 &&
+    (!hasUnreadablePdfPages(input.text) &&
+      input.text.replace(/^=== Page \d+ ===$/gm, "").trim().length > 0 &&
+      sourcePages(input.text).length > 0 &&
       (!input.pageCount || sourcePages(input.text).length === input.pageCount))
   )
     return null;
@@ -24,11 +27,12 @@ export async function restoreSummarySource(input: {
   if (!original.storagePath.startsWith(`${input.ownerId}/`) || original.storagePath.includes(".."))
     throw new Error("원본 자료의 소유권을 확인하지 못했어요.");
   const parsed = await parseDocument({
-    bytes: await downloadMaterialFile(original.storagePath),
+    ownerId: input.ownerId,
+    bytes: await downloadMaterialFile(original.storagePath, input.ownerId),
     filename: `${input.title}.pdf`,
     mimeType: "application/pdf",
   });
-  if (!parsed.sanitizedText.trim()) throw new Error("원본 PDF의 본문을 다시 읽지 못했어요.");
+  assertDocumentContent(parsed);
   const { error } = await getAdminSupabase()
     .from("materials")
     .update({ full_text: parsed.sanitizedText, page_count: parsed.pageCount ?? input.pageCount })

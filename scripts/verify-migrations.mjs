@@ -1,86 +1,55 @@
 #!/usr/bin/env node
-// 0021·0022 마이그레이션 실제 DB 적용 검증. 한 번 쓰고 폐기해도 되는 진단 스크립트.
-// 사용: node --env-file=.env.local scripts/verify-migrations.mjs
+import assert from "node:assert/strict";
+import { readdir } from "node:fs/promises";
+import pg from "pg";
 
-import { createClient } from "@supabase/supabase-js";
+async function verifyMigrations() {
+  const apiRef = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname.split(".")[0];
+  const connectionString = process.env.SUPABASE_DB_URL;
+  const dbUrl = new URL(connectionString);
+  assert.ok(
+    dbUrl.hostname === `db.${apiRef}.supabase.co` ||
+      decodeURIComponent(dbUrl.username).endsWith(`.${apiRef}`),
+    "API and database project must match",
+  );
 
-const admin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY,
-  { auth: { persistSession: false, autoRefreshToken: false } },
-);
+  const files = await readdir(new URL("../supabase/migrations/", import.meta.url));
+  const expected = files.flatMap((file) => {
+    const match = /^(\d+)_.+\.sql$/u.exec(file);
+    return match ? [{ file, version: match[1] }] : [];
+  });
+  const expectedVersions = new Set(expected.map(({ version }) => version));
+  assert.equal(expected.length, expectedVersions.size, "Duplicate migration versions found");
 
-function ok(label, msg) {
-  console.info(`\x1b[32m✓\x1b[0m ${label} — ${msg}`);
-}
-function fail(label, msg) {
-  console.info(`\x1b[31m✗\x1b[0m ${label} — ${msg}`);
-}
+  const db = new pg.Client({ connectionString, connectionTimeoutMillis: 10_000 });
+  try {
+    await db.connect();
+    await db.query("begin read only");
+    await db.query("set local statement_timeout = '10s'");
+    const { rows } = await db.query("select version from supabase_migrations.schema_migrations");
+    const versions = new Set(rows.map(({ version }) => version));
+    const missing = expected.filter(({ version }) => !versions.has(version));
+    const extra = [...versions].filter((version) => !expectedVersions.has(version)).sort();
+    await db.query("rollback");
 
-let failures = 0;
-
-// 0021 — generations.model_provider 컬럼·CHECK·인덱스
-console.info("\n── 0021 generations.model_provider ───────────");
-{
-  // select 시도 — 컬럼 없으면 PGRST204
-  const { error } = await admin.from("generations").select("id, model_provider").limit(1);
-  if (error) {
-    fail("generations.model_provider 컬럼", error.message);
-    failures++;
-  } else {
-    ok("generations.model_provider 컬럼", "select 통과");
-  }
-}
-// CHECK values are not probed here; only column availability was checked above.
-ok("generations provider 컬럼", "컬럼 조회 통과; CHECK 제약은 별도 검증 필요");
-
-// 0022 — wrong_items_v.topic
-console.info("\n── 0022 wrong_items_v.topic ─────────────────");
-{
-  const { error } = await admin.from("wrong_items_v").select("attempt_id, topic").limit(1);
-  if (error) {
-    fail("wrong_items_v.topic 컬럼", error.message);
-    failures++;
-  } else {
-    ok("wrong_items_v.topic 컬럼", "select 통과");
-  }
-}
-
-// 신규 generations row insert 시 model_provider 라벨이 실제로 들어가는지 — quiz·summarize 등 서비스 코드가
-// 직접 호출하는 라우트가 있으나, 여기선 가벼운 직접 insert 한 건으로 끝-투-끝 통신.
-console.info("\n── insert smoke test (rollback X — 실제 1건 남음) ──");
-{
-  const sampleOwner = process.env.SMOKE_OWNER_ID;
-  if (!sampleOwner) {
     console.info(
-      "  ↳ skip (SMOKE_OWNER_ID 미설정. 진짜 사용자 id를 한 번 환경변수로 주면 insert 1건 검증)",
+      `Migrations recorded in the database: ${expected.length - missing.length}/${expected.length}`,
     );
-  } else {
-    const { error } = await admin.from("generations").insert({
-      owner_id: sampleOwner,
-      tool: "summarize",
-      model_id: "anthropic/claude-haiku-4.5",
-      model_provider: "anthropic",
-      input_tokens: 0,
-      output_tokens: 0,
-      cost_usd: 0,
-      status: "ok",
-      payload: { smoke: true, ts: new Date().toISOString() },
-    });
-    if (error) {
-      fail("generations insert(model_provider='anthropic')", error.message);
-      failures++;
-    } else {
-      ok("generations insert(model_provider='anthropic')", "1건 박힘");
-    }
+    for (const { file } of missing) console.warn(`Missing: ${file}`);
+    for (const version of extra) console.warn(`Recorded in the database only: ${version}`);
+    if (missing.length || extra.length) process.exitCode = 1;
+  } finally {
+    await db.end();
   }
 }
 
-console.info("");
-if (failures === 0) {
-  console.info("\x1b[32m마이그레이션 적용 확인 — 안전\x1b[0m");
-  process.exit(0);
-} else {
-  console.info(`\x1b[31m실패 ${failures}건 — 배포 보류 권장\x1b[0m`);
-  process.exit(1);
+try {
+  await verifyMigrations();
+} catch (error) {
+  const reason =
+    error instanceof assert.AssertionError ? error.message : (error.code ?? error.name);
+  console.error(
+    `Migration status could not be checked (${reason}). Verify the connection and schema history.`,
+  );
+  process.exitCode = 1;
 }

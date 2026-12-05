@@ -2,10 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   claim: vi.fn(),
+  get: vi.fn(),
   run: vi.fn(),
   callbacks: [] as Array<() => unknown>,
 }));
-vi.mock("@/lib/data/jobs", () => ({ claimStaleMaterialJobForWorker: mocks.claim }));
+vi.mock("@/lib/data/jobs", () => ({
+  claimStaleMaterialJobForWorker: mocks.claim,
+  getJob: mocks.get,
+}));
 vi.mock("@/lib/services/recover-material-job", () => ({ runRecoveredMaterialJob: mocks.run }));
 vi.mock("next/server", async (original) => ({
   ...(await original<typeof import("next/server")>()),
@@ -76,6 +80,26 @@ describe("server material job worker", () => {
   it("does not report success when the database claim fails", async () => {
     mocks.claim.mockRejectedValue(new Error("fixture"));
     expect((await POST(request())).status).toBe(503);
+    expect(mocks.callbacks).toHaveLength(0);
+  });
+  it("dispatches a pending upload job in a separate invocation using its owner scope", async () => {
+    const jobId = "00000000-0000-4000-8000-000000000002";
+    const job = { id: jobId, ownerId, retryCount: 0, status: "pending", tool: "summarize" };
+    mocks.get.mockResolvedValueOnce(job);
+    expect(await (await POST(request({ ownerId, jobId }))).json()).toMatchObject({
+      ok: true,
+      resumed: 1,
+    });
+    expect(mocks.get).toHaveBeenCalledWith({ ownerId, jobId });
+    expect(mocks.claim).not.toHaveBeenCalled();
+    await mocks.callbacks[0]();
+    expect(mocks.run).toHaveBeenCalledWith(job);
+  });
+  it("rejects direct dispatch without an owner or with a non-material job", async () => {
+    const jobId = "00000000-0000-4000-8000-000000000002";
+    expect((await POST(request({ jobId }))).status).toBe(400);
+    mocks.get.mockResolvedValueOnce({ status: "pending", tool: "presentation" });
+    expect((await POST(request({ ownerId, jobId }))).status).toBe(404);
     expect(mocks.callbacks).toHaveLength(0);
   });
 });

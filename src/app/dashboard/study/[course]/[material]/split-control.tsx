@@ -5,11 +5,10 @@ import { useEffect, useState } from "react";
 /**
  * 자료 상세 페이지의 좌 PDF / 우 요약 분할 컨트롤.
  *
- * 4단 segmented:
+ * 3단 segmented:
  *  - pdf-only     : PDF만 (요약 숨김)
  *  - split        : 5:5 분할 (기본)
  *  - summary-only : 요약만 (PDF 숨김)
- *  - fullscreen   : 전체화면 PDF (요약 위로 띄움 — 향후 확장)
  *
  * 상태 localStorage 영속 — 같은 사용자가 자료 사이를 오가도 마지막 선택 유지.
  *
@@ -20,7 +19,7 @@ import { useEffect, useState } from "react";
  *   - rounded-[8px] + 활성만 흰 배경 + 작은 그림자 (캘린더 ScaleToggle과 같은 톤)
  */
 
-export type SplitView = "pdf-only" | "split" | "summary-only" | "fullscreen";
+export type SplitView = "pdf-only" | "split" | "summary-only";
 
 const STORAGE_KEY = "arch.material.splitView";
 
@@ -32,7 +31,7 @@ export function useSplitView(): [SplitView, (v: SplitView) => void] {
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw === "pdf-only" || raw === "split" || raw === "summary-only" || raw === "fullscreen") {
+      if (raw === "pdf-only" || raw === "split" || raw === "summary-only") {
         setViewState(raw);
       }
     } catch {

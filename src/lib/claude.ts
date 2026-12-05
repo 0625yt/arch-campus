@@ -9,6 +9,16 @@ import {
   Output,
   streamText,
 } from "ai";
+import {
+  assertAiCallsEnabled,
+  assertInputTokenBudget,
+  assertProviderAvailable,
+  LLM_MAX_RETRIES,
+  limitOutputTokens,
+  noteProviderFailure,
+  recentChatHistory,
+  withProviderCooldown,
+} from "@/lib/llm-efficiency";
 import { neutralizePromptBoundaryTags } from "@/lib/prompt-safety";
 
 /** Supported IDs are pinned; adding a model also requires pricing and provider-option review. */
@@ -359,6 +369,10 @@ export interface GenerateInput {
   userInput: string;
   maxTokens?: number;
   temperature?: number;
+  /** Cancel the provider call when its parent job stops. */
+  abortSignal?: AbortSignal;
+  /** Time ceiling for each provider request. */
+  timeoutMs?: number;
   /**
    * userInput(자료 본문)을 캐시되는 system 블록으로 올린다 (Anthropic만 의미).
    *
@@ -397,6 +411,8 @@ export interface GenerateInput {
  */
 export interface GenerateVisionInput {
   tool: ToolKind;
+  /** Cancel file extraction before the hosting function expires. */
+  abortSignal?: AbortSignal;
   rulePrompt: string;
   dynamicContext: string;
   /** 파일 바이트 — PDF 또는 이미지 */
@@ -422,6 +438,8 @@ export interface GenerateResult {
   modelId: string;
   /** "length"면 maxOutputTokens에 닿아 본문이 잘림. PDF OCR 등에서 자동 재분할 트리거. */
   finishReason?: string;
+  /** The SDK rejected the object shape but retained the provider's response and usage. */
+  invalidStructuredOutput?: boolean;
 }
 
 /** vendor에 따라 system 블록의 providerOptions(캐시·thinking)를 분기. */
@@ -470,18 +488,7 @@ function callProviderOptions(
   return undefined;
 }
 
-/**
- * 모든 generateText 호출의 공통 retry 래퍼.
- *
- * 사용자가 자료 N개를 동시에 올리면 같은 분 내 Haiku/Sonnet 호출이 폭주해
- * - "Number of concurrent connections exceeded"
- * - "request would exceed your organization's rate limit of 10,000 output tokens per minute"
- * 같은 429가 떨어짐 (실측 로그 확인).
- *
- * AI SDK 기본 maxRetries=3이지만 우리 트래픽 패턴엔 부족 → 5회 + 지터.
- * AI SDK가 backoff(2^n * 100ms) 내부 처리하므로 우리는 maxRetries만 올린다.
- */
-async function callWithRetry(opts: {
+async function callModel(opts: {
   modelId: string;
   vendor: ModelVendor;
   system: SystemModelMessage[];
@@ -491,22 +498,30 @@ async function callWithRetry(opts: {
   tool: ToolKind;
   effort?: AnthropicEffort;
   responseSchema?: FlexibleSchema<unknown>;
+  timeoutMs?: number;
+  abortSignal?: AbortSignal;
 }): Promise<Awaited<ReturnType<typeof generateText>>> {
-  return generateText({
-    model: modelInstance(opts.modelId),
-    maxOutputTokens: opts.maxTokens,
-    // adaptive-thinking 모델(Sonnet 5·Opus 4.8·Gemini 3세대 등)은 temperature를 거부한다.
-    // supportsTemperature=false면 생략(SDK가 파라미터를 안 붙임).
-    temperature: supportsTemperature(opts.modelId) ? opts.temperature : undefined,
-    system: opts.system,
-    messages: opts.messages,
-    output: opts.responseSchema ? Output.object({ schema: opts.responseSchema }) : undefined,
-    allowSystemInMessages: false,
-    providerOptions: callProviderOptions(opts.vendor, opts.modelId, opts.effort),
-    // AI SDK 내장 retry — 429/503/network에 자동 적용. 기본 3 → 5.
-    // 한 호출 최대 대기: 100·200·400·800·1600ms = ~3s extra. rate limit 풀리는 시간 충분.
-    maxRetries: 5,
-  });
+  const timeout = opts.timeoutMs ? AbortSignal.timeout(opts.timeoutMs) : undefined;
+  const signal =
+    timeout && opts.abortSignal
+      ? AbortSignal.any([timeout, opts.abortSignal])
+      : (timeout ?? opts.abortSignal);
+  return withProviderCooldown(opts.vendor, () =>
+    generateText({
+      model: modelInstance(opts.modelId),
+      maxOutputTokens: opts.maxTokens,
+      // adaptive-thinking 모델(Sonnet 5·Opus 4.8·Gemini 3세대 등)은 temperature를 거부한다.
+      // supportsTemperature=false면 생략(SDK가 파라미터를 안 붙임).
+      temperature: supportsTemperature(opts.modelId) ? opts.temperature : undefined,
+      system: opts.system,
+      messages: opts.messages,
+      output: opts.responseSchema ? Output.object({ schema: opts.responseSchema }) : undefined,
+      allowSystemInMessages: false,
+      providerOptions: callProviderOptions(opts.vendor, opts.modelId, opts.effort),
+      abortSignal: signal,
+      maxRetries: LLM_MAX_RETRIES,
+    }),
+  );
 }
 
 export async function generate({
@@ -520,7 +535,13 @@ export async function generate({
   modelIdOverride,
   effort,
   responseSchema,
+  timeoutMs,
+  abortSignal,
 }: GenerateInput): Promise<GenerateResult> {
+  assertAiCallsEnabled();
+  maxTokens = limitOutputTokens(maxTokens);
+  assertInputTokenBudget([INJECTION_GUARD, rulePrompt, dynamicContext, userInput]);
+
   // A/B 평가 전용 override. prod에서는 무시(라우팅 우회 사고 방지).
   const modelId =
     modelIdOverride && process.env.NODE_ENV !== "production" ? modelIdOverride : resolveModel(tool);
@@ -565,16 +586,13 @@ export async function generate({
           content: wrappedUserInput,
         },
       ];
-  if (!cacheUserInput) {
+  if (!cacheUserInput && dynamicContext.trim()) {
     system.push({ role: "system", content: dynamicContext });
   }
 
-  // 429 / concurrent limit 대비 retry 강화 (AI SDK 기본은 3회).
-  // 사용자가 여러 자료를 한 번에 올리면 같은 분 내 Haiku 호출이 폭주해 token-per-min 초과.
-  // 5회까지 retry + 첫 retry 1.5s, 마지막 ~24s까지 exponential backoff (AI SDK 내장).
-  let result: Awaited<ReturnType<typeof callWithRetry>>;
+  let result: Awaited<ReturnType<typeof callModel>>;
   try {
-    result = await callWithRetry({
+    result = await callModel({
       modelId,
       vendor,
       system,
@@ -584,6 +602,8 @@ export async function generate({
       tool,
       effort,
       responseSchema,
+      timeoutMs,
+      abortSignal,
     });
   } catch (error) {
     // Preserve billed usage and let the existing per-item parser salvage valid
@@ -593,7 +613,8 @@ export async function generate({
       text: error.text,
       modelId,
       usage: extractUsage({ usage: error.usage }, vendor),
-      finishReason: "error",
+      finishReason: error.finishReason === "length" ? "length" : "error",
+      invalidStructuredOutput: true,
     };
   }
 
@@ -674,6 +695,7 @@ function extractUsage(
  */
 export async function generateWithFile({
   tool,
+  abortSignal,
   rulePrompt,
   dynamicContext,
   fileBytes,
@@ -682,6 +704,11 @@ export async function generateWithFile({
   maxTokens = 4096,
   temperature = 0.1,
 }: GenerateVisionInput): Promise<GenerateResult> {
+  assertAiCallsEnabled();
+  maxTokens = limitOutputTokens(maxTokens);
+  // File/image tokens are not represented by the local text estimate.
+  assertInputTokenBudget([INJECTION_GUARD, rulePrompt, dynamicContext, userText ?? ""]);
+
   const modelId = resolveModel(tool);
   const vendor = getModelVendor(modelId);
   warnIfBelowCacheMin(tool, modelId, rulePrompt);
@@ -702,10 +729,7 @@ export async function generateWithFile({
       content: INJECTION_GUARD + rulePrompt,
       providerOptions: systemProviderOptions(vendor),
     },
-    {
-      role: "system",
-      content: dynamicContext,
-    },
+    ...(dynamicContext.trim() ? [{ role: "system" as const, content: dynamicContext }] : []),
   ];
   const messages: ModelMessage[] = [
     {
@@ -717,15 +741,19 @@ export async function generateWithFile({
     },
   ];
 
-  const result = await generateText({
-    model: modelInstance(modelId),
-    maxOutputTokens: maxTokens,
-    temperature: supportsTemperature(modelId) ? temperature : undefined,
-    system,
-    messages,
-    allowSystemInMessages: false,
-    providerOptions: callProviderOptions(vendor, modelId),
-  });
+  const result = await withProviderCooldown(vendor, () =>
+    generateText({
+      model: modelInstance(modelId),
+      abortSignal,
+      maxRetries: LLM_MAX_RETRIES,
+      maxOutputTokens: maxTokens,
+      temperature: supportsTemperature(modelId) ? temperature : undefined,
+      system,
+      messages,
+      allowSystemInMessages: false,
+      providerOptions: callProviderOptions(vendor, modelId),
+    }),
+  );
 
   if (result.finishReason === "length") {
     console.warn(
@@ -793,6 +821,16 @@ export interface StreamChatResult {
 }
 
 export function streamChatReply(input: StreamChatInput): StreamChatResult {
+  assertAiCallsEnabled();
+  const history = recentChatHistory(input.history);
+  assertInputTokenBudget([
+    INJECTION_GUARD,
+    input.rulePrompt,
+    input.materialBlock,
+    input.dynamicContext,
+    input.userMessage,
+    ...history.map((m) => m.content),
+  ]);
   const tool = input.tool ?? "chat";
   const modelId = resolveModel(tool);
   const vendor = getModelVendor(modelId);
@@ -820,7 +858,7 @@ export function streamChatReply(input: StreamChatInput): StreamChatResult {
         },
       ],
     },
-    ...input.history.map<ModelMessage>((m) => ({
+    ...history.map<ModelMessage>((m) => ({
       role: m.role,
       content:
         m.role === "user"
@@ -833,9 +871,14 @@ export function streamChatReply(input: StreamChatInput): StreamChatResult {
     },
   ];
 
+  assertProviderAvailable(vendor);
   const result = streamText({
     model: modelInstance(modelId),
-    maxOutputTokens: input.maxTokens ?? 1500,
+    maxOutputTokens: limitOutputTokens(input.maxTokens ?? 1500),
+    maxRetries: LLM_MAX_RETRIES,
+    onError: ({ error }) => {
+      noteProviderFailure(vendor, error);
+    },
     temperature: supportsTemperature(modelId) ? (input.temperature ?? 0.3) : undefined,
     system,
     messages,
@@ -870,7 +913,12 @@ export function streamChatReply(input: StreamChatInput): StreamChatResult {
   });
 
   return {
-    toUIMessageStreamResponse: () => result.toUIMessageStreamResponse(),
+    toUIMessageStreamResponse: () =>
+      result.toUIMessageStreamResponse({
+        onError: (error) =>
+          noteProviderFailure(vendor, error)?.message ??
+          "AI 응답을 받지 못했어요. 잠시 후 다시 시도해주세요.",
+      }),
     toTextStreamResponse: () => result.toTextStreamResponse(),
   };
 }

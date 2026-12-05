@@ -5,26 +5,10 @@ import { useRouter } from "next/navigation";
 import { type ChangeEvent, type DragEvent, useRef, useState } from "react";
 import { pingSidebarCourses } from "@/components/sidebar";
 import { pingActiveJobs } from "@/lib/hooks/use-active-jobs";
+import { MATERIAL_EXTENSIONS, validateMaterialUpload } from "@/lib/upload-policy";
 import { cn } from "@/lib/utils";
 
-const MAX_FILE_BYTES = 60 * 1024 * 1024;
-const ACCEPTED_EXTENSIONS = new Set([
-  "pdf",
-  "docx",
-  "pptx",
-  "xlsx",
-  "xlsm",
-  "txt",
-  "md",
-  "jpg",
-  "jpeg",
-  "png",
-  "webp",
-  "gif",
-  "heic",
-]);
-
-const ACCEPT_ATTRIBUTE = [...ACCEPTED_EXTENSIONS].map((extension) => `.${extension}`).join(",");
+const ACCEPT_ATTRIBUTE = [...MATERIAL_EXTENSIONS].map((extension) => `.${extension}`).join(",");
 
 type MaterialType = "lecture" | "assignment" | "exam" | "team" | "syllabus" | "notice";
 type Phase = "idle" | "uploading" | "error";
@@ -33,6 +17,7 @@ interface Props {
   materialId: string;
   courseId: string | null;
   courseRouteKey: string;
+  studyPeriod?: "midterm" | "final" | null;
   title: string;
   materialType: MaterialType;
 }
@@ -50,19 +35,6 @@ interface ApiError {
   error: string;
 }
 
-function extensionOf(filename: string): string {
-  return filename.toLowerCase().split(".").pop() ?? "";
-}
-
-function validateFile(file: File): string | null {
-  if (!ACCEPTED_EXTENSIONS.has(extensionOf(file.name))) {
-    return "PDF, DOCX, PPTX, XLSX, TXT, MD 또는 이미지 파일을 선택해 주세요.";
-  }
-  if (file.size > MAX_FILE_BYTES) return "파일은 60MB까지 올릴 수 있어요.";
-  if (file.size === 0) return "내용이 없는 파일은 올릴 수 없어요.";
-  return null;
-}
-
 /**
  * 요약 실패 화면에서 파일을 바로 교체한다.
  * 새 자료 등록이 끝난 뒤에만 기존 실패 자료를 지워 업로드 실패 시 원본을 보존한다.
@@ -71,6 +43,7 @@ export function ReplaceFailedMaterial({
   materialId,
   courseId,
   courseRouteKey,
+  studyPeriod,
   title,
   materialType,
 }: Props) {
@@ -85,7 +58,7 @@ export function ReplaceFailedMaterial({
 
   function chooseFile(nextFile: File | null) {
     if (!nextFile) return;
-    const invalidReason = validateFile(nextFile);
+    const invalidReason = validateMaterialUpload(nextFile);
     if (invalidReason) {
       setFile(null);
       setPhase("error");
@@ -117,7 +90,7 @@ export function ReplaceFailedMaterial({
       const targetResponse = await fetch("/api/materials/upload-url", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ filename: file.name }),
+        body: JSON.stringify({ filename: file.name, size: file.size }),
       });
       const target = (await targetResponse.json().catch(() => null)) as
         | UploadTarget
@@ -148,6 +121,7 @@ export function ReplaceFailedMaterial({
           mimeType: file.type || undefined,
           materialId: target.materialId,
           courseId: courseId ?? undefined,
+          studyPeriod: studyPeriod ?? undefined,
           title,
           type: materialType,
         }),

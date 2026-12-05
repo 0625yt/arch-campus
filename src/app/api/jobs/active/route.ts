@@ -70,7 +70,10 @@ export async function GET(): Promise<NextResponse> {
       return {
         id: j.id,
         tool: j.tool,
-        toolLabel: TOOL_LABEL[j.tool] ?? j.tool,
+        toolLabel:
+          j.inputParams.mode === "extract-exam"
+            ? "기출문제 가져오기"
+            : (TOOL_LABEL[j.tool] ?? j.tool),
         status: j.status,
         materialId: j.materialId,
         materialTitle: meta?.title ?? null,

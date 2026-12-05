@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { QUIZ_VISUAL_TYPES } from "@/lib/quiz-passage";
+import { SUMMARY_SCOPES } from "@/lib/summary-scope";
 
 /**
  * 요약 블록 — 모든 type에서 sourcePage·sourceQuote 선택 가능.
@@ -80,6 +82,7 @@ export const SummarizeOutput = z.object({
     .min(1)
     .max(8),
   watermark: z.string().min(10),
+  requestedScope: z.enum(SUMMARY_SCOPES).optional(),
   // Written by the service, never trusted from model output. Optional for old cached summaries.
   coverage: z
     .object({
@@ -93,7 +96,10 @@ export const SummarizeOutput = z.object({
     })
     .optional(),
 });
-export const SummarizeGenerationSchema = SummarizeOutput.omit({ coverage: true });
+export const SummarizeGenerationSchema = SummarizeOutput.omit({
+  coverage: true,
+  requestedScope: true,
+});
 export type SummarizeOutputT = z.infer<typeof SummarizeOutput>;
 
 /**
@@ -132,7 +138,51 @@ const QuizDifficulty = z.preprocess(
   z.enum(["쉬움", "보통", "어려움"]),
 );
 
+export const ExamQuestionMeta = z.object({
+  arithmeticChecks: z
+    .array(z.object({ expression: z.string(), result: z.string() }))
+    .max(4)
+    .optional(),
+  examId: z.string().uuid().nullable().optional(),
+  examName: z.string().optional(),
+  topic: z.string().optional(),
+  cognitiveLevel: z.enum(["recall", "understand", "apply", "analyze"]).optional(),
+  rubric: z
+    .array(z.object({ id: z.string().uuid(), label: z.string(), points: z.number().positive() }))
+    .max(6)
+    .optional(),
+  rubricOrigin: z.enum(["teacher", "practice"]).optional(),
+  number: z.number().int().positive(),
+  points: z.number().positive(),
+  label: z.string(),
+  answerFormat: z.string(),
+  sources: z.array(
+    z.object({
+      id: z.string().uuid(),
+      title: z.string(),
+      page: z.number().int().positive().nullable(),
+      quote: z.string(),
+    }),
+  ),
+  focus: z.array(z.string()).min(1).max(4),
+  checks: z.array(z.string()).min(1).max(4),
+});
+export const ExamPracticeReport = z.object({
+  totalPoints: z.number(),
+  generatedPoints: z.number(),
+  missing: z.array(
+    z.object({
+      number: z.number(),
+      label: z.string(),
+      points: z.number(),
+      sourceRequirement: z.string(),
+      reason: z.string().optional(),
+    }),
+  ),
+});
+
 export const QuizQuestion = z.object({
+  exam: ExamQuestionMeta.optional(),
   id: z.number().int().positive(),
   kind: QuizKind,
   difficulty: QuizDifficulty,
@@ -142,6 +192,7 @@ export const QuizQuestion = z.object({
   ),
   stem: z.string().min(15).max(400),
   passage: z.string().min(10).max(5000).nullable().optional(),
+  visual: z.enum(QUIZ_VISUAL_TYPES).nullable().optional(),
   // 객관식이 아니면 null. zod default가 풀어주므로 호출자는 null 또는 undefined 둘 다 OK.
   choices: z.preprocess(
     // Gemini가 비객관식에서 `null` 대신 `[]`를 자주 반환한다. 의미는 같으므로
@@ -260,16 +311,19 @@ export function parseQuizModelJson(raw: string): ParsedQuizModelJson {
  */
 export const ExamExtractedQuestion = z.object({
   id: z.number().int().positive(),
+  sourceNumber: z.string().max(80).optional(),
   kind: z.enum(["multiple-choice", "short-answer", "essay"]),
   stem: z.string().min(5).max(2000),
   choices: z
     .array(
       z.object({
-        key: z.enum(["A", "B", "C", "D"]),
+        key: z.enum(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"]),
         text: z.string().min(1).max(500),
+        sourceLabel: z.string().max(12).optional(),
       }),
     )
-    .length(4)
+    .min(2)
+    .max(10)
     .nullable()
     .optional(),
   /** 정답. multiple-choice면 "A"~"D" 한 글자. short-answer/essay면 정답 텍스트. null이면 본문에 정답 없음. */
@@ -301,6 +355,9 @@ export const ExamExtractOutput = z.union([
     rejected: z.literal(false).optional(),
     /** 추출 메타 — 자료에서 발견된 총 문제 수가 100개 초과면 truncated 표시 */
     truncated: z.boolean().default(false),
+    totalQuestions: z.number().int().nonnegative().optional(),
+    processedCharacters: z.number().int().nonnegative().optional(),
+    totalCharacters: z.number().int().nonnegative().optional(),
     watermark: z.string().min(10),
   }),
   z.object({
@@ -383,6 +440,9 @@ export const TimetableSlot = z.object({
   // 슬롯만 제외한다. 사용자 확정 API는 별도 엄격 스키마(HH:MM)를 계속 사용한다.
   startTime: z.preprocess((value) => (value == null ? "" : value), z.string().max(5)),
   endTime: z.preprocess((value) => (value == null ? "" : value), z.string().max(5)),
+  location: z.string().max(120).nullable().optional(),
+  startPeriod: z.number().int().min(0).max(30).nullish(),
+  endPeriod: z.number().int().min(0).max(30).nullish(),
 });
 export type TimetableSlotT = z.infer<typeof TimetableSlot>;
 
@@ -400,7 +460,14 @@ export const TimetableCourse = z.object({
 export type TimetableCourseT = z.infer<typeof TimetableCourse>;
 
 export const TimetableReviewWarning = z.object({
-  code: z.enum(["invalid-time", "deduplicated", "merged-slots", "missing-time", "conflict"]),
+  code: z.enum([
+    "invalid-time",
+    "deduplicated",
+    "merged-slots",
+    "missing-time",
+    "conflict",
+    "school-period-times",
+  ]),
   message: z.string().min(1).max(240),
   courseNames: z.array(z.string().min(1).max(80)).max(6).default([]),
 });
@@ -418,16 +485,65 @@ export const TimetableOutput = z.object({
 });
 export type TimetableOutputT = z.infer<typeof TimetableOutput>;
 
+export const WizardSourceReference = z.object({
+  sourceId: z.string().min(1).max(40),
+  quote: z.string().min(10).max(360),
+  materialId: z.string().optional(),
+  title: z.string().optional(),
+  page: z.number().int().positive().nullable().optional(),
+});
+export type WizardSourceReferenceT = z.infer<typeof WizardSourceReference>;
+
+export const AssignmentTable = z.object({
+  caption: z.string().trim().min(2).max(65),
+  headers: z.array(z.string().trim().min(1).max(25)).min(2).max(4),
+  rows: z
+    .array(z.array(z.string().trim().min(1).max(30)).min(2).max(4))
+    .min(2)
+    .max(5),
+  sourceIds: z.array(z.string().min(1).max(40)).min(1).max(6),
+});
+export type AssignmentTableT = z.infer<typeof AssignmentTable>;
+
+export const AssignmentTableResponse = z
+  .object({
+    caption: z.string(),
+    headers: z.array(z.string()),
+    rows: z.array(z.array(z.string())),
+    sourceIds: z.array(z.string()),
+  })
+  .nullable();
+
+const WizardDraftFields = {
+  table: AssignmentTable.nullable().optional(),
+  references: z.array(WizardSourceReference).max(6).optional(),
+  draft: z.string().trim().max(2400).optional(),
+};
+const WizardQualityFields = {
+  rubricChecks: z
+    .array(
+      z.object({
+        requirement: z.string().min(1).max(240),
+        action: z.string().min(1).max(320),
+      }),
+    )
+    .max(10)
+    .optional(),
+  evidenceNotes: z.array(z.string().min(1).max(240)).max(8).optional(),
+};
+
 export const PresentationOutput = z.object({
+  ...WizardQualityFields,
   outline: z
     .array(
       z.object({
+        ...WizardDraftFields,
         slideNo: z.number().int().positive(),
         title: z.string().min(2).max(40),
         purpose: z.string().min(5).max(80),
         structure: z.array(z.string().min(5).max(160)).min(3).max(5),
         speakerNote: z.string().min(20).max(120),
-        estimatedSec: z.number().int().min(20).max(600),
+        estimatedSec: z.number().int().min(10).max(600),
       }),
     )
     .min(4)
@@ -435,8 +551,9 @@ export const PresentationOutput = z.object({
   qaBank: z
     .array(
       z.object({
+        references: WizardDraftFields.references,
         question: z.string().min(10).max(200),
-        intent: z.string().min(5).max(80),
+        intent: z.string().trim().min(2).max(80),
         answerHint: z.string().min(20).max(300),
       }),
     )
@@ -534,11 +651,11 @@ export const ChecklistOutput = z.union([
     /** 과제 한 줄 요약 — "OO 분석 리포트, 4쪽, 5/20 마감" */
     headline: z.string().min(10).max(200),
     /** 가장 먼저 챙겨야 할 3개 — high weight 우선 */
-    topRisks: z.array(z.string().min(5).max(160)).min(2).max(5),
+    topRisks: z.array(z.string().min(5).max(160)).min(1).max(5),
     /** 요구사항 전체 — high·mid 섞임. UI에서 weight로 그룹 */
-    requirements: z.array(ChecklistRequirement).min(3).max(20),
+    requirements: z.array(ChecklistRequirement).min(1).max(20),
     /** 학생이 글 쓰기 전에 스스로 답해야 할 질문들 — 본문 초안 X, 질문만. */
-    selfQuestions: z.array(z.string().min(10).max(200)).min(3).max(8),
+    selfQuestions: z.array(z.string().min(10).max(200)).min(1).max(8),
     /** 명시 안 된 항목·교수에게 물어봐야 할 항목 (있으면) */
     openQuestions: z.array(z.string().min(10).max(200)).max(5).optional(),
     rejected: z.literal(false).optional(),
@@ -555,7 +672,7 @@ export type ChecklistOutputT = z.infer<typeof ChecklistOutput>;
 /**
  * 리포트 구조 설계 — 학생이 리포트 본문 쓰기 전에 목차·섹션별 가이드를 잡는다.
  *
- * 사활: CLAUDE.md §4 — 본문 작성 X. 우리는 "어떤 흐름으로 쓸지" 가이드만.
+ * 본인 메모와 검증된 인용이 있는 섹션은 수정 가능한 초안을 포함한다.
  *
  * 검증:
  *  - sections[].keyQuestions가 "본인이 답할 질문" 형태 (서술 문장 X)
@@ -563,6 +680,7 @@ export type ChecklistOutputT = z.infer<typeof ChecklistOutput>;
  *  - 총 분량 합이 사용자 입력 targetPages와 ±25% 일치
  */
 export const ReportSection = z.object({
+  ...WizardDraftFields,
   /** 섹션 번호 — 1부터 N까지 연속 */
   order: z.number().int().positive(),
   /** 섹션 제목 — "서론", "분석 1: ..." 같이 */
@@ -570,9 +688,9 @@ export const ReportSection = z.object({
   /** 이 섹션의 목적 한 문장 — "독자가 무엇을 얻는지" */
   purpose: z.string().min(10).max(160),
   /** 학생이 글 쓰기 전 스스로 답할 핵심 질문 3~5개. 답은 학생이 쓴다. */
-  keyQuestions: z.array(z.string().min(10).max(200)).min(3).max(5),
+  keyQuestions: z.array(z.string().min(10).max(200)).min(2).max(5),
   /** 권장 분량 (단어 수 또는 쪽 비중) — 1.0이 한 페이지 기준 */
-  estimatedPages: z.number().min(0.25).max(10),
+  estimatedPages: z.number().min(0.1).max(10),
   /** 자료 인용이 필요하면 어디서 — substring 매칭 검증 */
   citationHint: z.string().min(0).max(300).optional(),
 });
@@ -580,6 +698,7 @@ export type ReportSectionT = z.infer<typeof ReportSection>;
 
 export const ReportStructureOutput = z.union([
   z.object({
+    ...WizardQualityFields,
     /** 한 줄 요약 — "OO 주제 4쪽 분석 리포트, 4개 섹션" */
     headline: z.string().min(10).max(200),
     /** 리포트 전체 톤·접근 — "이 글은 ~ 흐름으로 진행" */

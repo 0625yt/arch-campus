@@ -50,6 +50,130 @@ export interface Database {
       };
     };
     Functions: {
+      save_assignment_workspace: {
+        Args: {
+          p_owner: string;
+          p_scope: string;
+          p_id: string;
+          p_title: string;
+          p_version: number;
+          p_snapshot: Json;
+        };
+        Returns: boolean;
+      };
+      start_tool_conversation_turn: {
+        Args: {
+          p_owner: string;
+          p_tool: string;
+          p_thread: string;
+          p_turn: string;
+          p_mode: string;
+          p_prompt: string;
+        };
+        Returns: string;
+      };
+      finish_tool_conversation_turn: {
+        Args: {
+          p_owner: string;
+          p_thread: string;
+          p_turn: string;
+          p_reply: Json;
+          p_plan: Json;
+          p_files: Json;
+        };
+        Returns: boolean;
+      };
+      list_course_material_library: {
+        Args: { p_owner: string; p_course: string };
+        Returns: {
+          id: string;
+          title: string;
+          type: Database["public"]["Tables"]["materials"]["Row"]["type"];
+          page_count: number | null;
+          uploaded_at: string;
+          course_id: string;
+          has_summary: boolean;
+          study_period: "midterm" | "final" | null;
+          job_status: string | null;
+        }[];
+      };
+      clear_semester_courses: {
+        Args: { p_owner: string; p_year: number; p_term: string; p_ids: string[] };
+        Returns: number;
+      };
+      edit_course_material_selection: {
+        Args: {
+          p_owner: string;
+          p_course: string;
+          p_period: string;
+          p_ids: string[];
+          p_delete: boolean;
+        };
+        Returns: {
+          id: string;
+          storage_path: string | null;
+          original_storage_path: string | null;
+          upload_sources: Json;
+        }[];
+      };
+      reschedule_calendar_repeat: {
+        Args: {
+          p_owner: string;
+          p_event: string;
+          p_version: string;
+          p_frequency: string | null;
+          p_until: string | null;
+          p_dates: Json;
+          p_patch: Json;
+        };
+        Returns: number;
+      };
+      change_calendar_repeat: {
+        Args: {
+          p_owner: string;
+          p_event: string;
+          p_scope: string;
+          p_delete: boolean;
+          p_patch: Json;
+        };
+        Returns: number;
+      };
+      find_saved_calendar_events: {
+        Args: { p_owner: string; p_query: string };
+        Returns: { id: string }[];
+      };
+      get_incident_recovery_states: {
+        Args: { p_ids: string[] };
+        Returns: {
+          incident_id: string;
+          recovery_state:
+            | "available"
+            | "queued"
+            | "running"
+            | "completed"
+            | "failed"
+            | "unavailable";
+          checkpoint_stage: string | null;
+        }[];
+      };
+      request_incident_recovery: {
+        Args: { p_incident_id: string; p_admin_id: string };
+        Returns: {
+          outcome: "queued" | "already_requested" | "unavailable" | "missing";
+          job_id: string | null;
+          owner_id: string | null;
+        }[];
+      };
+      get_admin_ai_usage: {
+        Args: {
+          p_start: string;
+          p_end: string;
+          p_query: string;
+          p_offset: number;
+          p_limit: number;
+        };
+        Returns: Json;
+      };
       register_push_subscription: {
         Args: {
           p_owner_id: string;
@@ -152,6 +276,121 @@ export interface Database {
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
     Tables: {
+      assignment_workspaces: {
+        Row: {
+          owner_id: string;
+          scope: string;
+          id: string;
+          title: string;
+          version: number;
+          snapshot: Json;
+        };
+        Insert: Database["public"]["Tables"]["assignment_workspaces"]["Row"];
+        Update: Partial<Database["public"]["Tables"]["assignment_workspaces"]["Row"]>;
+        Relationships: [];
+      };
+      tool_conversations: {
+        Row: {
+          id: string;
+          owner_id: string;
+          tool: string;
+          title: string;
+          job_id: string | null;
+          files: Json;
+          plan: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id: string;
+          owner_id: string;
+          tool: string;
+          title: string;
+          job_id?: string | null;
+          files?: Json;
+          plan?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["tool_conversations"]["Insert"]>;
+        Relationships: [];
+      };
+      tool_conversation_turns: {
+        Row: {
+          id: string;
+          thread_id: string;
+          owner_id: string;
+          mode: "chat" | "finish";
+          prompt: string;
+          state: "answering" | "done" | "error";
+          reply: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id: string;
+          thread_id: string;
+          owner_id: string;
+          mode: "chat" | "finish";
+          prompt: string;
+          state?: "answering" | "done" | "error";
+          reply?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["tool_conversation_turns"]["Insert"]>;
+        Relationships: [];
+      };
+      universities: {
+        Row: {
+          id: string;
+          name: string;
+          region: string;
+          campus: string;
+          school_type: string;
+          homepage: string | null;
+          source_date: string;
+          search_key: string;
+        };
+        Insert: Omit<Database["public"]["Tables"]["universities"]["Row"], "search_key">;
+        Update: Partial<Database["public"]["Tables"]["universities"]["Insert"]>;
+        Relationships: [];
+      };
+      university_calendar_feeds: {
+        Row: {
+          university_id: string;
+          academic_year: number;
+          source_url: string;
+          checked_at: string;
+        };
+        Insert: Omit<
+          Database["public"]["Tables"]["university_calendar_feeds"]["Row"],
+          "checked_at"
+        > & { checked_at?: string };
+        Update: Partial<Database["public"]["Tables"]["university_calendar_feeds"]["Insert"]>;
+        Relationships: [];
+      };
+      university_academic_events: {
+        Row: {
+          id: string;
+          university_id: string;
+          academic_year: number;
+          starts_on: string;
+          ends_on: string;
+          title: string;
+        };
+        Insert: Omit<Database["public"]["Tables"]["university_academic_events"]["Row"], "id"> & {
+          id?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["university_academic_events"]["Insert"]>;
+        Relationships: [];
+      };
+      calendar_subscriptions: {
+        Row: { owner_id: string; token_hash: string; issued_at: string };
+        Insert: { owner_id: string; token_hash: string; issued_at?: string };
+        Update: Partial<Database["public"]["Tables"]["calendar_subscriptions"]["Insert"]>;
+        Relationships: [];
+      };
       feedback: {
         Row: {
           id: string;
@@ -206,6 +445,7 @@ export interface Database {
         Row: {
           id: string;
           email: string | null;
+          university_id: string | null;
           display_name: string | null;
           university: string | null;
           department: string | null;
@@ -223,6 +463,7 @@ export interface Database {
           email?: string | null;
           display_name?: string | null;
           university?: string | null;
+          university_id?: string | null;
           department?: string | null;
           year?: number | null;
           semester_year?: number | null;
@@ -300,6 +541,60 @@ export interface Database {
           updated_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["semester_goals"]["Insert"]>;
+        Relationships: [];
+      };
+      course_exam_profiles: {
+        Row: {
+          course_id: string;
+          owner_id: string;
+          profile: Json;
+          revision: number;
+          updated_at: string;
+        };
+        Insert: { course_id: string; owner_id: string; profile: Json; revision: number };
+        Update: Partial<Database["public"]["Tables"]["course_exam_profiles"]["Insert"]>;
+        Relationships: [];
+      };
+      course_exam_sets: {
+        Row: {
+          id: string;
+          course_id: string;
+          owner_id: string;
+          name: string;
+          profile: Json;
+          revision: number;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          course_id: string;
+          owner_id: string;
+          name: string;
+          profile: Json;
+          revision: number;
+        };
+        Update: Partial<Database["public"]["Tables"]["course_exam_sets"]["Insert"]>;
+        Relationships: [];
+      };
+      course_exam_drafts: {
+        Row: {
+          owner_id: string;
+          course_id: string;
+          cache_key: string;
+          question: Json;
+          model_id: string;
+          created_at: string;
+          expires_at: string;
+        };
+        Insert: {
+          owner_id: string;
+          course_id: string;
+          cache_key: string;
+          question: Json;
+          model_id: string;
+          expires_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["course_exam_drafts"]["Insert"]>;
         Relationships: [];
       };
       study_workspaces: {
@@ -386,6 +681,11 @@ export interface Database {
           color: string | null;
           location: string | null;
           recurrence_rule: string | null;
+          repeat_group_id: string | null;
+          repeat_index: number | null;
+          repeat_frequency: "daily" | "weekly" | "biweekly" | "monthly" | "yearly" | null;
+          repeat_until: string | null;
+          assignment_project_id: string | null;
           reminder_minutes: number | null;
           created_at: string;
           updated_at: string;
@@ -407,6 +707,11 @@ export interface Database {
           color?: string | null;
           location?: string | null;
           recurrence_rule?: string | null;
+          repeat_group_id?: string | null;
+          repeat_index?: number | null;
+          repeat_frequency?: "daily" | "weekly" | "biweekly" | "monthly" | "yearly" | null;
+          repeat_until?: string | null;
+          assignment_project_id?: string | null;
           reminder_minutes?: number | null;
         };
         Update: Partial<Database["public"]["Tables"]["events"]["Insert"]>;
@@ -423,6 +728,8 @@ export interface Database {
           mime_type: string | null;
           storage_path: string | null;
           original_storage_path: string | null;
+          upload_sources: Json;
+          study_period: "midterm" | "final" | null;
           page_count: number | null;
           full_text: string | null;
           extracted_keywords: string[] | null;
@@ -442,6 +749,8 @@ export interface Database {
           mime_type?: string | null;
           storage_path?: string | null;
           original_storage_path?: string | null;
+          upload_sources?: Json;
+          study_period?: "midterm" | "final" | null;
           page_count?: number | null;
           full_text?: string | null;
           extracted_keywords?: string[] | null;
@@ -489,6 +798,40 @@ export interface Database {
           payload?: Record<string, unknown>;
         };
         Update: Partial<Database["public"]["Tables"]["generations"]["Insert"]>;
+        Relationships: [];
+      };
+      operation_incidents: {
+        Row: {
+          id: string;
+          owner_id: string;
+          source: "job_failure" | "upload_failure" | "job_report" | "upload_report";
+          request_id: string | null;
+          job_id: string | null;
+          material_id: string | null;
+          material_title: string | null;
+          filename: string | null;
+          related_materials: string[];
+          source_files: Json;
+          tool: string;
+          stage: string | null;
+          attempt: number | null;
+          error_message: string | null;
+          user_note: string | null;
+          status: "new" | "reviewing" | "resolved";
+          occurred_at: string;
+          reviewed_at: string | null;
+          recovery_requested_at: string | null;
+          recovery_requested_by: string | null;
+          recovery_completed_at: string | null;
+        };
+        Insert: Pick<
+          Database["public"]["Tables"]["operation_incidents"]["Row"],
+          "owner_id" | "source" | "tool"
+        > &
+          Partial<Database["public"]["Tables"]["operation_incidents"]["Row"]>;
+        Update: Partial<
+          Pick<Database["public"]["Tables"]["operation_incidents"]["Row"], "status" | "reviewed_at">
+        >;
         Relationships: [];
       };
       jobs: {

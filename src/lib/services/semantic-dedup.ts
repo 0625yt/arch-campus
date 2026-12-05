@@ -1,5 +1,12 @@
 import { google } from "@ai-sdk/google";
 import { cosineSimilarity, embedMany } from "ai";
+import {
+  assertAiCallsEnabled,
+  assertInputTokenBudget,
+  LLM_MAX_RETRIES,
+  ProviderBillingError,
+  withProviderCooldown,
+} from "@/lib/llm-efficiency";
 
 /**
  * 의미 기반 중복 제거 — 표면 문자열(fingerprint·n-gram)로 못 잡는 "글자는 다른데 뜻이 같은" 문제를 거른다.
@@ -54,15 +61,21 @@ export async function dedupeBySemantics<T extends SemanticDedupItem>(
     return { kept: items, dropped: [] };
   }
 
+  assertAiCallsEnabled();
+  assertInputTokenBudget(items.map((i) => i.text));
   let embeddings: number[][];
   try {
-    const res = await embedMany({
-      model: google.embedding(EMBED_MODEL),
-      values: items.map((i) => i.text),
-      providerOptions: { google: { outputDimensionality: EMBED_DIM } },
-    });
+    const res = await withProviderCooldown("google", () =>
+      embedMany({
+        model: google.embedding(EMBED_MODEL),
+        maxRetries: LLM_MAX_RETRIES,
+        values: items.map((i) => i.text),
+        providerOptions: { google: { outputDimensionality: EMBED_DIM } },
+      }),
+    );
     embeddings = res.embeddings;
-  } catch {
+  } catch (error) {
+    if (error instanceof ProviderBillingError) throw error;
     // 임베딩 실패 시 표면 dedup 결과를 그대로 통과(의미 dedup만 skip).
     return { kept: items, dropped: [] };
   }
@@ -112,15 +125,21 @@ export async function dedupeBySemanticsCached<T extends SemanticDedupItem>(
     };
   }
 
+  assertAiCallsEnabled();
+  assertInputTokenBudget(incoming.map((i) => i.text));
   let newEmb: number[][];
   try {
-    const res = await embedMany({
-      model: google.embedding(EMBED_MODEL),
-      values: incoming.map((i) => i.text),
-      providerOptions: { google: { outputDimensionality: EMBED_DIM } },
-    });
+    const res = await withProviderCooldown("google", () =>
+      embedMany({
+        model: google.embedding(EMBED_MODEL),
+        maxRetries: LLM_MAX_RETRIES,
+        values: incoming.map((i) => i.text),
+        providerOptions: { google: { outputDimensionality: EMBED_DIM } },
+      }),
+    );
     newEmb = res.embeddings;
-  } catch {
+  } catch (error) {
+    if (error instanceof ProviderBillingError) throw error;
     return {
       kept: [...existing, ...incoming.map((item) => ({ item, embedding: [] }))],
       dropped: [],

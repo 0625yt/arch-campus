@@ -5,7 +5,16 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { isAdminUserId } from "@/lib/auth/admin";
+import { hasAdminMfa, isAdminJsonRequest } from "@/lib/auth/admin-assurance";
 import { MODELS, modelInstance } from "@/lib/claude";
+import {
+  assertAiCallsEnabled,
+  assertInputTokenBudget,
+  assertProviderAvailable,
+  LLM_MAX_RETRIES,
+  ProviderBillingError,
+  withProviderCooldown,
+} from "@/lib/llm-efficiency";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -41,11 +50,24 @@ export async function POST(req: Request) {
   if (!isAdminUserId(ownerId)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  if (!isAdminJsonRequest(req) || !(await hasAdminMfa())) {
+    return NextResponse.json({ error: "2단계 인증이 필요해요." }, { status: 403 });
+  }
 
   const json = await req.json().catch(() => null);
   const parsed = Body.safeParse(json);
   if (!parsed.success) {
     return NextResponse.json({ error: "ids 필요" }, { status: 400 });
+  }
+
+  try {
+    assertAiCallsEnabled();
+    assertProviderAvailable("anthropic");
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "AI 분석을 사용할 수 없어요." },
+      { status: 503 },
+    );
   }
 
   const admin = getAdminSupabase();
@@ -119,11 +141,15 @@ ${promptBody.slice(0, 6000)}
 }`;
 
     try {
-      const result = await generateText({
-        model: modelInstance(MODELS.haiku),
-        messages: [{ role: "user", content: userMsg }],
-        maxOutputTokens: 4000,
-      });
+      assertInputTokenBudget([userMsg]);
+      const result = await withProviderCooldown("anthropic", () =>
+        generateText({
+          model: modelInstance(MODELS.haiku),
+          messages: [{ role: "user", content: userMsg }],
+          maxOutputTokens: 4000,
+          maxRetries: LLM_MAX_RETRIES,
+        }),
+      );
       const match = result.text.match(/\{[\s\S]*\}/);
       if (match) {
         const obj = JSON.parse(match[0]);
@@ -131,8 +157,10 @@ ${promptBody.slice(0, 6000)}
           clusters.push(...obj.clusters);
         }
       }
-    } catch (err) {
-      console.error(`[analyze] ${type} 실패`, err);
+    } catch (error) {
+      if (error instanceof ProviderBillingError)
+        return NextResponse.json({ error: error.message }, { status: 502 });
+      console.error(`[analyze] ${type} 분석을 완료하지 못했습니다.`);
     }
   }
 

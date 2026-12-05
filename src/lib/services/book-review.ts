@@ -1,5 +1,6 @@
 import "server-only";
 import { estimateCost, generate, getModelVendor } from "@/lib/claude";
+import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { loadPrompt } from "@/lib/prompts";
 import { BookReviewOutput, type BookReviewOutputT, parseModelJson, WATERMARK } from "@/lib/schemas";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -96,7 +97,10 @@ export async function runBookReview(input: BookReviewInput): Promise<BookReviewR
     return {
       ok: false,
       stage: "ai",
-      error: "독후감 초안을 만들지 못했어요. 잠시 후 다시 시도해주세요.",
+      error:
+        e instanceof ProviderBillingError
+          ? e.message
+          : "독후감 초안을 만들지 못했어요. 잠시 후 다시 시도해주세요.",
     };
   }
 

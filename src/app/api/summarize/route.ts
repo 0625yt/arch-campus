@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
+import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { MAX_STYLES_PER_REQUEST, STYLE_ORDER, type SummaryStyle } from "@/lib/material-policy";
 import { ParserRejectedError, parseDocument } from "@/lib/parsers";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
@@ -105,6 +106,7 @@ export async function POST(
   let parsed: Awaited<ReturnType<typeof parseDocument>>;
   try {
     parsed = await parseDocument({
+      ownerId,
       bytes: uploaded.bytes,
       filename: uploaded.filename,
       mimeType: uploaded.mimeType,
@@ -169,7 +171,13 @@ export async function POST(
     pageCount: parsed.pageCount ?? null,
     parserWarnings: parsed.warnings,
     styles,
+  }).catch((error: unknown) => {
+    if (error instanceof ProviderBillingError) return error;
+    throw error;
   });
+  if (result instanceof ProviderBillingError) {
+    return NextResponse.json({ ok: false, error: result.message }, { status: 402 });
+  }
 
   if (!result.ok) {
     // ai 호출 실패·검증 실패 둘 다 클라이언트가 fix 못 함 → 502 통일

@@ -18,16 +18,9 @@ export function SearchTrigger({
   }, []);
 
   const shortcut = isMac ? "⌘K" : "Ctrl+K";
-  const open = () => {
-    window.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "k",
-        code: "KeyK",
-        metaKey: isMac,
-        ctrlKey: !isMac,
-        bubbles: true,
-      }),
-    );
+  const open = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.currentTarget.focus({ preventScroll: true });
+    window.dispatchEvent(new Event("campus:open-search"));
   };
 
   if (variant === "icon") {
@@ -35,7 +28,9 @@ export function SearchTrigger({
       <button
         type="button"
         onClick={open}
-        aria-label={`검색 (${shortcut})`}
+        aria-label="검색"
+        aria-haspopup="dialog"
+        aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"}
         className={cn(
           "inline-flex h-11 w-11 items-center justify-center rounded-[9px] text-fg-muted transition-colors hover:bg-surface-strong hover:text-fg",
           className,
@@ -51,14 +46,15 @@ export function SearchTrigger({
       <button
         type="button"
         onClick={open}
-        aria-label={`검색 (${shortcut})`}
+        aria-haspopup="dialog"
+        aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"}
         className={cn(
           "inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-[9px] px-2.5 text-fg-muted transition-colors hover:bg-surface-strong hover:text-fg xl:border xl:border-line xl:px-3",
           className,
         )}
       >
         <Search aria-hidden size={17} strokeWidth={1.7} />
-        <span className="hidden text-[12px] wght-560 xl:inline">검색</span>
+        <span className="sr-only text-[12px] wght-560 xl:not-sr-only xl:inline">검색</span>
         <kbd aria-hidden className="ml-3 hidden text-[10px] wght-450 text-fg-muted xl:inline">
           {shortcut}
         </kbd>
@@ -70,7 +66,8 @@ export function SearchTrigger({
     <button
       type="button"
       onClick={open}
-      aria-label={`검색 (${shortcut})`}
+      aria-haspopup="dialog"
+      aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"}
       className={cn(
         "group flex min-h-11 w-full items-center gap-2 rounded-[9px] border border-line bg-surface px-3 py-2 text-left transition-colors hover:bg-surface-strong",
         className,

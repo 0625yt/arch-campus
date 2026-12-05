@@ -1,12 +1,15 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
-import { claimStaleMaterialJobForWorker } from "@/lib/data/jobs";
+import { claimStaleMaterialJobForWorker, getJob } from "@/lib/data/jobs";
 import { runRecoveredMaterialJob } from "@/lib/services/recover-material-job";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
-const Body = z.object({ ownerId: z.uuid().optional() }).strict();
+const Body = z
+  .object({ ownerId: z.uuid().optional(), jobId: z.uuid().optional() })
+  .strict()
+  .refine((body) => !body.jobId || Boolean(body.ownerId));
 const hash = (value: string) => createHash("sha256").update(value).digest();
 const headers = { "Cache-Control": "private, no-store" };
 
@@ -40,7 +43,16 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
   try {
-    const job = await claimStaleMaterialJobForWorker(parsed.data.ownerId);
+    const job =
+      parsed.data.jobId && parsed.data.ownerId
+        ? await getJob({ ownerId: parsed.data.ownerId, jobId: parsed.data.jobId })
+        : await claimStaleMaterialJobForWorker(parsed.data.ownerId);
+    if (parsed.data.jobId && (!job || !["summarize", "quiz"].includes(job.tool))) {
+      return NextResponse.json(
+        { ok: false, error: "실행할 자료 작업을 찾지 못했어요." },
+        { status: 404, headers },
+      );
+    }
     if (job?.status === "pending") after(() => runRecoveredMaterialJob(job));
     return NextResponse.json(
       {

@@ -1,31 +1,11 @@
 import { access, readdir, readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 
-const files = [
-  "README.md",
-  "CLAUDE.md",
-  "docs/STATUS.md",
-  "docs/AI-MODELS.md",
-  "docs/audit/2026-10-15-upgrades.md",
-  "docs/PUSH-REMINDERS.md",
-  "docs/STUDY-PLANS.md",
-  "docs/audit/2026-10-08-study-plans.md",
-  "docs/audit/2026-10-08-student-value.md",
-  "docs/superpowers/specs/2026-10-08-study-workspace.md",
-  "docs/audit/2026-10-07-service-gaps.md",
-  "docs/NEXT-STEPS.md",
-  "docs/ARCHITECTURE.md",
-  "docs/PROMPTS.md",
-  "docs/EXECUTION-WORKFLOW.md",
-  "docs/audit/2026-10-03-workflow.md",
-  "docs/audit/2026-10-04-workflow.md",
-  "docs/audit/2026-10-04-summary-worker.md",
-  "docs/audit/2026-10-01-prompt-quality.md",
-  "docs/audit/2026-09-17-feature-audit.md",
-  "docs/audit/2026-09-22-hardening.md",
-];
-for (const entry of await readdir("src/prompts", { recursive: true })) {
-  if (entry.endsWith(".md")) files.push(`src/prompts/${entry}`);
+const files = ["README.md", "AGENTS.md", "CLAUDE.md", "services/hwp-converter/README.md"];
+for (const root of ["docs", "src/prompts", ".claude/agents"]) {
+  for (const entry of await readdir(root, { recursive: true })) {
+    if (entry.endsWith(".md")) files.push(`${root}/${entry}`);
+  }
 }
 let count = 0,
   failures = 0;
@@ -46,5 +26,7 @@ for (const file of files) {
     }
   }
 }
-process.stdout.write(`${count} documentation links checked; ${failures} broken\n`);
+process.stdout.write(
+  `${count} documentation links checked across ${files.length} files; ${failures} broken\n`,
+);
 process.exitCode = failures ? 1 : 0;

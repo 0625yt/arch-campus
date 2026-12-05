@@ -1,12 +1,8 @@
 import "server-only";
 import { estimateCost, generate, getModelIdFor, getModelVendor } from "@/lib/claude";
+import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { loadPrompt } from "@/lib/prompts";
-import {
-  ChecklistOutput,
-  type ChecklistOutputT,
-  evidenceMatches,
-  parseModelJson,
-} from "@/lib/schemas";
+import { ChecklistOutput, type ChecklistOutputT, parseModelJson } from "@/lib/schemas";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import { breakdown } from "@/lib/tokens";
 
@@ -98,7 +94,10 @@ export async function runReportChecklist(input: ChecklistInput): Promise<Checkli
     return {
       ok: false,
       stage: "ai",
-      error: "공지에서 제출 조건을 정리하지 못했어요. 잠시 후 다시 시도해주세요.",
+      error:
+        e instanceof ProviderBillingError
+          ? e.message
+          : "공지에서 제출 조건을 정리하지 못했어요. 잠시 후 다시 시도해주세요.",
     };
   }
 
@@ -113,7 +112,6 @@ export async function runReportChecklist(input: ChecklistInput): Promise<Checkli
       cost: estimateCost(result.usage, result.modelId),
       status: "error",
       errorMessage: `Zod 검증 실패: ${e instanceof Error ? e.message : String(e)}`,
-      payload: { rawText: result.text.slice(0, 4000) },
     });
     return {
       ok: false,
@@ -136,19 +134,39 @@ export async function runReportChecklist(input: ChecklistInput): Promise<Checkli
     return { ok: true, output, modelId: result.modelId, usage: result.usage, costUsd, tokenBudget };
   }
 
-  // 사후 검증 — quote substring
-  const validation = validateOutput(output, input.noticeText, input.extraNotes ?? "");
-  if (!validation.ok) {
+  const allRequirements = output.requirements.length;
+  const notice = input.noticeText.replace(/\s+/g, " ").trim();
+  output.requirements = output.requirements.filter((item) => {
+    const quote = item.quote.replace(/\s+/g, " ").trim();
+    return quote.length >= 2 && notice.includes(quote);
+  });
+  if (!output.requirements.length) {
     await logGeneration({
       ownerId: input.ownerId,
       modelId: result.modelId,
       usage: result.usage,
       cost: costUsd,
       status: "rejected",
-      errorMessage: `사후 검증 실패: ${validation.reason}`,
-      payload: { output },
+      errorMessage: "공지 원문에서 확인할 수 있는 인용 없음",
     });
-    return { ok: false, stage: "validation", error: validation.reason };
+    return {
+      ok: false,
+      stage: "validation",
+      error: "공지에서 확인할 수 있는 조건을 찾지 못했어요. 공지 원문을 확인해 주세요.",
+    };
+  }
+  if (output.requirements.length < allRequirements) {
+    output.openQuestions = [
+      "원문과 일치하지 않는 조건이 있었어요. 공지를 열어 누락된 요건이 있는지 확인해 주세요.",
+      ...(output.openQuestions ?? []),
+    ].slice(0, 5);
+    // The generated summary may repeat a discarded condition.
+    output.headline = `${input.assignmentTitle} · 원문에서 확인한 조건 ${output.requirements.length}개`;
+    const weight = { high: 0, mid: 1, low: 2 };
+    output.topRisks = [...output.requirements]
+      .sort((a, b) => weight[a.weight] - weight[b.weight])
+      .slice(0, 3)
+      .map((item) => `${item.category} · ${item.title}`);
   }
 
   await logGeneration({
@@ -164,51 +182,20 @@ export async function runReportChecklist(input: ChecklistInput): Promise<Checkli
 }
 
 function buildDynamicContext(input: ChecklistInput): string {
-  const lines: string[] = [`과제 정보:`, `- 과제 이름: ${input.assignmentTitle.trim()}`];
+  const lines: string[] = [];
   if (input.dueAt) {
     lines.push(`- 학생이 입력한 마감: ${input.dueAt}`);
   } else {
     lines.push(`- 학생이 입력한 마감: 없음 (공지에서 찾으면 requirements에 박을 것)`);
   }
-  if (input.extraNotes?.trim()) {
-    lines.push(``, `학생이 강의 중 메모:`, input.extraNotes.trim().slice(0, 1000));
-  }
   return lines.join("\n");
 }
 
 function buildUserInput(input: ChecklistInput): string {
-  return `=== 교수님 공지 본문 ===\n${input.noticeText}`;
-}
-
-function validateOutput(
-  output: Extract<ChecklistOutputT, { rejected?: false | undefined }>,
-  noticeText: string,
-  extraNotes: string,
-): { ok: true } | { ok: false; reason: string } {
-  if (output.rejected) return { ok: true };
-
-  // 모든 quote가 noticeText 또는 extraNotes에 substring으로 있어야 함
-  const haystacks = [noticeText, extraNotes].filter((s) => s.trim().length > 0);
-  for (const req of output.requirements) {
-    const found = haystacks.some((h) => evidenceMatches(h, req.quote));
-    if (!found) {
-      return {
-        ok: false,
-        reason: `"${req.title}"의 quote가 공지 본문에 없어요. AI가 임의로 만든 인용일 수 있어요.`,
-      };
-    }
-  }
-
-  // topRisks 개수 체크는 zod에서 이미. 의미 검증만.
-  const highCount = output.requirements.filter((r) => r.weight === "high").length;
-  if (highCount === 0) {
-    return {
-      ok: false,
-      reason: "weight=high인 요구사항이 0개예요. 공지에 감점 직결 항목이 있는지 다시 확인해주세요.",
-    };
-  }
-
-  return { ok: true };
+  return [
+    JSON.stringify({ title: input.assignmentTitle, studentNotes: input.extraNotes ?? "" }),
+    `=== 교수님 공지 본문 ===\n${input.noticeText}`,
+  ].join("\n\n");
 }
 
 async function logGeneration(opts: {

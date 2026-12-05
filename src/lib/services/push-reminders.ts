@@ -1,4 +1,5 @@
 import "server-only";
+import { assignmentProjectHref } from "@/lib/format-event";
 import { sendReminderPush } from "@/lib/push";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
@@ -25,7 +26,7 @@ export async function dispatchPushReminders(ownerId?: string) {
     const [eventResult, subscriptionResult] = await Promise.all([
       admin
         .from("events")
-        .select("starts_at, reminder_minutes, confirmed, recurrence_rule")
+        .select("starts_at, reminder_minutes, confirmed, recurrence_rule, assignment_project_id")
         .eq("id", delivery.event_id)
         .eq("owner_id", delivery.owner_id)
         .maybeSingle(),
@@ -58,7 +59,13 @@ export async function dispatchPushReminders(ownerId?: string) {
       continue;
     }
     try {
-      await sendReminderPush(subscription, delivery.id);
+      await sendReminderPush(
+        subscription,
+        delivery.id,
+        event.assignment_project_id
+          ? assignmentProjectHref(event.assignment_project_id)
+          : undefined,
+      );
     } catch (error) {
       const status =
         typeof error === "object" && error !== null && "statusCode" in error

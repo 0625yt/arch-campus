@@ -1,6 +1,12 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ owner: vi.fn(), get: vi.fn(), save: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  owner: vi.fn(),
+  get: vi.fn(),
+  save: vi.fn(),
+  savePast: vi.fn(),
+  mode: "generated",
+}));
 vi.mock("@/lib/auth", () => ({
   getOwnerId: mocks.owner,
   UnauthorizedError: class extends Error {},
@@ -8,6 +14,20 @@ vi.mock("@/lib/auth", () => ({
 vi.mock("@/lib/data/attempts", () => ({
   getAttemptResults: mocks.get,
   upsertAttemptResults: mocks.save,
+}));
+
+vi.mock("@/lib/services/save-past-attempt", () => ({ savePastAttempt: mocks.savePast }));
+vi.mock("@/lib/supabase/admin", () => ({
+  getAdminSupabase: () => ({
+    from: () => {
+      const q = {
+        select: () => q,
+        eq: () => q,
+        maybeSingle: async () => ({ data: { mode: mocks.mode }, error: null }),
+      };
+      return q;
+    },
+  }),
 }));
 
 import { POST } from "./route";
@@ -20,6 +40,7 @@ const req = (accepted = true) =>
   });
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.mode = "generated";
   mocks.owner.mockResolvedValue("owner-a");
 });
 it("does not write when the owner-scoped attempt cannot be read", async () => {
@@ -58,4 +79,31 @@ it("changes only the stored graded answer and retains the automatic verdict", as
       ],
     }),
   );
+});
+
+it("uses the same protected save path for a past-paper self assessment", async () => {
+  mocks.mode = "extracted";
+  mocks.get.mockResolvedValue([
+    {
+      questionId: 7,
+      kind: "essay",
+      correct: false,
+      submitted: "내용",
+      answer: "내용",
+      explanation: "해설",
+      evidence: "근거",
+      evidencePage: 1,
+    },
+  ]);
+  const r = await POST(req(), { params: Promise.resolve({ id: "past" }) });
+  expect(r.status).toBe(200);
+  expect(mocks.savePast).toHaveBeenCalledWith(
+    expect.objectContaining({
+      ownerId: "owner-a",
+      quizId: "past",
+      attemptId,
+      result: expect.objectContaining({ correct: true }),
+    }),
+  );
+  expect(mocks.save).not.toHaveBeenCalled();
 });

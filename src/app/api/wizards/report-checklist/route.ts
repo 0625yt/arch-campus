@@ -13,7 +13,7 @@ const RequestSchema = z.object({
   /** ISO date string. 학생이 모르면 null. */
   dueAt: z.string().min(1).max(40).nullable().optional(),
   /** LMS·이메일 본문 — 30~12000자 (서비스에서 재검증). */
-  noticeText: z.string().min(1).max(20_000),
+  noticeText: z.string().trim().min(30).max(12_000),
   extraNotes: z.string().max(2000).optional(),
 });
 
@@ -58,6 +58,7 @@ export async function POST(req: Request): Promise<NextResponse> {
       assignmentTitle: body.assignmentTitle,
       dueAt: body.dueAt ?? null,
       noticeLength: body.noticeText.length,
+      noticeText: body.noticeText,
     },
   });
 

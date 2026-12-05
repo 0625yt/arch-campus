@@ -82,11 +82,26 @@ async function main() {
     record("공유 요청 제한 비로그인 격리", denied, denied ? "접근 거절" : "권한 확인 필요");
   }
   for (const table of ["profiles", "courses", "materials", "generations"]) {
-    const { error, count } = await anon.from(table).select("*", { count: "exact", head: true });
+    const { error, count, status } = await anon
+      .from(table)
+      .select("*", { count: "exact", head: true });
+    let denied = false;
+    if (error && (status === 401 || status === 403)) {
+      // HEAD responses omit the PostgREST error code. Request zero rows to distinguish
+      // an intentional privilege revocation from invalid authentication.
+      const { error: blocked } = await anon.from(table).select("*").limit(0);
+      denied = blocked?.code === "42501";
+    }
     record(
       `비로그인 ${table} 격리`,
-      !error && count === 0,
-      error ? "조회 실패" : count === 0 ? "공개 행 없음" : "비로그인 조회에 행이 노출됨",
+      denied || (!error && count === 0),
+      denied
+        ? "DB 읽기 권한 거절"
+        : error
+          ? "조회 실패"
+          : count === 0
+            ? "공개 행 없음"
+            : "비로그인 행 격리를 확인하지 못함",
     );
     const { error: adminError } = await admin.from(table).select("*", { head: true }).limit(1);
     record(`서버 ${table} 연결`, !adminError, adminError ? "조회 실패" : "연결됨 (행 내용 미조회)");

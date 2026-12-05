@@ -1,5 +1,6 @@
+import { normalizeQuizPassage, readQuizCodeBlock } from "@/lib/quiz-passage";
+import { readQuizVisual } from "@/lib/quiz-visual";
 import type { QuizQuestionT } from "@/lib/schemas";
-import { createSourceLocator } from "@/lib/source-grounding";
 
 /**
  * Quiz 출력 검증 — 환각 차단의 사활.
@@ -54,7 +55,8 @@ export function validateQuestionIntegrity(
   const kept: QuizQuestionT[] = [];
   const dropped: ValidateResult["dropped"] = [];
   const allowed = opts.allowedKinds?.length ? new Set(opts.allowedKinds) : null;
-  const locatePassage = opts.sourceText ? createSourceLocator(opts.sourceText) : null;
+  // Operators, signs and line breaks in a visible excerpt can change the answer.
+  const sourceText = opts.sourceText?.replace(/\r\n?/gu, "\n");
 
   for (const question of questions) {
     const kind = question.kind ?? "multiple-choice";
@@ -71,18 +73,31 @@ export function validateQuestionIntegrity(
       continue;
     }
 
-    if (
-      /(?:based on|according to) (?:the )?(?:article|passage|diagram)|(?:위|아래|다음)\s*(?:그림|도표|지문)|자료의.*(?:경로|노드)/i.test(
+    const passage = question.passage == null ? undefined : normalizeQuizPassage(question.passage);
+    const referencesPassage =
+      /(?:based on|according to) the (?:article|passage|diagram|figure|table|chart|code)\b|\b(?:table|figure|chart|code|passage) (?:below|above)\b|(?:위|아래|다음|제시된|이)\s*(?:그림|도표|지문|표|그래프|코드)(?=$|[\s:：,.(]|의|을|를|이|가|은|는|에|와|과|로|만)|자료의.*(?:경로|노드)/iu.test(
         question.stem,
-      ) &&
-      !question.passage
-    ) {
-      fail("풀이에 필요한 지문·도표가 제공되지 않음");
+      );
+    if (referencesPassage && !passage?.trim()) {
+      fail("풀이에 필요한 지문·도표·코드가 제공되지 않음");
       continue;
     }
-    if (question.passage && locatePassage && !locatePassage(question.passage)) {
-      fail("제시문이 원문에서 확인되지 않음");
+    if (question.visual && (!passage || !readQuizVisual(passage, question.visual))) {
+      fail("그래프를 그리는 데 필요한 값이나 연결 형식이 올바르지 않음");
       continue;
+    }
+    if (question.visual === "network" && sourceText !== undefined) {
+      const evidence = normalizeQuizPassage(question.evidence).trim();
+      if (evidence.length < 10 || !sourceText.includes(evidence)) {
+        fail("가상 그래프에 적용하는 규칙의 원문 근거를 확인하지 못함");
+        continue;
+      }
+    } else if (passage !== undefined && sourceText !== undefined) {
+      const excerpt = readQuizCodeBlock(passage) ?? passage;
+      if (!excerpt.trim() || !sourceText.includes(excerpt)) {
+        fail("제시문의 내용이나 배치가 원문과 다름");
+        continue;
+      }
     }
     if (
       /[&|]\s*기호로\s*구분|(?:반드시|꼭).{0,12}[&|].{0,8}(?:기호|구분)/u.test(
@@ -287,11 +302,11 @@ export function validateEvidence(
 }
 
 function normalizeChoice(value: string): string {
-  return value
-    .normalize("NFC")
-    .toLowerCase()
-    .replace(/[\s\p{P}\p{S}]+/gu, "")
-    .trim();
+  const text = value.normalize("NFKC").toLowerCase().trim().replace(/^−/u, "-");
+  const quantity = /^([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s*([\p{L}°/%]*)[.!。]?$/u.exec(text);
+  if (quantity && Number.isFinite(Number(quantity[1])))
+    return `${Number(quantity[1])}:${quantity[2]}`;
+  return text.replace(/[\s\p{P}\p{S}]+/gu, "");
 }
 
 function containsPromptLeakage(question: QuizQuestionT): boolean {
@@ -431,6 +446,29 @@ export function areNearDuplicateStems(a: string, b: string): boolean {
     Math.min(leftCompact.length, rightCompact.length);
 
   return jaccard >= 0.82 || (containment >= 0.9 && lengthRatio <= 1.35);
+}
+
+/** Catch paraphrased open questions when both the question and long answer overlap.
+ * Conservative local fallback complements embeddings when that provider is unavailable.
+ */
+export function areNearDuplicateQuestions(
+  a: Pick<QuizQuestionT, "kind" | "stem" | "answer">,
+  b: Pick<QuizQuestionT, "kind" | "stem" | "answer">,
+): boolean {
+  if (areNearDuplicateStems(a.stem, b.stem)) return true;
+  if (!a.kind || a.kind === "multiple-choice" || a.kind !== b.kind) return false;
+  const left = canonicalStem(a.stem),
+    right = canonicalStem(b.stem);
+  if (hasNegativePolarity(left) !== hasNegativePolarity(right)) return false;
+  const answerA = compact(a.answer.toLowerCase().replace(/^핵심\s*키워드\s*[:：]?/u, ""));
+  const answerB = compact(b.answer.toLowerCase().replace(/^핵심\s*키워드\s*[:：]?/u, ""));
+  if (Math.min(answerA.length, answerB.length) < 32) return false;
+  function overlap(x: string, y: string) {
+    const aa = shingles(x, 3),
+      bb = shingles(y, 3);
+    return intersectionSize(aa, bb) / Math.max(1, Math.min(aa.size, bb.size));
+  }
+  return overlap(compact(left), compact(right)) >= 0.7 && overlap(answerA, answerB) >= 0.9;
 }
 
 function hasNegativePolarity(value: string): boolean {

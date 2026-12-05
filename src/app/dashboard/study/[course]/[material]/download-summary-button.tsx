@@ -35,7 +35,7 @@ export function DownloadSummaryButton({
     const copy = target.cloneNode(true) as HTMLElement;
     copy.dataset.summaryPrintCopy = "true";
     const originalTitle = document.title;
-    document.title = filename;
+    document.title = target.dataset.summaryView === "core" ? `${filename} (핵심)` : filename;
     document.body.appendChild(copy);
     document.body.classList.add("arch-printing");
 

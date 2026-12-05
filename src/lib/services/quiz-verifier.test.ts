@@ -3,7 +3,10 @@ import type { QuizQuestionT } from "@/lib/schemas";
 
 const { generateMock } = vi.hoisted(() => ({ generateMock: vi.fn() }));
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/claude", () => ({ generate: generateMock }));
+vi.mock("@/lib/claude", async (original) => ({
+  ...(await original<typeof import("@/lib/claude")>()),
+  generate: generateMock,
+}));
 
 import { verifyQuizQuestions } from "./quiz-verifier";
 
@@ -146,6 +149,35 @@ describe("verifyQuizQuestions", () => {
     expect(generateMock).not.toHaveBeenCalled();
   });
 
+  it("finds short numerical evidence verbatim with its signs and actual page", async () => {
+    const evidence = "| -2 | 0 |";
+    const passage = `| x | y |\n| --- | --- |\n${evidence}\n| 2 | 8 |`;
+    generateMock.mockImplementation(async ({ userInput }) => {
+      const { items } = JSON.parse(userInput);
+      expect(items).toHaveLength(1);
+      expect(items[0]).toMatchObject({
+        evidence,
+        passage,
+        visual: "line-graph",
+        sourceContext: expect.stringContaining(passage),
+      });
+      return {
+        text: JSON.stringify({
+          verdicts: [
+            { ...supported, questionId: 1, valid: true, reason: "표의 수치로 판정 가능해요." },
+          ],
+        }),
+      };
+    });
+    const graph = { ...question(1), evidence, passage, visual: "line-graph" as const };
+    const output = await verifyQuizQuestions({
+      questions: [graph, { ...graph, id: 2, evidence: "| +2 | 0 |" }],
+      sourceText: `=== Page 6 ===\n${passage}`,
+    });
+    expect(output.kept).toMatchObject([{ id: 1, evidencePage: 6 }]);
+    expect(output.dropped).toMatchObject([{ questionId: 2 }]);
+  });
+
   it("최대 요청보다 많은 후보도 20개씩 검수하고 사용량을 합산한다", async () => {
     generateMock.mockImplementation(async ({ userInput }) => ({
       text: JSON.stringify({
@@ -171,6 +203,40 @@ describe("verifyQuizQuestions", () => {
     ).toEqual([20, 20, 18]);
   });
 
+  it("passes a validated hypothetical network separately from the cited source", async () => {
+    const passage = "[가상 방향 그래프]\nA → B (2)\nB → C (4)\nA → C (9)";
+    const evidence = "최단 경로는 사용한 간선의 가중치 합이 가장 작은 경로이다.";
+    const graph = { ...question(1), visual: "network" as const, passage, evidence };
+    generateMock.mockImplementation(async ({ userInput }) => {
+      const { items } = JSON.parse(userInput);
+      expect(items).toHaveLength(1);
+      expect(items[0]).toMatchObject({
+        passage: null,
+        hypotheticalScenario: passage,
+        sourceContext: evidence,
+      });
+      return {
+        text: JSON.stringify({
+          verdicts: [
+            {
+              ...supported,
+              questionId: 1,
+              valid: true,
+              reason: "주어진 간선으로 답을 계산할 수 있어요.",
+            },
+          ],
+        }),
+      };
+    });
+    const malformed = { ...graph, id: 2, passage: passage.replace("→", "—") };
+    const output = await verifyQuizQuestions({
+      questions: [graph, malformed],
+      sourceText: evidence,
+    });
+    expect(output.kept).toMatchObject([{ id: 1, passage, visual: "network" }]);
+    expect(output.dropped).toMatchObject([{ questionId: 2 }]);
+  });
+
   it("정상 형식이 아닌 응답도 이미 사용한 토큰은 보존한다", async () => {
     generateMock.mockResolvedValue({
       text: "broken",
@@ -184,4 +250,37 @@ describe("verifyQuizQuestions", () => {
     expect(output.technicalFailure).toBe(true);
     expect(output.usage.inputTokens).toBe(10);
   });
+});
+
+it("includes surrounding source paragraphs for synthesis essays without using the model answer as evidence", async () => {
+  const q = {
+    ...question(1),
+    kind: "essay" as const,
+    choices: undefined,
+    answer: "종합해 설명해야 할 답안",
+    explanation: "객관적 이해와 보편성을 연결한다.",
+  };
+  const sourceText = `=== Page 2 ===\n${q.evidence}\n${"주변 문장입니다. ".repeat(100)}\n=== Page 3 ===\n학술적 사고는 객관적 이해와 보편성을 담아낸다.`;
+  generateMock.mockImplementation(async ({ userInput }) => {
+    const item = JSON.parse(userInput).items[0];
+    expect(item.sourceContext).toContain("학술적 사고는 객관적 이해와 보편성을 담아낸다.");
+    expect(item.sourceContext).not.toContain(q.answer);
+    return {
+      text: JSON.stringify({
+        verdicts: [
+          {
+            ...supported,
+            correctChoiceKeys: [],
+            questionId: 1,
+            valid: true,
+            reason: "원리와 적용을 원문으로 확인했습니다.",
+          },
+        ],
+      }),
+      usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheCreationTokens: 0 },
+    };
+  });
+  const output = await verifyQuizQuestions({ questions: [q], sourceText });
+  expect(output.kept).toHaveLength(1);
+  expect(output.kept[0].evidencePage).toBe(2);
 });

@@ -30,6 +30,7 @@
   gap: 12px;
 }
 .topActions {
+  margin-left: auto;
   gap: 8px;
 }
 .semester {
@@ -97,6 +98,7 @@
   background: var(--color-accent-soft);
 }
 .editTimetable {
+  width: fit-content;
   color: var(--color-apple-ink);
   border: 1px solid var(--color-line-strong);
   background: var(--color-bg);
@@ -120,6 +122,10 @@
   line-height: 1.16;
   letter-spacing: -0.045em;
   overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.termLabel {
+  display: inline-block;
 }
 .subtitle {
   margin-top: 9px;
@@ -166,14 +172,7 @@
   gap: 32px;
   padding: 30px clamp(28px, 4vw, 64px);
 }
-.eyebrow {
-  color: var(--color-apple-muted);
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: 0.1em;
-}
 .welcomeTitle {
-  margin-top: 23px;
   color: var(--color-apple-ink);
   font-size: clamp(29px, 3.3vw, 45px);
   font-variation-settings: "wght" 700;
@@ -219,19 +218,6 @@
 }
 .primaryAction:hover svg {
   transform: translateX(4px);
-}
-.secondaryAction {
-  display: flex;
-  width: fit-content;
-  min-height: 44px;
-  align-items: center;
-  gap: 6px;
-  margin-top: 8px;
-  color: var(--color-apple-muted);
-  font-size: 12px;
-}
-.secondaryAction:hover {
-  color: var(--color-accent);
 }
 
 .scheduleArt {
@@ -330,7 +316,7 @@
 .startSteps {
   display: grid;
   flex-shrink: 0;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   border-top: 1px solid var(--color-line);
   background: var(--color-surface);
 }
@@ -347,13 +333,6 @@
 }
 .startStep:hover {
   background: var(--color-accent-soft);
-}
-.stepNumber {
-  align-self: flex-start;
-  padding-top: 4px;
-  color: var(--color-apple-muted);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
 }
 .stepContent {
   display: flex;
@@ -424,9 +403,6 @@
     gap: 10px;
     padding: 18px 16px;
   }
-  .stepNumber {
-    display: none;
-  }
   .stepTitle {
     font-size: 12px;
   }
@@ -440,7 +416,16 @@
     gap: 14px;
   }
   .topline {
-    gap: 4px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 8px;
+  }
+  .semesterSwitcher {
+    width: fit-content;
+    max-width: 100%;
+  }
+  .semesterSwitcher select {
+    min-width: 0;
   }
   .semester {
     font-size: 10px;
@@ -450,19 +435,22 @@
     display: none;
   }
   .topActions {
-    gap: 0;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    flex-wrap: wrap;
+    margin-left: 0;
+    gap: 0 4px;
   }
   .todayLink,
   .editTimetable {
     gap: 4px;
-    padding: 0 8px;
-    font-size: 10px;
-  }
-  .editTimetable svg {
-    display: none;
+    padding: 0 9px;
+    font-size: 12px;
   }
   .heading {
     align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
   }
   .subtitle {
     font-size: 12px;
@@ -508,12 +496,8 @@
     border-left: 0;
     border-top: 1px solid var(--color-line);
   }
-  .stepNumber,
   .stepArrow {
     display: block;
-  }
-  .stepNumber {
-    margin-right: 4px;
   }
   .stepTitle {
     font-size: 13px;

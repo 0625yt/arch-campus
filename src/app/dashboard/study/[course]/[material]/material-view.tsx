@@ -2,10 +2,11 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { CoreSummaryT } from "@/lib/core-summary";
 import type { SummarizeOutputT } from "@/lib/schemas";
 import { ChatPanel } from "./chat-panel";
 import { SplitControl, useSplitView } from "./split-control";
-import { SummaryColumn } from "./summary-column";
+import { SummaryPane } from "./summary-column";
 
 // react-pdf는 클라이언트 전용 (SSR 평가 시 DOMMatrix 터짐) — ssr:false로만 로드.
 const PdfCanvasViewer = dynamic(
@@ -28,12 +29,14 @@ const PdfCanvasViewer = dynamic(
 export function MaterialView({
   pdfUrl,
   summary,
+  coreSummary,
   materialId,
   materialTitle,
   className,
 }: {
   pdfUrl: string;
   summary: SummarizeOutputT;
+  coreSummary?: CoreSummaryT | null;
   materialId: string;
   materialTitle: string;
   className?: string;
@@ -112,12 +115,13 @@ export function MaterialView({
       rafRef.current = null;
       const rect = root.getBoundingClientRect();
       const x = clientX - rect.left;
-      const next = clamp(x / rect.width, MIN_RATIO, MAX_RATIO);
+      const paneWidth = Math.max(1, rect.width - SPLIT_HANDLE_WIDTH);
+      const next = clamp((x - SPLIT_HANDLE_WIDTH / 2) / paneWidth, MIN_RATIO, MAX_RATIO);
       liveRatioRef.current = next;
       const left = leftRef.current;
       const right = rightRef.current;
-      if (left) left.style.flexBasis = `${next * 100}%`;
-      if (right) right.style.flexBasis = `${(1 - next) * 100}%`;
+      if (left) left.style.flexBasis = splitBasis(next);
+      if (right) right.style.flexBasis = splitBasis(1 - next);
     });
   }, []);
 
@@ -186,14 +190,20 @@ export function MaterialView({
 
   // preset(pdf-only / summary-only) — flex-basis로 즉시 잠금
   const leftBasis =
-    view === "pdf-only" ? "100%" : view === "summary-only" ? "0%" : `${ratio * 100}%`;
+    view === "pdf-only" ? "100%" : view === "summary-only" ? "0%" : splitBasis(ratio);
   const rightBasis =
-    view === "pdf-only" ? "0%" : view === "summary-only" ? "100%" : `${(1 - ratio) * 100}%`;
+    view === "pdf-only" ? "0%" : view === "summary-only" ? "100%" : splitBasis(1 - ratio);
 
   return (
     <section className={className}>
       <div className="mb-4 hidden items-center justify-end gap-2 md:flex">
-        <SplitControl view={view} onChange={setView} />
+        <SplitControl
+          view={view}
+          onChange={(next) => {
+            if (next === "split") commitRatio(0.5);
+            setView(next);
+          }}
+        />
         <button
           type="button"
           onClick={() => setChatOpen(true)}
@@ -204,16 +214,20 @@ export function MaterialView({
         </button>
       </div>
 
-      <div ref={rootRef} className="hidden md:flex md:flex-row md:items-stretch">
+      <a
+        href={pdfUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mb-3 inline-flex min-h-10 items-center text-sm text-[var(--color-apple-action)] md:hidden"
+      >
+        PDF 원문 열기
+      </a>
+      <div ref={rootRef} className="md:flex md:flex-row md:items-stretch">
         {/* 좌: PDF — flex item. 드래그 중엔 transition off (style 직접 변경) */}
         <div
           ref={leftRef}
-          className="sticky top-4 h-[calc(100dvh-2rem)] min-w-0 shrink-0 overflow-hidden rounded-[18px] bg-white transition-[flex-basis,opacity] duration-300 ease-out"
-          style={{
-            flexBasis: leftBasis,
-            opacity: view === "summary-only" ? 0 : 1,
-            pointerEvents: view === "summary-only" ? "none" : undefined,
-          }}
+          className={`sticky top-4 hidden h-[calc(100dvh-2rem)] min-w-0 shrink-0 overflow-hidden rounded-[18px] bg-white transition-[flex-basis] duration-300 ease-out md:block ${view === "summary-only" ? "invisible" : ""}`}
+          style={{ flexBasis: leftBasis }}
         >
           <div className="h-full w-full" id="arch-pdf-wrap">
             <PdfCanvasViewer
@@ -245,7 +259,7 @@ export function MaterialView({
           onDoubleClick={() => commitRatio(0.5)}
           title="드래그하거나 방향키로 너비 조절 · 더블클릭하면 5:5"
           className={`group sticky top-4 z-20 h-[calc(100dvh-2rem)] w-4 shrink-0 cursor-col-resize touch-none select-none rounded-[6px] outline-none before:absolute before:inset-y-0 before:-left-2 before:-right-2 before:content-[''] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-apple-action)] ${
-            view === "split" ? "" : "pointer-events-none opacity-0"
+            view === "split" ? "hidden md:block" : "hidden"
           }`}
         >
           {/* 가운데 1px 라인 */}
@@ -263,19 +277,17 @@ export function MaterialView({
         <div
           ref={rightRef}
           id="arch-summary-wrap"
-          className="min-w-0 shrink-0 transition-[flex-basis,opacity] duration-300 ease-out"
-          style={{
-            flexBasis: rightBasis,
-            opacity: view === "pdf-only" ? 0 : 1,
-            pointerEvents: view === "pdf-only" ? "none" : undefined,
-          }}
+          className={`min-w-0 shrink-0 transition-[flex-basis] duration-300 ease-out ${view === "pdf-only" ? "md:invisible" : ""}`}
+          style={{ flexBasis: rightBasis }}
         >
-          <SummaryColumn summary={summary} onPageClick={jumpDesktop} materialId={materialId} />
+          <SummaryPane
+            summary={summary}
+            coreSummary={coreSummary}
+            onPageClick={jumpFromChat}
+            materialId={materialId}
+            materialTitle={materialTitle}
+          />
         </div>
-      </div>
-
-      <div className="md:hidden">
-        <SummaryColumn summary={summary} onPageClick={jumpMobile} materialId={materialId} />
       </div>
 
       {!chatOpen && (
@@ -332,6 +344,12 @@ export function PageChip({ page, onClick }: { page: number; onClick: () => void 
 // 드래그 ratio 영속 + 한계
 // ─────────────────────────────────────────────────────────────
 const RATIO_STORAGE_KEY = "arch.material.splitRatio";
+const SPLIT_HANDLE_WIDTH = 16;
+
+function splitBasis(ratio: number) {
+  return `calc(${ratio * 100}% - ${ratio * SPLIT_HANDLE_WIDTH}px)`;
+}
+
 const MIN_RATIO = 0.2; // PDF가 20% 미만으로 줄면 의미 없음
 const MAX_RATIO = 0.8; // 요약이 20% 미만이면 글자 잘림
 const KEYBOARD_RATIO_STEP = 0.05; // 방향키 한 번에 5%p
@@ -341,8 +359,8 @@ function clamp(v: number, min: number, max: number): number {
 }
 
 function useSplitRatio(): [number, (v: number) => void] {
-  // SSR-safe: 첫 렌더 기본 0.55. 마운트 후 localStorage 반영.
-  const [ratio, setRatioState] = useState<number>(0.55);
+  // SSR-safe: 첫 렌더 기본 0.5. 마운트 후 localStorage 반영.
+  const [ratio, setRatioState] = useState<number>(0.5);
 
   useEffect(() => {
     try {

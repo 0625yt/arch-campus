@@ -7,7 +7,14 @@ import {
   reconcileAttemptTotals,
 } from "@/lib/attempt-results";
 import { listWrongItems } from "@/lib/data/attempts";
-import { ExamExtractedQuestion, type ExamExtractedQuestionT, QuizQuestion } from "@/lib/schemas";
+import type { QuizVisual } from "@/lib/quiz-passage";
+import {
+  ExamExtractedQuestion,
+  type ExamExtractedQuestionT,
+  ExamPracticeReport,
+  type ExamQuestionMeta,
+  QuizQuestion,
+} from "@/lib/schemas";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 /**
@@ -35,28 +42,30 @@ export interface QuizSolveView {
   watermark: string;
   // 풀이 단계에선 정답·해설·증거 빠짐 — 서버에서 안 내려감.
   questions: Array<
-    | {
-        id: number;
-        kind: "multiple-choice";
-        difficulty: string;
-        topic: string;
-        stem: string;
-        passage?: string | null;
-        choices: { key: "A" | "B" | "C" | "D"; text: string }[];
-        hint?: string | null;
-      }
-    | {
-        id: number;
-        kind: "short-answer" | "essay";
-        difficulty: string;
-        topic: string;
-        stem: string;
-        passage?: string | null;
-        placeholder: string;
-        answerGuide: string;
-        hint?: string | null;
-      }
+    { exam?: z.infer<typeof ExamQuestionMeta>; visual?: QuizVisual | null } & (
+      | {
+          id: number;
+          kind: "multiple-choice";
+          difficulty: string;
+          topic: string;
+          stem: string;
+          passage?: string | null;
+          choices: { key: "A" | "B" | "C" | "D"; text: string }[];
+          hint?: string | null;
+        }
+      | {
+          id: number;
+          kind: "short-answer" | "essay";
+          difficulty: string;
+          topic: string;
+          stem: string;
+          passage?: string | null;
+          placeholder: string;
+          hint?: string | null;
+        }
+    )
   >;
+  examReport?: z.infer<typeof ExamPracticeReport> | null;
   total: number;
   generationQuality: z.infer<typeof GenerationQuality> | null;
 }
@@ -102,6 +111,7 @@ export async function getQuizForSolving(opts: {
   }
 
   let generationQuality: z.infer<typeof GenerationQuality> | null = null;
+  let examReport: z.infer<typeof ExamPracticeReport> | null = null;
   if (data.generation_id) {
     const { data: generation } = await admin
       .from("generations")
@@ -109,6 +119,8 @@ export async function getQuizForSolving(opts: {
       .eq("id", data.generation_id)
       .eq("owner_id", opts.ownerId)
       .maybeSingle();
+    const report = ExamPracticeReport.safeParse(generation?.payload?.examReport);
+    if (report.success) examReport = report.data;
     const parsedQuality = GenerationQuality.safeParse(generation?.payload?.quality);
     if (parsedQuality.success) generationQuality = parsedQuality.data;
   }
@@ -125,29 +137,33 @@ export async function getQuizForSolving(opts: {
       (q.kind ?? "multiple-choice") === "multiple-choice"
         ? {
             id: q.id,
+            exam: q.exam,
             kind: "multiple-choice" as const,
             difficulty: q.difficulty,
             topic: q.topic,
             stem: q.stem,
             passage: q.passage,
+            visual: q.visual,
             choices: q.choices ?? [],
             hint: q.hint,
           }
         : {
             id: q.id,
+            exam: q.exam,
             kind: q.kind === "essay" ? "essay" : "short-answer",
             difficulty: q.difficulty,
             topic: q.topic,
             stem: q.stem,
             passage: q.passage,
+            visual: q.visual,
             placeholder:
               q.kind === "essay" ? "핵심 포인트를 직접 정리해 보세요" : "짧게 직접 적어보세요",
-            answerGuide: q.answer,
             hint: q.hint,
           },
     ),
     total: filtered.length,
     generationQuality,
+    examReport,
   };
 }
 
@@ -157,10 +173,10 @@ export async function getQuizForSolving(opts: {
  * 만든 직후 페이지를 떠나면 다시 찾아갈 길이 없던 동선 결함을 메우는 진입점.
  * Today 카드(오답 기반)와 다른 시각 — "내가 만든 모든 문제"가 시간역순으로 박힘.
  *
- * mode='extracted'는 기출 추출이라 일반 퀴즈와 같이 보이면 혼란 — 별도 분리.
- * 여기는 mode='generated' + null(기존 row, 0013 이전) 모두 포함해서 "내가 만든 문제".
+ * 원문 기출도 목록에서 찾을 수 있으며 전용 풀이 화면으로 연결한다.
  */
 export interface QuizListItem {
+  mode?: "generated" | "extracted";
   id: string;
   title: string;
   materialId: string | null;
@@ -248,20 +264,24 @@ async function countWrongByQuiz(ownerId: string, quizIds: string[]): Promise<Map
 
 export async function listGeneratedQuizzes(opts: {
   ownerId: string;
-  /** UI 페이지네이션 — 기본 30개. /dashboard/quiz는 1페이지로 충분, 추후 무한스크롤 가능 */
+  courseId?: string | null;
+  offset?: number;
   limit?: number;
 }): Promise<QuizListItem[]> {
   const admin = getAdminSupabase();
   const limit = opts.limit ?? 30;
 
-  // mode='extracted'만 제외 — 'generated' + null(0013 이전 row) 모두 포함
-  const { data: quizzes, error } = await admin
+  let query = admin
     .from("quizzes")
     .select("id, title, material_id, course_id, difficulty, question_count, created_at, mode")
     .eq("owner_id", opts.ownerId)
-    .neq("mode", "extracted")
     .order("created_at", { ascending: false })
-    .limit(limit);
+    .order("id", { ascending: false });
+  if (opts.courseId !== undefined)
+    query =
+      opts.courseId === null ? query.is("course_id", null) : query.eq("course_id", opts.courseId);
+  const offset = opts.offset ?? 0;
+  const { data: quizzes, error } = await query.range(offset, offset + limit - 1);
 
   if (error || !quizzes || quizzes.length === 0) return [];
 
@@ -326,6 +346,7 @@ export async function listGeneratedQuizzes(opts: {
       semesterYear: course?.semesterYear ?? null,
       semesterTerm: course?.semesterTerm ?? null,
       difficulty: q.difficulty,
+      mode: q.mode ?? "generated",
       questionCount: q.question_count,
       createdAt: q.created_at,
       attemptCount: agg.count,
@@ -334,6 +355,42 @@ export async function listGeneratedQuizzes(opts: {
       wrongCount: wrongByQuiz.get(q.id) ?? 0,
     };
   });
+}
+
+export async function listQuizFolders(ownerId: string) {
+  const admin = getAdminSupabase();
+  const unavailable = { courses: [], unassignedCount: 0, unavailable: true };
+  const { data, error } = await admin
+    .from("courses")
+    .select("id, name, color, semester_year, semester_term")
+    .eq("owner_id", ownerId)
+    .order("name");
+  if (error) return unavailable;
+
+  const counts = new Map<string | null, number>();
+  const batch = 500;
+  for (let offset = 0; ; offset += batch) {
+    const result = await admin
+      .from("quizzes")
+      .select("course_id")
+      .eq("owner_id", ownerId)
+      .order("id")
+      .range(offset, offset + batch - 1);
+    if (result.error) return unavailable;
+    for (const row of result.data) counts.set(row.course_id, (counts.get(row.course_id) ?? 0) + 1);
+    if (result.data.length < batch) break;
+  }
+  return {
+    courses: (data ?? []).map((course) => ({
+      id: course.id,
+      name: course.name,
+      semesterYear: course.semester_year,
+      semesterTerm: course.semester_term,
+      count: counts.get(course.id) ?? 0,
+    })),
+    unassignedCount: counts.get(null) ?? 0,
+    unavailable: false,
+  };
 }
 
 /**
@@ -370,7 +427,6 @@ export async function listQuizzesForMaterial(opts: {
     .select("id, title, difficulty, question_count, created_at, mode")
     .eq("owner_id", opts.ownerId)
     .eq("material_id", opts.materialId)
-    .neq("mode", "extracted")
     .order("created_at", { ascending: false })
     .limit(limit);
 
@@ -434,7 +490,6 @@ export async function listPreviousQuizStems(opts: {
     .select("questions")
     .eq("owner_id", opts.ownerId)
     .in("material_id", opts.materialIds)
-    .neq("mode", "extracted")
     .order("created_at", { ascending: false })
     .limit(limit);
 
@@ -459,6 +514,14 @@ export interface ExtractedExamView {
   watermark: string;
   questions: ExamExtractedQuestionT[];
   createdAt: string;
+  materialId: string;
+  courseId: string | null;
+  coverage?: {
+    totalQuestions?: number;
+    truncated?: boolean;
+    processedCharacters?: number;
+    totalCharacters?: number;
+  };
 }
 
 /**
@@ -471,15 +534,19 @@ export interface ExtractedExamView {
  */
 export async function getExtractedExam(opts: {
   ownerId: string;
-  materialId: string;
+  materialId?: string;
+  quizId?: string;
 }): Promise<ExtractedExamView | null> {
   const admin = getAdminSupabase();
-  const { data, error } = await admin
+  let query = admin
     .from("quizzes")
-    .select("id, title, watermark, questions, created_at, mode")
+    .select("id, title, watermark, questions, created_at, mode, material_id, course_id")
     .eq("owner_id", opts.ownerId)
-    .eq("material_id", opts.materialId)
-    .eq("mode", "extracted")
+    .eq("mode", "extracted");
+  if (opts.materialId) query = query.eq("material_id", opts.materialId);
+  else if (opts.quizId) query = query.eq("id", opts.quizId);
+  else return null;
+  const { data, error } = await query
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -492,7 +559,35 @@ export async function getExtractedExam(opts: {
     return null;
   }
 
+  if (!data.material_id) return null;
+  const metadata = await admin
+    .from("generations")
+    .select("payload")
+    .eq("owner_id", opts.ownerId)
+    .eq("material_id", data.material_id)
+    .eq("tool", "exam-extract")
+    .contains("payload", { quizId: data.id })
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const rawCoverage =
+    metadata.data?.payload &&
+    typeof metadata.data.payload === "object" &&
+    !Array.isArray(metadata.data.payload)
+      ? (metadata.data.payload.coverage as ExtractedExamView["coverage"])
+      : undefined;
+  const coverage = z
+    .object({
+      totalQuestions: z.number().int().nonnegative().optional(),
+      truncated: z.boolean().optional(),
+      processedCharacters: z.number().int().nonnegative().optional(),
+      totalCharacters: z.number().int().nonnegative().optional(),
+    })
+    .safeParse(rawCoverage);
   return {
+    coverage: coverage.success ? coverage.data : undefined,
+    materialId: data.material_id,
+    courseId: data.course_id,
     quizId: data.id,
     title: data.title,
     watermark: data.watermark,

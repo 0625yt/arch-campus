@@ -2,9 +2,14 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { ExamRubricFeedback } from "@/components/exam-rubric-feedback";
+import { QuizQuestionPrompt } from "@/components/quiz-passage";
 import { SelfAssessmentControl } from "@/components/self-assessment-control";
 import { StudyTaskCompletion } from "@/components/study-task-completion";
 import { WizardWatermark } from "@/components/wizard-shell";
+import { examPracticePoints } from "@/lib/exam-feedback";
+import { pastExamAnswerKeys } from "@/lib/past-exam";
+import type { QuizVisual } from "@/lib/quiz-passage";
 
 export interface ResultQuestion {
   id: number;
@@ -12,7 +17,8 @@ export interface ResultQuestion {
   topic: string;
   stem: string;
   passage?: string | null;
-  choices: { key: "A" | "B" | "C" | "D"; text: string }[] | null;
+  visual?: QuizVisual | null;
+  choices: { key: string; text: string; sourceLabel?: string }[] | null;
   answer: string;
   submitted: string | null;
   correct: boolean;
@@ -20,6 +26,8 @@ export interface ResultQuestion {
   evidence: string;
   evidencePage: number | null;
   gradingNote?: string;
+  examPoints?: number;
+  rubricFeedback?: import("@/lib/exam-feedback").RubricFeedbackT;
   /** 복수 필수답 부분 채점. */
   partial?: {
     matchedParts: string[];
@@ -75,7 +83,10 @@ export function QuizResultView({
 }: ResultViewProps) {
   const [questions, setQuestions] = useState(initialQuestions);
   const score = questions.length ? questions.filter((q) => q.correct).length : initialScore;
-  const wrongCount = questions.filter((q) => !q.correct).length;
+  const points = examPracticePoints(questions);
+  const missedCount = questions.filter((q) => !q.correct).length;
+  const unansweredCount = questions.filter((q) => !q.correct && q.submitted === null).length;
+  const wrongCount = missedCount - unansweredCount;
   const ratio = total > 0 ? Math.round((score / total) * 100) : 0;
   const weakTopics = Array.from(
     new Set(questions.filter((q) => !q.correct).map((q) => q.topic)),
@@ -83,6 +94,18 @@ export function QuizResultView({
 
   return (
     <section className="flex flex-col gap-6 fade-up">
+      {(points.maximum > 0 || points.pending > 0) && (
+        <section
+          className="rounded-xl border border-[var(--color-line-strong)] p-4 text-sm"
+          aria-label="안내문 배점 기준 연습 결과"
+        >
+          <p>
+            확인된 연습 배점 {points.earned}/{points.maximum}점
+            {points.pending > 0 ? ` · 검토 보류 ${points.pending}점` : ""}
+          </p>
+          <p>채점된 문항만 집계합니다. AI 연습 평가이며 교수님의 공식 시험 점수가 아닙니다.</p>
+        </section>
+      )}
       {attemptId && <StudyTaskCompletion materialId={materialId} weakTopics={weakTopics} />}
       {showHero && (
         <header className="rounded-[24px] border border-[var(--color-apple-hairline)] bg-white/96 p-6 shadow-[0_24px_80px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:p-8">
@@ -100,6 +123,7 @@ export function QuizResultView({
               </p>
               <p className="mt-3 text-[14px] wght-450 text-[var(--color-apple-muted)]">
                 정답률 {ratio}% · 오답 {wrongCount}문제
+                {unansweredCount > 0 ? ` · 미응답 ${unansweredCount}문제` : ""}
                 {durationLabel ? ` · ${durationLabel}` : ""}
               </p>
             </div>
@@ -107,8 +131,8 @@ export function QuizResultView({
             <div className="grid gap-3 sm:grid-cols-3 lg:min-w-[360px]">
               <InsightCard
                 label="지금 상태"
-                value={wrongCount === 0 ? "안정" : wrongCount <= 2 ? "복습 필요" : "다시 점검"}
-                tone={wrongCount === 0 ? "good" : wrongCount <= 2 ? "neutral" : "bad"}
+                value={missedCount === 0 ? "안정" : missedCount <= 2 ? "복습 필요" : "다시 점검"}
+                tone={missedCount === 0 ? "good" : missedCount <= 2 ? "neutral" : "bad"}
               />
               <InsightCard
                 label="헷갈린 주제"
@@ -117,8 +141,14 @@ export function QuizResultView({
               />
               <InsightCard
                 label="다음 행동"
-                value={wrongCount > 0 ? "오답만 다시" : "새 문제 더"}
-                tone={wrongCount > 0 ? "bad" : "good"}
+                value={
+                  unansweredCount > 0
+                    ? "놓친 문제 다시"
+                    : wrongCount > 0
+                      ? "오답만 다시"
+                      : "새 문제 더"
+                }
+                tone={missedCount > 0 ? "bad" : "good"}
               />
             </div>
           </div>
@@ -199,12 +229,14 @@ export function QuizResultView({
         className="mt-6 flex flex-col gap-2 sm:sticky sm:bottom-4 sm:flex-row"
         style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px))" }}
       >
-        {wrongCount > 0 && (
+        {missedCount > 0 && (
           <Link
             href={`/dashboard/quiz/${quizId}/wrong`}
             className="inline-flex h-[44px] flex-1 items-center justify-center rounded-full bg-[var(--color-urgent)] px-6 text-[14px] wght-560 text-white transition-all hover:opacity-90"
           >
-            오답 {wrongCount}문제만 다시 풀기
+            {unansweredCount > 0
+              ? `놓친 ${missedCount}문제 다시 풀기`
+              : `오답 ${wrongCount}문제만 다시 풀기`}
           </Link>
         )}
         {materialId && courseName && (
@@ -266,14 +298,17 @@ function ResultCard({ q, idx }: { q: ResultQuestion; idx: number }) {
           서술 기준과 자료 근거를 바탕으로 의미를 비교한 결과예요.
         </p>
       )}
-      <p className="mt-3 text-[15px] leading-[1.55] wght-560 text-[var(--color-apple-ink)]">
-        {q.stem}
-      </p>
+      <QuizQuestionPrompt
+        stem={q.stem}
+        passage={q.passage}
+        visual={q.visual}
+        className="mt-3 text-[15px] leading-[1.55] wght-560 text-[var(--color-apple-ink)] wrap-anywhere"
+      />
       {q.kind === "multiple-choice" && q.choices ? (
         <div className="mt-4 flex flex-col gap-2">
           {q.choices.map((c) => {
-            const isAnswer = c.key === q.answer;
-            const isSubmitted = c.key === q.submitted;
+            const isAnswer = pastExamAnswerKeys(q.answer).includes(c.key);
+            const isSubmitted = pastExamAnswerKeys(q.submitted).includes(c.key);
             const wrongPick = isSubmitted && !q.correct;
             return (
               <div
@@ -317,6 +352,7 @@ function ResultCard({ q, idx }: { q: ResultQuestion; idx: number }) {
         </div>
       )}
 
+      <ExamRubricFeedback feedback={q.rubricFeedback} />
       {/* 복수 필수답 부분 채점 — 맞은 답·빠진 답 칩. */}
       {q.partial && (q.partial.matchedParts.length > 0 || q.partial.missingParts.length > 0) && (
         <div className="mt-3 flex flex-wrap items-center gap-1.5">

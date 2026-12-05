@@ -155,7 +155,7 @@
 :root {
   --color-landing-bg: #ffffff;
   --color-landing-text-strong: #1d1d1f;
-  --color-landing-text-muted: #6e6e73;
+  --color-landing-text-muted: #5c5c64;
   --color-landing-card: rgba(255, 255, 255, 0.78);
   --color-landing-card-strong: #ffffff;
   --color-landing-hairline: rgba(0, 0, 0, 0.08);
@@ -963,6 +963,12 @@ body {
   }
 }
 
+*,
+::after,
+::before {
+  border-color: var(--color-line);
+}
+
 /* 포커스 — 키보드 사용자만, 폼 컨트롤 제외
    input/textarea/button/a는 자기 컨테이너에서 focus 표현. 코발트 ring 둘러두면 GPT 톤 깨짐. */
 *:focus {
@@ -979,12 +985,6 @@ input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
   outline: none;
-}
-
-*,
-::after,
-::before {
-  border-color: var(--color-line);
 }
 
 ::selection {

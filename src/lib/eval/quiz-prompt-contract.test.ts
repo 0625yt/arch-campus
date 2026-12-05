@@ -5,6 +5,10 @@ import { describe, expect, it } from "vitest";
 const prompt = readFileSync(join(process.cwd(), "src/prompts/quiz.md"), "utf8");
 
 describe("quiz prompt contract", () => {
+  it("keeps concrete one-sentence and paragraph answers distinct from ordinary essay keyword guides", () => {
+    expect(prompt).toContain("서버 지정 답안 형식이 sentence 또는 paragraph");
+    expect(prompt).toContain("한 문장 또는 한 문단의 실제 예시 답안");
+  });
   it("자료 근거·정답 판정·오답 출처 가드가 유지된다", () => {
     expect(prompt).toContain("자료 본문에 없는 사실로 문제 만들지 않는다");
     expect(prompt).toContain("근거는 정답을 판정하기에 충분");

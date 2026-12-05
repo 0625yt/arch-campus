@@ -8,6 +8,7 @@ import {
   getModelIdFor,
   getModelVendor,
 } from "@/lib/claude";
+import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { extractPdfTablesByHeader } from "@/lib/parsers/pdf-grid";
 import { loadPrompt } from "@/lib/prompts";
 import { parseModelJson, SyllabusOutput, type SyllabusOutputT } from "@/lib/schemas";
@@ -135,6 +136,7 @@ export async function runSyllabusExtraction(
           temperature: 0.1,
         });
       } catch (e) {
+        if (e instanceof ProviderBillingError) throw e;
         fileReadError = e;
         console.error("[syllabus] file extraction failed; retrying text extraction", {
           message: errorMessage(e),
@@ -163,6 +165,7 @@ export async function runSyllabusExtraction(
       });
     }
   } catch (e) {
+    if (e instanceof ProviderBillingError) return { ok: false, status: 502, error: e.message };
     const detail = [
       fileReadError ? `file=${errorMessage(fileReadError)}` : null,
       `final=${errorMessage(e)}`,

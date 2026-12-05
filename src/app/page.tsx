@@ -35,7 +35,6 @@ function TopNav({ startHref }: { startHref: string }) {
         <Link
           href="/"
           className="group inline-flex min-h-11 items-center transition-opacity hover:opacity-80"
-          aria-label="arch 홈"
         >
           <span className={styles.brand}>arch</span>
           <span className={styles.brandNote} aria-hidden>

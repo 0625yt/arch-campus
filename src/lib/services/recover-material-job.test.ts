@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { JobView } from "@/lib/data/jobs";
 
 const mocks = vi.hoisted(() => ({
+  extract: vi.fn(),
+  profile: vi.fn(),
+  exam: vi.fn(),
   claim: vi.fn(),
   reserve: vi.fn(),
   checkpoint: vi.fn(),
@@ -11,11 +14,16 @@ const mocks = vi.hoisted(() => ({
   quiz: vi.fn(),
   materials: vi.fn(),
 }));
+vi.mock("@/lib/services/exam-extract", () => ({ runExamExtract: mocks.extract }));
+vi.mock("@/lib/services/course-exam", () => ({ runCourseExamJob: mocks.exam }));
 vi.mock("@/lib/data/jobs", () => ({
   markJobRunning: mocks.claim,
   recordJobCheckpoint: mocks.checkpoint,
   markJobDone: mocks.done,
   markJobError: mocks.error,
+}));
+vi.mock("@/lib/data/course-exams", () => ({
+  getExamProfile: mocks.profile,
 }));
 vi.mock("@/lib/data/ai-usage", () => ({ reserveMonthlyAiBudget: mocks.reserve }));
 vi.mock("@/lib/services/summarize", () => ({ runSummarize: mocks.summary }));
@@ -73,6 +81,10 @@ const primary = {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.profile.mockResolvedValue({
+    defaultRequest: "저장된 과목 요청",
+    questionComposition: null,
+  });
   mocks.claim.mockResolvedValue(true);
   mocks.reserve.mockResolvedValue({ allowed: true });
   mocks.checkpoint.mockResolvedValue(true);
@@ -184,4 +196,87 @@ describe("recovered material execution", () => {
     expect(mocks.done).not.toHaveBeenCalled();
     expect(mocks.error).not.toHaveBeenCalled();
   });
+});
+
+it("restores the professor exam snapshot through its own runner", async () => {
+  const examJob = { ...job, tool: "quiz", inputParams: { courseExamProfile: { revision: 7 } } };
+  await runRecoveredMaterialJob(examJob);
+  expect(mocks.exam).toHaveBeenCalledWith(examJob);
+  expect(mocks.claim).not.toHaveBeenCalled();
+  expect(mocks.quiz).not.toHaveBeenCalled();
+});
+
+it("recovers an exact count snapshot even if course defaults later change", async () => {
+  mocks.profile.mockResolvedValue({
+    defaultRequest: "바뀐 요청",
+    questionComposition: {
+      mode: "counts",
+      total: 1,
+      values: { "multiple-choice": 1, "short-answer": 0, essay: 0 },
+    },
+  });
+  await runRecoveredMaterialJob({
+    ...job,
+    tool: "quiz",
+    inputParams: {
+      count: 20,
+      kinds: ["multiple-choice", "essay"],
+      kindCounts: { "multiple-choice": 10, "short-answer": 0, essay: 10 },
+      examInstruction: "이전 요청",
+    },
+  });
+  expect(mocks.quiz).toHaveBeenCalledWith(
+    expect.objectContaining({
+      requestedCount: 20,
+      kindCounts: { "multiple-choice": 10, "short-answer": 0, essay: 10 },
+      examInstruction: "이전 요청",
+    }),
+  );
+});
+it("preserves explicit composition opt-out during recovery", async () => {
+  mocks.profile.mockResolvedValue({
+    defaultRequest: "요청",
+    questionComposition: {
+      mode: "counts",
+      total: 20,
+      values: { "multiple-choice": 10, "short-answer": 0, essay: 10 },
+    },
+  });
+  await runRecoveredMaterialJob({
+    ...job,
+    tool: "quiz",
+    inputParams: { count: 3, kinds: ["essay"], kindCounts: null },
+  });
+  expect(mocks.quiz).toHaveBeenCalledWith(
+    expect.objectContaining({ requestedCount: 3, kinds: ["essay"], kindCounts: undefined }),
+  );
+});
+
+it("extracts every past-paper item regardless of normal course composition or count", async () => {
+  mocks.materials.mockResolvedValue({ data: [{ ...primary, type: "exam" }], error: null });
+  mocks.extract.mockResolvedValue({
+    ok: true,
+    quizId: "originals",
+    result: { questions: Array(48).fill({}) },
+    modelId: "local/past-exam-v1",
+    usage: {},
+    costUsd: 0,
+  });
+  await runRecoveredMaterialJob({
+    ...job,
+    tool: "quiz",
+    inputParams: { count: 10, mode: "extract-exam" },
+  });
+  expect(mocks.extract).toHaveBeenCalledWith(
+    expect.objectContaining({ materialId: "primary", jobExecution: { id: "job", retryCount: 1 } }),
+  );
+  expect(mocks.profile).not.toHaveBeenCalled();
+  expect(mocks.quiz).not.toHaveBeenCalled();
+  expect(mocks.summary).not.toHaveBeenCalled();
+  expect(mocks.done).toHaveBeenCalledWith(
+    expect.objectContaining({
+      ...execution,
+      result: expect.objectContaining({ quizId: "originals" }),
+    }),
+  );
 });

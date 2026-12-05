@@ -1,9 +1,20 @@
 import "server-only";
 import { reserveMonthlyAiBudget } from "@/lib/data/ai-usage";
-import { type JobView, markJobError, markJobRunning, recordJobCheckpoint } from "@/lib/data/jobs";
+import { getExamProfile } from "@/lib/data/course-exams";
+import {
+  type JobView,
+  markJobDone,
+  markJobError,
+  markJobRunning,
+  recordJobCheckpoint,
+} from "@/lib/data/jobs";
 import { STYLE_ORDER, type SummaryStyle } from "@/lib/material-policy";
+import { ExactKindCounts, resolveQuizComposition } from "@/lib/quiz-composition";
+import { runCourseExamJob } from "@/lib/services/course-exam";
+import { runExamExtract } from "@/lib/services/exam-extract";
 import { runQuizGeneration } from "@/lib/services/quiz";
 import { runSummarize } from "@/lib/services/summarize";
+import { readSummaryScope } from "@/lib/summary-scope";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 const DIFFICULTIES = ["쉬움", "보통", "어려움"] as const;
@@ -17,6 +28,10 @@ function stringsFrom(value: unknown): string[] {
 
 /** stale로 판정되어 retry_count=1로 선점된 요약·문제 작업을 저장 입력으로 재구성한다. */
 export async function runRecoveredMaterialJob(job: JobView): Promise<void> {
+  if (job.tool === "quiz" && job.inputParams.courseExamProfile) {
+    await runCourseExamJob(job);
+    return;
+  }
   const execution = { jobId: job.id, ownerId: job.ownerId, retryCount: job.retryCount };
   try {
     // 실행권 없는 중복 콜백은 예약과 AI 호출을 모두 건너뛴다.
@@ -44,7 +59,11 @@ export async function runRecoveredMaterialJob(job: JobView): Promise<void> {
     const primary = data.find((item) => item.id === job.materialId);
     if (!primary?.full_text?.trim()) throw new Error("재시도할 자료 본문이 비어 있어요.");
 
-    const reservation = await reserveMonthlyAiBudget({ ownerId: job.ownerId });
+    // The initial upload already reserved budget; only automatic retries reserve again.
+    const reservation =
+      job.retryCount > 0
+        ? await reserveMonthlyAiBudget({ ownerId: job.ownerId })
+        : { allowed: true };
     if (!reservation.allowed) {
       await markJobError({
         ...execution,
@@ -53,6 +72,35 @@ export async function runRecoveredMaterialJob(job: JobView): Promise<void> {
       return;
     }
 
+    if (job.tool === "quiz" && primary.type === "exam") {
+      await recordJobCheckpoint({
+        ...execution,
+        stage: "extracting-exam",
+        progress: 45,
+        message: "원문 기출문제를 가져오고 있어요.",
+      });
+      const extracted = await runExamExtract({
+        ownerId: job.ownerId,
+        materialId: primary.id,
+        courseId: primary.course_id,
+        title: primary.title,
+        fullText: primary.full_text,
+        sanitizedText: primary.full_text,
+        pageCount: primary.page_count,
+        jobExecution: { id: job.id, retryCount: job.retryCount },
+      });
+      if (!extracted.ok) throw new Error(extracted.error);
+      if (!extracted.quizId)
+        throw new Error("자료에서 기출문제를 찾지 못했어요. 자료 종류와 본문을 확인해주세요.");
+      await markJobDone({
+        ...execution,
+        result: { quizId: extracted.quizId, extracted: extracted.result },
+        modelId: extracted.modelId,
+        usage: extracted.usage,
+        costUsd: extracted.costUsd,
+      });
+      return;
+    }
     if (job.tool === "summarize") {
       if (
         !(await recordJobCheckpoint({
@@ -80,6 +128,7 @@ export async function runRecoveredMaterialJob(job: JobView): Promise<void> {
             ? { storagePath: primary.storage_path, mimeType: primary.mime_type }
             : null,
         styles,
+        summaryScope: readSummaryScope(job.inputParams.summaryScope),
         intentNote:
           typeof job.inputParams.intentNote === "string" ? job.inputParams.intentNote : undefined,
       });
@@ -108,6 +157,23 @@ export async function runRecoveredMaterialJob(job: JobView): Promise<void> {
       }))
     )
       return;
+    const savedProfile = primary.course_id
+      ? await getExamProfile(
+          job.ownerId,
+          primary.course_id,
+          typeof job.inputParams.examId === "string" ? job.inputParams.examId : null,
+        )
+      : null;
+    const persisted = job.inputParams.kindCounts
+      ? ExactKindCounts.parse(job.inputParams.kindCounts)
+      : undefined;
+    // An explicit snapshot, including null for opt-out, wins over later preference changes.
+    const useDefaults = !Object.hasOwn(job.inputParams, "kindCounts");
+    const composition =
+      useDefaults && savedProfile?.questionComposition
+        ? resolveQuizComposition(savedProfile.questionComposition)
+        : null;
+    if (composition && !composition.ok) throw new Error(composition.error);
     const result = await runQuizGeneration({
       jobExecution: execution,
       ownerId: job.ownerId,
@@ -122,10 +188,15 @@ export async function runRecoveredMaterialJob(job: JobView): Promise<void> {
       })),
       parserWarnings: [],
       difficulty,
-      requestedCount,
-      kinds,
+      requestedCount: composition?.ok ? composition.total : requestedCount,
+      kinds: composition?.ok ? composition.kinds : kinds,
+      kindCounts: persisted ?? (composition?.ok ? composition.counts : undefined),
       scope: typeof job.inputParams.scope === "string" ? job.inputParams.scope : "",
       intentNote: typeof job.inputParams.intentNote === "string" ? job.inputParams.intentNote : "",
+      examInstruction:
+        typeof job.inputParams.examInstruction === "string"
+          ? job.inputParams.examInstruction
+          : (savedProfile?.defaultRequest ?? ""),
     });
     if (!result.ok) throw new Error(result.error);
   } catch (error) {

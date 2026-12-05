@@ -1,8 +1,17 @@
+import path from "node:path";
 import pLimit from "p-limit";
 import { PDFDocument } from "pdf-lib";
-import { extractText } from "unpdf";
+import { extractText, getDocumentProxy } from "unpdf";
 import { generateWithFile } from "../claude";
-import { type ParsedDocument, type ParseInput, ParserRejectedError, toUint8Array } from "./types";
+import { ProviderBillingError } from "../llm-efficiency";
+import { hasUnreadablePdfPages } from "./content";
+import {
+  ExtractionUsageError,
+  type ParsedDocument,
+  type ParseInput,
+  ParserRejectedError,
+  toUint8Array,
+} from "./types";
 
 /**
  * PDF 파서 — Gemini Flash Vision OCR 우선 + unpdf 텍스트 추출 안전망.
@@ -20,8 +29,8 @@ import { type ParsedDocument, type ParseInput, ParserRejectedError, toUint8Array
  *   - 단가 $0.30/$2.50/1M으로 Sonnet 대비 1/5 — 모든 PDF에 적용해도 자료 1건당 $0.005~0.02 수준.
  *
  * env 토글:
- *   - PDF_OCR_VENDOR=anthropic → OCR 비활성 (unpdf만 사용). 기본은 google.
- *   - GOOGLE_GENERATIVE_AI_API_KEY 없으면 자동으로 unpdf만.
+ *   - PDF_OCR_VENDOR=off/none → OCR 비활성 (unpdf만 사용).
+ *   - OCR 환경 설정에 따라 지정 모델을 사용한다.
  */
 
 const OCR_PROMPT = `이 PDF의 **모든 페이지·모든 내용**을 빠짐없이 본문으로 옮겨 적어요.
@@ -32,7 +41,7 @@ const OCR_PROMPT = `이 PDF의 **모든 페이지·모든 내용**을 빠짐없�
 
 **2. 글자는 한 글자도 빼지 말 것**: 머리말·꼬리말·페이지 번호·각주·캡션·표 안 글자·말풍선·라벨·도장 안의 글자 전부.
 
-**3. 표**: 마크다운 표(\`| 셀 | 셀 |\`)로. 행/열 위치 보존.
+**3. 표**: 마크다운 표(\`| 셀 | 셀 |\`)로. 행/열 위치 보존. 표에서 반복되는 제목과 서로 다른 단위는 그대로 보존하고, 빈 칸을 옆 셀의 값으로 채우지 않는다.
 
 **4. 수식**: 보이는 그대로 (LaTeX 변환 X). 예: "x² + y² = r²"
 
@@ -60,13 +69,41 @@ const OCR_PROMPT = `이 PDF의 **모든 페이지·모든 내용**을 빠짐없�
 - 페이지 건너뛰기 X. 빈 페이지도 헤더 박기.`;
 
 /** 한 청크당 OCR 호출에 들어가는 페이지 수. 빽빽한 한국어 페이지 기준 ~10K 토큰 출력. */
-const PAGES_PER_CHUNK = 8;
+const PAGES_PER_CHUNK = 4;
+const SCAN_PAGES_PER_CHUNK = 2;
+const OCR_TIMEOUT_MS = 260_000;
 /** Gemini Flash 출력 한도 풀로 — 잘림 최소화. */
 const OCR_MAX_TOKENS = 32_768;
-/** 청크가 잘리면 절반으로 재시도. 최대 N단계까지 (8→4→2→1). 1페이지도 잘리면 unpdf 폴백. */
+/** 청크가 잘리면 절반으로 재시도. 최대 N단계까지 (4→2→1). 1페이지도 잘리면 unpdf 폴백. */
 const MAX_SPLIT_DEPTH = 4;
 
 export async function parsePdf(input: ParseInput): Promise<ParsedDocument> {
+  // Leave time to persist an actionable failure before the 300s function limit.
+  const controller = new AbortController();
+  let timeout: ReturnType<typeof setTimeout>;
+  const deadline = new Promise<never>((_, reject) => {
+    timeout = setTimeout(() => {
+      controller.abort();
+      reject(
+        new ParserRejectedError(
+          "PDF 문자 인식 시간이 오래 걸려 중단했어요. 원본은 보관되어 있어요. 파일을 몇 개의 짧은 PDF로 나누어 다시 올려주세요.",
+          "extraction-failed",
+        ),
+      );
+    }, OCR_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([parsePdfWithinDeadline(input, controller.signal), deadline]);
+  } finally {
+    clearTimeout(timeout!);
+    controller.abort();
+  }
+}
+
+async function parsePdfWithinDeadline(
+  input: ParseInput,
+  signal: AbortSignal,
+): Promise<ParsedDocument> {
   const sourceBytes = toUint8Array(input.bytes);
   if (sourceBytes.byteLength === 0) {
     throw new ParserRejectedError("빈 파일이에요", "empty");
@@ -88,7 +125,7 @@ export async function parsePdf(input: ParseInput): Promise<ParsedDocument> {
   }
 
   // 3) Gemini Flash OCR — 페이지 청크 분할로 잘림 회피
-  const ocr = await ocrPdfChunked(ocrBytes, unpdfResult);
+  const ocr = await ocrPdfChunked(ocrBytes, unpdfResult, signal, input.onUsage);
   if (!ocr.ok) {
     return finalize(unpdfResult, input, [`[ocr-fallback] ${ocr.reason}`]);
   }
@@ -111,13 +148,22 @@ export async function parsePdf(input: ParseInput): Promise<ParsedDocument> {
     },
   );
 
+  // Page labels and failure markers are not document content. Never send them to AI
+  // as if extraction succeeded: preserve the original and leave a retryable failure.
+  if (hasUnreadablePdfPages(text)) {
+    throw new ParserRejectedError(
+      "PDF 일부 페이지를 읽지 못했어요. 원본은 보관되어 있어요. 잠시 후 요약을 다시 시도해주세요.",
+      "extraction-failed",
+    );
+  }
+
   const warnings: string[] = [];
   if (text.trim().length < 40) {
     warnings.push("텍스트가 매우 짧아요. 자료에 글자가 거의 없는지 확인해주세요.");
   }
   if (ocr.partialPages.length > 0) {
     warnings.push(
-      `${ocr.partialPages.length}개 페이지(${ocr.partialPages.slice(0, 8).join(", ")}${ocr.partialPages.length > 8 ? "..." : ""})는 OCR이 잘려 unpdf 텍스트로 대체했어요.`,
+      `${ocr.partialPages.length}개 페이지(${ocr.partialPages.slice(0, 8).join(", ")}${ocr.partialPages.length > 8 ? "..." : ""})는 OCR 대신 원문 텍스트로 대체했어요.`,
     );
   }
 
@@ -139,8 +185,20 @@ interface UnpdfResult {
 
 async function extractWithUnpdf(bytes: Uint8Array): Promise<UnpdfResult> {
   try {
-    // Passing bytes lets unpdf destroy its PDF worker in finally, including failures.
-    const { text, totalPages } = await extractText(bytes, { mergePages: false });
+    // unpdf's CJS build/bundlers cannot always resolve import.meta.resolve defaults.
+    // Explicit local CMaps also avoid sending document content to a remote font host.
+    const pdf = await getDocumentProxy(bytes, {
+      cMapUrl: path.join(process.cwd(), "node_modules/pdfjs-dist/cmaps/"),
+      cMapPacked: true,
+      useWorkerFetch: false,
+    });
+    let result: Awaited<ReturnType<typeof extractText>>;
+    try {
+      result = await extractText(pdf, { mergePages: false });
+    } finally {
+      await pdf.loadingTask.destroy();
+    }
+    const { text, totalPages } = result;
     const pageTexts = Array.isArray(text) ? text : [String(text)];
     return {
       text: pageTexts.map((text, i) => `=== Page ${i + 1} ===\n${text}`).join("\n\n"),
@@ -154,10 +212,9 @@ async function extractWithUnpdf(bytes: Uint8Array): Promise<UnpdfResult> {
 }
 
 function shouldUseOcr(): boolean {
-  if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) return false;
   const raw = process.env.PDF_OCR_VENDOR?.trim().toLowerCase();
-  if (raw === "anthropic" || raw === "claude" || raw === "off" || raw === "none") return false;
-  return true;
+  if (raw === "off" || raw === "none") return false;
+  return Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.ANTHROPIC_API_KEY);
 }
 
 interface ChunkedOcrSuccess {
@@ -172,19 +229,27 @@ type ChunkedOcrResult = ChunkedOcrSuccess | { ok: false; reason: string };
  * 페이지 단위 OCR — N페이지씩 잘라 Gemini 호출, 결과를 페이지 순서대로 concat.
  * 청크가 잘리면 절반으로 재시도, 1페이지도 잘리면 unpdf 텍스트로 폴백.
  */
-async function ocrPdfChunked(bytes: Uint8Array, unpdf: UnpdfResult): Promise<ChunkedOcrResult> {
+async function ocrPdfChunked(
+  bytes: Uint8Array,
+  unpdf: UnpdfResult,
+  signal: AbortSignal,
+  onUsage?: ParseInput["onUsage"],
+): Promise<ChunkedOcrResult> {
   const pageCount = unpdf.pageCount;
 
   // 페이지 수를 모르면 (unpdf 실패) 단일 호출로 시도 — 폴백 없음
   if (pageCount === 0) {
-    const r = await ocrSinglePass(bytes);
+    const r = await ocrSinglePass(bytes, undefined, signal, onUsage);
     if (!r.ok) return r;
     return { ok: true, text: r.text, partialPages: r.truncated ? [-1] : [] };
   }
 
-  // 작은 PDF는 통째로 — chunk 오버헤드 없음
-  if (pageCount <= PAGES_PER_CHUNK) {
-    return await ocrWithFallback(bytes, 1, pageCount, unpdf);
+  // Shorter batches keep slow, image-heavy responses from holding up the whole scan.
+  const scannedPages = unpdf.pageTexts.filter((text) => !text.trim()).length;
+  const scanHeavy = scannedPages > pageCount / 2;
+  const pagesPerChunk = scanHeavy ? SCAN_PAGES_PER_CHUNK : PAGES_PER_CHUNK;
+  if (pageCount <= pagesPerChunk) {
+    return await ocrWithFallback(bytes, 1, pageCount, unpdf, signal, onUsage);
   }
 
   // pdf-lib로 source 로드 — 한 번만, 각 청크가 페이지 복사해 새 PDF 생성
@@ -193,20 +258,21 @@ async function ocrPdfChunked(bytes: Uint8Array, unpdf: UnpdfResult): Promise<Chu
     source = await PDFDocument.load(bytes, { ignoreEncryption: true });
   } catch (e) {
     console.warn("[pdf.chunk] pdf-lib load 실패 → 단일 호출 폴백:", e);
-    const r = await ocrSinglePass(bytes);
+    const r = await ocrSinglePass(bytes, undefined, signal, onUsage);
     if (!r.ok) return r;
     return { ok: true, text: r.text, partialPages: r.truncated ? [-1] : [] };
   }
 
-  const limit = pLimit(2);
+  const limit = pLimit(scanHeavy ? 6 : 3);
   const ranges = Array.from(
-    { length: Math.ceil(pageCount / PAGES_PER_CHUNK) },
-    (_, i) => i * PAGES_PER_CHUNK + 1,
+    { length: Math.ceil(pageCount / pagesPerChunk) },
+    (_, i) => i * pagesPerChunk + 1,
   );
   const chunks = await Promise.all(
     ranges.map((start) =>
       limit(async () => {
-        const end = Math.min(start + PAGES_PER_CHUNK - 1, pageCount);
+        signal.throwIfAborted();
+        const end = Math.min(start + pagesPerChunk - 1, pageCount);
         const chunkBytes = await extractPageRange(source, start, end);
         if (!chunkBytes) {
           return {
@@ -214,7 +280,15 @@ async function ocrPdfChunked(bytes: Uint8Array, unpdf: UnpdfResult): Promise<Chu
             partialPages: Array.from({ length: end - start + 1 }, (_, i) => start + i),
           };
         }
-        const chunkResult = await ocrWithFallback(chunkBytes, start, end, unpdf, 0);
+        const chunkResult = await ocrWithFallback(
+          chunkBytes,
+          start,
+          end,
+          unpdf,
+          signal,
+          onUsage,
+          0,
+        );
         if (chunkResult.ok) return chunkResult;
         return {
           text: fallbackPages(unpdf, start, end),
@@ -264,9 +338,12 @@ async function ocrWithFallback(
   pageStart: number,
   pageEnd: number,
   unpdf: UnpdfResult,
+  signal: AbortSignal,
+  onUsage?: ParseInput["onUsage"],
   depth = 0,
 ): Promise<ChunkedOcrSuccess | { ok: false; reason: string }> {
-  const result = await ocrSinglePass(chunkBytes, pageEnd - pageStart + 1);
+  signal.throwIfAborted();
+  const result = await ocrSinglePass(chunkBytes, pageEnd - pageStart + 1, signal, onUsage);
   if (!result.ok) {
     return {
       ok: true,
@@ -334,8 +411,8 @@ async function ocrWithFallback(
 
   // Split retries stay sequential within each limited top-level chunk, so a
   // truncated 100-page file cannot fan out into unbounded provider requests.
-  const a = await ocrWithFallback(firstHalf, pageStart, mid, unpdf, depth + 1);
-  const b = await ocrWithFallback(secondHalf, mid + 1, pageEnd, unpdf, depth + 1);
+  const a = await ocrWithFallback(firstHalf, pageStart, mid, unpdf, signal, onUsage, depth + 1);
+  const b = await ocrWithFallback(secondHalf, mid + 1, pageEnd, unpdf, signal, onUsage, depth + 1);
 
   const partial: number[] = [];
   const parts: string[] = [];
@@ -362,11 +439,14 @@ type SinglePassOutcome = SinglePassResult | { ok: false; reason: string };
 
 async function ocrSinglePass(
   chunkBytes: Uint8Array,
-  expectedPages?: number,
+  expectedPages: number | undefined,
+  signal: AbortSignal,
+  onUsage?: ParseInput["onUsage"],
 ): Promise<SinglePassOutcome> {
   try {
     const result = await generateWithFile({
       tool: "pdf-ocr",
+      abortSignal: signal,
       rulePrompt: OCR_PROMPT,
       dynamicContext: "",
       fileBytes: chunkBytes,
@@ -375,6 +455,7 @@ async function ocrSinglePass(
       maxTokens: OCR_MAX_TOKENS,
       temperature: 0,
     });
+    await onUsage?.(result);
     const text = result.text.trim();
     if (text.length === 0) {
       return { ok: false, reason: "Gemini가 빈 응답을 반환" };
@@ -382,16 +463,24 @@ async function ocrSinglePass(
     return {
       ok: true,
       text,
-      truncated: result.finishReason === "length",
+      truncated: result.finishReason === "length" || result.finishReason === "error",
     };
   } catch (e) {
+    signal.throwIfAborted();
+    if (e instanceof ExtractionUsageError || e instanceof ProviderBillingError) throw e;
     const msg = e instanceof Error ? e.message : String(e);
-    console.warn("[pdf.ocr] Gemini OCR 실패:", msg);
+    console.warn("[pdf.ocr] PDF 문자 인식 실패:", msg);
     return { ok: false, reason: msg };
   }
 }
 
 function finalize(unpdf: UnpdfResult, input: ParseInput, extraWarnings: string[]): ParsedDocument {
+  if (!unpdf.pageTexts.some((text) => text.trim())) {
+    throw new ParserRejectedError(
+      "PDF 본문을 읽지 못했어요. 스캔 PDF의 문자 인식이 일시적으로 불가능하거나 파일이 손상되었을 수 있어요. 원본은 보관되어 있으니 잠시 후 다시 시도해주세요.",
+      "extraction-failed",
+    );
+  }
   const warnings = [...extraWarnings];
   if (unpdf.text.trim().length < 40) {
     warnings.push(

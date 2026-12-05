@@ -24,6 +24,7 @@ export function getPushConfig() {
 export async function sendReminderPush(
   subscription: { endpoint: string; p256dh: string; auth: string },
   deliveryId: string,
+  url = "/dashboard/calendar",
 ) {
   const config = getPushConfig();
   if (!config) throw new Error("Push configuration unavailable");
@@ -37,7 +38,7 @@ export async function sendReminderPush(
     JSON.stringify({
       title: "arch-campus",
       body: "알림을 설정한 일정이 있어요. 캘린더에서 확인해 주세요.",
-      url: "/dashboard/calendar",
+      url,
       tag: `reminder-${deliveryId}`,
     }),
     {

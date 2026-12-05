@@ -5,6 +5,7 @@ import { COURSE_GRADES } from "@/lib/academic";
 import { tryGetOwnerId } from "@/lib/auth";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
+import { parseScheduleString } from "@/lib/timetable-grid";
 
 type CourseUpdate = Database["public"]["Tables"]["courses"]["Update"];
 
@@ -28,7 +29,6 @@ interface ErrResponse {
 }
 
 // 시간표 slot 한 줄: "월 09:00-10:50" — timetable-grid 파서가 받는 그 형식.
-const SLOT_RE = /^[월화수목금토일]\s+\d{1,2}:\d{2}-\d{1,2}:\d{2}$/;
 
 const PatchBody = z
   .object({
@@ -44,7 +44,16 @@ const PatchBody = z
     credits: z.number().min(0).max(30).multipleOf(0.5).nullable().optional(),
     grade: z.enum(COURSE_GRADES).nullable().optional(),
     // 인라인 시간표 편집 — slots 통째 교체. null이면 schedule 비움.
-    schedule: z.array(z.string().regex(SLOT_RE)).max(10).nullable().optional(),
+    schedule: z
+      .array(
+        z
+          .string()
+          .max(144)
+          .refine((slot) => parseScheduleString(slot) !== null),
+      )
+      .max(10)
+      .nullable()
+      .optional(),
   })
   .strict();
 

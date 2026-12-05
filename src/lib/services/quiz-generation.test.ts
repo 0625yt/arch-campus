@@ -129,6 +129,89 @@ beforeEach(() => {
 });
 
 describe("quiz supplementation and rejection accounting", () => {
+  it("verifies and saves distinct graph, table and reading passages in one batch", async () => {
+    const graphTable = "| x | y |\n| --- | --- |\n| -2 | 0 |\n| 1 | 3 |\n| 3 | 5 |";
+    const comparisonTable = "| 구간 | 온도 |\n| --- | --- |\n| 오전 | 10 |\n| 오후 | 22 |";
+    const reading = "관찰 기록에는 직접 본 사실을 남기고 추정한 내용은 별도로 표시한다.";
+    const variants: QuizQuestionT[] = [
+      {
+        ...questions[0],
+        stem: "제시된 그래프에서 입력 값이 증가할 때 출력 값의 변화를 고르세요.",
+        evidence: graphTable,
+        passage: graphTable,
+        visual: "line-graph",
+        choices: [
+          { key: "A", text: "출력 값도 증가한다." },
+          { key: "B", text: "출력 값은 감소한다." },
+          { key: "C", text: "출력 값은 일정하다." },
+          { key: "D", text: "증가하다가 마지막에 감소한다." },
+        ],
+        explanation: "입력 값이 -2, 1, 3으로 커질수록 출력 값도 0, 3, 5로 증가해요.",
+      },
+      {
+        ...questions[1],
+        stem: "아래 표에서 오전과 오후의 온도 차이를 고르세요.",
+        evidence: comparisonTable,
+        passage: comparisonTable,
+        choices: [
+          { key: "A", text: "12" },
+          { key: "B", text: "10" },
+          { key: "C", text: "22" },
+          { key: "D", text: "32" },
+        ],
+        explanation: "오후의 값 22에서 오전의 값 10을 빼면 차이는 12예요.",
+      },
+      {
+        ...questions[2],
+        stem: "다음 지문에 따라 관찰한 사실과 추정 내용을 어떻게 기록해야 하나요?",
+        evidence: reading,
+        passage: reading,
+        choices: [
+          { key: "A", text: "추정 내용은 관찰한 사실과 별도로 표시한다." },
+          { key: "B", text: "추정 내용은 관찰한 사실로 표시한다." },
+          { key: "C", text: "추정 내용만 기록한다." },
+          { key: "D", text: "어떤 내용인지 구분하지 않고 한꺼번에 적는다." },
+        ],
+        explanation: "지문은 직접 본 사실을 기록하고 추정한 내용은 별도로 표시하라고 해요.",
+      },
+      ...questions.slice(3, 5),
+    ];
+    generate.mockResolvedValue(response(variants));
+    verify.mockImplementation(
+      async ({ questions: candidates }: { questions: QuizQuestionT[] }) => ({
+        kept: candidates,
+        dropped: [],
+        technicalFailure: false,
+        modelId,
+        usage,
+      }),
+    );
+    const output = await runQuizGeneration({
+      ...input,
+      requestedCount: 3,
+      materials: [
+        {
+          ...input.materials[0],
+          fullText: [
+            graphTable,
+            comparisonTable,
+            reading,
+            ...questions.slice(3, 5).map((q) => q.evidence),
+          ].join("\n\n"),
+        },
+      ],
+      jobExecution: { jobId: "job", retryCount: 0 },
+    });
+    expect(output.ok).toBe(true);
+    expect(generate).toHaveBeenCalledOnce();
+    expect(verify).toHaveBeenCalledOnce();
+    expect(commit.mock.calls[0][0].quiz.questions).toMatchObject([
+      { passage: graphTable, visual: "line-graph" },
+      { passage: comparisonTable },
+      { passage: reading },
+    ]);
+  });
+
   it("sends verified questions to atomic job persistence and avoids direct quiz inserts", async () => {
     generate.mockResolvedValue(response(questions));
     verify.mockImplementation(
@@ -156,6 +239,202 @@ describe("quiz supplementation and rejection accounting", () => {
         generationId: "fixture",
       }),
     );
+  });
+
+  it("bills verified exam candidates without creating orphan quizzes", async () => {
+    generate.mockResolvedValue(response(questions));
+    verify.mockImplementation(
+      async ({ questions: candidates }: { questions: QuizQuestionT[] }) => ({
+        kept: candidates,
+        dropped: [],
+        technicalFailure: false,
+        modelId,
+        usage,
+      }),
+    );
+    const output = await runQuizGeneration({
+      ...input,
+      requestedCount: 1,
+      draftOnly: true,
+      examInstruction: "지정 문항의 평가 행동만 수행한다",
+    });
+    expect(output).toMatchObject({ ok: true, quizId: "", draftCandidates: expect.any(Array) });
+    expect(writes.filter((w) => w.table === "quizzes")).toHaveLength(0);
+    expect(writes.find((w) => w.table === "generations")?.row).toMatchObject({
+      status: "ok",
+      cost_usd: expect.any(Number),
+      payload: { examDraft: true },
+    });
+    expect(commit).not.toHaveBeenCalled();
+    expect(generate.mock.calls[0][0].dynamicContext).toContain("서버 지정 단일 학습 목표 모드");
+  });
+
+  it("preserves an asymmetric exact composition instead of balancing selected kinds", async () => {
+    const mixed = questions.map((q, i) => ({
+      ...q,
+      kind:
+        i < 5
+          ? ("multiple-choice" as const)
+          : i === 5
+            ? ("short-answer" as const)
+            : ("essay" as const),
+      choices: i < 5 ? q.choices : null,
+      answer: i < 5 ? q.answer : q.evidence,
+    }));
+    generate.mockResolvedValue(response(mixed));
+    verify.mockImplementation(
+      async ({ questions: candidates }: { questions: QuizQuestionT[] }) => ({
+        kept: candidates,
+        dropped: [],
+        technicalFailure: false,
+        modelId,
+        usage,
+      }),
+    );
+    const result = await runQuizGeneration({
+      ...input,
+      requestedCount: 6,
+      kinds: ["multiple-choice", "short-answer", "essay"],
+      kindCounts: { "multiple-choice": 4, "short-answer": 1, essay: 1 },
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok)
+      expect(
+        ["multiple-choice", "short-answer", "essay"].map(
+          (k) => result.quiz.questions.filter((q) => q.kind === k).length,
+        ),
+      ).toEqual([4, 1, 1]);
+    expect(generate.mock.calls[0][0].dynamicContext).toContain(
+      "위 출제 계획의 유형별 개수를 따른다",
+    );
+  });
+  it.each(["none", "verifier", "generation"] as const)(
+    "re-verifies missing-type supplements and bills all calls (technical failure: %s)",
+    async (failure) => {
+      const technicalFailure = failure === "verifier";
+      const mixed = questions.map((q, i) =>
+        i < 4
+          ? q
+          : {
+              ...q,
+              kind: "essay" as const,
+              choices: null,
+              answer: q.evidence,
+            },
+      );
+      const extra = [
+        [
+          "비상구 주변의 물건은 안전 규칙에 따라 어떻게 관리해야 하나요?",
+          "비상구 앞에는 물건을 쌓아두지 않는다.",
+        ],
+        [
+          "사용하지 않는 계정은 접근 권한 검토에서 어떻게 처리하나요?",
+          "미사용 계정의 접근 권한은 비활성화한다.",
+        ],
+      ].map(([stem, evidence], i) => ({
+        ...mixed[4],
+        id: i + 1,
+        stem,
+        evidence,
+        answer: evidence,
+        explanation: evidence,
+      }));
+      generate
+        .mockResolvedValueOnce(response(mixed))
+        .mockResolvedValueOnce(response(mixed))
+        .mockResolvedValue(response(extra));
+      if (failure === "generation") generate.mockRejectedValue(new Error("upstream unavailable"));
+      verify.mockImplementation(
+        async ({ questions: candidates }: { questions: QuizQuestionT[] }) => {
+          const first = verify.mock.calls.length === 1;
+          return {
+            kept: first
+              ? candidates.filter((q) => q.kind !== "essay" || q.stem === mixed[4].stem)
+              : technicalFailure
+                ? []
+                : candidates,
+            dropped: first
+              ? candidates
+                  .filter((q) => q.kind === "essay" && q.stem !== mixed[4].stem)
+                  .map((q) => ({ questionId: q.id, reason: "모호한 문항", evidence: q.evidence }))
+              : [],
+            technicalFailure: !first && technicalFailure,
+            modelId,
+            usage,
+          };
+        },
+      );
+      const output = await runQuizGeneration({
+        ...input,
+        materials: [
+          {
+            ...input.materials[0],
+            fullText: `${input.materials[0].fullText}\n${extra.map((q) => q.evidence).join("\n")}`,
+          },
+        ],
+        kindCounts: { "multiple-choice": 3, "short-answer": 0, essay: 3 },
+      });
+      expect(verify).toHaveBeenCalledTimes(failure === "generation" ? 1 : 2);
+      expect(generate).toHaveBeenCalledTimes(3);
+      expect(generate.mock.calls[2][0].dynamicContext).toContain("허용 kind: essay.");
+      if (failure !== "none") {
+        expect(output).toMatchObject({ ok: false, status: 502 });
+        expect(writes.some((w) => w.table === "quizzes")).toBe(false);
+      } else {
+        expect(output.ok).toBe(true);
+        if (output.ok)
+          expect(
+            ["multiple-choice", "essay"].map(
+              (k) => output.quiz.questions.filter((q) => q.kind === k).length,
+            ),
+          ).toEqual([3, 3]);
+      }
+      const logged = writes.find((w) => w.table === "generations")?.row;
+      expect(logged).toMatchObject({
+        input_tokens: failure === "generation" ? 300 : 500,
+        output_tokens: failure === "generation" ? 60 : 100,
+      });
+      expect(logged?.cost_usd).toBeCloseTo(
+        estimateCost(
+          {
+            ...usage,
+            inputTokens: failure === "generation" ? 300 : 500,
+            outputTokens: failure === "generation" ? 60 : 100,
+          },
+          modelId,
+        ),
+        10,
+      );
+    },
+  );
+
+  it("does not publish a full-count quiz when one exact type is missing", async () => {
+    generate.mockResolvedValue(response(questions));
+    verify.mockImplementation(
+      async ({ questions: candidates }: { questions: QuizQuestionT[] }) => ({
+        kept: candidates,
+        dropped: [],
+        technicalFailure: false,
+        modelId,
+        usage,
+      }),
+    );
+    const output = await runQuizGeneration({
+      ...input,
+      requestedCount: 6,
+      kindCounts: { "multiple-choice": 3, "short-answer": 0, essay: 3 },
+    });
+    expect(output).toMatchObject({
+      ok: false,
+      status: 422,
+      error: expect.stringContaining("다른 유형으로 대신"),
+    });
+    expect(writes.filter((w) => w.table === "quizzes")).toHaveLength(0);
+    expect(
+      writes.find(
+        (w) => w.row.error_message === "정확한 유형별 개수를 충족하지 못해 저장하지 않음",
+      ),
+    ).toBeDefined();
   });
 
   it("reports a discarded attempt without writing a second quiz", async () => {

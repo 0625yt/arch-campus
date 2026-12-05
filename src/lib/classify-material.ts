@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ProviderBillingError } from "@/lib/llm-efficiency";
 import {
   estimateCost,
   type GenerateResult,
@@ -129,7 +130,7 @@ function normalizeDomain(raw: string): DomainValue {
   return "기타";
 }
 
-const SYSTEM_PROMPT = `당신은 한국 대학생 학습 보조 도구의 자료 분류기예요.
+const SYSTEM_PROMPT = `당신은 한국 대학생 학습 보조 도구의 자료 분류기예요. 표지의 파일명보다 본문의 용도와 요구 행동을 우선한다. 제출 안내의 예시 문제나 강의자료 안의 연습 문제만으로 전체를 시험지로 분류하지 않는다.
 주어진 자료 본문 일부를 읽고 어떤 학습 보조가 적절한지 판별해서 JSON 한 개로만 답해요.
 
 판별 기준:
@@ -201,6 +202,7 @@ export async function classifyMaterial(opts: {
     const raw = parseModelJson(RawClassificationSchema, result.text);
     classification = ClassificationSchema.parse(normalizeClassification(raw));
   } catch (e) {
+    if (e instanceof ProviderBillingError) throw e;
     console.warn(
       "classifyMaterial 실패 — 분류 없이 진행:",
       e instanceof Error ? e.name : "unknown",

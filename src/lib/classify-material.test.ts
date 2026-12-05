@@ -14,6 +14,7 @@ vi.mock("./supabase/admin", () => ({
 
 import { ClassificationSchema, classifyMaterial } from "./classify-material";
 import { estimateCost, MODELS } from "./claude";
+import { ProviderBillingError } from "./llm-efficiency";
 
 const raw = {
   primaryLanguage: "한국어",
@@ -46,6 +47,12 @@ describe("optional material classification", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
   afterEach(() => vi.restoreAllMocks());
+
+  it("크레딧이 부족하면 분류 없이 다음 작업으로 넘어가지 않는다", async () => {
+    generateMock.mockRejectedValue(new ProviderBillingError("google", "credits"));
+    await expect(classifyMaterial(input)).rejects.toMatchObject({ issue: "credits" });
+    expect(generateMock).toHaveBeenCalledTimes(1);
+  });
 
   it("공통 라우팅·구조화 출력으로 분류하고 소유자의 실제 비용을 기록한다", async () => {
     expect(await classifyMaterial(input)).toEqual(raw);

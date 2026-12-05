@@ -1,7 +1,7 @@
 import "server-only";
 import { type ReviewRating, type StoredReviewCard, scheduleReview } from "@/lib/fsrs";
 import { getAdminSupabase } from "@/lib/supabase/admin";
-import { getQuizForSolving } from "./quizzes";
+import { getExtractedExam, getQuizForSolving } from "./quizzes";
 
 interface ReviewCardRow {
   id: string;
@@ -59,7 +59,8 @@ export async function rateReviewCard(opts: {
 }) {
   const admin = getAdminSupabase();
   const quiz = await getQuizForSolving({ ownerId: opts.ownerId, quizId: opts.quizId });
-  if (!quiz?.questions.some((question) => question.id === opts.questionId)) return null;
+  const past = quiz ? null : await getExtractedExam({ ownerId: opts.ownerId, quizId: opts.quizId });
+  if (!(quiz ?? past)?.questions.some((question) => question.id === opts.questionId)) return null;
 
   const { data: existing } = await admin
     .from("review_cards")

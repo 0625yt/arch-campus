@@ -164,6 +164,17 @@ export function courseTintDark(name: string, color?: string | null): string {
   return `rgb(${r}, ${g}, ${b})`;
 }
 
+/** Shared fill for the timetable and course events on the calendar grid. */
+export function courseScheduleBackground(
+  name: string,
+  color: string | null | undefined,
+  isDark: boolean,
+): string {
+  if (isDark) return courseTintDark(name, color);
+  const { r, g, b } = courseAccentRgb(name, color);
+  return `color-mix(in srgb, rgb(${r} ${g} ${b}) 22%, var(--color-bg))`;
+}
+
 /** hover 액센트 — 한 단 진하게 (그래도 연함). */
 export function courseTintStrong(name: string, color?: string | null): string {
   return courseTint(name, color, 0.32);

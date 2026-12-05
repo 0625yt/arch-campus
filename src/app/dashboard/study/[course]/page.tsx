@@ -1,12 +1,15 @@
-import { ArrowDownToLine, ArrowUpRight, Clock3, MapPin, Plus } from "lucide-react";
+import { ArrowDownToLine, ArrowUpRight, ClipboardList, Clock3, MapPin, Plus } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { CSSProperties } from "react";
 import { AppleShell } from "@/components/apple-shell";
+import { academicTermKey } from "@/lib/academic";
 import { tryGetOwnerId } from "@/lib/auth";
 import { getCourseByRouteKey, listCoursesWithMaterialCount } from "@/lib/data/materials";
 import { getCourseSafetyDetail, type RiskLevel } from "@/lib/data/semester-safety";
 import { formatEventLabel } from "@/lib/format-event";
+import { kstDateKey } from "@/lib/kst";
+import { matchesStudyPeriod, parseStudyPeriod, studyPeriodLabels } from "@/lib/study-period";
 import styles from "./course.module.css";
 import { MaterialsGrid } from "./materials-grid";
 import { UploadZone } from "./upload-zone";
@@ -18,8 +21,10 @@ type CourseSafety = Awaited<ReturnType<typeof getCourseSafetyDetail>>;
 
 export default async function CourseDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ course: string }>;
+  searchParams: Promise<{ period?: string }>;
 }) {
   const { course: courseParam } = await params;
   const courseKey = decodeURIComponent(courseParam);
@@ -31,7 +36,11 @@ export default async function CourseDetailPage({
     listCoursesWithMaterialCount({ ownerId }),
   ]);
   if (!course) notFound();
-  const safety = await getCourseSafetyDetail(ownerId, course.id);
+  const period = parseStudyPeriod((await searchParams).period);
+  const visibleMaterials = course.materials.filter((material) =>
+    matchesStudyPeriod(period, material.period),
+  );
+  const safety = await getCourseSafetyDetail(ownerId, course.id, course.materials);
   const dotColor = course.color ?? "#7aa6d6";
   const moveTargets = allCourses
     .filter((c) => c.id !== course.id)
@@ -52,6 +61,16 @@ export default async function CourseDetailPage({
           </p>
           <h1>{course.name}</h1>
           <p className={styles.professor}>{course.professor ?? "교수 정보 미등록"}</p>
+          <Link href={`/dashboard/study/${course.id}/exam`} className={styles.examLink}>
+            <span className={styles.examIcon}>
+              <ClipboardList size={20} aria-hidden />
+            </span>
+            <span>
+              <strong>시험 준비</strong>
+              <small>교수님 공지로 시험 범위와 문제 유형 정리하기</small>
+            </span>
+            <ArrowUpRight size={17} aria-hidden />
+          </Link>
           <dl className={styles.courseDetails}>
             <div>
               <dt>
@@ -80,26 +99,39 @@ export default async function CourseDetailPage({
           <div>
             <p className={styles.eyebrow}>YOUR LIBRARY</p>
             <h2 id="course-materials-title">
-              학습 자료 <span>{course.materials.length}</span>
+              학습 자료 <span>{visibleMaterials.length}</span>
             </h2>
           </div>
           <a href="#upload-zone" className={styles.textLink}>
             자료 추가 <Plus size={15} aria-hidden />
           </a>
         </div>
+        <nav aria-label="시험 구분" className="mb-3 flex flex-wrap items-center gap-1.5">
+          {(["all", "midterm", "final", "unassigned"] as const).map((tab) => (
+            <Link
+              key={tab}
+              href={
+                tab === "all"
+                  ? `/dashboard/study/${course.id}`
+                  : `/dashboard/study/${course.id}?period=${tab}`
+              }
+              scroll={false}
+              aria-current={period === tab ? "page" : undefined}
+              className="inline-flex min-h-11 items-center rounded-md border border-transparent px-3 text-sm text-fg-muted hover:bg-surface-strong aria-[current=page]:border-line aria-[current=page]:bg-surface-strong aria-[current=page]:font-semibold aria-[current=page]:text-fg"
+            >
+              {studyPeriodLabels[tab]}
+            </Link>
+          ))}
+        </nav>
         <MaterialsGrid
+          key={period}
           courseId={course.id}
-          materials={course.materials.map((m) => ({
-            id: m.id,
-            title: m.title,
-            type: m.type,
-            pageCount: m.pageCount,
-            uploadedAt: m.uploadedAt,
-            hasSummary: m.hasSummary,
-          }))}
+          materials={visibleMaterials}
           dotColor={dotColor}
           moveTargets={moveTargets}
           currentCourseId={course.id}
+          period={period}
+          allowPeriodActions
         />
       </section>
 
@@ -107,7 +139,11 @@ export default async function CourseDetailPage({
         <div className={styles.sectionHeading}>
           <div>
             <p className={styles.eyebrow}>ADD TO YOUR SPACE</p>
-            <h2 id="course-upload-title">새 자료 추가</h2>
+            <h2 id="course-upload-title">
+              {period === "midterm" || period === "final"
+                ? `${studyPeriodLabels[period]} 자료 추가`
+                : "새 자료 추가"}
+            </h2>
           </div>
           <ArrowDownToLine size={20} className={styles.sectionIcon} aria-hidden />
         </div>
@@ -115,7 +151,10 @@ export default async function CourseDetailPage({
           강의 자료를 올리면 요약부터 연습 문제까지 한곳에 모여요.
         </p>
         <div className={styles.uploadSurface}>
-          <UploadZone courseId={course.id} />
+          <UploadZone
+            courseId={course.id}
+            period={period === "midterm" || period === "final" ? period : undefined}
+          />
         </div>
       </section>
     </AppleShell>
@@ -127,6 +166,11 @@ function CourseSafetyPanel({ course, safety }: { course: Course; safety: CourseS
   const unreadMaterial = safety.unreadMaterials[0] ?? null;
   const recentMaterial = course.materials[0] ?? null;
   const materialHref = (materialId: string) => `/dashboard/study/${course.id}/${materialId}`;
+  const reviewTerm =
+    course.semesterYear && course.semesterTerm
+      ? academicTermKey(course.semesterYear, course.semesterTerm)
+      : "personal";
+  const reviewHref = `/dashboard/review?term=${reviewTerm}&course=${course.id}`;
   const todayTask = safety.nextCritical
     ? `${formatEventLabel(safety.nextCritical)} 준비`
     : unreadMaterial
@@ -137,17 +181,22 @@ function CourseSafetyPanel({ course, safety }: { course: Course; safety: CourseS
           ? `${recentMaterial.title} 이어보기`
           : "첫 자료로 시작해 볼까요";
   const primaryAction = safety.nextCritical
-    ? { href: "/dashboard/calendar", label: "일정 확인" }
+    ? safety.nextCritical.kind === "exam"
+      ? { href: `/dashboard/study/${course.id}/exam`, label: "시험 준비" }
+      : {
+          href: `/dashboard/calendar?scale=day&date=${kstDateKey(safety.nextCritical.endsAt ?? safety.nextCritical.startsAt)}`,
+          label: "일정 확인",
+        }
     : unreadMaterial
       ? { href: materialHref(unreadMaterial.id), label: "자료 정리" }
       : safety.wrongCount > 0
-        ? { href: "/dashboard/review", label: "오답 풀기" }
+        ? { href: reviewHref, label: "오답 풀기" }
         : recentMaterial
           ? { href: materialHref(recentMaterial.id), label: "이어보기" }
           : { href: "#upload-zone", label: "자료 넣기" };
   const secondaryAction =
-    safety.wrongCount > 0 && primaryAction.href !== "/dashboard/review"
-      ? { href: "/dashboard/review", label: "오답 보기" }
+    safety.wrongCount > 0 && primaryAction.href !== reviewHref
+      ? { href: reviewHref, label: "오답 보기" }
       : recentMaterial
         ? { href: `/dashboard/quiz?material=${recentMaterial.id}`, label: "문제 만들기" }
         : primaryAction.href !== "#upload-zone"
@@ -170,7 +219,7 @@ function CourseSafetyPanel({ course, safety }: { course: Course; safety: CourseS
           : "다가오는 일정과 아직 남은 학습을 확인해 보세요."}
       </p>
       <dl className={styles.metrics}>
-        <CourseMetric label="안 본 자료" value={safety.unreadMaterials.length} />
+        <CourseMetric label="요약 안 된 자료" value={safety.unreadCount} />
         <CourseMetric label="오답" value={safety.wrongCount} />
         <CourseMetric label="확인 필요" value={safety.unconfirmedCount} />
       </dl>

@@ -23,6 +23,8 @@ export async function GET() {
       reviewLogs,
       threads,
       messages,
+      toolThreads,
+      toolTurns,
       studyWorkspace,
     ] = await Promise.all([
       admin.from("profiles").select("*").eq("id", ownerId).maybeSingle(),
@@ -129,6 +131,24 @@ export async function GET() {
           .order("id")
           .range(from, to),
       ),
+      collectExportRows((from, to) =>
+        admin
+          .from("tool_conversations")
+          .select("id,tool,title,job_id,files,plan,created_at,updated_at")
+          .eq("owner_id", ownerId)
+          .order("created_at")
+          .order("id")
+          .range(from, to),
+      ),
+      collectExportRows((from, to) =>
+        admin
+          .from("tool_conversation_turns")
+          .select("id,thread_id,mode,prompt,state,reply,created_at")
+          .eq("owner_id", ownerId)
+          .order("created_at")
+          .order("id")
+          .range(from, to),
+      ),
       admin
         .from("study_workspaces")
         .select("daily_minutes, plans, revision, updated_at")
@@ -151,6 +171,8 @@ export async function GET() {
       reviewLogs,
       chatThreads: threads,
       chatMessages: messages,
+      toolConversations: toolThreads,
+      toolConversationTurns: toolTurns,
       studyWorkspace: studyWorkspace.data ?? null,
     };
   } catch {

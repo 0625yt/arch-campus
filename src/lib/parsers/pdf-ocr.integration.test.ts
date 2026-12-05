@@ -24,7 +24,7 @@ vi.mock("../claude", async (importOriginal) => {
 import { parsePdf } from "./pdf";
 
 describe.skipIf(process.env.RUN_PDF_OCR_EVAL !== "1")("live multi-page PDF OCR", () => {
-  it("preserves all page conditions with two bounded concurrent OCR calls", async () => {
+  it("preserves all page conditions with three bounded concurrent OCR calls", async () => {
     vi.stubEnv("PDF_OCR_VENDOR", "google");
     const document = await PDFDocument.create();
     const font = await document.embedFont(StandardFonts.Helvetica);
@@ -50,8 +50,8 @@ describe.skipIf(process.env.RUN_PDF_OCR_EVAL !== "1")("live multi-page PDF OCR",
         expect(pages[i - 1]).toContain("Collect");
         expect(pages[i - 1]).toContain("Validate");
       }
-      expect(timing.peak).toBe(2);
-      expect(timing.calls).toBe(2);
+      expect(timing.peak).toBe(3);
+      expect(timing.calls).toBe(4);
       console.info(
         JSON.stringify({
           pages: 16,

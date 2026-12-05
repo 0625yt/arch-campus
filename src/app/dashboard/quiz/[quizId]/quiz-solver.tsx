@@ -5,16 +5,23 @@ import { useRouter } from "next/navigation";
 import {
   type Dispatch,
   type MutableRefObject,
+  type ReactNode,
   type SetStateAction,
   useEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { ExamRubricFeedback } from "@/components/exam-rubric-feedback";
 import { FeedbackTriggerButton } from "@/components/feedback-trigger-button";
+import { QuizQuestionPrompt } from "@/components/quiz-passage";
 import { SelfAssessmentControl } from "@/components/self-assessment-control";
 import type { QuizSolveView } from "@/lib/data/quizzes";
 import { QuizResultView, type ResultQuestion } from "./quiz-result-view";
+
+type SolveMode = "practice" | "exam";
 
 type Choice = "A" | "B" | "C" | "D";
 
@@ -34,6 +41,8 @@ interface SubmitResult {
   evidence?: string;
   evidencePage?: number | null;
   gradingNote?: string;
+  examPoints?: number;
+  rubricFeedback?: import("@/lib/exam-feedback").RubricFeedbackT;
   /** true면 정확 매칭 실패였는데 LLM이 의미 등가로 판단해 정답 promote (단답형만). */
   llmPromoted?: boolean;
   /** 서술형을 모범답안 기준으로 의미 채점한 경우. */
@@ -58,6 +67,8 @@ interface StepGradeResult {
   evidence: string;
   evidencePage: number | null;
   gradingNote?: string;
+  examPoints?: number;
+  rubricFeedback?: import("@/lib/exam-feedback").RubricFeedbackT;
   llmPromoted?: boolean;
   llmGraded?: boolean;
   selfAssessment?: import("@/lib/services/grade-quiz").GradedResult["selfAssessment"];
@@ -76,16 +87,47 @@ interface SubmitOk {
 
 type ApiErr = { ok: false; error: string };
 
-export function QuizSolver({ quiz }: { quiz: QuizSolveView }) {
+type SolverProps = {
+  quiz: QuizSolveView;
+  scope?: "quiz" | "wrong" | "review";
+  practiceNotes?: ReactNode;
+};
+
+const subscribeToHydration = () => () => {};
+const clientIsReady = () => true;
+const serverIsReady = () => false;
+
+export function QuizSolver({ quiz, scope = "quiz", practiceNotes }: SolverProps) {
+  const ready = useSyncExternalStore(subscribeToHydration, clientIsReady, serverIsReady);
+  if (!ready) return <Header quiz={quiz} answeredCount={0} flaggedCount={0} elapsedLabel="0분" />;
+
+  const draftKey = `arch-quiz-draft:${quiz.id}${scope === "quiz" ? "" : `:${scope}`}`;
+  const scopeKey =
+    scope === "quiz" ? draftKey : `${draftKey}:${quiz.questions.map((q) => q.id).join(",")}`;
+  return (
+    <QuizSession
+      key={scopeKey}
+      quiz={quiz}
+      scope={scope}
+      practiceNotes={practiceNotes}
+      draftKey={scopeKey}
+    />
+  );
+}
+
+function QuizSession({ quiz, scope, practiceNotes, draftKey }: SolverProps & { draftKey: string }) {
   const router = useRouter();
-  // 진행상황 자동 저장 키 — quiz별로 분리해 다른 퀴즈와 안 섞이게.
-  const draftKey = `arch-quiz-draft:${quiz.id}`;
-  const draft = useMemo(() => readDraft(draftKey), [draftKey]);
+  const [draft] = useState(() => readDraft(draftKey));
+  const [mode, setMode] = useState<SolveMode>(
+    scope === "quiz" && draft?.mode === "exam" ? "exam" : "practice",
+  );
 
   const [phase, setPhase] = useState<"solve" | "result">("solve");
   // 풀던 중 자료를 보러 나갔다 와도 답·진행이 유지되게 sessionStorage 초안에서 복원.
   const [answers, setAnswers] = useState<Record<number, string>>(() => draft?.answers ?? {});
-  const [shownHints, setShownHints] = useState<Record<number, boolean>>({});
+  const [shownHints, setShownHints] = useState<Record<number, boolean>>(
+    () => draft?.shownHints ?? {},
+  );
   const [flagged, setFlagged] = useState<Record<number, boolean>>(() => draft?.flagged ?? {});
   const [result, setResult] = useState<SubmitOk | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -102,6 +144,10 @@ export function QuizSolver({ quiz }: { quiz: QuizSolveView }) {
   // 이 풀이 세션의 attempt id — grade-one이 처음 채점할 때 서버가 만들어 돌려줌.
   // 이후 채점·제출이 같은 attempt에 누적되도록 들고 다닌다(중복 attempt 방지).
   const [attemptId, setAttemptId] = useState<string | null>(() => draft?.attemptId ?? null);
+  const submitInFlight = useRef(false);
+  const resultRef = useRef<HTMLDivElement>(null);
+  const [submissionId, setSubmissionId] = useState(draft?.submissionId);
+  const [submitDialogOpen, setSubmitDialogOpen] = useState(false);
   const questionRefs = useRef<Record<number, HTMLElement | null>>({});
 
   // 진행상황을 sessionStorage에 자동 저장 — 페이지를 떠났다 와도 복원.
@@ -111,42 +157,74 @@ export function QuizSolver({ quiz }: { quiz: QuizSolveView }) {
       clearDraft(draftKey);
       return;
     }
-    writeDraft(draftKey, { answers, flagged, stepResults, stepIndex, startedAt, attemptId });
-  }, [phase, draftKey, answers, flagged, stepResults, stepIndex, startedAt, attemptId]);
+    writeDraft(draftKey, {
+      mode,
+      submissionId,
+      answers,
+      flagged,
+      shownHints,
+      stepResults,
+      stepIndex,
+      startedAt,
+      attemptId,
+    });
+  }, [
+    phase,
+    draftKey,
+    mode,
+    submissionId,
+    answers,
+    flagged,
+    shownHints,
+    stepResults,
+    stepIndex,
+    startedAt,
+    attemptId,
+  ]);
+
+  useEffect(() => {
+    if (phase === "result") resultRef.current?.focus();
+  }, [phase]);
 
   useEffect(() => {
     if (phase !== "solve") return;
-    const timer = window.setInterval(() => {
-      setElapsedLabel(formatDuration(Date.now() - startedAt));
-    }, 1000);
+    const updateElapsed = () => setElapsedLabel(formatDuration(Date.now() - startedAt));
+    updateElapsed();
+    const timer = window.setInterval(updateElapsed, 1000);
     return () => window.clearInterval(timer);
   }, [phase, startedAt]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape" && quiz.materialId) {
+      if (e.key === "Escape" && !submitDialogOpen && quiz.materialId) {
         router.push(getMaterialPath(quiz));
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [quiz, router]);
+  }, [quiz, router, submitDialogOpen]);
 
   // step-by-step에서 헤더가 보여줄 카운트 — 채점 완료 문제 수가 정신 모델.
   // answers·flagged는 자식이 직접 다루고, 헤더는 보고용으로만 본다.
-  const gradedCount = useMemo(() => Object.keys(stepResults).length, [stepResults]);
+  const answered = quiz.questions.filter((question) => isAnswered(question, answers[question.id]));
+  const completedCount = mode === "exam" ? answered.length : Object.keys(stepResults).length;
+  const canChooseMode =
+    scope === "quiz" &&
+    !attemptId &&
+    !submissionId &&
+    answered.length === 0 &&
+    Object.keys(shownHints).length === 0;
   const flaggedCount = useMemo(() => Object.values(flagged).filter(Boolean).length, [flagged]);
 
   async function onSubmit() {
+    if (submitInFlight.current) return;
+    submitInFlight.current = true;
+    setSubmitDialogOpen(false);
     setLoading(true);
     setError(null);
     try {
-      // ★ 답한 문제만 제출 — 안 푼 문제를 빈 답으로 보내 오답 처리되던 버그 차단.
-      // (특히 "오답만 다시 풀기"에서 일부만 풀고 결과 보기 누르는 경우.)
-      const answered = quiz.questions.filter((q) => {
-        const v = answers[q.id];
-        return v !== undefined && v !== null && v !== "";
-      });
+      const examSubmissionId = mode === "exam" ? (submissionId ?? crypto.randomUUID()) : undefined;
+      if (examSubmissionId !== submissionId) setSubmissionId(examSubmissionId);
       const body = {
         answers: answered.map((question) =>
           question.kind === "multiple-choice"
@@ -160,6 +238,8 @@ export function QuizSolver({ quiz }: { quiz: QuizSolveView }) {
               },
         ),
         attemptId: attemptId ?? undefined,
+        mode: mode === "exam" ? mode : undefined,
+        submissionId: examSubmissionId,
         durationMs: Date.now() - startedAt,
       };
 
@@ -173,11 +253,13 @@ export function QuizSolver({ quiz }: { quiz: QuizSolveView }) {
         setError(json.error);
         return;
       }
+      setElapsedLabel(formatDuration(body.durationMs));
       setResult(json);
       setPhase("result");
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
+      submitInFlight.current = false;
       setLoading(false);
     }
   }
@@ -186,7 +268,7 @@ export function QuizSolver({ quiz }: { quiz: QuizSolveView }) {
     <>
       <Header
         quiz={quiz}
-        answeredCount={gradedCount}
+        answeredCount={completedCount}
         flaggedCount={flaggedCount}
         elapsedLabel={elapsedLabel}
       />
@@ -196,14 +278,59 @@ export function QuizSolver({ quiz }: { quiz: QuizSolveView }) {
       )}
 
       {error && (
-        <div className="mb-4 rounded-[16px] border border-[color:rgba(255,59,48,0.14)] bg-[var(--color-urgent-soft)] px-4 py-3 text-[13px] wght-560 text-[var(--color-urgent)]">
+        <div
+          role="alert"
+          className="mb-4 rounded-[16px] border border-[color:rgba(255,59,48,0.14)] bg-[var(--color-urgent-soft)] px-4 py-3 text-[13px] wght-560 text-[var(--color-urgent)]"
+        >
           {error}
         </div>
       )}
 
+      {phase === "solve" && scope === "quiz" && (
+        <div className="mb-5 flex flex-col gap-2 print:hidden">
+          {canChooseMode ? (
+            <fieldset className="flex flex-wrap gap-2">
+              <legend className="sr-only">풀이 방식</legend>
+              {(
+                [
+                  ["practice", "한 문제씩 확인"],
+                  ["exam", "시험처럼 풀기"],
+                ] as const
+              ).map(([option, label]) => (
+                <label
+                  key={option}
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-[var(--color-apple-hairline)] bg-white px-4 text-[13px] wght-560 has-[:checked]:border-[var(--color-apple-action)] has-[:checked]:text-[var(--color-apple-action)]"
+                >
+                  <input
+                    type="radio"
+                    name="quiz-mode"
+                    checked={mode === option}
+                    onChange={() => setMode(option)}
+                  />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+          ) : (
+            <p className="text-[13px] wght-620 text-[var(--color-apple-ink)]">
+              {mode === "exam" ? "시험처럼 풀기" : "한 문제씩 확인"}
+            </p>
+          )}
+          <p className="text-[13px] text-[var(--color-apple-muted)]">
+            {mode === "exam"
+              ? "문제 순서는 자유예요. 정답과 해설은 제출 후에 공개돼요."
+              : "답을 확인할 때마다 정답과 해설이 나와요."}
+          </p>
+        </div>
+      )}
+
+      {(mode === "practice" || phase === "result") && practiceNotes}
+
       {phase === "solve" && (
         <SolveSection
           quiz={quiz}
+          mode={mode}
+          completedCount={completedCount}
           answers={answers}
           setAnswers={setAnswers}
           shownHints={shownHints}
@@ -218,13 +345,30 @@ export function QuizSolver({ quiz }: { quiz: QuizSolveView }) {
           setAttemptId={setAttemptId}
           loading={loading}
           onSubmit={onSubmit}
+          onRequestExamSubmit={() => setSubmitDialogOpen(true)}
           questionRefs={questionRefs}
         />
       )}
 
       {phase === "result" && result && (
-        <ResultSection quiz={quiz} result={result} durationLabel={elapsedLabel} />
+        <div ref={resultRef} tabIndex={-1} className="scroll-mt-6 outline-none">
+          <ResultSection quiz={quiz} result={result} durationLabel={elapsedLabel} />
+        </div>
       )}
+      <ConfirmDialog
+        open={submitDialogOpen}
+        title="답안을 제출할까요?"
+        description={
+          answered.length === quiz.total
+            ? "제출하면 정답과 해설을 확인할 수 있어요."
+            : `미응답 ${quiz.total - answered.length}문제는 0점으로 채점돼요.`
+        }
+        focusCancel
+        cancelLabel="계속 풀기"
+        confirmLabel="답안 제출"
+        onConfirm={onSubmit}
+        onClose={() => setSubmitDialogOpen(false)}
+      />
     </>
   );
 }
@@ -298,6 +442,8 @@ function Header({
  */
 function SolveSection({
   quiz,
+  mode,
+  completedCount,
   answers,
   setAnswers,
   shownHints,
@@ -312,9 +458,12 @@ function SolveSection({
   setAttemptId,
   loading,
   onSubmit,
+  onRequestExamSubmit,
   questionRefs,
 }: {
   quiz: QuizSolveView;
+  mode: SolveMode;
+  completedCount: number;
   answers: Record<number, string>;
   setAnswers: Dispatch<SetStateAction<Record<number, string>>>;
   shownHints: Record<number, boolean>;
@@ -329,13 +478,12 @@ function SolveSection({
   setAttemptId: Dispatch<SetStateAction<string | null>>;
   loading: boolean;
   onSubmit: () => void;
+  onRequestExamSubmit: () => void;
   questionRefs: MutableRefObject<Record<number, HTMLElement | null>>;
 }) {
-  // step-by-step에선 progress = 채점된 문제 수 / 총 문제 수.
-  // 답만 적은 상태는 미반영 — 확인 누른 게 곧 "푼 것"이라는 정신 모델.
-  const gradedCount = Object.keys(stepResults).length;
-  const progress = quiz.total > 0 ? Math.round((gradedCount / quiz.total) * 100) : 0;
-  const remaining = quiz.total - gradedCount;
+  const examMode = mode === "exam";
+  const progress = quiz.total > 0 ? Math.round((completedCount / quiz.total) * 100) : 0;
+  const remaining = quiz.total - completedCount;
   const currentQuestion = quiz.questions[stepIndex];
   const currentGraded = currentQuestion ? stepResults[currentQuestion.id] : undefined;
   const isReviewing = Boolean(currentGraded);
@@ -362,7 +510,7 @@ function SolveSection({
   }, [currentQuestion, questionRefs]);
 
   async function onConfirm() {
-    if (!currentQuestion) return;
+    if (!currentQuestion || examMode || confirming) return;
     const value = answers[currentQuestion.id];
     if (!isAnswered(currentQuestion, value)) return;
     setConfirming(true);
@@ -410,7 +558,7 @@ function SolveSection({
   }
 
   function onJump(targetIndex: number) {
-    setStepIndex(Math.min(Math.max(targetIndex, 0), quiz.total - 1));
+    if (!loading && !confirming) setStepIndex(Math.min(Math.max(targetIndex, 0), quiz.total - 1));
   }
 
   // 채점 결과를 지워 이 문제를 다시 풀게 한다. 답이 틀린 것 같을 때 처음부터
@@ -437,13 +585,14 @@ function SolveSection({
   const canConfirm = isAnswered(currentQuestion, value) && !isReviewing && !confirming;
 
   return (
-    <section className="grid gap-5 md:grid-cols-[190px_minmax(0,1fr)] md:gap-5 xl:grid-cols-[240px_minmax(0,1fr)] xl:gap-8">
+    <section className="grid grid-cols-1 gap-5 md:grid-cols-[190px_minmax(0,1fr)] md:gap-5 xl:grid-cols-[240px_minmax(0,1fr)] xl:gap-8">
       {/* 좌측 미니맵 — step-by-step에 맞춰 "현재/완료/미완료" 3색 + 현재 step highlight */}
       <aside className="fade-up sticky top-2 z-20 md:relative md:top-6 md:z-auto md:self-start">
         <StepMinimapMobile
           quiz={quiz}
           stepIndex={stepIndex}
           stepResults={stepResults}
+          examAnswers={examMode ? answers : undefined}
           flagged={flagged}
           onJump={onJump}
           progress={progress}
@@ -461,9 +610,11 @@ function SolveSection({
             {progress}%
           </p>
           <p className="mt-2 break-keep text-[13px] leading-[1.55] text-[var(--color-apple-muted)]">
-            {remaining === 0
-              ? "모두 풀어봤어요. 결과를 보고 오답만 한 번 더 점검해요."
-              : `${remaining}문제 더 풀면 결과로 넘어가요.`}
+            {examMode
+              ? `답변 ${completedCount}문제 · 미응답 ${remaining}문제`
+              : remaining === 0
+                ? "모두 풀어봤어요. 결과를 보고 오답만 한 번 더 점검해요."
+                : `${remaining}문제 더 풀면 결과로 넘어가요.`}
           </p>
 
           <div
@@ -485,6 +636,7 @@ function SolveSection({
           <div className="mt-6 grid grid-cols-5 gap-1.5 xl:grid-cols-6">
             {quiz.questions.map((q, index) => {
               const graded = stepResults[q.id];
+              const answeredHere = examMode && isAnswered(q, answers[q.id]);
               const isCurrent = index === stepIndex;
               const isFlagged = Boolean(flagged[q.id]);
               return (
@@ -492,7 +644,7 @@ function SolveSection({
                   key={q.id}
                   type="button"
                   onClick={() => onJump(index)}
-                  aria-label={`${index + 1}번 문제${graded ? (graded.correct ? ", 정답" : ", 오답") : ", 미완료"}${isFlagged ? ", 헷갈림 표시" : ""}`}
+                  aria-label={`${index + 1}번 문제${graded ? (graded.correct ? ", 정답" : ", 오답") : answeredHere ? ", 답변 입력" : ", 미완료"}${isFlagged ? ", 헷갈림 표시" : ""}`}
                   aria-current={isCurrent ? "step" : undefined}
                   className={[
                     "inline-flex aspect-square w-full items-center justify-center rounded-[10px] border text-[12px] wght-560 tabular-nums transition-colors",
@@ -500,7 +652,9 @@ function SolveSection({
                       ? graded.correct
                         ? "border-[color:rgba(59,130,246,0.14)] bg-[color:rgba(59,130,246,0.10)] text-[var(--color-apple-action)]"
                         : "border-[color:rgba(255,59,48,0.20)] bg-[var(--color-urgent-soft)] text-[var(--color-urgent)]"
-                      : "border-[var(--color-apple-hairline)] bg-white text-[var(--color-apple-muted)] hover:border-[var(--color-apple-action)]/25 hover:text-[var(--color-apple-ink)]",
+                      : answeredHere
+                        ? "border-[var(--color-apple-action)]/20 bg-[var(--color-apple-action)]/10 text-[var(--color-apple-action)]"
+                        : "border-[var(--color-apple-hairline)] bg-white text-[var(--color-apple-muted)] hover:border-[var(--color-apple-action)]/25 hover:text-[var(--color-apple-ink)]",
                     isCurrent ? "ring-2 ring-[var(--color-apple-action)] ring-offset-1" : "",
                     isFlagged ? "ring-2 ring-[color:rgba(255,159,10,0.20)]" : "",
                   ].join(" ")}
@@ -511,14 +665,16 @@ function SolveSection({
             })}
           </div>
 
-          <div className="mt-6 rounded-[18px] bg-[var(--color-apple-pearl)] p-4">
-            <p className="text-[12px] wght-560 text-[var(--color-apple-ink)]">한 문제씩 점검</p>
-            <ol className="mt-2 space-y-2 break-keep text-[12.5px] leading-[1.55] text-[var(--color-apple-muted)]">
-              <li>1. 답 선택 후 확인</li>
-              <li>2. 정답과 근거 확인</li>
-              <li>3. 다음 문제로 이동</li>
-            </ol>
-          </div>
+          {!examMode && (
+            <div className="mt-6 rounded-[18px] bg-[var(--color-apple-pearl)] p-4">
+              <p className="text-[12px] wght-560 text-[var(--color-apple-ink)]">한 문제씩 점검</p>
+              <ol className="mt-2 space-y-2 break-keep text-[12.5px] leading-[1.55] text-[var(--color-apple-muted)]">
+                <li>1. 답 선택 후 확인</li>
+                <li>2. 정답과 근거 확인</li>
+                <li>3. 다음 문제로 이동</li>
+              </ol>
+            </div>
+          )}
         </div>
       </aside>
 
@@ -532,22 +688,12 @@ function SolveSection({
           className="fade-up scroll-mt-20 rounded-[20px] border border-[var(--color-apple-hairline)] bg-white/96 p-5 shadow-[0_20px_70px_rgba(15,23,42,0.05)] backdrop-blur-xl sm:rounded-[24px] sm:p-6 md:scroll-mt-6"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
-            {/* min-w-0: 긴 stem(공백 없는 긴 토큰 포함)이 와도 0폭으로 짜부라지지 않게. */}
-            <div className="min-w-0 flex-1">
-              <p className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-                {stepIndex + 1} / {quiz.total} · {currentQuestion.topic} ·{" "}
-                {currentQuestion.difficulty}
-              </p>
-              <p className="mt-3 text-[16px] leading-[1.6] wght-560 text-[var(--color-apple-ink)] break-keep sm:text-[17px]">
-                {currentQuestion.stem}
-              </p>
-              {currentQuestion.passage && (
-                <blockquote className="my-5 whitespace-pre-wrap rounded-xl border border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)] p-5 text-sm leading-relaxed">
-                  <p className="mb-2 text-xs font-semibold">제시문</p>
-                  {currentQuestion.passage}
-                </blockquote>
-              )}
-            </div>
+            <p className="min-w-0 flex-1 text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)] wrap-anywhere">
+              {stepIndex + 1} / {quiz.total} · {currentQuestion.topic} ·{" "}
+              {currentQuestion.difficulty}
+              {currentQuestion.exam &&
+                ` · 안내문 ${currentQuestion.exam.number}번 · ${currentQuestion.exam.points}점 · ${currentQuestion.exam.answerFormat}`}
+            </p>
             <button
               type="button"
               onClick={() =>
@@ -556,7 +702,7 @@ function SolveSection({
                   [currentQuestion.id]: !prev[currentQuestion.id],
                 }))
               }
-              disabled={isReviewing}
+              disabled={isReviewing || loading || confirming}
               className={[
                 "inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full px-3.5 text-[12.5px] wght-560 transition-colors disabled:opacity-50",
                 flagged[currentQuestion.id]
@@ -567,6 +713,26 @@ function SolveSection({
               {flagged[currentQuestion.id] ? "헷갈림 표시됨" : "헷갈리면 표시"}
             </button>
           </div>
+          <QuizQuestionPrompt
+            stem={currentQuestion.stem}
+            passage={currentQuestion.passage}
+            visual={currentQuestion.visual}
+            className="mt-3 text-[16px] leading-[1.6] wght-560 text-[var(--color-apple-ink)] break-keep wrap-anywhere sm:text-[17px]"
+          />
+          {currentQuestion.exam && (
+            <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--color-apple-muted)]">
+              {currentQuestion.exam.sources.map((source) => (
+                <Link
+                  key={source.id}
+                  className="underline underline-offset-2"
+                  href={`/dashboard/study/${quiz.courseId}/${source.id}`}
+                >
+                  {source.title}
+                  {source.page ? ` · ${source.page}쪽` : ""}
+                </Link>
+              ))}
+            </div>
+          )}
 
           {currentQuestion.kind === "multiple-choice" ? (
             <div className="mt-4 flex flex-col gap-2 sm:mt-5 sm:gap-2.5">
@@ -595,7 +761,7 @@ function SolveSection({
                       name={`q-${currentQuestion.id}`}
                       value={choice.key}
                       checked={selected}
-                      disabled={isReviewing}
+                      disabled={isReviewing || loading || confirming}
                       onChange={() =>
                         setAnswers((prev) => ({ ...prev, [currentQuestion.id]: choice.key }))
                       }
@@ -612,7 +778,7 @@ function SolveSection({
               {currentQuestion.kind === "essay" ? (
                 <textarea
                   value={value ?? ""}
-                  disabled={isReviewing}
+                  disabled={isReviewing || loading || confirming}
                   onChange={(e) =>
                     setAnswers((prev) => ({
                       ...prev,
@@ -627,7 +793,7 @@ function SolveSection({
                 <input
                   type="text"
                   value={value ?? ""}
-                  disabled={isReviewing}
+                  disabled={isReviewing || loading || confirming}
                   onChange={(e) =>
                     setAnswers((prev) => ({
                       ...prev,
@@ -640,7 +806,7 @@ function SolveSection({
                 />
               )}
 
-              {!isReviewing && (
+              {!examMode && !isReviewing && (
                 <div className="mt-3 rounded-[16px] bg-[var(--color-apple-pearl)] px-4 py-3 text-[12.5px] leading-[1.55] text-[var(--color-apple-muted)]">
                   {currentQuestion.kind === "essay"
                     ? "완벽한 문장보다 핵심 포인트를 직접 정리하는 게 중요해요. 확인 누르면 빠진 포인트를 바로 보여줍니다."
@@ -650,7 +816,7 @@ function SolveSection({
             </div>
           )}
 
-          {currentQuestion.hint && !isReviewing && (
+          {!examMode && currentQuestion.hint && !isReviewing && (
             <div className="mt-4">
               {shownHints[currentQuestion.id] ? (
                 <div className="rounded-[18px] bg-[color:rgba(59,130,246,0.08)] p-4 text-[13px] leading-[1.6] text-[var(--color-apple-ink)]">
@@ -735,7 +901,28 @@ function SolveSection({
             </div>
 
             {/* 우측 — 주액션(확인/다음) */}
-            {isReviewing ? (
+            {examMode ? (
+              <div className="flex flex-wrap gap-2">
+                {!isLastStep && (
+                  <button
+                    type="button"
+                    onClick={() => onJump(stepIndex + 1)}
+                    disabled={loading}
+                    className="inline-flex h-11 items-center rounded-full bg-[var(--color-apple-pearl)] px-4 text-[13px] wght-560 text-[var(--color-apple-ink)] disabled:opacity-50"
+                  >
+                    다음 문제 →
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onRequestExamSubmit}
+                  disabled={completedCount === 0 || loading}
+                  className="inline-flex h-11 items-center rounded-full bg-[var(--color-apple-action)] px-5 text-[14px] wght-560 text-white hover:bg-[var(--color-apple-action-hover)] disabled:opacity-50"
+                >
+                  {loading ? "채점 중…" : "답안 제출"}
+                </button>
+              </div>
+            ) : isReviewing ? (
               <button
                 type="button"
                 onClick={onNext}
@@ -811,7 +998,11 @@ function GradeFeedback({ graded }: { graded: StepGradeResult }) {
           ].join(" ")}
           style={{ letterSpacing: "-0.012em" }}
         >
-          {graded.correct ? "맞았어요" : "이번엔 틀렸어요"}
+          {graded.rubricFeedback?.status === "unavailable"
+            ? "세부 평가를 보류했어요"
+            : graded.correct
+              ? "맞았어요"
+              : "이번엔 틀렸어요"}
         </p>
         {graded.llmPromoted && (
           <span
@@ -840,6 +1031,7 @@ function GradeFeedback({ graded }: { graded: StepGradeResult }) {
         )}
       </div>
 
+      <ExamRubricFeedback feedback={graded.rubricFeedback} />
       {/* 복수 필수답 부분 채점 — 맞은 답·빠진 답을 색으로 분리해서 보여줌. */}
       {graded.partial &&
         (graded.partial.matchedParts.length > 0 || graded.partial.missingParts.length > 0) && (
@@ -1042,6 +1234,7 @@ function StepMinimapMobile({
   quiz,
   stepIndex,
   stepResults,
+  examAnswers,
   flagged,
   onJump,
   progress,
@@ -1051,6 +1244,7 @@ function StepMinimapMobile({
   stepIndex: number;
   stepResults: Record<number, StepGradeResult>;
   flagged: Record<number, boolean>;
+  examAnswers?: Record<number, string>;
   onJump: (index: number) => void;
   progress: number;
   remaining: number;
@@ -1067,7 +1261,11 @@ function StepMinimapMobile({
           {stepIndex + 1} / {quiz.total}
         </p>
         <p className="flex-1 text-[11.5px] wght-450 text-[var(--color-apple-muted)]">
-          {remaining === 0 ? "모두 풀어봤어요" : `남은 ${remaining}문제`}
+          {examAnswers
+            ? `미응답 ${remaining}문제`
+            : remaining === 0
+              ? "모두 풀어봤어요"
+              : `남은 ${remaining}문제`}
         </p>
         <button
           type="button"
@@ -1113,6 +1311,7 @@ function StepMinimapMobile({
         <div className="mt-3 grid grid-cols-6 gap-1.5 sm:grid-cols-8">
           {quiz.questions.map((q, index) => {
             const graded = stepResults[q.id];
+            const answeredHere = examAnswers && isAnswered(q, examAnswers[q.id]);
             const isCurrent = index === stepIndex;
             const isFlagged = Boolean(flagged[q.id]);
             return (
@@ -1123,7 +1322,7 @@ function StepMinimapMobile({
                   setExpanded(false);
                   onJump(index);
                 }}
-                aria-label={`${index + 1}번 문제${graded ? (graded.correct ? ", 정답" : ", 오답") : ", 미완료"}${isFlagged ? ", 헷갈림 표시" : ""}`}
+                aria-label={`${index + 1}번 문제${graded ? (graded.correct ? ", 정답" : ", 오답") : answeredHere ? ", 답변 입력" : ", 미완료"}${isFlagged ? ", 헷갈림 표시" : ""}`}
                 aria-current={isCurrent ? "step" : undefined}
                 className={[
                   "inline-flex aspect-square w-full items-center justify-center rounded-[8px] border text-[11.5px] wght-560 tabular-nums transition-colors",
@@ -1131,7 +1330,9 @@ function StepMinimapMobile({
                     ? graded.correct
                       ? "border-[color:rgba(59,130,246,0.14)] bg-[color:rgba(59,130,246,0.10)] text-[var(--color-apple-action)]"
                       : "border-[color:rgba(255,59,48,0.20)] bg-[var(--color-urgent-soft)] text-[var(--color-urgent)]"
-                    : "border-[var(--color-apple-hairline)] bg-white text-[var(--color-apple-muted)]",
+                    : answeredHere
+                      ? "border-[var(--color-apple-action)]/20 bg-[var(--color-apple-action)]/10 text-[var(--color-apple-action)]"
+                      : "border-[var(--color-apple-hairline)] bg-white text-[var(--color-apple-muted)]",
                   isCurrent ? "ring-2 ring-[var(--color-apple-action)] ring-offset-1" : "",
                   isFlagged ? "ring-2 ring-[color:rgba(255,159,10,0.20)]" : "",
                 ].join(" ")}
@@ -1187,6 +1388,7 @@ function ResultSection({
         topic: question.topic,
         stem: question.stem,
         passage: question.passage,
+        visual: question.visual,
         choices: question.kind === "multiple-choice" ? question.choices : null,
         answer: graded.answer,
         submitted: graded.submitted,
@@ -1195,6 +1397,8 @@ function ResultSection({
         evidence: graded.evidence ?? "",
         evidencePage: graded.evidencePage ?? null,
         gradingNote: graded.gradingNote,
+        examPoints: graded.examPoints,
+        rubricFeedback: graded.rubricFeedback,
         partial: graded.partial,
         whyWrong: graded.whyWrong,
         llmGraded: graded.llmGraded,
@@ -1224,6 +1428,9 @@ function ResultSection({
  * 채점 완료(result) 시 clear → 같은 퀴즈를 다시 풀면 처음부터.
  */
 interface QuizDraft {
+  mode?: SolveMode;
+  submissionId?: string;
+  shownHints?: Record<number, boolean>;
   answers: Record<number, string>;
   flagged: Record<number, boolean>;
   stepResults: Record<number, StepGradeResult>;

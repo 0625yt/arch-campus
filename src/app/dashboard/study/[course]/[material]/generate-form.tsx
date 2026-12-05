@@ -2,9 +2,17 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { OperationReport } from "@/components/operation-report";
 import { Arrow } from "@/components/primitives";
+import { QuizCompositionEditor } from "@/components/quiz-composition-editor";
+import { effectiveExamComposition, effectiveExamRequest } from "@/lib/course-exam";
 import { useJob } from "@/lib/hooks/use-job";
+import {
+  allocateKindCounts,
+  type QuizCompositionT,
+  resolveQuizComposition,
+} from "@/lib/quiz-composition";
 import { type StudyWorkspace, studyQuizHref } from "@/lib/study-plan";
 import { cn } from "@/lib/utils";
 
@@ -79,27 +87,91 @@ export interface SiblingMaterialOption {
 
 export function GenerateForm({
   courseSlug,
+  courseId,
   materialId,
   materialType,
   siblingMaterials,
+  examScopeRevision,
+  initialCount,
 }: {
   courseSlug: string;
+  courseId?: string | null;
   materialId: string;
   /** 자료 종류. "exam"이면 AI 문제 생성 대신 자료에 실린 문제·정답·해설을 그대로 추출. */
   materialType?: string;
   /** 묶음 출제용 — 같은 강의의 다른 자료들 (현재 자료 제외). 비면 묶음 섹션 숨김. */
   siblingMaterials?: SiblingMaterialOption[];
+  examScopeRevision?: number;
+  initialCount?: number;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const examId = searchParams.get("examId");
   const studyPlanId = searchParams.get("studyPlan");
   const studyTaskId = searchParams.get("studyTask");
   const isExamMaterial = materialType === "exam";
   const [difficulty, setDifficulty] = useState<Difficulty>("보통");
-  const [count, setCount] = useState(5);
+  const [count, setCount] = useState(initialCount ?? 5);
   const [kinds, setKinds] = useState<Set<Kind>>(new Set(["multiple-choice"]));
   const [scope, setScope] = useState("");
   const [intentNote, setIntentNote] = useState("");
+  const [defaultRequest, setDefaultRequest] = useState("");
+  const [defaultFailed, setDefaultFailed] = useState(false);
+  const [composition, setComposition] = useState<QuizCompositionT | null>(null);
+  const [compositionPending, setCompositionPending] = useState(false);
+  const [defaultsLoading, setDefaultsLoading] = useState(Boolean(courseId && !isExamMaterial));
+  const compositionResult = composition ? resolveQuizComposition(composition) : null;
+  const compositionInvalid =
+    compositionPending || (compositionResult !== null && !compositionResult.ok);
+  const changeComposition = useCallback((next: QuizCompositionT | null) => {
+    setComposition(next);
+    if (next) {
+      const resolved = resolveQuizComposition(next);
+      if (resolved.ok) {
+        setCount(resolved.total);
+        setKinds(new Set(resolved.kinds));
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!courseId || isExamMaterial) return;
+    let cancelled = false;
+    setDefaultsLoading(true);
+    setDefaultFailed(false);
+    fetch(`/api/courses/${courseId}/exam-profile${examId ? `?examId=${examId}` : ""}`, {
+      cache: "no-store",
+    })
+      .then(async (r) => {
+        const b = await r.json();
+        if (!r.ok || !b.ok) throw new Error();
+        if (!cancelled) {
+          setDefaultRequest(effectiveExamRequest(b.profile));
+          const savedComposition = effectiveExamComposition(b.profile);
+          changeComposition(
+            savedComposition &&
+              initialCount !== undefined &&
+              savedComposition.total !== initialCount
+              ? {
+                  mode: "counts",
+                  total: initialCount,
+                  values: allocateKindCounts(savedComposition.values, initialCount),
+                }
+              : savedComposition,
+          );
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setDefaultFailed(true);
+      })
+      .finally(() => {
+        if (!cancelled) setDefaultsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [courseId, isExamMaterial, changeComposition, examId, initialCount]);
+
   // 묶음 출제용 — 추가로 함께 출제할 다른 자료 ID들. 최대 5개 (서비스/route cap과 일치).
   const [extraMaterialIds, setExtraMaterialIds] = useState<Set<string>>(new Set());
   const [jobId, setJobId] = useState<string | null>(null);
@@ -166,6 +238,8 @@ export function GenerateForm({
   }
 
   function applyPreset(preset: (typeof QUICK_PRESETS)[number]) {
+    setComposition(null);
+    setCompositionPending(false);
     setDifficulty(preset.difficulty);
     setCount(preset.count);
     setKinds(new Set(preset.kinds));
@@ -176,6 +250,7 @@ export function GenerateForm({
   const busy = jobId !== null && job?.status !== "done" && job?.status !== "error";
 
   async function handleGenerate() {
+    if (defaultsLoading || defaultFailed || compositionInvalid) return;
     if (planScopeLoading || planScopeFailed) return;
     if (!isReal) {
       setSubmitError(
@@ -196,12 +271,18 @@ export function GenerateForm({
         body: isExamMaterial
           ? undefined
           : JSON.stringify({
+              composition,
+              examId,
               difficulty,
               count,
               kinds: Array.from(kinds),
               scope: scope.trim(),
               intentNote: intentNote.trim(),
-              extraMaterialIds: Array.from(extraMaterialIds),
+              extraMaterialIds:
+                examScopeRevision === undefined
+                  ? Array.from(extraMaterialIds)
+                  : eligibleSiblings.map((s) => s.id),
+              examScopeRevision,
             }),
       });
       // 응답 body가 비거나(서버 timeout·콜드스타트·502) 비-JSON이면 res.json()이 throw —
@@ -273,6 +354,7 @@ export function GenerateForm({
                 <li key={preset.label}>
                   <button
                     type="button"
+                    disabled={defaultsLoading || busy || compositionPending}
                     onClick={() => applyPreset(preset)}
                     aria-pressed={active}
                     className={cn(
@@ -317,7 +399,7 @@ export function GenerateForm({
         </FieldGroup>
       )}
 
-      {!isExamMaterial && (
+      {!isExamMaterial && !composition && (
         <FieldGroup label="문제 수" hint={`${expectedGenerationTime(count)} 예상`} className="mt-7">
           <ul className="-mx-1 flex flex-wrap gap-x-1 gap-y-2">
             {COUNT_OPTIONS.map((n) => {
@@ -326,7 +408,9 @@ export function GenerateForm({
                 <li key={n}>
                   <button
                     type="button"
+                    disabled={defaultsLoading || busy}
                     onClick={() => setCount(n)}
+                    aria-pressed={active}
                     className={cn(
                       "rounded-full px-3 py-1.5 text-[12.5px] tabular-nums transition-colors",
                       active
@@ -351,6 +435,7 @@ export function GenerateForm({
                   if (!Number.isFinite(raw)) return;
                   setCount(Math.min(Math.max(raw, 1), COUNT_MAX));
                 }}
+                disabled={defaultsLoading || busy}
                 aria-label={`문제 수 직접 입력 (1~${COUNT_MAX})`}
                 className="w-14 rounded-full border border-[var(--color-apple-hairline)] bg-white px-2.5 py-1 text-center text-[12.5px] tabular-nums wght-560 text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)]"
                 style={{ letterSpacing: "-0.012em" }}
@@ -361,56 +446,70 @@ export function GenerateForm({
         </FieldGroup>
       )}
 
-      <FieldGroup
-        label="문제 종류"
-        hint={isExamMaterial ? "기출 자료 — 추출만 가능" : `${kinds.size}/3 선택`}
-        className={isExamMaterial ? undefined : "mt-7"}
-      >
-        <ul className="-mx-1 flex flex-wrap gap-x-1 gap-y-2">
-          {isExamMaterial ? (
-            <li>
-              <span className="inline-flex items-baseline gap-1.5 rounded-full bg-[var(--color-apple-ink)] px-3 py-1.5 text-[12.5px] wght-560 text-white">
-                기출문제
-                <span className="text-[10.5px] wght-450 text-white/65">자료에 실린 그대로</span>
-              </span>
-            </li>
-          ) : (
-            KIND_OPTIONS.map(({ value, label, subtitle }) => {
-              const active = kinds.has(value);
-              return (
-                <li key={value}>
-                  <button
-                    type="button"
-                    onClick={() => toggleKind(value)}
-                    aria-pressed={active}
-                    className={cn(
-                      "inline-flex items-baseline gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] transition-colors",
-                      active
-                        ? "wght-560 bg-[var(--color-apple-ink)] text-white"
-                        : "wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]",
-                    )}
-                  >
-                    {label}
-                    <span
+      {(!composition || isExamMaterial) && (
+        <FieldGroup
+          label="문제 종류"
+          hint={isExamMaterial ? "기출 자료 — 추출만 가능" : `${kinds.size}/3 선택`}
+          className={isExamMaterial ? undefined : "mt-7"}
+        >
+          <ul className="-mx-1 flex flex-wrap gap-x-1 gap-y-2">
+            {isExamMaterial ? (
+              <li>
+                <span className="inline-flex items-baseline gap-1.5 rounded-full bg-[var(--color-apple-ink)] px-3 py-1.5 text-[12.5px] wght-560 text-white">
+                  기출문제
+                  <span className="text-[10.5px] wght-450 text-white/65">자료에 실린 그대로</span>
+                </span>
+              </li>
+            ) : (
+              KIND_OPTIONS.map(({ value, label, subtitle }) => {
+                const active = kinds.has(value);
+                return (
+                  <li key={value}>
+                    <button
+                      type="button"
+                      disabled={defaultsLoading || busy}
+                      onClick={() => toggleKind(value)}
+                      aria-pressed={active}
                       className={cn(
-                        "text-[10.5px] wght-450 tabular-nums",
-                        active ? "text-white/65" : "text-[var(--color-apple-muted)]/65",
+                        "inline-flex items-baseline gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] transition-colors",
+                        active
+                          ? "wght-560 bg-[var(--color-apple-ink)] text-white"
+                          : "wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]",
                       )}
                     >
-                      {subtitle}
-                    </span>
-                  </button>
-                </li>
-              );
-            })
+                      {label}
+                      <span
+                        className={cn(
+                          "text-[10.5px] wght-450 tabular-nums",
+                          active ? "text-white/65" : "text-[var(--color-apple-muted)]/65",
+                        )}
+                      >
+                        {subtitle}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })
+            )}
+          </ul>
+          {isExamMaterial && (
+            <p className="mt-2.5 text-[11.5px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
+              자료에 있는 문제만큼 그대로 제출됩니다. 새 문제는 만들지 않아요.
+            </p>
           )}
-        </ul>
-        {isExamMaterial && (
-          <p className="mt-2.5 text-[11.5px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
-            자료에 있는 문제만큼 그대로 제출됩니다. 새 문제는 만들지 않아요.
-          </p>
-        )}
-      </FieldGroup>
+        </FieldGroup>
+      )}
+      {!isExamMaterial && (
+        <div className="mt-7">
+          <QuizCompositionEditor
+            value={composition}
+            totalHint={count}
+            onChange={changeComposition}
+            onPendingChange={setCompositionPending}
+            disabled={busy || defaultsLoading}
+          />
+        </div>
+      )}
 
       {!isExamMaterial && (
         <FieldGroup label="출제 범위" hint="선택 — 비워두면 자료 전체" className="mt-7">
@@ -426,7 +525,7 @@ export function GenerateForm({
         </FieldGroup>
       )}
 
-      {!isExamMaterial && eligibleSiblings.length > 0 && (
+      {!isExamMaterial && examScopeRevision === undefined && eligibleSiblings.length > 0 && (
         <FieldGroup
           label="다른 자료 묶기"
           hint={`선택 — ${extraMaterialIds.size}/${EXTRA_MAX} 묶음, 같은 강의 자료끼리 연결 문제`}
@@ -505,6 +604,20 @@ export function GenerateForm({
             className="mt-2.5 w-full rounded-full border border-[var(--color-apple-hairline)] bg-white px-4 py-2 text-[13px] wght-450 text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)] placeholder:text-[var(--color-apple-muted)]/55"
             style={{ letterSpacing: "-0.012em" }}
           />
+          {courseId && !isExamMaterial && (
+            <div className="mt-3 text-sm leading-relaxed">
+              <p>
+                과목 기본 요청:{" "}
+                {defaultFailed
+                  ? "확인하지 못했어요. 잠시 후 다시 시도해주세요."
+                  : defaultRequest || "아직 설정하지 않았어요"}
+              </p>
+              <Link className="underline" href={`/dashboard/study/${courseId}/exam`}>
+                기본 요청 · 교수님 시험 안내 설정
+              </Link>
+            </div>
+          )}
+
           <p className="mt-2 text-[11px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
             자료 안에서 무엇을 강조할지만 조정해요. 자료에 없는 내용은 만들지 않아요.
           </p>
@@ -518,6 +631,11 @@ export function GenerateForm({
         >
           {errorMsg}
         </p>
+      )}
+      {job?.status === "error" && (
+        <div className="mt-3">
+          <OperationReport key={job.id} context={{ source: "job", jobId: job.id }} />
+        </div>
       )}
       {planScopeFailed && (
         <button
@@ -546,7 +664,14 @@ export function GenerateForm({
           <button
             type="button"
             onClick={handleGenerate}
-            disabled={busy || planScopeLoading || planScopeFailed}
+            disabled={
+              busy ||
+              planScopeLoading ||
+              planScopeFailed ||
+              defaultsLoading ||
+              defaultFailed ||
+              compositionInvalid
+            }
             className={cn(
               "group inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[13.5px] wght-560 transition-all duration-[var(--duration-fast)]",
               busy

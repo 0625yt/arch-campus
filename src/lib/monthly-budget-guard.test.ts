@@ -25,6 +25,13 @@ describe("월간 AI 비용 한도", () => {
 
   afterEach(() => vi.unstubAllEnvs());
 
+  it("한도를 0으로 해제하면 사용액과 관계없이 월간 예약을 검사하지 않는다", async () => {
+    vi.stubEnv("AI_MONTHLY_BUDGET_USD", "0");
+    reserveMonthlyAiBudget.mockResolvedValue(reservation(false));
+    expect(await guardRateLimit("ai", `unlimited-${Math.random()}`)).toBeNull();
+    expect(reserveMonthlyAiBudget).not.toHaveBeenCalled();
+  });
+
   it("한도 아래에서는 요청을 통과시킨다", async () => {
     reserveMonthlyAiBudget.mockResolvedValue(reservation(true));
     expect(await guardRateLimit("ai", `under-${Math.random()}`)).toBeNull();

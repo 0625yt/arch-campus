@@ -1,4 +1,5 @@
-const RESERVED_PROMPT_TAG = /<\s*\/?\s*(user_input|user_metadata|user_scope|user_intent)\b[^>]*>/gi;
+const RESERVED_PROMPT_TAG =
+  /<\s*\/?\s*(user_input|user_metadata|user_scope|user_intent|exam_requirement)\b[^>]*>/gi;
 
 /**
  * Model-facing boundary tags are part of our control plane. A student file or

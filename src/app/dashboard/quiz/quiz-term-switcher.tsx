@@ -8,9 +8,11 @@ import styles from "../campus.module.css";
 export function QuizTermSwitcher({
   terms,
   selectedKey,
+  hasPersonal,
 }: {
   terms: Array<{ year: number; term: SemesterTerm }>;
   selectedKey: string;
+  hasPersonal: boolean;
 }) {
   const router = useRouter();
 
@@ -35,6 +37,9 @@ export function QuizTermSwitcher({
             </option>
           );
         })}
+        {(hasPersonal || selectedKey === "personal") && (
+          <option value="personal">학기 미지정</option>
+        )}
       </select>
       <ChevronDown size={14} aria-hidden />
     </label>
