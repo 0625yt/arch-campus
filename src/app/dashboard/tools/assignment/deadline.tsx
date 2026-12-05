@@ -141,7 +141,7 @@ export function AssignmentDeadline({
               type="button"
               onClick={() => void save(date, time)}
               disabled={busy || !date}
-              className="min-h-11 rounded-lg bg-accent px-3 text-sm wght-620 text-on-accent disabled:opacity-50"
+              className="min-h-11 rounded-full bg-accent px-3 text-sm wght-620 text-on-accent disabled:opacity-50"
             >
               캘린더에 추가
             </button>

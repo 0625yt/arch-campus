@@ -647,7 +647,7 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
                   resetForNextUpload();
                   inputRef.current?.click();
                 }}
-                className="rounded-[8px] bg-accent px-3 py-1.5 text-[12px] wght-560 text-on-accent hover:opacity-90"
+                className="rounded-full bg-accent px-3 py-1.5 text-[12px] wght-560 text-on-accent hover:opacity-90"
                 style={{ letterSpacing: "-0.012em" }}
               >
                 다른 자료 더 올리기

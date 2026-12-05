@@ -175,7 +175,7 @@ export function SubmissionReviewForm({
         <button
           type="submit"
           disabled={busy || !valid || !canReview}
-          className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 text-sm wght-650 text-on-accent disabled:opacity-50"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-4 text-sm wght-650 text-on-accent disabled:opacity-50"
         >
           {busy ? (
             <LoaderCircle className="motion-safe:animate-spin" size={16} aria-hidden />

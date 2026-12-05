@@ -49,7 +49,7 @@ import { AssignmentWorkspace } from "../assignment/workspace";
 const field =
   "w-full resize-y rounded-xl border border-[var(--color-apple-hairline)] bg-transparent px-3.5 py-2.5 text-sm leading-relaxed";
 const action =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm wght-620 text-on-accent hover:opacity-90 disabled:opacity-45";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-4 py-2 text-sm wght-620 text-on-accent hover:opacity-90 disabled:opacity-45";
 const secondary =
   "inline-flex min-h-11 items-center gap-2 rounded-lg border border-line-strong px-3.5 py-2 text-sm wght-560 hover:bg-surface-strong disabled:opacity-45";
 

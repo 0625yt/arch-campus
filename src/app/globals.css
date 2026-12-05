@@ -949,6 +949,11 @@ body {
   font-weight: 700;
   font-variation-settings: "wght" 700;
 }
+/* 페이지 제목 전용 (랜딩과 같은 굵기) */
+.wght-760 {
+  font-weight: 760;
+  font-variation-settings: "wght" 760;
+}
 
 /* 한국어 letter-spacing 미세 조정 */
 .kerning-tight {

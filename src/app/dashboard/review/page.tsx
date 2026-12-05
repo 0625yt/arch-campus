@@ -27,7 +27,7 @@ const dateFormat = new Intl.DateTimeFormat("ko-KR", {
 });
 
 const primaryAction =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-4 text-sm wght-620 text-on-accent hover:opacity-90";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-4 text-sm wght-620 text-on-accent hover:opacity-90";
 const textAction =
   "inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm wght-560 text-fg-muted hover:bg-surface-strong hover:text-fg";
 
@@ -43,7 +43,7 @@ function reviewHrefFrom(params: { term?: string; course?: string }) {
 
 function ReviewLoadError({ retryHref }: { retryHref: string }) {
   return (
-    <AppleShell>
+    <AppleShell width="wide">
       <ReviewSectionTabs current="review" />
       <PageHeader title="오답 복습" />
       <section
@@ -181,7 +181,7 @@ export default async function ReviewPage({
   });
 
   return (
-    <AppleShell>
+    <AppleShell width="wide">
       <ReviewSectionTabs current="review" />
       {termKey && (
         <nav

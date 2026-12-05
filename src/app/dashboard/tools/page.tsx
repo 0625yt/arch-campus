@@ -59,7 +59,7 @@ export default async function ToolsPage({
   }
 
   return (
-    <AppleShell>
+    <AppleShell width="wide">
       <PageHeader
         className="border-b border-line pb-5"
         title="도구"
