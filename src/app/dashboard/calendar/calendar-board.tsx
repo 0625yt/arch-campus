@@ -14,6 +14,7 @@ import {
   calendarEventBackground,
   calendarEventInk,
   eventColor,
+  eventColorThemed,
   KIND_FALLBACK_COLOR,
 } from "@/lib/calendar-event-style";
 import { resolveSingleEventTimes, validateEventRange } from "@/lib/calendar-event-time";
@@ -846,18 +847,18 @@ export function CalendarBoard({
 
         {scale === "month" && (
           <>
-            <ul className="mt-4 grid grid-cols-7 gap-px text-center text-[11.5px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-              {WEEKDAYS.map((d) => (
-                <li key={d} className="py-1.5">
+            <ul className="mt-5 grid grid-cols-7 text-[12px] text-[var(--color-apple-muted)] sm:text-[13px]">
+              {WEEKDAYS.map((d, index) => (
+                <li
+                  key={d}
+                  className={`pb-2 pl-1.5 sm:pl-2 ${index === 0 ? "text-[var(--color-urgent)]" : ""}`}
+                >
                   {d}
                 </li>
               ))}
             </ul>
 
-            <section
-              aria-label="월간 달력"
-              className="mt-1 grid gap-px overflow-hidden rounded-[10px] bg-[var(--color-line)] ring-1 ring-[var(--color-line)]"
-            >
+            <section aria-label="월간 달력" className="grid border-b border-[var(--color-line)]">
               {Array.from({ length: cells.length / 7 }, (_, index) => {
                 const week = cells.slice(index * 7, index * 7 + 7);
                 const dates = week.map((cell) => cell.iso);
@@ -875,7 +876,10 @@ export function CalendarBoard({
                 ).filter((span) => span.lane < 2);
                 const spanRows = Math.max(0, ...spans.map((span) => span.lane + 1));
                 return (
-                  <div key={dates[0]} className="relative grid grid-cols-7 gap-px">
+                  <div
+                    key={dates[0]}
+                    className="relative grid grid-cols-7 border-t border-[var(--color-line)]"
+                  >
                     {week.map((cell, column) => {
                       const dayEvents = byDate.get(cell.iso) ?? [];
                       const shownSpans = new Set(
@@ -923,7 +927,8 @@ export function CalendarBoard({
                       view="month"
                       spans={spans}
                       dark={isDark}
-                      className="absolute inset-x-0 top-7 z-[2]"
+                      compact={!isDesktop}
+                      className={`absolute inset-x-0 z-[2] ${isDesktop ? "top-9" : "top-8"}`}
                       selectedId={selected?.id ?? ""}
                       onSelect={openEventDetails}
                       onContext={openEventMenu}
@@ -1388,9 +1393,9 @@ function DayCell({
 
   return (
     <div
-      className={`relative flex min-h-[73px] min-w-0 flex-col px-0.5 pb-0.5 sm:min-h-[112px] ${
-        isSelected ? "ring-1 ring-inset ring-[var(--color-apple-action)]" : ""
-      } ${isInDragRange ? "ring-2 ring-inset ring-[var(--color-apple-action)]" : ""}`}
+      className={`relative flex min-h-[64px] min-w-0 flex-col border-l border-[var(--color-line)] px-0.5 pb-1 first:border-l-0 sm:min-h-[116px] sm:px-1 ${
+        isInDragRange ? "ring-2 ring-inset ring-[var(--color-apple-action)]" : ""
+      }`}
     >
       <button
         type="button"
@@ -1401,23 +1406,23 @@ function DayCell({
         onMouseDown={handleMouseDown}
         onMouseEnter={handleMouseEnter}
         onMouseUp={handleMouseUp}
-        className="absolute inset-0 z-0 cursor-pointer outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-apple-action)]"
-        style={{
-          backgroundColor: isInDragRange
-            ? "var(--color-apple-action-soft, #e6f0ff)"
-            : cell.isToday
-              ? "var(--color-surface-cream)"
-              : "var(--color-day-cell)",
-        }}
+        className="absolute inset-0 z-0 cursor-pointer outline-none transition-colors hover:bg-[var(--color-surface-cream)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-apple-action)]"
+        style={
+          isInDragRange || isSelected
+            ? { backgroundColor: "var(--color-apple-action-soft, #f0f7ff)" }
+            : undefined
+        }
       />
-      <div className="pointer-events-none relative z-[1] flex h-7 items-center justify-end">
+      <div className="pointer-events-none relative z-[1] flex h-8 items-center justify-start pl-1 sm:h-9 sm:pl-1.5">
         <span
-          className={`px-1 text-xs wght-560 tabular-nums ${
+          className={`inline-grid h-6 min-w-6 place-items-center rounded-full px-1 text-[12px] tabular-nums sm:text-[13px] ${
             cell.isToday
-              ? "rounded-[4px] bg-[var(--color-apple-action)] text-white"
-              : cell.inMonth
-                ? "text-fg"
-                : "text-fg-muted opacity-65"
+              ? "bg-[var(--color-apple-action)] wght-620 text-white"
+              : !cell.inMonth
+                ? "text-fg-muted opacity-55"
+                : cell.date.getUTCDay() === 0
+                  ? "text-[var(--color-urgent)]"
+                  : "text-fg"
           }`}
         >
           {cell.date.getUTCDate()}
@@ -1425,7 +1430,7 @@ function DayCell({
       </div>
       <ul
         className="pointer-events-none relative z-[1] flex min-w-0 flex-col gap-px"
-        style={{ marginTop: spanRows * 24 }}
+        style={{ marginTop: spanRows * (interactiveEvents ? 24 : 7) }}
       >
         {singleDay.map((e) => (
           <li key={e.id} className={interactiveEvents ? "pointer-events-auto" : undefined}>
@@ -1531,20 +1536,17 @@ function EventChip({
   }
 
   if (!interactive) {
+    // 폰 월간: 글자를 잘라 보이는 대신 색 막대만 둔다. 날짜를 누르면 그날 목록이 열린다.
     return (
       <span
         aria-hidden
         title={title}
-        className={`relative flex w-full items-center rounded-[3px] px-1 py-0 text-left text-[11px] leading-[1.4] ${weight}`}
+        className="mx-0.5 my-[1.5px] block h-1 rounded-full"
         style={{
-          backgroundColor,
-          color: ink,
-          letterSpacing: "-0.03em",
+          backgroundColor: eventColorThemed(event, isDark),
+          opacity: studyTag ? 1 : 0.6,
         }}
-      >
-        {tag}
-        <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-clip">{label}</span>
-      </span>
+      />
     );
   }
 
