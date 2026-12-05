@@ -181,10 +181,12 @@ function calendarDemoEvents(): EventView[] {
 export default async function CampusPreviewPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; demo?: string }>;
+  searchParams: Promise<{ view?: string; chrome?: string; demo?: string }>;
 }) {
   if (process.env.NODE_ENV === "production") notFound();
-  const { view, demo } = await searchParams;
+  const params = await searchParams;
+  const view = params.view;
+  const demo = params.demo === "1";
   if (view === "tool-conversations") {
     return (
       <main className="mx-auto max-w-[1120px] px-4 py-7">
@@ -200,21 +202,24 @@ export default async function CampusPreviewPage({
   }
   if (view === "calendar")
     return (
-      <main className="mx-auto max-w-[1280px] p-4">
-        <CalendarBoard
-          initialDate={kstDateKey(new Date())}
-          monthEvents={demo ? calendarDemoEvents() : []}
-          upcoming={demo ? calendarDemoEvents().filter((e) => e.kind !== "class") : []}
-          courses={[]}
-          kindLabel={{
-            exam: "시험",
-            assignment: "과제",
-            presentation: "발표",
-            class: "수업",
-            etc: "기타",
-          }}
-        />
-      </main>
+      <>
+        {params.chrome === "1" && <GlobalTopbar activePath="/dashboard/calendar" />}
+        <main className="mx-auto max-w-[1280px] p-4">
+          <CalendarBoard
+            initialDate={kstDateKey(new Date())}
+            monthEvents={demo ? calendarDemoEvents() : []}
+            upcoming={demo ? calendarDemoEvents().filter((e) => e.kind !== "class") : []}
+            courses={[]}
+            kindLabel={{
+              exam: "시험",
+              assignment: "과제",
+              presentation: "발표",
+              class: "수업",
+              etc: "기타",
+            }}
+          />
+        </main>
+      </>
     );
   if (view === "study-generate")
     return (

@@ -1,5 +1,7 @@
+import { Search, UserRound } from "lucide-react";
 import { notFound } from "next/navigation";
 import { BrandMark } from "@/components/brand-mark";
+import nav from "@/components/navigation.module.css";
 import type { CoreSummaryT } from "@/lib/core-summary";
 import type { ExtractedExamView, QuizSolveView } from "@/lib/data/quizzes";
 import type { SummarizeOutputT } from "@/lib/schemas";
@@ -397,7 +399,7 @@ function QuizCapturePage() {
   return (
     <div className="min-h-screen bg-white text-[var(--color-apple-ink)]">
       <PreviewThemeLock />
-      <PreviewTopbar activeItem="내 문제" />
+      <PreviewTopbar activeItem="복습" />
 
       <main className="dashboard-canvas min-h-[calc(100vh-48px)]">
         <div className="mx-auto w-full max-w-[1080px] px-8 pb-14 pt-8 lg:px-10">
@@ -467,50 +469,37 @@ function PracticeCapturePage() {
   );
 }
 
+/** Static copy of the real GlobalTopbar (same CSS module) for landing captures. */
 function PreviewTopbar({ activeItem = "공부" }: { activeItem?: string }) {
-  const navItems = ["홈", "공부", "내 문제", "복습", "일정", "도구"];
+  const navItems = ["홈", "공부", "복습", "일정", "도구"];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--color-apple-hairline-soft)] bg-white/90 backdrop-blur-xl">
-      <div className="mx-auto flex h-12 max-w-[1440px] items-center gap-3 px-8 lg:px-10">
-        <div className="flex flex-1 items-center gap-2">
-          <BrandMark size={24} />
-          <span
-            className="text-[14px] wght-620 text-[var(--color-apple-ink)]"
-            style={{ letterSpacing: "-0.014em" }}
-          >
-            arch
+    <header className={`${nav.topbar} sticky top-0 z-40`}>
+      <div className={nav.desktopInner}>
+        <span className={nav.brand}>
+          <span aria-hidden className={nav.brandMark}>
+            <BrandMark size={26} monochrome />
           </span>
-        </div>
-
-        <nav
-          aria-label="주 메뉴"
-          className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-[var(--color-apple-hairline-soft)] p-[3px]"
-        >
+          <span className={nav.wordmark}>arch</span>
+          <span className={nav.brandSuffix}>campus</span>
+        </span>
+        <nav aria-label="주 메뉴" className={nav.desktopNav}>
           {navItems.map((item) => (
             <span
               key={item}
               aria-current={item === activeItem ? "page" : undefined}
-              className={`inline-flex h-9 items-center rounded-full px-3 text-[12px] ${
-                item === activeItem
-                  ? "bg-white wght-620 text-[var(--color-apple-ink)] shadow-[0_1px_4px_rgba(0,0,0,0.12)]"
-                  : "wght-560 text-[var(--color-apple-muted)]"
-              }`}
-              style={{ letterSpacing: "-0.012em" }}
+              className={`${nav.desktopTab} ${item === activeItem ? nav.activeTab : ""}`}
             >
               {item}
             </span>
           ))}
         </nav>
-
-        <div className="flex flex-1 items-center justify-end gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-apple-hairline-soft)] bg-[var(--color-apple-pearl)]/60 px-2.5 py-1">
-            <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-apple-action)]" />
-            <span className="text-[11px] wght-560 text-[var(--color-apple-muted)]">1학기</span>
-            <span className="text-[11px] wght-700 text-[var(--color-apple-ink)]">8주차</span>
+        <div className={nav.actions}>
+          <span className="inline-flex h-10 items-center gap-2 rounded-lg border border-line px-3 text-[13px] text-fg-muted">
+            <Search aria-hidden size={15} /> 검색
           </span>
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[linear-gradient(135deg,#7aa6d6,#9b8fe8)] text-[11px] wght-700 text-white">
-            A
+          <span className="flex size-9 items-center justify-center rounded-full border border-line text-fg-muted">
+            <UserRound aria-hidden size={17} />
           </span>
         </div>
       </div>
@@ -637,7 +626,7 @@ function GenerateMoreCard() {
           </div>
           <button
             type="button"
-            className="shrink-0 rounded-full bg-[var(--color-apple-ink)] px-5 py-3 text-[13px] wght-620 text-white shadow-[0_4px_14px_rgba(0,0,0,0.14)]"
+            className="shrink-0 rounded-full bg-accent px-5 py-3 text-[13px] wght-620 text-on-accent"
           >
             문제 더 만들기
           </button>
