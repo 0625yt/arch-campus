@@ -6,6 +6,9 @@
 --                0006 duplicate permissive SELECT policies, 0001 unindexed foreign keys
 -- Behaviour is unchanged: every policy keeps the same condition, only evaluated once per query.
 
+-- Fail fast instead of queueing behind long transactions on busy tables.
+set lock_timeout = '5s';
+
 -- 1) Trigger-only SECURITY DEFINER functions must not be callable over the REST API.
 --    Triggers do not need EXECUTE at fire time, so revoking it is safe.
 do $$
@@ -36,7 +39,7 @@ do $$
 declare p record;
 begin
   for p in
-    select s.tablename, s.policyname
+    select distinct s.tablename, s.policyname
     from pg_policies s
     join pg_policies a
       on a.schemaname = s.schemaname and a.tablename = s.tablename
@@ -44,7 +47,7 @@ begin
      and a.roles = s.roles and a.qual = s.qual
     where s.schemaname = 'public' and s.cmd = 'SELECT' and s.permissive = 'PERMISSIVE'
   loop
-    execute format('drop policy %I on public.%I', p.policyname, p.tablename);
+    execute format('drop policy if exists %I on public.%I', p.policyname, p.tablename);
   end loop;
 end $$;
 
@@ -89,7 +92,8 @@ begin
            c.conrelid,
            string_agg(quote_ident(a.attname), ', ' order by k.ord) as cols,
            string_agg(a.attname, '_' order by k.ord) as col_names,
-           (select relname from pg_class where oid = c.conrelid) as tbl_name
+           (select relname from pg_class where oid = c.conrelid) as tbl_name,
+           c.oid as con_oid
     from pg_constraint c
     cross join lateral unnest(c.conkey) with ordinality k(attnum, ord)
     join pg_attribute a on a.attrelid = c.conrelid and a.attnum = k.attnum
@@ -98,12 +102,17 @@ begin
       and not exists (
         select 1 from pg_index i
         where i.indrelid = c.conrelid
+          and i.indisvalid
+          and i.indpred is null
           and (i.indkey::int2[])[0:cardinality(c.conkey) - 1] @> c.conkey
           and (i.indkey::int2[])[0:cardinality(c.conkey) - 1] <@ c.conkey
       )
     group by c.oid, c.conrelid
   loop
-    idx := left(fk.tbl_name || '_' || fk.col_names, 54) || '_fk_idx';
+    -- Suffix with the constraint oid hash so long names truncated to 63 bytes never collide.
+    idx := left(fk.tbl_name || '_' || fk.col_names, 46) || '_' || left(md5(fk.con_oid::text), 8) || '_fk';
     execute format('create index if not exists %I on %s (%s)', idx, fk.tbl, fk.cols);
   end loop;
 end $$;
+
+reset lock_timeout;
