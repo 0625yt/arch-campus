@@ -31,17 +31,17 @@ export function AiConnections() {
           {AI_PROVIDERS.map((provider) => {
             const available = aiProviderStatus(provider) === "available";
             return (
-              <li key={provider.id} className="flex items-center gap-3.5 py-4">
+              <li key={provider.id} className="flex flex-wrap items-center gap-x-3.5 gap-y-3 py-4">
                 <span
                   aria-hidden
                   className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[var(--color-apple-pearl)] text-[15px] wght-700 text-[var(--color-apple-ink)]"
                 >
                   {provider.name.slice(0, 1)}
                 </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[14.5px] wght-650 text-[var(--color-apple-ink)]">
+                <div className="min-w-[10rem] flex-1">
+                  <p className="wrap-break-word text-[14.5px] wght-650 text-[var(--color-apple-ink)]">
                     <span>{provider.name}</span>
-                    <span className="ml-1.5 text-[11.5px] wght-450 text-[var(--color-apple-muted)]">
+                    <span className="ml-1.5 inline-block text-[11.5px] wght-450 text-[var(--color-apple-muted)]">
                       {provider.company}
                     </span>
                   </p>
@@ -73,7 +73,8 @@ export function AiConnections() {
         </ul>
 
         <p className="mt-4 text-[11px] leading-[1.55] wght-450 text-[var(--color-apple-muted)]">
-          연결하면 요약·문제 생성에 내 요금제 사용량을 쓸 수 있어요. 언제든 여기서 해제할 수 있어요.
+          각 회사가 외부 앱 연결을 허용하는 대로 하나씩 열어요. 연결한 계정은 언제든 여기서 해제할
+          수 있어요.
         </p>
       </div>
     </section>

@@ -17,7 +17,7 @@ export interface AiProvider {
   company: string;
   /** Button label when the connection is available. */
   loginLabel: string;
-  /** What a connected account will be used for. */
+  /** What a connected account will be used for — shown only once available. */
   description: string;
   /** Why it is not available yet — shown while the button is disabled. */
   pendingNote: string;
@@ -33,7 +33,7 @@ export const AI_PROVIDERS: readonly AiProvider[] = [
     name: "ChatGPT",
     company: "OpenAI",
     loginLabel: "ChatGPT로 로그인",
-    description: "요금제 사용량으로 자료 요약과 문제 생성을 돌려요",
+    description: "ChatGPT 요금제 사용량으로 자료 요약과 문제 생성을 돌려요",
     pendingNote: "OpenAI 승인을 기다리고 있어요",
     envFlag: "AI_CONNECT_OPENAI",
     loginPath: null,
@@ -43,7 +43,7 @@ export const AI_PROVIDERS: readonly AiProvider[] = [
     name: "Claude",
     company: "Anthropic",
     loginLabel: "Claude로 로그인",
-    description: "Claude 구독으로 요약과 질문 답변을 받아요",
+    description: "Claude 계정으로 요약과 질문 답변을 받아요",
     pendingNote: "Anthropic에 연결 방법을 문의했어요",
     envFlag: "AI_CONNECT_ANTHROPIC",
     loginPath: null,
@@ -53,7 +53,7 @@ export const AI_PROVIDERS: readonly AiProvider[] = [
     name: "Gemini",
     company: "Google",
     loginLabel: "Gemini로 로그인",
-    description: "Gemini 구독으로 요약과 문제 생성을 돌려요",
+    description: "Gemini 계정으로 요약과 문제 생성을 돌려요",
     pendingNote: "외부 앱 연결 방법을 확인하고 있어요",
     envFlag: "AI_CONNECT_GOOGLE",
     loginPath: null,
