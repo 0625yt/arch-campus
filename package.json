@@ -101,6 +101,7 @@
     "fast-json-stable-stringify": "2.1.0",
     "fflate": "^0.8.3",
     "file-type": "^22.3.0",
+    "idb-keyval": "^6.3.0",
     "js-tiktoken": "1.0.21",
     "lru-cache": "11.5.4",
     "lucide-react": "^1.73.0",
@@ -118,6 +119,7 @@
     "tailwind-merge": "^3.7.0",
     "ts-fsrs": "^5.4.2",
     "unpdf": "1.9.1",
+    "wavesurfer.js": "^8.1.1",
     "web-push": "^3.6.7",
     "zod": "^4.6.7"
   },

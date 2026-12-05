@@ -289,6 +289,64 @@ export interface Database {
         Update: Partial<Database["public"]["Tables"]["assignment_workspaces"]["Row"]>;
         Relationships: [];
       };
+      lecture_recordings: {
+        Row: {
+          id: string;
+          owner_id: string;
+          course_id: string | null;
+          title: string;
+          source: "record" | "upload";
+          recorded_at: string;
+          duration_seconds: number;
+          mime_type: string;
+          size_bytes: number;
+          storage_path: string | null;
+          audio_expires_at: string | null;
+          audio_deleted_at: string | null;
+          status: "uploading" | "processing" | "ready" | "error";
+          stage: "transcribing" | "organizing" | null;
+          error_message: string | null;
+          bookmarks: Json;
+          transcript_source: "gemini" | "live" | null;
+          transcript: Json | null;
+          notes: Json | null;
+          linked_material_ids: string[];
+          consent_at: string;
+          cost_usd: number;
+          processing_started_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          owner_id: string;
+          course_id?: string | null;
+          title: string;
+          source: "record" | "upload";
+          recorded_at?: string;
+          duration_seconds: number;
+          mime_type: string;
+          size_bytes: number;
+          storage_path?: string | null;
+          audio_expires_at?: string | null;
+          audio_deleted_at?: string | null;
+          status?: "uploading" | "processing" | "ready" | "error";
+          stage?: "transcribing" | "organizing" | null;
+          error_message?: string | null;
+          bookmarks?: Json;
+          transcript_source?: "gemini" | "live" | null;
+          transcript?: Json | null;
+          notes?: Json | null;
+          linked_material_ids?: string[];
+          consent_at: string;
+          cost_usd?: number;
+          processing_started_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["lecture_recordings"]["Insert"]>;
+        Relationships: [];
+      };
       tool_conversations: {
         Row: {
           id: string;

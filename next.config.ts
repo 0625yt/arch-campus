@@ -8,7 +8,7 @@ import type { NextConfig } from "next";
  *   - X-Frame-Options DENY: clickjacking. iframe으로 우리 페이지 끼우기 금지
  *   - X-Content-Type-Options nosniff: MIME 스니핑 차단 (XSS 보조)
  *   - Referrer-Policy: 외부 사이트로 사용자 URL 일부만 전달 (개인정보 줄임)
- *   - Permissions-Policy: 카메라·마이크·위치 거부 — 우리는 이 권한 안 씀
+ *   - Permissions-Policy: 카메라·위치 거부. 마이크는 강의 녹음·음성 입력 때문에 같은 출처만 허용
  *   - COOP same-origin: cross-origin window opener 격리 (Spectre 류 방어)
  *   - X-DNS-Prefetch-Control on: 사용자 경험 (안전한 prefetch)
  *   - CSP Report-Only: 일주일 violation 보고 받고 enforce 전환
@@ -38,6 +38,8 @@ const CSP_REPORT_ONLY = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
+  // Lecture recordings play from IndexedDB blobs on the recording device.
+  "media-src 'self' blob:",
   `frame-src 'self' https://${SUPABASE_PROJECT_HOST}`,
   // Anthropic 미리 화이트리스트 — 향후 클라이언트 streaming(useChat) 도입 시 enforce 전환에서 막히지 않게
   `connect-src 'self' https://${SUPABASE_PROJECT_HOST} wss://${SUPABASE_PROJECT_HOST} https://api.anthropic.com`,
@@ -55,7 +57,7 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   {
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
+    value: "camera=(), microphone=(self), geolocation=(), payment=(), usb=(), interest-cohort=()",
   },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   { key: "X-DNS-Prefetch-Control", value: "on" },
@@ -91,6 +93,7 @@ const nextConfig: NextConfig = {
     "/api/wizards/**/*": ["./src/prompts/**/*.md"],
     "/api/tools/conversations/*/turns": ["./src/prompts/**/*.md"],
     "/api/courses/*/exam-instructions": ["./src/prompts/exam-instructions.md"],
+    "/api/lectures/**/*": ["./src/prompts/lecture-*.md"],
   },
 
   async headers() {

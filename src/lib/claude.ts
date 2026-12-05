@@ -56,7 +56,9 @@ export type ToolKind =
   | "exam-solve"
   | "chat"
   | "chat-free"
-  | "pdf-ocr";
+  | "pdf-ocr"
+  | "lecture-transcribe"
+  | "lecture-notes";
 
 /** Actual defaults, before environment overrides. See docs/AI-MODELS.md. */
 export const TOOL_MODEL: Record<ToolKind, string> = {
@@ -80,6 +82,10 @@ export const TOOL_MODEL: Record<ToolKind, string> = {
   chat: MODELS.geminiFlashLite,
   "chat-free": MODELS.geminiFlashLite,
   "pdf-ocr": MODELS.geminiFlashLite,
+  // Audio input is billed at the audio rate; 3.1 Flash-Lite has the lowest published one.
+  "lecture-transcribe": MODELS.geminiFlashLite31,
+  // Text-only step, kept separate so it can move to a user-linked provider later.
+  "lecture-notes": MODELS.geminiFlashLite,
 };
 
 export const TOOL_ENV_KEY: Record<ToolKind, string> = {
@@ -103,6 +109,8 @@ export const TOOL_ENV_KEY: Record<ToolKind, string> = {
   chat: "CHAT",
   "chat-free": "CHAT_FREE",
   "pdf-ocr": "PDF_OCR",
+  "lecture-transcribe": "LECTURE_TRANSCRIBE",
+  "lecture-notes": "LECTURE_NOTES",
 };
 
 export type ModelVendor = "anthropic" | "google";
@@ -175,6 +183,12 @@ function resolveModel(tool: ToolKind): string {
 /** Resolves the same model used by generation, vision and streaming calls. */
 export function getModelIdFor(tool: ToolKind): string {
   return resolveModel(tool);
+}
+
+/** Only Gemini accepts audio input among our providers; vendor switches never apply. */
+function resolveAudioModel(tool: ToolKind): string {
+  const resolved = resolveModel(tool);
+  return getModelVendor(resolved) === "google" ? resolved : TOOL_MODEL[tool];
 }
 
 const ANTHROPIC_CACHE_1H: ProviderOptions = {
@@ -772,6 +786,64 @@ export async function generateWithFile({
   };
 }
 
+export interface GenerateAudioInput {
+  tool: ToolKind;
+  rulePrompt: string;
+  /** Gemini Files API URI (https://generativelanguage.googleapis.com/v1beta/files/...). */
+  fileUri: string;
+  mediaType: string;
+  userText: string;
+  maxTokens?: number;
+  timeoutMs?: number;
+  abortSignal?: AbortSignal;
+}
+
+/**
+ * Audio understanding through an uploaded Gemini file. Inline bytes are capped at
+ * 20MB per request, so lecture audio always goes through the Files API.
+ */
+export async function generateWithAudio({
+  tool,
+  rulePrompt,
+  fileUri,
+  mediaType,
+  userText,
+  maxTokens = 32_000,
+  timeoutMs,
+  abortSignal,
+}: GenerateAudioInput): Promise<GenerateResult> {
+  assertAiCallsEnabled();
+  maxTokens = limitOutputTokens(maxTokens);
+  assertInputTokenBudget([INJECTION_GUARD, rulePrompt, userText]);
+  const modelId = resolveAudioModel(tool);
+  const vendor = getModelVendor(modelId);
+  const result = await callModel({
+    modelId,
+    vendor,
+    system: [{ role: "system", content: INJECTION_GUARD + rulePrompt }],
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "file", data: new URL(fileUri), mediaType },
+          { type: "text", text: userText },
+        ],
+      },
+    ],
+    maxTokens,
+    temperature: 0,
+    tool,
+    timeoutMs,
+    abortSignal,
+  });
+  if (result.finishReason === "length") {
+    console.warn(`[llm] ${tool} (audio) hit maxOutputTokens — truncated. model=${modelId}`);
+  }
+  const usage = extractUsage(result, vendor);
+  logLlmStats(tool, modelId, usage);
+  return { text: result.text, modelId, usage, finishReason: result.finishReason };
+}
+
 /**
  * AI Chat — streamText 진입점.
  *
@@ -948,6 +1020,30 @@ const PRICING = {
   // Gemini 3.1 Pro ($2 입력 / $12 출력, ≤200k). Vision(시간표·강계) 담당. 명시 캐시 안 쓰면 0.
   gemini31Pro: { input: 2, cacheWrite1h: 0, cacheRead: 0, output: 12 },
 } as const;
+
+/**
+ * Published audio input rates (USD per 1M tokens). Unknown tiers use a conservative
+ * rate so a routing change can only overstate cost.
+ */
+const AUDIO_INPUT_RATE: Partial<Record<ModelTier, number>> = {
+  flashLite31: 0.5,
+  flash: 1,
+  flashLite: 1,
+};
+
+/** Cost when `audioTokens` of the input were audio; the remainder uses text rates. */
+export function estimateAudioCost(
+  usage: GenerateUsage,
+  modelId: string,
+  audioTokens: number,
+): number {
+  const audio = Math.min(Math.max(0, audioTokens), usage.inputTokens);
+  const rate = AUDIO_INPUT_RATE[modelTier(modelId)] ?? 3;
+  return (
+    estimateCost({ ...usage, inputTokens: usage.inputTokens - audio }, modelId) +
+    (audio * rate) / 1_000_000
+  );
+}
 
 export function estimateCost(usage: GenerateUsage, modelId: string): number {
   const tier = modelTier(modelId);
