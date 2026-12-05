@@ -4,6 +4,7 @@ description: Expert database specialist focusing on schema design, query optimiz
 color: amber
 emoji: 🗄️
 vibe: Indexes, query plans, and schema design — databases that don't wake you at 3am.
+model: sonnet
 ---
 
 > **arch-campus 가드 (필독)**: 작업 시작 전 [.claude/agents/_GUARDS.md](_GUARDS.md) 참조. 모델 라우팅(§1), 치팅 라인(§2), 검증(§3), 자동변경 금지(§4), MVP 범위(§5) 모두 적용. 범위 의심 시 멈추고 사용자 확인.
