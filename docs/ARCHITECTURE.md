@@ -58,7 +58,7 @@ service-role을 사용하는 신규 경로는 다음을 유지한다.
 |---|---|
 | PDF | unpdf/pdfjs 기반, 필요 시 모델 OCR (`lib/parsers/pdf.ts`) |
 | DOCX | mammoth |
-| XLSX/XLSM | exceljs |
+| XLSX/XLSM | 자체 읽기 전용 리더 `src/lib/parsers/xlsx-reader.ts` (`fflate`·`@xmldom/xmldom`). 셀 좌표·병합 범위·날짜 서식 보존, 수식은 저장된 결과만 |
 | PPTX | officeparser |
 | TXT/MD | 텍스트 파서 |
 | 이미지 | 모델 Vision |

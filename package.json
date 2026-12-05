@@ -82,9 +82,10 @@
     "@supabase/supabase-js": "^2.117.3",
     "@upstash/ratelimit": "^2.2.0",
     "@upstash/redis": "^1.39.0",
+    "@xmldom/xmldom": "^0.9.12",
     "ai": "^6.0.307",
     "clsx": "^2.1.1",
-    "exceljs": "^4.4.0",
+    "fflate": "^0.8.3",
     "file-type": "^22.2.0",
     "lucide-react": "^1.57.0",
     "mammoth": "^1.13.0",
@@ -122,9 +123,6 @@
   "overrides": {
     "mammoth": {
       "argparse": "2.0.1"
-    },
-    "exceljs": {
-      "uuid": "11.1.1"
     }
   }
 }

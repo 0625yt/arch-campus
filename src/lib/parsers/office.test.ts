@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
-import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import { parseDocx, parsePptx, parseXlsx } from "./office";
+import { buildXlsx } from "./xlsx-fixture";
 
 describe("PPTX text extraction", () => {
   it("preserves Korean slide text through the OfficeParser 8 generator API", async () => {
@@ -29,16 +29,17 @@ describe("Office file regression", () => {
   });
 
   it("preserves XLSX cached formula results and rich text", async () => {
-    const workbook = new ExcelJS.Workbook();
-    const sheet = workbook.addWorksheet("가상 성적");
-    sheet.addRow(["항목", "점수"]);
-    sheet.addRow(["중간고사", 30]);
-    sheet.addRow(["기말고사", 40]);
-    sheet.addRow([
-      { richText: [{ text: "총" }, { text: "점" }] },
-      { formula: "SUM(B2:B3)", result: 70 },
+    const bytes = buildXlsx([
+      {
+        name: "가상 성적",
+        rows: [
+          ["항목", "점수"],
+          ["중간고사", 30],
+          ["기말고사", 40],
+          [{ rich: ["총", "점"] }, { formula: "SUM(B2:B3)", result: 70 }],
+        ],
+      },
     ]);
-    const bytes = new Uint8Array((await workbook.xlsx.writeBuffer()) as ArrayBuffer);
     const result = await parseXlsx({ filename: "grades.xlsx", bytes });
     expect(result.text).toContain("# 가상 성적");
     expect(result.text).toContain("총점 | 70");
