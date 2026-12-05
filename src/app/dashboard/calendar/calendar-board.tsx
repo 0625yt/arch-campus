@@ -12,6 +12,7 @@ import { Popover } from "@/components/popover";
 import {
   ACADEMIC_EVENT_COLOR,
   calendarEventBackground,
+  calendarEventInk,
   eventColor,
   KIND_FALLBACK_COLOR,
 } from "@/lib/calendar-event-style";
@@ -855,7 +856,7 @@ export function CalendarBoard({
 
             <section
               aria-label="월간 달력"
-              className="mt-1 grid gap-px overflow-hidden rounded-[10px] bg-[var(--color-apple-hairline)]"
+              className="mt-1 grid gap-px overflow-hidden rounded-[10px] bg-[var(--color-line)] ring-1 ring-[var(--color-line)]"
             >
               {Array.from({ length: cells.length / 7 }, (_, index) => {
                 const week = cells.slice(index * 7, index * 7 + 7);
@@ -1483,6 +1484,8 @@ function EventChip({
   const isDark = useIsDark();
   const opacity = selected ? 18 : 0;
   const backgroundColor = calendarEventBackground(event, isDark, opacity);
+  const ink =
+    backgroundColor === "transparent" ? "var(--color-apple-ink)" : calendarEventInk(event, isDark);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Exams and deadlines carry a short kind tag and heavier text so they stand out from classes.
   const studyTag = isStudyEvent(event) ? STUDY_TAG[event.kind] : null;
@@ -1535,7 +1538,7 @@ function EventChip({
         className={`relative flex w-full items-center rounded-[3px] px-1 py-0 text-left text-[11px] leading-[1.4] ${weight}`}
         style={{
           backgroundColor,
-          color: "var(--color-apple-ink)",
+          color: ink,
           letterSpacing: "-0.03em",
         }}
       >
@@ -1562,7 +1565,7 @@ function EventChip({
       }`}
       style={{
         backgroundColor,
-        color: "var(--color-apple-ink)",
+        color: ink,
         letterSpacing: "-0.03em",
       }}
     >

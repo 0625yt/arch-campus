@@ -164,6 +164,58 @@ export function courseTintDark(name: string, color?: string | null): string {
   return `rgb(${r}, ${g}, ${b})`;
 }
 
+/*
+ * Pastel tone — 입력 색의 hue만 남기고 채도·명도를 고정해 어떤 색이 들어와도
+ * 같은 "안개 파스텔" 가족이 되게 한다. 사용자가 고른 진한 색(#e0445e 등)이나
+ * 탁한 기본색(#cca06b)도 시간표·캘린더에서는 같은 밝기의 연한 면으로 정리된다.
+ * hue band별 보정: 노랑은 금방 탁해 보여 채도를 올리고, 초록·청록은 형광처럼
+ * 보이기 쉬워 채도를 내린다.
+ */
+function pastelBand(h: number): { s: number; l: number } {
+  if (h >= 38 && h < 75) return { s: 82, l: -1 };
+  if (h >= 75 && h < 200) return { s: 46, l: 0 };
+  if (h >= 200 && h < 290) return { s: 72, l: 0 };
+  return { s: 74, l: 0 };
+}
+
+function pastelHsl(rgb: RGB, lightness: number): string {
+  const { h, s } = rgbToHsl(rgb);
+  const hue = Math.round(h);
+  if (s < 6) return `hsl(${hue} 8% ${lightness + 1}%)`;
+  const band = pastelBand(h);
+  return `hsl(${hue} ${band.s}% ${lightness + band.l}%)`;
+}
+
+/** Pastel fill (light mode) from any hex. lightness 93 = 기본 면, 96 = 아주 옅은 면. */
+export function hexPastel(hex: string, lightness = 93): string {
+  return pastelHsl(parseHex(hex) ?? { r: 122, g: 166, b: 214 }, lightness);
+}
+
+/** Pastel hairline border — 면보다 한 단 진한 같은 hue. */
+export function hexPastelBorder(hex: string): string {
+  const { h, s } = rgbToHsl(parseHex(hex) ?? { r: 122, g: 166, b: 214 });
+  const hue = Math.round(h);
+  if (s < 6) return `hsl(${hue} 6% 80% / 0.9)`;
+  return `hsl(${hue} ${Math.min(60, pastelBand(h).s)}% 78% / 0.75)`;
+}
+
+/** Text ink on a pastel fill — same hue, deep and calm (AA on the 93% fill). */
+export function hexPastelInk(hex: string): string {
+  const { h, s } = rgbToHsl(parseHex(hex) ?? { r: 122, g: 166, b: 214 });
+  const hue = Math.round(h);
+  if (s < 6) return `hsl(${hue} 8% 24%)`;
+  return `hsl(${hue} 42% 24%)`;
+}
+
+function rgbHex({ r, g, b }: RGB): string {
+  return `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** Course color resolved to a hex (DB color or name-hash palette). */
+export function courseHex(name: string, color?: string | null): string {
+  return rgbHex(courseRgb(name, color));
+}
+
 /** Shared fill for the timetable and course events on the calendar grid. */
 export function courseScheduleBackground(
   name: string,
@@ -171,8 +223,7 @@ export function courseScheduleBackground(
   isDark: boolean,
 ): string {
   if (isDark) return courseTintDark(name, color);
-  const { r, g, b } = courseAccentRgb(name, color);
-  return `color-mix(in srgb, rgb(${r} ${g} ${b}) 22%, var(--color-bg))`;
+  return pastelHsl(courseRgb(name, color), 93);
 }
 
 /** hover 액센트 — 한 단 진하게 (그래도 연함). */

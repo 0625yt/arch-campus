@@ -538,6 +538,7 @@ html[data-theme="dark"] .dark-surface-card::after {
 /* 다크 시간표 셀 — 배경색은 JS courseTintDark()가 불투명 색으로 직접 준다
    (alpha 합성 진흙기 원천 차단, Saturn·Notion 톤). 여기선 글래스 표면감만. */
 html[data-theme="dark"] .tt-cell {
+  color: var(--color-fg);
   background-image:
     radial-gradient(
       120% 90% at 0% 0%,

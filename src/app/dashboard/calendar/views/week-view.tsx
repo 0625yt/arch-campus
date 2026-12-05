@@ -2,7 +2,7 @@
 
 import { Repeat2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { calendarEventBackground, eventColorThemed } from "@/lib/calendar-event-style";
+import { calendarEventSurface } from "@/lib/calendar-event-style";
 import type { EventView } from "@/lib/data/events";
 import { formatEventCompact, formatEventLabel } from "@/lib/format-event";
 import { weekdayOfDateKey } from "@/lib/kst";
@@ -287,7 +287,6 @@ export function WeekView({
                   {positioned.map(({ event, topPx, heightPx, columnIdx, totalColumns }) => {
                     const widthPct = 100 / totalColumns;
                     const leftPct = columnIdx * widthPct;
-                    const color = eventColorThemed(event, isDark);
                     const adjustedTop = topPx - startHour * HOUR_HEIGHT_PX;
                     // 시작 시간이 startHour 이전이면 그리드에서 숨김 (시간표 모드 06시 이전 X)
                     if (adjustedTop + heightPx <= 0) return null;
@@ -302,15 +301,13 @@ export function WeekView({
                           onSelectEvent?.(event, rect);
                         }}
                         title={formatEventLabel(event)}
-                        className="absolute z-[2] overflow-hidden rounded-[4px] px-1.5 py-[2px] text-left transition-all hover:z-10 hover:brightness-95 hover:shadow-[0_2px_8px_-2px_rgba(0,0,0,0.18)]"
+                        className="absolute z-[2] overflow-hidden rounded-[6px] px-1.5 py-[2px] text-left transition-all hover:z-10 hover:brightness-95 hover:shadow-[0_2px_8px_-2px_rgba(0,0,0,0.18)]"
                         style={{
                           top: Math.max(0, adjustedTop),
                           height: heightPx + Math.min(0, adjustedTop),
                           left: `calc(${leftPct}% + 2px)`,
                           width: `calc(${widthPct}% - 4px)`,
-                          backgroundColor: calendarEventBackground(event, isDark, 28),
-                          borderLeft: `2.5px solid ${color}`,
-                          color: "var(--color-apple-ink)",
+                          ...calendarEventSurface(event, isDark),
                           letterSpacing: "-0.012em",
                         }}
                       >

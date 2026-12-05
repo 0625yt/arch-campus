@@ -14,7 +14,12 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { GpaSummary } from "@/lib/academic";
-import { courseAccentRgb, courseScheduleBackground } from "@/lib/course-palette";
+import {
+  courseAccentRgb,
+  courseHex,
+  courseScheduleBackground,
+  hexPastelInk,
+} from "@/lib/course-palette";
 import type { CourseListItem } from "@/lib/data/materials";
 import {
   buildTimetable,
@@ -363,7 +368,10 @@ function TimetableGrid({
                     const accent = courseAccentRgb(course.courseName, course.color);
                     const laneWidth = 100 / laneCount;
                     const inset = isMobile || laneCount > 1 ? 1.5 : 3;
-                    const cellStyle: CSSProperties & { "--tt-accent-rgb": string } = {
+                    const cellStyle: CSSProperties & {
+                      "--tt-accent-rgb": string;
+                      "--tt-ink": string;
+                    } = {
                       top: `${top + 2}px`,
                       height: `${cellH}px`,
                       left: `calc(${lane * laneWidth}% + ${inset}px)`,
@@ -374,6 +382,7 @@ function TimetableGrid({
                         isDark,
                       ),
                       "--tt-accent-rgb": `${accent.r} ${accent.g} ${accent.b}`,
+                      "--tt-ink": hexPastelInk(courseHex(course.courseName, course.color)),
                     };
                     const location = course.location?.trim();
                     return (
