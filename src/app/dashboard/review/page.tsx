@@ -46,10 +46,7 @@ function ReviewLoadError({ retryHref }: { retryHref: string }) {
     <AppleShell width="wide">
       <ReviewSectionTabs current="review" />
       <PageHeader title="오답 복습" />
-      <section
-        role="alert"
-        className="mt-5 rounded-xl border border-l-4 border-line border-l-warn bg-bg p-5 sm:p-6"
-      >
+      <section role="alert" className="mt-5 glass-card rounded-[18px] p-5 sm:p-6">
         <h2 className="text-lg wght-620 text-fg">복습 목록을 불러오지 못했어요</h2>
         <p className="mt-1.5 text-sm text-fg-muted">
           복습할 문제가 없는 게 아니라 잠깐 연결이 끊긴 거예요. 잠시 후 다시 불러와 주세요.
@@ -223,7 +220,7 @@ export default async function ReviewPage({
       {hasItems && !selected && (
         <section
           aria-label="다음 복습"
-          className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 rounded-xl border border-line-strong bg-bg p-4 sm:p-5"
+          className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 glass-card rounded-[18px] p-4 sm:p-5"
         >
           <div className="flex min-w-0 items-start gap-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-line bg-surface text-accent">

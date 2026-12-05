@@ -679,7 +679,7 @@ export function CalendarBoard({
       </div>
       <section
         aria-busy={rangeLoading}
-        className="fade-up fade-up-1 bg-white p-3 sm:elev-1 sm:rounded-[18px] sm:p-7"
+        className="fade-up fade-up-1 glass-card rounded-[18px] p-3 sm:p-7"
       >
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 sm:flex sm:flex-wrap">
           <h2 className="col-start-1 row-start-1 text-[20px] wght-620 text-[var(--color-apple-ink)] sm:text-[22px]">
@@ -1192,7 +1192,7 @@ function ScaleToggle({
     <div
       role="tablist"
       aria-label="보기 스케일"
-      className="inline-flex shrink-0 items-center gap-0.5 rounded-[8px] bg-[var(--color-apple-pearl)] p-0.5"
+      className="inline-flex shrink-0 items-center gap-0.5 rounded-[12px] bg-[var(--color-apple-pearl)] p-0.5"
     >
       {opts.map((o, index) => {
         const active = scale === o.value;
@@ -1224,9 +1224,9 @@ function ScaleToggle({
                 [next]?.focus();
               onChange(opts[next].value);
             }}
-            className={`inline-flex h-11 min-w-11 items-center justify-center rounded-[6px] px-2 text-[12px] transition-colors ${
+            className={`inline-flex h-11 min-w-11 items-center justify-center rounded-[10px] px-2 text-[12px] transition-colors ${
               active
-                ? "wght-620 bg-white text-[var(--color-apple-ink)] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+                ? "wght-620 bg-bg text-[var(--color-apple-ink)] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
                 : "wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
             }`}
             style={{ letterSpacing: "-0.012em" }}
@@ -1249,9 +1249,12 @@ function LayerFilters({
   onChange: (next: CalendarLayer[] | null) => void;
 }) {
   const controlClass =
-    "min-h-11 rounded-lg border border-line px-2.5 text-xs font-semibold text-fg-muted transition-colors hover:bg-surface aria-pressed:border-[var(--color-accent)] aria-pressed:bg-[var(--color-accent-soft)] aria-pressed:text-fg sm:px-3";
+    "min-h-11 rounded-[10px] px-2.5 text-xs font-semibold text-fg-muted transition-colors hover:text-fg aria-pressed:bg-bg aria-pressed:text-fg aria-pressed:shadow-[0_1px_2px_rgba(0,0,0,0.08)] sm:px-3";
   return (
-    <fieldset aria-label="표시할 일정" className="flex shrink-0 gap-1.5 sm:flex-wrap">
+    <fieldset
+      aria-label="표시할 일정"
+      className="flex min-w-0 shrink-0 gap-0.5 rounded-[12px] border-0 bg-[var(--color-apple-pearl)] p-0.5 sm:flex-wrap"
+    >
       <button
         type="button"
         aria-pressed={all}

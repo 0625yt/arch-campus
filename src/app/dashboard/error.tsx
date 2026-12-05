@@ -20,7 +20,7 @@ export default function DashboardError({
 
   return (
     <div className="flex min-h-[60vh] items-center justify-center px-6 py-16">
-      <div className="elev-1 w-full max-w-[480px] rounded-[18px] bg-white px-7 py-9 text-center sm:px-10 sm:py-12">
+      <div className="glass-card w-full max-w-[480px] rounded-[18px] px-7 py-9 text-center sm:px-10 sm:py-12">
         <div
           className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--color-urgent)]/10 text-[20px] text-[var(--color-urgent)]"
           aria-hidden

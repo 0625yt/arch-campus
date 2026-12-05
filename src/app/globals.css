@@ -16,16 +16,17 @@
 
   /* 그레이스케일 — #000 절대 X. 한 단계 한 단계 의도적으로 좁힘 */
   --color-bg: #ffffff;
-  --color-surface: #fafaf8;
-  --color-surface-strong: #f4f3ef;
-  --color-line: #ececea;
-  --color-line-strong: #d8d6d2;
+  /* 2026-12-05: cool neutral greys (Apple system grey family) instead of warm paper. */
+  --color-surface: #f5f5f7;
+  --color-surface-strong: #ebebf0;
+  --color-line: #e5e5ea;
+  --color-line-strong: #d2d2d7;
 
-  --color-fg: #1c1c1a;
-  --color-fg-strong: #0c0c0b;
-  --color-fg-muted: #6f6e6a;
-  --color-fg-subtle: #a3a19c;
-  --color-fg-disabled: #c8c6c1;
+  --color-fg: #1d1d1f;
+  --color-fg-strong: #0b0b0c;
+  --color-fg-muted: #636368;
+  --color-fg-subtle: #a1a1a6;
+  --color-fg-disabled: #c7c7cc;
 
   /* 액센트 — 코발트 블루 (학생 거부감 적음, AI 흔한 인디고/바이올렛 회피) */
   --color-accent: #1d4ed8;
@@ -50,7 +51,7 @@
   --color-apple-action-hover: #005bb8;
   --color-apple-ink: #1d1d1f;
   --color-apple-pearl: #f5f5f7;
-  --color-apple-muted: #6e6e73;
+  --color-apple-muted: #636368;
   --color-apple-hairline: #d2d2d7;
   --color-apple-hairline-soft: rgba(0, 0, 0, 0.08);
 
@@ -296,8 +297,25 @@ html[data-theme="dark"] .auth-light [class*="bg-white/"]:not(.dark-keep-white) {
  * /dashboard/* 모든 페이지의 .dashboard-canvas 래퍼에 적용.
  */
 .dashboard-canvas {
+  /* Frosted card surface: cards read as pastel glass over a soft colour field. */
+  --glass-bg: rgb(255 255 255 / 0.74);
+  --glass-border: rgb(255 255 255 / 0.9);
+  --glass-shadow: 0 1px 2px rgb(15 23 42 / 4%), 0 12px 32px -14px rgb(30 41 82 / 14%);
   background-color: var(--color-surface);
-  background-image: none;
+  /* Attachment stays with the scroll box, so the colour field holds still while content moves. */
+  background-image:
+    radial-gradient(42% 38% at 8% 0%, rgb(196 220 255 / 0.55), transparent 70%),
+    radial-gradient(36% 34% at 96% 6%, rgb(232 222 255 / 0.6), transparent 72%),
+    radial-gradient(40% 40% at 90% 100%, rgb(255 226 214 / 0.42), transparent 70%),
+    radial-gradient(38% 36% at 0% 96%, rgb(212 242 230 / 0.45), transparent 70%);
+}
+
+.glass-card {
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
 }
 
 /*
@@ -308,8 +326,13 @@ html[data-theme="dark"] .auth-light [class*="bg-white/"]:not(.dark-keep-white) {
  * blob은 상단 코발트 한 줄만 0.06으로 극히 옅게 — "보라 멍" 없이 미세한 깊이감만.
  */
 html[data-theme="dark"] .dashboard-canvas {
+  --glass-bg: rgb(30 32 40 / 0.66);
+  --glass-border: rgb(255 255 255 / 0.08);
+  --glass-shadow: 0 1px 0 rgb(255 255 255 / 4%) inset, 0 16px 36px -18px rgb(0 0 0 / 60%);
   background-color: var(--color-bg);
-  background-image: none;
+  background-image:
+    radial-gradient(40% 36% at 6% 0%, rgb(70 110 200 / 0.18), transparent 70%),
+    radial-gradient(36% 34% at 96% 8%, rgb(130 100 200 / 0.14), transparent 72%);
 }
 
 /*

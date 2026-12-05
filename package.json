@@ -21,6 +21,7 @@
     "prepare": "husky",
     "check:docs": "node scripts/check-docs.mjs",
     "test:db-security": "node --env-file=.env.local scripts/test-db-security.mjs",
+    "test:assignment-db": "node --env-file=.env.local scripts/test-assignment-workspaces-db.mjs",
     "test:live-auth": "node --import tsx --env-file=.env.local scripts/test-live-auth.mjs",
     "test:authenticated-browser": "node --env-file=.env.local scripts/test-authenticated-browser.mjs",
     "test:live-ai": "RUN_LLM_EVAL=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run src/lib/eval/quiz-grading.integration.test.ts src/lib/eval/quiz-verifier.integration.test.ts",
@@ -100,6 +101,7 @@
     "fast-json-stable-stringify": "2.1.0",
     "fflate": "^0.8.3",
     "file-type": "^22.3.0",
+    "idb-keyval": "^6.3.0",
     "js-tiktoken": "1.0.21",
     "lru-cache": "11.5.4",
     "lucide-react": "^1.73.0",
@@ -117,6 +119,7 @@
     "tailwind-merge": "^3.7.0",
     "ts-fsrs": "^5.4.2",
     "unpdf": "1.9.1",
+    "wavesurfer.js": "^8.1.1",
     "web-push": "^3.6.7",
     "zod": "^4.6.7"
   },

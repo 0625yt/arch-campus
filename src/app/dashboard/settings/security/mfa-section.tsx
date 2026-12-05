@@ -108,7 +108,7 @@ export function MfaSection({ className }: { className?: string }) {
 
   return (
     <section className={className}>
-      <div className="elev-1 rounded-[18px] bg-white px-7 py-8 sm:px-9">
+      <div className="glass-card rounded-[18px] px-7 py-8 sm:px-9">
         <div className="flex items-baseline justify-between gap-3">
           <h2
             className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]"

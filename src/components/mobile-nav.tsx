@@ -38,11 +38,7 @@ export function MobileTabBar() {
   const pathname = usePathname();
 
   return (
-    <nav
-      aria-label="주 메뉴"
-      className={cn(styles.mobileTabBar, "sticky bottom-0 z-30 md:hidden")}
-      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
-    >
+    <nav aria-label="주 메뉴" className={cn(styles.mobileTabBar, "z-30 md:hidden")}>
       <ul className={styles.mobileTabs}>
         {NAV.map(({ href, label, Icon }) => {
           const active = isNavActive(pathname, href);

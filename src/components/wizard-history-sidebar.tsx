@@ -243,7 +243,7 @@ export function WizardHistorySidebar({
           type="button"
           onClick={toggle}
           aria-label="이전에 만든 것 열기"
-          className="fixed right-4 bottom-[72px] z-40 inline-flex h-10 items-center gap-1.5 rounded-full border border-[var(--color-apple-hairline)] bg-white/95 px-3.5 text-[12px] wght-560 text-[var(--color-apple-ink)] shadow-[0_4px_12px_-2px_rgba(0,0,0,0.12)] backdrop-blur-md transition-colors hover:border-[var(--color-apple-action)]/40 hover:text-[var(--color-apple-action)] lg:hidden"
+          className="fixed right-4 bottom-[calc(84px+env(safe-area-inset-bottom))] z-40 inline-flex h-10 items-center gap-1.5 rounded-full border border-[var(--color-apple-hairline)] bg-white/95 px-3.5 text-[12px] wght-560 text-[var(--color-apple-ink)] shadow-[0_4px_12px_-2px_rgba(0,0,0,0.12)] backdrop-blur-md transition-colors hover:border-[var(--color-apple-action)]/40 hover:text-[var(--color-apple-action)] lg:hidden"
           style={{
             letterSpacing: "-0.012em",
             bottom: "calc(72px + env(safe-area-inset-bottom))",

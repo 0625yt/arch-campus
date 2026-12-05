@@ -95,7 +95,10 @@ export function SummaryPane({
           materialId={materialId}
         />
       ) : (
-        <section className="rounded-[18px] bg-white p-5 sm:p-7" aria-busy={loading}>
+        <section
+          className="rounded-[18px] border border-[var(--glass-border)] bg-[color-mix(in_srgb,var(--color-bg)_92%,transparent)] shadow-[var(--glass-shadow)] p-5 sm:p-7"
+          aria-busy={loading}
+        >
           {loading ? (
             <p role="status" className="text-sm">
               저장된 요약을 읽고 핵심을 정리 중이에요.
@@ -140,7 +143,7 @@ function CoreSummaryArticle({
   return (
     <article
       data-summary-view="core"
-      className="arch-print-target rounded-[18px] bg-white p-5 sm:p-7"
+      className="arch-print-target rounded-[18px] border border-[var(--glass-border)] bg-[color-mix(in_srgb,var(--color-bg)_92%,transparent)] shadow-[var(--glass-shadow)] p-5 sm:p-7"
     >
       <p className="rounded-xl bg-[var(--color-apple-pearl)] px-4 py-3 text-[15px] wght-560 leading-relaxed">
         {core.overview}
@@ -212,7 +215,7 @@ export function SummaryColumn({
   return (
     <article
       data-summary-view="full"
-      className="arch-print-target rounded-[18px] bg-white p-5 sm:p-7"
+      className="arch-print-target rounded-[18px] border border-[var(--glass-border)] bg-[color-mix(in_srgb,var(--color-bg)_92%,transparent)] shadow-[var(--glass-shadow)] p-5 sm:p-7"
     >
       {materialId && (
         <div className="mb-2 flex justify-end print:hidden">

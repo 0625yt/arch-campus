@@ -92,23 +92,26 @@
 .signal {
   display: grid;
   gap: 8px;
-  border: 1px solid var(--color-line-strong);
-  border-radius: 12px;
-  background: var(--color-bg);
+  border-radius: 18px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
   padding: 16px 19px;
   transition:
     background-color 160ms,
-    border-color 160ms;
+    box-shadow 160ms;
 }
 
-.signal:hover,
+.signal:hover {
+  box-shadow:
+    var(--glass-shadow),
+    0 18px 34px -18px rgb(30 41 82 / 20%);
+}
+
 .events a:hover {
-  border-color: var(--color-accent);
   background: var(--color-surface);
-}
-
-.signal[data-tone="urgent"] {
-  border-inline-start: 3px solid var(--color-urgent-strong);
 }
 
 .signalLabel {
@@ -118,6 +121,10 @@
 }
 
 .signal[data-tone="urgent"] .signalLabel {
+  width: fit-content;
+  border-radius: 999px;
+  background: var(--color-urgent-soft);
+  padding: 2px 8px;
   color: var(--color-urgent-strong);
 }
 
@@ -165,9 +172,12 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
-  border: 1px solid var(--color-line);
-  border-radius: 12px;
-  background: var(--color-bg);
+  border-radius: 18px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
   padding: 17px 19px 11px;
 }
 

@@ -59,6 +59,7 @@
 | 시험 준비실·공부 실행 계획 | **부분** | `dashboard/study/plans`, `components/study-workspace`, `api/study-plans`; 공통 하루 시간·완료/미룸·타이머·출제 범위·풀이 결과 연결. 0043 운영 적용·배포 확인. 실제 학생 사용·재방문 검증은 남음 |
 | 공부 과목 검색·분류 | 구현 | `study/study-workspace.tsx`; 과목·교수·강의실, 학기·개인 공부 |
 | 자료 업로드·이동·삭제·진행 표시 | 구현 | `study/[course]/upload-zone.tsx`, `materials-grid.tsx`, `api/materials/*`; PDF·DOCX·PPTX·XLSX·이미지·텍스트, 검색·요약 필터·실패 복구 테스트. HWP 계열은 변환 안내 |
+| 강의 녹음·받아쓰기·자료 연결 | **부분** | `study/[course]/lectures`, `api/lectures/*`, [LECTURE-RECORDING.md](LECTURE-RECORDING.md); 녹음·임시저장·파일 올리기·재생·정리 화면과 근거 확인 테스트. 0058 운영 미적용, 실제 Gemini 품질·실기기 장시간 녹음·법무 검토 남음 |
 | 요약·출처·분할 PDF 보기 | 구현 | `study/[course]/[material]`; 요약 실패 화면에서 파일 즉시 교체 가능. PDF별 원문 추출 정확도·큰 파일 품질은 별도 |
 | 자료 챗·자유 챗 | 구현 | `api/chat/*`, `lib/chat-client.ts`; 스트림 조각/오류 복구 테스트 |
 | 문제 생성·기출 추출·채점·오답 | 구현 | `api/quiz/*`, `api/materials/[id]/*`, `dashboard/review`; 자료별 생성 입력 상한 50, DB 제약 상한 100은 별개 |

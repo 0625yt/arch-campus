@@ -567,7 +567,8 @@
   background: var(--color-surface);
 }
 .compactItem[data-needs-review="true"] {
-  border-inline-start: 3px solid var(--color-warn);
+  border-color: transparent;
+  background: color-mix(in srgb, var(--color-warn) 12%, var(--color-bg));
 }
 .compactItem > summary span {
   display: block;

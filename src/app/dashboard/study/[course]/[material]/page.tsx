@@ -100,7 +100,7 @@ export default async function MaterialDetailPage({
 
   return (
     <div>
-      <div className="mx-auto w-full max-w-[920px] px-5 pb-24 pt-6 sm:px-8 sm:pb-28 sm:pt-8 md:max-w-[1400px] md:px-10">
+      <div className="mx-auto w-full max-w-[920px] px-5 pb-24 pt-6 sm:px-8 sm:pb-28 sm:pt-8 md:max-w-[1880px] md:px-6 xl:px-8">
         <Breadcrumb courseLabel={courseLabel} courseRouteKey={courseRouteKey} dotColor={dotColor} />
         <MaterialTabs
           courseLabel={courseLabel}
@@ -313,7 +313,7 @@ function ExtractExamEmpty({
   const isErrorState = failedJob !== null;
   return (
     <section className={className}>
-      <div className="elev-1 rounded-[18px] bg-white px-7 py-12 text-center sm:py-16">
+      <div className="glass-card rounded-[18px] px-7 py-12 text-center sm:py-16">
         {isErrorState && (
           <span
             aria-hidden
@@ -363,7 +363,7 @@ function ExtractExamEmpty({
 function ExtractExamLoading({ className }: { className?: string }) {
   return (
     <section className={className}>
-      <div className="elev-1 rounded-[18px] bg-white px-7 py-12 text-center sm:py-16">
+      <div className="glass-card rounded-[18px] px-7 py-12 text-center sm:py-16">
         <p
           className="text-[16px] wght-560 text-[var(--color-apple-ink)]"
           style={{ letterSpacing: "-0.012em" }}
@@ -392,7 +392,7 @@ function EmptySummary({
 }) {
   return (
     <section className={className}>
-      <div className="elev-1 rounded-[18px] bg-white px-7 py-12 text-center sm:py-16">
+      <div className="glass-card rounded-[18px] px-7 py-12 text-center sm:py-16">
         <p
           className="text-[18px] wght-620 text-[var(--color-apple-ink)]"
           style={{ letterSpacing: "-0.012em" }}
@@ -444,7 +444,7 @@ function SummaryErrorCard({
     summarizeError || "잠시 후 다시 시도하면 보통 풀려요. 같은 자료를 다시 올리는 것도 방법이에요.";
   return (
     <section className={className}>
-      <div className="elev-1 rounded-[18px] bg-white px-7 py-10 sm:px-10 sm:py-12">
+      <div className="glass-card rounded-[18px] px-7 py-10 sm:px-10 sm:py-12">
         <div className="flex items-center gap-2">
           <span
             aria-hidden
@@ -635,7 +635,7 @@ function CtaCard({
     >
       {/* 캘린더 EventChip 톤 — 좌측 컬러 ribbon + hover 시 살짝 글로우. dotColor가 카테고리 단서. */}
       <div
-        className="card-glow-ribbon elev-1 relative overflow-hidden rounded-[18px] bg-white px-7 py-9 sm:px-12 sm:py-12"
+        className="card-glow-ribbon glass-card relative overflow-hidden rounded-[18px] px-7 py-9 sm:px-12 sm:py-12"
         style={{ ["--ribbon-color" as string]: dotColor }}
       >
         <p

@@ -181,7 +181,8 @@
 }
 .warning,
 .error {
-  border-left: 3px solid var(--color-warn);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--color-warn) 12%, var(--color-bg));
   padding: 15px 18px;
   margin: 18px 0;
   font-size: 13px;

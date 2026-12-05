@@ -8,7 +8,7 @@ export function AiEntryCard({ onOpen }: { onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
-      className="group flex w-full items-center gap-3 rounded-[14px] border border-[var(--color-apple-action)]/30 bg-[var(--color-apple-action-soft)] px-3 py-2.5 text-left sm:py-3 transition-colors hover:border-[var(--color-apple-action)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-apple-action)] sm:gap-4 sm:px-4"
+      className="group flex w-full items-center gap-3 glass-card rounded-[18px] px-3 py-2.5 text-left sm:py-3 transition-shadow hover:shadow-[var(--glass-shadow),0_18px_34px_-18px_rgb(30_41_82/20%)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-apple-action)] sm:gap-4 sm:px-4"
     >
       <span
         aria-hidden

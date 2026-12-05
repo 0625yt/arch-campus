@@ -150,7 +150,7 @@ export default async function ToolsPage({
                 <Link
                   href={href}
                   aria-label={label}
-                  className="group relative grid h-full min-h-[82px] grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 rounded-[12px] border border-line bg-bg p-3.5 motion-safe:transition-colors hover:border-line-strong hover:bg-surface md:auto-rows-min md:grid-cols-[minmax(0,1fr)_auto] md:gap-y-3 md:p-4"
+                  className="group relative grid h-full min-h-[82px] grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 glass-card rounded-[18px] p-3.5 motion-safe:transition-shadow hover:shadow-[var(--glass-shadow),0_18px_34px_-18px_rgb(30_41_82/20%)] md:auto-rows-min md:grid-cols-[minmax(0,1fr)_auto] md:gap-y-3 md:p-4"
                 >
                   <span className="grid h-9 w-9 place-items-center rounded-[8px] bg-[var(--color-apple-action-soft)] text-accent md:col-start-1">
                     <Icon aria-hidden size={18} strokeWidth={1.75} />
@@ -178,7 +178,7 @@ export default async function ToolsPage({
 
         {tools.length > 0 && (
           <ul
-            className="mt-4 grid overflow-hidden rounded-[12px] border border-line bg-bg sm:grid-cols-2"
+            className="mt-4 grid glass-card overflow-hidden rounded-[18px] sm:grid-cols-2"
             aria-label={query ? "도구 검색 결과" : all ? "그 밖의 도구" : `${selected} 도구`}
           >
             {tools.map((tool) => (
