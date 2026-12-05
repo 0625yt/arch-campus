@@ -9,6 +9,7 @@ Claude Code와 Codex가 함께 따르는 규칙이다. Claude 전용 설정은 [
 |---|---|
 | 지금 무엇이 구현·부분 구현·미구현인지 | [docs/STATUS.md](docs/STATUS.md) |
 | 다음 작업 우선순위 | [docs/NEXT-STEPS.md](docs/NEXT-STEPS.md) |
+| 최근 점검 결과(운영·로컬 검증 범위) | [2026-12-05 점검](docs/audit/2026-12-05-workspace-refresh.md) |
 | 작업 순서·검증 명령·재개 위치 | [docs/EXECUTION-WORKFLOW.md](docs/EXECUTION-WORKFLOW.md) |
 | AI 모델 기본값·되돌리기 | [docs/AI-MODELS.md](docs/AI-MODELS.md), 코드 `getModelIdFor()` |
 | 프롬프트 품질 기준 | [docs/PROMPTS.md](docs/PROMPTS.md) |
