@@ -142,16 +142,23 @@ export async function getLectureRow(ownerId: string, id: string): Promise<Row | 
   return data;
 }
 
+/**
+ * `claimedAt` scopes a write to the run that claimed the row, so a run that went
+ * stale and was taken over (or a deleted row) never overwrites newer state.
+ */
 export async function updateLectureRow(
   ownerId: string,
   id: string,
   patch: Database["public"]["Tables"]["lecture_recordings"]["Update"],
+  claimedAt?: string,
 ): Promise<void> {
-  const { error } = await getAdminSupabase()
+  let query = getAdminSupabase()
     .from("lecture_recordings")
     .update({ ...patch, updated_at: new Date().toISOString() })
     .eq("owner_id", ownerId)
     .eq("id", id);
+  if (claimedAt) query = query.eq("processing_started_at", claimedAt);
+  const { error } = await query;
   if (error) throw new Error(`녹음 상태를 저장하지 못했어요: ${error.message}`);
 }
 
@@ -159,9 +166,14 @@ export async function updateLectureRow(
  * Claims a recording for processing. The status filter makes concurrent clicks and
  * retries safe: only one request flips uploading/error (or a stale run) to processing.
  */
-export async function claimLectureForProcessing(ownerId: string, id: string): Promise<boolean> {
+export async function claimLectureForProcessing(
+  ownerId: string,
+  id: string,
+  opts: { allowReady: boolean },
+): Promise<string | null> {
   const now = new Date();
   const staleBefore = new Date(now.getTime() - LECTURE_STALE_MS).toISOString();
+  const claimable = opts.allowReady ? "uploading,error,ready" : "uploading,error";
   const { data, error } = await getAdminSupabase()
     .from("lecture_recordings")
     .update({
@@ -174,11 +186,11 @@ export async function claimLectureForProcessing(ownerId: string, id: string): Pr
     .eq("owner_id", ownerId)
     .eq("id", id)
     .or(
-      `status.in.(uploading,error,ready),and(status.eq.processing,processing_started_at.lt."${staleBefore}")`,
+      `status.in.(${claimable}),and(status.eq.processing,processing_started_at.lt."${staleBefore}")`,
     )
     .select("id");
   if (error) throw new Error(`정리 작업을 시작하지 못했어요: ${error.message}`);
-  return (data ?? []).length === 1;
+  return (data ?? []).length === 1 ? now.toISOString() : null;
 }
 
 export interface LectureMinutesUsage {
@@ -187,21 +199,44 @@ export interface LectureMinutesUsage {
   remainingMinutes: number;
 }
 
-/** Minutes sent to transcription this KST month (retries of the same file count once). */
+/**
+ * Minutes billed for transcription this KST month. Counted from `generations`
+ * (append-only, survives deleting a recording, includes failed and continued calls)
+ * plus recordings currently being transcribed, so parallel requests cannot all pass.
+ */
 export async function getLectureMinutesUsage(
   ownerId: string,
   now = new Date(),
 ): Promise<LectureMinutesUsage> {
   const limitMinutes = readLectureMonthlyMinutes();
-  const { data, error } = await getAdminSupabase()
-    .from("lecture_recordings")
-    .select("duration_seconds")
-    .eq("owner_id", ownerId)
-    .gte("processing_started_at", kstMonthStartIso(now))
-    .eq("transcript_source", "gemini");
-  if (error) throw new Error(`이번 달 받아쓰기 사용량을 확인하지 못했어요: ${error.message}`);
-  const usedSeconds = (data ?? []).reduce((sum, row) => sum + row.duration_seconds, 0);
-  const usedMinutes = Math.ceil(usedSeconds / 60);
+  const admin = getAdminSupabase();
+  const since = kstMonthStartIso(now);
+  const staleBefore = new Date(now.getTime() - LECTURE_STALE_MS).toISOString();
+  const [billed, inFlight] = await Promise.all([
+    admin
+      .from("generations")
+      .select("payload")
+      .eq("owner_id", ownerId)
+      .eq("tool", "lecture-transcribe")
+      .gte("created_at", since)
+      .limit(2000),
+    admin
+      .from("lecture_recordings")
+      .select("duration_seconds")
+      .eq("owner_id", ownerId)
+      .eq("status", "processing")
+      .eq("stage", "transcribing")
+      .gte("processing_started_at", staleBefore),
+  ]);
+  if (billed.error || inFlight.error) {
+    throw new Error("이번 달 받아쓰기 사용량을 확인하지 못했어요.");
+  }
+  const billedSeconds = (billed.data ?? []).reduce((sum, row) => {
+    const value = Number((row.payload as { billedSeconds?: unknown } | null)?.billedSeconds);
+    return sum + (Number.isFinite(value) && value > 0 ? value : 0);
+  }, 0);
+  const reservedSeconds = (inFlight.data ?? []).reduce((sum, row) => sum + row.duration_seconds, 0);
+  const usedMinutes = Math.ceil((billedSeconds + reservedSeconds) / 60);
   return { usedMinutes, limitMinutes, remainingMinutes: Math.max(0, limitMinutes - usedMinutes) };
 }
 
@@ -231,6 +266,23 @@ export async function purgeExpiredLectureAudio(ownerId: string): Promise<void> {
   for (const row of data ?? []) {
     if (row.storage_path && (await removeLectureAudio(row.storage_path, ownerId))) {
       await updateLectureRow(ownerId, row.id, { audio_deleted_at: new Date().toISOString() });
+    }
+  }
+  // Rows whose upload never finished are invisible in the list; drop them after a day.
+  const { data: orphans } = await admin
+    .from("lecture_recordings")
+    .select("id, storage_path, audio_deleted_at")
+    .eq("owner_id", ownerId)
+    .eq("status", "uploading")
+    .lt("created_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
+    .limit(50);
+  for (const row of orphans ?? []) {
+    const removed =
+      !row.storage_path ||
+      row.audio_deleted_at ||
+      (await removeLectureAudio(row.storage_path, ownerId));
+    if (removed) {
+      await admin.from("lecture_recordings").delete().eq("owner_id", ownerId).eq("id", row.id);
     }
   }
 }

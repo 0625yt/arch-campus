@@ -34,6 +34,7 @@ import {
   rankMaterialsForLecture,
   readAudioRetentionDays,
   splitMaterialPages,
+  stripSectionTags,
   TranscriptSegment,
   type TranscriptSegmentT,
   transcribeWindows,
@@ -127,11 +128,12 @@ async function transcribeWithGemini(opts: {
         timeoutMs: 200_000,
         abortSignal: opts.signal,
       });
-      const cost = estimateAudioCost(
-        result.usage,
-        result.modelId,
+      // Bill from what Gemini actually counted, not the length the client declared.
+      const audioTokens = Math.max(
+        result.usage.inputTokens,
         audioInputTokens(opts.durationSeconds),
       );
+      const cost = estimateAudioCost(result.usage, result.modelId, audioTokens);
       costUsd += cost;
       const segments = parseTranscriptLines(result.text, window);
       await logGeneration({
@@ -144,6 +146,7 @@ async function transcribeWithGemini(opts: {
         payload: {
           recordingId: opts.recordingId,
           window,
+          billedSeconds: Math.ceil(audioTokens / 32),
           segments: segments.length,
           truncated: result.finishReason === "length",
         },
@@ -204,7 +207,7 @@ async function organize(opts: {
   const hints = findEmphasisCandidates(opts.segments, opts.bookmarks)
     .map(
       (c) =>
-        `[${formatClock(c.at)}] ${c.source === "bookmark" ? "학생 표시" : "강조 후보"}${c.note ? ` (메모: ${c.note})` : ""}: ${c.quote}`,
+        `[${formatClock(c.at)}] ${c.source === "bookmark" ? "학생 표시" : "강조 후보"}${c.note ? ` (메모: ${stripSectionTags(c.note)})` : ""}: ${stripSectionTags(c.quote)}`,
     )
     .join("\n");
 
@@ -263,37 +266,41 @@ async function organize(opts: {
 }
 
 /**
- * Runs after the route has claimed the recording (status=processing).
- * `liveTranscript` is the free in-browser recognition captured while recording;
- * when present, Gemini transcription is skipped.
+ * Runs after the route has claimed the recording (status=processing, claimedAt).
+ * Every write is scoped to that claim. A recording that already has a transcript
+ * (live transcript saved at creation, or a re-run) skips paid transcription.
  */
 export async function processLectureRecording(opts: {
   ownerId: string;
   recordingId: string;
-  liveTranscript?: TranscriptSegmentT[];
+  claimedAt: string;
 }): Promise<void> {
   const signal = AbortSignal.timeout(285_000);
-  const row = await getLectureRow(opts.ownerId, opts.recordingId);
-  if (!row) return;
-  const bookmarks = LectureBookmarks.safeParse(row.bookmarks);
-  let costUsd = Number(row.cost_usd) || 0;
+  const { ownerId, recordingId, claimedAt } = opts;
+  const save = (patch: Parameters<typeof updateLectureRow>[2]) =>
+    updateLectureRow(ownerId, recordingId, patch, claimedAt);
+  let costUsd = 0;
+  let audioExpiresAt: string | null = null;
+  let audioDeleted = true;
 
   try {
+    const row = await getLectureRow(ownerId, recordingId);
+    if (!row || row.processing_started_at !== claimedAt) return;
+    costUsd = Number(row.cost_usd) || 0;
+    audioExpiresAt = row.audio_expires_at;
+    audioDeleted = Boolean(row.audio_deleted_at);
+    const bookmarks = LectureBookmarks.safeParse(row.bookmarks);
     const existing = TranscriptSegment.array().safeParse(row.transcript);
     let segments: TranscriptSegmentT[] =
       existing.success && existing.data.length ? existing.data : [];
     let source = row.transcript_source;
-    if (!segments.length && opts.liveTranscript?.length) {
-      segments = opts.liveTranscript;
-      source = "live";
-    }
     if (!segments.length) {
       if (!row.storage_path || row.audio_deleted_at) {
         throw new Error("서버에 녹음 파일이 없어요. 녹음 파일을 다시 올려 주세요.");
       }
       const transcribed = await transcribeWithGemini({
-        ownerId: opts.ownerId,
-        recordingId: row.id,
+        ownerId,
+        recordingId,
         storagePath: row.storage_path,
         mimeType: row.mime_type,
         durationSeconds: row.duration_seconds,
@@ -303,20 +310,28 @@ export async function processLectureRecording(opts: {
       source = "gemini";
       costUsd += transcribed.costUsd;
       if (!segments.length) throw new Error("녹음에서 말소리를 알아듣지 못했어요.");
+      await save({
+        transcript: segments,
+        transcript_source: source,
+        stage: "organizing",
+        cost_usd: costUsd,
+      });
+    } else {
+      await save({ stage: "organizing" });
     }
-    await updateLectureRow(opts.ownerId, row.id, {
-      transcript: segments,
-      transcript_source: source,
-      stage: "organizing",
-      cost_usd: costUsd,
-    });
 
     // Transcript saved: the server copy is no longer needed under the default policy.
-    await applyAudioRetention(opts.ownerId, row.id, row.storage_path, row.audio_deleted_at);
+    await applyAudioRetention(
+      ownerId,
+      recordingId,
+      row.storage_path,
+      row.audio_deleted_at,
+      claimedAt,
+    );
 
     const organized = await organize({
-      ownerId: opts.ownerId,
-      recordingId: row.id,
+      ownerId,
+      recordingId,
       courseId: row.course_id,
       title: row.title,
       durationSeconds: row.duration_seconds,
@@ -325,7 +340,7 @@ export async function processLectureRecording(opts: {
       linkedMaterialIds: row.linked_material_ids,
       signal,
     });
-    await updateLectureRow(opts.ownerId, row.id, {
+    await save({
       status: "ready",
       stage: null,
       notes: organized.notes as unknown as Record<string, never>,
@@ -336,14 +351,14 @@ export async function processLectureRecording(opts: {
         : null,
     });
   } catch (error) {
-    await updateLectureRow(opts.ownerId, row.id, {
+    await save({
       status: "error",
       stage: null,
       error_message: userMessage(error),
       cost_usd: costUsd,
       // Keep a failed upload for one day so a retry does not need a re-upload.
-      audio_expires_at: row.audio_deleted_at
-        ? row.audio_expires_at
+      audio_expires_at: audioDeleted
+        ? audioExpiresAt
         : new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
     }).catch((e) => console.error("[lecture] failed to record error", e));
   }
@@ -354,16 +369,25 @@ async function applyAudioRetention(
   id: string,
   storagePath: string | null,
   deletedAt: string | null,
+  claimedAt: string,
 ): Promise<void> {
   if (!storagePath || deletedAt) return;
   const days = readAudioRetentionDays();
   if (days === 0) {
     if (await removeLectureAudio(storagePath, ownerId)) {
-      await updateLectureRow(ownerId, id, { audio_deleted_at: new Date().toISOString() });
+      await updateLectureRow(
+        ownerId,
+        id,
+        { audio_deleted_at: new Date().toISOString() },
+        claimedAt,
+      );
     }
     return;
   }
-  await updateLectureRow(ownerId, id, {
-    audio_expires_at: new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString(),
-  });
+  await updateLectureRow(
+    ownerId,
+    id,
+    { audio_expires_at: new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString() },
+    claimedAt,
+  );
 }

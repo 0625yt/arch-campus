@@ -209,12 +209,15 @@ export function LectureRecorder({
           recordedAt: pending.startedAt,
           bookmarks: pending.bookmarks,
           uploadAudio,
+          ...(uploadAudio ? {} : { liveTranscript: pending.live }),
           consent: true,
         }),
       }).then((r) => r.json());
       if (!created.ok) throw new Error(created.error ?? "녹음 정보를 저장하지 못했어요.");
 
-      await saveLectureAudio(created.id, pending.blob).catch(() => undefined);
+      const savedLocally = await saveLectureAudio(created.id, pending.blob)
+        .then(() => true)
+        .catch(() => false);
       await saveLecturePeaks(created.id, pending.peaks).catch(() => undefined);
       if (uploadAudio && created.upload) {
         await putWithProgress(
@@ -228,11 +231,10 @@ export function LectureRecorder({
       const started = await fetch(`/api/lectures/${created.id}/process`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(
-          mode === "live" ? { mode: "live", liveTranscript: pending.live } : { mode: "gemini" },
-        ),
+        body: "{}",
       }).then((r) => r.json());
-      await clearDraft(courseId).catch(() => undefined);
+      // The draft is the only copy until the device save or the server run succeeds.
+      if (savedLocally || started.ok) await clearDraft(courseId).catch(() => undefined);
       if (!started.ok) {
         // The recording is saved; the detail page lets the user retry.
         router.push(`/dashboard/study/${courseId}/lectures/${created.id}?notice=retry`);

@@ -10,6 +10,7 @@ import {
   LECTURE_TITLE_MAX,
   LectureBookmarks,
   normalizeAudioMime,
+  TranscriptSegment,
   validateLectureUpload,
 } from "@/lib/lecture-recording";
 import { guardRateLimit } from "@/lib/ratelimit";
@@ -30,6 +31,8 @@ const Body = z
     bookmarks: LectureBookmarks.default([]),
     /** false when only the free in-browser transcript will be used. */
     uploadAudio: z.boolean().default(true),
+    /** Free in-browser transcript; required when the audio is not uploaded. */
+    liveTranscript: z.array(TranscriptSegment).max(5000).optional(),
     consent: z.literal(true),
   })
   .strict();
@@ -67,6 +70,13 @@ export async function POST(req: Request) {
     durationSeconds: body.durationSeconds,
   });
   if (invalid || !mime) return NextResponse.json({ ok: false, error: invalid }, { status: 422 });
+  const live = body.uploadAudio ? [] : (body.liveTranscript ?? []);
+  if (!body.uploadAudio && live.length === 0) {
+    return NextResponse.json(
+      { ok: false, error: "실시간 받아쓰기 내용이 없어요. 정확한 받아쓰기로 진행해 주세요." },
+      { status: 422 },
+    );
+  }
 
   const admin = getAdminSupabase();
   const { data: course } = await admin
@@ -108,6 +118,8 @@ export async function POST(req: Request) {
     // An abandoned upload is purged after a day.
     audio_expires_at: storagePath ? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() : null,
     bookmarks: body.bookmarks,
+    // Saved with the row so a failed start never loses the only copy of it.
+    ...(live.length ? { transcript: live, transcript_source: "live" as const } : {}),
     consent_at: new Date().toISOString(),
   });
   if (error) {

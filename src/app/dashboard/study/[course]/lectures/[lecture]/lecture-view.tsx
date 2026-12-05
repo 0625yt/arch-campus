@@ -234,7 +234,7 @@ export function LectureView({
       const res = await fetch(`/api/lectures/${recording.id}/process`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ mode: "gemini" }),
+        body: JSON.stringify({ reorganize: withLinks }),
       }).then((r) => r.json());
       if (!res.ok) throw new Error(res.error ?? "다시 정리하지 못했어요.");
       setRecording((prev) => ({

@@ -58,13 +58,14 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     return NextResponse.json({ ok: false, error: "녹음을 찾지 못했어요." }, { status: 404 });
 
   let linked = body.data.linkedMaterialIds;
-  if (linked?.length) {
+  if (linked?.length && !row.course_id) linked = [];
+  if (linked?.length && row.course_id) {
     // Only materials the user owns in the same course can be linked.
     const { data } = await getAdminSupabase()
       .from("materials")
       .select("id")
       .eq("owner_id", ownerId)
-      .eq("course_id", row.course_id ?? "")
+      .eq("course_id", row.course_id)
       .in("id", linked);
     const owned = new Set((data ?? []).map((m) => m.id));
     linked = linked.filter((m) => owned.has(m));
@@ -85,8 +86,15 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
     return NextResponse.json({ ok: false, error: "잘못된 주소예요." }, { status: 400 });
   const row = await getLectureRow(ownerId, id.data);
   if (!row) return NextResponse.json({ ok: true });
-  if (row.storage_path && !row.audio_deleted_at)
-    await removeLectureAudio(row.storage_path, ownerId);
+  if (row.storage_path && !row.audio_deleted_at) {
+    // Keep the row if the audio could not be removed, so it is not orphaned in storage.
+    if (!(await removeLectureAudio(row.storage_path, ownerId))) {
+      return NextResponse.json(
+        { ok: false, error: "녹음 파일을 지우지 못했어요. 잠시 후 다시 시도해 주세요." },
+        { status: 500 },
+      );
+    }
+  }
   const { error } = await getAdminSupabase()
     .from("lecture_recordings")
     .delete()

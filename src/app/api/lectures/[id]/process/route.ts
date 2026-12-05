@@ -6,9 +6,7 @@ import {
   getLectureMinutesUsage,
   getLectureRow,
   LECTURE_AUDIO_BUCKET,
-  updateLectureRow,
 } from "@/lib/data/lecture-recordings";
-import { TranscriptSegment } from "@/lib/lecture-recording";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { processLectureRecording } from "@/lib/services/lecture-recording";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -18,15 +16,15 @@ export const maxDuration = 300;
 
 const Body = z
   .object({
-    /** "live": use the free in-browser transcript captured during recording. */
-    mode: z.enum(["gemini", "live"]).default("gemini"),
-    liveTranscript: z.array(TranscriptSegment).max(5000).optional(),
+    /** Re-run only the text step on a finished recording (e.g. after linking materials). */
+    reorganize: z.boolean().default(false),
   })
   .strict();
 
 /**
  * Starts transcription + organizing in the background. A recording that already has
- * a transcript only re-runs the text step, so it does not count against minutes.
+ * a transcript (live transcript, or a re-run) only repeats the text step, so it does
+ * not count against the monthly minutes.
  */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   let ownerId: string;
@@ -51,15 +49,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     return NextResponse.json({ ok: false, error: "녹음을 찾지 못했어요." }, { status: 404 });
 
   const hasTranscript = Array.isArray(row.transcript) && row.transcript.length > 0;
-  const live = body.data.mode === "live" ? (body.data.liveTranscript ?? []) : [];
-  if (body.data.mode === "live" && !hasTranscript && live.length === 0) {
-    return NextResponse.json(
-      { ok: false, error: "실시간 받아쓰기 내용이 없어요. 정확한 받아쓰기로 진행해 주세요." },
-      { status: 422 },
-    );
+  if (row.status === "ready" && !body.data.reorganize) {
+    return NextResponse.json({ ok: true, alreadyDone: true });
   }
 
-  if (!hasTranscript && body.data.mode === "gemini") {
+  if (!hasTranscript) {
     if (!row.storage_path || row.audio_deleted_at) {
       return NextResponse.json(
         { ok: false, error: "서버에 녹음 파일이 없어요. 파일을 다시 올려 주세요." },
@@ -92,17 +86,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const blocked = await guardRateLimit("ai", ownerId);
   if (blocked) return blocked;
 
-  if (!(await claimLectureForProcessing(ownerId, id.data))) {
-    return NextResponse.json({ ok: true, alreadyRunning: true });
-  }
-  if (hasTranscript) await updateLectureRow(ownerId, id.data, { stage: "organizing" });
+  const claimedAt = await claimLectureForProcessing(ownerId, id.data, {
+    allowReady: body.data.reorganize && hasTranscript,
+  });
+  if (!claimedAt) return NextResponse.json({ ok: true, alreadyRunning: true });
 
-  after(() =>
-    processLectureRecording({
-      ownerId,
-      recordingId: id.data,
-      liveTranscript: live.length ? live : undefined,
-    }),
-  );
+  after(() => processLectureRecording({ ownerId, recordingId: id.data, claimedAt }));
   return NextResponse.json({ ok: true });
 }

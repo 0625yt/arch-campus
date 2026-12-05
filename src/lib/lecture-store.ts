@@ -1,6 +1,6 @@
 "use client";
 
-import { createStore, del, get, set } from "idb-keyval";
+import { createStore, del, delMany, get, getMany, set, setMany } from "idb-keyval";
 import type { LectureBookmarkT, TranscriptSegmentT } from "@/lib/lecture-recording";
 
 /**
@@ -25,19 +25,52 @@ export interface LectureDraft {
 }
 
 const draftKey = (courseId: string) => `draft:${courseId}`;
+const chunkKey = (courseId: string, index: number) => `draftchunk:${courseId}:${index}`;
 const audioKey = (recordingId: string) => `audio:${recordingId}`;
 
-export async function saveDraft(draft: LectureDraft): Promise<void> {
-  if (store) await set(draftKey(draft.courseId), draft, store);
+type DraftMeta = Omit<LectureDraft, "chunks"> & { chunkCount: number };
+
+/**
+ * Writes only chunks not saved yet (each under its own key) plus small metadata,
+ * so a long lecture does not rewrite tens of MB every few seconds.
+ */
+export async function saveDraft(draft: LectureDraft, savedChunks: number): Promise<number> {
+  if (!store) return savedChunks;
+  const fresh = draft.chunks.slice(savedChunks);
+  if (fresh.length) {
+    await setMany(
+      fresh.map((chunk, i) => [chunkKey(draft.courseId, savedChunks + i), chunk]),
+      store,
+    );
+  }
+  const { chunks, ...rest } = draft;
+  const meta: DraftMeta = { ...rest, chunkCount: chunks.length };
+  await set(draftKey(draft.courseId), meta, store);
+  return chunks.length;
 }
 
 export async function loadDraft(courseId: string): Promise<LectureDraft | null> {
   if (!store) return null;
-  return ((await get(draftKey(courseId), store)) as LectureDraft | undefined) ?? null;
+  const meta = (await get(draftKey(courseId), store)) as DraftMeta | undefined;
+  if (!meta) return null;
+  const keys = Array.from({ length: meta.chunkCount }, (_, i) => chunkKey(courseId, i));
+  const chunks = ((await getMany(keys, store)) as (Blob | undefined)[]).filter(
+    (chunk): chunk is Blob => chunk instanceof Blob,
+  );
+  const { chunkCount: _count, ...rest } = meta;
+  return { ...rest, chunks };
 }
 
 export async function clearDraft(courseId: string): Promise<void> {
-  if (store) await del(draftKey(courseId), store);
+  if (!store) return;
+  const meta = (await get(draftKey(courseId), store)) as DraftMeta | undefined;
+  await del(draftKey(courseId), store);
+  if (meta?.chunkCount) {
+    await delMany(
+      Array.from({ length: meta.chunkCount }, (_, i) => chunkKey(courseId, i)),
+      store,
+    );
+  }
 }
 
 export async function saveLectureAudio(recordingId: string, blob: Blob): Promise<void> {

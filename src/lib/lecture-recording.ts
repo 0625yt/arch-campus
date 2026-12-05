@@ -9,6 +9,8 @@ export const TRANSCRIBE_WINDOW_SECONDS = 90 * 60;
 export const RECORDER_BITS_PER_SECOND = 32_000;
 export const LECTURE_TITLE_MAX = 120;
 export const MAX_LINKED_MATERIALS = 5;
+/** 1.6 Mbps covers 16-bit 48 kHz stereo WAV; anything denser is a mislabeled duration. */
+export const MAX_BYTES_PER_SECOND = 200_000;
 
 const AUDIO_EXTENSIONS: Record<string, string> = {
   "audio/webm": "webm",
@@ -70,6 +72,9 @@ export function validateLectureUpload(input: {
   if (!Number.isFinite(input.durationSeconds) || input.durationSeconds < 1)
     return "녹음 길이를 확인하지 못했어요.";
   if (input.durationSeconds > LECTURE_MAX_SECONDS) return "4시간이 넘는 녹음은 나눠서 올려 주세요.";
+  // A declared length far shorter than the file would under-count the monthly minutes.
+  if (input.sizeBytes / input.durationSeconds > MAX_BYTES_PER_SECOND)
+    return "녹음 길이와 파일 크기가 맞지 않아요. 파일을 다시 선택해 주세요.";
   return null;
 }
 
@@ -154,6 +159,8 @@ export function parseTranscriptLines(raw: string, window: TranscribeWindow): Tra
       at += window.start;
     }
     if (at < window.start - 5 || at > window.end + 5) continue;
+    // One bad timestamp must not drag later lines with it: drop lines that jump back.
+    if (at < last - 30) continue;
     at = Math.min(Math.max(at, last, window.start), window.end);
     last = at;
     segments.push({ start: at, text });
@@ -219,11 +226,18 @@ export function nearestSegment(
   return found ?? segments[0];
 }
 
+const SECTION_TAG = /<\/?\s*(?:transcript|materials?|emphasis_hints)\b[^>]*>/giu;
+
+/** Speech or slides containing our section tags must not close a prompt section. */
+export function stripSectionTags(text: string): string {
+  return text.replace(SECTION_TAG, " ");
+}
+
 export function transcriptToPrompt(segments: TranscriptSegmentT[], maxChars = 120_000): string {
   const lines: string[] = [];
   let used = 0;
   for (const seg of segments) {
-    const line = `[${formatClock(seg.start)}] ${seg.text}`;
+    const line = `[${formatClock(seg.start)}] ${stripSectionTags(seg.text)}`;
     if (used + line.length > maxChars) {
       lines.push("[…이후 생략…]");
       break;
@@ -324,14 +338,15 @@ export function materialsToPrompt(materials: MaterialCandidate[], maxChars = 60_
     .map((material, i) => {
       let body = "";
       for (const page of splitMaterialPages(material.fullText)) {
-        const chunk = `[p.${page.page}] ${page.text.replace(/\s+/g, " ")}\n`;
+        const chunk = `[p.${page.page}] ${stripSectionTags(page.text).replace(/\s+/g, " ")}\n`;
         if (body.length + chunk.length > share) {
           body += "[…이후 페이지 생략…]\n";
           break;
         }
         body += chunk;
       }
-      return `<material key="M${i + 1}" title="${material.title.replace(/"/g, "'")}">\n${body}</material>`;
+      const title = stripSectionTags(material.title).replace(/["<>]/g, "'");
+      return `<material key="M${i + 1}" title="${title}">\n${body}</material>`;
     })
     .join("\n");
 }

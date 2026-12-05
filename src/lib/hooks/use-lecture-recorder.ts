@@ -105,6 +105,9 @@ export function useLectureRecorder(courseId: string) {
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const saveRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const resolveStopRef = useRef<((r: FinishedRecording) => void) | null>(null);
+  const savedChunksRef = useRef(0);
+  // Serializes draft writes so a late save cannot resurrect a cleared draft.
+  const saveChainRef = useRef<Promise<unknown>>(Promise.resolve());
 
   const now = useCallback(() => {
     const running = recorderRef.current?.state === "recording";
@@ -113,8 +116,8 @@ export function useLectureRecorder(courseId: string) {
     );
   }, []);
 
-  const persist = useCallback(async () => {
-    if (!startedAtRef.current) return;
+  const persist = useCallback(() => {
+    if (!startedAtRef.current) return saveChainRef.current;
     const draft: LectureDraft = {
       courseId,
       startedAt: startedAtRef.current,
@@ -125,7 +128,13 @@ export function useLectureRecorder(courseId: string) {
       live: liveRef.current,
       peaks: peaksRef.current,
     };
-    await saveDraft(draft).catch(() => undefined);
+    saveChainRef.current = saveChainRef.current
+      .then(() => saveDraft(draft, savedChunksRef.current))
+      .then((count) => {
+        savedChunksRef.current = count;
+      })
+      .catch(() => undefined);
+    return saveChainRef.current;
   }, [courseId, now]);
 
   const acquireWakeLock = useCallback(async () => {
@@ -191,6 +200,8 @@ export function useLectureRecorder(courseId: string) {
     speechRef.current = null;
     if (recognition) {
       recognition.onend = null;
+      recognition.onresult = null;
+      recognition.onerror = null;
       try {
         recognition.stop();
       } catch {
@@ -273,6 +284,7 @@ export function useLectureRecorder(courseId: string) {
         });
         mimeRef.current = recorder.mimeType || mimeType || "audio/webm";
         chunksRef.current = [];
+        savedChunksRef.current = 0;
         bookmarksRef.current = [];
         liveRef.current = [];
         peaksRef.current = [];
@@ -311,6 +323,8 @@ export function useLectureRecorder(courseId: string) {
         saveRef.current = setInterval(() => void persist(), SAVE_EVERY_MS);
       } catch (e) {
         cleanup();
+        recorderRef.current = null;
+        startedAtRef.current = "";
         setState("idle");
         const name = e instanceof DOMException ? e.name : "";
         setError(
@@ -373,6 +387,8 @@ export function useLectureRecorder(courseId: string) {
     recorderRef.current = null;
     chunksRef.current = [];
     startedAtRef.current = "";
+    await saveChainRef.current;
+    savedChunksRef.current = 0;
     setState("idle");
     setElapsed(0);
     setBookmarks([]);
