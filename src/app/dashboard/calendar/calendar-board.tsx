@@ -669,24 +669,15 @@ export function CalendarBoard({
   }
 
   return (
-    <div className="sm:mt-8">
-      <div className="px-3 py-3 sm:px-0 sm:pt-0 sm:pb-4">
-        <AiEntryCard onOpen={openTextEntry} />
-        <p
-          role="status"
-          className="mt-2 text-sm wght-560 text-[var(--color-apple-ink)] empty:sr-only"
-        >
-          {saveNotice}
-        </p>
-      </div>
-      <section
-        aria-busy={rangeLoading}
-        className="fade-up fade-up-1 glass-card rounded-[18px] p-3 sm:p-7"
-      >
+    <div>
+      <section aria-busy={rangeLoading} className="fade-up fade-up-1 px-3 pb-3 pt-4 sm:p-0">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 sm:flex sm:flex-wrap">
-          <h2 className="col-start-1 row-start-1 text-[20px] wght-620 text-[var(--color-apple-ink)] sm:text-[22px]">
+          <h1
+            className="col-start-1 row-start-1 text-[26px] leading-[1.1] wght-600 text-[var(--color-apple-ink)] sm:text-[44px]"
+            style={{ letterSpacing: "-0.03em" }}
+          >
             {monthLabel}
-          </h2>
+          </h1>
           <div className="col-span-2 row-start-2 flex flex-wrap items-center gap-1 sm:ml-auto">
             <NavButton onClick={() => navigate(-1)} aria-label={`이전 ${scaleLabel(scale)}`}>
               ‹
@@ -694,7 +685,7 @@ export function CalendarBoard({
             <button
               type="button"
               onClick={() => jumpToDate(kstDateKey(new Date()))}
-              className="inline-flex h-11 items-center rounded-lg px-3 text-sm wght-560 text-[var(--color-apple-action)] hover:bg-[var(--color-apple-pearl)]"
+              className="inline-flex h-11 items-center rounded-full px-3 text-sm wght-500 text-[var(--color-apple-action)] hover:bg-[var(--color-apple-pearl)]"
             >
               오늘
             </button>
@@ -735,7 +726,7 @@ export function CalendarBoard({
             onClick={() =>
               openManualEntry(scale === "month" || scale === "year" ? dateInViewedMonth : focusDate)
             }
-            className="col-start-2 row-start-1 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-accent px-3 text-sm wght-620 text-on-accent transition-opacity hover:opacity-90"
+            className="col-start-2 row-start-1 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-accent px-4 text-sm wght-500 text-on-accent transition-opacity hover:opacity-90 sm:min-h-[42px] sm:px-5"
           >
             <Plus size={16} aria-hidden /> 일정 추가
           </button>
@@ -760,6 +751,16 @@ export function CalendarBoard({
           </div>
         )}
 
+        <div className="mt-4 sm:mt-6">
+          <AiEntryCard onOpen={openTextEntry} />
+          <p
+            role="status"
+            className="mt-2 text-sm wght-500 text-[var(--color-apple-ink)] empty:sr-only"
+          >
+            {saveNotice}
+          </p>
+        </div>
+
         {/* Phones: view scale and layers share one swipeable row instead of two wrapped rows. */}
         <div className="-mx-3 mt-2 flex items-center gap-2 overflow-x-auto px-3 py-1 [scrollbar-width:none] sm:mx-0 sm:mt-3 sm:flex-wrap sm:justify-between sm:overflow-visible sm:p-0">
           <ScaleToggle scale={scale} onChange={setScale} />
@@ -780,7 +781,11 @@ export function CalendarBoard({
         )}
 
         {scale !== "agenda" && upcomingStudy.length > 0 && (
-          <div className="mt-3 flex items-center gap-2 rounded-lg border border-line bg-surface py-1 pr-1 pl-2">
+          <div
+            className={`mt-3 flex items-center gap-2 border-y border-line py-1 ${
+              scale === "month" ? "lg:hidden" : ""
+            }`}
+          >
             <ul
               aria-label="다가오는 시험·마감"
               className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-1 [scrollbar-width:none]"
@@ -792,20 +797,16 @@ export function CalendarBoard({
                     <button
                       type="button"
                       onClick={() => jumpToDate(kstDateKey(studyTargetTime(event)))}
-                      className={`inline-flex min-h-9 items-center gap-2 rounded-full border bg-white px-2.5 text-[13px] text-fg hover:border-[var(--color-apple-action)] ${
-                        event.kind === "exam" ? "border-urgent/40" : "border-line"
-                      }`}
+                      className="inline-flex min-h-9 items-center gap-2 rounded-full px-2 text-[13px] text-fg hover:bg-[var(--color-surface-cream)]"
                     >
                       <span
-                        className={`rounded-full px-1.5 py-0.5 text-[11px] wght-600 tabular-nums ${
-                          soon
-                            ? "bg-urgent text-white"
-                            : "bg-accent-soft text-[var(--color-apple-action)]"
+                        className={`text-[13px] wght-600 tabular-nums ${
+                          soon ? "text-[var(--color-urgent)]" : "text-[var(--color-apple-action)]"
                         }`}
                       >
                         {daysLeft === 0 ? "오늘" : `D-${daysLeft}`}
                       </span>
-                      <span className="wght-560">
+                      <span className="text-fg-muted">
                         {event.kind === "exam"
                           ? "시험"
                           : event.kind === "assignment"
@@ -825,7 +826,7 @@ export function CalendarBoard({
                 setScale("agenda", todayKey);
               }}
               aria-label="시험·마감 모아보기"
-              className="inline-flex min-h-11 shrink-0 items-center px-2 text-xs wght-620 text-[var(--color-apple-action)] hover:underline"
+              className="inline-flex min-h-11 shrink-0 items-center px-2 text-[13px] wght-500 text-[var(--color-apple-action)] hover:underline"
             >
               <span aria-hidden className="mr-1 hidden sm:inline">
                 시험·마감
@@ -845,179 +846,205 @@ export function CalendarBoard({
           </button>
         )}
 
-        {scale === "month" && (
-          <>
-            <ul className="mt-5 grid grid-cols-7 text-[12px] text-[var(--color-apple-muted)] sm:text-[13px]">
-              {WEEKDAYS.map((d, index) => (
-                <li
-                  key={d}
-                  className={`pb-2 pl-1.5 sm:pl-2 ${index === 0 ? "text-[var(--color-urgent)]" : ""}`}
+        <div
+          className={
+            scale === "month"
+              ? "lg:grid lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start lg:gap-12"
+              : undefined
+          }
+        >
+          <div className="min-w-0">
+            {scale === "month" && (
+              <>
+                <ul className="mt-5 grid grid-cols-7 text-[12px] text-[var(--color-apple-muted)] sm:text-[13px]">
+                  {WEEKDAYS.map((d, index) => (
+                    <li
+                      key={d}
+                      className={`pb-2 pl-1.5 sm:pl-2 ${index === 0 ? "text-[var(--color-urgent)]" : ""}`}
+                    >
+                      {d}
+                    </li>
+                  ))}
+                </ul>
+
+                <section
+                  aria-label="월간 달력"
+                  className="grid border-b border-[var(--color-line)]"
                 >
-                  {d}
-                </li>
-              ))}
-            </ul>
-
-            <section aria-label="월간 달력" className="grid border-b border-[var(--color-line)]">
-              {Array.from({ length: cells.length / 7 }, (_, index) => {
-                const week = cells.slice(index * 7, index * 7 + 7);
-                const dates = week.map((cell) => cell.iso);
-                const weekEvents = new Map(
-                  week.flatMap((cell) =>
-                    (byDate.get(cell.iso) ?? []).map((event) => [event.id, event] as const),
-                  ),
-                );
-                const spans = layoutEventSpans(
-                  [...weekEvents.values()].filter((event) => {
-                    const { start, end } = eventDateRange(event);
-                    return event.allDay || start !== end;
-                  }),
-                  dates,
-                ).filter((span) => span.lane < 2);
-                const spanRows = Math.max(0, ...spans.map((span) => span.lane + 1));
-                return (
-                  <div
-                    key={dates[0]}
-                    className="relative grid grid-cols-7 border-t border-[var(--color-line)]"
-                  >
-                    {week.map((cell, column) => {
-                      const dayEvents = byDate.get(cell.iso) ?? [];
-                      const shownSpans = new Set(
-                        spans
-                          .filter((span) => span.first <= column && span.last >= column)
-                          .map((span) => span.event.id),
-                      );
-                      return (
-                        <DayCell
-                          key={cell.iso}
-                          cell={cell}
-                          events={dayEvents}
-                          spanRows={spanRows}
-                          shownSpans={shownSpans}
-                          isSelected={selectedDate === cell.iso}
-                          interactiveEvents={isDesktop}
-                          selectedEventId={selected?.id ?? null}
-                          isInDragRange={dragRangeIsoSet.has(cell.iso)}
-                          onSelectDay={(anchorRect) => {
-                            if (dayEvents.length === 0) {
-                              openManualEntry(cell.iso);
-                              return;
-                            }
-                            openDaySchedule(cell.iso, anchorRect);
-                          }}
-                          onSelectEvent={openEventDetails}
-                          onContextDay={(pos) => {
-                            setCtxEvent(null);
-                            setCtxDateIso(cell.iso);
-                            ctx.bind.onContextMenu({
-                              preventDefault: () => {},
-                              stopPropagation: () => {},
-                              clientX: pos.x,
-                              clientY: pos.y,
-                            } as unknown as React.MouseEvent);
-                          }}
-                          onContextEvent={openEventMenu}
-                          onDragStart={() => beginDrag(cell.iso)}
-                          onDragOver={() => extendDrag(cell.iso)}
-                          onDragEnd={endDrag}
+                  {Array.from({ length: cells.length / 7 }, (_, index) => {
+                    const week = cells.slice(index * 7, index * 7 + 7);
+                    const dates = week.map((cell) => cell.iso);
+                    const weekEvents = new Map(
+                      week.flatMap((cell) =>
+                        (byDate.get(cell.iso) ?? []).map((event) => [event.id, event] as const),
+                      ),
+                    );
+                    const spans = layoutEventSpans(
+                      [...weekEvents.values()].filter((event) => {
+                        const { start, end } = eventDateRange(event);
+                        return event.allDay || start !== end;
+                      }),
+                      dates,
+                    ).filter((span) => span.lane < 2);
+                    const spanRows = Math.max(0, ...spans.map((span) => span.lane + 1));
+                    return (
+                      <div
+                        key={dates[0]}
+                        className="relative grid grid-cols-7 border-t border-[var(--color-line)]"
+                      >
+                        {week.map((cell, column) => {
+                          const dayEvents = byDate.get(cell.iso) ?? [];
+                          const shownSpans = new Set(
+                            spans
+                              .filter((span) => span.first <= column && span.last >= column)
+                              .map((span) => span.event.id),
+                          );
+                          return (
+                            <DayCell
+                              key={cell.iso}
+                              cell={cell}
+                              events={dayEvents}
+                              spanRows={spanRows}
+                              shownSpans={shownSpans}
+                              isSelected={selectedDate === cell.iso}
+                              interactiveEvents={isDesktop}
+                              selectedEventId={selected?.id ?? null}
+                              isInDragRange={dragRangeIsoSet.has(cell.iso)}
+                              onSelectDay={(anchorRect) => {
+                                if (dayEvents.length === 0) {
+                                  openManualEntry(cell.iso);
+                                  return;
+                                }
+                                openDaySchedule(cell.iso, anchorRect);
+                              }}
+                              onSelectEvent={openEventDetails}
+                              onContextDay={(pos) => {
+                                setCtxEvent(null);
+                                setCtxDateIso(cell.iso);
+                                ctx.bind.onContextMenu({
+                                  preventDefault: () => {},
+                                  stopPropagation: () => {},
+                                  clientX: pos.x,
+                                  clientY: pos.y,
+                                } as unknown as React.MouseEvent);
+                              }}
+                              onContextEvent={openEventMenu}
+                              onDragStart={() => beginDrag(cell.iso)}
+                              onDragOver={() => extendDrag(cell.iso)}
+                              onDragEnd={endDrag}
+                            />
+                          );
+                        })}
+                        <EventSpanGrid
+                          view="month"
+                          spans={spans}
+                          dark={isDark}
+                          compact={!isDesktop}
+                          className={`absolute inset-x-0 z-[2] ${isDesktop ? "top-9" : "top-8"}`}
+                          selectedId={selected?.id ?? ""}
+                          onSelect={openEventDetails}
+                          onContext={openEventMenu}
                         />
-                      );
-                    })}
-                    <EventSpanGrid
-                      view="month"
-                      spans={spans}
-                      dark={isDark}
-                      compact={!isDesktop}
-                      className={`absolute inset-x-0 z-[2] ${isDesktop ? "top-9" : "top-8"}`}
-                      selectedId={selected?.id ?? ""}
-                      onSelect={openEventDetails}
-                      onContext={openEventMenu}
-                    />
-                  </div>
-                );
-              })}
-            </section>
-          </>
-        )}
+                      </div>
+                    );
+                  })}
+                </section>
+              </>
+            )}
 
-        {scale === "week" && (
-          <WeekView
-            weekStart={startOfWeekKst(focusDate)}
-            todayKey={todayKey}
-            focusDate={focusDate}
-            events={visibleEvents}
-            viewMode={viewMode}
-            onSelectDate={(date) => setScale("day", date)}
-            onSelectEvent={openEventDetails}
-            onSelectEmpty={(dateKey, minute) => {
-              // 상세가 열려 있으면 빈 시간 클릭은 "닫기"로 해석 — 추가 모달 안 띄움.
-              if (selected || selectedDate) {
-                setSelected(null);
-                setSelectedDate(null);
-                setSelectedAnchor(null);
-                return;
-              }
-              setCreatePrefillDate(dateKey);
-              setCreatePrefillEndDate(null);
-              setCreatePrefillMinute(minute);
-              setCreating(true);
-            }}
-          />
-        )}
+            {scale === "week" && (
+              <WeekView
+                weekStart={startOfWeekKst(focusDate)}
+                todayKey={todayKey}
+                focusDate={focusDate}
+                events={visibleEvents}
+                viewMode={viewMode}
+                onSelectDate={(date) => setScale("day", date)}
+                onSelectEvent={openEventDetails}
+                onSelectEmpty={(dateKey, minute) => {
+                  // 상세가 열려 있으면 빈 시간 클릭은 "닫기"로 해석 — 추가 모달 안 띄움.
+                  if (selected || selectedDate) {
+                    setSelected(null);
+                    setSelectedDate(null);
+                    setSelectedAnchor(null);
+                    return;
+                  }
+                  setCreatePrefillDate(dateKey);
+                  setCreatePrefillEndDate(null);
+                  setCreatePrefillMinute(minute);
+                  setCreating(true);
+                }}
+              />
+            )}
 
-        {scale === "day" && (
-          <DayView
-            dateKey={focusDate}
-            todayKey={todayKey}
-            events={visibleEvents}
-            viewMode={viewMode}
-            onSelectEvent={openEventDetails}
-            onSelectEmpty={(dateKey, minute) => {
-              // 상세가 열려 있으면 빈 시간 클릭은 "닫기"로 해석 — 추가 모달 안 띄움.
-              if (selected || selectedDate) {
-                setSelected(null);
-                setSelectedDate(null);
-                setSelectedAnchor(null);
-                return;
-              }
-              setCreatePrefillDate(dateKey);
-              setCreatePrefillEndDate(null);
-              setCreatePrefillMinute(minute);
-              setCreating(true);
-            }}
-          />
-        )}
+            {scale === "day" && (
+              <DayView
+                dateKey={focusDate}
+                todayKey={todayKey}
+                events={visibleEvents}
+                viewMode={viewMode}
+                onSelectEvent={openEventDetails}
+                onSelectEmpty={(dateKey, minute) => {
+                  // 상세가 열려 있으면 빈 시간 클릭은 "닫기"로 해석 — 추가 모달 안 띄움.
+                  if (selected || selectedDate) {
+                    setSelected(null);
+                    setSelectedDate(null);
+                    setSelectedAnchor(null);
+                    return;
+                  }
+                  setCreatePrefillDate(dateKey);
+                  setCreatePrefillEndDate(null);
+                  setCreatePrefillMinute(minute);
+                  setCreating(true);
+                }}
+              />
+            )}
 
-        {scale === "agenda" && (
-          <AgendaView
-            events={byDate}
-            startDate={focusDate}
-            today={todayKey}
-            kindFilter={agendaKindFilter}
-            onKindFilterChange={setAgendaKindFilter}
-            loading={rangeLoading}
-            onSelect={(event, anchor) => {
-              setSelected(event);
-              setSelectedAnchor(anchor);
-              setSelectedDate(null);
-            }}
-          />
-        )}
+            {scale === "agenda" && (
+              <AgendaView
+                events={byDate}
+                startDate={focusDate}
+                today={todayKey}
+                kindFilter={agendaKindFilter}
+                onKindFilterChange={setAgendaKindFilter}
+                loading={rangeLoading}
+                onSelect={(event, anchor) => {
+                  setSelected(event);
+                  setSelectedAnchor(anchor);
+                  setSelectedDate(null);
+                }}
+              />
+            )}
 
-        {scale === "year" && (
-          <YearView
-            year={view.year}
-            todayIso={todayKey}
-            events={visibleEvents}
-            onSelectMonth={(y, m) => {
-              setView({ year: y, month: m });
-              setScale("month");
-            }}
-            onSelectDay={(dateKey) => {
-              setScale("day", dateKey);
-            }}
-          />
-        )}
+            {scale === "year" && (
+              <YearView
+                year={view.year}
+                todayIso={todayKey}
+                events={visibleEvents}
+                onSelectMonth={(y, m) => {
+                  setView({ year: y, month: m });
+                  setScale("month");
+                }}
+                onSelectDay={(dateKey) => {
+                  setScale("day", dateKey);
+                }}
+              />
+            )}
+          </div>
+          {scale === "month" && (
+            <MonthAside
+              dateKey={selectedDate ?? todayKey}
+              events={byDate.get(selectedDate ?? todayKey) ?? []}
+              upcoming={upcomingStudy}
+              onSelectEvent={openEventDetails}
+              onJump={jumpToDate}
+              onShowAll={() => {
+                setAgendaKindFilter("study");
+                setScale("agenda", todayKey);
+              }}
+            />
+          )}
+        </div>
       </section>
 
       {/* 데스크톱: 칩 옆 popover. 모바일: bottom sheet.
@@ -1180,6 +1207,118 @@ export function CalendarBoard({
  * 일/주/월 스케일 토글 — segmented control (DESIGN §10 풀-라운드 pill 무분별 X 룰 준수).
  * rounded-md 컨테이너 + 활성만 흰 배경 + 작은 그림자.
  */
+/** Desktop month side column: the chosen (or today's) day, then the nearest exams and deadlines. */
+function MonthAside({
+  dateKey,
+  events,
+  upcoming,
+  onSelectEvent,
+  onJump,
+  onShowAll,
+}: {
+  dateKey: string;
+  events: EventView[];
+  upcoming: { event: EventView; daysLeft: number }[];
+  onSelectEvent: (event: EventView, anchor: DOMRect) => void;
+  onJump: (dateKey: string) => void;
+  onShowAll: () => void;
+}) {
+  const [, month, day] = dateKey.split("-").map(Number);
+  const sorted = [...events].sort(
+    (a, b) => Number(b.allDay) - Number(a.allDay) || a.startsAt.localeCompare(b.startsAt),
+  );
+  return (
+    <aside aria-label="고른 날과 다가오는 마감" className="mt-5 hidden lg:block">
+      <p className="border-b border-[var(--color-line)] pb-3 text-[16px] wght-500 text-[var(--color-apple-ink)]">
+        {month}월 {day}일 {WEEKDAYS[weekdayOfDateKey(dateKey)]}요일
+      </p>
+      {sorted.length === 0 ? (
+        <p className="py-4 text-[14px] text-[var(--color-apple-muted)]">이날은 일정이 없어요.</p>
+      ) : (
+        <ul>
+          {sorted.map((event) => (
+            <li key={event.id}>
+              <button
+                type="button"
+                onClick={(pointer) =>
+                  onSelectEvent(event, pointer.currentTarget.getBoundingClientRect())
+                }
+                className="flex min-h-12 w-full items-baseline gap-4 rounded-md py-2.5 text-left transition-colors hover:bg-[var(--color-surface-cream)]"
+              >
+                <span
+                  className={`w-12 shrink-0 text-[14px] tabular-nums ${
+                    isStudyEvent(event)
+                      ? "wght-500 text-[var(--color-urgent)]"
+                      : "text-[var(--color-apple-muted)]"
+                  }`}
+                >
+                  {event.allDay ? "종일" : eventTimeOnDay(event, dateKey)}
+                </span>
+                <span className="min-w-0 break-words text-[15px] text-[var(--color-apple-ink)]">
+                  {event.title}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="mt-8 flex items-baseline justify-between border-b border-[var(--color-line)] pb-3">
+        <p className="text-[13px] text-[var(--color-apple-muted)]">다가오는 마감</p>
+        <button
+          type="button"
+          onClick={onShowAll}
+          aria-label="시험·마감 모아보기"
+          className="text-[13px] wght-500 text-[var(--color-apple-action)] hover:underline"
+        >
+          모아보기
+        </button>
+      </div>
+      {upcoming.length === 0 ? (
+        <p className="py-4 text-[14px] text-[var(--color-apple-muted)]">
+          30일 안에 시험이나 마감이 없어요.
+        </p>
+      ) : (
+        <ul>
+          {upcoming.map(({ event, daysLeft }) => {
+            const target = kstDateKey(studyTargetTime(event));
+            return (
+              <li key={event.id} className="border-b border-[var(--color-line)] last:border-b-0">
+                <button
+                  type="button"
+                  onClick={() => onJump(target)}
+                  className="flex min-h-14 w-full items-baseline gap-4 rounded-md py-3 text-left transition-colors hover:bg-[var(--color-surface-cream)]"
+                >
+                  <span
+                    className={`w-12 shrink-0 text-[15px] wght-600 tabular-nums ${
+                      daysLeft <= 3 ? "text-[var(--color-urgent)]" : "text-[var(--color-apple-ink)]"
+                    }`}
+                  >
+                    {daysLeft === 0 ? "오늘" : `D-${daysLeft}`}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block break-words text-[15px] text-[var(--color-apple-ink)]">
+                      {event.title}
+                    </span>
+                    <span className="mt-0.5 block text-[13px] text-[var(--color-apple-muted)]">
+                      {event.kind === "exam"
+                        ? "시험"
+                        : event.kind === "assignment"
+                          ? "과제"
+                          : "발표"}
+                      {event.courseName ? `, ${event.courseName}` : ""}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </aside>
+  );
+}
+
 function ScaleToggle({
   scale,
   onChange,

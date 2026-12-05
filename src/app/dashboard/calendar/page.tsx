@@ -54,7 +54,6 @@ export default async function CalendarPage() {
       {/* 모바일: 페이지 전체 padding·max-width 제거 → 캘린더가 화면 꽉 채움.
           sm+: 기존 컨테이너 톤 유지. */}
       <div className="mx-auto w-full max-w-[1200px] px-0 pb-0 pt-0 sm:px-8 sm:pb-40 sm:pt-10 md:px-12">
-        <Header />
         <CalendarBoard
           initialDate={kstDateKey(referenceTime)}
           monthEvents={[...monthEvents, ...academic.events]}
@@ -76,18 +75,4 @@ export default async function CalendarPage() {
 function monthDateKey(year: number, zeroBasedMonth: number): string {
   const date = new Date(Date.UTC(year, zeroBasedMonth, 1));
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-01`;
-}
-
-function Header() {
-  // 모바일에선 헤더 숨김 — 캘린더가 본문 전체를 차지하도록.
-  // 월 라벨은 CalendarBoard 안에서 한 번 더 나오므로 정보 손실 없음.
-  return (
-    <header className="fade-up hidden items-start justify-between gap-3 sm:flex">
-      <div className="min-w-0 flex-1">
-        <h1 className="break-words text-[32px] leading-[1.08] wght-760 tracking-[-0.04em] text-fg sm:text-[44px]">
-          이번 학기 일정
-        </h1>
-      </div>
-    </header>
-  );
 }
