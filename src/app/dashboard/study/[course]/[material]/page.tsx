@@ -100,7 +100,7 @@ export default async function MaterialDetailPage({
 
   return (
     <div>
-      <div className="mx-auto w-full max-w-[920px] px-5 pb-24 pt-6 sm:px-8 sm:pb-28 sm:pt-8 md:max-w-[1400px] md:px-10">
+      <div className="mx-auto w-full max-w-[920px] px-5 pb-24 pt-6 sm:px-8 sm:pb-28 sm:pt-8 md:max-w-[1880px] md:px-6 xl:px-8">
         <Breadcrumb courseLabel={courseLabel} courseRouteKey={courseRouteKey} dotColor={dotColor} />
         <MaterialTabs
           courseLabel={courseLabel}
