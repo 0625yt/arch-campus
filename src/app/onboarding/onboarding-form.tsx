@@ -86,7 +86,7 @@ export function OnboardingForm({
         <button
           type="submit"
           disabled={pending}
-          className="inline-flex h-[52px] items-center justify-center rounded-lg bg-accent text-[15px] wght-560 text-on-accent transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-60"
+          className="inline-flex h-[52px] items-center justify-center rounded-full bg-accent text-[15px] wght-560 text-on-accent transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-60"
         >
           {pending ? "저장 중…" : "시작하기 →"}
         </button>

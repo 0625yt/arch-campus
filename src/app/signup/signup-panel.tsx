@@ -143,7 +143,7 @@ export function SignupPanel({ next, error }: { next?: string; error?: string }) 
         <button
           type="submit"
           disabled={busy}
-          className="mt-2 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[var(--color-apple-ink)] text-[15px] wght-560 text-white shadow-[0_2px_8px_rgba(15,23,42,0.12)] transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-60"
+          className="mt-2 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-accent text-[15px] wght-620 text-on-accent shadow-[0_2px_8px_rgba(29,78,216,0.18)] transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-60"
           style={{ letterSpacing: "-0.012em" }}
         >
           {loading === "email" ? <Spinner light /> : "가입하기"}

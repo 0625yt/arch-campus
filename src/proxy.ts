@@ -13,7 +13,7 @@ const PUBLIC_PREFIXES = ["/", "/login", "/signup", "/auth", "/terms", "/privacy"
  * - PUBLIC_PREFIXES 안 라우트는 통과 (로그인·회원가입·인증 콜백·약관)
  * - 그 외 라우트는 user 없으면 /login으로 (production만)
  * - DEV (NODE_ENV !== production)에서는 auth.ts의 DEV_FALLBACK_USER_ID 사용
- * - 로그인 상태에서 /login·/signup 접근 시 /dashboard로 (UX 마찰 제거)
+ * - 로그인 상태에서 /·/login·/signup 접근 시 /dashboard로 (UX 마찰 제거)
  */
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -21,8 +21,13 @@ export async function proxy(request: NextRequest) {
 
   // 순수 공개 콘텐츠는 세션에 따라 달라지지 않는다. Proxy에서 원격 auth 조회를
   // 기다리지 않아야 정적 랜딩의 캐시·TTFB 이점을 그대로 얻는다.
+  // 단, 랜딩("/")은 로그인 쿠키가 있으면 세션을 확인해 바로 대시보드로 보낸다.
+  // 쿠키가 없는 첫 방문자는 기존처럼 원격 조회 없이 정적 랜딩을 받는다.
+  const hasAuthCookie = request.cookies
+    .getAll()
+    .some(({ name }) => /^sb-.+-auth-token(\.\d+)?$/.test(name));
   const isAuthFreePublicPage =
-    pathname === "/" ||
+    (pathname === "/" && !hasAuthCookie) ||
     pathname === "/terms" ||
     pathname.startsWith("/terms/") ||
     pathname === "/privacy" ||
@@ -81,10 +86,9 @@ export async function proxy(request: NextRequest) {
 
   // 로그인 상태에서 인증 페이지 진입 → 대시보드로. /login/forgot, /signup/verify, /auth/reset은
   // 중간 상태이거나 외부 콜백이라 양쪽 모두 허용 (verify는 메일 클릭 전, reset은 메일 클릭 직후).
-  if (user && (pathname === "/login" || pathname === "/signup")) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/dashboard";
-    return redirectWithCookies(url.pathname + url.search);
+  if (user && (pathname === "/" || pathname === "/login" || pathname === "/signup")) {
+    // 로그인 페이지에 next가 있으면 원래 가려던 곳으로, 없으면 대시보드로.
+    return redirectWithCookies(safeAuthRedirect(request.nextUrl.searchParams.get("next")));
   }
 
   return response;

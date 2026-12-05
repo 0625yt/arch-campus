@@ -733,7 +733,7 @@ export function CalendarBoard({
             onClick={() =>
               openManualEntry(scale === "month" || scale === "year" ? dateInViewedMonth : focusDate)
             }
-            className="col-start-2 row-start-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-accent px-3 text-sm wght-620 text-on-accent transition-opacity hover:opacity-90"
+            className="col-start-2 row-start-1 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-accent px-3 text-sm wght-620 text-on-accent transition-opacity hover:opacity-90"
           >
             <Plus size={16} aria-hidden /> 일정 추가
           </button>
@@ -3198,7 +3198,7 @@ function EventCreateForm({
             <button
               type="submit"
               disabled={busy || !kind || !title.trim()}
-              className="min-h-11 rounded-lg bg-accent px-4 py-1.5 text-[13px] wght-620 text-on-accent transition-opacity hover:opacity-90 disabled:opacity-40"
+              className="min-h-11 rounded-full bg-accent px-4 py-1.5 text-[13px] wght-620 text-on-accent transition-opacity hover:opacity-90 disabled:opacity-40"
               style={{ letterSpacing: "-0.012em" }}
             >
               {busy ? "추가 중…" : "추가"}

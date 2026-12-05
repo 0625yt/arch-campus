@@ -97,7 +97,7 @@ export function AcademicCalendarStatus({
         )}
         <button
           type="button"
-          className="mt-5 min-h-11 w-full rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent disabled:opacity-40"
+          className="mt-5 min-h-11 w-full rounded-full bg-accent px-4 text-sm font-semibold text-on-accent disabled:opacity-40"
           disabled={!candidate || pending}
           onClick={() => void saveSchool()}
         >

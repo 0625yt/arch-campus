@@ -77,7 +77,7 @@ const outputLabels = { outline: "작성 가이드", draft: "편집할 초안" };
 const field =
   "min-h-11 w-full min-w-0 rounded-lg border border-line-strong bg-bg px-3 py-2.5 text-sm leading-relaxed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 const primary =
-  "inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm wght-620 text-on-accent hover:bg-accent-strong disabled:opacity-45";
+  "inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-full bg-accent px-4 py-2 text-sm wght-620 text-on-accent hover:bg-accent-strong disabled:opacity-45";
 const secondary =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line-strong px-3.5 py-2 text-sm wght-560 text-fg hover:bg-surface-strong disabled:opacity-45";
 

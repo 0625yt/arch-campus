@@ -55,7 +55,7 @@ export function AddPersonalButton({ variant = "primary" }: { variant?: "primary"
         onClick={() => setOpen(true)}
         className={
           variant === "primary"
-            ? "inline-flex min-h-11 items-center gap-1 rounded-lg bg-accent px-4 text-sm wght-560 text-on-accent transition-opacity hover:opacity-90"
+            ? "inline-flex min-h-11 items-center gap-1 rounded-full bg-accent px-4 text-sm wght-560 text-on-accent transition-opacity hover:opacity-90"
             : "inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-xs wght-560 text-fg-muted transition-colors hover:bg-surface-strong hover:text-fg"
         }
         style={{ letterSpacing: "-0.012em" }}

@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * One title pattern for every dashboard index page: optional eyebrow, a
- * 30→38px bold title, optional description and right-aligned actions.
+ * 32→44px heavy title (same scale as the landing), optional description and right-aligned actions.
  * Pages used to hand-roll six different sizes (29~52px, weights 620/700).
  */
 export function PageHeader({
@@ -26,14 +26,14 @@ export function PageHeader({
         {eyebrow && <p className="text-[12.5px] wght-560 text-fg-muted">{eyebrow}</p>}
         <h1
           className={cn(
-            "break-words text-[30px] leading-[1.12] wght-700 tracking-[-0.022em] text-fg sm:text-[38px]",
+            "break-words text-[32px] leading-[1.08] wght-760 tracking-[-0.04em] text-fg sm:text-[44px]",
             eyebrow && "mt-1.5",
           )}
         >
           {title}
         </h1>
         {description && (
-          <p className="mt-2 max-w-[600px] break-keep text-sm leading-relaxed text-fg-muted">
+          <p className="mt-3 max-w-[600px] break-keep text-[15px] leading-relaxed text-fg-muted">
             {description}
           </p>
         )}
