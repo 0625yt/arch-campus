@@ -1,23 +1,24 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-test("가입 전 체험에서 일정·출처·오답 해설을 직접 확인할 수 있다", async ({ page }) => {
+test("가입 전 소개에서 단계 버튼으로 일정·요약·문제 장면을 차례로 볼 수 있다", async ({ page }) => {
   await page.goto("/");
-  const tabs = page.getByRole("tablist", { name: "학습 흐름 체험" });
-  await page.getByRole("button", { name: "일정 확인해 보기", exact: true }).click();
-  await expect(page.getByText("내 캘린더에는 저장되지 않는 체험이에요.")).toBeVisible();
-  await tabs.getByRole("tab", { name: /일정 확인/ }).focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(tabs.getByRole("tab", { name: /요약 읽기/ })).toBeFocused();
-  await page.getByRole("button", { name: /p.6 원문 근거 보기/ }).click();
-  await expect(page.locator("#demo-source")).toBeVisible();
-  await tabs.getByRole("tab", { name: /문제 풀기/ }).click();
-  await page.getByRole("button", { name: /가장 먼저 넣은 데이터/ }).click();
-  await expect(page.getByText("헷갈려도 괜찮아요.")).toBeVisible();
-  await page.getByRole("button", { name: "문제 다시 풀기" }).click();
-  await expect(page.getByRole("button", { name: /가장 먼저 넣은 데이터/ })).toBeFocused();
-  await page.getByRole("button", { name: /가장 나중에 넣은 데이터/ }).click();
-  await expect(page.getByText("맞았어요!")).toBeVisible();
+  const story = page.locator("#story");
+  const steps = [
+    "강의계획서를 올리면",
+    "날짜는 일정이 되고",
+    "본문은 요약이 되고",
+    "요약은 문제가 됩니다",
+  ];
+  for (const name of steps) {
+    const button = story.getByRole("button", { name: new RegExp(name) });
+    await button.click();
+    await expect(button).toHaveAttribute("aria-current", "step");
+  }
+  await expect(page.getByRole("link", { name: "무료로 시작하기" }).first()).toHaveAttribute(
+    "href",
+    "/signup",
+  );
 });
 
 test("내 캠퍼스에서 검색과 계정 설정을 키보드와 터치로 열 수 있다", async ({ page }) => {
