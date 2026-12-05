@@ -797,7 +797,7 @@ export function CalendarBoard({
                       }`}
                     >
                       <span
-                        className={`rounded-full px-1.5 py-0.5 text-[11px] wght-700 tabular-nums ${
+                        className={`rounded-full px-1.5 py-0.5 text-[11px] wght-600 tabular-nums ${
                           soon
                             ? "bg-urgent text-white"
                             : "bg-accent-soft text-[var(--color-apple-action)]"
@@ -1494,9 +1494,9 @@ function EventChip({
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Exams and deadlines carry a short kind tag and heavier text so they stand out from classes.
   const studyTag = isStudyEvent(event) ? STUDY_TAG[event.kind] : null;
-  const weight = selected || studyTag ? "wght-700" : "wght-450";
+  const weight = selected || studyTag ? "wght-600" : "wght-450";
   const tag = studyTag ? (
-    <span className={`mr-1 shrink-0 text-[10px] wght-700 sm:text-[11px] ${studyTag.className}`}>
+    <span className={`mr-1 shrink-0 text-[10px] wght-600 sm:text-[11px] ${studyTag.className}`}>
       {studyTag.label}
     </span>
   ) : null;
@@ -1902,7 +1902,7 @@ function EventDetailPanel({
 
         {/* Display 제목 — 위계 가장 강함. Pretendard 가변 폰트 wght-620 + tight letter-spacing. */}
         <h3
-          className="mt-2 text-[22px] leading-[1.2] wght-700 text-[var(--color-apple-ink)] pr-16"
+          className="mt-2 text-[22px] leading-[1.2] wght-600 text-[var(--color-apple-ink)] pr-16"
           style={{ letterSpacing: "-0.018em" }}
         >
           {event.title || formatEventLabel(event)}
@@ -1996,7 +1996,7 @@ function EventDetailPanel({
         {(event.sourceMaterialId || event.sourceMaterialTitle || event.confidence != null) && (
           <div className="mt-6 rounded-[12px] bg-[var(--color-apple-pearl)] px-4 py-4">
             <p
-              className="text-[11.5px] wght-700 text-[var(--color-apple-muted)]"
+              className="text-[11.5px] wght-600 text-[var(--color-apple-muted)]"
               style={{ letterSpacing: "-0.012em" }}
             >
               자료 근거
@@ -2190,7 +2190,7 @@ function DayDetailPanel({
         </p>
       )}
       <h3
-        className="mt-1 text-[22px] leading-[1.15] wght-700 tabular-nums text-[var(--color-apple-ink)]"
+        className="mt-1 text-[22px] leading-[1.15] wght-600 tabular-nums text-[var(--color-apple-ink)]"
         style={{ letterSpacing: "-0.018em" }}
       >
         {m}월 {d}일
@@ -2582,7 +2582,7 @@ function EventEditForm({
           required
           maxLength={120}
           placeholder="제목"
-          className="mt-2 w-full border-0 bg-transparent p-0 pr-16 text-[22px] leading-[1.2] wght-700 text-[var(--color-apple-ink)] outline-none placeholder:wght-450 placeholder:text-[var(--color-apple-muted)]/55"
+          className="mt-2 w-full border-0 bg-transparent p-0 pr-16 text-[22px] leading-[1.2] wght-600 text-[var(--color-apple-ink)] outline-none placeholder:wght-450 placeholder:text-[var(--color-apple-muted)]/55"
           style={{ letterSpacing: "-0.018em" }}
         />
 
@@ -3034,7 +3034,7 @@ function EventCreateForm({
             required
             maxLength={120}
             placeholder="새 일정"
-            className="w-full border-0 bg-transparent p-0 text-[18px] leading-[1.2] wght-700 text-[var(--color-apple-ink)] outline-none placeholder:wght-450 placeholder:text-[var(--color-apple-muted)]/55"
+            className="w-full border-0 bg-transparent p-0 text-[18px] leading-[1.2] wght-600 text-[var(--color-apple-ink)] outline-none placeholder:wght-450 placeholder:text-[var(--color-apple-muted)]/55"
             style={{ letterSpacing: "-0.018em" }}
           />
 

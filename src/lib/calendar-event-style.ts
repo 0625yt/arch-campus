@@ -54,9 +54,9 @@ function toneHex(event: EventView): string {
 }
 
 /**
- * Timed event block on the week/day grid — pastel glass surface.
- * Light: hue-harmonized pastel, left→right highlight wash, hairline border and a
- * soft top highlight (no one-sided color bar). Dark keeps the tonal surface.
+ * Timed event block on the week/day grid — flat pastel fill (calendar tone).
+ * Light: hue-harmonized pastel with matching ink, no border or highlight.
+ * Dark keeps the tonal surface with a hairline.
  */
 export function calendarEventSurface(event: EventView, isDark: boolean): CSSProperties {
   const backgroundColor = calendarEventBackground(event, isDark, 28);
@@ -69,13 +69,7 @@ export function calendarEventSurface(event: EventView, isDark: boolean): CSSProp
     };
   }
   const hex = toneHex(event);
-  return {
-    backgroundColor,
-    backgroundImage:
-      "linear-gradient(105deg, rgb(255 255 255 / 0) 0%, rgb(255 255 255 / 0.55) 100%)",
-    boxShadow: `inset 0 0 0 1px ${hexPastelBorder(hex)}, inset 0 1px 0 rgb(255 255 255 / 0.7), 0 1px 2px -1px rgb(20 20 30 / 0.08)`,
-    color: hexPastelInk(hex),
-  };
+  return { backgroundColor, color: hexPastelInk(hex) };
 }
 
 /** Hairline border color for compact chips (month spans). */

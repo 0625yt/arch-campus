@@ -3,7 +3,7 @@
 import { Search } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { calendarEventBackground } from "@/lib/calendar-event-style";
+import { eventColorThemed } from "@/lib/calendar-event-style";
 import type { EventView } from "@/lib/data/events";
 import {
   addDaysToDateKey,
@@ -149,7 +149,7 @@ export function AgendaView({
         const remaining = dateKeyToDayNumber(date) - dateKeyToDayNumber(today);
         return (
           <section key={date} className="py-3 sm:grid sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-3">
-            <h3 className="px-2 py-2 text-sm wght-620 text-fg">
+            <h3 className="px-1 py-2 text-[14px] wght-560 text-fg">
               {month}월 {day}일 {WEEKDAYS[weekdayOfDateKey(date)]}요일
               {studyMode && remaining >= 0 && (
                 <span className="ml-2 text-xs tabular-nums text-[var(--color-apple-action)] sm:ml-0 sm:mt-1 sm:block">
@@ -157,7 +157,7 @@ export function AgendaView({
                 </span>
               )}
             </h3>
-            <ul className="grid min-w-0 gap-2">
+            <ul className="grid min-w-0">
               {dayEvents.map((event) => {
                 const timeLabel = studyMode
                   ? event.allDay
@@ -165,40 +165,37 @@ export function AgendaView({
                     : kstTimeLabel(studyTargetTime(event))
                   : eventTimeOnDay(event, date);
                 const action = studyMode ? studyAction(event) : null;
-                const showEventColor =
-                  event.academicSource ||
-                  (event.kind === "class" ? event.courseName || event.color : event.color);
                 return (
                   <li
                     key={event.id}
-                    className="flex min-w-0 flex-wrap items-center rounded-lg border border-line bg-[#f4f8fe] [html[data-theme=dark]_&]:bg-[color-mix(in_srgb,var(--color-bg)_92%,var(--color-accent))]"
-                    style={
-                      showEventColor
-                        ? { backgroundColor: calendarEventBackground(event, dark, 9) }
-                        : undefined
-                    }
+                    className="flex min-w-0 flex-wrap items-center border-b border-line last:border-b-0"
                   >
                     <button
                       type="button"
                       onClick={(pointer) =>
                         onSelect(event, pointer.currentTarget.getBoundingClientRect())
                       }
-                      className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg px-3 text-left transition-colors hover:bg-surface-strong focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
+                      className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-md px-1 text-left transition-colors hover:bg-[var(--color-surface-cream)] focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
                     >
-                      <span className="w-14 shrink-0 text-xs tabular-nums text-fg-muted">
+                      <span
+                        aria-hidden
+                        className="h-5 w-[3px] shrink-0 rounded-full"
+                        style={{ backgroundColor: eventColorThemed(event, dark) }}
+                      />
+                      <span className="w-12 shrink-0 text-[13px] tabular-nums text-fg-muted">
                         {timeLabel}
                       </span>
-                      <span className="min-w-0 break-words py-2 text-sm wght-560 text-fg">
+                      <span className="min-w-0 break-words py-2.5 text-[15px] wght-500 text-fg">
                         {event.title}
                         {studyMode && (
-                          <span className="mt-0.5 block text-xs text-fg-muted">
+                          <span className="mt-0.5 block text-[13px] wght-400 text-fg-muted">
                             {[
                               STUDY_LABELS[event.kind],
                               event.courseName,
                               !event.confirmed ? "확인 필요" : null,
                             ]
                               .filter(Boolean)
-                              .join(" · ")}
+                              .join(", ")}
                           </span>
                         )}
                       </span>
@@ -206,7 +203,7 @@ export function AgendaView({
                     {action && (
                       <Link
                         href={action.href}
-                        className="inline-flex min-h-11 shrink-0 items-center px-3 text-xs wght-620 text-[var(--color-apple-action)] hover:underline"
+                        className="inline-flex min-h-11 shrink-0 items-center px-3 text-[13px] wght-500 text-[var(--color-apple-action)] hover:underline"
                       >
                         {action.label}
                       </Link>

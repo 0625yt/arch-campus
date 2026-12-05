@@ -347,7 +347,11 @@ function TimetableGrid({
               ))}
 
               {dayColumns.map(({ day, positions }) => (
-                <div key={day} className={timetableStyles.dayColumn}>
+                <div
+                  key={day}
+                  className={timetableStyles.dayColumn}
+                  data-today={day === todayWeekday}
+                >
                   {day === todayWeekday && nowInRange && (
                     <div
                       aria-hidden
