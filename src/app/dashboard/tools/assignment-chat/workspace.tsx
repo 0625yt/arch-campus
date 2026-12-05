@@ -496,10 +496,10 @@ export function AssignmentChat({
   }
 
   return (
-    <div className="mt-5 grid min-w-0 items-start gap-4 md:grid-cols-[minmax(164px,210px)_minmax(0,1fr)] lg:gap-6">
+    <div className="mt-3 grid min-w-0 items-start gap-2 md:mt-5 md:grid-cols-[minmax(164px,210px)_minmax(0,1fr)] md:gap-4 lg:gap-6">
       <nav
         aria-label="대화 목록"
-        className="min-w-0 space-y-2 rounded-xl border border-line bg-surface p-3 md:sticky md:top-4"
+        className="min-w-0 space-y-2 border-line md:sticky md:top-4 md:rounded-xl md:border md:bg-surface md:p-3"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="hidden text-sm wght-700 md:block">대화 목록</h2>
