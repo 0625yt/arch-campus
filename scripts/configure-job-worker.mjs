@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import pg from "pg";
 
 const name = "arch-campus-material-job-recovery";
-const base = new URL(process.env.JOB_WORKER_BASE_URL ?? "https://arch-campus.vercel.app");
+const base = new URL(process.env.JOB_WORKER_BASE_URL ?? "https://archcampus.kr");
 const db = new pg.Client({
   connectionString: process.env.SUPABASE_DB_URL,
   connectionTimeoutMillis: 15000,
@@ -25,11 +25,7 @@ try {
   } else {
     const secret = process.env.JOB_WORKER_SECRET;
     assert.ok(secret?.length >= 32, "worker secret required");
-    assert.equal(
-      base.origin,
-      "https://arch-campus.vercel.app",
-      "only the production site is allowed",
-    );
+    assert.equal(base.origin, "https://archcampus.kr", "only the production site is allowed");
     assert.equal(base.pathname, "/");
     assert.ok(!base.username && !base.password && !base.search && !base.hash);
     const ready = await fetch(new URL("/api/internal/material-jobs/recover", base), {

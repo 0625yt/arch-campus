@@ -9,7 +9,7 @@ const db = new pg.Client({
 });
 const disabling = process.argv.includes("--disable");
 assert.ok(disabling || process.argv.includes("--enable"), "choose --enable or --disable");
-const base = new URL("https://arch-campus.vercel.app");
+const base = new URL("https://archcampus.kr");
 const apiRef = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname.split(".")[0];
 const dbUrl = new URL(process.env.SUPABASE_DB_URL);
 assert.ok(

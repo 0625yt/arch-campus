@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 
-const productionHost = "https://arch-campus.vercel.app";
+const productionHost = "https://archcampus.kr";
 const recoveryRoute = "/api/admin/incidents/10000000-0000-4000-8000-000000000001/recover";
 
 function vercel(...args) {
