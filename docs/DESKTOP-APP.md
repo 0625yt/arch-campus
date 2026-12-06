@@ -62,7 +62,7 @@ GitHub Actions의 **Desktop release** 워크플로([desktop-release.yml](../.git
 - Mac (Intel): `https://github.com/0625yt/arch-campus/releases/latest/download/arch-campus-mac-x64.dmg`
 - Windows: `https://github.com/0625yt/arch-campus/releases/latest/download/arch-campus-windows-x64.exe`
 
-아직 코드 서명을 하지 않았다. Windows는 "Windows의 PC 보호" 창에서 "추가 정보 → 실행"을 눌러야 하고, Mac은 처음 열 때 막히면 시스템 설정 > 개인정보 보호 및 보안에서 "그래도 열기"를 눌러야 한다.
+아직 Apple·Windows 코드 서명을 하지 않았다. Mac 앱은 앱 전체를 임시(ad-hoc) 서명해서 "손상된 앱"으로 막히지 않고 "확인되지 않은 개발자" 경고가 뜬다. Windows는 "Windows의 PC 보호" 창에서 "추가 정보 → 실행"을 눌러야 하고, Mac은 처음 열 때 막히면 시스템 설정 > 개인정보 보호 및 보안에서 "그래도 열기"를 눌러야 한다.
 
 설치 파일을 올린 뒤 웹 환경변수 `NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL`에 주소를 넣으면 브라우저 설정 화면의 "앱 받기" 버튼이 열린다.
 

@@ -47,7 +47,9 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: npm version "$VERSION" --no-git-tag-version --allow-same-version
+      # The tests stand in a POSIX shell script for claude, so they run on the Mac job only.
       - name: Test
+        if: matrix.platform == 'mac'
         working-directory: desktop
         run: npm test
       - name: Build installer (unsigned)
