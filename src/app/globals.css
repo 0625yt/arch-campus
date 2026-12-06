@@ -393,6 +393,7 @@ html[data-theme="dark"] .auth-light [class*="bg-white/"]:not(.dark-keep-white) {
 .home-grain.menu-sky {
   z-index: -1;
 }
+body:has(.menu-sky),
 .dashboard-canvas:has(> .menu-sky) {
   background: transparent;
 }

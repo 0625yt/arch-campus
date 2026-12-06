@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { AppleShell } from "@/components/apple-shell";
 import { GlobalTopbar } from "@/components/global-topbar";
+import { MenuSky } from "@/components/menu-sky";
 import { MobileTabBar, MobileTopbar } from "@/components/mobile-nav";
 import type { EventView } from "@/lib/data/events";
 import type { CourseListItem } from "@/lib/data/materials";
@@ -265,20 +266,23 @@ export default async function CampusPreviewPage({
     return (
       <>
         {params.chrome === "1" && <GlobalTopbar activePath="/dashboard/calendar" />}
-        <main className="mx-auto max-w-[1280px] p-4">
-          <CalendarBoard
-            initialDate={kstDateKey(new Date())}
-            monthEvents={demo ? calendarDemoEvents() : []}
-            upcoming={demo ? calendarDemoEvents().filter((e) => e.kind !== "class") : []}
-            courses={[]}
-            kindLabel={{
-              exam: "시험",
-              assignment: "과제",
-              presentation: "발표",
-              class: "수업",
-              etc: "기타",
-            }}
-          />
+        <main data-dashboard-scroll className="dashboard-canvas min-h-screen">
+          <MenuSky scene="calendar" />
+          <div className="mx-auto w-full max-w-[1200px] px-3 pb-6 sm:px-8 sm:pb-40 sm:pt-10 md:px-12">
+            <CalendarBoard
+              initialDate={kstDateKey(new Date())}
+              monthEvents={demo ? calendarDemoEvents() : []}
+              upcoming={demo ? calendarDemoEvents().filter((e) => e.kind !== "class") : []}
+              courses={[]}
+              kindLabel={{
+                exam: "시험",
+                assignment: "과제",
+                presentation: "발표",
+                class: "수업",
+                etc: "기타",
+              }}
+            />
+          </div>
         </main>
       </>
     );
@@ -333,6 +337,7 @@ export default async function CampusPreviewPage({
         <GlobalTopbar />
         <MobileTopbar />
         <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
+          <MenuSky scene="study" />
           {view === "study" ? (
             <StudyWorkspace
               courses={[

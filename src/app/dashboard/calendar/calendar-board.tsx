@@ -700,7 +700,7 @@ export function CalendarBoard({
 
   return (
     <div>
-      <section aria-busy={rangeLoading} className="fade-up fade-up-1 px-3 pb-3 pt-4 sm:p-0">
+      <section aria-busy={rangeLoading} className="fade-up fade-up-1 px-1 pb-3 pt-4 sm:p-0">
         <div className="flex items-center gap-0.5 sm:flex-wrap sm:gap-x-2 sm:gap-y-1.5">
           <h1
             className="min-w-0 flex-1 text-[22px] leading-[1.1] wght-600 text-[var(--color-apple-ink)] sm:flex-none sm:text-[44px]"
@@ -909,14 +909,9 @@ export function CalendarBoard({
           </button>
         )}
 
-        <div
-          className={
-            scale === "month"
-              ? "lg:grid lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start lg:gap-12"
-              : undefined
-          }
-        >
-          <div className="min-w-0">
+        <div>
+          {/* The calendar is the screen's one hero: a glass sheet over the menu's light. */}
+          <div className="glass-card home-glass mt-3 min-w-0 rounded-[24px] px-1.5 pb-1 pt-0.5 sm:mt-5 sm:rounded-[28px] sm:px-4 sm:pb-3 sm:pt-1">
             {scale === "month" && (
               <>
                 <ul className="mt-3 grid grid-cols-7 text-[12px] text-[var(--color-apple-muted)] sm:mt-5 sm:text-[13px]">
@@ -1505,93 +1500,103 @@ function MonthAside({
     (a, b) => Number(b.allDay) - Number(a.allDay) || a.startsAt.localeCompare(b.startsAt),
   );
   return (
-    <aside aria-label="고른 날과 다가오는 마감" className="mt-5 hidden lg:block">
-      <p className="border-b border-[var(--color-line)] pb-3 text-[16px] wght-500 text-[var(--color-apple-ink)]">
-        {month}월 {day}일 {WEEKDAYS[weekdayOfDateKey(dateKey)]}요일
-      </p>
-      {sorted.length === 0 ? (
-        <p className="py-4 text-[14px] text-[var(--color-apple-muted)]">이날은 일정이 없어요.</p>
-      ) : (
-        <ul>
-          {sorted.map((event) => (
-            <li key={event.id}>
-              <button
-                type="button"
-                onClick={(pointer) =>
-                  onSelectEvent(event, pointer.currentTarget.getBoundingClientRect())
-                }
-                className="flex min-h-12 w-full items-baseline gap-4 rounded-md py-2.5 text-left transition-colors hover:bg-[var(--color-surface-cream)]"
-              >
-                <span
-                  className={`w-12 shrink-0 text-[14px] tabular-nums ${
-                    isStudyEvent(event)
-                      ? "wght-500 text-[var(--color-urgent)]"
-                      : "text-[var(--color-apple-muted)]"
-                  }`}
-                >
-                  {event.allDay ? "종일" : eventTimeOnDay(event, dateKey)}
-                </span>
-                <span className="min-w-0 break-words text-[15px] text-[var(--color-apple-ink)]">
-                  {event.title}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <div className="mt-8 flex items-baseline justify-between border-b border-[var(--color-line)] pb-3">
-        <p className="text-[13px] text-[var(--color-apple-muted)]">다가오는 마감</p>
-        <button
-          type="button"
-          onClick={onShowAll}
-          aria-label="시험·마감 모아보기"
-          className="text-[13px] wght-500 text-[var(--color-apple-action)] hover:underline"
-        >
-          모아보기
-        </button>
-      </div>
-      {upcoming.length === 0 ? (
-        <p className="py-4 text-[14px] text-[var(--color-apple-muted)]">
-          30일 안에 시험이나 마감이 없어요.
-        </p>
-      ) : (
-        <ul>
-          {upcoming.map(({ event, daysLeft }) => {
-            const target = kstDateKey(studyTargetTime(event));
-            return (
-              <li key={event.id} className="border-b border-[var(--color-line)] last:border-b-0">
+    <aside
+      aria-label="고른 날과 다가오는 마감"
+      className="mt-[18px] hidden items-start gap-[18px] lg:grid lg:grid-cols-2"
+    >
+      <section className="glass-card home-glass rounded-[28px] px-5 pb-3 pt-5">
+        <h2 className="border-b border-[var(--color-line)] pb-3 text-[18px] wght-600 tracking-[-0.015em] text-[var(--color-apple-ink)]">
+          {month}월 {day}일 {WEEKDAYS[weekdayOfDateKey(dateKey)]}요일
+        </h2>
+        {sorted.length === 0 ? (
+          <p className="py-4 text-[14px] text-[var(--color-apple-muted)]">이날은 일정이 없어요.</p>
+        ) : (
+          <ul>
+            {sorted.map((event) => (
+              <li key={event.id}>
                 <button
                   type="button"
-                  onClick={() => onJump(target)}
-                  className="flex min-h-14 w-full items-baseline gap-4 rounded-md py-3 text-left transition-colors hover:bg-[var(--color-surface-cream)]"
+                  onClick={(pointer) =>
+                    onSelectEvent(event, pointer.currentTarget.getBoundingClientRect())
+                  }
+                  className="flex min-h-12 w-full items-baseline gap-4 rounded-md py-2.5 text-left transition-colors hover:bg-[var(--color-surface-cream)]"
                 >
                   <span
-                    className={`w-12 shrink-0 text-[15px] wght-600 tabular-nums ${
-                      daysLeft <= 3 ? "text-[var(--color-urgent)]" : "text-[var(--color-apple-ink)]"
+                    className={`w-12 shrink-0 text-[14px] tabular-nums ${
+                      isStudyEvent(event)
+                        ? "wght-500 text-[var(--color-urgent)]"
+                        : "text-[var(--color-apple-muted)]"
                     }`}
                   >
-                    {daysLeft === 0 ? "오늘" : `D-${daysLeft}`}
+                    {event.allDay ? "종일" : eventTimeOnDay(event, dateKey)}
                   </span>
-                  <span className="min-w-0">
-                    <span className="block break-words text-[15px] text-[var(--color-apple-ink)]">
-                      {event.title}
-                    </span>
-                    <span className="mt-0.5 block text-[13px] text-[var(--color-apple-muted)]">
-                      {event.kind === "exam"
-                        ? "시험"
-                        : event.kind === "assignment"
-                          ? "과제"
-                          : "발표"}
-                      {event.courseName ? `, ${event.courseName}` : ""}
-                    </span>
+                  <span className="min-w-0 break-words text-[15px] text-[var(--color-apple-ink)]">
+                    {event.title}
                   </span>
                 </button>
               </li>
-            );
-          })}
-        </ul>
-      )}
+            ))}
+          </ul>
+        )}
+      </section>
+      <section className="glass-card home-glass rounded-[28px] px-5 pb-3 pt-5">
+        <div className="flex items-baseline justify-between border-b border-[var(--color-line)] pb-3">
+          <h2 className="text-[18px] wght-600 tracking-[-0.015em] text-[var(--color-apple-ink)]">
+            다가오는 시험과 마감
+          </h2>
+          <button
+            type="button"
+            onClick={onShowAll}
+            aria-label="시험·마감 모아보기"
+            className="text-[13px] wght-500 text-[var(--color-apple-action)] hover:underline"
+          >
+            모아보기
+          </button>
+        </div>
+        {upcoming.length === 0 ? (
+          <p className="py-4 text-[14px] text-[var(--color-apple-muted)]">
+            30일 안에 시험이나 마감이 없어요.
+          </p>
+        ) : (
+          <ul>
+            {upcoming.map(({ event, daysLeft }) => {
+              const target = kstDateKey(studyTargetTime(event));
+              return (
+                <li key={event.id} className="border-b border-[var(--color-line)] last:border-b-0">
+                  <button
+                    type="button"
+                    onClick={() => onJump(target)}
+                    className="flex min-h-14 w-full items-baseline gap-4 rounded-md py-3 text-left transition-colors hover:bg-[var(--color-surface-cream)]"
+                  >
+                    <span
+                      className={`w-12 shrink-0 text-[15px] wght-600 tabular-nums ${
+                        daysLeft <= 3
+                          ? "text-[var(--color-urgent)]"
+                          : "text-[var(--color-apple-ink)]"
+                      }`}
+                    >
+                      {daysLeft === 0 ? "오늘" : `D-${daysLeft}`}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block break-words text-[15px] text-[var(--color-apple-ink)]">
+                        {event.title}
+                      </span>
+                      <span className="mt-0.5 block text-[13px] text-[var(--color-apple-muted)]">
+                        {event.kind === "exam"
+                          ? "시험"
+                          : event.kind === "assignment"
+                            ? "과제"
+                            : "발표"}
+                        {event.courseName ? `, ${event.courseName}` : ""}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
     </aside>
   );
 }

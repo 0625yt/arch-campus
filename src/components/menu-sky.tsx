@@ -30,9 +30,9 @@ function trackPointer(event: PointerEvent) {
  * The home's four drifting lights behind every other menu, tinted per menu.
  * Sits under the content (z -1) so page sheets and dialogs stack as before.
  */
-export function MenuSky() {
+export function MenuSky({ scene: forced }: { scene?: MenuScene } = {}) {
   const pathname = usePathname();
-  const scene = menuSceneFor(pathname);
+  const scene = forced ?? menuSceneFor(pathname);
 
   useEffect(() => {
     if (!scene) return;
