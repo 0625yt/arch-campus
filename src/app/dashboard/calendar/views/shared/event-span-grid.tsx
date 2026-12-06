@@ -2,7 +2,6 @@ import {
   calendarEventBackground,
   calendarEventBorder,
   calendarEventInk,
-  eventColorThemed,
 } from "@/lib/calendar-event-style";
 import type { EventView } from "@/lib/data/events";
 import { formatEventCompact } from "@/lib/format-event";
@@ -21,7 +20,7 @@ export function EventSpanGrid({
   view: "month" | "week";
   spans: EventSpan[];
   dark: boolean;
-  /** 폰 월간: 글자 없이 얇은 색 막대로만 이어 그린다. */
+  /** Phone month: short 15px titled bars; tapping the day picks it instead of the bar. */
   compact?: boolean;
   className?: string;
   selectedId?: string;
@@ -30,7 +29,7 @@ export function EventSpanGrid({
 }) {
   return (
     <div
-      className={`pointer-events-none grid grid-cols-7 ${compact ? "auto-rows-[7px]" : "auto-rows-[24px]"} ${className ?? ""}`}
+      className={`pointer-events-none grid grid-cols-7 ${compact ? "auto-rows-[16px]" : "auto-rows-[24px]"} ${className ?? ""}`}
     >
       {spans.map(({ event, first, last, lane, continuesBefore, continuesAfter }) => {
         const { start, end } = eventDateRange(event);
@@ -51,7 +50,7 @@ export function EventSpanGrid({
             ? `polygon(${left ? "0 50%, 6px 0" : "0 0"}, ${right ? "calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%" : "100% 0, 100% 100%"}, ${left ? "6px 100%" : "0 100%"})`
             : undefined;
         if (compact) {
-          // 폰 월간: 글자를 잘라 보이는 대신 얇은 색 막대로 잇는다. 이름은 화면 읽기용으로만 둔다.
+          // Phone month: the bar carries a short title so the day reads without a tap.
           return (
             <button
               key={event.id}
@@ -59,15 +58,16 @@ export function EventSpanGrid({
               title={label}
               aria-label={label}
               tabIndex={-1}
-              className="pointer-events-none mx-0.5 my-[1.5px] block h-1 min-w-0 rounded-full"
+              className="pointer-events-none mx-px block h-[15px] min-w-0 overflow-hidden whitespace-nowrap rounded-[3px] px-[3px] text-left text-[10px] leading-[15px] wght-500"
               style={{
                 gridColumn: `${first + 1} / ${last + 2}`,
                 gridRow: lane + 1,
-                backgroundColor: eventColorThemed(event, dark),
-                opacity: 0.55,
+                backgroundColor,
+                color,
+                letterSpacing: "-0.04em",
               }}
             >
-              <span className="sr-only">{title}</span>
+              {event.title}
             </button>
           );
         }
