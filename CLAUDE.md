@@ -63,7 +63,7 @@ npm run test:e2e     # Playwright (mobile-390·ipad-834·laptop-1280)
 
 ## 3. 배포
 
-- 프로덕션: https://arch-campus.vercel.app
+- 프로덕션: https://archcampus.kr
 - **GitHub auto-deploy** — `main` push → production / 다른 브랜치 → preview URL
 - 수동 배포 `vercel --prod`는 사용자 명시 요청 시만
 - `vercel.json` framework preset 고정용. 함부로 지우지 X

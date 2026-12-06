@@ -4,7 +4,7 @@
 
 강의자료 업로드 → 요약·자료 질문 → 연습 문제 → 채점·오답 복습을 연결한다. 학기별 시간표와 수강 과목의 학점·등급·누적 평점을 한곳에서 관리한다.
 
-- [운영 사이트](https://arch-campus.vercel.app)
+- [운영 사이트](https://archcampus.kr)
 - [2026-12-05 변경·삭제·운영 점검](docs/audit/2026-12-05-workspace-refresh.md) · [파일별 변경 목록](docs/audit/2026-12-05-change-inventory.md)
 - [시험 준비실·오늘의 공부](docs/STUDY-PLANS.md): 시험 범위·하루 시간·완료/미룸·집중 타이머 연결
 - [2026-10-07 서비스 점검](docs/audit/2026-10-07-service-gaps.md): 일정 알림 구현·보안 패치·남은 우선순위
@@ -32,7 +32,7 @@
 
 **운영 확인:** 일정 알림과 시험 준비실의 DB 설정을 확인했다. 작업 복구와 일정 알림 예약은 활성 상태이며, 실기기 푸시 수신과 실제 학생의 준비실 재사용은 후속 검사 항목이다. [알림 운영](docs/PUSH-REMINDERS.md) · [시험 준비실](docs/STUDY-PLANS.md)
 
-**계정 연결:** `yt030625@archcampus.kr`은 다음 메일에서 수신을 확인했다. 서비스 웹 주소는 Vercel 주소를 사용한다. ChatGPT는 로컬 계정 연결·모델 선택을 구현했고, OpenAI 대기 신청을 제출했다. Claude는 Anthropic에 문의를 접수했다. [운영 점검과 공급자별 상태](docs/audit/2026-12-05-workspace-refresh.md)
+**계정 연결:** `yt030625@archcampus.kr`은 다음 메일에서 수신을 확인했다. ChatGPT는 로컬 계정 연결·모델 선택을 구현했고, OpenAI 대기 신청을 제출했다. Claude는 Anthropic에 문의를 접수했다. [운영 점검과 공급자별 상태](docs/audit/2026-12-05-workspace-refresh.md)
 
 **아직 제공하지 않음:** 매일 복습 푸시, 외부 캘린더 양방향 동기화, 결제·사용량 과금, 친구 초대 보상, 합격·코호트 성과 통계, 팀플·진로 위저드. MFA 로그인 화면·서버 AAL2 검증과 DB 직접 접근 제한 정책은 운영 DB에 적용했다. 복구 코드는 아직 제공하지 않는다.
 
