@@ -305,31 +305,6 @@
   height: auto;
 }
 
-.ctaSecondary {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 50px;
-  padding: 0 24px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in oklab, var(--cobalt) 32%, transparent);
-  color: var(--cobalt);
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  transition:
-    transform 200ms var(--ease),
-    background 200ms var(--ease);
-}
-
-.ctaSecondary:hover {
-  background: color-mix(in oklab, var(--cobalt) 8%, transparent);
-}
-
-.ctaSecondary:active {
-  transform: scale(0.97);
-}
-
 .heroOffer {
   margin: -4px 0 0;
   font-size: clamp(17px, 1.6vw, 20px);
@@ -1160,78 +1135,195 @@
   color: var(--muted);
 }
 
-/* ───────── Install ───────── */
+/* ───────── Start (install first) ───────── */
 
-.install {
+.start {
   max-width: 1080px;
   margin: 0 auto;
-  padding: clamp(104px, 14vh, 160px) 20px 0;
+  padding: clamp(112px, 15vh, 168px) 20px 0;
+  scroll-margin-top: 40px;
 }
 
-.installHead {
+.startIntro {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: 24px;
 }
 
-.installDone {
+.startKicker {
   margin: 0;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 640;
   color: var(--cobalt);
 }
 
-.installGrid {
+.startIntro h2:focus {
+  outline: none;
+}
+
+.startFeatures {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-  margin: 56px 0 0;
-  padding: 0;
-  list-style: none;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0 28px;
+  margin: clamp(56px, 8vh, 80px) 0 0;
 }
 
-.installGrid > li {
-  padding: 28px;
-  border-radius: 22px;
-  border: 1px solid var(--hair);
+.startFeatures > div {
+  padding-top: 18px;
+  border-top: 1px solid var(--hair);
 }
 
-.installGrid > li[data-current] {
-  border-color: transparent;
-  background: var(--pearl);
-}
-
-.installLabel {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0;
-  font-size: 19px;
+.startFeatures dt {
+  font-size: 17px;
   font-weight: 700;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.025em;
 }
 
-.installLabel span {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0;
-  color: var(--cobalt);
-}
-
-.installSteps {
-  margin: 18px 0 0;
-  padding: 0 0 0 1.25em;
-  list-style: decimal;
+.startFeatures dd {
+  margin: 8px 0 0;
   font-size: 15px;
   line-height: 1.6;
   color: var(--muted);
   word-break: keep-all;
 }
 
-.installSteps li + li {
+.startShots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 260px));
+  justify-content: center;
+  gap: clamp(16px, 4vw, 48px);
+  margin: clamp(56px, 8vh, 88px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.startShots li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.startPhone {
+  width: 100%;
+  overflow: hidden;
+  border-radius: clamp(22px, 3vw, 34px);
+  border: clamp(4px, 0.5vw, 6px) solid #111214;
+  background: var(--pearl);
+  box-shadow: 0 30px 60px -28px rgba(20, 30, 70, 0.4);
+}
+
+.startPhone img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: clamp(18px, 2.5vw, 28px);
+}
+
+.startGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.startGrid > li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 24px;
+  border-radius: 22px;
+  border: 1px solid var(--hair);
+}
+
+.startGrid > li[data-current] {
+  border-color: transparent;
+  background: var(--pearl);
+}
+
+.startCardTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.startCardTitle span {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--cobalt);
+}
+
+.startCardBody {
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted);
+  word-break: keep-all;
+}
+
+.startButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
   margin-top: 6px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--cobalt-solid);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+  transition:
+    transform 200ms var(--ease),
+    background 200ms var(--ease);
+}
+
+.startButton:hover {
+  background: #1e40af;
+}
+
+.startButton:active {
+  transform: scale(0.97);
+}
+
+.startPending,
+.startDone {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.startDone {
+  color: var(--cobalt);
+}
+
+.startSteps {
+  margin: 6px 0 0;
+  padding: 0 0 0 1.2em;
+  list-style: decimal;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink);
+  word-break: keep-all;
 }
 
 /* ───────── Promise (trust) ───────── */
@@ -1426,8 +1518,13 @@
     color: var(--muted);
   }
 
-  .installGrid {
-    grid-template-columns: 1fr;
+  .startFeatures,
+  .startGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .startFeatures {
+    gap: 20px 24px;
   }
 }
 
@@ -1464,6 +1561,25 @@
 
   .offer {
     grid-template-columns: 1fr;
+  }
+
+  .startGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .startShots {
+    grid-template-columns: repeat(3, 62vw);
+    justify-content: start;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    margin-left: -20px;
+    margin-right: -20px;
+    padding: 0 20px 8px;
+    scrollbar-width: none;
+  }
+
+  .startShots li {
+    scroll-snap-align: center;
   }
 
   .offerPrice {

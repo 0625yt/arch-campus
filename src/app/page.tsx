@@ -6,7 +6,7 @@ import { CompareSection } from "./landing/compare-section";
 import { HeroDevice } from "./landing/hero-device";
 import { Highlights } from "./landing/highlights";
 import styles from "./landing/home.module.css";
-import { InstallButton, InstallSection } from "./landing/install";
+import { StartSection } from "./landing/install";
 import { PRICE_LABEL, SAVED_HOURS } from "./landing/offer";
 import { PromiseSection } from "./landing/promise-section";
 import { SemesterStory } from "./landing/semester-story";
@@ -31,18 +31,21 @@ export default function Home() {
               <span className={styles.heroLine}>아직 손으로?</span>
             </h1>
             <p className={`${styles.lede} ${styles.heroFade}`}>
-              학기마다 강의자료를 다시 올리고, 시간표와 마감을 옮겨 적고, 복습할 걸 따로 챙기고
-              계셨다면. arch는 한 번 넣은 자료로 일정, 요약, 문제, 복습까지 학기 내내 이어 줘요.
+              강의자료는 채팅창마다 다시 올리고, 마감은 따로 적고, 복습은 생각날 때만. arch는 한
+              학기 자료를 한 번만 받아 일정, 요약, 문제, 복습으로 알아서 이어 줘요.
             </p>
             <p className={`${styles.heroOffer} ${styles.heroFade}`}>
               <strong>{PRICE_LABEL}</strong>이면 한 학기 약 <strong>{SAVED_HOURS}시간</strong>을
               아낄 수 있어요 (예상)
             </p>
             <div className={`${styles.ctaRow} ${styles.heroFade}`}>
-              <Link href={START_HREF} className={styles.ctaPrimary}>
-                무료로 시작하기
+              <a href="#start" className={styles.ctaPrimary}>
+                바로 시작해 보세요
+              </a>
+              <Link href={START_HREF} className={styles.ctaText}>
+                웹에서 바로 쓰기
+                <ChevronRight size={18} aria-hidden />
               </Link>
-              <InstallButton />
             </div>
             <p className={`${styles.heroNote} ${styles.heroFade}`}>
               베타 기간 무료, 카드 등록 없이 시작해요.{" "}
@@ -55,10 +58,10 @@ export default function Home() {
           <HeroDevice />
         </section>
 
+        <StartSection />
         <CompareSection />
         <SemesterStory />
         <Highlights />
-        <InstallSection />
         <PromiseSection />
 
         <section className={styles.closing} aria-labelledby="closing-title">
@@ -69,8 +72,12 @@ export default function Home() {
               이번 학기부터.
             </h2>
             <div className={styles.ctaRow}>
-              <Link href={START_HREF} className={styles.ctaPrimary}>
+              <a href="#start" className={styles.ctaPrimary}>
+                앱 받고 시작하기
+              </a>
+              <Link href={START_HREF} className={styles.ctaText}>
                 무료로 시작하기
+                <ChevronRight size={18} aria-hidden />
               </Link>
               <Link href="/login" className={styles.ctaText}>
                 이미 계정이 있어요
@@ -103,16 +110,13 @@ function TopNav() {
           <a href="#highlights" className={styles.navLink}>
             실제 화면
           </a>
-          <a href="#install" className={styles.navLink}>
-            설치
-          </a>
           <ThemeToggle className="!h-11 !w-11 !border-transparent !bg-transparent" />
           <Link href="/login" className={styles.navLogin}>
             로그인
           </Link>
-          <Link href={START_HREF} className={styles.navStart}>
-            시작하기
-          </Link>
+          <a href="#start" className={styles.navStart}>
+            앱 받기
+          </a>
         </nav>
       </div>
     </header>
