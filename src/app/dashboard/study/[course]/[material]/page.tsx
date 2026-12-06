@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { OperationReport } from "@/components/operation-report";
+import { type RailStep, StepRail } from "@/components/step-rail";
 import { tryGetOwnerId } from "@/lib/auth";
 import { getLatestJob } from "@/lib/data/jobs";
 import {
@@ -101,13 +102,21 @@ export default async function MaterialDetailPage({
   return (
     <div>
       <div className="mx-auto w-full max-w-[920px] px-5 pb-24 pt-6 sm:px-8 sm:pb-28 sm:pt-8 md:max-w-[1880px] md:px-6 xl:px-8">
-        <Breadcrumb courseLabel={courseLabel} courseRouteKey={courseRouteKey} dotColor={dotColor} />
+        <BackLink courseLabel={courseLabel} courseRouteKey={courseRouteKey} />
         <MaterialTabs
           courseLabel={courseLabel}
           materials={siblingMaterials}
           currentMaterialId={detail.id}
         />
-        <Hero detail={detail} />
+        <Hero
+          detail={detail}
+          dotColor={dotColor}
+          steps={
+            isExamType
+              ? null
+              : materialSteps(Boolean(detail.summary), materialQuizzes.length, summarizeJob?.status)
+          }
+        />
         {!isExamType && detail.summary && <SummaryScrollButtons bottomTargetId="generate" />}
 
         {isExamType ? (
@@ -207,68 +216,92 @@ export default async function MaterialDetailPage({
   );
 }
 
-function Breadcrumb({
+function BackLink({
   courseLabel,
   courseRouteKey,
-  dotColor,
 }: {
   courseLabel: string;
   courseRouteKey: string;
-  dotColor: string;
 }) {
   return (
-    <nav
-      className="fade-up flex min-w-0 items-center gap-1.5 text-[12px] wght-450 text-[var(--color-apple-muted)]"
-      style={{ letterSpacing: "-0.012em" }}
+    <Link
+      href={`/dashboard/study/${courseRouteKey}`}
+      className="glass-card home-glass fade-up inline-flex min-h-10 max-w-full items-center gap-0.5 rounded-full py-0 pl-2 pr-4 text-[15px] wght-600 text-accent"
     >
-      <Link href="/dashboard/study" className="shrink-0 hover:text-[var(--color-apple-ink)]">
-        공부
-      </Link>
-      <span aria-hidden className="shrink-0 text-[var(--color-apple-hairline)]">
-        ›
-      </span>
-      <Link
-        href={`/dashboard/study/${courseRouteKey}`}
-        className="shrink-0 wght-560 hover:opacity-80"
-        style={{ color: dotColor }}
-      >
-        {courseLabel}
-      </Link>
-    </nav>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path
+          d="M15 5l-7 7 7 7"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span className="min-w-0 break-keep">{courseLabel}</span>
+    </Link>
   );
 }
 
-function Hero({ detail }: { detail: MaterialDetail }) {
+/** 요약 읽기 → 문제 풀기 → 복습 넣기, so the page says where the student is. */
+function materialSteps(
+  hasSummary: boolean,
+  quizCount: number,
+  jobStatus: string | undefined,
+): RailStep[] {
+  const summary: RailStep = hasSummary
+    ? { label: "요약 읽기", state: quizCount > 0 ? "done" : "now" }
+    : {
+        label: "요약 읽기",
+        state: "now",
+        sub: jobStatus === "error" ? "다시 요청" : "만드는 중",
+      };
+  return [
+    summary,
+    {
+      label: "문제 풀기",
+      state: quizCount > 0 ? "now" : "todo",
+      sub: quizCount > 0 ? `${quizCount}세트` : undefined,
+    },
+    { label: "복습 넣기", state: "todo", sub: quizCount > 0 ? "틀린 문제 자동" : undefined },
+  ];
+}
+
+function Hero({
+  detail,
+  dotColor,
+  steps,
+}: {
+  detail: MaterialDetail;
+  dotColor: string;
+  steps: RailStep[] | null;
+}) {
+  const meta = [
+    detail.pageCount != null ? `${detail.pageCount}쪽` : null,
+    `${formatRelative(detail.uploadedAt)} 올림`,
+    detail.lastSummarizedAt ? `요약 ${formatRelative(detail.lastSummarizedAt)}` : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
   return (
-    <header className="mt-5 fade-up fade-up-2 sm:mt-6">
-      <p className="text-[11px] wght-700 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+    <header className="mt-4 fade-up fade-up-2 sm:mt-5">
+      <p
+        className="text-[14px] wght-600"
+        style={{ color: `color-mix(in srgb, ${dotColor} 70%, var(--color-fg))` }}
+      >
         {labelForType(detail.type)}
       </p>
       <h1
-        className="mt-2 text-[24px] leading-[1.1] wght-700 text-[var(--color-apple-ink)] sm:text-[32px] sm:leading-[1.05] md:text-[36px]"
-        style={{ letterSpacing: "-0.022em" }}
+        className="mt-1 break-keep text-[26px] leading-[1.2] wght-600 text-fg sm:text-[34px] md:text-[38px]"
+        style={{ letterSpacing: "-0.03em", overflowWrap: "anywhere" }}
       >
         {detail.title}
       </h1>
-
-      <div
-        className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12.5px] wght-450 text-[var(--color-apple-muted)]"
-        style={{ letterSpacing: "-0.012em" }}
-      >
-        {detail.pageCount != null && (
-          <>
-            <span className="tabular-nums">{detail.pageCount}쪽</span>
-            <span className="text-[var(--color-apple-hairline)]">·</span>
-          </>
-        )}
-        <span>{formatRelative(detail.uploadedAt)} 업로드</span>
-        {detail.lastSummarizedAt && (
-          <>
-            <span className="text-[var(--color-apple-hairline)]">·</span>
-            <span>요약 {formatRelative(detail.lastSummarizedAt)}</span>
-          </>
-        )}
-      </div>
+      <p className="mt-1.5 text-[14px] text-fg-muted">{meta}</p>
+      {steps && (
+        <div className="glass-card home-glass mt-4 max-w-[560px] rounded-[22px] px-4 pb-3 pt-4 sm:px-6">
+          <StepRail steps={steps} label="이 자료 공부 단계" />
+        </div>
+      )}
     </header>
   );
 }
@@ -276,16 +309,11 @@ function Hero({ detail }: { detail: MaterialDetail }) {
 function Keywords({ keywords, className }: { keywords: string[]; className?: string }) {
   return (
     <section className={className}>
-      <h2 className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-        핵심 키워드
-      </h2>
+      <h2 className="text-[16px] wght-600 text-fg">핵심 키워드</h2>
       <ul className="mt-3 flex flex-wrap gap-1.5">
         {keywords.slice(0, 16).map((k) => (
           <li key={k}>
-            <span
-              className="inline-block rounded-full bg-white px-3 py-1.5 text-[12px] wght-450 text-[var(--color-apple-ink)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
+            <span className="glass-card home-glass inline-block rounded-full px-3 py-1.5 text-[13px] wght-500 text-fg">
               {k}
             </span>
           </li>
@@ -634,20 +662,17 @@ function CtaCard({
       className="mt-8 fade-up fade-up-4 scroll-mt-[80px] sm:mt-10"
     >
       {/* 캘린더 EventChip 톤 — 좌측 컬러 ribbon + hover 시 살짝 글로우. dotColor가 카테고리 단서. */}
-      <div
-        className="card-glow-ribbon glass-card relative overflow-hidden rounded-[18px] px-7 py-9 sm:px-12 sm:py-12"
-        style={{ ["--ribbon-color" as string]: dotColor }}
-      >
+      <div className="glass-card home-glass relative overflow-hidden rounded-[28px] px-5 py-7 sm:px-12 sm:py-12">
         <p
-          className="text-[12px] wght-560 uppercase tracking-[0.06em]"
-          style={{ color: dotColor, letterSpacing: "0.06em" }}
+          className="text-[14px] wght-600"
+          style={{ color: `color-mix(in srgb, ${dotColor} 70%, var(--color-fg))` }}
         >
           {detail.summary ? "요약을 다 읽었다면" : "요약 없이도 문제 생성 가능"}
         </p>
         <h2
           id="generate-heading"
-          className="mt-3 text-[26px] leading-[1.12] wght-620 text-[var(--color-apple-ink)] sm:text-[34px]"
-          style={{ letterSpacing: "-0.012em" }}
+          className="mt-1 text-[24px] leading-[1.2] wght-600 text-fg sm:text-[32px]"
+          style={{ letterSpacing: "-0.025em" }}
         >
           {detail.summary ? "연습문제를 만들까요?" : "직접 풀어보면서 점검"}
         </h2>
