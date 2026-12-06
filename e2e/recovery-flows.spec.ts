@@ -45,7 +45,7 @@ test("자료 선택 후 키보드를 열어도 업로드 버튼과 취소 버튼
   }));
   const picker = page.locator('input[type="file"]');
   await picker.setInputFiles(files);
-  const dialog = page.getByRole("dialog", { name: "자료 6개 종류는?" });
+  const dialog = page.getByRole("dialog", { name: "자료 6개 올리기" });
   const upload = dialog.getByRole("button", { name: "6개 올리기" });
   const cancel = dialog.getByRole("button", { name: "취소" });
   await expect(dialog).toBeFocused();
@@ -241,7 +241,7 @@ test("자료 추가 링크가 브라우저 바깥이 아닌 자료 목록 안에
     mimeType: "text/plain",
     buffer: Buffer.from("합성 자료"),
   });
-  const dialog = page.getByRole("dialog", { name: "이 자료의 종류는?" });
+  const dialog = page.getByRole("dialog", { name: "자료 올리기" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "취소" }).click();
   await expect(page.locator("#upload-zone")).toBeInViewport();

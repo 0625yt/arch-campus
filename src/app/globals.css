@@ -209,6 +209,7 @@ html[data-theme="dark"] {
   --color-surface-cream: #232835;
   --color-day-cell: #1b1f2a;
   --color-apple-action-soft: rgba(98, 168, 255, 0.14);
+  --color-accent-soft: rgba(121, 179, 255, 0.16);
   --color-apple-action-hover: #7ab7ff;
   --color-apple-action: #62a8ff;
 
@@ -220,6 +221,8 @@ html[data-theme="dark"] {
   --color-urgent-strong: #ff8897;
   --color-urgent-soft: rgba(255, 90, 110, 0.18);
   --color-apple-warn-ink: #ffb866;
+  --color-warn: #ffb866;
+  --color-warn-soft: rgba(255, 184, 102, 0.16);
 
   /* Kind tints — 다크에서 채도 한 단 낮추고 톤은 살림 */
   --color-tint-exam: rgba(255, 69, 58, 0.14);
@@ -393,7 +396,6 @@ html[data-theme="dark"] .auth-light [class*="bg-white/"]:not(.dark-keep-white) {
 .home-grain.menu-sky {
   z-index: -1;
 }
-body:has(.menu-sky),
 .dashboard-canvas:has(> .menu-sky) {
   background: transparent;
 }
@@ -1150,6 +1152,10 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+}
+/* Menu screens paint their own sky behind the page (MenuSky, z-index -1). */
+body:has(.menu-sky) {
+  background: transparent;
 }
 
 /* 가변폰트 weight 유틸 — Tailwind의 font-weight 대신 사용 가능.

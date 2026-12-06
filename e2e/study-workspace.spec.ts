@@ -11,14 +11,16 @@ test.beforeEach(() => {
 
 test("공부 공간에서 강의실 검색과 분류 전환 후 과목을 찾는다", async ({ page }) => {
   await page.goto("/dev/campus-preview?view=study");
-  const library = page.getByRole("region", { name: /내 과목/ });
+  const library = page.getByRole("region", { name: /공부할 과목/ });
+  const searchBox = page.getByRole("textbox", { name: "과목 검색어" });
+  await page.getByRole("button", { name: "과목 검색" }).click();
   await expect(library.getByRole("article")).toHaveCount(6);
   const termSelect = page.getByRole("combobox", { name: "공부할 학기" });
   await termSelect.selectOption({ label: "학기 미지정" });
   await expect(library.getByRole("heading", { name: "시각문화 읽기" })).toBeVisible();
-  await page.getByRole("textbox", { name: "과목 검색" }).fill("박교수 405");
+  await searchBox.fill("박교수 405");
   await expect(library.getByRole("article")).toHaveCount(1);
-  await page.getByRole("button", { name: "검색어 지우기" }).click();
+  await searchBox.fill("");
   await expect(library.getByRole("link", { name: "시간표 등록" })).toHaveAttribute(
     "href",
     "/dashboard/calendar/import?kind=timetable",
@@ -29,15 +31,16 @@ test("공부 공간에서 강의실 검색과 분류 전환 후 과목을 찾는
   await expect(library.getByRole("heading", { name: "자료구조" })).toHaveCount(0);
   await termSelect.selectOption("2026-fall");
   await expect(library.getByRole("article")).toHaveCount(6);
-  await page.getByRole("textbox", { name: "과목 검색" }).fill("공학관 302");
+  await searchBox.fill("공학관 302");
   await expect(library.getByRole("article")).toHaveCount(1);
   await expect(library.getByRole("heading", { name: "자료구조" })).toBeVisible();
-  await page.getByRole("button", { name: "검색어 지우기" }).click();
-  await expect(page.getByRole("textbox", { name: "과목 검색" })).toBeFocused();
+  await page.getByRole("button", { name: "검색 닫기" }).click();
+  await expect(page.getByRole("button", { name: "과목 검색" })).toBeFocused();
   await page.getByRole("button", { name: "개인 공부 1", exact: true }).click();
   await expect(library.getByRole("article")).toHaveCount(1);
   await expect(library.getByRole("heading", { name: "정보처리기사" })).toBeVisible();
-  await page.getByRole("textbox", { name: "과목 검색" }).fill("없는과목");
+  await page.getByRole("button", { name: "과목 검색" }).click();
+  await searchBox.fill("없는과목");
   await expect(page.getByRole("heading", { name: "찾는 과목이 없어요" })).toBeVisible();
   await page.getByRole("button", { name: "검색 초기화" }).click();
   await expect(library.getByRole("article")).toHaveCount(6);
@@ -46,6 +49,10 @@ test("공부 공간에서 강의실 검색과 분류 전환 후 과목을 찾는
     "/dashboard/study/preview-structures",
   );
   await expect(library.getByRole("link", { name: /캡스톤 프로젝트/ })).toHaveAttribute(
+    "href",
+    "/dashboard/study/preview-project",
+  );
+  await expect(library.getByRole("link", { name: "자료 넣기" })).toHaveAttribute(
     "href",
     "/dashboard/study/preview-project#upload-zone",
   );
