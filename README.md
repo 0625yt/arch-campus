@@ -4,7 +4,7 @@
 
 강의자료 업로드 → 요약·자료 질문 → 연습 문제 → 채점·오답 복습을 연결한다. 학기별 시간표와 수강 과목의 학점·등급·누적 평점을 한곳에서 관리한다.
 
-- [운영 사이트](https://arch-campus.vercel.app)
+- [운영 사이트](https://archcampus.kr)
 - [2026-12-05 변경·삭제·운영 점검](docs/audit/2026-12-05-workspace-refresh.md) · [파일별 변경 목록](docs/audit/2026-12-05-change-inventory.md)
 - [시험 준비실·오늘의 공부](docs/STUDY-PLANS.md): 시험 범위·하루 시간·완료/미룸·집중 타이머 연결
 - [2026-10-07 서비스 점검](docs/audit/2026-10-07-service-gaps.md): 일정 알림 구현·보안 패치·남은 우선순위
