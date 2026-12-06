@@ -1,6 +1,7 @@
 /*
  * Landing (2026-12 리뉴얼)
- * 한 가지만 크게: 강의계획서 한 장이 일정·요약·문제로 바뀌는 고정 스크롤 무대.
+ * 첫 화면은 차별점(AI 구독만으로는 안 줄어드는 학기 관리)과 가격 자리, 실제 홈 화면.
+ * 큰 장면은 하나: 강의계획서 한 장이 일정·요약·문제로 바뀌는 고정 스크롤 무대.
  * 나머지는 흰 종이·큰 한국어 타이포·코발트 하나로 조용하게.
  */
 
@@ -302,6 +303,79 @@
   display: block;
   width: 100%;
   height: auto;
+}
+
+.ctaSecondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 50px;
+  padding: 0 24px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--cobalt) 32%, transparent);
+  color: var(--cobalt);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  transition:
+    transform 200ms var(--ease),
+    background 200ms var(--ease);
+}
+
+.ctaSecondary:hover {
+  background: color-mix(in oklab, var(--cobalt) 8%, transparent);
+}
+
+.ctaSecondary:active {
+  transform: scale(0.97);
+}
+
+.heroOffer {
+  margin: -4px 0 0;
+  font-size: clamp(17px, 1.6vw, 20px);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  word-break: keep-all;
+}
+
+.heroOffer strong {
+  font-weight: 700;
+  color: var(--cobalt);
+}
+
+.heroNoteLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--cobalt);
+  font-weight: 560;
+}
+
+.heroNoteLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.heroPhone {
+  position: absolute;
+  right: clamp(-8px, 2vw, 32px);
+  bottom: clamp(-24px, -2vw, -8px);
+  width: clamp(112px, 21vw, 240px);
+  overflow: hidden;
+  border-radius: clamp(18px, 2.6vw, 32px);
+  border: clamp(3px, 0.5vw, 6px) solid #111214;
+  background: #111214;
+  box-shadow: 0 30px 60px -24px rgba(20, 30, 70, 0.45);
+  transform: translateY(calc(var(--tilt) * 40px));
+  will-change: transform;
+}
+
+.heroPhone img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: clamp(14px, 2vw, 26px);
 }
 
 .heroGlow {
@@ -856,118 +930,6 @@
 
 /* ───────── Day (today) ───────── */
 
-.day {
-  padding: clamp(112px, 16vh, 180px) 20px clamp(96px, 14vh, 160px);
-  text-align: center;
-}
-
-.dayCopy {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 24px;
-  max-width: 1080px;
-  margin: 0 auto;
-}
-
-.dayBoard {
-  display: grid;
-  grid-template-columns: 1.25fr 1fr;
-  max-width: 980px;
-  margin: clamp(56px, 8vh, 88px) auto 0;
-  border-radius: 22px;
-  background: var(--pearl);
-  overflow: hidden;
-  text-align: left;
-}
-
-.dayFocus {
-  padding: clamp(28px, 4vw, 48px);
-}
-
-.dayLabel {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 640;
-  color: var(--urgent);
-}
-
-.dayTitle {
-  margin: 14px 0 0;
-  font-size: clamp(28px, 3.6vw, 44px);
-  font-weight: 760;
-  line-height: 1.12;
-  letter-spacing: -0.045em;
-  word-break: keep-all;
-}
-
-.dayMeta {
-  margin: 14px 0 0;
-  font-size: 15px;
-  color: var(--muted);
-}
-
-.dayCountdown {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  margin-top: clamp(28px, 4vw, 48px);
-  font-size: clamp(44px, 6vw, 72px);
-  font-weight: 760;
-  letter-spacing: -0.05em;
-  font-variant-numeric: tabular-nums;
-}
-
-.dayCountdown span {
-  font-size: 15px;
-  font-weight: 560;
-  letter-spacing: -0.01em;
-  color: var(--muted);
-}
-
-.dayList {
-  margin: 0;
-  padding: clamp(20px, 3vw, 36px) clamp(24px, 3vw, 40px);
-  list-style: none;
-  background: var(--paper);
-  border-left: 1px solid var(--hair);
-}
-
-.dayList li {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 4px 12px;
-  padding: 18px 0;
-  border-bottom: 1px solid var(--hair);
-}
-
-.dayList li:last-child {
-  border-bottom: 0;
-}
-
-.dayList strong {
-  font-size: 16px;
-  font-weight: 640;
-  letter-spacing: -0.025em;
-}
-
-.dayList small {
-  grid-column: 1;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.dayList em {
-  grid-row: 1 / span 2;
-  grid-column: 2;
-  align-self: center;
-  font-style: normal;
-  font-size: 13px;
-  font-weight: 640;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-}
-
 /* ───────── Highlights (horizontal real screens) ───────── */
 
 .highlights {
@@ -1070,6 +1032,206 @@
 .railBtn:disabled {
   opacity: 0.35;
   cursor: default;
+}
+
+/* ───────── Compare (why arch) ───────── */
+
+.compare {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: clamp(120px, 16vh, 184px) 20px clamp(96px, 13vh, 150px);
+}
+
+.compareHead {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.compareTable {
+  margin-top: clamp(48px, 7vh, 72px);
+}
+
+.compareList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.compareRow {
+  display: grid;
+  grid-template-columns: 1.3fr 0.8fr 1fr;
+  gap: 8px 32px;
+  align-items: baseline;
+  padding: 22px 0;
+  border-top: 1px solid var(--hair);
+}
+
+.compareRow[data-head] {
+  padding: 0 0 14px;
+  border-top: 0;
+  font-size: 13px;
+  font-weight: 640;
+  color: var(--muted);
+}
+
+.compareRow[data-head] span:last-child {
+  color: var(--cobalt);
+}
+
+.compareRow strong {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: -0.025em;
+  word-break: keep-all;
+}
+
+.compareManual,
+.compareArch {
+  font-size: 16px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.compareManual {
+  color: var(--muted);
+}
+
+.compareArch {
+  font-weight: 600;
+  color: var(--cobalt);
+}
+
+.compareManual small,
+.compareArch small {
+  display: none;
+}
+
+.offer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: clamp(48px, 7vh, 72px);
+  border-radius: 24px;
+  background: var(--pearl);
+  overflow: hidden;
+}
+
+.offerHours,
+.offerPrice {
+  padding: clamp(28px, 4vw, 48px);
+}
+
+.offerPrice {
+  border-left: 1px solid var(--hair);
+}
+
+.offerLabel {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.offerBig {
+  margin: 12px 0 0;
+  font-size: clamp(40px, 5.4vw, 64px);
+  font-weight: 760;
+  line-height: 1.05;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+.offerHours .offerBig {
+  color: var(--cobalt);
+}
+
+.offerMeta {
+  margin: 14px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--muted);
+  word-break: keep-all;
+}
+
+.offerNote {
+  margin: 16px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* ───────── Install ───────── */
+
+.install {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: clamp(104px, 14vh, 160px) 20px 0;
+}
+
+.installHead {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.installDone {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--cobalt);
+}
+
+.installGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin: 56px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.installGrid > li {
+  padding: 28px;
+  border-radius: 22px;
+  border: 1px solid var(--hair);
+}
+
+.installGrid > li[data-current] {
+  border-color: transparent;
+  background: var(--pearl);
+}
+
+.installLabel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.installLabel span {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--cobalt);
+}
+
+.installSteps {
+  margin: 18px 0 0;
+  padding: 0 0 0 1.25em;
+  list-style: decimal;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--muted);
+  word-break: keep-all;
+}
+
+.installSteps li + li {
+  margin-top: 6px;
 }
 
 /* ───────── Promise (trust) ───────── */
@@ -1236,16 +1398,35 @@
     max-width: 440px;
   }
 
-  .dayBoard {
+  .promiseGrid {
     grid-template-columns: 1fr;
   }
 
-  .dayList {
-    border-left: 0;
-    border-top: 1px solid var(--hair);
+  .compareRow {
+    grid-template-columns: 1fr 1fr;
   }
 
-  .promiseGrid {
+  .compareRow strong {
+    grid-column: 1 / -1;
+  }
+
+  .compareRow[data-head] {
+    display: none;
+  }
+
+  .compareManual small,
+  .compareArch small {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .compareManual small {
+    color: var(--muted);
+  }
+
+  .installGrid {
     grid-template-columns: 1fr;
   }
 }
@@ -1281,6 +1462,15 @@
     border-radius: 12px 12px 0 0;
   }
 
+  .offer {
+    grid-template-columns: 1fr;
+  }
+
+  .offerPrice {
+    border-left: 0;
+    border-top: 1px solid var(--hair);
+  }
+
   .tile figcaption {
     padding: 22px 22px 0;
   }
@@ -1306,7 +1496,8 @@
     animation: none;
   }
 
-  .heroScreen {
+  .heroScreen,
+  .heroPhone {
     transform: none;
   }
 

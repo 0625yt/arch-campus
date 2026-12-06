@@ -6,7 +6,7 @@ import "./fonts/pretendard/pretendard.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://arch-campus.vercel.app"),
+  metadataBase: new URL("https://archcampus.kr"),
   title: {
     default: "arch — 대학 생활을 놓치지 않게",
     template: "%s · arch",
@@ -34,7 +34,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "ko_KR",
-    url: "https://arch-campus.vercel.app",
+    url: "https://archcampus.kr",
     siteName: "arch",
     title: "arch — 대학 생활을 놓치지 않게",
     description:
