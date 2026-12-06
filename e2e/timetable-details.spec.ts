@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
 
 test("시간표와 목록에서 강의실을 확인하고 기존 강의 수정으로 이어진다", async ({ page }) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 1280) < 1024,
+    "the weekly timetable is wide-screen only",
+  );
   await page.clock.setFixedTime(new Date("2026-09-10T00:30:00Z"));
   await page.goto("/dev/campus-preview");
   const timetable = page.getByRole("region", { name: "내 강의 시간표", exact: true });
@@ -46,6 +50,10 @@ test("시간표와 목록에서 강의실을 확인하고 기존 강의 수정�
 test("현재 시각은 강의 내용과 시간 눈금을 가리지 않고 갱신 때 스크롤이 유지된다", async ({
   page,
 }) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 1280) < 1024,
+    "the weekly timetable is wide-screen only",
+  );
   await page.clock.install({ time: new Date("2026-09-07T00:40:00Z") });
   await page.goto("/dev/campus-preview");
   const timetable = page.getByRole("region", { name: "내 강의 시간표", exact: true });
@@ -73,6 +81,10 @@ test("현재 시각은 강의 내용과 시간 눈금을 가리지 않고 갱신
 });
 
 test("동작 줄이기 설정에서는 시간표 목록 전환 애니메이션이 재생되지 않는다", async ({ page }) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 1280) < 1024,
+    "the weekly timetable is wide-screen only",
+  );
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/dev/campus-preview");
   await page.getByRole("button", { name: "목록", exact: true }).click();

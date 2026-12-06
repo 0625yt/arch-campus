@@ -1,5 +1,6 @@
 import "server-only";
 import { type ReviewRating, type StoredReviewCard, scheduleReview } from "@/lib/fsrs";
+import { type MemorySummary, summarizeMemory } from "@/lib/memory-curve";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import { getExtractedExam, getQuizForSolving } from "./quizzes";
 
@@ -188,4 +189,54 @@ function rowToStored(row: ReviewCardRow): StoredReviewCard {
     state: row.state,
     lastReviewAt: row.last_review_at,
   };
+}
+
+/**
+ * Per-course memory estimate for the home card. Same owner-scoped admin read as
+ * listReviewQueue: every query filters by the session's owner id.
+ */
+export async function getCourseMemory(ownerId: string, now = new Date()): Promise<MemorySummary> {
+  const empty: MemorySummary = { courses: [], totalCards: 0, totalDue: 0 };
+  const admin = getAdminSupabase();
+  const { data: cards, error } = await admin
+    .from("review_cards")
+    .select("quiz_id, due_at, stability, last_review_at")
+    .eq("owner_id", ownerId)
+    .order("due_at", { ascending: true })
+    .limit(5000);
+  if (error || !cards?.length) return empty;
+  const quizIds = Array.from(new Set(cards.map((card) => card.quiz_id)));
+  const { data: quizzes } = await admin
+    .from("quizzes")
+    .select("id, course_id")
+    .eq("owner_id", ownerId)
+    .in("id", quizIds);
+  const courseByQuiz = new Map<string, string>();
+  for (const quiz of quizzes ?? []) if (quiz.course_id) courseByQuiz.set(quiz.id, quiz.course_id);
+  const courseIds = Array.from(new Set(courseByQuiz.values()));
+  if (courseIds.length === 0) return empty;
+  const { data: courses } = await admin
+    .from("courses")
+    .select("id, name")
+    .eq("owner_id", ownerId)
+    .in("id", courseIds);
+  const nameById = new Map((courses ?? []).map((course) => [course.id, course.name]));
+  return summarizeMemory(
+    cards.flatMap((card) => {
+      const courseId = courseByQuiz.get(card.quiz_id);
+      const courseName = courseId ? nameById.get(courseId) : undefined;
+      return courseId && courseName
+        ? [
+            {
+              courseId,
+              courseName,
+              dueAt: card.due_at,
+              stability: card.stability,
+              lastReviewAt: card.last_review_at,
+            },
+          ]
+        : [];
+    }),
+    now,
+  );
 }

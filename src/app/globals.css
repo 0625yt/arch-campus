@@ -319,6 +319,182 @@ html[data-theme="dark"] .auth-light [class*="bg-white/"]:not(.dark-keep-white) {
 }
 
 /*
+ * 홈 배경 빛 — 대시보드 캔버스의 네 빛(하늘·라벤더·살구·민트)이 천천히 떠다닌다.
+ * 장면(data-scene)이 바뀌면 색만 부드럽게 옮겨 가고, 모션 줄이기 설정이면 멈춘다.
+ */
+.home-sky {
+  --b1: rgb(196 220 255 / 0.85);
+  --b2: rgb(232 222 255 / 0.9);
+  --b3: rgb(255 226 214 / 0.75);
+  --b4: rgb(212 242 230 / 0.8);
+  position: fixed;
+  inset: -10vmax;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.home-sky[data-scene="morning"] {
+  --b1: rgb(200 224 255 / 0.7);
+  --b2: rgb(255 232 214 / 0.95);
+  --b3: rgb(255 214 196 / 0.85);
+  --b4: rgb(212 242 230 / 0.9);
+}
+.home-sky[data-scene="class"] {
+  --b1: rgb(176 208 255 / 0.95);
+  --b2: rgb(222 210 255 / 0.95);
+  --b3: rgb(255 226 214 / 0.5);
+  --b4: rgb(200 236 230 / 0.6);
+}
+.home-sky[data-scene="after"] {
+  --b1: rgb(190 218 255 / 0.9);
+  --b2: rgb(232 222 255 / 0.8);
+  --b3: rgb(255 230 214 / 0.6);
+  --b4: rgb(200 242 224 / 0.95);
+}
+.home-sky[data-scene="gap"] {
+  --b1: rgb(205 228 255 / 0.7);
+  --b2: rgb(236 226 255 / 0.7);
+  --b3: rgb(255 222 200 / 0.9);
+  --b4: rgb(206 244 226 / 0.95);
+}
+.home-sky[data-scene="evening"] {
+  --b1: rgb(186 200 255 / 0.85);
+  --b2: rgb(226 204 255 / 0.9);
+  --b3: rgb(255 204 196 / 0.8);
+  --b4: rgb(198 224 240 / 0.7);
+}
+html[data-theme="dark"] .home-sky,
+html[data-theme="dark"] .home-sky[data-scene] {
+  --b1: rgb(70 110 220 / 0.32);
+  --b2: rgb(130 100 220 / 0.26);
+  --b3: rgb(200 110 150 / 0.12);
+  --b4: rgb(60 150 140 / 0.14);
+}
+.home-sky i {
+  position: absolute;
+  width: 62vmax;
+  height: 62vmax;
+  border-radius: 50%;
+  filter: blur(60px);
+  transition: background-color 1.4s ease;
+  will-change: transform;
+}
+.home-sky i:nth-child(1) {
+  left: -8vmax;
+  top: -12vmax;
+  background: var(--b1);
+  animation: home-drift-1 26s ease-in-out infinite alternate;
+}
+.home-sky i:nth-child(2) {
+  right: -14vmax;
+  top: -6vmax;
+  background: var(--b2);
+  animation: home-drift-2 31s ease-in-out infinite alternate;
+}
+.home-sky i:nth-child(3) {
+  right: -10vmax;
+  bottom: -18vmax;
+  background: var(--b3);
+  animation: home-drift-3 29s ease-in-out infinite alternate;
+}
+.home-sky i:nth-child(4) {
+  left: -16vmax;
+  bottom: -14vmax;
+  background: var(--b4);
+  animation: home-drift-4 34s ease-in-out infinite alternate;
+}
+@keyframes home-drift-1 {
+  to {
+    transform: translate(9vmax, 7vmax) scale(1.12);
+  }
+}
+@keyframes home-drift-2 {
+  to {
+    transform: translate(-8vmax, 10vmax) scale(0.92);
+  }
+}
+@keyframes home-drift-3 {
+  to {
+    transform: translate(-10vmax, -8vmax) scale(1.1);
+  }
+}
+@keyframes home-drift-4 {
+  to {
+    transform: translate(8vmax, -9vmax) scale(0.95);
+  }
+}
+.home-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.07;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-sky i {
+    animation: none;
+  }
+}
+
+/* 홈 유리 카드 — 포인터를 따라오는 부드러운 하이라이트 (--mx/--my는 dashboard-client가 갱신). */
+.home-glass {
+  position: relative;
+  border-radius: 28px;
+  transition:
+    background-color 0.9s,
+    border-color 0.9s;
+}
+@media (min-width: 1024px) {
+  .home-glass {
+    border-radius: 24px;
+  }
+}
+.home-glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    240px circle at var(--mx, 30%) var(--my, 0%),
+    rgb(255 255 255 / 0.9),
+    transparent 60%
+  );
+  opacity: 0.55;
+  mix-blend-mode: soft-light;
+}
+html[data-theme="dark"] .home-glass::after {
+  background: radial-gradient(
+    240px circle at var(--mx, 30%) var(--my, 0%),
+    rgb(255 255 255 / 0.14),
+    transparent 60%
+  );
+  mix-blend-mode: normal;
+  opacity: 0.8;
+}
+.home-glass-ink {
+  --glass-bg: rgb(20 21 26 / 0.88);
+  --glass-border: rgb(255 255 255 / 0.08);
+  color: #fff;
+}
+.home-warn {
+  color: #c2410c;
+}
+html[data-theme="dark"] .home-warn {
+  color: #ff8a5c;
+}
+.home-warn-soft {
+  background: rgb(194 65 12 / 0.1);
+  color: #9a3412;
+}
+html[data-theme="dark"] .home-warn-soft {
+  background: rgb(255 138 92 / 0.14);
+  color: #ffb08f;
+}
+
+/*
  * 다크 모드 대시보드 — "깊은 잉크" 배경(#16161a). 순흑(#0a0a0c)이 "너무 어둡고
  * 이질적"이라는 호소를 받아 Linear/Notion 톤으로 올림(lum10→22). 카드(#202024)와
  * 명도차 10으로 좁혀 카드가 자연스럽게 얹힌다.

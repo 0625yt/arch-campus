@@ -412,13 +412,14 @@ function TimetableGrid({
                         title={`${course.courseName} · ${DAY_LABELS_KO[day]} ${slot.startLabel}–${slot.endLabel}\n${location || "강의실 미등록 · 눌러서 수정"}${course.professor ? ` · ${course.professor}` : ""}`}
                       >
                         <span className={timetableStyles.cellTitle}>{course.courseName}</span>
-                        {!tiny && (
+                        {/* Overlapping lanes are too narrow for more than the name; the rest is one tap away. */}
+                        {!tiny && laneCount === 1 && (
                           <span className={timetableStyles.cellLocation}>
                             <MapPin size={11} aria-hidden />
                             <span>{location || "강의실 추가"}</span>
                           </span>
                         )}
-                        {fullTime && (
+                        {fullTime && laneCount === 1 && (
                           <span className={timetableStyles.cellTime}>
                             {slot.startLabel}
                             <span className="hidden sm:inline">–{slot.endLabel}</span>
