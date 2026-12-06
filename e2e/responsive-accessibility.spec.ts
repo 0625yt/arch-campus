@@ -55,7 +55,7 @@ test("랜딩의 고정 스크롤 장면과 실제 화면 모음은 세 기기에
     page.getByRole("heading", { name: /자료 한 장이.*학기 전체가 됩니다/ }),
   ).toBeAttached();
   await expect(page.getByRole("heading", { name: /채팅창은 다음 주의/ })).toBeAttached();
-  await expect(page.getByRole("heading", { name: /앱처럼 설치하고/ })).toBeAttached();
+  await expect(page.getByRole("heading", { name: /설치하고, 이번 학기를/ })).toBeAttached();
   // 히어로 등장 애니메이션 중간의 반투명 글자를 대비 오류로 읽지 않도록 끝까지 기다린다.
   await page.evaluate(() =>
     Promise.all(

@@ -1,0 +1,11 @@
+/**
+ * 설치형 앱(Windows·Mac) 내려받기 주소. 빌드 때 환경변수로 넣는다.
+ * 설치 파일을 GitHub Releases 등에 올린 뒤 아래 값을 Vercel 환경변수에 넣으면 버튼이 열린다.
+ * 값이 없으면 "준비 중"으로 보이고 누를 수 없다.
+ */
+const shared = process.env.NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL || null;
+
+export const DESKTOP_DOWNLOADS = {
+  windows: process.env.NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL_WIN || shared,
+  mac: process.env.NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL_MAC || shared,
+} as const;
