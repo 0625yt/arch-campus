@@ -30,7 +30,9 @@
       "target": [
         "dmg"
       ],
-      "artifactName": "arch-campus-mac-${arch}.${ext}"
+      "artifactName": "arch-campus-mac-${arch}.${ext}",
+      "identity": "-",
+      "hardenedRuntime": false
     },
     "dmg": {
       "artifactName": "arch-campus-mac-${arch}.${ext}"
