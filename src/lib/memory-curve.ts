@@ -35,6 +35,8 @@ export interface MemorySummary {
   courses: CourseMemory[];
   totalCards: number;
   totalDue: number;
+  /** Every course with cards due now, not cut by `limit`, for the free-time suggestion. */
+  dueCourses?: Array<Pick<CourseMemory, "courseId" | "courseName" | "dueCount" | "retention">>;
 }
 
 export function summarizeMemory(cards: MemoryCardInput[], now: Date, limit = 3): MemorySummary {
@@ -74,18 +76,26 @@ export function summarizeMemory(cards: MemoryCardInput[], now: Date, limit = 3):
     }
     byCourse.set(card.courseId, entry);
   }
-  const courses = [...byCourse.entries()]
-    .map(([courseId, e]) => ({
-      courseId,
-      courseName: e.name,
-      cardCount: e.cards,
-      dueCount: e.due,
-      retention: e.reviewed ? Math.round((e.rSum / e.reviewed) * 100) : null,
-      stabilityDays: e.reviewed ? e.sSum / e.reviewed : null,
-    }))
+  const all = [...byCourse.entries()].map(([courseId, e]) => ({
+    courseId,
+    courseName: e.name,
+    cardCount: e.cards,
+    dueCount: e.due,
+    retention: e.reviewed ? Math.round((e.rSum / e.reviewed) * 100) : null,
+    stabilityDays: e.reviewed ? e.sSum / e.reviewed : null,
+  }));
+  const courses = [...all]
     .sort((a, b) => b.cardCount - a.cardCount || a.courseName.localeCompare(b.courseName, "ko"))
     .slice(0, limit);
-  return { courses, totalCards: cards.length, totalDue };
+  const dueCourses = all
+    .filter((c) => c.dueCount > 0)
+    .map(({ courseId, courseName, dueCount, retention }) => ({
+      courseId,
+      courseName,
+      dueCount,
+      retention,
+    }));
+  return { courses, totalCards: cards.length, totalDue, dueCourses };
 }
 
 /**

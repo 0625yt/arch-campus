@@ -2,6 +2,7 @@
 
 import { Bell } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { MorningDigestSettings } from "./morning-digest-settings";
 
 type State = "loading" | "unsupported" | "unconfigured" | "off" | "on" | "denied" | "error";
 
@@ -187,6 +188,7 @@ export function PushSettings() {
                 {error}
               </p>
             )}
+            {state === "on" && <MorningDigestSettings />}
           </div>
         </div>
       </div>

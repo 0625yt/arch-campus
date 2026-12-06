@@ -114,6 +114,7 @@ export function DashboardClient({
                 courses={courses}
                 now={now}
                 dueReviewCount={memory.totalDue}
+                dueCourses={memory.dueCourses}
                 hasTimetable={hasTimetable && currentTerm}
                 timetableImportHref={timetableImportHref}
               />

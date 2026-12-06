@@ -50,6 +50,9 @@ describe("summarizeMemory", () => {
     expect(summary.courses[0]).toMatchObject({ cardCount: 3, dueCount: 2 });
     // (0.9 + 1) / 2 = 0.95
     expect(summary.courses[0].retention).toBe(95);
+    expect(summary.dueCourses).toEqual([
+      { courseId: summary.courses[0].courseId, courseName: "운영체제", dueCount: 2, retention: 95 },
+    ]);
   });
   it("keeps retention null when nothing was reviewed and returns the top courses by size", () => {
     const mk = (id: string, n: number) =>

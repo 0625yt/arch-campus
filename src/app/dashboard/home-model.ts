@@ -26,7 +26,14 @@ export type NowState =
       remaining: number;
       progress: number;
     }
-  | { kind: "after"; slot: DaySlot; minutesSince: number }
+  | {
+      kind: "after";
+      slot: DaySlot;
+      minutesSince: number;
+      /** Later class today, so a short break can still hold a study suggestion. */
+      next: DaySlot | null;
+      minutesUntilNext: number | null;
+    }
   | { kind: "gap"; next: DaySlot; minutesFree: number }
   | { kind: "tomorrow"; slot: DaySlot }
   | { kind: "none" };
@@ -89,7 +96,14 @@ export function deriveNowState(courses: SemesterCourse[], now: Date): NowState {
   const ended = slots.filter((s) => s.endMinute <= nowMin);
   const lastEnded = ended.length ? ended[ended.length - 1] : null;
   if (lastEnded && nowMin - lastEnded.endMinute <= AFTER_CLASS_WINDOW_MIN) {
-    return { kind: "after", slot: lastEnded, minutesSince: nowMin - lastEnded.endMinute };
+    const later = slots.find((s) => s.startMinute > nowMin) ?? null;
+    return {
+      kind: "after",
+      slot: lastEnded,
+      minutesSince: nowMin - lastEnded.endMinute,
+      next: later,
+      minutesUntilNext: later ? later.startMinute - nowMin : null,
+    };
   }
 
   const next = slots.find((s) => s.startMinute > nowMin);

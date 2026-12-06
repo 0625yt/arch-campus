@@ -26,27 +26,39 @@ export async function sendReminderPush(
   deliveryId: string,
   url = "/dashboard/calendar",
 ) {
+  // Lock screens and shared devices must not reveal course names or event contents.
+  await sendPush(subscription, deliveryId, {
+    body: "알림을 설정한 일정이 있어요. 캘린더에서 확인해 주세요.",
+    url,
+    tag: `reminder-${deliveryId}`,
+  });
+}
+
+/** Morning digest: the body carries counts only, never course names or event titles. */
+export async function sendDigestPush(
+  subscription: { endpoint: string; p256dh: string; auth: string },
+  deliveryId: string,
+  body: string,
+) {
+  await sendPush(subscription, deliveryId, { body, url: "/dashboard", tag: "daily-digest" });
+}
+
+async function sendPush(
+  subscription: { endpoint: string; p256dh: string; auth: string },
+  deliveryId: string,
+  payload: { body: string; url: string; tag: string },
+) {
   const config = getPushConfig();
   if (!config) throw new Error("Push configuration unavailable");
   const validated = PushSubscriptionBody.parse({
     endpoint: subscription.endpoint,
     keys: { p256dh: subscription.p256dh, auth: subscription.auth },
   });
-  // Lock screens and shared devices must not reveal course names or event contents.
-  await webpush.sendNotification(
-    validated,
-    JSON.stringify({
-      title: "arch-campus",
-      body: "알림을 설정한 일정이 있어요. 캘린더에서 확인해 주세요.",
-      url,
-      tag: `reminder-${deliveryId}`,
-    }),
-    {
-      vapidDetails: config,
-      TTL: 600,
-      timeout: 5000,
-      urgency: "normal",
-      topic: deliveryId.replaceAll("-", ""),
-    },
-  );
+  await webpush.sendNotification(validated, JSON.stringify({ title: "arch-campus", ...payload }), {
+    vapidDetails: config,
+    TTL: 600,
+    timeout: 5000,
+    urgency: "normal",
+    topic: deliveryId.replaceAll("-", ""),
+  });
 }

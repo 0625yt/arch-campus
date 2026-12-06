@@ -239,6 +239,11 @@ const homeDemoMemory = {
       stabilityDays: 9,
     },
   ],
+  dueCourses: [
+    { courseId: "preview-structures", courseName: "자료구조", dueCount: 3, retention: 72 },
+    { courseId: "preview-os", courseName: "운영체제", dueCount: 9, retention: 46 },
+    { courseId: "preview-db", courseName: "데이터베이스", dueCount: 2, retention: 81 },
+  ],
 };
 
 /** UI fixtures with fictional IDs. Never served in production. */

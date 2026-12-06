@@ -39,6 +39,10 @@ describe("deriveNowState", () => {
   });
   it("says the class just ended for 90 minutes", () => {
     expect(deriveNowState(courses, at("11:20")).kind).toBe("after");
+    const after = deriveNowState(courses, at("11:20"));
+    if (after.kind === "after" && after.next) {
+      expect(after.minutesUntilNext).toBe(after.next.startMinute - (11 * 60 + 20));
+    }
   });
   it("shows the free gap between classes afterwards", () => {
     expect(deriveNowState(courses, at("12:15"))).toMatchObject({ kind: "gap", minutesFree: 45 });
