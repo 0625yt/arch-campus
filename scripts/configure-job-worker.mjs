@@ -25,11 +25,7 @@ try {
   } else {
     const secret = process.env.JOB_WORKER_SECRET;
     assert.ok(secret?.length >= 32, "worker secret required");
-    assert.equal(
-      base.origin,
-      "https://archcampus.kr",
-      "only the production site is allowed",
-    );
+    assert.equal(base.origin, "https://archcampus.kr", "only the production site is allowed");
     assert.equal(base.pathname, "/");
     assert.ok(!base.username && !base.password && !base.search && !base.hash);
     const ready = await fetch(new URL("/api/internal/material-jobs/recover", base), {
