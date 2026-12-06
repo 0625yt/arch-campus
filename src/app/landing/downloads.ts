@@ -7,5 +7,7 @@ const shared = process.env.NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL || null;
 
 export const DESKTOP_DOWNLOADS = {
   windows: process.env.NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL_WIN || shared,
+  /** Apple 칩(M1 이후) Mac용. Intel Mac 주소가 따로 있으면 아래 macIntel에 넣는다. */
   mac: process.env.NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL_MAC || shared,
+  macIntel: process.env.NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL_MAC_INTEL || null,
 } as const;

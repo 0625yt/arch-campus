@@ -1301,6 +1301,25 @@
   transform: scale(0.97);
 }
 
+.startAltLink {
+  font-size: 14px;
+  font-weight: 560;
+  color: var(--cobalt);
+}
+
+.startAltLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.startHint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--muted);
+  word-break: keep-all;
+}
+
 .startPending,
 .startDone {
   display: inline-flex;
