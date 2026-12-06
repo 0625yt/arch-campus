@@ -50,7 +50,7 @@ npm test                 # 실행기 단위 테스트 (가짜 claude 사용)
 npm run test:app         # 실제 Electron 앱으로 브리지 확인 (Linux는 xvfb-run -a 앞에 붙임)
 npm run smoke            # 내 PC의 실제 Claude Code로 1회 호출 (내 요금제 소량 사용)
 npm run dev              # 로컬 웹(localhost:3000)을 여는 개발판
-npm run dist:mac         # .dmg (Mac에서)
+npm run dist:mac         # .dmg (Mac에서, electron-builder는 npx로 그때 받음)
 npm run dist:win         # 설치 파일 (Windows에서 또는 CI)
 ```
 

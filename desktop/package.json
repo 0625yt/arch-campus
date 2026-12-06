@@ -11,12 +11,11 @@
     "test": "node --test test/*.test.cjs",
     "smoke": "node scripts/smoke.cjs",
     "test:app": "node scripts/app-check.cjs",
-    "dist:mac": "electron-builder --mac",
-    "dist:win": "electron-builder --win"
+    "dist:mac": "npx --yes electron-builder@26.18.0 --mac",
+    "dist:win": "npx --yes electron-builder@26.18.0 --win"
   },
   "devDependencies": {
-    "electron": "^45.6.1",
-    "electron-builder": "^26.18.0"
+    "electron": "^45.6.1"
   },
   "build": {
     "appId": "kr.archcampus.desktop",
@@ -40,8 +39,5 @@
       "oneClick": true,
       "perMachine": false
     }
-  },
-  "overrides": {
-    "tar": "^8.1.3"
   }
 }
