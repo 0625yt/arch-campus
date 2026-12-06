@@ -19,6 +19,15 @@ export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const pathname = request.nextUrl.pathname;
 
+  // When an OAuth redirect_to is not on Supabase's allow list, Supabase sends the
+  // code to the Site URL ("/") instead of /auth/callback. The static landing would
+  // drop it and the user would have to log in again, so finish the exchange there.
+  if (pathname === "/" && request.nextUrl.searchParams.has("code")) {
+    const callback = request.nextUrl.clone();
+    callback.pathname = "/auth/callback";
+    return NextResponse.redirect(callback);
+  }
+
   // 순수 공개 콘텐츠는 세션에 따라 달라지지 않는다. Proxy에서 원격 auth 조회를
   // 기다리지 않아야 정적 랜딩의 캐시·TTFB 이점을 그대로 얻는다.
   // 단, 랜딩("/")은 로그인 쿠키가 있으면 세션을 확인해 바로 대시보드로 보낸다.
