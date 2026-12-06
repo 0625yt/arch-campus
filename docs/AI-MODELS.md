@@ -25,6 +25,7 @@
 - 설정의 "AI 연결" 칸(`src/app/dashboard/settings/ai-connections.tsx`)이 운영에도 보인다. 공급자 목록과 켜는 조건은 `src/lib/ai-connections.ts` 한 곳에 있다. 학생은 API 키 없이 공급자 버튼으로 로그인한다. 버튼은 공급자의 OAuth 로그인 경로(`loginPath`)를 구현하고 운영 환경변수(`AI_CONNECT_OPENAI`·`AI_CONNECT_ANTHROPIC`·`AI_CONNECT_GOOGLE`)를 `1`로 둘 때만 열린다. 지금은 셋 다 "준비 중"이다.
 - 로컬의 ChatGPT 로그인과 모델 선택은 공식 Codex CLI를 사용하며 요약·출제를 실행하는 경로와 아직 연결되지 않았다.
 - OpenAI의 외부 웹서비스용 구독 사용 대기 신청을 제출했다. 운영 배포는 OpenAI의 구독 사용 권한과 웹 OAuth 클라이언트 심사 후 진행한다. [OpenAI 연동 안내](https://developers.openai.com/siwc/quickstart)
+- 설치형 앱에서는 학생 PC의 공식 Claude Code를 실행하는 방식으로 Claude 구독을 쓸 수 있다. 조건과 구현은 [설치형 앱](DESKTOP-APP.md).
 - Anthropic 도입 문의는 접수를 확인했다. Claude 계정 구독과 API의 Linked billing은 서로 다른 정책이다. [Claude 지원 정책](https://code.claude.com/docs/en/legal-and-compliance)
 - Gemini API는 프로젝트 기준으로 사용량을 관리한다. 개인 구독으로 arch-campus의 외부 API 요청을 처리할 공개 승인 경로는 확인되지 않았다. [Gemini API 요금과 한도](https://ai.google.dev/gemini-api/docs/pricing)
 

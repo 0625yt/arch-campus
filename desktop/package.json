@@ -1,0 +1,54 @@
+{
+  "name": "arch-campus-desktop",
+  "productName": "arch-campus",
+  "version": "0.1.0",
+  "private": true,
+  "description": "arch-campus 설치형 앱 (Windows·Mac). 학생 PC의 Claude Code로 요약·질문·문제 만들기",
+  "main": "src/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dev": "ARCH_DESKTOP_URL=http://localhost:3000/dashboard electron .",
+    "test": "node --test test/*.test.cjs",
+    "smoke": "node scripts/smoke.cjs",
+    "test:app": "node scripts/app-check.cjs",
+    "dist:mac": "npx --yes electron-builder@26.18.0 --mac",
+    "dist:win": "npx --yes electron-builder@26.18.0 --win"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1"
+  },
+  "build": {
+    "appId": "kr.archcampus.desktop",
+    "productName": "arch-campus",
+    "publish": null,
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.education",
+      "target": [
+        "dmg"
+      ],
+      "artifactName": "arch-campus-mac-${arch}.${ext}"
+    },
+    "dmg": {
+      "artifactName": "arch-campus-mac-${arch}.${ext}"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "arch-campus-windows-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "arch-campus-windows-${arch}.${ext}"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/0625yt/arch-campus.git"
+  }
+}

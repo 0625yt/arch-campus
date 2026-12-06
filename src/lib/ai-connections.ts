@@ -44,7 +44,7 @@ export const AI_PROVIDERS: readonly AiProvider[] = [
     company: "Anthropic",
     loginLabel: "Claude로 로그인",
     description: "Claude 계정으로 요약과 질문 답변을 받아요",
-    pendingNote: "Anthropic에 연결 방법을 문의했어요",
+    pendingNote: "웹에서는 준비 중이에요. 설치형 앱의 내 PC의 AI에서 쓸 수 있어요",
     envFlag: "AI_CONNECT_ANTHROPIC",
     loginPath: null,
   },

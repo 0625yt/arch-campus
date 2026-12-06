@@ -1,0 +1,94 @@
+name: Desktop release
+# Builds the Windows and Mac installers for desktop/ and publishes them as a
+# GitHub release (desktop-v<version>). Run by hand from the Actions tab.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "App version, for example 0.1.0"
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+jobs:
+  build:
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: macos-latest
+            platform: mac
+          - os: windows-latest
+            platform: win
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check version
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "version must look like 0.1.0"; exit 1; }
+      - name: Install
+        working-directory: desktop
+        run: npm ci
+      - name: Set app version
+        working-directory: desktop
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: npm version "$VERSION" --no-git-tag-version --allow-same-version
+      - name: Test
+        working-directory: desktop
+        run: npm test
+      - name: Build installer (unsigned)
+        working-directory: desktop
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          if [ "$PLATFORM" = mac ]; then
+            npx --yes electron-builder@26.18.0 --mac dmg --arm64 --x64 --publish never
+          else
+            npx --yes electron-builder@26.18.0 --win nsis --x64 --publish never
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: installer-${{ matrix.platform }}
+          path: |
+            desktop/dist/*.dmg
+            desktop/dist/*.exe
+          if-no-files-found: error
+          retention-days: 7
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          ls -la installers
+          gh release create "desktop-v$VERSION" installers/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "arch-campus 설치형 앱 $VERSION" \
+            --notes "Windows·Mac 설치 파일이에요. 아직 코드 서명 전이라 설치할 때 보안 경고가 떠요. Mac은 Apple Silicon(arm64)과 Intel(x64) 파일이 따로 있어요."
