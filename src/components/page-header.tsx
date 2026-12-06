@@ -23,10 +23,10 @@ export function PageHeader({
   return (
     <header className={cn("flex flex-wrap items-end justify-between gap-x-4 gap-y-3", className)}>
       <div className="min-w-0">
-        {eyebrow && <p className="text-[12.5px] wght-560 text-fg-muted">{eyebrow}</p>}
+        {eyebrow && <p className="text-[14px] wght-500 text-fg-muted">{eyebrow}</p>}
         <h1
           className={cn(
-            "break-words text-[32px] leading-[1.08] wght-760 tracking-[-0.04em] text-fg sm:text-[44px]",
+            "break-words text-[34px] leading-[1.1] wght-600 tracking-[-0.035em] text-fg sm:text-[44px]",
             eyebrow && "mt-1.5",
           )}
         >
@@ -51,7 +51,10 @@ const REVIEW_TABS = [
 /** 복습 메뉴 안의 두 화면(오답 복습 · 내 문제)을 오가는 탭. */
 export function ReviewSectionTabs({ current }: { current: "review" | "quiz" }) {
   return (
-    <nav aria-label="복습 화면" className="mb-5 flex gap-1 border-b border-line">
+    <nav
+      aria-label="복습 화면"
+      className="glass-card home-glass mb-5 inline-flex gap-1 rounded-full p-1"
+    >
       {REVIEW_TABS.map(({ key, href, label }) => {
         const active = key === current;
         return (
@@ -60,10 +63,8 @@ export function ReviewSectionTabs({ current }: { current: "review" | "quiz" }) {
             href={href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "-mb-px inline-flex min-h-11 items-center border-b-2 px-3 text-sm",
-              active
-                ? "border-accent wght-620 text-fg"
-                : "border-transparent wght-500 text-fg-muted hover:text-fg",
+              "inline-flex min-h-10 items-center rounded-full px-4 text-[14px]",
+              active ? "bg-fg wght-600 text-bg" : "wght-500 text-fg-muted hover:text-fg",
             )}
           >
             {label}

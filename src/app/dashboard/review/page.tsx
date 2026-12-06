@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarClock, RotateCcw } from "lucide-react";
+import { ArrowRight, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppleShell } from "@/components/apple-shell";
@@ -135,7 +135,11 @@ export default async function ReviewPage({
   }
 
   const termKey =
-    parseAcademicTermKey(params.term) || params.term === "personal" ? params.term : undefined;
+    parseAcademicTermKey(params.term) || params.term === "personal"
+      ? params.term
+      : params.course && courseFolders.has(params.course)
+        ? termOf(params.course)
+        : undefined;
   const selected =
     params.course &&
     termKey &&
@@ -207,10 +211,19 @@ export default async function ReviewPage({
         </nav>
       )}
 
-      <PageHeader title={selected ? courseName(selected) : "오답 복습"} />
+      <PageHeader
+        eyebrow={
+          selected
+            ? termName(termOf(selected))
+            : hasItems
+              ? `과목 ${courseFolders.size}개의 틀린 문제와 복습 카드`
+              : undefined
+        }
+        title={selected ? courseName(selected) : "복습"}
+      />
 
-      {hasItems && (
-        <dl className="mt-5 grid grid-cols-3 divide-x divide-line rounded-lg border border-line bg-surface">
+      {hasItems && selected && (
+        <dl className="glass-card home-glass mt-5 grid grid-cols-3 divide-x divide-line rounded-[22px]">
           <ReviewStat label="지금 복습" value={readyCount} />
           <ReviewStat label="복습 예정" value={upcomingItems.length} />
           <ReviewStat label="남은 오답" value={items.length} />
@@ -220,86 +233,100 @@ export default async function ReviewPage({
       {hasItems && !selected && (
         <section
           aria-label="다음 복습"
-          className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 glass-card rounded-[18px] p-4 sm:p-5"
+          className="glass-card home-glass mt-5 rounded-[28px] px-5 pb-5 pt-5 sm:px-7 sm:pb-6 sm:pt-6"
         >
-          <div className="flex min-w-0 items-start gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-line bg-surface text-accent">
-              {nextDue || nextWrong ? (
-                <RotateCcw aria-hidden size={18} />
-              ) : (
-                <CalendarClock aria-hidden size={18} />
-              )}
-            </span>
+          <p className="text-[14px] wght-600 text-accent">
+            {nextDue ? "지금 복습" : nextWrong ? "다시 풀 오답" : "다음 복습"}
+          </p>
+          <div className="mt-1 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
             <div className="min-w-0">
-              <p className="text-xs wght-560 text-fg-muted">
-                {nextDue
-                  ? `지금 복습할 ${nextDue.count}문제`
-                  : nextWrong
-                    ? `다시 풀 오답 ${nextWrong.count}문제`
-                    : nextUpcoming && (
-                        <>
-                          다음 복습{" "}
-                          <time dateTime={nextUpcoming.dueAt}>
-                            {dateFormat.format(new Date(nextUpcoming.dueAt))}
-                          </time>
-                        </>
-                      )}
+              <p className="flex items-baseline gap-1.5 text-fg">
+                <span className="text-[48px] leading-none wght-600 tabular-nums tracking-[-0.03em]">
+                  {readyCount}
+                </span>
+                <span className="text-[16px] wght-500 text-fg-muted">문제</span>
               </p>
-              <h2 className="mt-1 break-words text-lg leading-snug wght-700 text-fg">
+              <h2 className="mt-2 break-words text-[18px] leading-snug wght-600 text-fg">
                 {nextDue?.title ?? nextWrong?.title ?? nextUpcoming?.title}
               </h2>
+              <p className="mt-1 text-[14px] text-fg-muted">
+                {nextUpcoming ? (
+                  <>
+                    다음 예정{" "}
+                    <time dateTime={nextUpcoming.dueAt}>
+                      {dateFormat.format(new Date(nextUpcoming.dueAt))}
+                    </time>
+                    , 남은 오답 {items.length}문제
+                  </>
+                ) : (
+                  `남은 오답 ${items.length}문제`
+                )}
+              </p>
             </div>
+            {nextDue ? (
+              <Link href={`/dashboard/quiz/${nextDue.quizId}/review`} className={primaryAction}>
+                복습 시작 <ArrowRight aria-hidden size={15} />
+              </Link>
+            ) : nextWrong ? (
+              <Link href={`/dashboard/quiz/${nextWrong.quizId}/wrong`} className={primaryAction}>
+                오답 다시 풀기 <ArrowRight aria-hidden size={15} />
+              </Link>
+            ) : nextUpcoming ? (
+              <Link
+                href={reviewHref(
+                  termOf(folderOf(nextUpcoming.courseId)),
+                  folderOf(nextUpcoming.courseId),
+                )}
+                className={textAction}
+              >
+                예정 목록 보기 <ArrowRight aria-hidden size={15} />
+              </Link>
+            ) : null}
           </div>
-          {nextDue ? (
-            <Link href={`/dashboard/quiz/${nextDue.quizId}/review`} className={primaryAction}>
-              복습 시작 <ArrowRight aria-hidden size={15} />
-            </Link>
-          ) : nextWrong ? (
-            <Link href={`/dashboard/quiz/${nextWrong.quizId}/wrong`} className={primaryAction}>
-              오답 다시 풀기 <ArrowRight aria-hidden size={15} />
-            </Link>
-          ) : nextUpcoming ? (
-            <Link
-              href={reviewHref(
-                termOf(folderOf(nextUpcoming.courseId)),
-                folderOf(nextUpcoming.courseId),
-              )}
-              className={textAction}
-            >
-              예정 목록 보기 <ArrowRight aria-hidden size={15} />
-            </Link>
-          ) : null}
         </section>
       )}
 
       {!selected && hasItems && (
         <section className="mt-8" aria-labelledby="review-folders-title">
-          <h2 id="review-folders-title" className="text-lg wght-700 text-fg">
-            {termKey ? "과목 폴더" : "학기 폴더"}
-          </h2>
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-1">
+            <h2 id="review-folders-title" className="text-[20px] wght-600 text-fg">
+              과목 골라 바로 복습
+            </h2>
+            <span className="text-[13px] text-fg-muted">지금 풀 문제가 많은 과목이 먼저 와요</span>
+          </div>
           <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-            {termKey
-              ? [...courseFolders]
-                  .filter(([id]) => termOf(id) === termKey)
-                  .sort(([a], [b]) => courseName(a).localeCompare(courseName(b), "ko"))
-                  .map(([id, stats]) => (
-                    <LearningFolderCard
-                      key={id}
-                      href={reviewHref(termKey, id)}
-                      name={courseName(id)}
-                      detail={folderStatus(stats.ready.size, stats.upcoming)}
-                    />
-                  ))
-              : sortedTerms.map(([key, stats]) => (
-                  <LearningFolderCard
-                    key={key}
-                    term
-                    href={reviewHref(key)}
-                    name={termName(key)}
-                    detail={`과목 ${stats.courses}개 · ${folderStatus(stats.ready, stats.upcoming)}`}
-                  />
-                ))}
+            {[...courseFolders]
+              .filter(([id]) => !termKey || termOf(id) === termKey)
+              .sort(
+                ([a, sa], [b, sb]) =>
+                  sb.ready.size - sa.ready.size || courseName(a).localeCompare(courseName(b), "ko"),
+              )
+              .map(([id, stats]) => (
+                <LearningFolderCard
+                  key={id}
+                  href={reviewHref(termOf(id), id)}
+                  name={courseName(id)}
+                  detail={
+                    termKey
+                      ? folderStatus(stats.ready.size, stats.upcoming)
+                      : `${termName(termOf(id))}, ${folderStatus(stats.ready.size, stats.upcoming)}`
+                  }
+                />
+              ))}
           </ul>
+          {!termKey && sortedTerms.length > 1 && (
+            <nav
+              aria-label="학기별로 보기"
+              className="mt-4 flex flex-wrap items-center gap-x-1 gap-y-1 px-1 text-[13px] text-fg-muted"
+            >
+              <span className="mr-1">학기별로 보기</span>
+              {sortedTerms.map(([key]) => (
+                <Link key={key} href={reviewHref(key)} className={textAction}>
+                  {termName(key)}
+                </Link>
+              ))}
+            </nav>
+          )}
         </section>
       )}
 
@@ -308,17 +335,17 @@ export default async function ReviewPage({
       )}
       {selected && wrongGroups.length > 0 && (
         <section className="mt-7" aria-labelledby="remaining-mistakes">
-          <h2 id="remaining-mistakes" className="text-lg wght-700 text-fg">
+          <h2 id="remaining-mistakes" className="px-1 text-[18px] wght-600 text-fg">
             남은 오답
           </h2>
-          <ul className="mt-3 divide-y divide-line rounded-lg border border-line bg-bg">
+          <ul className="glass-card home-glass mt-3 divide-y divide-line overflow-hidden rounded-[22px]">
             {wrongGroups.map((group) => (
               <li
                 key={group.quizId}
                 className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 sm:px-4"
               >
                 <div className="min-w-0 flex-1 basis-44 py-1">
-                  <h3 className="break-words text-sm wght-700 text-fg">{group.title}</h3>
+                  <h3 className="break-words text-[15px] wght-600 text-fg">{group.title}</h3>
                   <p className="mt-1 text-xs text-fg-muted">오답 {group.count}문제</p>
                 </div>
                 <div className="flex flex-wrap gap-0.5">
@@ -344,7 +371,7 @@ export default async function ReviewPage({
       )}
       {topics.length >= 3 && (
         <section className="mt-7" aria-labelledby="weak-topics">
-          <h2 id="weak-topics" className="text-lg wght-700 text-fg">
+          <h2 id="weak-topics" className="px-1 text-[18px] wght-600 text-fg">
             자주 틀린 단원
           </h2>
           <ul className="mt-3 grid gap-x-5 gap-y-1 border-t border-line sm:grid-cols-2">
@@ -364,8 +391,8 @@ export default async function ReviewPage({
         </section>
       )}
       {!hasItems && (
-        <section className="mt-6 rounded-xl border border-line bg-surface px-5 py-9 sm:px-7">
-          <h2 className="text-xl wght-700 text-fg">
+        <section className="glass-card home-glass mt-6 rounded-[28px] px-5 py-9 sm:px-7">
+          <h2 className="text-xl wght-600 text-fg">
             {termKey ? "이 폴더에서 복습할 문제가 없어요" : "지금 복습할 문제가 없어요"}
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-fg-muted">
@@ -385,7 +412,7 @@ function ReviewStat({ label, value }: { label: string; value: number }) {
     <div className="min-w-0 px-3 py-3 sm:px-5 sm:py-4">
       <dt className="text-xs wght-560 text-fg-muted">{label}</dt>
       <dd className="mt-1 flex items-baseline gap-1 text-fg">
-        <span className="text-2xl leading-none wght-700 tabular-nums">{value}</span>
+        <span className="text-2xl leading-none wght-600 tabular-nums">{value}</span>
         <span className="text-xs text-fg-muted">문제</span>
       </dd>
     </div>
@@ -430,10 +457,10 @@ function QueueSection({
   const headingId = upcoming ? "upcoming-review" : "due-review";
   return (
     <section className="mt-7" aria-labelledby={headingId}>
-      <h2 id={headingId} className="text-lg wght-700 text-fg">
+      <h2 id={headingId} className="px-1 text-[18px] wght-600 text-fg">
         {title}
       </h2>
-      <ul className="mt-3 divide-y divide-line rounded-lg border border-line bg-bg">
+      <ul className="glass-card home-glass mt-3 divide-y divide-line overflow-hidden rounded-[22px]">
         {groups.map((group) => (
           <li key={`${group.quizId}:${group.dueAt}`}>
             <Link
@@ -441,7 +468,7 @@ function QueueSection({
               className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 hover:bg-surface-strong"
             >
               <div className="min-w-0 flex-1 basis-44">
-                <h3 className="break-words text-sm wght-700 text-fg">{group.title}</h3>
+                <h3 className="break-words text-[15px] wght-600 text-fg">{group.title}</h3>
                 <p className="mt-1 text-xs text-fg-muted">
                   {upcoming && (
                     <>

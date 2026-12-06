@@ -17,6 +17,7 @@ import { ExamEditor } from "../../dashboard/study/[course]/exam/exam-editor";
 import { UploadZone } from "../../dashboard/study/[course]/upload-zone";
 import { StudyWorkspace } from "../../dashboard/study/study-workspace";
 import { TodayOverview } from "../../dashboard/today/today-overview";
+import ToolsPage from "../../dashboard/tools/page";
 import { ToolWorkbench } from "../../dashboard/tools/tool-workbench";
 
 export const dynamic = "force-dynamic";
@@ -434,6 +435,19 @@ export default async function CampusPreviewPage({
           ) : (
             <TodayOverview signals={[]} events={[]} />
           )}
+        </main>
+        <MobileTabBar />
+      </div>
+    );
+  }
+  if (view === "tools") {
+    return (
+      <div className="flex h-screen-safe flex-col overflow-hidden">
+        <GlobalTopbar />
+        <MobileTopbar />
+        <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
+          <MenuSky scene="tools" />
+          {await ToolsPage({ searchParams: Promise.resolve({}) })}
         </main>
         <MobileTabBar />
       </div>
