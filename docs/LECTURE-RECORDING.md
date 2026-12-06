@@ -1,6 +1,6 @@
-# 강의 녹음 — 2026-12-05
+# 강의 녹음 — 2026-12-06
 
-과목 화면의 **강의 녹음**에서 수업을 녹음하거나 녹음 파일을 올리면 받아쓰기, 핵심 요약, 교수님 강조 포인트, 강의자료 연결을 만든다. 코드는 `src/lib/lecture-recording.ts`(순수 로직), `src/lib/services/lecture-recording.ts`(처리), `src/app/api/lectures/*`, `src/app/dashboard/study/[course]/lectures/*`에 있다.
+과목 화면의 **강의 녹음**에서 수업을 녹음하거나 녹음 파일을 올리면 받아쓰기, 핵심 요약, 교수님 강조 포인트, 강의자료 연결을 만든다. 기존 과목 화면 진입 외에 홈의 수업 카드(수업 중 또는 10분 안에 시작)에서 **녹음 시작**, 일정의 수업 상세에서 녹음 버튼으로 바로 진입할 수 있다. 코드는 `src/lib/lecture-recording.ts`(순수 로직), `src/lib/services/lecture-recording.ts`(처리), `src/app/api/lectures/*`, `src/app/dashboard/study/[course]/lectures/*`에 있다.
 
 ## 학생 흐름
 
