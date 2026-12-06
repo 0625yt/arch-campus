@@ -2,10 +2,12 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { DaySection } from "./landing/day-section";
+import { CompareSection } from "./landing/compare-section";
 import { HeroDevice } from "./landing/hero-device";
 import { Highlights } from "./landing/highlights";
 import styles from "./landing/home.module.css";
+import { InstallButton, InstallSection } from "./landing/install";
+import { PRICE_LABEL, SAVED_HOURS } from "./landing/offer";
 import { PromiseSection } from "./landing/promise-section";
 import { SemesterStory } from "./landing/semester-story";
 
@@ -23,34 +25,40 @@ export default function Home() {
       <main id="main-content">
         <section className={styles.hero} aria-labelledby="landing-title">
           <div className={styles.heroCopy}>
-            <p className={`${styles.heroKicker} ${styles.heroLine}`}>대학생을 위한 학기 앱, arch</p>
+            <p className={`${styles.heroKicker} ${styles.heroLine}`}>AI 구독, 이미 하고 계시죠</p>
             <h1 id="landing-title" className={styles.display}>
-              <span className={styles.heroLine}>이번 학기,</span>
-              <span className={styles.heroLine}>한 화면에.</span>
+              <span className={styles.heroLine}>그런데 학기 관리는</span>
+              <span className={styles.heroLine}>아직 손으로?</span>
             </h1>
             <p className={`${styles.lede} ${styles.heroFade}`}>
-              시간표와 마감, 강의자료와 복습까지. 흩어져 있던 학기를 한곳에 모으고, 오늘 할 일부터
-              보여 드려요.
+              학기마다 강의자료를 다시 올리고, 시간표와 마감을 옮겨 적고, 복습할 걸 따로 챙기고
+              계셨다면. arch는 한 번 넣은 자료로 일정, 요약, 문제, 복습까지 학기 내내 이어 줘요.
+            </p>
+            <p className={`${styles.heroOffer} ${styles.heroFade}`}>
+              <strong>{PRICE_LABEL}</strong>이면 한 학기 약 <strong>{SAVED_HOURS}시간</strong>을
+              아낄 수 있어요 (예상)
             </p>
             <div className={`${styles.ctaRow} ${styles.heroFade}`}>
               <Link href={START_HREF} className={styles.ctaPrimary}>
                 무료로 시작하기
               </Link>
-              <a href="#story" className={styles.ctaText}>
-                어떻게 동작하나요
-                <ChevronRight size={18} aria-hidden />
-              </a>
+              <InstallButton />
             </div>
             <p className={`${styles.heroNote} ${styles.heroFade}`}>
-              베타 기간 무료, 카드 등록 없이 시작해요
+              베타 기간 무료, 카드 등록 없이 시작해요.{" "}
+              <a href="#why" className={styles.heroNoteLink}>
+                시간 계산 기준 보기
+                <ChevronRight size={14} aria-hidden />
+              </a>
             </p>
           </div>
           <HeroDevice />
         </section>
 
+        <CompareSection />
         <SemesterStory />
-        <DaySection />
         <Highlights />
+        <InstallSection />
         <PromiseSection />
 
         <section className={styles.closing} aria-labelledby="closing-title">
@@ -86,17 +94,17 @@ function TopNav() {
           arch
         </Link>
         <nav className={styles.navLinks} aria-label="주요 메뉴">
+          <a href="#why" className={styles.navLink}>
+            차별점
+          </a>
           <a href="#story" className={styles.navLink}>
             동작 방식
-          </a>
-          <a href="#day" className={styles.navLink}>
-            오늘
           </a>
           <a href="#highlights" className={styles.navLink}>
             실제 화면
           </a>
-          <a href="#promise" className={styles.navLink}>
-            내 자료 보호
+          <a href="#install" className={styles.navLink}>
+            설치
           </a>
           <ThemeToggle className="!h-11 !w-11 !border-transparent !bg-transparent" />
           <Link href="/login" className={styles.navLogin}>
