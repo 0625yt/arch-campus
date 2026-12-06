@@ -15,7 +15,6 @@ import {
   parseAcademicTermKey,
   type SemesterTerm,
 } from "@/lib/academic";
-import { courseAccentRgb } from "@/lib/course-palette";
 import { type CourseStepInput, deriveCourseSteps } from "@/lib/course-steps";
 import type { Activity } from "@/lib/data/activity";
 import type { CourseListItem } from "@/lib/data/materials";
@@ -395,7 +394,6 @@ function CourseCard({
   progress?: CourseStepInput;
 }) {
   const isPersonal = course.category === "personal";
-  const accent = courseAccentRgb(course.name, course.color);
   const props = {
     courseId: course.id,
     initialName: course.name,
@@ -430,7 +428,6 @@ function CourseCard({
         className={`glass-card home-glass ${s.courseCard}`}
         style={
           {
-            "--course-rgb": `${accent.r} ${accent.g} ${accent.b}`,
             "--card-order": Math.min(index, 8),
           } as CSSProperties
         }
