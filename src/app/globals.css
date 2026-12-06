@@ -336,6 +336,13 @@ html[data-theme="dark"] .auth-light [class*="bg-white/"]:not(.dark-keep-white) {
   overflow: hidden;
   pointer-events: none;
 }
+/* Wide screens show much more sky around the cards; a step softer there keeps
+   the content in front. Phones keep the full light (12/6 user review). */
+@media (min-width: 1024px) {
+  .home-sky {
+    opacity: 0.6;
+  }
+}
 .home-sky[data-scene="morning"] {
   --b1: rgb(200 224 255 / 0.7);
   --b2: rgb(255 232 214 / 0.95);
