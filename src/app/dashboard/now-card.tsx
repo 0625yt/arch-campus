@@ -45,6 +45,12 @@ export function NowCard({
         nextCourseId: state.slot.courseId,
         courses: dueCourses,
       });
+    if (state.kind === "after" && state.next && state.minutesUntilNext !== null)
+      return recommendGapStudy({
+        minutesFree: state.minutesUntilNext,
+        nextCourseId: state.next.courseId,
+        courses: dueCourses,
+      });
     return null;
   }, [state, dueCourses]);
 
@@ -136,6 +142,24 @@ function Head({
 
 const reviewHref = (courseId: string) => `/dashboard/review?course=${encodeURIComponent(courseId)}`;
 
+function PlanLine({ plan, lead }: { plan: GapStudyPlan; lead: string }) {
+  return (
+    <Link
+      href={reviewHref(plan.courseId)}
+      className="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-[14px] bg-white/55 px-4 py-2 text-[14px]"
+    >
+      <span className="min-w-0 break-keep">
+        {lead}{" "}
+        <b className="wght-600">
+          {plan.courseName} {plan.cards}문제
+        </b>{" "}
+        <span className="text-fg-muted">약 {plan.minutes}분</span>
+      </span>
+      <span className="shrink-0 wght-600 text-accent">풀기</span>
+    </Link>
+  );
+}
+
 function planMeta(plan: GapStudyPlan): string {
   return plan.reason === "next-class"
     ? `약 ${plan.minutes}분 · 다음 수업 과목이에요`
@@ -173,21 +197,7 @@ function Scene({
               녹음 준비
             </Link>
           </div>
-          {plan && (
-            <Link
-              href={reviewHref(plan.courseId)}
-              className="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-[14px] bg-white/55 px-4 text-[14px]"
-            >
-              <span className="min-w-0 break-keep">
-                수업 전에{" "}
-                <b className="wght-600">
-                  {plan.courseName} {plan.cards}문제
-                </b>{" "}
-                <span className="text-fg-muted">약 {plan.minutes}분</span>
-              </span>
-              <span className="shrink-0 wght-600 text-accent">풀기</span>
-            </Link>
-          )}
+          {plan && <PlanLine plan={plan} lead="수업 전에" />}
         </>
       );
     case "during":
@@ -246,6 +256,12 @@ function Scene({
               복습하기
             </Link>
           </div>
+          {plan && state.next && (
+            <PlanLine
+              plan={plan}
+              lead={`${state.next.courseName} ${state.next.startLabel} 전까지`}
+            />
+          )}
         </>
       );
     case "gap":

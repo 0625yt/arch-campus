@@ -52,6 +52,9 @@ begin
   join public.push_subscriptions p on p.owner_id = s.owner_id
   where s.enabled and extract(hour from local_now)::int = s.send_hour
     and (p_owner_id is null or s.owner_id = p_owner_id)
+    -- Filter existing rows before the limit so later subscriptions are never starved.
+    and not exists (select 1 from public.daily_digest_deliveries d
+      where d.subscription_id = p.id and d.digest_date = local_now::date)
   order by s.owner_id, p.id
   limit 500
   on conflict (subscription_id, digest_date) do nothing;

@@ -17,8 +17,7 @@ export function isMissingDigestSchema(error: { code?: string; message?: string }
     error.code === "42P01" ||
     error.code === "42883" ||
     error.code === "PGRST202" ||
-    error.code === "PGRST205" ||
-    /daily_digest/.test(error.message ?? "")
+    error.code === "PGRST205"
   );
 }
 
@@ -39,7 +38,8 @@ export async function loadDigestInput(ownerId: string, now = new Date()) {
   const endOfToday = kstDateKeyToIso(addDaysToDateKey(todayKey, 1));
   const windowEnd = kstDateKeyToIso(addDaysToDateKey(todayKey, DIGEST_DEADLINE_DAYS + 1));
   const startOfToday = kstDateKeyToIso(todayKey);
-  const term = inferAcademicTerm(now);
+  // inferAcademicTerm reads local calendar fields; shift so the server (UTC) sees the KST date.
+  const term = inferAcademicTerm(new Date(now.getTime() + 9 * 60 * 60 * 1000));
 
   const [reviews, events, courses] = await Promise.all([
     admin
@@ -57,7 +57,8 @@ export async function loadDigestInput(ownerId: string, now = new Date()) {
       .or(
         `and(starts_at.gte.${startOfToday},starts_at.lt.${windowEnd}),and(ends_at.gte.${startOfToday},ends_at.lt.${windowEnd})`,
       )
-      .limit(50),
+      .order("starts_at", { ascending: true })
+      .limit(200),
     admin
       .from("courses")
       .select("id, name, professor, color, location, schedule, category")
@@ -100,65 +101,72 @@ export async function dispatchDailyDigests(ownerId?: string) {
     if (isMissingDigestSchema(error)) return counts;
     throw new Error("Could not claim digest deliveries");
   }
-  const bodies = new Map<string, string | null>();
-  for (const delivery of data) {
-    const { data: subscription, error: subscriptionError } = await admin
-      .from("push_subscriptions")
-      .select("endpoint, p256dh, auth")
-      .eq("id", delivery.subscription_id)
-      .eq("owner_id", delivery.owner_id)
-      .maybeSingle();
-    if (subscriptionError) {
-      await finish(delivery, "retry");
-      counts.retried++;
-      continue;
-    }
-    if (!subscription) {
-      counts.closed++;
-      continue;
-    }
-    let body = bodies.get(delivery.owner_id);
-    if (body === undefined) {
-      try {
-        body = buildDigestBody(await loadDigestInput(delivery.owner_id));
-      } catch {
-        await finish(delivery, "retry");
-        counts.retried++;
-        continue;
-      }
-      bodies.set(delivery.owner_id, body);
-    }
-    // Nothing to review and nothing due: an empty push only teaches people to block us.
+  // Each owner's line is read once; pushes run together so a slow provider cannot
+  // spend the route's time budget one 5-second timeout at a time.
+  const bodies = new Map<string, Promise<string | null>>();
+  const bodyFor = (owner: string) => {
+    let body = bodies.get(owner);
     if (!body) {
-      await finish(delivery, "skipped");
-      counts.skipped++;
-      continue;
+      body = loadDigestInput(owner).then(buildDigestBody);
+      bodies.set(owner, body);
     }
-    try {
-      await sendDigestPush(subscription, delivery.id, body);
-    } catch (sendError) {
-      const status =
-        typeof sendError === "object" && sendError !== null && "statusCode" in sendError
-          ? Number(sendError.statusCode)
-          : 0;
-      if (status === 404 || status === 410) {
-        const { error: removeError } = await admin
-          .from("push_subscriptions")
-          .delete()
-          .eq("id", delivery.subscription_id)
-          .eq("owner_id", delivery.owner_id);
-        if (removeError) throw new Error("Could not remove expired push subscription");
-        counts.closed++;
-      } else {
-        const retry = status === 0 || status === 429 || status >= 500;
-        await finish(delivery, retry ? "retry" : "failed");
-        if (retry) counts.retried++;
-        else counts.closed++;
-      }
-      continue;
-    }
-    await finish(delivery, "sent");
-    counts.sent++;
-  }
+    return body;
+  };
+  const outcomes = await Promise.all(
+    data.map((delivery) => settleDelivery(delivery, () => bodyFor(delivery.owner_id))),
+  );
+  for (const outcome of outcomes) counts[outcome]++;
   return counts;
+}
+
+async function settleDelivery(
+  delivery: Delivery,
+  body: () => Promise<string | null>,
+): Promise<"sent" | "skipped" | "retried" | "closed"> {
+  const admin = getAdminSupabase();
+  const { data: subscription, error: subscriptionError } = await admin
+    .from("push_subscriptions")
+    .select("endpoint, p256dh, auth")
+    .eq("id", delivery.subscription_id)
+    .eq("owner_id", delivery.owner_id)
+    .maybeSingle();
+  if (subscriptionError) {
+    await finish(delivery, "retry");
+    return "retried";
+  }
+  if (!subscription) return "closed";
+  let line: string | null;
+  try {
+    line = await body();
+  } catch {
+    await finish(delivery, "retry");
+    return "retried";
+  }
+  // Nothing to review and nothing due: an empty push only teaches people to block us.
+  if (!line) {
+    await finish(delivery, "skipped");
+    return "skipped";
+  }
+  try {
+    await sendDigestPush(subscription, delivery.id, line);
+  } catch (sendError) {
+    const status =
+      typeof sendError === "object" && sendError !== null && "statusCode" in sendError
+        ? Number(sendError.statusCode)
+        : 0;
+    if (status === 404 || status === 410) {
+      const { error: removeError } = await admin
+        .from("push_subscriptions")
+        .delete()
+        .eq("id", delivery.subscription_id)
+        .eq("owner_id", delivery.owner_id);
+      if (removeError) throw new Error("Could not remove expired push subscription");
+      return "closed";
+    }
+    const retry = status === 0 || status === 429 || status >= 500;
+    await finish(delivery, retry ? "retry" : "failed");
+    return retry ? "retried" : "closed";
+  }
+  await finish(delivery, "sent");
+  return "sent";
 }

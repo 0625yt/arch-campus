@@ -25,7 +25,8 @@ const NOW = new Date("2026-12-06T23:00:00Z");
 
 function table(name: string) {
   const query: Record<string, unknown> = {};
-  for (const method of ["select", "eq", "lt", "in", "or", "limit"]) query[method] = () => query;
+  for (const method of ["select", "eq", "lt", "in", "or", "order", "limit"])
+    query[method] = () => query;
   query.delete = () => {
     mocks.removed.push(name);
     return query;
@@ -123,5 +124,11 @@ describe("daily digest", () => {
     expect(await dispatchDailyDigests()).toEqual({ sent: 0, skipped: 0, retried: 0, closed: 0 });
     expect(isMissingDigestSchema({ code: "42P01" })).toBe(true);
     expect(isMissingDigestSchema({ code: "23505" })).toBe(false);
+    expect(
+      isMissingDigestSchema({
+        code: "42501",
+        message: "permission denied for table daily_digest_settings",
+      }),
+    ).toBe(false);
   });
 });

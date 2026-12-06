@@ -64,7 +64,8 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   event.waitUntil((async () => {
     const candidate = event.notification.data?.url;
-    const path = typeof candidate === "string" && /^\/dashboard\/tools\/assignment\?project=[0-9a-f-]{36}$/i.test(candidate)
+    const path = typeof candidate === "string" &&
+      (candidate === "/dashboard" || /^\/dashboard\/tools\/assignment\?project=[0-9a-f-]{36}$/i.test(candidate))
       ? candidate
       : "/dashboard/calendar";
     const url = new URL(path, self.location.origin).href;
