@@ -537,6 +537,13 @@ function SolveSection({
       // 첫 채점이면 서버가 만든 attemptId를 기억 — 이후 채점·제출이 같은 attempt에 누적.
       if (json.attemptId) setAttemptId(json.attemptId);
       setStepResults((prev) => ({ ...prev, [currentQuestion.id]: json.result }));
+      // Bring the verdict up next to the fixed action bar so it is read without hunting for it.
+      window.requestAnimationFrame(() => {
+        const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        document
+          .getElementById(`grade-feedback-${currentQuestion.id}`)
+          ?.scrollIntoView({ block: "nearest", behavior: reducedMotion ? "auto" : "smooth" });
+      });
     } catch (e) {
       setStepError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -840,7 +847,12 @@ function SolveSection({
           {/* 채점 결과 — 확인 후에만 등장. correct·answer·explanation·evidence를 한 카드에. */}
           {isReviewing && currentGraded && (
             <>
-              <GradeFeedback graded={currentGraded} />
+              <div
+                id={`grade-feedback-${currentQuestion.id}`}
+                className="scroll-mb-[96px] md:scroll-mb-6"
+              >
+                <GradeFeedback graded={currentGraded} />
+              </div>
               {attemptId && currentGraded.submitted && (
                 <SelfAssessmentControl
                   quizId={quiz.id}
@@ -865,8 +877,9 @@ function SolveSection({
           )}
 
           {/* 액션 행 — 좌측 보조(이전·자료로) / 우측 주액션(확인·다음).
-              풀고 그 자리에서 즉시 확인 → 다음. 안내 문구는 제거(사용자 요청). */}
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
+              휴대폰에서는 탭 바 바로 위에 붙어서 확인과 다음 문제가 같은 자리에 머문다.
+              채점 결과가 길어져도 스크롤해서 버튼을 찾을 필요가 없다. */}
+          <div className="sticky bottom-1 z-10 -mx-5 mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-apple-hairline)] bg-white/92 px-5 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6 md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:py-0 md:backdrop-blur-none print:hidden">
             {/* 좌측 — 보조 버튼 */}
             <div className="flex flex-wrap items-center gap-2">
               {stepIndex > 0 && (
@@ -1147,6 +1160,7 @@ function ReviewRatingControl({
   const [selected, setSelected] = useState<number | null>(null);
   const [saving, setSaving] = useState<number | null>(null);
   const [ratingError, setRatingError] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
   const options = [
     { rating: 1, label: "다시", hint: "곧 다시" },
     { rating: 2, label: "어려움", hint: "짧게" },
@@ -1174,53 +1188,64 @@ function ReviewRatingControl({
     }
   }
 
+  const selectedOption = options.find((option) => option.rating === selected);
+
+  // 기본은 한 줄로 접어 둔다. 고르고 싶을 때만 펼쳐서 채점 결과와 다음 버튼 사이를 짧게 유지.
+  if (!open && selected === null) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-expanded={false}
+        className="mt-3 flex min-h-[44px] w-full items-center justify-between gap-3 rounded-[14px] border border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)]/55 px-4 text-left transition-colors hover:bg-white print:hidden"
+      >
+        <span className="text-[13px] wght-560 text-[var(--color-apple-ink)]">
+          기억 난이도 고르기
+        </span>
+        <span className="text-[11.5px] text-[var(--color-apple-muted)]">
+          {correct ? "다음 복습 간격을 정해요 ›" : "틀렸다면 ‘다시’를 권장해요 ›"}
+        </span>
+      </button>
+    );
+  }
+
   return (
-    <div className="mt-3 rounded-[18px] border border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)]/55 p-4 print:hidden">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+    <div className="mt-3 rounded-[16px] border border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)]/55 p-3 print:hidden">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 px-1">
         <p className="text-[13px] wght-620 text-[var(--color-apple-ink)]">
-          답을 떠올리기 어땠나요?
+          {selectedOption ? `기억 난이도 ${selectedOption.label}` : "답을 떠올리기 어땠나요?"}
         </p>
         <p className="text-[11.5px] text-[var(--color-apple-muted)]">
           {selected
             ? "다음 복습 일정에 반영했어요"
             : correct
-              ? "기억 난이도를 골라주세요"
+              ? "고르면 바로 저장돼요"
               : "틀렸다면 ‘다시’를 권장해요"}
         </p>
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {options.map((option) => (
-          <button
-            key={option.rating}
-            type="button"
-            onClick={() => rate(option.rating)}
-            disabled={saving !== null || selected !== null}
-            aria-pressed={selected === option.rating}
-            className={[
-              "min-h-12 rounded-[14px] border px-2 py-2 text-center transition-all disabled:cursor-default",
-              selected === option.rating
-                ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-white"
-                : "border-[var(--color-apple-hairline)] bg-white text-[var(--color-apple-ink)] hover:-translate-y-0.5 hover:border-[color:rgba(59,130,246,0.28)]",
-              saving === option.rating ? "opacity-60" : "",
-            ].join(" ")}
-          >
-            <span className="block text-[12.5px] wght-620">
-              {saving === option.rating ? "저장 중…" : option.label}
-            </span>
-            <span
-              className={
-                selected === option.rating
-                  ? "text-[10.5px] text-white/75"
-                  : "text-[10.5px] text-[var(--color-apple-muted)]"
-              }
+      {selected === null && (
+        <div className="mt-2.5 grid grid-cols-4 gap-1.5">
+          {options.map((option) => (
+            <button
+              key={option.rating}
+              type="button"
+              onClick={() => rate(option.rating)}
+              disabled={saving !== null}
+              className={[
+                "min-h-[48px] rounded-[12px] border border-[var(--color-apple-hairline)] bg-white px-1 py-1.5 text-center text-[var(--color-apple-ink)] transition-all hover:border-[color:rgba(59,130,246,0.28)] disabled:cursor-default",
+                saving === option.rating ? "opacity-60" : "",
+              ].join(" ")}
             >
-              {option.hint}
-            </span>
-          </button>
-        ))}
-      </div>
+              <span className="block text-[12.5px] wght-620">
+                {saving === option.rating ? "저장 중…" : option.label}
+              </span>
+              <span className="text-[10.5px] text-[var(--color-apple-muted)]">{option.hint}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {ratingError && (
-        <p className="mt-2 text-[11.5px] text-[var(--color-urgent)]">{ratingError}</p>
+        <p className="mt-2 px-1 text-[11.5px] text-[var(--color-urgent)]">{ratingError}</p>
       )}
     </div>
   );
