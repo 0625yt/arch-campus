@@ -233,7 +233,10 @@ export function buildDayFlow(courses: SemesterCourse[], events: EventView[], now
     const timed = item.startMinute >= 0;
     if (timed && reach >= 0) {
       const gap = item.startMinute - reach;
-      if (gap >= MIN_GAP_MIN) {
+      // A deadline is a point in time, not a place to be: the hours before a
+      // 23:59 due time are not "free time" worth a row.
+      const hasDuration = item.endMinute > item.startMinute;
+      if (gap >= MIN_GAP_MIN && hasDuration) {
         const inGap = nowMin >= reach && nowMin < item.startMinute;
         if (inGap) nowLineDone = true;
         rows.push({
@@ -292,7 +295,12 @@ const WEEKDAY_KO = ["일", "월", "화", "수", "목", "금", "토"];
 export function buildDeadlines(events: EventView[], now: Date, limit = 3): Deadline[] {
   const todayKey = kstDateKey(now);
   return events
-    .filter((e) => eventKindLabel(e.kind) && kstDateKey(studyTargetTime(e)) >= todayKey)
+    .filter((e) => {
+      if (!eventKindLabel(e.kind)) return false;
+      const target = studyTargetTime(e);
+      // A timed deadline that already passed today is no longer "upcoming".
+      return e.allDay ? kstDateKey(target) >= todayKey : new Date(target) >= now;
+    })
     .sort((a, b) => studyTargetTime(a).localeCompare(studyTargetTime(b)))
     .slice(0, limit)
     .map((e) => {

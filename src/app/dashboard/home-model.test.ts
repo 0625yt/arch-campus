@@ -74,10 +74,11 @@ describe("buildDayFlow", () => {
     expect(rows[1]).toMatchObject({ type: "free", current: true, time: "지금" });
     expect(rows[0].past).toBe(true);
   });
-  it("adds a now-line between close items", () => {
-    // assignment at 17:00 KST sits 2.5h after class two ends; use a closer now between 14:30 and 17:00 -> gap.
+  it("shows a now-line, not free time, before a point deadline", () => {
+    // assignment due 17:00 KST, 2.5h after class two ends: the wait is not "free time".
     const rows = buildDayFlow(courses, [event], at("14:45"));
-    expect(rows.some((r) => r.type === "free" && r.current)).toBe(true);
+    expect(rows.some((r) => r.type === "free" && r.startMinute >= 14 * 60)).toBe(false);
+    expect(rows.some((r) => r.type === "now")).toBe(true);
   });
 });
 

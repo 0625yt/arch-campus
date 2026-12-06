@@ -193,6 +193,7 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
         <input
           id={inputId}
           value={text}
+          readOnly={phase === "parsing" || phase === "saving"}
           onChange={(e) => {
             setText(e.target.value);
             if (phase === "review") {

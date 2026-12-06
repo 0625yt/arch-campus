@@ -202,6 +202,7 @@ export async function getCourseMemory(ownerId: string, now = new Date()): Promis
     .from("review_cards")
     .select("quiz_id, due_at, stability, last_review_at")
     .eq("owner_id", ownerId)
+    .order("due_at", { ascending: true })
     .limit(5000);
   if (error || !cards?.length) return empty;
   const quizIds = Array.from(new Set(cards.map((card) => card.quiz_id)));

@@ -119,6 +119,7 @@ export function DashboardClient({
               />
               <QuickCapture courses={courses} />
               <DayFlow courses={courses} events={events} now={now} />
+              <DeadlinesCard items={deadlines} />
             </div>
 
             <div className="grid min-w-0 content-start gap-3.5 lg:gap-[18px]">
@@ -132,7 +133,6 @@ export function DashboardClient({
                 />
               </div>
               <MemoryCard courses={memory.courses} />
-              <DeadlinesCard items={deadlines} />
             </div>
           </div>
         </div>
