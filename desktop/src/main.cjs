@@ -47,7 +47,8 @@ function fromOurPage(event) {
     mainWindow !== null &&
     frame !== null &&
     frame === mainWindow.webContents.mainFrame &&
-    isAllowedUrl(frame.url, { packaged: app.isPackaged })
+    // origin is "null" for sandboxed or opaque frames, which never match.
+    isAllowedUrl(frame.origin || frame.url, { packaged: app.isPackaged })
   );
 }
 

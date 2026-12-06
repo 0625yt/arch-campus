@@ -49,18 +49,29 @@ function candidatePaths({ platform = process.platform, home = homedir(), env = p
   ];
 }
 
-function collect(child, limit) {
+/**
+ * Reads stdout up to `limit` bytes. Past the limit the process is stopped.
+ * `deadlineMs` settles the read even if a stuck process never closes its pipe.
+ */
+function collect(child, limit, deadlineMs) {
   return new Promise((resolve) => {
     let size = 0;
+    let settled = false;
     const chunks = [];
+    const finish = (code) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(deadline);
+      resolve({ code, stdout: Buffer.concat(chunks).toString("utf8"), truncated: size > limit });
+    };
+    const deadline = deadlineMs ? setTimeout(() => finish(-1), deadlineMs) : null;
     child.stdout.on("data", (chunk) => {
       size += chunk.length;
       if (size <= limit) chunks.push(chunk);
+      else killTree(child);
     });
-    child.on("close", (code) =>
-      resolve({ code, stdout: Buffer.concat(chunks).toString("utf8"), truncated: size > limit }),
-    );
-    child.on("error", () => resolve({ code: -1, stdout: "", truncated: false }));
+    child.on("close", (code) => finish(code));
+    child.on("error", () => finish(-1));
   });
 }
 
@@ -91,7 +102,8 @@ async function fromLoginShell({ platform = process.platform, env = process.env }
 
 /** Windows: ask `where` for a claude found only on PATH (pnpm, yarn, scoop). */
 async function fromWhere() {
-  const child = spawn("where", ["claude"], {
+  // "$PATH:" limits the search to PATH; plain `where` also looks in the current folder.
+  const child = spawn("where", ["$PATH:claude"], {
     stdio: ["ignore", "pipe", "ignore"],
     windowsHide: true,
   });
@@ -160,7 +172,7 @@ async function getStatus(options = {}) {
     timeoutMs: STATUS_TIMEOUT_MS,
   });
   child.stdin.end();
-  const { stdout } = await collect(child, 64 * 1024);
+  const { stdout } = await collect(child, 64 * 1024, STATUS_TIMEOUT_MS + 5_000);
   const status = lastJsonLine(stdout);
   return {
     installed: true,
@@ -174,10 +186,17 @@ async function getStatus(options = {}) {
  * waiting for it to finish; the student completes sign-in in their browser.
  */
 let loginChild = null;
+const RESERVED = Symbol("reserved");
 
 async function startLogin(options = {}) {
   if (loginChild) return { started: false };
-  const bin = options.bin ?? (await findClaude(options));
+  loginChild = RESERVED; // hold the slot while we look for claude
+  let bin;
+  try {
+    bin = options.bin ?? (await findClaude(options));
+  } finally {
+    if (!bin) loginChild = null;
+  }
   if (!bin) throw new RunnerError("not_installed", "Claude Code가 설치되어 있지 않아요.");
   const child = spawnClaude(bin, ["auth", "login", "--claudeai"], {
     cwd: homedir(),
@@ -196,7 +215,7 @@ async function startLogin(options = {}) {
 
 /** Called when the app quits, so no sign-in process is left behind. */
 function stopLogin() {
-  if (loginChild) killTree(loginChild);
+  if (loginChild && loginChild !== RESERVED) killTree(loginChild);
   loginChild = null;
 }
 
@@ -262,7 +281,9 @@ async function runStudyTask(input, options = {}) {
       cwd,
       timeoutMs: options.timeoutMs ?? RUN_TIMEOUT_MS,
     });
-    const collected = collect(child, MAX_STDOUT_BYTES);
+    child.on("error", () => {});
+    const timeoutMs = options.timeoutMs ?? RUN_TIMEOUT_MS;
+    const collected = collect(child, MAX_STDOUT_BYTES, timeoutMs + 10_000);
     // Cancel may have come while we were still finding claude or making the folder.
     if (options.signal?.aborted) killTree(child);
     else options.signal?.addEventListener("abort", () => killTree(child), { once: true });
