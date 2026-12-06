@@ -64,7 +64,7 @@ export async function getCourseSafetyDetail(
   const courseEvents = upcoming.filter((event) => event.courseId === courseId);
   const courseWrong = wrongItems.filter((item) => item.courseId === courseId);
   const unreadMaterials = materials.filter(
-    (material) => material.type !== "exam" && !material.hasSummary,
+    (material) => material.type !== "exam" && material.type !== "syllabus" && !material.hasSummary,
   );
   const nextCritical = (courseEvents
     .filter((event) => hasUpcomingDeadline(event, now))

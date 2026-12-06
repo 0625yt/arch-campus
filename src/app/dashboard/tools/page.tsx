@@ -90,7 +90,7 @@ export default async function ToolsPage({
           <p className="mt-1.5 break-keep text-[14px] leading-relaxed text-fg-muted">
             마감, 분량, 형식, 감점 조건을 놓치지 않게 정리하고 Word나 PPT 초안까지 이어서 준비해요
           </p>
-          <div className="mt-5 max-w-[520px]">
+          <div className="mt-5 max-w-[520px]" aria-hidden="true">
             <StepRail
               label="과제 조건 확인 순서"
               steps={[

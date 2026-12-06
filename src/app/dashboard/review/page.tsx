@@ -222,7 +222,7 @@ export default async function ReviewPage({
         title={selected ? courseName(selected) : "복습"}
       />
 
-      {hasItems && selected && (
+      {hasItems && (selected || termKey) && (
         <dl className="glass-card home-glass mt-5 grid grid-cols-3 divide-x divide-line rounded-[22px]">
           <ReviewStat label="지금 복습" value={readyCount} />
           <ReviewStat label="복습 예정" value={upcomingItems.length} />

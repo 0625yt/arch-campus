@@ -55,6 +55,7 @@ export function StudyWorkspace({
   );
   const searchRef = useRef<HTMLInputElement>(null);
   const [searchOpen, setSearchOpen] = useState(false);
+  const searchToggleRef = useRef<HTMLButtonElement>(null);
   // Weekday is read after mount so the server's time zone never decides the order.
   const [todayKey, setTodayKey] = useState<string | null>(null);
   useEffect(() => setTodayKey(WEEKDAYS[new Date().getDay()]), []);
@@ -128,10 +129,11 @@ export function StudyWorkspace({
         </div>
         <div className={s.heroTools}>
           <button
+            ref={searchToggleRef}
             type="button"
             className={s.iconButton}
             aria-label="과목 검색"
-            aria-expanded={searchOpen}
+            aria-expanded={searchOpen || Boolean(query)}
             onClick={() => {
               setSearchOpen((open) => !open);
               requestAnimationFrame(() => searchRef.current?.focus());
@@ -206,6 +208,7 @@ export function StudyWorkspace({
                   onClick={() => {
                     setQuery("");
                     setSearchOpen(false);
+                    searchToggleRef.current?.focus();
                   }}
                 >
                   <X size={15} aria-hidden />

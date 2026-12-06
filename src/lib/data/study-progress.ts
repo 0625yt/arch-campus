@@ -38,8 +38,15 @@ export async function getStudyProgress(ownerId: string): Promise<Record<string, 
       .eq("owner_id", ownerId)
       .not("course_id", "is", null)
       .limit(5000),
-    getCourseMemory(ownerId, new Date(), 200),
+    getCourseMemory(ownerId, new Date(), 200).catch(() => ({
+      courses: [],
+      totalCards: 0,
+      totalDue: 0,
+    })),
   ]);
+  // A partial read would show wrong steps; let the page fall back instead.
+  if (materials.error || summarized.error || quizzes.error)
+    throw new Error("study progress read failed");
   const out: Record<string, CourseProgress> = {};
   const entry = (id: string) => {
     out[id] ??= { materials: 0, summarized: 0, quizzes: 0, dueCards: 0, retention: null };
