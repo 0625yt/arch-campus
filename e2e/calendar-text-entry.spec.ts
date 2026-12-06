@@ -83,17 +83,12 @@ test("문장으로 만든 일정을 한국 시간으로 검토하고 실패한 �
   });
 
   await page.goto("/dev/campus-preview?view=calendar&scale=month");
-  const entry = page.getByRole("button", { name: /문장으로 일정 추가/ });
+  // Phones fold sentence entry into the round add button at the top.
+  const entry =
+    page.viewportSize()!.width < 640
+      ? page.getByRole("button", { name: "일정 추가", exact: true })
+      : page.getByRole("button", { name: /문장으로 일정 추가/ });
   await expect(entry).toBeInViewport({ ratio: 1 });
-  if (page.viewportSize()!.width < 640) {
-    const quickAdd = page.getByRole("button", { name: "일정 추가", exact: true });
-    await expect(quickAdd).toBeInViewport({ ratio: 1 });
-    await expect
-      .poll(() =>
-        quickAdd.evaluate((button) => window.innerHeight - button.getBoundingClientRect().bottom),
-      )
-      .toBeGreaterThanOrEqual(70);
-  }
   await entry.click();
   const manual = page.getByRole("dialog", { name: "새 일정" });
   await page.getByRole("button", { name: "직접 적기" }).click();
