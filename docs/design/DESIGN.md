@@ -1,6 +1,6 @@
 # DESIGN.md — arch-campus 디자인 가이드
 
-> **2026-09-17 현재 기준:** [ARCH-CAMPUS-STYLE.md](ARCH-CAMPUS-STYLE.md)의 최신 구현 규칙을 우선한다. 본문의 Apple 톤·과거 PR 지침은 설계 이력이다. 현재 공부 화면에는 그래파이트·코발트·CSS 3D와 동작 줄이기를 적용하며, 새 모션은 진입 이후 hover를 덮지 않아야 한다. 접근성은 화면·상태별 테스트로 판단한다.
+> **2026-12-06 현재 기준:** [ARCH-CAMPUS-STYLE.md](ARCH-CAMPUS-STYLE.md)의 최신 구현 메모와 실제 공통 컴포넌트를 우선한다. 홈과 앱 메뉴는 배경 빛·유리 카드를 쓰며 메뉴별 색을 구분한다. `PageHeader`는 600 굵기, 공부 흐름은 StepRail/StepBars로 표시한다. 아래 §A 및 구체 명세는 과거 설계 이력이며 현재 구현과 어긋나면 이 기준을 따른다. §10 절대 금지는 유지한다.
 
 > Current product-specific style command: [ARCH-CAMPUS-STYLE.md](ARCH-CAMPUS-STYLE.md)
 
@@ -36,7 +36,7 @@
 4. **여백이 광활**. 좁은 max-w(420px) + 큰 vertical padding(py-16).
 5. **인터랙션 마이크로**. hover에 1px 떠오름 + glow 강화, active에서 1px 누름 + 0.98 scale.
 
-### A-3. 대시보드가 칙칙한 이유 (이번에 고치는 것)
+### A-3. 당시 대시보드 진단 (2026-05 설계 이력)
 
 1. ❌ 모든 페이지 배경이 단색 `#f5f5f7` 한 색.
 2. ❌ 카드가 흰색 + 그림자 거의 X → 평평.
@@ -44,7 +44,7 @@
 4. ❌ 카드 hover에 변화 없음 → 죽어있음.
 5. ❌ 타이포 사이즈가 점프하지 않고 12·13·14·15·16·17 다 등장 → 위계 무너짐.
 
-### A-4. 적용 명세 (이번 PR이 박는 것)
+### A-4. 당시 적용 명세 (설계 이력)
 
 **(1) 페이지 표면 (Surface)**
 
