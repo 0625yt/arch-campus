@@ -340,6 +340,36 @@ export default async function CampusPreviewPage({
           <MenuSky scene="study" />
           {view === "study" ? (
             <StudyWorkspace
+              progress={{
+                "preview-algorithms": {
+                  materials: 3,
+                  summarized: 1,
+                  quizzes: 0,
+                  dueCards: 0,
+                  retention: null,
+                },
+                "preview-structures": {
+                  materials: 4,
+                  summarized: 4,
+                  quizzes: 2,
+                  dueCards: 6,
+                  retention: 72,
+                },
+                "preview-design": {
+                  materials: 2,
+                  summarized: 2,
+                  quizzes: 0,
+                  dueCards: 0,
+                  retention: null,
+                },
+                "preview-personal": {
+                  materials: 2,
+                  summarized: 2,
+                  quizzes: 1,
+                  dueCards: 0,
+                  retention: 91,
+                },
+              }}
               courses={[
                 ...courses,
                 {
