@@ -1,0 +1,64 @@
+# 설치형 앱 (Windows·Mac)과 내 PC의 AI
+
+2026-12-06 시제품. 코드는 [desktop/](../desktop/)에 있고, 웹 쪽 연결은 설정의 "내 PC의 AI" 칸([desktop-ai.tsx](../src/app/dashboard/settings/desktop-ai.tsx))이다.
+
+## 어떻게 동작하나
+
+1. 학생이 arch-campus 앱(Electron)을 설치한다. 앱 창은 운영 웹앱(`https://arch-campus.vercel.app/dashboard`)을 그대로 연다. 화면·로그인·데이터는 웹과 같다.
+2. 학생 PC에 공식 Claude Code가 설치되어 있으면, 설정 > 내 PC의 AI에서 "Claude로 로그인"을 누른다. 앱은 `claude auth login`을 실행하고, 로그인은 브라우저의 Anthropic 화면에서 끝난다.
+3. 요약·질문·문제 만들기를 누르면 앱이 학생 PC에서 `claude -p`를 한 번 실행한다. 사용량은 학생 본인의 Claude 요금제에서 차감되고, 우리 서버와 우리 API 키는 관여하지 않는다.
+
+PWA(`src/app/manifest.ts`)는 그대로 둔다. 휴대폰·태블릿은 PWA, 컴퓨터에서 개인 AI를 쓰려면 설치형 앱이다. 브라우저와 PWA는 학생 PC의 프로그램을 실행할 수 없어서 이 기능은 설치형 앱에서만 켜진다.
+
+## 약관 확인 결과 (2026-12-06, 공식 문서 기준)
+
+### Anthropic (Claude): 조건을 지키면 가능
+
+[Claude Code 법률·준수 문서](https://code.claude.com/docs/en/legal-and-compliance)의 "Can customers offer Claude Code in their products?" 조건:
+
+- **Commercial Terms 동의가 필요하다.** 우리 제품에서 Claude Code를 실행하려면 회사(사업자)가 Anthropic Commercial Terms에 동의해야 한다. 출시 전 Claude Console 조직을 만들어 동의해 둔다. 사업자등록 후 진행.
+- **공식 바이너리를 수정하지 않는다.** 학생이 직접 설치한 `claude`를 그대로 실행한다. 로그인 방법을 막거나 숨기지 않는다.
+- **우리가 사용량을 대신 내거나 중개하지 않는다.** 각 학생이 자기 구독이나 자기 API 키로 인증한다.
+- **로그인 정보를 받거나 저장하지 않는다.** "developers may not collect, store, or intermediate Claude.ai credentials or session tokens". 로그인은 Anthropic 자체 화면에서 끝나야 한다. 그래서 앱은 로그인 코드를 입력받는 칸을 두지 않는다. 브라우저 자동 연결이 안 되면 학생이 터미널에서 `claude`를 직접 실행해 로그인한다.
+- **이름·로고:** "Claude Code로 실행돼요"처럼 사실만 쓸 수 있다. 제품·기능 이름에 Claude·Anthropic을 넣거나 제휴처럼 보이게 하면 안 된다.
+- 허용되지 않는 것: 우리 앱 안에 "Claude.ai로 로그인" OAuth를 직접 붙이거나, 학생 구독 토큰으로 우리 서버가 요청을 보내는 방식. 웹의 "AI 연결 > Claude" 버튼이 계속 "준비 중"인 이유다.
+
+사용량: [Agent SDK 지원 문서](https://support.claude.com/en/articles/15036540)에 따르면 6월 15일 발표된 별도 크레딧 변경은 보류되어, Claude 요금제로 로그인한 `claude -p`는 지금 요금제 한도에서 차감된다. 이 정책은 바뀔 수 있으니 출시 전 다시 확인한다.
+
+### OpenAI (ChatGPT): 아직 막혀 있음
+
+[Sign in with ChatGPT 문서](https://developers.openai.com/siwc/token-sharing-open-source)는 ChatGPT 요금제 사용을 **오픈소스이면서 로컬에서 도는 앱**에 열어 두었다. 유료이거나 원격 호스팅 앱은 [관심 신청서](https://openai.com/form/sign-in-with-chatgpt-interest/)로 따로 승인받아야 한다. arch-campus는 비공개 상용 서비스라 승인 전에는 붙이지 않는다. 대기 신청은 이미 제출했다([AI 모델 기준](AI-MODELS.md#개인-구독-연결)).
+
+[약관](https://openai.com/policies/sign-in-with-chatgpt-terms/)에는 "학생이 우리에게 돈을 내지 않아도 자기 ChatGPT 요금제로 쓸 수 있어야 한다"는 조건도 있다. 승인 뒤에도 ChatGPT 연결 기능을 유료 요금제 뒤에 잠그면 안 된다.
+
+## 안전장치 ([claude-runner.cjs](../desktop/src/claude-runner.cjs))
+
+- 학생 글은 명령줄 인자가 아니라 표준입력으로만 보낸다.
+- `--tools ""`: 파일 읽기·명령 실행·웹 접근 도구를 모두 끈다.
+- `--strict-mcp-config --setting-sources ""`: 학생의 MCP 서버·설정·훅을 불러오지 않는다. 매번 빈 임시 폴더에서 실행해 CLAUDE.md도 읽지 않는다.
+- `--no-session-persistence`, 180초 시간 제한, 자료 6만 자·질문 2천 자 제한, 한 번에 한 작업만.
+- 기본 모델은 `sonnet`이다. 학생 요금제 한도를 아끼기 위해 Opus를 쓰지 않는다.
+- 앱 창의 `window.archDesktop`는 모든 페이지에 노출되지만, 메인 프로세스가 호출한 페이지 주소를 확인해 arch-campus 주소(운영·archcampus.kr, 개발판은 localhost:3000 추가)의 최상위 화면만 받는다.
+
+## 개발·빌드
+
+```bash
+cd desktop
+npm install
+npm test                 # 실행기 단위 테스트 (가짜 claude 사용)
+npm run test:app         # 실제 Electron 앱으로 브리지 확인 (Linux는 xvfb-run -a 앞에 붙임)
+npm run smoke            # 내 PC의 실제 Claude Code로 1회 호출 (내 요금제 소량 사용)
+npm run dev              # 로컬 웹(localhost:3000)을 여는 개발판
+npm run dist:mac         # .dmg (Mac에서)
+npm run dist:win         # 설치 파일 (Windows에서 또는 CI)
+```
+
+설치 파일을 올린 뒤 웹 환경변수 `NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL`에 주소를 넣으면 브라우저 설정 화면의 "앱 받기" 버튼이 열린다.
+
+## 출시 전 남은 일
+
+- 사업자등록 → Anthropic Commercial Terms 동의(Console 조직).
+- 코드 서명: Mac은 Apple Developer ID 서명·공증, Windows는 코드 서명 인증서. 서명 없이 배포하면 설치 때 경고가 뜬다.
+- 앱 아이콘, 자동 업데이트(electron-updater), 설치 파일 배포 위치(GitHub Releases 등).
+- 결과 저장: 지금은 화면에만 보여준다. 공부 자료·문제 목록에 저장하는 연결은 다음 단계.
+- 랜딩 페이지의 설치 안내와 다운로드 버튼.

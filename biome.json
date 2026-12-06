@@ -94,6 +94,16 @@
           }
         }
       }
+    },
+    {
+      "includes": ["desktop/scripts/**", "desktop/test/**"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noConsole": "off"
+          }
+        }
+      }
     }
   ]
 }
