@@ -195,7 +195,11 @@ function rowToStored(row: ReviewCardRow): StoredReviewCard {
  * Per-course memory estimate for the home card. Same owner-scoped admin read as
  * listReviewQueue: every query filters by the session's owner id.
  */
-export async function getCourseMemory(ownerId: string, now = new Date()): Promise<MemorySummary> {
+export async function getCourseMemory(
+  ownerId: string,
+  now = new Date(),
+  limit = 3,
+): Promise<MemorySummary> {
   const empty: MemorySummary = { courses: [], totalCards: 0, totalDue: 0 };
   const admin = getAdminSupabase();
   const { data: cards, error } = await admin
@@ -238,5 +242,6 @@ export async function getCourseMemory(ownerId: string, now = new Date()): Promis
         : [];
     }),
     now,
+    limit,
   );
 }

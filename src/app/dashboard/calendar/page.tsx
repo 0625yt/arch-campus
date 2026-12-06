@@ -51,9 +51,8 @@ export default async function CalendarPage() {
 
   return (
     <div>
-      {/* 모바일: 페이지 전체 padding·max-width 제거 → 캘린더가 화면 꽉 채움.
-          sm+: 기존 컨테이너 톤 유지. */}
-      <div className="mx-auto w-full max-w-[1200px] px-0 pb-0 pt-0 sm:px-8 sm:pb-40 sm:pt-10 md:px-12">
+      {/* 휴대폰은 좌우 12px만 두어 유리 달력이 화면을 거의 채우고, sm+는 기존 컨테이너 폭. */}
+      <div className="mx-auto w-full max-w-[1200px] px-3 pb-6 pt-0 sm:px-8 sm:pb-40 sm:pt-10 md:px-12">
         <CalendarBoard
           initialDate={kstDateKey(referenceTime)}
           monthEvents={[...monthEvents, ...academic.events]}

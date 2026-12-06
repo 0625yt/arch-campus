@@ -1,21 +1,13 @@
 "use client";
 
-import {
-  ArrowUpRight,
-  BookOpen,
-  CalendarPlus,
-  Clock3,
-  FileText,
-  MapPin,
-  Search,
-  X,
-} from "lucide-react";
+import { ArrowUpRight, BookOpen, CalendarPlus, ChevronRight, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type CSSProperties, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { AppleShell } from "@/components/apple-shell";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { pingSidebarCourses } from "@/components/sidebar";
+import { StepBars } from "@/components/step-rail";
 import {
   academicTermKey,
   academicTermLabel,
@@ -24,6 +16,7 @@ import {
   type SemesterTerm,
 } from "@/lib/academic";
 import { courseAccentRgb } from "@/lib/course-palette";
+import { type CourseStepInput, deriveCourseSteps } from "@/lib/course-steps";
 import type { Activity } from "@/lib/data/activity";
 import type { CourseListItem } from "@/lib/data/materials";
 import { AddPersonalButton } from "./add-personal-button";
@@ -41,10 +34,13 @@ export function StudyWorkspace({
   courses,
   recent,
   hasUnassigned = false,
+  progress = {},
 }: {
   courses: CourseListItem[];
   recent: Activity[];
   hasUnassigned?: boolean;
+  /** Per-course counts for the step bars, keyed by course id. */
+  progress?: Record<string, CourseStepInput>;
 }) {
   const router = useRouter();
   const [filter, setFilter] = useState<(typeof filters)[number]["id"]>("all");
@@ -58,6 +54,11 @@ export function StudyWorkspace({
     null,
   );
   const searchRef = useRef<HTMLInputElement>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchToggleRef = useRef<HTMLButtonElement>(null);
+  // Weekday is read after mount so the server's time zone never decides the order.
+  const [todayKey, setTodayKey] = useState<string | null>(null);
+  useEffect(() => setTodayKey(WEEKDAYS[new Date().getDay()]), []);
   const termOptions = useMemo(() => collectCourseTerms(courses), [courses]);
   const [selectedTermKey, setSelectedTermKey] = useState(termOptions[0]?.key ?? "");
   const activeTerm = termOptions.find((option) => option.key === selectedTermKey) ?? termOptions[0];
@@ -111,41 +112,177 @@ export function StudyWorkspace({
     }
   }
 
+  const ordered = todayKey
+    ? [...visible].sort((a, b) => Number(isToday(b, todayKey)) - Number(isToday(a, todayKey)))
+    : visible;
+  const hasToday = todayKey !== null && ordered.some((course) => isToday(course, todayKey));
+
   return (
     <AppleShell width="wide" className={s.workspace}>
       <header className={s.hero}>
         <div className={s.heroCopy}>
-          <h1>공부 공간</h1>
           <p className={s.heroCount}>
-            과목 {courses.length}개 <span aria-hidden>·</span> 과목 자료 {totalMaterials}개
+            {activeTerm && filter !== "personal" ? `${activeTerm.label}, ` : ""}과목{" "}
+            {courses.length}개와 자료 {totalMaterials}개
           </p>
-          <div className={s.heroActions}>
-            <Link href="/dashboard/study/plans">
-              시험 준비실 <ArrowUpRight size={15} aria-hidden />
-            </Link>
-            <Link href="/dashboard/review">
-              오답 복습 <ArrowUpRight size={15} aria-hidden />
-            </Link>
-          </div>
+          <h1>공부</h1>
         </div>
-        {latest && (
-          <Link href={latest.href} className={s.resume}>
-            <span className={s.resumeLabel}>
-              <Clock3 size={14} aria-hidden /> 최근 활동 이어가기
-            </span>
-            <strong>{latest.title}</strong>
-            <span className={s.resumeFoot}>
-              {latest.kindLabel} <ArrowUpRight size={17} aria-hidden />
-            </span>
-          </Link>
-        )}
+        <div className={s.heroTools}>
+          <button
+            ref={searchToggleRef}
+            type="button"
+            className={s.iconButton}
+            aria-label="과목 검색"
+            aria-expanded={searchOpen || Boolean(query)}
+            onClick={() => {
+              setSearchOpen((open) => !open);
+              requestAnimationFrame(() => searchRef.current?.focus());
+            }}
+          >
+            <Search size={19} aria-hidden />
+          </button>
+        </div>
       </header>
 
-      <section id="study-library" className={s.library} aria-labelledby="study-library-title">
-        <div className={s.sectionHeading}>
-          <div>
-            <h2 id="study-library-title">내 과목</h2>
+      <div className={s.layout}>
+        <section id="study-library" className={s.library} aria-labelledby="study-library-title">
+          <div className={s.sectionHeading}>
+            <h2 id="study-library-title">공부할 과목</h2>
+            {hasToday && <span className={s.sectionHint}>오늘 수업 있는 과목이 먼저 와요</span>}
           </div>
+          <div className={s.toolbar}>
+            <div className={s.toolbarControls}>
+              {termOptions.length > 0 && (
+                <label className={s.termPicker}>
+                  <span className="sr-only">공부할 학기</span>
+                  <select
+                    value={activeTermKey}
+                    onChange={(event) => {
+                      setSelectedTermKey(event.target.value);
+                      if (filter === "personal") setFilter("semester");
+                    }}
+                  >
+                    {termOptions.map(({ key, label }) => (
+                      <option key={key} value={key}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <fieldset className={s.filters} aria-label="과목 분류">
+                {filters.map((item) => {
+                  const count =
+                    item.id === "personal"
+                      ? personalCount
+                      : item.id === "semester"
+                        ? visibleSemesterCount
+                        : visibleSemesterCount + personalCount;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={filter === item.id}
+                      onClick={() => setFilter(item.id)}
+                    >
+                      {item.label}
+                      <span>{count}</span>
+                    </button>
+                  );
+                })}
+              </fieldset>
+            </div>
+            {(searchOpen || query) && (
+              <div className={s.search}>
+                <Search size={16} aria-hidden />
+                <input
+                  ref={searchRef}
+                  aria-label="과목 검색어"
+                  placeholder="과목, 교수님, 강의실 검색"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+                <button
+                  type="button"
+                  aria-label="검색 닫기"
+                  onClick={() => {
+                    setQuery("");
+                    setSearchOpen(false);
+                    searchToggleRef.current?.focus();
+                  }}
+                >
+                  <X size={15} aria-hidden />
+                </button>
+              </div>
+            )}
+          </div>
+          {searchTerms.length > 0 && (
+            <p role="status" className={s.resultCount}>
+              “{query.trim()}” 검색 결과 {visible.length}개
+            </p>
+          )}
+          {semesterNotice && (
+            <p
+              role={semesterNotice.error ? "alert" : "status"}
+              className="pb-2 text-sm text-fg-muted"
+            >
+              {semesterNotice.text}
+            </p>
+          )}
+          {ordered.length > 0 ? (
+            <div className={s.courseGrid}>
+              {ordered.map((course, index) => (
+                <CourseCard
+                  key={course.id}
+                  course={course}
+                  index={index}
+                  todayKey={todayKey}
+                  progress={progress[course.id]}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className={`glass-card home-glass ${s.empty}`}>
+              <BookOpen size={30} strokeWidth={1.2} aria-hidden />
+              <h3>
+                {searchTerms.length > 0
+                  ? "찾는 과목이 없어요"
+                  : filter === "personal"
+                    ? "개인 공부 주제를 추가해 보세요"
+                    : courses.length === 0
+                      ? "첫 공부 공간을 만들어 보세요"
+                      : "이번 학기 과목을 불러오세요"}
+              </h3>
+              <p>
+                {searchTerms.length > 0
+                  ? "과목 이름이나 강의실을 짧게 입력해 보세요."
+                  : filter === "personal"
+                    ? "자격증이나 관심 분야 자료를 주제별로 모을 수 있어요."
+                    : "시간표를 올리면 과목이 한 번에 만들어져요. 개인 공부는 주제를 직접 추가할 수 있어요."}
+              </p>
+              {searchTerms.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery("");
+                    setFilter("all");
+                    searchRef.current?.focus();
+                  }}
+                >
+                  검색 초기화
+                </button>
+              ) : (
+                <div className={s.emptyActions}>
+                  {filter !== "personal" && (
+                    <Link href={timetableHref}>
+                      시간표로 시작하기 <ArrowUpRight size={15} aria-hidden />
+                    </Link>
+                  )}
+                  <AddPersonalButton variant={filter === "personal" ? "primary" : "ghost"} />
+                </div>
+              )}
+            </div>
+          )}
           <div className={s.libraryActions}>
             <Link href={timetableHref}>
               <CalendarPlus size={15} aria-hidden />
@@ -153,185 +290,83 @@ export function StudyWorkspace({
             </Link>
             <AddPersonalButton variant="ghost" />
             {hasUnassigned && <Link href="/dashboard/study/unassigned">과목 미분류 자료</Link>}
-          </div>
-        </div>
-        <div className={s.toolbar}>
-          <div className={s.toolbarControls}>
-            {termOptions.length > 0 && (
-              <label className={s.termPicker}>
-                <span className="sr-only">공부할 학기</span>
-                <select
-                  value={activeTermKey}
-                  onChange={(event) => {
-                    setSelectedTermKey(event.target.value);
-                    if (filter === "personal") setFilter("semester");
+            {selectedTerm && visibleSemesterCount > 0 && filter !== "personal" && (
+              <details className={s.management}>
+                <summary>학기 관리</summary>
+                <button
+                  type="button"
+                  className="min-h-11 rounded-md px-2 text-xs text-fg-muted hover:bg-surface-strong hover:text-[var(--color-urgent)]"
+                  onClick={() => {
+                    setSemesterNotice(null);
+                    setSemesterConfirmation({
+                      term: activeTermKey,
+                      label: academicTermLabel(selectedTerm.year, selectedTerm.term),
+                      ids: semesterCourses.map((course) => course.id),
+                    });
                   }}
                 >
-                  {termOptions.map(({ key, label }) => (
-                    <option key={key} value={key}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <fieldset className={s.filters} aria-label="과목 분류">
-              {filters.map((item) => {
-                const count =
-                  item.id === "personal"
-                    ? personalCount
-                    : item.id === "semester"
-                      ? visibleSemesterCount
-                      : visibleSemesterCount + personalCount;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-pressed={filter === item.id}
-                    onClick={() => setFilter(item.id)}
-                  >
-                    {item.label}
-                    <span>{count}</span>
-                  </button>
-                );
-              })}
-            </fieldset>
-          </div>
-          <div className={s.search}>
-            <Search size={16} aria-hidden />
-            <input
-              ref={searchRef}
-              aria-label="과목 검색"
-              placeholder="과목, 교수님, 강의실 검색"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            {query && (
-              <button
-                type="button"
-                aria-label="검색어 지우기"
-                onClick={() => {
-                  setQuery("");
-                  searchRef.current?.focus();
-                }}
-              >
-                <X size={15} aria-hidden />
-              </button>
+                  이 학기 과목 전체 삭제
+                </button>
+              </details>
             )}
           </div>
-        </div>
-        <div className={s.libraryStatus}>
-          <p role="status" className={s.resultCount}>
-            {searchTerms.length > 0
-              ? `“${query.trim()}” 검색 결과 ${visible.length}개`
-              : filter === "personal" || !activeTerm
-                ? `${visible.length}개의 과목`
-                : `${activeTerm.label} · ${visible.length}개의 과목`}
-          </p>
-          {selectedTerm && visibleSemesterCount > 0 && filter !== "personal" && (
-            <details className={s.management}>
-              <summary>학기 관리</summary>
-              <button
-                type="button"
-                className="ml-auto min-h-11 rounded-md px-2 text-xs text-fg-muted hover:bg-surface-strong hover:text-[var(--color-urgent)]"
-                onClick={() => {
-                  setSemesterNotice(null);
-                  setSemesterConfirmation({
-                    term: activeTermKey,
-                    label: academicTermLabel(selectedTerm.year, selectedTerm.term),
-                    ids: semesterCourses.map((course) => course.id),
-                  });
-                }}
-              >
-                이 학기 과목 전체 삭제
-              </button>
-            </details>
-          )}
-        </div>
-        {semesterNotice && (
-          <p
-            role={semesterNotice.error ? "alert" : "status"}
-            className="pb-2 text-sm text-fg-muted"
-          >
-            {semesterNotice.text}
-          </p>
-        )}
-        {visible.length > 0 ? (
-          <div className={s.courseGrid}>
-            {visible.map((course, index) => (
-              <CourseCard key={course.id} course={course} index={index} />
-            ))}
-          </div>
-        ) : (
-          <div className={s.empty}>
-            <BookOpen size={30} strokeWidth={1.2} aria-hidden />
-            <h3>
-              {searchTerms.length > 0
-                ? "찾는 과목이 없어요"
-                : filter === "personal"
-                  ? "개인 공부 주제를 추가해 보세요"
-                  : courses.length === 0
-                    ? "첫 공부 공간을 만들어 보세요"
-                    : "이번 학기 과목을 불러오세요"}
-            </h3>
-            <p>
-              {searchTerms.length > 0
-                ? "과목 이름이나 강의실을 짧게 입력해 보세요."
-                : filter === "personal"
-                  ? "자격증이나 관심 분야 자료를 주제별로 모을 수 있어요."
-                  : "시간표를 올리면 과목이 한 번에 만들어져요. 개인 공부는 주제를 직접 추가할 수 있어요."}
-            </p>
-            {searchTerms.length > 0 ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setQuery("");
-                  setFilter("all");
-                  searchRef.current?.focus();
-                }}
-              >
-                검색 초기화
-              </button>
-            ) : (
-              <div className={s.emptyActions}>
-                {filter !== "personal" && (
-                  <Link href={timetableHref}>
-                    시간표로 시작하기 <ArrowUpRight size={15} aria-hidden />
-                  </Link>
-                )}
-                <AddPersonalButton variant={filter === "personal" ? "primary" : "ghost"} />
-              </div>
-            )}
-          </div>
-        )}
-      </section>
-
-      {activityHistory.length > 0 && (
-        <section className={s.activity} aria-labelledby="recent-study-title">
-          <div className={s.sectionHeading}>
-            <div>
-              <h2 id="recent-study-title">최근 학습 기록</h2>
-            </div>
-            <Link className={s.textLink} href="/dashboard/history">
-              전체 기록 <ArrowUpRight size={15} aria-hidden />
-            </Link>
-          </div>
-          <ul>
-            {activityHistory.map((activity) => (
-              <li key={activity.id}>
-                <Link href={activity.href}>
-                  <span className={s.activityBody}>
-                    <strong>{activity.title}</strong>
-                    {activity.detail && <small>{activity.detail}</small>}
-                  </span>
-                  <span className={s.activityKind}>{activity.kindLabel}</span>
-                  <ArrowUpRight size={16} aria-hidden />
-                </Link>
-              </li>
-            ))}
-          </ul>
         </section>
-      )}
+
+        <aside className={s.side} aria-label="이어서 하기와 시험 준비">
+          {latest && (
+            <Link href={latest.href} className={`glass-card home-glass ${s.resume}`}>
+              <span className={s.resumeLabel}>이어서 하기</span>
+              <strong>{latest.title}</strong>
+              {latest.detail && <span className={s.resumeDetail}>{latest.detail}</span>}
+              <span className={s.resumeFoot}>
+                {latest.kindLabel} 이어 보기 <ArrowUpRight size={16} aria-hidden />
+              </span>
+            </Link>
+          )}
+          <nav className={`glass-card home-glass ${s.quickLinks}`} aria-label="공부 바로가기">
+            <Link href="/dashboard/study/plans">
+              <span>
+                <strong>시험 준비실</strong>
+                <small>교수님 공지로 범위와 계획 정리</small>
+              </span>
+              <ArrowUpRight size={16} aria-hidden />
+            </Link>
+            <Link href="/dashboard/review">
+              <span>
+                <strong>오답 복습</strong>
+                <small>틀린 문제와 복습 카드</small>
+              </span>
+              <ArrowUpRight size={16} aria-hidden />
+            </Link>
+          </nav>
+          {activityHistory.length > 0 && (
+            <section
+              className={`glass-card home-glass ${s.activity}`}
+              aria-labelledby="recent-study-title"
+            >
+              <div className={s.activityHead}>
+                <h2 id="recent-study-title">최근 학습 기록</h2>
+                <Link className={s.textLink} href="/dashboard/history">
+                  전체 기록
+                </Link>
+              </div>
+              <ul>
+                {activityHistory.slice(0, 4).map((activity) => (
+                  <li key={activity.id}>
+                    <Link href={activity.href}>
+                      <span className={s.activityBody}>
+                        <strong>{activity.title}</strong>
+                        <small>{activity.kindLabel}</small>
+                      </span>
+                      <ArrowUpRight size={15} aria-hidden />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </aside>
+      </div>
       {semesterConfirmation && (
         <ConfirmDialog
           open
@@ -348,7 +383,17 @@ export function StudyWorkspace({
   );
 }
 
-function CourseCard({ course, index }: { course: CourseListItem; index: number }) {
+function CourseCard({
+  course,
+  index,
+  todayKey,
+  progress,
+}: {
+  course: CourseListItem;
+  index: number;
+  todayKey: string | null;
+  progress?: CourseStepInput;
+}) {
   const isPersonal = course.category === "personal";
   const accent = courseAccentRgb(course.name, course.color);
   const props = {
@@ -358,10 +403,31 @@ function CourseCard({ course, index }: { course: CourseListItem; index: number }
     initialColor: course.color,
     isPersonal,
   };
+  const flow = deriveCourseSteps(
+    course.id,
+    progress ?? {
+      materials: course.materialCount,
+      summarized: course.materialCount,
+      quizzes: 0,
+      dueCards: 0,
+      retention: null,
+    },
+  );
+  const todaySlot = todayKey ? todaySchedule(course, todayKey) : null;
+  const kicker = todaySlot
+    ? `오늘 ${todaySlot}`
+    : isPersonal
+      ? "개인 공부"
+      : course.semesterYear && course.semesterTerm
+        ? academicTermLabel(course.semesterYear, course.semesterTerm)
+        : "학기 미지정";
+  const meta = isPersonal
+    ? null
+    : [course.professor, course.location].filter(Boolean).join(", ") || null;
   return (
     <CourseContextWrapper {...props}>
       <article
-        className={s.courseCard}
+        className={`glass-card home-glass ${s.courseCard}`}
         style={
           {
             "--course-rgb": `${accent.r} ${accent.g} ${accent.b}`,
@@ -372,53 +438,36 @@ function CourseCard({ course, index }: { course: CourseListItem; index: number }
         <div className={s.courseMenu}>
           <CourseActionsMenu {...props} />
         </div>
-        <Link
-          className={s.courseLink}
-          href={`/dashboard/study/${course.id}${course.materialCount ? "" : "#upload-zone"}`}
-        >
-          <div className={s.courseTop}>
-            <span>
-              {isPersonal
-                ? "개인 공부"
-                : [
-                    course.semesterYear && course.semesterTerm
-                      ? academicTermLabel(course.semesterYear, course.semesterTerm)
-                      : null,
-                    course.professor || "교수 정보 미등록",
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-            </span>
-          </div>
+        <Link className={s.courseLink} href={`/dashboard/study/${course.id}`}>
+          <span className={todaySlot ? `${s.courseKicker} ${s.courseToday}` : s.courseKicker}>
+            {kicker}
+          </span>
           <h3>{course.name}</h3>
-          <div className={s.courseMeta}>
-            {!isPersonal && (
-              <span>
-                <MapPin size={13} aria-hidden />
-                {course.location || "강의실 미등록"}
-              </span>
-            )}
-            {course.schedule?.length ? (
-              <span>
-                <Clock3 size={13} aria-hidden />
-                {course.schedule.join(" · ")}
-              </span>
-            ) : null}
-          </div>
-          <div className={s.courseFooter}>
-            <span>
-              <FileText size={14} aria-hidden />
-              자료 <b>{course.materialCount}</b>
-            </span>
-            <span className={s.openCourse}>
-              {course.materialCount ? "공부 시작" : "자료 올리기"}
-              <ArrowUpRight size={16} aria-hidden />
-            </span>
-          </div>
+          {meta && <p className={s.courseMeta}>{meta}</p>}
         </Link>
+        <StepBars steps={flow.steps} className={s.courseBars} />
+        <div className={s.courseNext}>
+          <span>{flow.next}</span>
+          <Link href={flow.href} className={s.courseGo}>
+            {flow.cta}
+            <ChevronRight size={16} aria-hidden />
+          </Link>
+        </div>
       </article>
     </CourseContextWrapper>
   );
+}
+
+const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"] as const;
+
+function todaySchedule(course: CourseListItem, todayKey: string) {
+  const slot = course.schedule?.find((entry) => entry.trim().startsWith(todayKey));
+  if (!slot) return null;
+  return slot.trim().slice(todayKey.length).trim().split("-")[0] || null;
+}
+
+function isToday(course: CourseListItem, todayKey: string) {
+  return todaySchedule(course, todayKey) !== null;
 }
 
 function courseTermKey(course: CourseListItem) {

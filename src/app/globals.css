@@ -209,6 +209,7 @@ html[data-theme="dark"] {
   --color-surface-cream: #232835;
   --color-day-cell: #1b1f2a;
   --color-apple-action-soft: rgba(98, 168, 255, 0.14);
+  --color-accent-soft: rgba(121, 179, 255, 0.16);
   --color-apple-action-hover: #7ab7ff;
   --color-apple-action: #62a8ff;
 
@@ -220,6 +221,8 @@ html[data-theme="dark"] {
   --color-urgent-strong: #ff8897;
   --color-urgent-soft: rgba(255, 90, 110, 0.18);
   --color-apple-warn-ink: #ffb866;
+  --color-warn: #ffb866;
+  --color-warn-soft: rgba(255, 184, 102, 0.16);
 
   /* Kind tints — 다크에서 채도 한 단 낮추고 톤은 살림 */
   --color-tint-exam: rgba(255, 69, 58, 0.14);
@@ -362,6 +365,39 @@ html[data-theme="dark"] .auth-light [class*="bg-white/"]:not(.dark-keep-white) {
   --b2: rgb(226 204 255 / 0.9);
   --b3: rgb(255 204 196 / 0.8);
   --b4: rgb(198 224 240 / 0.7);
+}
+/* 메뉴별 빛 — 일정은 하늘, 공부는 라벤더, 복습은 살구, 도구는 민트가 앞에 선다. */
+.home-sky[data-scene="calendar"] {
+  --b1: rgb(176 210 255 / 0.95);
+  --b2: rgb(214 226 255 / 0.85);
+  --b3: rgb(255 232 220 / 0.5);
+  --b4: rgb(206 240 236 / 0.8);
+}
+.home-sky[data-scene="study"] {
+  --b1: rgb(205 214 255 / 0.85);
+  --b2: rgb(226 212 255 / 0.95);
+  --b3: rgb(255 228 216 / 0.6);
+  --b4: rgb(214 240 232 / 0.65);
+}
+.home-sky[data-scene="review"] {
+  --b1: rgb(200 222 255 / 0.7);
+  --b2: rgb(255 226 214 / 0.9);
+  --b3: rgb(255 208 192 / 0.85);
+  --b4: rgb(232 222 255 / 0.8);
+}
+.home-sky[data-scene="tools"] {
+  --b1: rgb(196 226 255 / 0.75);
+  --b2: rgb(232 222 255 / 0.65);
+  --b3: rgb(255 230 210 / 0.6);
+  --b4: rgb(196 244 222 / 0.95);
+}
+/* 홈 밖 메뉴: 빛을 캔버스 바로 위(z -1)에 두고 캔버스 바탕은 비워 빛이 보이게 한다. */
+.home-sky.menu-sky,
+.home-grain.menu-sky {
+  z-index: -1;
+}
+.dashboard-canvas:has(> .menu-sky) {
+  background: transparent;
 }
 html[data-theme="dark"] .home-sky,
 html[data-theme="dark"] .home-sky[data-scene] {
@@ -1116,6 +1152,10 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+}
+/* Menu screens paint their own sky behind the page (MenuSky, z-index -1). */
+body:has(.menu-sky) {
+  background: transparent;
 }
 
 /* 가변폰트 weight 유틸 — Tailwind의 font-weight 대신 사용 가능.

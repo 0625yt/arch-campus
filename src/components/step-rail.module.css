@@ -1,0 +1,128 @@
+.rail {
+  display: grid;
+  grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
+  list-style: none;
+}
+.step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 0 2px;
+  text-align: center;
+}
+.step::before {
+  content: "";
+  position: absolute;
+  top: 13px;
+  left: calc(-50% + 18px);
+  right: calc(50% + 18px);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--rail-track, rgb(127 127 127 / 0.16));
+}
+.step:first-child::before {
+  display: none;
+}
+.done::before,
+.now::before {
+  background: var(--color-accent);
+}
+.dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--rail-track, rgb(127 127 127 / 0.16));
+  color: var(--color-fg-subtle);
+}
+.done .dot {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.now .dot {
+  background: var(--color-surface);
+  box-shadow: 0 0 0 2px var(--color-accent) inset;
+}
+.pulse {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  animation: rail-pulse 1.8s ease-in-out infinite;
+}
+@keyframes rail-pulse {
+  50% {
+    transform: scale(0.7);
+    opacity: 0.6;
+  }
+}
+.label {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--color-fg-subtle);
+  word-break: keep-all;
+}
+.done .label {
+  color: var(--color-fg);
+}
+.now .label {
+  color: var(--color-accent);
+}
+.sub {
+  margin-top: -4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+/* Compact: bars only, labels under — for cards in a list. */
+.mini {
+  display: grid;
+  grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.miniStep {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-fg-subtle);
+  white-space: nowrap;
+}
+.miniBar {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--rail-track, rgb(127 127 127 / 0.16));
+}
+.miniStep.done {
+  color: var(--color-fg);
+}
+.miniStep.done .miniBar {
+  background: var(--color-accent);
+}
+.miniStep.now {
+  color: var(--color-accent);
+}
+.miniStep.now .miniBar {
+  background: linear-gradient(
+    90deg,
+    var(--color-accent) 45%,
+    color-mix(in srgb, var(--color-accent) 25%, transparent) 45%
+  );
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    animation: none;
+  }
+}
