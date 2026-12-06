@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { BrandMark } from "@/components/brand-mark";
+import { safeAuthRedirect } from "@/lib/auth-redirect";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { LoginPanel } from "./login-panel";
 
@@ -10,10 +11,9 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ next?: string; error?: string }>;
 }) {
-  const user = await getCurrentUser();
-  if (user) redirect("/dashboard");
-
   const { next, error } = await searchParams;
+  const user = await getCurrentUser();
+  if (user) redirect(safeAuthRedirect(next));
 
   return (
     <main

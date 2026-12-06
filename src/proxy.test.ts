@@ -43,6 +43,19 @@ beforeEach(() => {
   state.aal = "aal1";
   state.error = null;
 });
+describe("OAuth code landing on the Site URL", () => {
+  it("forwards a code on / to the callback with the same query", async () => {
+    const r = await proxy(new NextRequest("https://campus.example/?code=abc&next=%2Fdashboard"));
+    const u = new URL(r.headers.get("location")!);
+    expect(u.pathname).toBe("/auth/callback");
+    expect(u.searchParams.get("code")).toBe("abc");
+    expect(u.searchParams.get("next")).toBe("/dashboard");
+  });
+  it("leaves the plain landing alone", async () => {
+    const r = await proxy(new NextRequest("https://campus.example/"));
+    expect(r.headers.get("location")).toBeNull();
+  });
+});
 describe("MFA page gate", () => {
   it("keeps refreshed cookies and query when redirecting to login", async () => {
     const r = await proxy(new NextRequest("https://campus.example/dashboard/study?semester=fall"));

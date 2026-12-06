@@ -30,12 +30,16 @@ export async function GET(req: NextRequest) {
   const { data, error } = await supabase.auth.exchangeCodeForSession(code);
 
   if (error || !data.user) {
-    return NextResponse.redirect(
-      new URL(
-        `/login?error=${encodeURIComponent(error?.message ?? "로그인을 완료하지 못했어요")}`,
-        url.origin,
-      ),
-    );
+    // The verifier cookie lives on the origin that started the login. It is missing
+    // when Google returns to a different address (for example a preview link).
+    const message =
+      error?.code === "pkce_code_verifier_not_found"
+        ? "로그인을 시작한 주소와 다른 주소로 돌아와서 마무리하지 못했어요. 여기서 한 번 더 로그인해 주세요"
+        : (error?.message ?? "로그인을 완료하지 못했어요");
+    const loginUrl = new URL("/login", url.origin);
+    loginUrl.searchParams.set("error", message);
+    if (url.searchParams.has("next")) loginUrl.searchParams.set("next", next);
+    return NextResponse.redirect(loginUrl);
   }
 
   if (await requiresMfa(supabase, data.user)) {
