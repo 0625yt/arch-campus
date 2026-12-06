@@ -148,14 +148,14 @@ export function InstallSection() {
         ) : null}
       </div>
 
-      <ol className={styles.installGrid} role="list">
+      <ol className={styles.installGrid}>
         {ORDER.map((key) => (
           <li key={key} data-current={key === platform ? "" : undefined}>
             <p className={styles.installLabel}>
               {STEPS[key].label}
               {key === platform && <span>지금 쓰는 기기</span>}
             </p>
-            <ol className={styles.installSteps} role="list">
+            <ol className={styles.installSteps}>
               {STEPS[key].steps.map((step) => (
                 <li key={step}>{step}</li>
               ))}
