@@ -4,7 +4,7 @@
 
 ## 어떻게 동작하나
 
-1. 학생이 arch-campus 앱(Electron)을 설치한다. 앱 창은 운영 웹앱(`https://arch-campus.vercel.app/dashboard`)을 그대로 연다. 화면·로그인·데이터는 웹과 같다.
+1. 학생이 arch-campus 앱(Electron)을 설치한다. 앱 창은 운영 웹앱(`https://archcampus.kr/dashboard`)을 그대로 연다. 화면·로그인·데이터는 웹과 같다.
 2. 학생 PC에 공식 Claude Code가 설치되어 있으면, 설정 > 내 PC의 AI에서 "Claude로 로그인"을 누른다. 앱은 `claude auth login`을 실행하고, 로그인은 브라우저의 Anthropic 화면에서 끝난다.
 3. 요약·질문·문제 만들기를 누르면 앱이 학생 PC에서 `claude -p`를 한 번 실행한다. 사용량은 학생 본인의 Claude 요금제에서 차감되고, 우리 서버와 우리 API 키는 관여하지 않는다.
 
@@ -53,6 +53,16 @@ npm run dev              # 로컬 웹(localhost:3000)을 여는 개발판
 npm run dist:mac         # .dmg (Mac에서, electron-builder는 npx로 그때 받음)
 npm run dist:win         # 설치 파일 (Windows에서 또는 CI)
 ```
+
+## 설치 파일 배포
+
+GitHub Actions의 **Desktop release** 워크플로([desktop-release.yml](../.github/workflows/desktop-release.yml))를 버전(예: `0.1.0`)을 넣어 실행하면 Mac(arm64·x64 `.dmg`)과 Windows(x64 설치 `.exe`)를 빌드해 `desktop-v<버전>` 릴리스로 올린다. 파일 이름이 고정이라 최신 버전 주소가 바뀌지 않는다.
+
+- Mac (Apple Silicon): `https://github.com/0625yt/arch-campus/releases/latest/download/arch-campus-mac-arm64.dmg`
+- Mac (Intel): `https://github.com/0625yt/arch-campus/releases/latest/download/arch-campus-mac-x64.dmg`
+- Windows: `https://github.com/0625yt/arch-campus/releases/latest/download/arch-campus-windows-x64.exe`
+
+아직 코드 서명을 하지 않았다. Windows는 "Windows의 PC 보호" 창에서 "추가 정보 → 실행"을 눌러야 하고, Mac은 처음 열 때 막히면 시스템 설정 > 개인정보 보호 및 보안에서 "그래도 열기"를 눌러야 한다.
 
 설치 파일을 올린 뒤 웹 환경변수 `NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL`에 주소를 넣으면 브라우저 설정 화면의 "앱 받기" 버튼이 열린다.
 

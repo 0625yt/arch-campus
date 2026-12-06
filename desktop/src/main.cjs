@@ -10,7 +10,7 @@ const {
   RunnerError,
 } = require("./claude-runner.cjs");
 
-const DEFAULT_URL = "https://arch-campus.vercel.app/dashboard";
+const DEFAULT_URL = "https://archcampus.kr/dashboard";
 const INSTALL_GUIDE_URL = "https://code.claude.com/docs/en/setup";
 
 // A different start URL is for development only; the packaged app always opens production.

@@ -20,6 +20,7 @@
   "build": {
     "appId": "kr.archcampus.desktop",
     "productName": "arch-campus",
+    "publish": null,
     "files": [
       "src/**/*",
       "package.json"
@@ -28,16 +29,26 @@
       "category": "public.app-category.education",
       "target": [
         "dmg"
-      ]
+      ],
+      "artifactName": "arch-campus-mac-${arch}.${ext}"
+    },
+    "dmg": {
+      "artifactName": "arch-campus-mac-${arch}.${ext}"
     },
     "win": {
       "target": [
         "nsis"
-      ]
+      ],
+      "artifactName": "arch-campus-windows-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": true,
-      "perMachine": false
+      "perMachine": false,
+      "artifactName": "arch-campus-windows-${arch}.${ext}"
     }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/0625yt/arch-campus.git"
   }
 }
