@@ -38,6 +38,7 @@ PWA(`src/app/manifest.ts`)는 그대로 둔다. 휴대폰·태블릿은 PWA, 컴
 - `--strict-mcp-config --setting-sources ""`: 학생의 MCP 서버·설정·훅을 불러오지 않는다. 매번 빈 임시 폴더에서 실행해 CLAUDE.md도 읽지 않는다.
 - `--no-session-persistence`, 180초 시간 제한, 자료 6만 자·질문 2천 자 제한, 한 번에 한 작업만.
 - 기본 모델은 `sonnet`이다. 학생 요금제 한도를 아끼기 위해 Opus를 쓰지 않는다.
+- 앱 창은 arch-campus 주소와 로그인 화면(Supabase·Google)만 열고, 다른 사이트 링크는 기본 브라우저로 보낸다. 카메라·마이크 같은 권한 요청은 모두 거절한다.
 - 앱 창의 `window.archDesktop`는 모든 페이지에 노출되지만, 메인 프로세스가 호출한 페이지 주소를 확인해 arch-campus 주소(운영·archcampus.kr, 개발판은 localhost:3000 추가)의 최상위 화면만 받는다.
 
 ## 개발·빌드
@@ -56,6 +57,9 @@ npm run dist:win         # 설치 파일 (Windows에서 또는 CI)
 설치 파일을 올린 뒤 웹 환경변수 `NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL`에 주소를 넣으면 브라우저 설정 화면의 "앱 받기" 버튼이 열린다.
 
 ## 출시 전 남은 일
+
+- Google 로그인 확인: Google은 앱에 내장된 창의 로그인을 막을 수 있다. 앱 창에서 Google 로그인이 막히면 시스템 브라우저 로그인 후 앱으로 돌아오는 흐름(딥링크)이 필요하다. 이메일 로그인은 영향 없음.
+- Windows 실기기 확인: `claude.cmd`(npm 설치)일 때 실행·취소·시간 초과가 맞게 동작하는지.
 
 - 사업자등록 → Anthropic Commercial Terms 동의(Console 조직).
 - 코드 서명: Mac은 Apple Developer ID 서명·공증, Windows는 코드 서명 인증서. 서명 없이 배포하면 설치 때 경고가 뜬다.

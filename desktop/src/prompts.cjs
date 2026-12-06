@@ -41,6 +41,11 @@ class PromptInputError extends Error {
   }
 }
 
+/** Keep student text from closing our <material>/<question> blocks. */
+function escapeTags(text) {
+  return text.replace(/<\/?(material|question)>/gi, (tag) => tag.replace("<", "‹"));
+}
+
 function buildStudyPrompt(input) {
   const task = TASKS[input?.task];
   if (!task) throw new PromptInputError("bad_task", "알 수 없는 작업이에요.");
@@ -69,9 +74,9 @@ function buildStudyPrompt(input) {
     "",
     task.instruction,
     "",
-    `<material>\n${material}\n</material>`,
+    `<material>\n${escapeTags(material)}\n</material>`,
   ];
-  if (input.task === "ask") parts.push(`<question>\n${question}\n</question>`);
+  if (input.task === "ask") parts.push(`<question>\n${escapeTags(question)}\n</question>`);
   return parts.join("\n");
 }
 

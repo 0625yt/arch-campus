@@ -1,14 +1,42 @@
 // arch-campus desktop shell: opens the arch-campus web app in its own window
 // and lets it call the student's own Claude Code on this computer.
-const { app, BrowserWindow, ipcMain, shell } = require("electron");
-const { isAllowedUrl } = require("./origins.cjs");
-const { getStatus, startLogin, runStudyTask, RunnerError } = require("./claude-runner.cjs");
+const { app, BrowserWindow, ipcMain, session, shell } = require("electron");
+const { isAllowedUrl, originOf } = require("./origins.cjs");
+const {
+  getStatus,
+  startLogin,
+  stopLogin,
+  runStudyTask,
+  RunnerError,
+} = require("./claude-runner.cjs");
 
 const DEFAULT_URL = "https://arch-campus.vercel.app/dashboard";
 const INSTALL_GUIDE_URL = "https://code.claude.com/docs/en/setup";
 
 // A different start URL is for development only; the packaged app always opens production.
 const START_URL = (!app.isPackaged && process.env.ARCH_DESKTOP_URL) || DEFAULT_URL;
+
+// Only development builds may point at a different claude binary.
+if (app.isPackaged) delete process.env.ARCH_CLAUDE_PATH;
+
+/** Sign-in pages that must open inside the window so the session lands back here. */
+function isSignInUrl(url) {
+  const origin = originOf(url);
+  if (!origin) return false;
+  const { hostname, protocol } = new URL(origin);
+  return (
+    protocol === "https:" &&
+    (hostname.endsWith(".supabase.co") || hostname === "accounts.google.com")
+  );
+}
+
+function staysInWindow(url) {
+  return isAllowedUrl(url, { packaged: app.isPackaged }) || isSignInUrl(url);
+}
+
+function openOutside(url) {
+  if (/^https?:/i.test(url)) void shell.openExternal(url);
+}
 
 let mainWindow = null;
 let running = null;
@@ -74,26 +102,48 @@ function createWindow() {
       sandbox: true,
       nodeIntegration: false,
       webSecurity: true,
+      webviewTag: false,
     },
   });
 
   // Links to other sites open in the student's browser, not in this window.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/i.test(url)) void shell.openExternal(url);
+    openOutside(url);
     return { action: "deny" };
   });
-  // Allow sign-in redirects (Supabase, Google) inside the window, but nothing
-  // that is not http(s).
-  mainWindow.webContents.on("will-navigate", (event, url) => {
-    if (!/^https?:/i.test(url)) event.preventDefault();
-  });
+  // arch-campus and its sign-in pages stay in the window; every other site
+  // opens in the student's browser, so this window only ever shows arch-campus.
+  const guard = (event, url) => {
+    if (staysInWindow(url)) return;
+    event.preventDefault();
+    openOutside(url);
+  };
+  mainWindow.webContents.on("will-navigate", guard);
+  mainWindow.webContents.on("will-redirect", guard);
   mainWindow.on("closed", () => {
     mainWindow = null;
   });
   void mainWindow.loadURL(START_URL);
 }
 
+if (!app.requestSingleInstanceLock()) app.quit();
+
+app.on("second-instance", () => {
+  if (!mainWindow) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.focus();
+});
+
+app.on("before-quit", () => {
+  running?.abort();
+  stopLogin();
+});
+
 app.whenReady().then(() => {
+  // Camera, microphone, location and the like: no.
+  session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) =>
+    callback(false),
+  );
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

@@ -1,7 +1,7 @@
 "use client";
 
 import { Laptop } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DESKTOP_DOWNLOAD_URL,
   DESKTOP_MATERIAL_LIMIT,
@@ -22,6 +22,9 @@ const TASKS: { id: DesktopStudyTask; label: string }[] = [
   { id: "quiz", label: "문제 만들기" },
 ];
 
+const LOGIN_WAIT_MS = 5 * 60_000;
+const UNREACHABLE = "설치형 앱과 연결하지 못했어요. 앱을 다시 열어 주세요";
+
 const pill =
   "inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-[13px] wght-620 disabled:cursor-not-allowed disabled:opacity-50";
 const primary = `${pill} bg-accent text-on-accent hover:opacity-90`;
@@ -36,6 +39,8 @@ export function DesktopAi() {
   const [view, setView] = useState<View>({ kind: "loading" });
   const [error, setError] = useState("");
   const [waitingLogin, setWaitingLogin] = useState(false);
+  const latest = useRef(0);
+  const checking = useRef(false);
 
   const refresh = useCallback(async () => {
     const bridge = getDesktopBridge();
@@ -43,14 +48,24 @@ export function DesktopAi() {
       setView({ kind: "browser" });
       return;
     }
-    const result = await bridge.ai.status();
-    if (!result.ok) {
-      setError(result.message);
-      return;
+    if (checking.current) return;
+    checking.current = true;
+    const request = ++latest.current;
+    try {
+      const result = await bridge.ai.status();
+      if (request !== latest.current) return;
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      setError("");
+      setView({ kind: "ready", bridge, status: result.data });
+      if (result.data.installed && result.data.loggedIn) setWaitingLogin(false);
+    } catch {
+      if (request === latest.current) setError(UNREACHABLE);
+    } finally {
+      checking.current = false;
     }
-    setError("");
-    setView({ kind: "ready", bridge, status: result.data });
-    if (result.data.installed && result.data.loggedIn) setWaitingLogin(false);
   }, []);
 
   useEffect(() => {
@@ -63,17 +78,24 @@ export function DesktopAi() {
     const onFocus = () => void refresh();
     window.addEventListener("focus", onFocus);
     const timer = window.setInterval(onFocus, 4000);
+    // Stop waiting after five minutes so the button can be pressed again.
+    const giveUp = window.setTimeout(() => setWaitingLogin(false), LOGIN_WAIT_MS);
     return () => {
       window.removeEventListener("focus", onFocus);
       window.clearInterval(timer);
+      window.clearTimeout(giveUp);
     };
   }, [waitingLogin, refresh]);
 
   async function login(bridge: DesktopBridge) {
     setError("");
-    const result = await bridge.ai.login();
-    if (!result.ok) setError(result.message);
-    else setWaitingLogin(true);
+    try {
+      const result = await bridge.ai.login();
+      if (!result.ok) setError(result.message);
+      else setWaitingLogin(true);
+    } catch {
+      setError(UNREACHABLE);
+    }
   }
 
   return (
@@ -97,7 +119,7 @@ export function DesktopAi() {
         </div>
 
         <div className="mt-6 border-t border-[var(--color-line)] pt-5">
-          {view.kind === "loading" && (
+          {view.kind === "loading" && !error && (
             <p className="text-[13px] text-[var(--color-apple-muted)]">확인하는 중…</p>
           )}
 
@@ -186,14 +208,19 @@ function StudyBox({
     setRunning(task);
     setError("");
     setAnswer("");
-    const result = await bridge.ai.run({ task, material, question });
-    setRunning(null);
-    if (result.ok) {
-      setAnswer(result.data.text);
-      return;
+    try {
+      const result = await bridge.ai.run({ task, material, question });
+      if (result.ok) {
+        setAnswer(result.data.text);
+        return;
+      }
+      if (result.code !== "cancelled") setError(result.message);
+      if (result.code === "login_required") onLoginRequired();
+    } catch {
+      setError(UNREACHABLE);
+    } finally {
+      setRunning(null);
     }
-    if (result.code !== "cancelled") setError(result.message);
-    if (result.code === "login_required") onLoginRequired();
   }
 
   return (

@@ -17,6 +17,7 @@ const { buildStudyPrompt, PromptInputError } = require("./prompts.cjs");
 
 const RUN_TIMEOUT_MS = 180_000;
 const STATUS_TIMEOUT_MS = 15_000;
+const LOGIN_TIMEOUT_MS = 5 * 60_000;
 const MAX_STDOUT_BYTES = 2 * 1024 * 1024;
 const DEFAULT_MODEL = "sonnet";
 
@@ -56,14 +57,29 @@ function collect(child, limit) {
       size += chunk.length;
       if (size <= limit) chunks.push(chunk);
     });
-    child.on("close", (code) => resolve({ code, stdout: Buffer.concat(chunks).toString("utf8") }));
-    child.on("error", () => resolve({ code: -1, stdout: "" }));
+    child.on("close", (code) =>
+      resolve({ code, stdout: Buffer.concat(chunks).toString("utf8"), truncated: size > limit }),
+    );
+    child.on("error", () => resolve({ code: -1, stdout: "", truncated: false }));
   });
+}
+
+/** On Windows a .cmd runs under cmd.exe, so kill the whole process tree. */
+function killTree(child) {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  if (process.platform === "win32" && child.pid) {
+    spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true }).on(
+      "error",
+      () => child.kill(),
+    );
+    return;
+  }
+  child.kill();
 }
 
 /** Apps opened from Finder do not inherit the shell PATH, so ask a login shell. */
 async function fromLoginShell({ platform = process.platform, env = process.env } = {}) {
-  if (platform === "win32") return null;
+  if (platform === "win32") return fromWhere();
   const shell = env.SHELL || (platform === "darwin" ? "/bin/zsh" : "/bin/sh");
   const child = spawn(shell, ["-lc", "command -v claude"], { stdio: ["ignore", "pipe", "ignore"] });
   const timer = setTimeout(() => child.kill(), 5_000);
@@ -71,6 +87,25 @@ async function fromLoginShell({ platform = process.platform, env = process.env }
   clearTimeout(timer);
   const found = stdout.trim().split("\n").pop()?.trim();
   return code === 0 && found?.startsWith("/") ? found : null;
+}
+
+/** Windows: ask `where` for a claude found only on PATH (pnpm, yarn, scoop). */
+async function fromWhere() {
+  const child = spawn("where", ["claude"], {
+    stdio: ["ignore", "pipe", "ignore"],
+    windowsHide: true,
+  });
+  const timer = setTimeout(() => child.kill(), 5_000);
+  const { code, stdout } = await collect(child, 4096);
+  clearTimeout(timer);
+  if (code !== 0) return null;
+  const found = stdout
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  return (
+    found.find((line) => /\.exe$/i.test(line)) ?? found.find((line) => /\.cmd$/i.test(line)) ?? null
+  );
 }
 
 async function findClaude(options = {}) {
@@ -97,7 +132,9 @@ function spawnClaude(bin, args, { cwd, timeoutMs }) {
     windowsHide: true,
     stdio: ["pipe", "pipe", "ignore"],
   });
-  const timer = setTimeout(() => child.kill(), timeoutMs);
+  child.on("error", () => {});
+  child.stdin.on("error", () => {});
+  const timer = setTimeout(() => killTree(child), timeoutMs);
   child.on("close", () => clearTimeout(timer));
   return child;
 }
@@ -136,16 +173,31 @@ async function getStatus(options = {}) {
  * Starts Anthropic's own browser sign-in. We do not read what it prints beyond
  * waiting for it to finish; the student completes sign-in in their browser.
  */
+let loginChild = null;
+
 async function startLogin(options = {}) {
+  if (loginChild) return { started: false };
   const bin = options.bin ?? (await findClaude(options));
   if (!bin) throw new RunnerError("not_installed", "Claude Code가 설치되어 있지 않아요.");
   const child = spawnClaude(bin, ["auth", "login", "--claudeai"], {
     cwd: homedir(),
-    timeoutMs: 5 * 60_000,
+    timeoutMs: LOGIN_TIMEOUT_MS,
   });
   // Leave stdin open: closing it would make the CLI give up while the browser is open.
   child.stdout.resume();
-  return { pid: child.pid };
+  loginChild = child;
+  const clear = () => {
+    if (loginChild === child) loginChild = null;
+  };
+  child.on("close", clear);
+  child.on("error", clear);
+  return { started: true };
+}
+
+/** Called when the app quits, so no sign-in process is left behind. */
+function stopLogin() {
+  if (loginChild) killTree(loginChild);
+  loginChild = null;
 }
 
 function classifyFailure(result) {
@@ -201,6 +253,7 @@ async function runStudyTask(input, options = {}) {
 
   const bin = options.bin ?? (await findClaude(options));
   if (!bin) throw new RunnerError("not_installed", "Claude Code가 설치되어 있지 않아요.");
+  if (options.signal?.aborted) throw new RunnerError("cancelled", "취소했어요.");
 
   // An empty folder, so Claude Code finds no project files or CLAUDE.md.
   const cwd = await mkdtemp(join(tmpdir(), "arch-campus-ai-"));
@@ -209,12 +262,16 @@ async function runStudyTask(input, options = {}) {
       cwd,
       timeoutMs: options.timeoutMs ?? RUN_TIMEOUT_MS,
     });
-    options.signal?.addEventListener("abort", () => child.kill(), { once: true });
-    child.stdin.on("error", () => {});
+    const collected = collect(child, MAX_STDOUT_BYTES);
+    // Cancel may have come while we were still finding claude or making the folder.
+    if (options.signal?.aborted) killTree(child);
+    else options.signal?.addEventListener("abort", () => killTree(child), { once: true });
     child.stdin.end(prompt);
 
-    const { stdout } = await collect(child, MAX_STDOUT_BYTES);
+    const { stdout, truncated } = await collected;
     if (options.signal?.aborted) throw new RunnerError("cancelled", "취소했어요.");
+    if (truncated)
+      throw new RunnerError("too_large", "답이 너무 길어요. 자료를 나눠서 다시 시도해 주세요.");
 
     const result = lastJsonLine(stdout);
     if (!result) {
@@ -239,6 +296,7 @@ module.exports = {
   findClaude,
   getStatus,
   startLogin,
+  stopLogin,
   runStudyTask,
   studyArgs,
   classifyFailure,
