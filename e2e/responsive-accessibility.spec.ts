@@ -49,12 +49,13 @@ test("로그인 화면은 세 기기에서 깨지지 않고 접근 가능하다"
 test("랜딩의 고정 스크롤 장면과 실제 화면 모음은 세 기기에서 깨지지 않는다", async ({ page }) => {
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { level: 1, name: /이번 학기,.*한 화면에/ }),
+    page.getByRole("heading", { level: 1, name: /그런데 학기 관리는.*아직 손으로/ }),
   ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: /자료 한 장이.*학기 전체가 됩니다/ }),
   ).toBeAttached();
-  await expect(page.getByRole("heading", { name: /아침에 열면/ })).toBeAttached();
+  await expect(page.getByRole("heading", { name: /채팅창은 다음 주의/ })).toBeAttached();
+  await expect(page.getByRole("heading", { name: /앱처럼 설치하고/ })).toBeAttached();
   // 히어로 등장 애니메이션 중간의 반투명 글자를 대비 오류로 읽지 않도록 끝까지 기다린다.
   await page.evaluate(() =>
     Promise.all(

@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import styles from "./home.module.css";
 
 /**
- * 히어로 아래 실제 캘린더 화면. 스크롤하면 기울어진 화면이 정면으로 펴진다.
+ * 히어로 아래 실제 홈 화면(컴퓨터)과 휴대폰 화면. 스크롤하면 기울어진 화면이 정면으로 펴진다.
  * 동작 줄이기 설정이면 처음부터 펴진 상태(CSS가 transform 제거).
  */
 export function HeroDevice() {
@@ -42,12 +42,21 @@ export function HeroDevice() {
       <div className={styles.heroGlow} aria-hidden />
       <div className={styles.heroScreen}>
         <Image
-          src="/landing/product-calendar.png"
-          alt="arch 일정 화면. 12월 달력에 수업, 과제 마감, 기말고사 기간이 과목 색으로 표시되어 있다."
+          src="/landing/app-home.jpg"
+          alt="arch 홈 화면. 내일 첫 수업, 문장으로 일정 추가, 오늘 흐름과 이번 주 시간표가 한 화면에 보인다."
           width={2880}
           height={1800}
           priority
           sizes="(max-width: 1160px) 100vw, 1120px"
+        />
+      </div>
+      <div className={styles.heroPhone}>
+        <Image
+          src="/landing/app-home-phone.jpg"
+          alt="휴대폰으로 연 arch 홈 화면. 다음 수업과 복습할 카드 수가 맨 위에 보인다."
+          width={780}
+          height={1688}
+          sizes="(max-width: 639px) 34vw, 240px"
         />
       </div>
     </div>

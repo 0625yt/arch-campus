@@ -7,12 +7,28 @@ import styles from "./home.module.css";
 
 const TILES = [
   {
-    title: "시간표 사진 한 장이면, 한 학기 수업이 캘린더에",
-    body: "과제·시험·학사 일정도 같은 달력에서 과목 색으로 구분돼요.",
-    src: "/landing/product-calendar.png",
+    title: "홈을 열면, 지금 할 일부터",
+    body: "다음 수업, 오늘 흐름, 다가오는 마감이 시간에 맞춰 바뀌어요.",
+    src: "/landing/app-home.jpg",
     width: 2880,
     height: 1800,
-    alt: "과목별 색으로 수업과 마감이 표시된 월간 캘린더 화면",
+    alt: "내일 첫 수업, 오늘 흐름, 이번 주 시간표가 보이는 홈 화면",
+  },
+  {
+    title: "시간표와 마감이, 한 주에 한눈에",
+    body: "문장 한 줄로 일정을 넣고, 시험과 과제는 D-day로 위에 모아 보여 줘요.",
+    src: "/landing/app-calendar.jpg",
+    width: 2880,
+    height: 1800,
+    alt: "과목 색으로 수업이 표시된 주간 일정 화면과 위쪽의 시험·과제 D-day 줄",
+  },
+  {
+    title: "과목마다, 넣기부터 복습까지 몇 단계 남았는지",
+    body: "과목 카드에 다음에 할 일이 버튼으로 바로 보여요.",
+    src: "/landing/app-study.jpg",
+    width: 2880,
+    height: 1800,
+    alt: "과목별로 넣기, 요약, 문제, 복습 단계 막대와 다음 할 일 버튼이 있는 공부 화면",
   },
   {
     title: "요약의 p.6을 누르면, 원문 그 페이지로",
@@ -31,20 +47,12 @@ const TILES = [
     alt: "객관식 문제와 해설, 원문 근거 페이지가 보이는 문제 풀이 화면",
   },
   {
-    title: "정리한 자료에서, 연습 문제가 바로",
-    body: "점수와 오답이 자료별로 쌓여 복습 흐름이 끊기지 않아요.",
-    src: "/landing/product-material-practice.jpg",
-    width: 2540,
-    height: 1428,
-    alt: "자료 아래에 만들어진 문제 세트와 최근 점수가 보이는 화면",
-  },
-  {
-    title: "과제 조건 확인부터 발표 준비까지",
-    body: "막혔을 때 꺼내 쓰는 도구들. 결과는 내 자료와 조건을 기준으로 해요.",
-    src: "/landing/product-tools.png",
+    title: "과제 공지를 넣으면, 제출 조건이 표로",
+    body: "마감, 분량, 형식, 감점 조건을 정리하고 초안 준비까지 이어 가요.",
+    src: "/landing/app-tools.jpg",
     width: 2880,
     height: 1800,
-    alt: "과제 조건 확인, 발표 준비 등 학습 도구 목록 화면",
+    alt: "과제 공지를 넣으면 조건표를 만드는 단계와 도구 목록이 보이는 도구 화면",
   },
 ] as const;
 
@@ -84,7 +92,7 @@ export function Highlights() {
     <section id="highlights" className={styles.highlights} aria-labelledby="highlights-title">
       <div className={styles.highlightsHead}>
         <h2 id="highlights-title" className={styles.headline}>
-          실제 화면 그대로.
+          지금 쓰는 화면 그대로
         </h2>
         <div className={styles.railNav}>
           <button
