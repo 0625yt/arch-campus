@@ -12,6 +12,7 @@ import { DashboardClient } from "../../dashboard/dashboard-client";
 import { QuizResultView } from "../../dashboard/quiz/[quizId]/quiz-result-view";
 import { GenerateButton } from "../../dashboard/study/[course]/[material]/generate-button";
 import { ReplaceFailedMaterial } from "../../dashboard/study/[course]/[material]/replace-failed-material";
+import { CourseSpace } from "../../dashboard/study/[course]/course-space";
 import { ExamEditor } from "../../dashboard/study/[course]/exam/exam-editor";
 import { UploadZone } from "../../dashboard/study/[course]/upload-zone";
 import { StudyWorkspace } from "../../dashboard/study/study-workspace";
@@ -433,6 +434,71 @@ export default async function CampusPreviewPage({
           ) : (
             <TodayOverview signals={[]} events={[]} />
           )}
+        </main>
+        <MobileTabBar />
+      </div>
+    );
+  }
+  if (view === "course") {
+    const materials = [
+      ["m1", "04. 트리와 그래프", 32, false, "final"],
+      ["m2", "03. 스택과 큐, 데이터가 흐르는 방식", 28, true, "midterm"],
+      ["m3", "02. 배열과 연결 리스트", 24, true, "midterm"],
+      ["m4", "중간고사 기출문제", 8, true, "midterm"],
+    ] as const;
+    return (
+      <div className="flex h-screen-safe flex-col overflow-hidden">
+        <GlobalTopbar />
+        <MobileTopbar />
+        <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
+          <MenuSky scene="study" />
+          <CourseSpace
+            course={{
+              id: "preview-structures",
+              name: "자료구조",
+              professor: "김교수",
+              color: "#7aa6d6",
+              schedule: ["월 09:00-10:30", "수 09:00-10:30"],
+              location: "공학관 302",
+              termStart: null,
+              termEnd: null,
+              category: "semester",
+              semesterYear: 2026,
+              semesterTerm: "fall",
+              materials: materials.map(([id, title, pageCount, hasSummary, period], i) => ({
+                id,
+                title,
+                type: id === "m4" ? "exam" : "lecture",
+                pageCount,
+                uploadedAt: new Date(Date.now() - (i + 1) * 86_400_000).toISOString(),
+                hasSummary,
+                courseId: "preview-structures",
+                period,
+                summaryStatus: hasSummary ? "ready" : "unread",
+              })),
+            }}
+            safety={{
+              risk: "watch",
+              score: 20,
+              reasons: ["아직 정리 안 된 자료 1개"],
+              nextCritical: null,
+              unreadCount: 1,
+              unreadMaterials: [
+                {
+                  id: "m1",
+                  title: "04. 트리와 그래프",
+                  type: "lecture",
+                  uploadedAt: "2026-12-05T00:00:00Z",
+                  hasSummary: false,
+                },
+              ],
+              wrongCount: 3,
+              unconfirmedCount: 0,
+            }}
+            progress={{ materials: 3, summarized: 2, quizzes: 2, dueCards: 6, retention: 72 }}
+            period="all"
+            moveTargets={[]}
+          />
         </main>
         <MobileTabBar />
       </div>

@@ -6,6 +6,7 @@ import { type DragEvent, useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/modal";
 import { OperationReport } from "@/components/operation-report";
 import { pingSidebarCourses } from "@/components/sidebar";
+import { type RailStep, StepRail } from "@/components/step-rail";
 import { SummaryScopePicker } from "@/components/summary-scope-picker";
 import { addOptimisticJob, pingActiveJobs, removeOptimisticJob } from "@/lib/hooks/use-active-jobs";
 import { keyedItems } from "@/lib/keyed-items";
@@ -531,11 +532,17 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
 
   // 모달 안내 — 1개면 "이 자료", N개면 "N개 자료"
   const modalTitle =
-    pendingFiles.length === 1 ? "이 자료의 종류는?" : `자료 ${pendingFiles.length}개 종류는?`;
+    pendingFiles.length === 1 ? "자료 올리기" : `자료 ${pendingFiles.length}개 올리기`;
   const modalDescription =
     pendingFiles.length === 1
       ? pendingFiles[0]?.name
       : `${pendingFiles[0]?.name} 외 ${pendingFiles.length - 1}개`;
+
+  const uploadRail = (now: number): RailStep[] =>
+    ["파일", "종류", "정리 방식", "올리기"].map((label, i) => ({
+      label,
+      state: i < now ? "done" : i === now ? "now" : "todo",
+    }));
 
   return (
     <>
@@ -548,11 +555,11 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
         onDrop={onDrop}
         aria-busy={busy}
         className={cn(
-          "relative flex min-h-[200px] scroll-mt-5 cursor-pointer flex-col items-center justify-center rounded-[12px] border border-dashed px-8 py-10 text-center transition-colors focus-within:ring-2 focus-within:ring-[var(--color-accent)]",
+          "relative flex min-h-[132px] scroll-mt-24 sm:min-h-[176px] cursor-pointer flex-col items-center justify-center rounded-[22px] border-[1.5px] border-dashed px-5 py-6 text-center transition-colors focus-within:ring-2 focus-within:ring-[var(--color-accent)]",
           busy && "cursor-wait opacity-90",
           over
-            ? "border-[var(--color-apple-action)] bg-[#f0f7ff]"
-            : "border-[var(--color-apple-hairline)] bg-white hover:bg-[var(--color-apple-pearl)]",
+            ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]"
+            : "border-[color-mix(in_srgb,var(--color-accent)_45%,transparent)] bg-transparent hover:bg-[var(--color-accent-soft)]",
         )}
       >
         <input
@@ -573,6 +580,7 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
 
         {busy ? (
           <>
+            <StepRail steps={uploadRail(3)} className="mb-5 w-full max-w-[420px]" />
             <span
               aria-hidden
               className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--color-apple-hairline)] border-t-[var(--color-apple-action)]"
@@ -597,6 +605,7 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
           </>
         ) : phase === "done" ? (
           <>
+            <StepRail steps={uploadRail(4)} className="mb-5 w-full max-w-[420px]" />
             <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#e8f4ec] text-[var(--color-apple-action,#26a065)]">
               ✓
             </span>
@@ -680,29 +689,15 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
           </>
         ) : (
           <>
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--color-apple-pearl)] text-[var(--color-apple-ink)]">
-              <CloudUpload size={20} strokeWidth={1.6} />
+            <span className="flex h-[52px] w-[52px] items-center justify-center rounded-[18px] bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
+              <CloudUpload size={22} strokeWidth={1.8} />
             </span>
-            <p
-              className="mt-4 text-[15px] wght-560 text-[var(--color-apple-ink)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              끌어다 놓거나 클릭해서 선택
+            <p className="mt-3 text-[16px] wght-600 text-fg">끌어다 놓거나 눌러서 고르기</p>
+            <p className="mt-1 text-[13px] text-fg-muted">
+              PDF, PPT, Word, 엑셀, 사진. 여러 개를 한 번에 올려도 돼요
             </p>
-            <p
-              className="mt-1.5 text-[13px] wght-450 text-[var(--color-apple-muted)]"
-              style={{ letterSpacing: "-0.022em" }}
-            >
-              여러 개 한 번에 OK · PDF · PPTX · DOCX · XLSX · 이미지
-            </p>
-            <p
-              className="mt-3 text-[11px] wght-450 text-[var(--color-apple-muted)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              HWP는 변환 안내 · 파일당 최대 60MB · 자료는 비공개로 저장돼요
-            </p>
-            <p className="mt-1 text-[11px] wght-450 text-[var(--color-apple-muted)]">
-              처리 오류가 나면 관리자가 원인을 확인할 수 있어요
+            <p className="mt-2 hidden text-[12px] text-fg-muted sm:block">
+              파일당 60MB까지, 자료는 나만 볼 수 있어요. HWP는 변환 방법을 알려 드려요
             </p>
           </>
         )}
@@ -772,14 +767,20 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
         }
       >
         <div>
-          <p
-            className="text-[12.5px] wght-450 leading-[1.6] text-[var(--color-apple-muted)]"
-            style={{ letterSpacing: "-0.022em" }}
-          >
-            {pendingFiles.length > 1
-              ? `${pendingFiles.length}개 자료 모두 같은 종류로 등록돼요. 기출문제로 표시하면 자료에 실린 문제·정답·해설을 그대로 추출해요. 기본은 강의자료예요.`
-              : "기출문제로 표시하면 자료에 실린 문제·정답·해설을 그대로 추출해 풀이할 수 있어요. 기본은 강의자료예요."}
-          </p>
+          <div className="mb-6">
+            <StepRail
+              steps={uploadRail(pickedType === "exam" ? 1 : 2).map((step, i) =>
+                pickedType === "exam" && i === 2
+                  ? { ...step, state: "done", sub: "필요 없음" }
+                  : step,
+              )}
+            />
+          </div>
+          {pendingFiles.length > 1 && (
+            <p className="mb-3 text-[13px] leading-[1.6] text-fg-muted">
+              {pendingFiles.length}개 자료 모두 같은 종류로 등록돼요.
+            </p>
+          )}
 
           {pendingFiles.length > 1 && (
             <ul className="mt-3 space-y-0.5 text-[11.5px] wght-450 text-[var(--color-apple-muted)]/85">
@@ -792,36 +793,30 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
             </ul>
           )}
 
-          <ul className="mt-5 -mx-1 flex flex-wrap gap-x-1 gap-y-2">
+          <h4 className="text-[15px] wght-600 text-fg">어떤 자료인가요?</h4>
+          <ul className="mt-2 grid grid-cols-2 gap-2">
             {(
               [
-                { value: "lecture", label: "강의자료", subtitle: "자료 요약" },
-                { value: "exam", label: "기출문제", subtitle: "문제·정답 그대로 추출" },
+                { value: "lecture", label: "강의자료", subtitle: "요약하고 문제까지 만들어요" },
+                { value: "exam", label: "기출문제", subtitle: "문제와 정답을 그대로 뽑아요" },
               ] as Array<{ value: MaterialType; label: string; subtitle: string }>
             ).map(({ value, label, subtitle }) => {
               const active = pickedType === value;
               return (
-                <li key={value}>
+                <li key={value} className="min-w-0">
                   <button
                     type="button"
                     onClick={() => setPickedType(value)}
                     aria-pressed={active}
                     className={cn(
-                      "inline-flex items-baseline gap-1.5 rounded-full px-3.5 py-2 text-[13px] transition-colors",
+                      "flex h-full w-full flex-col items-start gap-0.5 rounded-[16px] border px-3.5 py-3 text-left transition-colors",
                       active
-                        ? "wght-560 bg-[var(--color-apple-ink)] text-white"
-                        : "wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]",
+                        ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)] shadow-[inset_0_0_0_1px_var(--color-accent)]"
+                        : "border-line hover:bg-surface-strong",
                     )}
                   >
-                    {label}
-                    <span
-                      className={cn(
-                        "text-[11px] wght-450",
-                        active ? "text-white/65" : "text-[var(--color-apple-muted)]/65",
-                      )}
-                    >
-                      {subtitle}
-                    </span>
+                    <span className="text-[15px] wght-600 text-fg">{label}</span>
+                    <span className="text-[13px] leading-[1.4] text-fg-muted">{subtitle}</span>
                   </button>
                 </li>
               );
@@ -930,9 +925,9 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
               value={intentNote}
               maxLength={120}
               onChange={(e) => setIntentNote(e.target.value)}
-              placeholder="예시 · 시험에 나오는 공식 중심으로 정리"
+              placeholder="예: 시험에 나오는 공식 중심으로 정리"
               aria-describedby="upload-intent-help"
-              className="mt-2.5 w-full rounded-lg border border-[var(--color-apple-hairline)] bg-white px-3 py-2 text-base wght-450 text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)] placeholder:text-[var(--color-apple-muted)]"
+              className="mt-2.5 w-full rounded-lg border border-[var(--color-apple-hairline)] bg-transparent px-3 py-2 text-base wght-450 text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)] placeholder:text-[var(--color-apple-muted)]"
               style={{ letterSpacing: "-0.012em" }}
             />
             <p

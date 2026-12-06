@@ -55,3 +55,28 @@ export async function getStudyProgress(ownerId: string): Promise<Record<string, 
   }
   return out;
 }
+
+/** Same counts for one course page; materials come from the page's own list. */
+export async function getCourseProgress(
+  ownerId: string,
+  courseId: string,
+  materials: { type: string; hasSummary: boolean }[],
+): Promise<CourseProgress> {
+  const studyMaterials = materials.filter((m) => m.type !== "syllabus" && m.type !== "exam");
+  const [quizzes, memory] = await Promise.all([
+    getAdminSupabase()
+      .from("quizzes")
+      .select("id", { count: "exact", head: true })
+      .eq("owner_id", ownerId)
+      .eq("course_id", courseId),
+    getCourseMemory(ownerId, new Date(), 200).catch(() => null),
+  ]);
+  const course = memory?.courses.find((c) => c.courseId === courseId);
+  return {
+    materials: studyMaterials.length,
+    summarized: studyMaterials.filter((m) => m.hasSummary).length,
+    quizzes: quizzes.count ?? 0,
+    dueCards: course?.dueCount ?? 0,
+    retention: course?.retention ?? null,
+  };
+}

@@ -1,9 +1,9 @@
 "use client";
 
 import {
-  ArrowUpRight,
   Check,
   CheckCheck,
+  ChevronRight,
   FileText,
   LoaderCircle,
   Plus,
@@ -433,25 +433,15 @@ function CardInner({
   const status = materialStatus(material);
   return (
     <>
-      <div className={styles.materialTop}>
-        <span className={styles.documentIcon} aria-hidden>
-          <FileText size={21} strokeWidth={1.5} />
-        </span>
-        <span className={styles.materialType}>{TYPE_LABEL[material.type]}</span>
-        {material.pageCount != null && (
-          <span className={styles.pageCount}>{material.pageCount}쪽</span>
-        )}
-      </div>
-      <h3>{material.title}</h3>
-      <div className={styles.materialBottom}>
-        <div className={styles.materialMeta}>
-          <span
-            className={`${styles.summaryStatus} ${status === "failed" ? "text-[var(--color-urgent)]" : ""}`}
-            data-ready={status === "ready"}
-          >
-            <span />
+      <span className={styles.documentIcon} aria-hidden>
+        <FileText size={19} strokeWidth={1.8} />
+      </span>
+      <span className={styles.materialBody}>
+        <h3>{material.title}</h3>
+        <span className={styles.materialMeta}>
+          <span className={styles.summaryStatus} data-status={status}>
             {status === "failed"
-              ? "처리 실패 · 복구 열기"
+              ? "처리 실패, 복구 열기"
               : status === "processing"
                 ? "처리 중"
                 : status === "ready"
@@ -460,14 +450,16 @@ function CardInner({
                     : "요약 완료"
                   : "요약 전"}
           </span>
+          <span>{TYPE_LABEL[material.type]}</span>
+          {material.pageCount != null && <span>{material.pageCount}쪽</span>}
           <time dateTime={material.uploadedAt}>{formatRelative(material.uploadedAt)}</time>
-        </div>
-        {!selectMode && (
-          <span className={styles.materialArrow} aria-hidden>
-            <ArrowUpRight size={17} />
-          </span>
-        )}
-      </div>
+        </span>
+      </span>
+      {!selectMode && (
+        <span className={styles.materialArrow} aria-hidden>
+          <ChevronRight size={18} />
+        </span>
+      )}
     </>
   );
 }
