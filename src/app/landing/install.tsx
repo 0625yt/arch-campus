@@ -135,10 +135,15 @@ export function StartSection() {
       title: "Windows",
       body: "설치 파일을 받아 실행하면 바탕화면에서 바로 열려요",
       action: DESKTOP_DOWNLOADS.windows ? (
-        <a href={DESKTOP_DOWNLOADS.windows} className={styles.startButton} download>
-          <Download size={17} aria-hidden />
-          Windows용 받기
-        </a>
+        <>
+          <a href={DESKTOP_DOWNLOADS.windows} className={styles.startButton} download>
+            <Download size={17} aria-hidden />
+            Windows용 받기
+          </a>
+          <p className={styles.startHint}>
+            보안 경고가 뜨면 추가 정보를 누르고 실행을 골라 주세요. 서명 절차를 준비하고 있어요
+          </p>
+        </>
       ) : (
         <span className={styles.startPending}>설치 파일 준비 중</span>
       ),
@@ -149,10 +154,20 @@ export function StartSection() {
       title: "Mac",
       body: "dmg 파일을 열고 응용 프로그램 폴더로 옮기면 끝이에요",
       action: DESKTOP_DOWNLOADS.mac ? (
-        <a href={DESKTOP_DOWNLOADS.mac} className={styles.startButton} download>
-          <Download size={17} aria-hidden />
-          Mac용 받기
-        </a>
+        <>
+          <a href={DESKTOP_DOWNLOADS.mac} className={styles.startButton} download>
+            <Download size={17} aria-hidden />
+            {DESKTOP_DOWNLOADS.macIntel ? "Apple 칩 Mac용 받기" : "Mac용 받기"}
+          </a>
+          {DESKTOP_DOWNLOADS.macIntel && (
+            <a href={DESKTOP_DOWNLOADS.macIntel} className={styles.startAltLink} download>
+              Intel Mac이라면 여기서 받기
+            </a>
+          )}
+          <p className={styles.startHint}>
+            처음 열 때 막히면 시스템 설정의 개인정보 보호 및 보안에서 그래도 열기를 눌러 주세요
+          </p>
+        </>
       ) : (
         <span className={styles.startPending}>설치 파일 준비 중</span>
       ),
