@@ -656,3 +656,32 @@ test("휴대폰 월 보기는 칸 안 제목과 고른 날 목록을 누르지 �
   await expect(fold).toHaveAttribute("aria-expanded", "false");
   await expect(grid.locator("[data-day-bg]")).toHaveCount(7);
 });
+
+test("아이패드 세로 월 보기는 고른 날 목록을 달력 아래에 보여준다", async ({ page }) => {
+  const width = page.viewportSize()?.width ?? 0;
+  test.skip(width < 768 || width >= 1024, "아이패드 세로 전용 배치");
+  const today = kstDateKey(new Date());
+  const tomorrow = addDaysToDateKey(today, 1);
+  const fixtures = [
+    { id: "pad-class", kind: "class", title: "운영체제", day: today, time: "09:00" },
+    { id: "pad-club", kind: "etc", title: "동아리 회의", day: tomorrow, time: "19:00" },
+  ].map(({ day, time, ...event }) => ({
+    ...event,
+    startsAt: kstDateKeyToIso(day, time),
+    endsAt: null,
+    allDay: false,
+    confirmed: true,
+  })) as Partial<EventView>[];
+  await page.route(/\/api\/events\?/, (route) =>
+    route.fulfill({ json: { ok: true, events: fixtures } }),
+  );
+  await page.goto("/dev/campus-preview?view=calendar&scale=month");
+  const list = page.getByRole("region", { name: /일 일정$/ });
+  await expect(list.getByRole("button", { name: /09:00 운영체제/ })).toBeVisible();
+  const grid = page.getByRole("region", { name: "월간 달력" });
+  await grid
+    .getByRole("button", { name: new RegExp(`${Number(tomorrow.slice(8))}일, 일정 1개`) })
+    .click({ position: { x: 8, y: 8 } }); // the empty corner, not an event chip
+  await expect(list.getByRole("button", { name: /19:00 동아리 회의/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /에 일정 추가$/ })).toBeVisible();
+});
