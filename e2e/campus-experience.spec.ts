@@ -27,11 +27,7 @@ test("내 캠퍼스에서 검색과 계정 설정을 키보드와 터치로 열 
     "외부 환경은 로그인 세션 필요",
   );
   await page.goto("/dashboard");
-  // Phones lead the home with "오늘"; wider screens keep the semester title.
-  const phone = (page.viewportSize()?.width ?? 1280) < 640;
-  await expect(
-    page.getByRole("heading", { level: 1, name: phone ? /^오늘$/ : /학기/ }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /^오늘$/ })).toBeVisible();
   const account = page
     .getByRole("button", { name: "내 계정", exact: true })
     .filter({ visible: true });

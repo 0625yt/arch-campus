@@ -3,8 +3,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   academicTermKey,
-  academicTermLabel,
-  calculateGpa,
   compareAcademicTerms,
   inferAcademicTerm,
   isCourseInTerm,
@@ -14,8 +12,9 @@ import {
 } from "@/lib/academic";
 import { tryGetOwnerId } from "@/lib/auth";
 import { listCoursesGrouped } from "@/lib/data/materials";
-import { getProfile } from "@/lib/data/profile";
+import { getCourseMemory } from "@/lib/data/reviews";
 import { getTodayOverview } from "@/lib/data/semester-safety";
+import type { MemorySummary } from "@/lib/memory-curve";
 import { buildTimetable } from "@/lib/timetable-grid";
 import styles from "./campus.module.css";
 import { DashboardClient } from "./dashboard-client";
@@ -32,10 +31,11 @@ export default async function DashboardHomePage({
   const ownerId = await tryGetOwnerId();
   if (!ownerId) redirect("/login");
 
-  const [profile, grouped, today] = await Promise.all([
-    getProfile(ownerId),
+  const emptyMemory: MemorySummary = { courses: [], totalCards: 0, totalDue: 0 };
+  const [grouped, today, memory] = await Promise.all([
     listCoursesGrouped({ ownerId }),
     getTodayOverview(ownerId),
+    getCourseMemory(ownerId).catch(() => emptyMemory),
   ]);
 
   const inferred = inferAcademicTerm();
@@ -59,11 +59,9 @@ export default async function DashboardHomePage({
   const terms = [...termMap.values()].sort(compareAcademicTerms);
   const visibleCourses = [...semesterCourses, ...grouped.personal];
   const hasTimetable = buildTimetable(semesterCourses).slots.length > 0;
-  const semesterGpa = calculateGpa(semesterCourses);
-  const cumulativeGpa = calculateGpa(grouped.semester);
 
   return (
-    <div className={`${styles.page} ${hasTimetable ? styles.fittedPage : ""}`}>
+    <div className={styles.page}>
       <div className={styles.container}>
         <TopChrome
           terms={terms}
@@ -71,21 +69,15 @@ export default async function DashboardHomePage({
           hasTimetable={hasTimetable}
           timetableImportHref={timetableImportHref}
         />
-        <div className={`flex min-h-0 flex-1 flex-col ${hasTimetable ? "sm:overflow-hidden" : ""}`}>
-          <DashboardClient
-            initialNow={today.now.toISOString()}
-            courses={visibleCourses}
-            hasTimetable={hasTimetable}
-            studentName={profile?.displayName ?? null}
-            signals={today.signals}
-            events={today.events}
-            semesterGpa={semesterGpa}
-            cumulativeGpa={cumulativeGpa}
-            semesterLabel={academicTermLabel(selected.year, selected.term)}
-            currentTerm={currentTerm}
-            timetableImportHref={timetableImportHref}
-          />
-        </div>
+        <DashboardClient
+          initialNow={today.now.toISOString()}
+          courses={visibleCourses}
+          hasTimetable={hasTimetable}
+          events={today.events}
+          memory={memory}
+          currentTerm={currentTerm}
+          timetableImportHref={timetableImportHref}
+        />
       </div>
     </div>
   );
@@ -104,16 +96,20 @@ function TopChrome({
   timetableImportHref: string;
 }) {
   return (
-    <header className={styles.topline}>
-      <SemesterSwitcher terms={terms} selectedKey={selectedKey} />
+    <header className={`${styles.topline} relative z-[3]`}>
+      <div className="max-sm:hidden">
+        <SemesterSwitcher terms={terms} selectedKey={selectedKey} />
+      </div>
       <Link href={timetableImportHref} className={styles.editTimetable}>
         <CalendarPlus size={15} aria-hidden />
         {hasTimetable ? "시간표 수정" : "시간표 등록"}
       </Link>
       <div className={styles.topActions}>
-        <Link href="/dashboard/study/plans" className={styles.todayLink}>
-          시험 준비실 <ArrowUpRight size={14} aria-hidden />
-        </Link>
+        <div className="max-sm:hidden">
+          <Link href="/dashboard/study/plans" className={styles.todayLink}>
+            시험 준비실 <ArrowUpRight size={14} aria-hidden />
+          </Link>
+        </div>
         <Link href={`/dashboard/grades?term=${selectedKey}`} className={styles.todayLink}>
           <BarChart3 size={14} aria-hidden /> 성적
         </Link>

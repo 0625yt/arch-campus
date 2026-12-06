@@ -109,7 +109,7 @@ test("로그인 후 홈과 문제 생성 진입이 세 기기에서 유지된다
   );
 
   await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { level: 1, name: /학기/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /^오늘$/ })).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await expectNoSeriousAccessibilityViolations(page);
 

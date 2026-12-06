@@ -177,6 +177,67 @@ function calendarDemoEvents(): EventView[] {
   ];
 }
 
+/** Today and upcoming items for the home preview (`?demo=1`). */
+function homeDemoEvents(): EventView[] {
+  const base = calendarDemoEvents().filter((event) => event.kind !== "class");
+  const today = kstDateKey(new Date());
+  const at = (time: string) => new Date(`${today}T${time}:00+09:00`).toISOString();
+  const common = { ...todayDemoEvent, location: null };
+  return [
+    {
+      ...common,
+      id: "home-today-report",
+      kind: "assignment",
+      title: "데이터베이스 설계 보고서",
+      courseName: "데이터베이스",
+      startsAt: at("17:00"),
+      endsAt: null,
+    },
+    {
+      ...common,
+      id: "home-today-study",
+      kind: "etc",
+      title: "스터디 모임",
+      courseName: null,
+      courseId: null,
+      startsAt: at("19:30"),
+      endsAt: at("21:00"),
+    },
+    ...base,
+  ];
+}
+
+const homeDemoMemory = {
+  totalCards: 62,
+  totalDue: 14,
+  courses: [
+    {
+      courseId: "preview-structures",
+      courseName: "자료구조",
+      cardCount: 28,
+      dueCount: 3,
+      retention: 72,
+      stabilityDays: 6,
+    },
+    {
+      courseId: "preview-os",
+      courseName: "운영체제",
+      cardCount: 21,
+      dueCount: 9,
+      retention: 46,
+      stabilityDays: 3,
+    },
+    {
+      courseId: "preview-db",
+      courseName: "데이터베이스",
+      cardCount: 13,
+      dueCount: 2,
+      retention: 81,
+      stabilityDays: 9,
+    },
+  ],
+};
+
 /** UI fixtures with fictional IDs. Never served in production. */
 export default async function CampusPreviewPage({
   searchParams,
@@ -390,38 +451,18 @@ export default async function CampusPreviewPage({
       <GlobalTopbar />
       <MobileTopbar />
       <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
-        <div className={`${styles.page} ${styles.fittedPage}`}>
+        <div className={styles.page}>
           <div className={styles.container}>
             <p className="text-[11px] text-[var(--color-apple-muted)]">
               개발용 화면 확인 · 예시 데이터
             </p>
-            <div className="flex min-h-0 flex-1 flex-col sm:overflow-hidden">
-              <DashboardClient
-                initialNow={new Date().toISOString()}
-                courses={courses}
-                hasTimetable
-                studentName="지민"
-                signals={[]}
-                events={demo ? calendarDemoEvents().filter((event) => event.kind !== "class") : []}
-                semesterGpa={{
-                  gpa: 4.07,
-                  registeredCredits: 14,
-                  gradedCredits: 6,
-                  earnedCredits: 8,
-                  gradedCourseCount: 3,
-                  totalCourseCount: 5,
-                }}
-                cumulativeGpa={{
-                  gpa: 4.07,
-                  registeredCredits: 14,
-                  gradedCredits: 6,
-                  earnedCredits: 8,
-                  gradedCourseCount: 3,
-                  totalCourseCount: 5,
-                }}
-                semesterLabel="2026년 2학기"
-              />
-            </div>
+            <DashboardClient
+              initialNow={new Date().toISOString()}
+              courses={courses}
+              hasTimetable
+              events={demo ? homeDemoEvents() : []}
+              memory={demo ? homeDemoMemory : { courses: [], totalCards: 0, totalDue: 0 }}
+            />
           </div>
         </div>
       </main>

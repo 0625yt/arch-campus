@@ -20,7 +20,7 @@ test("수업이 아닐 때는 녹음 대신 과목 자료를 보여준다", asyn
   // Sunday: the next class is on Monday.
   await page.clock.setFixedTime(new Date("2026-12-06T03:00:00Z"));
   await page.goto("/dev/campus-preview");
-  const card = page.getByRole("region", { name: "다음 수업", exact: true });
+  const card = page.getByRole("region", { name: "지금 할 일", exact: true });
   await expect(card.getByRole("link", { name: /과목 자료/ })).toBeVisible();
   await expect(card.getByRole("link", { name: "녹음 시작" })).toHaveCount(0);
 });
