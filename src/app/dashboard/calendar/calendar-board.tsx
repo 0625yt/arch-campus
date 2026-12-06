@@ -1,6 +1,13 @@
 "use client";
 
-import { ArrowDownUp, CalendarDays, ChevronDown, Plus, Search } from "lucide-react";
+import {
+  ArrowDownUp,
+  CalendarDays,
+  ChevronDown,
+  Plus,
+  Search,
+  SlidersHorizontal,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -14,7 +21,6 @@ import {
   calendarEventBackground,
   calendarEventInk,
   eventColor,
-  eventColorThemed,
   KIND_FALLBACK_COLOR,
 } from "@/lib/calendar-event-style";
 import { resolveSingleEventTimes, validateEventRange } from "@/lib/calendar-event-time";
@@ -235,21 +241,27 @@ export function CalendarBoard({
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
-
-  // 모바일 기본 뷰 = 주(week). 데스크톱은 월(month) 유지.
-  // 이유: 모바일에서 월 뷰는 6열 셀이 ~50px라 일정 제목이 다 짤려 "외 1"로 무너진다.
-  //   주 뷰는 일정이 컬러 블록으로 시간·제목까지 보인다. (사용자 결정 2026-06-05)
-  // SSR은 month로 렌더하고 마운트 후 모바일이면 week로 전환 → hydration mismatch 없음.
-  // URL에 scale이 명시됐으면(사용자가 직접 고름) 존중하고 자동 전환 안 함.
-  const autoWeekAppliedRef = useRef(false);
+  /** Laptop width (lg+) — the month view has a side column there; narrower screens list the
+   *  picked day under the grid instead, so tapping a day picks it rather than opening a popover. */
+  const [isWide, setIsWide] = useState(false);
   useEffect(() => {
-    if (scaleExplicit || autoWeekAppliedRef.current) return;
-    const isMobile = window.matchMedia("(max-width: 767px)").matches;
-    if (isMobile) {
-      autoWeekAppliedRef.current = true;
-      setScaleState("week");
-    }
-  }, [scaleExplicit]);
+    const mq = window.matchMedia("(min-width: 1024px)");
+    setIsWide(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setIsWide(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  // Phones open on the month view too (2026-12-06 plan): short titles sit in the cells and the
+  // chosen day's events stay listed under the grid, so nothing needs a tap to be read.
+  // The grabber under the grid folds it to one week to give the list more room.
+  const [weekFolded, setWeekFolded] = useState(false);
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  // The year tab is hidden on phones; an old ?scale=year link falls back to the month view there.
+  useEffect(() => {
+    if (scale === "year" && window.matchMedia("(max-width: 639px)").matches) setScaleState("month");
+  }, [scale]);
   const [creating, setCreating] = useState(false);
   const [saveNotice, setSaveNotice] = useState("");
   // 날짜 셀 클릭 시 그 날의 일정을 우측에 모아 봄. 일정 클릭이 우선이면 selected가 덮어씀.
@@ -547,6 +559,13 @@ export function CalendarBoard({
     return `${startMonth}월 ${startDay}일 – ${endMonth}월 ${endDay}일`;
   }, [scale, view, focusDate]);
 
+  // Phones drop the current year from the title so the top row fits on one line.
+  const currentYearPrefix = `${todayKey.slice(0, 4)}년 `;
+  const phoneTitle =
+    scale !== "year" && monthLabel.startsWith(currentYearPrefix)
+      ? monthLabel.slice(currentYearPrefix.length)
+      : monthLabel;
+
   const layerKey = layers.join(",");
   const visibleEvents = useMemo(() => {
     const enabled = new Set(layerKey.split(","));
@@ -668,24 +687,49 @@ export function CalendarBoard({
     setSaveNotice(`${month}월 ${day}일 · 일정 ${count}개를 캘린더에 추가했어요.`);
   }
 
+  const academicStatus = academicInfo ? (
+    <AcademicCalendarStatus
+      info={academicInfo}
+      onSchoolChange={() => {
+        setMonthState((events) => events.filter((event) => !event.academicSource));
+        void loadVisibleRange();
+      }}
+    />
+  ) : null;
+
   return (
     <div>
       <section aria-busy={rangeLoading} className="fade-up fade-up-1 px-3 pb-3 pt-4 sm:p-0">
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 sm:flex sm:flex-wrap">
+        <div className="flex items-center gap-0.5 sm:flex-wrap sm:gap-x-2 sm:gap-y-1.5">
           <h1
-            className="col-start-1 row-start-1 text-[26px] leading-[1.1] wght-600 text-[var(--color-apple-ink)] sm:text-[44px]"
+            className="min-w-0 flex-1 text-[22px] leading-[1.1] wght-600 text-[var(--color-apple-ink)] sm:flex-none sm:text-[44px]"
             style={{ letterSpacing: "-0.03em" }}
           >
-            {monthLabel}
+            {/* Phones: the title is the date jump, so the top stays one row. */}
+            <button
+              type="button"
+              aria-label={`${monthLabel}, 날짜로 이동`}
+              aria-expanded={datePickerOpen}
+              onClick={() => setDatePickerOpen((open) => !open)}
+              className="-ml-1 inline-flex min-h-11 max-w-full items-center gap-1 rounded-lg px-1 sm:hidden"
+            >
+              <span className="truncate">{phoneTitle}</span>
+              <ChevronDown
+                size={18}
+                aria-hidden
+                className={`shrink-0 text-[var(--color-apple-muted)] transition-transform ${datePickerOpen ? "rotate-180" : ""}`}
+              />
+            </button>
+            <span className="hidden sm:inline">{monthLabel}</span>
           </h1>
-          <div className="col-span-2 row-start-2 flex flex-wrap items-center gap-1 sm:ml-auto">
+          <div className="flex shrink-0 items-center sm:ml-auto sm:gap-1">
             <NavButton onClick={() => navigate(-1)} aria-label={`이전 ${scaleLabel(scale)}`}>
               ‹
             </NavButton>
             <button
               type="button"
               onClick={() => jumpToDate(kstDateKey(new Date()))}
-              className="inline-flex h-11 items-center rounded-full px-3 text-sm wght-500 text-[var(--color-apple-action)] hover:bg-[var(--color-apple-pearl)]"
+              className="order-first inline-flex h-11 items-center rounded-full px-2.5 text-sm wght-500 text-[var(--color-apple-action)] hover:bg-[var(--color-apple-pearl)] sm:order-none sm:px-3"
             >
               오늘
             </button>
@@ -696,7 +740,7 @@ export function CalendarBoard({
               type="button"
               aria-label="저장한 일정 검색"
               onClick={() => setSearchOpen(true)}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-fg hover:bg-surface-strong"
+              className="inline-flex h-11 w-10 items-center justify-center rounded-lg text-fg hover:bg-surface-strong sm:w-11"
             >
               <Search size={17} aria-hidden />
             </button>
@@ -705,7 +749,7 @@ export function CalendarBoard({
               aria-label="날짜로 이동"
               aria-expanded={datePickerOpen}
               onClick={() => setDatePickerOpen((open) => !open)}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-fg hover:bg-surface-strong"
+              className="hidden h-11 w-11 items-center justify-center rounded-lg text-fg hover:bg-surface-strong sm:inline-flex"
             >
               <CalendarDays size={18} aria-hidden />
             </button>
@@ -713,12 +757,19 @@ export function CalendarBoard({
               type="button"
               aria-label="가져오기·연동"
               onClick={() => setLinksOpen(true)}
-              className="inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-lg text-fg hover:bg-surface-strong sm:ml-1 sm:w-auto sm:border sm:border-line sm:px-2.5 sm:text-sm sm:wght-560"
+              className="ml-1 hidden h-11 items-center justify-center gap-1.5 rounded-lg border border-line px-2.5 text-sm wght-500 text-fg hover:bg-surface-strong sm:inline-flex"
             >
               <ArrowDownUp size={16} aria-hidden />
-              <span aria-hidden className="hidden sm:inline">
-                가져오기·연동
-              </span>
+              <span aria-hidden>가져오기·연동</span>
+            </button>
+            {/* Phones: one round add button; sentence entry opens first, manual form is inside. */}
+            <button
+              type="button"
+              aria-label="일정 추가"
+              onClick={openTextEntry}
+              className="ml-1 inline-flex h-11 w-11 items-center justify-center rounded-full bg-accent text-on-accent transition-opacity hover:opacity-90 sm:hidden"
+            >
+              <Plus size={20} aria-hidden />
             </button>
           </div>
           <button
@@ -726,7 +777,7 @@ export function CalendarBoard({
             onClick={() =>
               openManualEntry(scale === "month" || scale === "year" ? dateInViewedMonth : focusDate)
             }
-            className="col-start-2 row-start-1 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-accent px-4 text-sm wght-500 text-on-accent transition-opacity hover:opacity-90 sm:min-h-[42px] sm:px-5"
+            className="hidden min-h-[42px] items-center gap-1.5 rounded-full bg-accent px-5 text-sm wght-500 text-on-accent transition-opacity hover:opacity-90 sm:inline-flex"
           >
             <Plus size={16} aria-hidden /> 일정 추가
           </button>
@@ -751,39 +802,50 @@ export function CalendarBoard({
           </div>
         )}
 
-        <div className="mt-4 sm:mt-6">
+        <div className="mt-4 hidden sm:mt-6 sm:block">
           <AiEntryCard onOpen={openTextEntry} />
-          <p
-            role="status"
-            className="mt-2 text-sm wght-500 text-[var(--color-apple-ink)] empty:sr-only"
-          >
-            {saveNotice}
-          </p>
         </div>
+        <p
+          role="status"
+          className="mt-2 text-sm wght-500 text-[var(--color-apple-ink)] empty:sr-only"
+        >
+          {saveNotice}
+        </p>
 
-        {/* Phones: view scale and layers share one swipeable row instead of two wrapped rows. */}
-        <div className="-mx-3 mt-2 flex items-center gap-2 overflow-x-auto px-3 py-1 [scrollbar-width:none] sm:mx-0 sm:mt-3 sm:flex-wrap sm:justify-between sm:overflow-visible sm:p-0">
+        {/* Phones: view switch plus one filter button; the layer chips move into a sheet. */}
+        <div className="mt-1 flex items-center gap-2 sm:mt-3 sm:flex-wrap sm:justify-between">
           <ScaleToggle scale={scale} onChange={setScale} />
-          <LayerFilters selected={layers} all={allLayers} onChange={updateLayers} />
+          <div className="hidden sm:block">
+            <LayerFilters selected={layers} all={allLayers} onChange={updateLayers} />
+          </div>
+          <button
+            type="button"
+            aria-label={`표시할 일정 고르기, ${allLayers ? "모두 표시 중" : `${layers.length}종류 표시 중`}`}
+            aria-expanded={filterSheetOpen}
+            onClick={() => setFilterSheetOpen(true)}
+            className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[12px] px-3 text-[13px] wght-500 sm:hidden ${
+              allLayers
+                ? "bg-[var(--color-apple-pearl)] text-[var(--color-apple-ink)]"
+                : "bg-[var(--color-apple-action-soft,#f0f7ff)] text-[var(--color-apple-action)]"
+            }`}
+          >
+            <SlidersHorizontal size={15} aria-hidden />
+            {allLayers ? "모두" : `${layers.length}개`}
+          </button>
         </div>
         {layers.length === 0 && (
           <p className="mt-2 text-xs text-fg-muted">표시할 일정 종류를 선택해 주세요.</p>
         )}
 
         {academicInfo && layers.includes("academic") && (
-          <AcademicCalendarStatus
-            info={academicInfo}
-            onSchoolChange={() => {
-              setMonthState((events) => events.filter((event) => !event.academicSource));
-              void loadVisibleRange();
-            }}
-          />
+          <div className="hidden sm:block">{academicStatus}</div>
         )}
 
         {scale !== "agenda" && upcomingStudy.length > 0 && (
           <div
-            className={`mt-3 flex items-center gap-2 border-y border-line py-1 ${
-              scale === "month" ? "lg:hidden" : ""
+            className={`mt-3 items-center gap-2 border-y border-line py-1 ${
+              // Month view: the list under the grid (or the side column) carries deadlines.
+              scale === "month" ? "hidden" : "flex"
             }`}
           >
             <ul
@@ -856,7 +918,7 @@ export function CalendarBoard({
           <div className="min-w-0">
             {scale === "month" && (
               <>
-                <ul className="mt-5 grid grid-cols-7 text-[12px] text-[var(--color-apple-muted)] sm:text-[13px]">
+                <ul className="mt-3 grid grid-cols-7 text-[12px] text-[var(--color-apple-muted)] sm:mt-5 sm:text-[13px]">
                   {WEEKDAYS.map((d, index) => (
                     <li
                       key={d}
@@ -870,9 +932,37 @@ export function CalendarBoard({
                 <section
                   aria-label="월간 달력"
                   className="grid border-b border-[var(--color-line)]"
+                  style={{ touchAction: "pan-y" }}
+                  onTouchCancel={() => {
+                    swipeStart.current = null;
+                  }}
+                  onTouchStart={(touch) => {
+                    const point = touch.touches[0];
+                    swipeStart.current = point ? { x: point.clientX, y: point.clientY } : null;
+                  }}
+                  onTouchEnd={(touch) => {
+                    const start = swipeStart.current;
+                    const point = touch.changedTouches[0];
+                    swipeStart.current = null;
+                    if (!start || !point || isDesktop) return;
+                    const dx = point.clientX - start.x;
+                    const dy = point.clientY - start.y;
+                    if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+                      if (weekFolded)
+                        jumpToDate(addDaysToDateKey(dateInViewedMonth, dx < 0 ? 7 : -7));
+                      else navigate(dx < 0 ? 1 : -1);
+                    }
+                    // Vertical moves stay page scrolling; folding lives on the grabber below.
+                  }}
                 >
                   {Array.from({ length: cells.length / 7 }, (_, index) => {
                     const week = cells.slice(index * 7, index * 7 + 7);
+                    if (
+                      weekFolded &&
+                      !isDesktop &&
+                      !week.some((cell) => cell.iso === dateInViewedMonth)
+                    )
+                      return null;
                     const dates = week.map((cell) => cell.iso);
                     const weekEvents = new Map(
                       week.flatMap((cell) =>
@@ -906,11 +996,21 @@ export function CalendarBoard({
                               events={dayEvents}
                               spanRows={spanRows}
                               shownSpans={shownSpans}
-                              isSelected={selectedDate === cell.iso}
+                              isSelected={
+                                isWide
+                                  ? selectedDate === cell.iso
+                                  : dateInViewedMonth === cell.iso && cell.inMonth
+                              }
                               interactiveEvents={isDesktop}
                               selectedEventId={selected?.id ?? null}
                               isInDragRange={dragRangeIsoSet.has(cell.iso)}
                               onSelectDay={(anchorRect) => {
+                                if (!isWide) {
+                                  // Phones and tablets: pick the day; its list sits below.
+                                  if (cell.inMonth) setFocusDate(cell.iso);
+                                  else jumpToDate(cell.iso);
+                                  return;
+                                }
                                 if (dayEvents.length === 0) {
                                   openManualEntry(cell.iso);
                                   return;
@@ -940,7 +1040,7 @@ export function CalendarBoard({
                           spans={spans}
                           dark={isDark}
                           compact={!isDesktop}
-                          className={`absolute inset-x-0 z-[2] ${isDesktop ? "top-9" : "top-8"}`}
+                          className={`absolute inset-x-0 z-[2] ${isDesktop ? "top-9" : "top-7"}`}
                           selectedId={selected?.id ?? ""}
                           onSelect={openEventDetails}
                           onContext={openEventMenu}
@@ -949,6 +1049,32 @@ export function CalendarBoard({
                     );
                   })}
                 </section>
+                <div className="lg:hidden">
+                  <button
+                    type="button"
+                    aria-label="달력 전체 보기"
+                    aria-expanded={!weekFolded}
+                    onClick={() => setWeekFolded((folded) => !folded)}
+                    className="-mb-2 flex h-11 w-full items-center justify-center md:hidden"
+                  >
+                    <span
+                      aria-hidden
+                      className="block h-1 w-9 rounded-[4px] bg-[var(--color-line-strong)]"
+                    />
+                  </button>
+                  <PhoneDayList
+                    dateKey={dateInViewedMonth}
+                    events={byDate.get(dateInViewedMonth) ?? []}
+                    nextDeadline={upcomingStudy[0] ?? null}
+                    onSelectEvent={openEventDetails}
+                    onAdd={() => openManualEntry(dateInViewedMonth)}
+                    onJump={jumpToDate}
+                    onShowDeadlines={() => {
+                      setAgendaKindFilter("study");
+                      setScale("agenda", todayKey);
+                    }}
+                  />
+                </div>
               </>
             )}
 
@@ -1154,6 +1280,29 @@ export function CalendarBoard({
         </CalendarInspector>
       )}
 
+      {!isDesktop && (
+        <CalendarInspector open={filterSheetOpen} onClose={() => setFilterSheetOpen(false)}>
+          <div className="px-5 pb-6 pt-1">
+            <p className="text-[17px] wght-600 text-[var(--color-apple-ink)]">표시할 일정</p>
+            <div className="mt-3">
+              <LayerFilters selected={layers} all={allLayers} onChange={updateLayers} />
+            </div>
+            {academicInfo && layers.includes("academic") && academicStatus}
+            <button
+              type="button"
+              onClick={() => {
+                setFilterSheetOpen(false);
+                setLinksOpen(true);
+              }}
+              className="mt-4 flex min-h-12 w-full items-center gap-2 border-t border-[var(--color-line)] pt-3 text-left text-[15px] text-[var(--color-apple-ink)]"
+            >
+              <ArrowDownUp size={16} aria-hidden className="text-[var(--color-apple-muted)]" />
+              가져오기·연동
+            </button>
+          </div>
+        </CalendarInspector>
+      )}
+
       <CalendarLinksDialog open={linksOpen} onClose={() => setLinksOpen(false)} />
       {searchOpen && (
         <CalendarSearchDialog
@@ -1207,6 +1356,133 @@ export function CalendarBoard({
  * 일/주/월 스케일 토글 — segmented control (DESIGN §10 풀-라운드 pill 무분별 X 룰 준수).
  * rounded-md 컨테이너 + 활성만 흰 배경 + 작은 그림자.
  */
+/**
+ * Phone month: the picked day (today by default) stays listed under the grid, Apple Calendar
+ * style, with the nearest exam or deadline folded into one line on top.
+ */
+function PhoneDayList({
+  dateKey,
+  events,
+  nextDeadline,
+  onSelectEvent,
+  onAdd,
+  onJump,
+  onShowDeadlines,
+}: {
+  dateKey: string;
+  events: EventView[];
+  nextDeadline: { event: EventView; daysLeft: number } | null;
+  onSelectEvent: (event: EventView, anchor: DOMRect) => void;
+  onAdd: () => void;
+  onJump: (dateKey: string) => void;
+  onShowDeadlines: () => void;
+}) {
+  const [, month, day] = dateKey.split("-").map(Number);
+  const sorted = [...events].sort(
+    (a, b) => Number(b.allDay) - Number(a.allDay) || a.startsAt.localeCompare(b.startsAt),
+  );
+  return (
+    <section aria-label={`${month}월 ${day}일 일정`} className="pb-6">
+      {nextDeadline && (
+        <div className="flex items-center border-b border-[var(--color-line)]">
+          <button
+            type="button"
+            onClick={() => onJump(kstDateKey(studyTargetTime(nextDeadline.event)))}
+            className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-[14px]"
+          >
+            <span
+              className={`shrink-0 wght-600 tabular-nums ${
+                nextDeadline.daysLeft <= 3
+                  ? "text-[var(--color-urgent)]"
+                  : "text-[var(--color-apple-action)]"
+              }`}
+            >
+              {nextDeadline.daysLeft === 0 ? "오늘" : `D-${nextDeadline.daysLeft}`}
+            </span>
+            <span className="shrink-0 text-[var(--color-apple-muted)]">
+              {STUDY_TAG[nextDeadline.event.kind]?.label ?? "마감"}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-[var(--color-apple-ink)]">
+              {nextDeadline.event.title}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={onShowDeadlines}
+            aria-label="시험·마감 모아보기"
+            className="inline-flex min-h-11 shrink-0 items-center pl-3 text-[13px] wght-500 text-[var(--color-apple-action)]"
+          >
+            모아보기
+          </button>
+        </div>
+      )}
+      <div className="flex items-center justify-between pt-3">
+        <h2 className="text-[17px] wght-600 text-[var(--color-apple-ink)]">
+          {month}월 {day}일 {WEEKDAYS[weekdayOfDateKey(dateKey)]}요일
+        </h2>
+        <button
+          type="button"
+          onClick={onAdd}
+          aria-label={`${month}월 ${day}일에 일정 추가`}
+          className="-mr-2 inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--color-apple-action)] hover:bg-[var(--color-apple-pearl)]"
+        >
+          <Plus size={20} aria-hidden />
+        </button>
+      </div>
+      {sorted.length === 0 ? (
+        <p className="py-3 text-[15px] text-[var(--color-apple-muted)]">이날은 일정이 없어요.</p>
+      ) : (
+        <ul>
+          {sorted.map((event) => {
+            const tag = isStudyEvent(event) ? STUDY_TAG[event.kind] : null;
+            const { start } = eventDateRange(event);
+            const showsRange = !event.allDay && start === dateKey && event.endsAt;
+            const detail = [
+              event.location,
+              event.kind === "class" ? null : event.courseName,
+            ].filter(Boolean);
+            return (
+              <li key={event.id} className="border-b border-[var(--color-line)] last:border-b-0">
+                <button
+                  type="button"
+                  onClick={(pointer) =>
+                    onSelectEvent(event, pointer.currentTarget.getBoundingClientRect())
+                  }
+                  className="flex min-h-14 w-full items-start gap-4 py-3 text-left active:bg-[var(--color-surface-cream)]"
+                >
+                  <span className="w-12 shrink-0 text-[14px] leading-[1.35] tabular-nums text-[var(--color-apple-ink)]">
+                    {event.allDay ? "종일" : eventTimeOnDay(event, dateKey)}
+                    {showsRange && event.endsAt && (
+                      <span className="block text-[13px] text-[var(--color-apple-muted)]">
+                        {kstTimeLabel(event.endsAt)}
+                      </span>
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block break-words text-[16px] leading-[1.35] wght-500 text-[var(--color-apple-ink)]">
+                      {tag && (
+                        <span className={`text-[14px] wght-600 ${tag.className}`}>
+                          {tag.label}{" "}
+                        </span>
+                      )}
+                      {event.title}
+                    </span>
+                    {detail.length > 0 && (
+                      <span className="mt-0.5 block break-words text-[13px] text-[var(--color-apple-muted)]">
+                        {detail.join(", ")}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 /** Desktop month side column: the chosen (or today's) day, then the nearest exams and deadlines. */
 function MonthAside({
   dateKey,
@@ -1337,9 +1613,9 @@ function ScaleToggle({
     <div
       role="tablist"
       aria-label="보기 스케일"
-      className="inline-flex shrink-0 items-center gap-0.5 rounded-[12px] bg-[var(--color-apple-pearl)] p-0.5"
+      className="flex min-w-0 flex-1 items-center gap-0.5 rounded-[12px] bg-[var(--color-apple-pearl)] p-0.5 sm:inline-flex sm:flex-none sm:shrink-0"
     >
-      {opts.map((o, index) => {
+      {opts.map((o) => {
         const active = scale === o.value;
         return (
           <button
@@ -1350,7 +1626,14 @@ function ScaleToggle({
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(o.value)}
             onKeyDown={(event) => {
-              const count = opts.length;
+              // Phones hide the year tab, so arrow keys walk only the tabs on screen.
+              const tabs = [
+                ...(event.currentTarget
+                  .closest('[role="tablist"]')
+                  ?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? []),
+              ].filter((tab) => tab.offsetParent !== null);
+              const index = tabs.indexOf(event.currentTarget);
+              const count = tabs.length;
               const next =
                 event.key === "ArrowRight"
                   ? (index + 1) % count
@@ -1363,13 +1646,12 @@ function ScaleToggle({
                         : null;
               if (next === null) return;
               event.preventDefault();
-              event.currentTarget
-                .closest('[role="tablist"]')
-                ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
-                [next]?.focus();
-              onChange(opts[next].value);
+              tabs[next]?.focus();
+              tabs[next]?.click();
             }}
-            className={`inline-flex h-11 min-w-11 items-center justify-center rounded-[10px] px-2 text-[12px] transition-colors ${
+            className={`inline-flex h-11 min-w-11 flex-1 items-center justify-center rounded-[10px] px-2 text-[13px] transition-colors sm:flex-none sm:text-[12px] ${
+              o.value === "year" ? "max-sm:hidden" : ""
+            } ${
               active
                 ? "wght-620 bg-bg text-[var(--color-apple-ink)] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
                 : "wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
@@ -1494,7 +1776,8 @@ function DayCell({
   /** 드래그 종료 */
   onDragEnd?: () => void;
 }) {
-  const maxChips = Math.max(1, (interactiveEvents ? 4 : 3) - spanRows);
+  // Phones keep three titled rows per day (spans included) and fold the rest into "+N".
+  const maxChips = interactiveEvents ? Math.max(1, 5 - spanRows) : Math.max(0, 3 - spanRows);
   const singleDay = events
     .filter((event) => {
       const { start, end } = eventDateRange(event);
@@ -1532,7 +1815,7 @@ function DayCell({
 
   return (
     <div
-      className={`relative flex min-h-[64px] min-w-0 flex-col border-l border-[var(--color-line)] px-0.5 pb-1 first:border-l-0 sm:min-h-[116px] sm:px-1 ${
+      className={`relative flex min-h-[60px] min-w-0 flex-col border-l border-[var(--color-line)] px-px pb-1 first:border-l-0 sm:min-h-[96px] sm:px-1 lg:min-h-[116px] ${
         isInDragRange ? "ring-2 ring-inset ring-[var(--color-apple-action)]" : ""
       }`}
     >
@@ -1552,7 +1835,7 @@ function DayCell({
             : undefined
         }
       />
-      <div className="pointer-events-none relative z-[1] flex h-8 items-center justify-start pl-1 sm:h-9 sm:pl-1.5">
+      <div className="pointer-events-none relative z-[1] flex h-7 items-center justify-start pl-0.5 sm:h-9 sm:pl-1.5">
         <span
           className={`inline-grid h-6 min-w-6 place-items-center rounded-full px-1 text-[12px] tabular-nums sm:text-[13px] ${
             cell.isToday
@@ -1569,7 +1852,7 @@ function DayCell({
       </div>
       <ul
         className="pointer-events-none relative z-[1] flex min-w-0 flex-col gap-px"
-        style={{ marginTop: spanRows * (interactiveEvents ? 24 : 7) }}
+        style={{ marginTop: spanRows * (interactiveEvents ? 24 : 16) }}
       >
         {singleDay.map((e) => (
           <li key={e.id} className={interactiveEvents ? "pointer-events-auto" : undefined}>
@@ -1590,9 +1873,10 @@ function DayCell({
               type="button"
               aria-label={`${cell.date.getUTCMonth() + 1}월 ${cell.date.getUTCDate()}일 일정 ${hiddenCount}개 더 보기`}
               onClick={handleDayClick}
-              className="block w-full truncate rounded-[4px] px-1 py-0.5 text-left text-[10px] wght-620 text-[var(--color-apple-action)] hover:bg-[var(--color-apple-pearl)] focus-visible:outline-2 sm:text-xs"
+              className="block w-full truncate rounded-[4px] px-1 py-0.5 text-left text-[10px] wght-600 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] focus-visible:outline-2 sm:text-xs sm:text-[var(--color-apple-action)]"
             >
-              +{hiddenCount}개
+              +{hiddenCount}
+              <span className="hidden sm:inline">개</span>
             </button>
           </li>
         )}
@@ -1675,17 +1959,24 @@ function EventChip({
   }
 
   if (!interactive) {
-    // 폰 월간: 글자를 잘라 보이는 대신 색 막대만 둔다. 날짜를 누르면 그날 목록이 열린다.
+    // Phone month: a short tinted title, readable without a tap. The day button carries the
+    // full names for screen readers, so this stays hidden from them.
+    const phoneBackground = calendarEventBackground(event, isDark, selected ? 29 : 18);
     return (
       <span
         aria-hidden
         title={title}
-        className="mx-0.5 my-[1.5px] block h-1 rounded-full"
+        className={`block h-[15px] overflow-hidden whitespace-nowrap rounded-[3px] px-[3px] text-[10px] leading-[15px] ${
+          studyTag ? "wght-600" : "wght-500"
+        }`}
         style={{
-          backgroundColor: eventColorThemed(event, isDark),
-          opacity: studyTag ? 1 : 0.6,
+          backgroundColor: phoneBackground,
+          color: calendarEventInk(event, isDark),
+          letterSpacing: "-0.04em",
         }}
-      />
+      >
+        {event.title}
+      </span>
     );
   }
 
@@ -1712,6 +2003,10 @@ function EventChip({
     >
       {/* 한 줄 유지 + "…" 없이 글자 최대한 — 넘치면 끝에서 그냥 잘림(ellipsis 안 붙임).
           whitespace-nowrap + overflow-hidden만, text-ellipsis는 빼서 점 세 개 제거. */}
+      {/* Laptops: the start time leads, Google Calendar style; tablets keep the width for the title. */}
+      <span className="mr-1 hidden shrink-0 tabular-nums wght-400 opacity-70 lg:inline">
+        {kstTimeLabel(event.startsAt)}
+      </span>
       {tag}
       <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-clip">{label}</span>
     </button>
