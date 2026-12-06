@@ -192,6 +192,14 @@ export interface Database {
         Args: { p_id: string; p_owner_id: string; p_lease_token: string; p_outcome: string };
         Returns: boolean;
       };
+      claim_daily_digests: {
+        Args: { p_owner_id?: string | null };
+        Returns: Database["public"]["Tables"]["daily_digest_deliveries"]["Row"][];
+      };
+      finish_daily_digest: {
+        Args: { p_id: string; p_owner_id: string; p_lease_token: string; p_outcome: string };
+        Returns: boolean;
+      };
       claim_stale_material_job_for_worker: {
         Args: { p_owner_id?: string | null };
         Returns: Database["public"]["Tables"]["jobs"]["Row"][];
@@ -692,6 +700,44 @@ export interface Database {
           created_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["push_subscriptions"]["Insert"]>;
+        Relationships: [];
+      };
+      daily_digest_settings: {
+        Row: {
+          owner_id: string;
+          enabled: boolean;
+          send_hour: number;
+          updated_at: string;
+        };
+        Insert: {
+          owner_id: string;
+          enabled?: boolean;
+          send_hour?: number;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["daily_digest_settings"]["Insert"]>;
+        Relationships: [];
+      };
+      daily_digest_deliveries: {
+        Row: {
+          id: string;
+          owner_id: string;
+          subscription_id: string;
+          digest_date: string;
+          status: "pending" | "sending" | "sent" | "skipped" | "failed";
+          attempts: number;
+          available_at: string;
+          leased_at: string | null;
+          lease_token: string | null;
+          sent_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          owner_id: string;
+          subscription_id: string;
+          digest_date: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["daily_digest_deliveries"]["Row"]>;
         Relationships: [];
       };
       push_reminder_deliveries: {

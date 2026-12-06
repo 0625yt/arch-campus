@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import type { CourseListItem } from "@/lib/data/materials";
+import { type GapCourseDue, type GapStudyPlan, recommendGapStudy } from "@/lib/gap-study";
 import { deriveNowState, formatCountdownBig, formatKoreanClock, type NowState } from "./home-model";
 
 const PRIMARY =
@@ -18,17 +19,34 @@ export function NowCard({
   courses,
   now,
   dueReviewCount,
+  dueCourses = [],
   hasTimetable,
   timetableImportHref,
 }: {
   courses: CourseListItem[];
   now: Date;
   dueReviewCount: number;
+  dueCourses?: GapCourseDue[];
   hasTimetable: boolean;
   timetableImportHref: string;
 }) {
   const state = useMemo(() => deriveNowState(courses, now), [courses, now]);
   const ink = state.kind === "during";
+  const plan = useMemo(() => {
+    if (state.kind === "gap")
+      return recommendGapStudy({
+        minutesFree: state.minutesFree,
+        nextCourseId: state.next.courseId,
+        courses: dueCourses,
+      });
+    if (state.kind === "before")
+      return recommendGapStudy({
+        minutesFree: state.minutesUntil,
+        nextCourseId: state.slot.courseId,
+        courses: dueCourses,
+      });
+    return null;
+  }, [state, dueCourses]);
 
   return (
     <section
@@ -38,7 +56,7 @@ export function NowCard({
       {!hasTimetable && state.kind === "none" ? (
         <FirstUse href={timetableImportHref} />
       ) : (
-        <Scene state={state} dueReviewCount={dueReviewCount} />
+        <Scene state={state} dueReviewCount={dueReviewCount} plan={plan} />
       )}
     </section>
   );
@@ -116,7 +134,23 @@ function Head({
   );
 }
 
-function Scene({ state, dueReviewCount }: { state: NowState; dueReviewCount: number }) {
+const reviewHref = (courseId: string) => `/dashboard/review?course=${encodeURIComponent(courseId)}`;
+
+function planMeta(plan: GapStudyPlan): string {
+  return plan.reason === "next-class"
+    ? `약 ${plan.minutes}분 · 다음 수업 과목이에요`
+    : `약 ${plan.minutes}분 · 복습할 카드가 가장 많아요`;
+}
+
+function Scene({
+  state,
+  dueReviewCount,
+  plan,
+}: {
+  state: NowState;
+  dueReviewCount: number;
+  plan: GapStudyPlan | null;
+}) {
   const primary = "bg-accent text-on-accent shadow-[0_8px_20px_-10px_rgb(29_78_216/0.7)]";
   const soft = "bg-accent-soft text-accent";
 
@@ -139,6 +173,21 @@ function Scene({ state, dueReviewCount }: { state: NowState; dueReviewCount: num
               녹음 준비
             </Link>
           </div>
+          {plan && (
+            <Link
+              href={reviewHref(plan.courseId)}
+              className="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-[14px] bg-white/55 px-4 text-[14px]"
+            >
+              <span className="min-w-0 break-keep">
+                수업 전에{" "}
+                <b className="wght-600">
+                  {plan.courseName} {plan.cards}문제
+                </b>{" "}
+                <span className="text-fg-muted">약 {plan.minutes}분</span>
+              </span>
+              <span className="shrink-0 wght-600 text-accent">풀기</span>
+            </Link>
+          )}
         </>
       );
     case "during":
@@ -200,6 +249,26 @@ function Scene({ state, dueReviewCount }: { state: NowState; dueReviewCount: num
         </>
       );
     case "gap":
+      if (plan)
+        return (
+          <>
+            <Head
+              kicker={`공강 ${state.minutesFree}분 · 다음 ${state.next.courseName} ${state.next.startLabel}`}
+              title={`${plan.courseName} ${plan.cards}문제 풀어 볼까요`}
+              meta={planMeta(plan)}
+              big={formatCountdownBig(state.minutesFree)}
+              bigLabel="남았어요"
+            />
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <Link href={reviewHref(plan.courseId)} className={`${PRIMARY} ${primary}`}>
+                지금 풀기
+              </Link>
+              <Link href="/dashboard/review" className={`${SOFT} ${soft}`}>
+                다른 과목
+              </Link>
+            </div>
+          </>
+        );
       return (
         <>
           <Head

@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getPushConfig } from "@/lib/push";
+import { dispatchDailyDigests } from "@/lib/services/daily-digest";
 import { dispatchPushReminders } from "@/lib/services/push-reminders";
 
 export const runtime = "nodejs";
@@ -43,10 +44,10 @@ export async function POST(request: Request) {
       { status: 400, headers },
     );
   try {
-    return NextResponse.json(
-      { ok: true, ...(await dispatchPushReminders(parsed.data.ownerId)) },
-      { headers },
-    );
+    const reminders = await dispatchPushReminders(parsed.data.ownerId);
+    // The morning line rides on the same schedule; its failure must not hide reminder results.
+    const digest = await dispatchDailyDigests(parsed.data.ownerId).catch(() => null);
+    return NextResponse.json({ ok: true, ...reminders, digest }, { headers });
   } catch {
     return NextResponse.json(
       { ok: false, error: "일정 알림을 전송하지 못했어요." },
