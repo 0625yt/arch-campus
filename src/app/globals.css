@@ -335,8 +335,13 @@ html[data-theme="dark"] .auth-light [class*="bg-white/"]:not(.dark-keep-white) {
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
-  /* 12/6 user: lights a step softer so the glass cards lead. */
-  opacity: 0.6;
+}
+/* Wide screens show much more sky around the cards; a step softer there keeps
+   the content in front. Phones keep the full light (12/6 user review). */
+@media (min-width: 1024px) {
+  .home-sky {
+    opacity: 0.6;
+  }
 }
 .home-sky[data-scene="morning"] {
   --b1: rgb(200 224 255 / 0.7);
