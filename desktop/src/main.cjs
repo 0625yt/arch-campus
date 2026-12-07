@@ -3,6 +3,13 @@
 const { app, BrowserWindow, ipcMain, session, shell } = require("electron");
 const { isAllowedUrl, originOf } = require("./origins.cjs");
 const {
+  PROTOCOL,
+  isOAuthStart,
+  parseAuthLink,
+  callbackUrl,
+  findAuthLink,
+} = require("./deep-link.cjs");
+const {
   getStatus,
   startLogin,
   stopLogin,
@@ -19,15 +26,14 @@ const START_URL = (!app.isPackaged && process.env.ARCH_DESKTOP_URL) || DEFAULT_U
 // Only development builds may point at a different claude binary.
 if (app.isPackaged) delete process.env.ARCH_CLAUDE_PATH;
 
-/** Sign-in pages that must open inside the window so the session lands back here. */
+const APP_ORIGIN = originOf(START_URL);
+
+/** Supabase pages other than the OAuth start (email links, verify) stay in the window. */
 function isSignInUrl(url) {
   const origin = originOf(url);
   if (!origin) return false;
   const { hostname, protocol } = new URL(origin);
-  return (
-    protocol === "https:" &&
-    (hostname.endsWith(".supabase.co") || hostname === "accounts.google.com")
-  );
+  return protocol === "https:" && hostname.endsWith(".supabase.co");
 }
 
 function staysInWindow(url) {
@@ -40,6 +46,20 @@ function openOutside(url) {
 
 let mainWindow = null;
 let running = null;
+let pendingAuthLink = null;
+
+/** Finish a sign-in the system browser handed back through archcampus://. */
+function openAuthLink(url) {
+  const link = parseAuthLink(url);
+  if (!link) return;
+  if (!mainWindow) {
+    pendingAuthLink = url;
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.focus();
+  void mainWindow.loadURL(callbackUrl(APP_ORIGIN, link));
+}
 
 function fromOurPage(event) {
   const frame = event.senderFrame;
@@ -115,6 +135,12 @@ function createWindow() {
   // arch-campus and its sign-in pages stay in the window; every other site
   // opens in the student's browser, so this window only ever shows arch-campus.
   const guard = (event, url) => {
+    // Google sign-in goes to the system browser and comes back via archcampus://.
+    if (isOAuthStart(url)) {
+      event.preventDefault();
+      openOutside(url);
+      return;
+    }
     if (staysInWindow(url)) return;
     event.preventDefault();
     openOutside(url);
@@ -125,11 +151,36 @@ function createWindow() {
     mainWindow = null;
   });
   void mainWindow.loadURL(START_URL);
+  if (pendingAuthLink) {
+    const link = pendingAuthLink;
+    pendingAuthLink = null;
+    openAuthLink(link);
+  }
 }
 
 if (!app.requestSingleInstanceLock()) app.quit();
 
-app.on("second-instance", () => {
+// Windows and Linux pass archcampus:// links as arguments; macOS uses open-url.
+if (process.defaultApp && process.argv.length >= 2) {
+  app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [
+    require("node:path").resolve(process.argv[1]),
+  ]);
+} else {
+  app.setAsDefaultProtocolClient(PROTOCOL);
+}
+pendingAuthLink = findAuthLink(process.argv);
+
+app.on("open-url", (event, url) => {
+  event.preventDefault();
+  openAuthLink(url);
+});
+
+app.on("second-instance", (_event, argv) => {
+  const link = findAuthLink(argv);
+  if (link) {
+    openAuthLink(link);
+    return;
+  }
   if (!mainWindow) return;
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.focus();

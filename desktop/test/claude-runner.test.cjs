@@ -174,3 +174,47 @@ test("an answer over the size cap is reported, not cut into broken JSON", async 
   const { bin } = fakeClaude("head -c 3000000 /dev/zero | tr '\\0' 'a'");
   await assert.rejects(runStudyTask({ task: "quiz", material }, { bin }), { code: "too_large" });
 });
+
+const { isOAuthStart, parseAuthLink, callbackUrl, findAuthLink } = require("../src/deep-link.cjs");
+
+test("Google sign-in start opens outside; other Supabase pages do not", () => {
+  assert.ok(isOAuthStart("https://abc.supabase.co/auth/v1/authorize?provider=google"));
+  assert.ok(!isOAuthStart("https://abc.supabase.co/auth/v1/verify?token=x"));
+  assert.ok(!isOAuthStart("https://evil.example/auth/v1/authorize"));
+});
+
+test("archcampus:// sign-in links are checked before use", () => {
+  assert.deepEqual(
+    parseAuthLink("archcampus://auth/callback?code=abc-123_XY&next=%2Fdashboard%2Fsettings"),
+    {
+      code: "abc-123_XY",
+      next: "/dashboard/settings",
+    },
+  );
+  assert.equal(parseAuthLink("archcampus://auth/callback?code=%22%3E%3Cx"), null);
+  assert.equal(parseAuthLink("archcampus://other/callback?code=abcdefgh12"), null);
+  assert.equal(parseAuthLink("https://auth/callback?code=abcdefgh12"), null);
+  assert.equal(
+    parseAuthLink("archcampus://auth/callback?code=abcdefgh12&next=//evil.com").next,
+    "/dashboard",
+  );
+  assert.equal(
+    callbackUrl("https://archcampus.kr", { code: "abcdefgh12", next: "/dashboard" }),
+    "https://archcampus.kr/auth/callback?code=abcdefgh12&next=%2Fdashboard",
+  );
+  assert.equal(
+    findAuthLink(["app.exe", "--x", "archcampus://auth/callback?code=a"]),
+    "archcampus://auth/callback?code=a",
+  );
+});
+
+test("reads sign-in state when claude prints JSON over several lines", async () => {
+  const { bin } = fakeClaude(
+    `printf '{\\n  "loggedIn": true,\\n  "authMethod": "claude.ai",\\n  "subscriptionType": "pro"\\n}\\n'`,
+  );
+  assert.deepEqual(await getStatus({ bin }), {
+    installed: true,
+    loggedIn: true,
+    authMethod: "claude.ai",
+  });
+});
