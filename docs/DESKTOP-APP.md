@@ -67,12 +67,21 @@ GitHub Actions의 **Desktop release** 워크플로([desktop-release.yml](../.git
 
 설치 파일을 올린 뒤 웹 환경변수 `NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL`에 주소를 넣으면 브라우저 설정 화면의 "앱 받기" 버튼이 열린다.
 
+## 자동 업데이트 ([updater.cjs](../desktop/src/updater.cjs))
+
+- 웹 화면 수정은 운영 배포 즉시 앱에도 보인다(앱 창이 archcampus.kr을 연다). 앱 껍데기(desktop/)를 바꿨을 때만 새 버전이 필요하다.
+- 릴리스 워크플로가 설치 파일과 함께 `update.json`(버전, 파일별 주소·SHA-512·크기)을 올린다. 앱은 켠 뒤 10초, 그 뒤 6시간마다 `releases/latest/download/update.json`을 확인한다.
+- 새 버전이면 설치 파일을 내려받아 크기·SHA-512를 확인한 뒤 "새 버전이 준비됐어요"를 띄운다. "지금 업데이트"는 바로 재시작, "나중에"는 앱을 끌 때 설치.
+- Mac: electron-updater(Squirrel)는 Developer ID 서명이 없으면 거부해서 직접 구현했다. dmg를 마운트해 앱을 복사하고 `codesign --verify`와 번들 ID·버전을 확인한 뒤, 앱이 꺼지면 작은 스크립트가 교체·재실행한다(실패하면 기존 앱 복구). 앱이 응용 프로그램 폴더 밖(dmg에서 바로 실행, 쓰기 불가 위치)이면 새 설치 파일 받기 안내만 띄운다.
+- Windows: 받은 NSIS 설치 파일을 `--updated /S --force-run`으로 조용히 실행한다.
+- 업데이트는 이 기능이 들어간 0.1.3부터 동작한다. 0.1.2 이하는 한 번 직접 새로 설치해야 한다.
+
 ## 출시 전 남은 일
 
 - Windows 실기기 확인: `claude.cmd`(npm 설치)일 때 실행·취소·시간 초과가 맞게 동작하는지.
 
 - 사업자등록 → Anthropic Commercial Terms 동의(Console 조직).
 - 코드 서명: Mac은 Apple Developer ID 서명·공증, Windows는 코드 서명 인증서. 서명 없이 배포하면 설치 때 경고가 뜬다.
-- 앱 아이콘, 자동 업데이트(electron-updater), 설치 파일 배포 위치(GitHub Releases 등).
+- 앱 아이콘. 서명 후에는 자동 업데이트를 electron-updater로 바꿀지 다시 판단.
 - 결과 저장: 지금은 화면에만 보여준다. 공부 자료·문제 목록에 저장하는 연결은 다음 단계.
 - 랜딩 페이지의 설치 안내와 다운로드 버튼.
