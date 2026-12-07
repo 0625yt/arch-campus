@@ -26,6 +26,11 @@ export async function GET(req: NextRequest) {
     return NextResponse.redirect(new URL("/login?error=인증+코드가+없어요", url.origin));
   }
 
+  // Started in the desktop app: this page is open in the system browser, but the
+  // PKCE verifier cookie lives in the app window. Hand the code to the app instead
+  // of exchanging it here; without that cookie the code is useless to anyone else.
+  if (url.searchParams.get("desktop") === "1") return desktopHandoff(code, next);
+
   const supabase = await getServerSupabase();
   const { data, error } = await supabase.auth.exchangeCodeForSession(code);
 
@@ -48,4 +53,35 @@ export async function GET(req: NextRequest) {
   const profile = await getProfile(data.user.id);
   const target = profile?.onboarded ? next : "/onboarding";
   return NextResponse.redirect(new URL(target, url.origin));
+}
+
+const DESKTOP_CODE = /^[A-Za-z0-9._~-]{8,512}$/;
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+}
+
+function desktopHandoff(code: string, next: string) {
+  if (!DESKTOP_CODE.test(code)) {
+    return NextResponse.json({ error: "잘못된 인증 코드예요" }, { status: 400 });
+  }
+  const appUrl = `archcampus://auth/callback?code=${encodeURIComponent(code)}&next=${encodeURIComponent(next)}`;
+  const href = escapeHtml(appUrl);
+  const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="refresh" content="0;url=${href}">
+<title>arch-campus 앱으로 돌아가요</title>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Pretendard",sans-serif;background:#f5f5f7;color:#1d1d1f;display:grid;place-items:center;min-height:100vh;margin:0}
+main{text-align:center;padding:32px}h1{font-size:20px;font-weight:650;margin:0 0 8px}p{color:#6e6e73;font-size:14px;margin:0 0 20px}
+a{display:inline-block;background:#0071e3;color:#fff;text-decoration:none;border-radius:999px;padding:10px 20px;font-size:14px;font-weight:600}</style>
+</head><body><main><h1>로그인을 마쳤어요</h1><p>arch-campus 앱으로 돌아가면 로그인이 이어져요. 이 창은 닫아도 돼요</p>
+<a href="${href}">arch-campus 앱 열기</a></main></body></html>`;
+  return new NextResponse(html, {
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Referrer-Policy": "no-referrer",
+    },
+  });
 }

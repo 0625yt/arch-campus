@@ -47,7 +47,15 @@
       "oneClick": true,
       "perMachine": false,
       "artifactName": "arch-campus-windows-${arch}.${ext}"
-    }
+    },
+    "protocols": [
+      {
+        "name": "arch-campus",
+        "schemes": [
+          "archcampus"
+        ]
+      }
+    ]
   },
   "repository": {
     "type": "git",

@@ -11,7 +11,7 @@
 const { spawn } = require("node:child_process");
 const { existsSync } = require("node:fs");
 const { mkdtemp, rm } = require("node:fs/promises");
-const { homedir, tmpdir } = require("node:os");
+const { homedir, tmpdir, userInfo } = require("node:os");
 const { join } = require("node:path");
 const { buildStudyPrompt, PromptInputError } = require("./prompts.cjs");
 
@@ -130,6 +130,16 @@ async function findClaude(options = {}) {
   return { path, needsShell: /\.cmd$/i.test(path) };
 }
 
+/** Claude Code reads the login from the Keychain by user name, so make sure USER is set. */
+function claudeEnv(env = process.env) {
+  if (env.USER || process.platform === "win32") return env;
+  try {
+    return { ...env, USER: userInfo().username };
+  } catch {
+    return env;
+  }
+}
+
 /** cmd.exe drops empty arguments and splits on spaces; quote our fixed flags for it. */
 function quoteForCmd(arg) {
   return arg === "" || /\s/.test(arg) ? `"${arg}"` : arg;
@@ -140,6 +150,7 @@ function spawnClaude(bin, args, { cwd, timeoutMs }) {
   const finalArgs = bin.needsShell ? args.map(quoteForCmd) : args;
   const child = spawn(command, finalArgs, {
     cwd,
+    env: claudeEnv(),
     shell: bin.needsShell,
     windowsHide: true,
     stdio: ["pipe", "pipe", "ignore"],
@@ -149,6 +160,15 @@ function spawnClaude(bin, args, { cwd, timeoutMs }) {
   const timer = setTimeout(() => killTree(child), timeoutMs);
   child.on("close", () => clearTimeout(timer));
   return child;
+}
+
+/** `claude auth status` prints pretty JSON over many lines; `-p --output-format json` prints one line. */
+function parseJsonOutput(stdout) {
+  try {
+    return JSON.parse(stdout.trim());
+  } catch {
+    return lastJsonLine(stdout);
+  }
 }
 
 function lastJsonLine(stdout) {
@@ -173,7 +193,7 @@ async function getStatus(options = {}) {
   });
   child.stdin.end();
   const { stdout } = await collect(child, 64 * 1024, STATUS_TIMEOUT_MS + 5_000);
-  const status = lastJsonLine(stdout);
+  const status = parseJsonOutput(stdout);
   return {
     installed: true,
     loggedIn: status?.loggedIn === true,
@@ -294,7 +314,7 @@ async function runStudyTask(input, options = {}) {
     if (truncated)
       throw new RunnerError("too_large", "답이 너무 길어요. 자료를 나눠서 다시 시도해 주세요.");
 
-    const result = lastJsonLine(stdout);
+    const result = parseJsonOutput(stdout);
     if (!result) {
       throw new RunnerError(
         "run_failed",

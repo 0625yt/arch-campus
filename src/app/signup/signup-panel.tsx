@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { friendlyAuthError } from "@/lib/auth-errors";
 import { safeAuthRedirect } from "@/lib/auth-redirect";
+import { getDesktopBridge } from "@/lib/desktop-bridge";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
 /**
@@ -80,6 +81,8 @@ export function SignupPanel({ next, error }: { next?: string; error?: string }) 
     const supabase = getBrowserSupabase();
     const redirectTo = new URL("/auth/callback", window.location.origin);
     if (next) redirectTo.searchParams.set("next", targetPath);
+    // The desktop app finishes Google sign-in in the system browser, then hands the code back.
+    if (getDesktopBridge()) redirectTo.searchParams.set("desktop", "1");
     const { error: oauthError } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: redirectTo.toString() },
