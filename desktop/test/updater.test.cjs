@@ -2,7 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { createHash } = require("node:crypto");
 const { execFileSync } = require("node:child_process");
-const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } = require("node:fs");
+const { mkdtempSync, mkdirSync, readdirSync, writeFileSync, readFileSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const {
@@ -87,6 +87,17 @@ test("pickUpdate rejects old versions and suspicious entries", () => {
   // An installer from another release cannot pose as this version.
   assert.equal(
     pickUpdate(manifest("0.2.0", { url: `${PREFIX}0.1.0/arch-campus-mac-arm64.dmg` }), opts),
+    null,
+  );
+  assert.equal(
+    pickUpdate(
+      manifest("0.2.0", { url: `${PREFIX}0.2.0/../0.1.0/arch-campus-mac-arm64.dmg` }),
+      opts,
+    ),
+    null,
+  );
+  assert.equal(
+    pickUpdate(manifest("0.2.0", { url: `${PREFIX}0.2.0/arch-campus-mac-arm64.dmg?x` }), opts),
     null,
   );
   assert.equal(pickUpdate(manifest("0.2.0", { sha512: "abc" }), opts), null);
@@ -185,28 +196,31 @@ test("prepareUpdate on macOS asks for a manual install when the app cannot be re
   assert.equal(update.manual, true);
 });
 
-function swap(dir, { staged = true } = {}) {
+// Stand-ins for macOS tools, so the swap script runs the same on Linux and macOS CI.
+const fakeBin = mkdtempSync(join(tmpdir(), "bin-"));
+writeFileSync(join(fakeBin, "ditto"), '#!/bin/sh\ncp -R "$1" "$2"\n', { mode: 0o755 });
+// Test bundles are unsigned; the real codesign check runs on the Mac itself.
+writeFileSync(join(fakeBin, "codesign"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+
+function swap(dir, { staged = true, pid = "999999" } = {}) {
   const app = join(dir, "arch-campus.app");
   const next = join(dir, "work", "arch-campus.app");
   mkdirSync(app);
   writeFileSync(join(app, "v"), "old");
+  mkdirSync(join(dir, "work"));
   if (staged) {
-    mkdirSync(next, { recursive: true });
+    mkdirSync(next);
     writeFileSync(join(next, "v"), "new");
-  } else {
-    mkdirSync(join(dir, "work"));
   }
-  // pid 999999 is not running, so the script does not wait.
-  execFileSync("/bin/bash", [
-    "-c",
-    MAC_SWAP_SCRIPT,
-    "t",
-    "999999",
-    app,
-    next,
-    "0",
-    join(dir, "work"),
-  ]);
+  try {
+    execFileSync(
+      "/bin/bash",
+      ["-c", MAC_SWAP_SCRIPT, "t", pid, app, next, "0", join(dir, "work")],
+      { env: { ...process.env, PATH: `${fakeBin}:${process.env.PATH}` } },
+    );
+  } catch {
+    // A refused swap exits non-zero; the assertions check what was left.
+  }
   return app;
 }
 
@@ -214,11 +228,12 @@ test("swap script replaces the app and cleans up", () => {
   const dir = mkdtempSync(join(tmpdir(), "upd-"));
   const app = swap(dir);
   assert.equal(readFileSync(join(app, "v"), "utf8"), "new");
-  assert.equal(existsSync(join(dir, "work")), false);
+  assert.deepEqual(readdirSync(dir), ["arch-campus.app"]);
 });
 
 test("swap script keeps the old app when the new one is missing", () => {
   const dir = mkdtempSync(join(tmpdir(), "upd-"));
   const app = swap(dir, { staged: false });
   assert.equal(readFileSync(join(app, "v"), "utf8"), "old");
+  assert.deepEqual(readdirSync(dir), ["arch-campus.app"]);
 });

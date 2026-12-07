@@ -197,64 +197,71 @@ let updateState = "idle"; // idle | checking | asked | ready-on-quit | installin
 let pendingInstall = null;
 let manualNoticeShown = false;
 
+/** Shows a dialog over the window when there is one; macOS may have none open. */
+function ask(options) {
+  const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+  return parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options);
+}
+
 async function checkForUpdate() {
-  if (!app.isPackaged || updateState !== "idle" || !mainWindow) return;
+  if (!app.isPackaged || updateState !== "idle") return;
   updateState = "checking";
-  let update = null;
   try {
-    update = await prepareUpdate({
-      currentVersion: app.getVersion(),
-      exePath: app.getPath("exe"),
-    });
-  } catch {
-    update = null; // Offline or a bad download: try again at the next check.
-  }
-  if (!update || !mainWindow) {
-    updateState = "idle";
-    return;
-  }
-  if (update.manual) {
-    updateState = "idle";
-    if (manualNoticeShown) return;
-    manualNoticeShown = true;
-    const { response } = await dialog.showMessageBox(mainWindow, {
+    let update = null;
+    try {
+      update = await prepareUpdate({
+        currentVersion: app.getVersion(),
+        exePath: app.getPath("exe"),
+      });
+    } catch {
+      return; // Offline or a bad download: try again at the next check.
+    }
+    if (!update) return;
+    if (update.manual) {
+      if (manualNoticeShown) return;
+      manualNoticeShown = true;
+      const { response } = await ask({
+        type: "info",
+        buttons: ["새 버전 받기", "닫기"],
+        defaultId: 0,
+        cancelId: 1,
+        message: `새 버전 ${update.version}이 나왔어요`,
+        detail:
+          "앱을 '응용 프로그램' 폴더로 옮겨 두면 다음부터는 자동으로 업데이트돼요. 지금은 새 설치 파일을 받아 주세요.",
+      });
+      if (response === 0) openOutside(RELEASES_URL);
+      return;
+    }
+    updateState = "asked";
+    const { response } = await ask({
       type: "info",
-      buttons: ["새 버전 받기", "닫기"],
+      buttons: ["지금 업데이트", "나중에"],
       defaultId: 0,
       cancelId: 1,
-      message: `새 버전 ${update.version}이 나왔어요`,
+      message: `새 버전 ${update.version}이 준비됐어요`,
       detail:
-        "앱을 '응용 프로그램' 폴더로 옮겨 두면 다음부터는 자동으로 업데이트돼요. 지금은 새 설치 파일을 받아 주세요.",
+        "지금 업데이트하면 앱이 잠깐 닫혔다가 새 버전으로 다시 열려요. 나중에를 고르면 앱을 끌 때 설치돼요.",
     });
-    if (response === 0) openOutside(RELEASES_URL);
-    return;
+    pendingInstall = { update, relaunch: response === 0 };
+    updateState = "ready-on-quit";
+    if (response === 0) app.quit();
+  } catch {
+    // A dialog that failed to open: ask again at the next check.
+  } finally {
+    if (updateState === "checking" || updateState === "asked") updateState = "idle";
   }
-  updateState = "asked";
-  const { response } = await dialog.showMessageBox(mainWindow, {
-    type: "info",
-    buttons: ["지금 업데이트", "나중에"],
-    defaultId: 0,
-    cancelId: 1,
-    message: `새 버전 ${update.version}이 준비됐어요`,
-    detail:
-      "지금 업데이트하면 앱이 잠깐 닫혔다가 새 버전으로 다시 열려요. 나중에를 고르면 앱을 끌 때 설치돼요.",
-  });
-  if (response === 0) {
-    updateState = "installing";
-    update.install(true);
-    app.quit();
-    return;
-  }
-  updateState = "ready-on-quit";
-  pendingInstall = update;
 }
 
 app.on("before-quit", () => {
   running?.abort();
   stopLogin();
+});
+
+// will-quit comes only once quitting is certain, after every window has closed.
+app.on("will-quit", () => {
   if (updateState === "ready-on-quit" && pendingInstall) {
     updateState = "installing";
-    pendingInstall.install(false);
+    pendingInstall.update.install(pendingInstall.relaunch);
     pendingInstall = null;
   }
 });
