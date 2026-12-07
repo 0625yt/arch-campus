@@ -1009,6 +1009,353 @@
   cursor: default;
 }
 
+/* 설치 첫 실행 안내: 실제 창을 단순화한 그림과 단계 */
+
+.guide {
+  margin-top: 24px;
+  padding: clamp(24px, 4vw, 40px);
+  border-radius: 24px;
+  background: var(--pearl);
+  scroll-margin-top: 72px;
+}
+
+.guideHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px 32px;
+}
+
+.guideTitle {
+  margin: 0;
+  font-size: clamp(22px, 2.4vw, 28px);
+  font-weight: 720;
+  letter-spacing: -0.035em;
+}
+
+.guideTitle:focus {
+  outline: none;
+}
+
+.guideLede {
+  max-width: 40em;
+  margin: 10px 0 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--muted);
+  word-break: keep-all;
+}
+
+.guideTabs {
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: 4px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--ink) 7%, transparent);
+}
+
+.guideTab {
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.guideTab[aria-selected="true"] {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(20, 20, 30, 0.12);
+}
+
+.guideSteps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 20px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guideSteps > li {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.guideFigure {
+  display: grid;
+  place-items: center;
+  height: 168px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--paper);
+  border: 1px solid var(--hair);
+  overflow: hidden;
+}
+
+.guideText {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.guideStepTitle {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 680;
+  letter-spacing: -0.025em;
+  word-break: keep-all;
+}
+
+.guideStepTitle span {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  color: var(--cobalt);
+}
+
+.guideStepBody {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted);
+  word-break: keep-all;
+}
+
+.guideAction {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--cobalt-solid);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 620;
+  white-space: nowrap;
+}
+
+.guideAction:hover {
+  background: #1e40af;
+}
+
+.guideAdvanced {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--hair);
+}
+
+.guideAdvanced p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.guideCode {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  margin-top: 10px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--ink) 6%, transparent);
+}
+
+.guideCode code {
+  flex: 1;
+  min-width: 0;
+  word-break: break-all;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.guideCode button {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  color: var(--muted);
+}
+
+.guideCode button:hover {
+  background: color-mix(in oklab, var(--ink) 8%, transparent);
+  color: var(--ink);
+}
+
+/* 그림 속 가짜 창. data-hit 는 눌러야 할 곳 */
+
+.mockFile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--cobalt);
+}
+
+.mockFile span {
+  max-width: 180px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: center;
+  word-break: break-all;
+}
+
+.mockDialog,
+.mockSettings,
+.mockSmart {
+  width: 100%;
+  max-width: 230px;
+  border-radius: 12px;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.mockDialog {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 12px 12px;
+  background: #f1f1f3;
+  box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.3);
+  color: #1d1d1f;
+  text-align: center;
+}
+
+.mockDialogTitle {
+  margin: 0;
+  font-weight: 700;
+  word-break: keep-all;
+}
+
+.mockDialogBody {
+  margin: 0;
+  color: #555;
+  word-break: keep-all;
+}
+
+.mockLock {
+  color: #6e6e73;
+}
+
+.mockField {
+  width: 80%;
+  height: 18px;
+  border-radius: 5px;
+  background: #fff;
+  border: 1px solid #d0d0d5;
+}
+
+.mockButtons {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.mockButtons span {
+  flex: 1;
+  padding: 5px 4px;
+  border-radius: 6px;
+  background: #e2e2e6;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mockButtons[data-win] span {
+  border-radius: 2px;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  color: #fff;
+}
+
+.mockSettings {
+  padding: 12px;
+  background: #f5f5f7;
+  border: 1px solid #e3e3e8;
+  color: #1d1d1f;
+}
+
+.mockSettingsHead {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.mockSettingsRow {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: #fff;
+  word-break: keep-all;
+}
+
+.mockSettingsRow span {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #e2e2e6;
+  font-weight: 600;
+}
+
+.mockSmart {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 4px;
+  background: #0b5cad;
+  color: #fff;
+}
+
+.mockSmartTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.mockSmartBody {
+  margin: 0;
+  opacity: 0.9;
+  word-break: break-all;
+}
+
+.mockLink {
+  text-decoration: underline;
+}
+
+.guideFigure [data-hit] {
+  outline: 2px solid #ff9f0a;
+  outline-offset: 2px;
+  background: #0060c8;
+  color: #fff;
+}
+
+.mockSmart [data-hit] {
+  background: #fff;
+  color: #0b5cad;
+}
+
+.mockSmart .mockLink[data-hit] {
+  background: transparent;
+  color: #fff;
+  border-radius: 2px;
+}
+
 /* ───────── Compare (why arch) ───────── */
 
 .compare {
@@ -1312,14 +1659,6 @@
   text-underline-offset: 3px;
 }
 
-.startHint {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.55;
-  color: var(--muted);
-  word-break: keep-all;
-}
-
 .startPending,
 .startDone {
   display: inline-flex;
@@ -1584,6 +1923,10 @@
 
   .startGrid {
     grid-template-columns: 1fr;
+  }
+
+  .guideHead {
+    flex-direction: column;
   }
 
   .startShots {

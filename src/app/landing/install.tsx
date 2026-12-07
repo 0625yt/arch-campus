@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { DESKTOP_DOWNLOADS } from "./downloads";
 import styles from "./home.module.css";
+import { type GuideOs, InstallGuide } from "./install-guide";
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -126,6 +127,18 @@ const MOBILE_STEPS: Record<"ios" | "android", string[]> = {
  */
 export function StartSection() {
   const { canPrompt, platform, installed, prompt } = useInstall();
+  const [guideOs, setGuideOs] = useState<GuideOs | null>(null);
+  const shownGuide: GuideOs = guideOs ?? (platform === "windows" ? "windows" : "mac");
+  /** 내려받기는 그대로 진행되고, 막히기 전에 볼 수 있게 설치 안내로 내려간다. */
+  const openGuide = (os: GuideOs) => {
+    setGuideOs(os);
+    window.setTimeout(() => {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      document
+        .getElementById("install-guide")
+        ?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    }, 120);
+  };
   const mobileSteps = platform === "android" ? MOBILE_STEPS.android : MOBILE_STEPS.ios;
 
   const cards = [
@@ -136,13 +149,22 @@ export function StartSection() {
       body: "설치 파일을 받아 실행하면 바탕화면에서 바로 열려요",
       action: DESKTOP_DOWNLOADS.windows ? (
         <>
-          <a href={DESKTOP_DOWNLOADS.windows} className={styles.startButton} download>
+          <a
+            href={DESKTOP_DOWNLOADS.windows}
+            className={styles.startButton}
+            download
+            onClick={() => openGuide("windows")}
+          >
             <Download size={17} aria-hidden />
             Windows용 받기
           </a>
-          <p className={styles.startHint}>
-            보안 경고가 뜨면 추가 정보를 누르고 실행을 골라 주세요. 서명 절차를 준비하고 있어요
-          </p>
+          <button
+            type="button"
+            className={styles.startAltLink}
+            onClick={() => openGuide("windows")}
+          >
+            처음 실행 안내 보기
+          </button>
         </>
       ) : (
         <span className={styles.startPending}>설치 파일 준비 중</span>
@@ -152,21 +174,31 @@ export function StartSection() {
       key: "mac" as const,
       icon: Monitor,
       title: "Mac",
-      body: "dmg 파일을 열고 응용 프로그램 폴더로 옮기면 끝이에요",
+      body: "pkg 파일을 열면 설치가 진행되고, 끝나면 앱이 저절로 열려요",
       action: DESKTOP_DOWNLOADS.mac ? (
         <>
-          <a href={DESKTOP_DOWNLOADS.mac} className={styles.startButton} download>
+          <a
+            href={DESKTOP_DOWNLOADS.mac}
+            className={styles.startButton}
+            download
+            onClick={() => openGuide("mac")}
+          >
             <Download size={17} aria-hidden />
             {DESKTOP_DOWNLOADS.macIntel ? "Apple 칩 Mac용 받기" : "Mac용 받기"}
           </a>
           {DESKTOP_DOWNLOADS.macIntel && (
-            <a href={DESKTOP_DOWNLOADS.macIntel} className={styles.startAltLink} download>
+            <a
+              href={DESKTOP_DOWNLOADS.macIntel}
+              className={styles.startAltLink}
+              download
+              onClick={() => openGuide("mac")}
+            >
               Intel Mac이라면 여기서 받기
             </a>
           )}
-          <p className={styles.startHint}>
-            처음 열 때 막히면 시스템 설정의 개인정보 보호 및 보안에서 그래도 열기를 눌러 주세요
-          </p>
+          <button type="button" className={styles.startAltLink} onClick={() => openGuide("mac")}>
+            처음 실행 안내 보기
+          </button>
         </>
       ) : (
         <span className={styles.startPending}>설치 파일 준비 중</span>
@@ -244,6 +276,10 @@ export function StartSection() {
           </Link>
         </li>
       </ul>
+
+      {(DESKTOP_DOWNLOADS.mac || DESKTOP_DOWNLOADS.windows) && (
+        <InstallGuide os={shownGuide} onChange={setGuideOs} />
+      )}
 
       <dl className={styles.startFeatures}>
         {FEATURES.map((feature) => (
