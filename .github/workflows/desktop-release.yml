@@ -60,7 +60,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: |
           if [ "$PLATFORM" = mac ]; then
-            npx --yes electron-builder@26.18.0 --mac dmg --arm64 --x64 --publish never
+            npx --yes electron-builder@26.18.0 --mac dmg pkg --arm64 --x64 --publish never
           else
             npx --yes electron-builder@26.18.0 --win nsis --x64 --publish never
           fi
@@ -69,6 +69,7 @@ jobs:
           name: installer-${{ matrix.platform }}
           path: |
             desktop/dist/*.dmg
+            desktop/dist/*.pkg
             desktop/dist/*.exe
           if-no-files-found: error
           retention-days: 7

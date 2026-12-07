@@ -28,11 +28,15 @@
     "mac": {
       "category": "public.app-category.education",
       "target": [
-        "dmg"
+        "dmg",
+        "pkg"
       ],
       "artifactName": "arch-campus-mac-${arch}.${ext}",
       "identity": "-",
-      "hardenedRuntime": false
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "강의를 녹음할 때만 마이크를 사용해요."
+      }
     },
     "dmg": {
       "artifactName": "arch-campus-mac-${arch}.${ext}"
@@ -44,8 +48,16 @@
       "artifactName": "arch-campus-windows-${arch}.${ext}"
     },
     "nsis": {
-      "oneClick": true,
+      "oneClick": false,
       "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "installerLanguages": [
+        "ko_KR"
+      ],
+      "language": "1042",
       "artifactName": "arch-campus-windows-${arch}.${ext}"
     },
     "protocols": [
@@ -55,7 +67,22 @@
           "archcampus"
         ]
       }
-    ]
+    ],
+    "pkg": {
+      "artifactName": "arch-campus-mac-${arch}.${ext}",
+      "installLocation": "/Applications",
+      "isRelocatable": false,
+      "isVersionChecked": false,
+      "allowAnywhere": false,
+      "allowCurrentUserHome": false,
+      "allowRootDirectory": true,
+      "mustClose": [
+        "kr.archcampus.desktop"
+      ],
+      "identity": null,
+      "welcome": "welcome.html",
+      "conclusion": "conclusion.html"
+    }
   },
   "repository": {
     "type": "git",

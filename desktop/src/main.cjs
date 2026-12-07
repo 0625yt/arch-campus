@@ -1,6 +1,17 @@
 // arch-campus desktop shell: opens the arch-campus web app in its own window
 // and lets it call the student's own Claude Code on this computer.
-const { app, BrowserWindow, dialog, ipcMain, session, shell } = require("electron");
+const {
+  app,
+  BrowserWindow,
+  Menu,
+  Notification,
+  dialog,
+  ipcMain,
+  session,
+  shell,
+  systemPreferences,
+} = require("electron");
+const { join } = require("node:path");
 const { isAllowedUrl, originOf } = require("./origins.cjs");
 const {
   PROTOCOL,
@@ -17,8 +28,10 @@ const {
   RunnerError,
 } = require("./claude-runner.cjs");
 const { prepareUpdate } = require("./updater.cjs");
+const { settingsUrl, allowPermission, isSetupDone, markSetupDone } = require("./setup.cjs");
 
 const DEFAULT_URL = "https://archcampus.kr/dashboard";
+const AI_SETTINGS_PATH = "/dashboard/settings";
 const INSTALL_GUIDE_URL = "https://code.claude.com/docs/en/setup";
 const RELEASES_URL = "https://github.com/0625yt/arch-campus/releases/latest";
 const UPDATE_FIRST_CHECK_MS = 10_000;
@@ -122,7 +135,7 @@ function createWindow() {
     title: "arch-campus",
     backgroundColor: "#f5f5f7",
     webPreferences: {
-      preload: require("node:path").join(__dirname, "preload.cjs"),
+      preload: join(__dirname, "preload.cjs"),
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
@@ -266,12 +279,138 @@ app.on("will-quit", () => {
   }
 });
 
+// --- First-run setup -------------------------------------------------------
+let setupWindow = null;
+
+function openSetup() {
+  if (setupWindow) {
+    setupWindow.focus();
+    return;
+  }
+  setupWindow = new BrowserWindow({
+    width: 720,
+    height: 520,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    title: "arch-campus 설정 도우미",
+    backgroundColor: "#f5f5f7",
+    parent: mainWindow ?? undefined,
+    webPreferences: {
+      preload: join(__dirname, "onboarding-preload.cjs"),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    },
+  });
+  setupWindow.setMenuBarVisibility(false);
+  setupWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  setupWindow.webContents.on("will-navigate", (event) => event.preventDefault());
+  setupWindow.on("closed", () => {
+    setupWindow = null;
+    markSetupDone(app.getPath("userData"));
+  });
+  void setupWindow.loadFile(join(__dirname, "onboarding", "index.html"));
+}
+
+function micStatus() {
+  if (process.platform !== "darwin" && process.platform !== "win32") return "unknown";
+  try {
+    return systemPreferences.getMediaAccessStatus("microphone");
+  } catch {
+    return "unknown";
+  }
+}
+
+function setupHandle(channel, fn) {
+  ipcMain.handle(channel, async (event, input) => {
+    if (!setupWindow || event.sender !== setupWindow.webContents) return null;
+    return fn(input);
+  });
+}
+
+setupHandle("setup:state", async () => ({
+  mic: micStatus(),
+  loginItem: app.getLoginItemSettings().openAtLogin,
+  ai: await getStatus().catch(() => null),
+}));
+setupHandle("setup:ask-mic", async () => {
+  if (process.platform === "darwin" && micStatus() === "not-determined") {
+    await systemPreferences.askForMediaAccess("microphone");
+  }
+  return micStatus();
+});
+setupHandle("setup:open-settings", async (pane) => {
+  const url = settingsUrl(process.platform, pane);
+  if (url) await shell.openExternal(url);
+});
+setupHandle("setup:test-notification", () => {
+  if (!Notification.isSupported()) return false;
+  new Notification({ title: "arch-campus", body: "알림이 이렇게 보여요." }).show();
+  return true;
+});
+setupHandle("setup:login-item", (on) => {
+  if (process.platform === "darwin" || process.platform === "win32") {
+    app.setLoginItemSettings({ openAtLogin: on === true });
+  }
+  return app.getLoginItemSettings().openAtLogin;
+});
+setupHandle("setup:finish", (next) => {
+  setupWindow?.close();
+  if (next === "ai-settings" && mainWindow) {
+    void mainWindow.loadURL(new URL(AI_SETTINGS_PATH, APP_ORIGIN).toString());
+  }
+  mainWindow?.focus();
+});
+
+function buildMenu() {
+  const setupItem = { label: "설정 도우미…", click: () => openSetup() };
+  const template = [
+    ...(process.platform === "darwin"
+      ? [
+          {
+            role: "appMenu",
+            submenu: [
+              { role: "about" },
+              setupItem,
+              { type: "separator" },
+              { role: "hide" },
+              { role: "hideOthers" },
+              { role: "unhide" },
+              { type: "separator" },
+              { role: "quit" },
+            ],
+          },
+        ]
+      : [{ label: "파일", submenu: [setupItem, { type: "separator" }, { role: "quit" }] }]),
+    { role: "editMenu" },
+    { role: "viewMenu" },
+    { role: "windowMenu" },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+function isOurPage(url) {
+  return isAllowedUrl(url, { packaged: app.isPackaged });
+}
+
 app.whenReady().then(() => {
-  // Camera, microphone, location and the like: no.
-  session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) =>
-    callback(false),
+  // Windows shows notifications only for apps with an id.
+  if (process.platform === "win32") app.setAppUserModelId("kr.archcampus.desktop");
+  // Only the microphone (lecture recording) and notifications, only for arch-campus pages.
+  session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) =>
+    callback(
+      allowPermission(permission, details, isOurPage(details?.requestingUrl || contents.getURL())),
+    ),
   );
+  session.defaultSession.setPermissionCheckHandler((_contents, permission, origin, details) => {
+    const mediaTypes = details?.mediaType ? [details.mediaType] : [];
+    return allowPermission(permission, { mediaTypes }, isOurPage(origin));
+  });
+  buildMenu();
   createWindow();
+  if (!isSetupDone(app.getPath("userData"))) openSetup();
   setTimeout(() => void checkForUpdate(), UPDATE_FIRST_CHECK_MS);
   setInterval(() => void checkForUpdate(), UPDATE_INTERVAL_MS);
   app.on("activate", () => {

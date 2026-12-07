@@ -22,7 +22,7 @@ cat >/dev/null; echo '{"type":"result","is_error":false,"result":"요약 결과"
   fs.chmodSync("/tmp/fakeclaude", 0o755);
   const app = await _electron.launch({
     executablePath: require("../node_modules/electron"),
-    args: ["--no-sandbox", "."],
+    args: ["--no-sandbox", ".", `--user-data-dir=${fs.mkdtempSync("/tmp/arch-ud-")}`],
     cwd: require("node:path").join(__dirname, ".."),
     env: {
       ...process.env,
@@ -30,8 +30,27 @@ cat >/dev/null; echo '{"type":"result","is_error":false,"result":"요약 결과"
       ARCH_CLAUDE_PATH: "/tmp/fakeclaude",
     },
   });
-  const page = await app.firstWindow();
+  // A fresh profile opens the setup assistant next to the main window.
+  const findWindow = async (match) => {
+    for (let i = 0; i < 50; i++) {
+      const found = app.windows().find((w) => match(w.url()));
+      if (found) return found;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    throw new Error("window not found");
+  };
+  const setup = await findWindow((url) => url.endsWith("/onboarding/index.html"));
+  await setup.waitForLoadState();
+  assert.equal(await setup.evaluate(() => typeof window.archDesktop), "undefined");
+  const state = await setup.evaluate(() => window.archSetup.getState());
+  assert.equal(state.ai.loggedIn, true);
+  assert.equal(typeof state.loginItem, "boolean");
+  const page = await findWindow((url) => url.startsWith("http://localhost:3000"));
   await page.waitForLoadState();
+  assert.equal(await page.evaluate(() => typeof window.archSetup), "undefined");
+  // finish() closes the setup window, which ends the evaluate call.
+  await setup.evaluate(() => window.archSetup.finish("home")).catch(() => {});
+  assert.equal(app.windows().includes(setup), false);
   assert.equal(await page.evaluate(() => typeof window.archDesktop?.ai?.run), "function");
   assert.deepEqual(await page.evaluate(() => window.archDesktop.ai.status()), {
     ok: true,
@@ -49,7 +68,7 @@ cat >/dev/null; echo '{"type":"result","is_error":false,"result":"요약 결과"
   await page.goto("http://127.0.0.2:3000/");
   const foreign = await page.evaluate(() => window.archDesktop?.ai.status());
   assert.equal(foreign.code, "forbidden");
-  console.log("app check passed: bridge, run, input check, origin guard");
+  console.log("app check passed: setup assistant, bridge, run, input check, origin guard");
   await app.close();
   srv.close();
 })().catch((e) => {
