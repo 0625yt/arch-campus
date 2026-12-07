@@ -59,13 +59,22 @@ npm run dist:win         # 설치 파일 (Windows에서 또는 CI)
 
 GitHub Actions의 **Desktop release** 워크플로([desktop-release.yml](../.github/workflows/desktop-release.yml))를 버전(예: `0.1.0`)을 넣어 실행하면 Mac(arm64·x64 `.dmg`)과 Windows(x64 설치 `.exe`)를 빌드해 `desktop-v<버전>` 릴리스로 올린다. 파일 이름이 고정이라 최신 버전 주소가 바뀌지 않는다.
 
-- Mac (Apple Silicon): `https://github.com/0625yt/arch-campus/releases/latest/download/arch-campus-mac-arm64.dmg`
-- Mac (Intel): `https://github.com/0625yt/arch-campus/releases/latest/download/arch-campus-mac-x64.dmg`
+- Mac (Apple Silicon): `https://github.com/0625yt/arch-campus/releases/latest/download/arch-campus-mac-arm64.pkg` (dmg도 있음)
+- Mac (Intel): `https://github.com/0625yt/arch-campus/releases/latest/download/arch-campus-mac-x64.pkg` (dmg도 있음)
 - Windows: `https://github.com/0625yt/arch-campus/releases/latest/download/arch-campus-windows-x64.exe`
 
 아직 Apple·Windows 코드 서명을 하지 않았다. Mac 앱은 앱 전체를 임시(ad-hoc) 서명해서 "손상된 앱"으로 막히지 않고 "확인되지 않은 개발자" 경고가 뜬다. Windows는 "Windows의 PC 보호" 창에서 "추가 정보 → 실행"을 눌러야 하고, Mac은 처음 열 때 막히면 시스템 설정 > 개인정보 보호 및 보안에서 "그래도 열기"를 눌러야 한다.
 
 설치 파일을 올린 뒤 웹 환경변수 `NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL`에 주소를 넣으면 브라우저 설정 화면의 "앱 받기" 버튼이 열린다.
+
+## 설치와 첫 실행
+
+- Mac은 단계형 설치 프로그램 `arch-campus-mac-<arch>.pkg`(소개 → 설치 → 요약, 한국어 안내는 [desktop/build](../desktop/build/))를 기본 배포 파일로 쓴다. 설치 위치는 /Applications 고정, 끝나면 postinstall이 앱 소유자를 설치한 사람으로 바꾸고(자동 업데이트가 교체할 수 있게) 앱을 연다. dmg는 자동 업데이트용으로 계속 만든다.
+- Windows NSIS는 단계형(설치 위치 선택, 진행, 완료 후 실행), 사용자 단위 설치라 관리자 권한이 필요 없다.
+- 첫 실행 때 설정 도우미([src/onboarding](../desktop/src/onboarding/))가 뜬다: 환영 → 마이크 → 알림 → 내 PC의 AI(+로그인 시 자동 실행) → 완료. 앱 메뉴 "설정 도우미…"로 다시 연다.
+- 권한은 실제로 쓰는 것만: 마이크(강의 녹음)와 알림, arch-campus 페이지에만. 카메라·화면·위치는 계속 거부. 마이크는 먼저 OS의 허용 창을 띄우고, 거부했을 때만 시스템 설정의 해당 화면을 연다.
+- 서명 전이라 설치 파일을 처음 열 때의 macOS·SmartScreen 경고는 앱이 뜨기 전이라 앱이 대신할 수 없다. 다운로드 페이지에서 안내한다.
+- 앱 안에서는 웹 푸시(아침 알림 등)가 동작하지 않는다(Electron에 푸시 서비스가 없음). 앱 알림이 필요하면 나중에 앱이 직접 알림을 띄우는 방식으로 따로 붙인다.
 
 ## 자동 업데이트 ([updater.cjs](../desktop/src/updater.cjs))
 

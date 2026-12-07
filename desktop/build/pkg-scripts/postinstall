@@ -1,0 +1,12 @@
+#!/bin/bash
+# Runs as root after the installer copies the app. Give the app to the person
+# who installed it, so in-app updates can replace it later, then open it.
+app="/Applications/arch-campus.app"
+user=$(stat -f %Su /dev/console)
+if [ -n "$user" ] && [ "$user" != root ] && [ -d "$app" ]; then
+  chown -hR "$user":staff "$app"
+  xattr -dr com.apple.quarantine "$app" 2>/dev/null
+  uid=$(id -u "$user")
+  launchctl asuser "$uid" sudo -u "$user" open "$app" >/dev/null 2>&1 &
+fi
+exit 0

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>설정 도우미</title>
+<link rel="stylesheet" href="onboarding.css">
+</head>
+<body>
+<div class="app">
+  <nav class="steps" aria-label="설정 단계">
+    <div class="brand">arch-campus</div>
+    <ol id="stepList"></ol>
+  </nav>
+  <main class="panel">
+    <section class="step" data-step="0" aria-labelledby="t0">
+      <div class="logo" aria-hidden="true">a</div>
+      <h1 id="t0">arch-campus에 오신 걸 환영해요</h1>
+      <p class="desc">강의 시간표, 공부, 복습을 한곳에서 챙겨 보세요.<br>이 PC에 설치된 내 Claude를 연결하면 요약과 퀴즈도 바로 만들 수 있어요.<br>몇 가지만 준비하면 끝나요. 1분이면 충분해요.</p>
+    </section>
+    <section class="step" data-step="1" aria-labelledby="t1" hidden>
+      <h1 id="t1">마이크를 사용할게요</h1>
+      <p class="desc">강의를 녹음할 때만 마이크를 사용해요. 녹음을 시작하지 않으면 마이크는 절대 켜지지 않아요.</p>
+      <div class="status" id="micStatus" aria-live="polite"></div>
+      <div class="actions-inline" id="micActions"></div>
+      <p class="hint" id="micHint" hidden></p>
+    </section>
+    <section class="step" data-step="2" aria-labelledby="t2" hidden>
+      <h1 id="t2">알림을 받아볼까요</h1>
+      <p class="desc">수업 일정과 과제 마감이 다가오면 알려 드려요. 꼭 필요한 알림만 보낼게요.</p>
+      <div class="actions-inline"><button class="btn secondary" id="notifTest" type="button">알림 테스트</button></div>
+      <div class="status" id="notifStatus" aria-live="polite"></div>
+      <div class="actions-inline"><button class="btn secondary" id="notifOpen" type="button" hidden>알림 설정 열기</button></div>
+    </section>
+    <section class="step" data-step="3" aria-labelledby="t3" hidden>
+      <h1 id="t3">내 PC의 AI</h1>
+      <p class="desc">이 PC에 Claude Code가 설치되어 있고 로그인되어 있으면, 요약·질문·퀴즈를 내 구독으로 사용할 수 있어요.</p>
+      <div class="status" id="aiStatus" aria-live="polite"></div>
+      <div class="actions-inline"><button class="btn secondary" id="aiOpen" type="button" hidden>AI 설정 열기</button></div>
+      <div class="divider"><span>편의 기능</span></div>
+      <label class="check"><input type="checkbox" id="loginItem"><span>컴퓨터를 켤 때 arch-campus 자동 실행</span></label>
+    </section>
+    <section class="step" data-step="4" aria-labelledby="t4" hidden>
+      <svg class="bigcheck" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="38" fill="currentColor"/><path d="M24 41l11 11 21-23" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <h1 id="t4">준비가 끝났어요</h1>
+      <p class="desc">설정은 언제든 바꿀 수 있어요. 앱 메뉴의 "설정 도우미"에서 이 화면을 다시 열어 보세요.</p>
+    </section>
+    <p class="error" id="error" role="status" aria-live="polite"></p>
+    <footer class="buttons">
+      <button class="btn secondary" id="back" type="button">뒤로</button>
+      <button class="btn primary" id="next" type="button">시작하기</button>
+    </footer>
+  </main>
+</div>
+<script src="onboarding.js"></script>
+</body>
+</html>
