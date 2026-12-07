@@ -4,8 +4,9 @@
 app="/Applications/arch-campus.app"
 user=$(stat -f %Su /dev/console)
 if [ -n "$user" ] && [ "$user" != root ] && [ -d "$app" ]; then
-  chown -R "$user":staff "$app"
+  chown -hR "$user":staff "$app"
   xattr -dr com.apple.quarantine "$app" 2>/dev/null
-  sudo -u "$user" open "$app" >/dev/null 2>&1 &
+  uid=$(id -u "$user")
+  launchctl asuser "$uid" sudo -u "$user" open "$app" >/dev/null 2>&1 &
 fi
 exit 0

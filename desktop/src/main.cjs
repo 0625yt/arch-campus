@@ -12,6 +12,7 @@ const {
   systemPreferences,
 } = require("electron");
 const { join } = require("node:path");
+const { pathToFileURL } = require("node:url");
 const { isAllowedUrl, originOf } = require("./origins.cjs");
 const {
   PROTOCOL,
@@ -266,6 +267,7 @@ async function checkForUpdate() {
 }
 
 app.on("before-quit", () => {
+  quitting = true;
   running?.abort();
   stopLogin();
 });
@@ -281,6 +283,16 @@ app.on("will-quit", () => {
 
 // --- First-run setup -------------------------------------------------------
 let setupWindow = null;
+let quitting = false;
+const SETUP_PAGE = join(__dirname, "onboarding", "index.html");
+
+function finishSetup() {
+  try {
+    markSetupDone(app.getPath("userData"));
+  } catch {
+    // Not fatal: the assistant simply shows again next time.
+  }
+}
 
 function openSetup() {
   if (setupWindow) {
@@ -307,11 +319,15 @@ function openSetup() {
   setupWindow.setMenuBarVisibility(false);
   setupWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   setupWindow.webContents.on("will-navigate", (event) => event.preventDefault());
+  setupWindow.webContents.on("will-redirect", (event) => event.preventDefault());
+  // Closing the window by hand counts as done too; quitting midway does not.
+  setupWindow.on("close", () => {
+    if (!quitting) finishSetup();
+  });
   setupWindow.on("closed", () => {
     setupWindow = null;
-    markSetupDone(app.getPath("userData"));
   });
-  void setupWindow.loadFile(join(__dirname, "onboarding", "index.html"));
+  void setupWindow.loadFile(SETUP_PAGE);
 }
 
 function micStatus() {
@@ -326,6 +342,7 @@ function micStatus() {
 function setupHandle(channel, fn) {
   ipcMain.handle(channel, async (event, input) => {
     if (!setupWindow || event.sender !== setupWindow.webContents) return null;
+    if (event.senderFrame?.url !== pathToFileURL(SETUP_PAGE).href) return null;
     return fn(input);
   });
 }
@@ -357,6 +374,7 @@ setupHandle("setup:login-item", (on) => {
   return app.getLoginItemSettings().openAtLogin;
 });
 setupHandle("setup:finish", (next) => {
+  finishSetup();
   setupWindow?.close();
   if (next === "ai-settings" && mainWindow) {
     void mainWindow.loadURL(new URL(AI_SETTINGS_PATH, APP_ORIGIN).toString());
@@ -385,7 +403,20 @@ function buildMenu() {
         ]
       : [{ label: "파일", submenu: [setupItem, { type: "separator" }, { role: "quit" }] }]),
     { role: "editMenu" },
-    { role: "viewMenu" },
+    app.isPackaged
+      ? {
+          label: "보기",
+          submenu: [
+            { role: "reload" },
+            { type: "separator" },
+            { role: "resetZoom" },
+            { role: "zoomIn" },
+            { role: "zoomOut" },
+            { type: "separator" },
+            { role: "togglefullscreen" },
+          ],
+        }
+      : { role: "viewMenu" },
     { role: "windowMenu" },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
