@@ -1,6 +1,6 @@
 // arch-campus desktop shell: opens the arch-campus web app in its own window
 // and lets it call the student's own Claude Code on this computer.
-const { app, BrowserWindow, ipcMain, session, shell } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, session, shell } = require("electron");
 const { isAllowedUrl, originOf } = require("./origins.cjs");
 const {
   PROTOCOL,
@@ -16,9 +16,13 @@ const {
   runStudyTask,
   RunnerError,
 } = require("./claude-runner.cjs");
+const { prepareUpdate } = require("./updater.cjs");
 
 const DEFAULT_URL = "https://archcampus.kr/dashboard";
 const INSTALL_GUIDE_URL = "https://code.claude.com/docs/en/setup";
+const RELEASES_URL = "https://github.com/0625yt/arch-campus/releases/latest";
+const UPDATE_FIRST_CHECK_MS = 10_000;
+const UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 // A different start URL is for development only; the packaged app always opens production.
 const START_URL = (!app.isPackaged && process.env.ARCH_DESKTOP_URL) || DEFAULT_URL;
@@ -186,9 +190,73 @@ app.on("second-instance", (_event, argv) => {
   mainWindow.focus();
 });
 
+// --- Updates -------------------------------------------------------------
+// Web changes reach the app as soon as they are deployed, because the window
+// loads archcampus.kr. Only changes to this shell need a new app version.
+let updateState = "idle"; // idle | checking | asked | ready-on-quit | installing
+let pendingInstall = null;
+let manualNoticeShown = false;
+
+async function checkForUpdate() {
+  if (!app.isPackaged || updateState !== "idle" || !mainWindow) return;
+  updateState = "checking";
+  let update = null;
+  try {
+    update = await prepareUpdate({
+      currentVersion: app.getVersion(),
+      exePath: app.getPath("exe"),
+    });
+  } catch {
+    update = null; // Offline or a bad download: try again at the next check.
+  }
+  if (!update || !mainWindow) {
+    updateState = "idle";
+    return;
+  }
+  if (update.manual) {
+    updateState = "idle";
+    if (manualNoticeShown) return;
+    manualNoticeShown = true;
+    const { response } = await dialog.showMessageBox(mainWindow, {
+      type: "info",
+      buttons: ["새 버전 받기", "닫기"],
+      defaultId: 0,
+      cancelId: 1,
+      message: `새 버전 ${update.version}이 나왔어요`,
+      detail:
+        "앱을 '응용 프로그램' 폴더로 옮겨 두면 다음부터는 자동으로 업데이트돼요. 지금은 새 설치 파일을 받아 주세요.",
+    });
+    if (response === 0) openOutside(RELEASES_URL);
+    return;
+  }
+  updateState = "asked";
+  const { response } = await dialog.showMessageBox(mainWindow, {
+    type: "info",
+    buttons: ["지금 업데이트", "나중에"],
+    defaultId: 0,
+    cancelId: 1,
+    message: `새 버전 ${update.version}이 준비됐어요`,
+    detail:
+      "지금 업데이트하면 앱이 잠깐 닫혔다가 새 버전으로 다시 열려요. 나중에를 고르면 앱을 끌 때 설치돼요.",
+  });
+  if (response === 0) {
+    updateState = "installing";
+    update.install(true);
+    app.quit();
+    return;
+  }
+  updateState = "ready-on-quit";
+  pendingInstall = update;
+}
+
 app.on("before-quit", () => {
   running?.abort();
   stopLogin();
+  if (updateState === "ready-on-quit" && pendingInstall) {
+    updateState = "installing";
+    pendingInstall.install(false);
+    pendingInstall = null;
+  }
 });
 
 app.whenReady().then(() => {
@@ -197,6 +265,8 @@ app.whenReady().then(() => {
     callback(false),
   );
   createWindow();
+  setTimeout(() => void checkForUpdate(), UPDATE_FIRST_CHECK_MS);
+  setInterval(() => void checkForUpdate(), UPDATE_INTERVAL_MS);
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

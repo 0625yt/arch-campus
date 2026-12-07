@@ -83,6 +83,26 @@ jobs:
         with:
           path: installers
           merge-multiple: true
+      - name: Write update manifest
+        # The installed app reads update.json to find, check, and install new versions.
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/desktop-v$VERSION"
+          entry() {
+            local file="installers/$2"
+            test -f "$file"
+            printf '"%s":{"url":"%s/%s","sha512":"%s","size":%s}' \
+              "$1" "$base" "$2" "$(sha512sum "$file" | cut -d' ' -f1)" "$(stat -c %s "$file")"
+          }
+          {
+            printf '{"version":"%s","files":{' "$VERSION"
+            entry mac-arm64 arch-campus-mac-arm64.dmg; printf ','
+            entry mac-x64 arch-campus-mac-x64.dmg; printf ','
+            entry windows-x64 arch-campus-windows-x64.exe
+            printf '}}\n'
+          } > installers/update.json
+          jq . installers/update.json
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
