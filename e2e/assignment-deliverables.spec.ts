@@ -16,16 +16,29 @@ test("과제 조건과 요청한 형식을 그대로 사용해 Word와 PPTX를 �
     snapshot: Record<string, unknown>;
   };
   const saved = new Map<string, Snapshot>();
+  const deleted = new Set<string>();
+  let deleteAttempts = 0;
   await page.route(/\/api\/tools\/assignment-state/, async (route) => {
     const { searchParams } = new URL(route.request().url());
+    const scope = searchParams.get("scope");
+    const id = searchParams.get("id");
+    const staleIds = searchParams.get("deleted");
+    if (staleIds)
+      return route.fulfill({ json: staleIds.split(",").filter((id) => deleted.has(id)) });
+    if (route.request().method() === "DELETE" && scope === "projects" && id) {
+      deleteAttempts++;
+      if (deleteAttempts === 1) return route.fulfill({ status: 503 });
+      saved.delete(`projects/${id}`);
+      deleted.add(id);
+      return route.fulfill({ status: 204 });
+    }
     if (route.request().method() === "PUT") {
       const item = route.request().postDataJSON() as Snapshot;
+      if (item.scope === "projects" && deleted.has(item.id)) return route.fulfill({ status: 410 });
       const key = `${item.scope}/${item.id}`;
       if ((saved.get(key)?.version ?? 0) <= item.version) saved.set(key, item);
       return route.fulfill({ status: 204 });
     }
-    const scope = searchParams.get("scope");
-    const id = searchParams.get("id");
     return route.fulfill({
       json: id
         ? (saved.get(`${scope}/${id}`) ?? null)
@@ -197,4 +210,38 @@ test("과제 조건과 요청한 형식을 그대로 사용해 Word와 PPTX를 �
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     page.viewportSize()!.width + 1,
   );
+
+  const cachedProject = await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((key) => key.endsWith(":projects"));
+    return key ? { key, value: localStorage.getItem(key)! } : null;
+  });
+  expect(cachedProject).not.toBeNull();
+  const deleteButton = page.getByRole("button", { name: "과제 삭제", exact: true });
+  const confirmation = page.getByRole("dialog", { name: "저장한 과제를 삭제할까요?" });
+  await deleteButton.click();
+  await expect(confirmation.getByText(/도서관 좌석 예약 조사/)).toBeVisible();
+  await expect(confirmation.getByRole("button", { name: "취소", exact: true })).toBeFocused();
+  await confirmation.getByRole("button", { name: "취소", exact: true }).click();
+  expect(deleteAttempts).toBe(0);
+
+  await deleteButton.click();
+  await confirmation.getByRole("button", { name: "과제 삭제", exact: true }).click();
+  await expect(confirmation.getByRole("alert")).toContainText("다시 시도");
+  expect(saved.has(`projects/${projectId}`)).toBe(true);
+  await confirmation.getByRole("button", { name: "과제 삭제", exact: true }).click();
+  await expect(confirmation).toBeHidden();
+  await expect(pasted).toHaveValue("");
+  await expect(page.getByText("저장한 과제를 삭제했어요.")).toBeVisible();
+  expect(deleted.has(projectId)).toBe(true);
+  expect(saved.has(`projects/${projectId}`)).toBe(false);
+
+  // Another device can still have an older browser copy of this project.
+  await page.evaluate((cached) => {
+    if (cached) localStorage.setItem(cached.key, cached.value);
+  }, cachedProject);
+  await page.goto(`/dashboard/tools/assignment?project=${projectId}`);
+  await expect(page.getByText("이미 삭제된 과제예요.")).toBeVisible();
+  await expect(pasted).toHaveValue("");
+  await expect(page.getByRole("option", { name: topic })).toHaveCount(0);
+  expect(saved.has(`projects/${projectId}`)).toBe(false);
 });

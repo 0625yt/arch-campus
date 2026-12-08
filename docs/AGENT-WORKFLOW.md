@@ -81,3 +81,21 @@ Mac의 Claude Code에는 Codex 플러그인(`codex@openai-codex`)과 `codex-disp
 - `.env`·키·사용자 데이터는 Codex 프롬프트에 넣지 않는다.
 
 **서브에이전트 모델 (세부 작업도 성격에 맞게):** 단순 조회·탐색·검색("X가 어디 있어", 파일 훑기)은 가벼운 모델(haiku)의 서브에이전트(`Explore` 등)에 맡긴다. 리뷰·구현·DB 튜닝·우선순위는 sonnet, 디자인 시스템·아키텍처 설계는 opus. `.claude/agents/*.md`의 `model:`이 기본값이고, 메인 대화 모델은 그대로 둔다. 한도를 아끼기 위해 가벼운 일에 opus를 쓰지 않는다.
+
+## E. 개발 에이전트에 주는 프롬프트
+
+복합 작업이나 모호한 요청은 [요청 다듬기 스킬](../.agents/skills/refine-request/SKILL.md)로 정리하고 실행한다. 명확한 질문이나 작은 수정은 바로 처리한다. 프롬프트만 받고 싶으면 아래 명령을 쓰거나 "요청 다듬어줘"라고 말한다.
+
+### Codex
+
+`$refine-request 시간표 테스트가 CI에서 깨져. 원인 찾아서 고쳐줘.`
+
+목표, 근거, 제약, 검증이 들어간 Markdown 요청문을 반환한다. 별도로 콘솔에서 초안을 만들 때는 [OpenAI Playground](https://platform.openai.com/playground)의 **Generate**를 쓸 수 있다. [OpenAI 작성 가이드](https://developers.openai.com/api/docs/guides/prompt-generation)를 참고한다. [기존 대시보드 Prompt Optimizer](https://developers.openai.com/api/docs/guides/prompt-optimizer)는 2026-11-30 종료됐다.
+
+### Claude Code
+
+`/refine-request 시간표 테스트가 CI에서 깨져. 원인 찾아서 고쳐줘.`
+
+같은 내용을 Claude가 읽기 쉽게 XML 태그로 나눠 반환한다. 별도로 콘솔에서 초안을 만들 때는 [Claude Console](https://console.anthropic.com/)의 **Generate a prompt**, 기존 초안에는 [Prompt Improver](https://claude.com/resources/articles/prompt-improver)를 쓸 수 있다. [Claude 프롬프트 작성 가이드](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices)를 참고한다.
+
+다듬은 요청을 바로 실행하려면 "다듬고 실행해줘"를 덧붙인다. 콘솔에는 키·학생 데이터·비공개 로그를 제외한 작업 설명이나 합성 예시만 입력한다.

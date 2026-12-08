@@ -50,6 +50,10 @@ export interface Database {
       };
     };
     Functions: {
+      delete_assignment_project: {
+        Args: { p_owner: string; p_id: string };
+        Returns: undefined;
+      };
       save_assignment_workspace: {
         Args: {
           p_owner: string;
@@ -284,6 +288,12 @@ export interface Database {
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
     Tables: {
+      assignment_project_deletions: {
+        Row: { owner_id: string; id: string };
+        Insert: Database["public"]["Tables"]["assignment_project_deletions"]["Row"];
+        Update: never;
+        Relationships: [];
+      };
       assignment_workspaces: {
         Row: {
           owner_id: string;

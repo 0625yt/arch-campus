@@ -1,4 +1,4 @@
-// Real PostgreSQL checks for 0056 assignment workspaces. Everything runs in one
+// Real PostgreSQL checks for assignment workspace storage and deletion. Everything runs in one
 // transaction that is rolled back, so it is safe against a Preview database.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -67,6 +67,17 @@ try {
       ),
     );
   }
+  const deletionInstalled = await client.query(
+    "select to_regclass('public.assignment_project_deletions') is not null as ok",
+  );
+  if (!deletionInstalled.rows[0].ok) {
+    await client.query(
+      await readFile(
+        new URL("../supabase/migrations/0060_delete_assignment_projects.sql", import.meta.url),
+        "utf8",
+      ),
+    );
+  }
 
   const a = randomUUID();
   const b = randomUUID();
@@ -93,6 +104,14 @@ try {
         a,
         project,
       ])) === "42501",
+    );
+    check(
+      `${role}: cannot call deletion RPC`,
+      (await errorCode("select public.delete_assignment_project($1,$2)", [a, project])) === "42501",
+    );
+    check(
+      `${role}: cannot list deleted projects`,
+      (await errorCode("select id from public.assignment_project_deletions")) === "42501",
     );
   }
 
@@ -172,6 +191,51 @@ try {
     ).rowCount === 1,
   );
 
+  await client.query(
+    `insert into public.events (owner_id, kind, title, starts_at, assignment_project_id)
+     values ($1, 'assignment', '마감', now(), $3), ($2, 'assignment', '마감', now(), $3)`,
+    [a, b, project],
+  );
+  await as("service_role");
+  await client.query("select public.delete_assignment_project($1,$2)", [a, project]);
+  await client.query("select public.delete_assignment_project($1,$2)", [a, project]);
+  check("deleted project stays out of saved workspaces", !(await read(a, "projects", project)));
+  check(
+    "delayed saves cannot recreate a deleted project",
+    (await errorCode("select public.save_assignment_workspace($1,'projects',$2,'x',13,'{}')", [
+      a,
+      project,
+    ])) === "PT410",
+  );
+  check("deletion preserves the draft scope", Boolean(await read(a, "drafts", project)));
+  check(
+    "deletion preserves another owner's workspace",
+    Boolean(await read(b, "projects", project)),
+  );
+  check("deletion frees a quota slot", await save(a, "projects", randomUUID(), 1, {}));
+  await as(null);
+  check(
+    "both deadlines are kept and only the deleted owner's deadline is unlinked",
+    (
+      await client.query(
+        `select count(*) filter (where owner_id = $1 and assignment_project_id is null) = 1
+            and count(*) filter (where owner_id = $2 and assignment_project_id = $3) = 1 as ok
+           from public.events where owner_id in ($1, $2)`,
+        [a, b, project],
+      )
+    ).rows[0].ok,
+  );
+  check(
+    "a deadline saved after deletion stays in the calendar without a broken link",
+    (
+      await client.query(
+        `insert into public.events (owner_id, kind, title, starts_at, assignment_project_id)
+         values ($1, 'assignment', '새 마감', now(), $2) returning assignment_project_id`,
+        [a, project],
+      )
+    ).rows[0].assignment_project_id === null,
+  );
+
   // Deleting the account removes every workspace.
   await client.query("delete from auth.users where id = $1", [a]);
   check(
@@ -187,6 +251,11 @@ try {
     "other account kept",
     (await client.query("select 1 from public.assignment_workspaces where owner_id=$1", [b]))
       .rowCount === 1,
+  );
+  check(
+    "account deletion removes the project deletion record",
+    (await client.query("select 1 from public.assignment_project_deletions where owner_id=$1", [a]))
+      .rowCount === 0,
   );
   process.stdout.write(`${checks} assignment workspace checks passed; rolling back all changes.\n`);
 } catch (error) {
