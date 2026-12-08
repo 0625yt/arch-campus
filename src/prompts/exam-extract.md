@@ -53,7 +53,7 @@
         { "key": "D", "text": "..." }
       ],
       "answer": "B",
-      "explanation": "본문 105쪽 정답표에 'B'로 표시되어 있다.",
+      "explanation": null,
       "sourcePageNum": 12,
       "sourceQuote": "1. 다음 중 ... ① ... ② ... ③ ... ④ ... [정답: ②]",
       "needsManualCheck": false

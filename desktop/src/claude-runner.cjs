@@ -33,8 +33,18 @@ const TASK_MODEL = Object.freeze({
   quiz: "sonnet",
 });
 
+const ALLOWED_MODELS = new Set(["haiku", "sonnet"]);
+
+/** Own keys only, so names like "constructor" or "__proto__" never reach --model. */
 function modelForTask(task) {
-  return TASK_MODEL[task] ?? DEFAULT_MODEL;
+  return typeof task === "string" && Object.hasOwn(TASK_MODEL, task)
+    ? TASK_MODEL[task]
+    : DEFAULT_MODEL;
+}
+
+function checkedModel(model) {
+  if (!ALLOWED_MODELS.has(model)) throw new RunnerError("bad_model", "지원하지 않는 모델이에요.");
+  return model;
 }
 
 class RunnerError extends Error {
@@ -313,10 +323,14 @@ async function runStudyTask(input, options = {}) {
   // An empty folder, so Claude Code finds no project files or CLAUDE.md.
   const cwd = await mkdtemp(join(tmpdir(), "arch-campus-ai-"));
   try {
-    const child = spawnClaude(bin, studyArgs(options.model ?? modelForTask(input.task)), {
-      cwd,
-      timeoutMs: options.timeoutMs ?? RUN_TIMEOUT_MS,
-    });
+    const child = spawnClaude(
+      bin,
+      studyArgs(checkedModel(options.model ?? modelForTask(input.task))),
+      {
+        cwd,
+        timeoutMs: options.timeoutMs ?? RUN_TIMEOUT_MS,
+      },
+    );
     child.on("error", () => {});
     const timeoutMs = options.timeoutMs ?? RUN_TIMEOUT_MS;
     const collected = collect(child, MAX_STDOUT_BYTES, timeoutMs + 10_000);

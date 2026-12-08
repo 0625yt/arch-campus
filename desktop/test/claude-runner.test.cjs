@@ -153,6 +153,20 @@ test("light tasks use Haiku, heavy tasks Sonnet, never Opus", async () => {
   assert.equal(args[args.indexOf("--model") + 1], "sonnet");
 });
 
+test("inherited property names are not tasks and never reach --model", async () => {
+  for (const task of ["constructor", "__proto__", "toString", 1, null]) {
+    assert.equal(modelForTask(task), "sonnet");
+    assert.throws(() => buildStudyPrompt({ task, material }), { code: "bad_task" });
+  }
+  const { bin } = fakeClaude(`echo '{"type":"result","is_error":false,"result":"x"}'`);
+  await assert.rejects(
+    runStudyTask({ task: "ask", material, question: "q" }, { bin, model: "opus" }),
+    {
+      code: "bad_model",
+    },
+  );
+});
+
 test("quiz prompt keeps answers out of the question list", () => {
   const prompt = buildStudyPrompt({ task: "quiz", material });
   assert.match(prompt, /문제 사이에는 정답을 쓰지 않아요/);
