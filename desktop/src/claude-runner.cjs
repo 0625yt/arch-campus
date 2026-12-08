@@ -21,6 +21,22 @@ const LOGIN_TIMEOUT_MS = 5 * 60_000;
 const MAX_STDOUT_BYTES = 2 * 1024 * 1024;
 const DEFAULT_MODEL = "sonnet";
 
+/**
+ * Model per task, to spend the student's own plan only where quality needs it.
+ * Opus is never used. Answering one question about given material is light work
+ * (Haiku). Summaries and quizzes over up to 60k characters need Sonnet-level
+ * structure and distractor quality. Aliases follow the latest model of each tier.
+ */
+const TASK_MODEL = Object.freeze({
+  ask: "haiku",
+  summarize: "sonnet",
+  quiz: "sonnet",
+});
+
+function modelForTask(task) {
+  return TASK_MODEL[task] ?? DEFAULT_MODEL;
+}
+
 class RunnerError extends Error {
   constructor(code, message) {
     super(message);
@@ -297,7 +313,7 @@ async function runStudyTask(input, options = {}) {
   // An empty folder, so Claude Code finds no project files or CLAUDE.md.
   const cwd = await mkdtemp(join(tmpdir(), "arch-campus-ai-"));
   try {
-    const child = spawnClaude(bin, studyArgs(options.model), {
+    const child = spawnClaude(bin, studyArgs(options.model ?? modelForTask(input.task)), {
       cwd,
       timeoutMs: options.timeoutMs ?? RUN_TIMEOUT_MS,
     });
@@ -340,6 +356,8 @@ module.exports = {
   stopLogin,
   runStudyTask,
   studyArgs,
+  modelForTask,
+  TASK_MODEL,
   classifyFailure,
   quoteForCmd,
 };

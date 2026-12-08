@@ -37,7 +37,7 @@ PWA(`src/app/manifest.ts`)는 그대로 둔다. 휴대폰·태블릿은 PWA, 컴
 - `--tools ""`: 파일 읽기·명령 실행·웹 접근 도구를 모두 끈다.
 - `--strict-mcp-config --setting-sources ""`: 학생의 MCP 서버·설정·훅을 불러오지 않는다. 매번 빈 임시 폴더에서 실행해 CLAUDE.md도 읽지 않는다.
 - `--no-session-persistence`, 180초 시간 제한, 자료 6만 자·질문 2천 자 제한, 한 번에 한 작업만.
-- 기본 모델은 `sonnet`이다. 학생 요금제 한도를 아끼기 위해 Opus를 쓰지 않는다.
+- 모델은 작업별로 고른다(`TASK_MODEL`). 자료 속 질문 답하기는 `haiku`, 요약·문제 만들기는 `sonnet`. 학생 요금제 한도를 아끼기 위해 Opus는 쓰지 않는다. 2026-12-09 실제 Claude 계정으로 세 작업을 확인했다(질문 5초, 요약 11초, 문제 31초).
 - Google 로그인은 시스템 브라우저에서 진행한다. Google은 앱에 내장된 창의 로그인과 패스키를 막기 때문이다. 웹은 앱에서 시작한 로그인에 `desktop=1`을 붙이고, `/auth/callback`은 이때 코드를 교환하지 않고 `archcampus://auth/callback?code=…`로 앱에 넘긴다. 앱은 그 코드를 자기 창에서 `/auth/callback`으로 열어 교환을 마친다. PKCE 검증값 쿠키가 앱 창에만 있어서, 다른 프로그램이 코드를 가로채도 쓸 수 없다([deep-link.cjs](../desktop/src/deep-link.cjs)).
 - 앱 창은 arch-campus 주소와 Supabase 화면만 열고, 다른 사이트 링크는 기본 브라우저로 보낸다. 카메라·마이크 같은 권한 요청은 모두 거절한다.
 - 앱 창의 `window.archDesktop`는 모든 페이지에 노출되지만, 메인 프로세스가 호출한 페이지 주소를 확인해 arch-campus 주소(운영·archcampus.kr, 개발판은 localhost:3000 추가)의 최상위 화면만 받는다.
