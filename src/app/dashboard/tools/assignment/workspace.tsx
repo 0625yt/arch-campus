@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import type { ChatPlanT } from "@/lib/assignment-chat";
 import { findAssignmentDeadline } from "@/lib/assignment-deadline";
 import { REPORT_TYPES, type ReportType } from "@/lib/assignment-types";
@@ -40,8 +41,11 @@ import {
   type AssignmentSyncStatus,
   assignmentStorageKey,
   assignmentSyncLabels,
+  deleteAssignmentProject,
   loadAssignmentState,
+  loadDeletedAssignmentIds,
   readSavedAssignments,
+  removeSavedAssignments,
   saveAssignment,
   syncAssignmentState,
 } from "./assignment-storage";
@@ -207,6 +211,7 @@ export function AssignmentWorkspace({
   const [syncStatus, setSyncStatus] = useState<AssignmentSyncStatus>("waiting");
   const restored = useRef(false);
   const pending = useRef<AssignmentSnapshot<SavedAssignment> | null>(null);
+  const deletedProjects = useRef(new Set<string>());
   const version = useRef(0);
   const [savedProjects, setSavedProjects] = useState<
     { id: string; title: string; updatedAt: number }[]
@@ -214,6 +219,8 @@ export function AssignmentWorkspace({
   const [projectId, setProjectId] = useState<string | null>(null);
   const [storageReady, setStorageReady] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
+  const [deleteError, setDeleteError] = useState("");
 
   function restore(saved: SavedAssignment) {
     setStep(saved.step);
@@ -250,6 +257,63 @@ export function AssignmentWorkspace({
     );
   }
 
+  function startEmptyProject() {
+    version.current = 0;
+    restore({
+      step: 0,
+      files: [],
+      pasted: "",
+      library: [],
+      brief: null,
+      title: "",
+      rubric: "",
+      notes: "",
+      extra: "",
+      mode: "outline",
+      submitted: null,
+      activeResult: "report",
+      kinds: [],
+      reportType: "분석",
+      pages: "",
+      minutes: "",
+      slideCount: "",
+      jobs: {},
+      failures: {},
+      updatedAt: 0,
+    });
+    setProjectId(crypto.randomUUID());
+  }
+
+  function forgetDeletedProject(id: string) {
+    deletedProjects.current.add(id);
+    if (storageKey) {
+      try {
+        removeSavedAssignments(storageKey, [id]);
+      } catch {
+        // The server deletion still takes precedence over the local cache.
+      }
+    }
+    setSavedProjects((list) => list.filter((item) => item.id !== id));
+    setAccountProjects((list) => list.filter((item) => item.id !== id));
+  }
+
+  function resetDeletedProject(id: string) {
+    forgetDeletedProject(id);
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("project") === id) {
+      url.searchParams.delete("project");
+      window.history.replaceState(null, "", url);
+    }
+    startEmptyProject();
+  }
+
+  function finishSync(item: AssignmentSnapshot<SavedAssignment>, status: AssignmentSyncStatus) {
+    if (pending.current !== item) return;
+    setSyncStatus(status);
+    if (status === "saved" || status === "deleted") pending.current = null;
+    if (status === "deleted") resetDeletedProject(item.id);
+  }
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: Scope and explicit navigation control hydration.
   useEffect(() => {
     if (!storageKey) return;
@@ -258,9 +322,28 @@ export function AssignmentWorkspace({
     async function initialize() {
       try {
         const projects = readSavedAssignments<SavedAssignment>(key);
-        const list = projectList(projects);
-        const remote = await loadAssignmentState<AccountAssignment[]>(scope).catch(() => null);
+        const cachedIds = [...new Set(Object.keys(projects).concat(initialProject ?? []))];
+        const [accountList, deletedIds] = await Promise.all([
+          loadAssignmentState<AccountAssignment[]>(scope).catch(() => null),
+          scope === "projects" ? loadDeletedAssignmentIds(cachedIds).catch(() => []) : [],
+        ]);
         if (cancelled) return;
+        for (const id of deletedIds) {
+          deletedProjects.current.add(id);
+          delete projects[id];
+        }
+        if (deletedIds.length > 0) {
+          try {
+            removeSavedAssignments(key, deletedIds);
+          } catch {
+            // Deleted projects stay hidden for this session even if the cache is unavailable.
+          }
+        }
+        const list = projectList(projects);
+        const remote =
+          accountList?.filter(
+            (item) => scope !== "projects" || !deletedProjects.current.has(item.id),
+          ) ?? null;
         setAccountProjects(remote ?? []);
         const latest = remote?.[0];
         const id =
@@ -304,13 +387,17 @@ export function AssignmentWorkspace({
             setSyncStatus(remote ? "saving" : "offline");
             if (remote)
               void syncAssignmentState(scope, next).then((status) => {
-                if (!cancelled && pending.current === next) setSyncStatus(status);
+                if (!cancelled) finishSync(next, status);
               });
           } else {
             setSyncStatus(remote ? "saved" : "offline");
           }
         } else if (initialProject) {
-          setError("이 과제를 불러오지 못했어요. 다른 기기에서 저장했는지 확인해 주세요.");
+          setError(
+            deletedProjects.current.has(initialProject)
+              ? "이미 삭제된 과제예요."
+              : "이 과제를 불러오지 못했어요. 다른 기기에서 저장했는지 확인해 주세요.",
+          );
         }
         setSavedProjects(entry && id ? projectList({ ...projects, [id]: entry.snapshot }) : list);
         setProjectId(selected && id ? id : crypto.randomUUID());
@@ -330,6 +417,7 @@ export function AssignmentWorkspace({
   // biome-ignore lint/correctness/useExhaustiveDependencies: The saved list is an output of this effect.
   useEffect(() => {
     if (!storageReady || !storageKey || !projectId) return;
+    if (scope === "projects" && deletedProjects.current.has(projectId)) return;
     if (restored.current) {
       restored.current = false;
       return;
@@ -375,7 +463,11 @@ export function AssignmentWorkspace({
     };
     try {
       saveAssignment(storageKey, projectId, snapshot);
-      setSavedProjects(projectList(readSavedAssignments<SavedAssignment>(storageKey)));
+      const local = readSavedAssignments<SavedAssignment>(storageKey);
+      if (scope === "projects") {
+        for (const id of deletedProjects.current) delete local[id];
+      }
+      setSavedProjects(projectList(local));
     } catch {
       stored = false;
     }
@@ -389,11 +481,9 @@ export function AssignmentWorkspace({
     pending.current = next;
     setSyncStatus("saving");
     const sync = () => {
+      if (pending.current !== next) return;
       void syncAssignmentState(scope, next).then((status) => {
-        if (pending.current === next) {
-          setSyncStatus(status);
-          if (status === "saved") pending.current = null;
-        }
+        finishSync(next, status);
       });
     };
     if (stored) {
@@ -428,12 +518,13 @@ export function AssignmentWorkspace({
     failures,
   ]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Retry the current snapshot without resubscribing after each edit.
   useEffect(() => {
     function retry() {
       const item = pending.current;
       if (item)
         void syncAssignmentState(scope, item).then((status) => {
-          if (pending.current === item) setSyncStatus(status);
+          finishSync(item, status);
         });
     }
     window.addEventListener("online", retry);
@@ -457,10 +548,17 @@ export function AssignmentWorkspace({
       if (id) {
         setBusy("과제를 불러오는 중");
         const local = readSavedAssignments<SavedAssignment>(storageKey)[id];
-        const entry = await loadAssignmentState<AssignmentSnapshot<SavedAssignment> | null>(
-          scope,
-          id,
-        ).catch(() => null);
+        const [entry, deleted] = await Promise.all([
+          loadAssignmentState<AssignmentSnapshot<SavedAssignment> | null>(scope, id).catch(
+            () => null,
+          ),
+          scope === "projects" && local ? loadDeletedAssignmentIds([id]).catch(() => []) : [],
+        ]);
+        if (deleted.length > 0) {
+          forgetDeletedProject(id);
+          setError("이미 삭제된 과제예요.");
+          return;
+        }
         const saved = entry && entry.version >= (local?.updatedAt ?? 0) ? entry.snapshot : local;
         if (!saved) {
           setError("과제를 불러오지 못했어요. 연결을 확인하고 다시 열어 주세요.");
@@ -481,32 +579,31 @@ export function AssignmentWorkspace({
         restore(saved);
         setProjectId(id);
       } else {
-        restore({
-          step: 0,
-          files: [],
-          pasted: "",
-          library: [],
-          brief: null,
-          title: "",
-          rubric: "",
-          notes: "",
-          extra: "",
-          mode: "outline",
-          submitted: null,
-          activeResult: "report",
-          kinds: [],
-          reportType: "분석",
-          pages: "",
-          minutes: "",
-          slideCount: "",
-          jobs: {},
-          failures: {},
-          updatedAt: 0,
-        });
-        setProjectId(crypto.randomUUID());
+        startEmptyProject();
       }
     } catch {
       setSaveFailed(true);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function confirmDeletion() {
+    if (!deleteTarget || busy) return;
+    const { id } = deleteTarget;
+    setDeleteError("");
+    setBusy("과제를 삭제하는 중");
+    try {
+      await deleteAssignmentProject(id);
+      if (pending.current?.id === id) pending.current = null;
+      resetDeletedProject(id);
+      setDeleteTarget(null);
+      setError("");
+      setSaveFailed(false);
+      setSyncStatus("deleted");
+      requestAnimationFrame(() => headerRef.current?.focus());
+    } catch {
+      setDeleteError("과제를 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.");
     } finally {
       setBusy("");
     }
@@ -677,6 +774,7 @@ export function AssignmentWorkspace({
       projectOptions.set(item.id, { ...item, version: item.updatedAt });
   }
   const projects = [...projectOptions.values()].sort((a, b) => b.updatedAt - a.updatedAt);
+  const currentProject = projects.find((item) => item.id === projectId);
 
   if (storageKey && !storageReady)
     return (
@@ -713,15 +811,28 @@ export function AssignmentWorkspace({
               </select>
             </label>
           )}
-          {!conversationId && projectId && projects.some(({ id }) => id === projectId) && (
-            <button
-              type="button"
-              disabled={!!busy}
-              className="min-h-11 rounded-lg px-2 text-accent hover:bg-surface"
-              onClick={() => switchProject("")}
-            >
-              새 과제 시작
-            </button>
+          {!conversationId && currentProject && (
+            <>
+              <button
+                type="button"
+                disabled={!!busy}
+                className="min-h-11 rounded-lg px-2 text-accent hover:bg-surface"
+                onClick={() => switchProject("")}
+              >
+                새 과제 시작
+              </button>
+              <button
+                type="button"
+                disabled={!!busy}
+                className="min-h-11 rounded-lg px-2 text-fg-muted hover:bg-surface hover:text-fg disabled:opacity-45"
+                onClick={() => {
+                  setDeleteError("");
+                  setDeleteTarget(currentProject);
+                }}
+              >
+                과제 삭제
+              </button>
+            </>
           )}
           <span role="status">
             {saveFailed && syncStatus !== "saved"
@@ -729,6 +840,24 @@ export function AssignmentWorkspace({
               : assignmentSyncLabels[syncStatus] || "입력하면 자동 저장돼요."}
           </span>
         </div>
+      )}
+      {deleteTarget && (
+        <ConfirmDialog
+          open
+          title="저장한 과제를 삭제할까요?"
+          description={`“${deleteTarget.title}” 과제를 삭제하면 되돌릴 수 없어요.\n캘린더 마감 일정과 이전 생성 결과는 유지돼요.`}
+          confirmLabel="과제 삭제"
+          destructive
+          focusCancel
+          onConfirm={confirmDeletion}
+          onClose={() => setDeleteTarget(null)}
+        >
+          {deleteError && (
+            <p className="text-sm text-fg" role="alert">
+              {deleteError}
+            </p>
+          )}
+        </ConfirmDialog>
       )}
       <ol aria-label="과제 준비 단계" className="grid grid-cols-4 gap-1.5">
         {steps.map((label, index) => (
