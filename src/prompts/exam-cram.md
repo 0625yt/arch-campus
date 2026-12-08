@@ -71,26 +71,35 @@ interface ExamCramInput {
         "Peterson을 'while(turn==j)'으로만 외움 — flag 배열 함께 봐야 함",
         "세마포어 P/V를 critical section 안에 두기 — 밖에 둬야 함"
       ]
+    },
+    {
+      "name": "CPU 스케줄링",
+      "weight": 0.55,
+      "basedOnMaterialIds": ["mat_def"],
+      "evidence": "SJF는 평균 대기 시간을 최소화하지만 실행 시간 예측이 필요하다",
+      "priority": "high",
+      "mustReview": ["FCFS·SJF·RR 평균 대기 시간 계산", "RR 타임 퀀텀 크기의 영향"],
+      "commonMistakes": ["RR 계산에서 문맥 교환 시점을 빼먹음"]
     }
   ],
   "schedule": [
     {
       "order": 1,
-      "durationMin": 30,
+      "durationMin": 45,
       "topicName": "프로세스 동기화",
       "mode": "read",
       "checkpoint": "임계 구역 3조건을 자료 보지 않고 종이에 써볼 수 있어요?"
     },
     {
       "order": 2,
-      "durationMin": 25,
+      "durationMin": 35,
       "topicName": "프로세스 동기화",
       "mode": "quiz",
       "checkpoint": "Peterson 알고리즘 빈칸 채우기 직접 풀어봤어요?"
     },
     {
       "order": 3,
-      "durationMin": 20,
+      "durationMin": 40,
       "topicName": "CPU 스케줄링",
       "mode": "read",
       "checkpoint": "FCFS / SJF / RR 평균 대기 시간 계산 방법 말할 수 있어요?"
@@ -104,10 +113,10 @@ interface ExamCramInput {
     },
     {
       "order": 5,
-      "durationMin": 40,
-      "topicName": "프로세스 동기화",
+      "durationMin": 50,
+      "topicName": "CPU 스케줄링",
       "mode": "review-mistakes",
-      "checkpoint": "위 commonMistakes 2개를 자료에서 다시 확인했어요?"
+      "checkpoint": "RR 계산 실수 사례를 자료 예제로 다시 풀어봤어요?"
     }
   ],
   "finalTips": [
@@ -214,7 +223,7 @@ interface ExamCramInput {
 ```
 → 합 120분. 180분의 90~110% (162~198분) 벗어남. 60분 부족.
 
-### ✅ 수정 — 블록 3개로 180분 채움
+### ✅ 수정 — 블록 3개로 180분 채움 (schedule 부분만 발췌)
 
 ```json
 {
