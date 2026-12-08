@@ -93,4 +93,4 @@ GitHub Actions의 **Desktop release** 워크플로([desktop-release.yml](../.git
 - 코드 서명: Mac은 Apple Developer ID 서명·공증, Windows는 코드 서명 인증서. 서명 없이 배포하면 설치 때 경고가 뜬다.
 - 앱 아이콘. 서명 후에는 자동 업데이트를 electron-updater로 바꿀지 다시 판단.
 - 결과 저장: 지금은 화면에만 보여준다. 공부 자료·문제 목록에 저장하는 연결은 다음 단계.
-- 랜딩 페이지의 설치 안내와 다운로드 버튼.
+- [운영 랜딩](https://archcampus.kr/)의 설치 링크와 첫 실행 안내를 따라 Mac·Windows에서 실제 설치와 첫 실행을 확인한다.

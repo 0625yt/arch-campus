@@ -5,16 +5,24 @@ test("시간표와 목록에서 강의실을 확인하고 기존 강의 수정�
     (page.viewportSize()?.width ?? 1280) < 1024,
     "the weekly timetable is wide-screen only",
   );
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.setFixedTime(new Date("2026-09-10T00:30:00Z"));
   await page.goto("/dev/campus-preview");
   const timetable = page.getByRole("region", { name: "내 강의 시간표", exact: true });
   const gridCourse = timetable.getByRole("button", { name: /^자료구조 09:00/ }).first();
   await expect(gridCourse.getByText("공학관 302", { exact: true })).toBeVisible();
   await expect(gridCourse).toHaveAccessibleName(/공학관 302/);
+  // The server renders its own time before the client applies the fixed clock.
+  await expect(timetable.locator('time[datetime="09:30"]')).toBeVisible();
+  const nowLine = timetable.locator("[data-now-line]");
+  await expect(nowLine).toBeVisible();
   const courseBounds = await gridCourse.boundingBox();
-  const timeBounds = await timetable.locator("[data-now-line]").boundingBox();
+  const timeBounds = await nowLine.boundingBox();
+  if (!courseBounds || !timeBounds) {
+    throw new Error("Timetable card or current-time line is hidden");
+  }
   // Thursday's current-time marker must not cover the room in Monday's class.
-  expect(timeBounds?.x).toBeGreaterThan((courseBounds?.x ?? 0) + (courseBounds?.width ?? 0));
+  expect(timeBounds.x).toBeGreaterThan(courseBounds.x + courseBounds.width);
 
   await timetable.getByRole("button", { name: "목록", exact: true }).click();
   const agenda = page.getByRole("region", { name: "요일별 강의 목록" });
