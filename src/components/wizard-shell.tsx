@@ -79,11 +79,35 @@ export function useRewriteInEditor(editorTab: number) {
   const [focusPending, setFocusPending] = useState(false);
   const editorRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    if (!focusPending || tab !== editorTab) return;
-    setFocusPending(false);
-    const field = editorRef.current?.querySelector<HTMLTextAreaElement>("textarea");
-    field?.focus({ preventScroll: true });
-    (field ?? editorRef.current)?.scrollIntoView({ block: "center" });
+    if (!focusPending) return;
+    // The student moved to another tab before the editor was ready: drop the request.
+    if (tab !== editorTab) {
+      setFocusPending(false);
+      return;
+    }
+    const root = editorRef.current;
+    if (!root) return;
+    root.scrollIntoView({ block: "start" });
+    // Saved edits can still be loading with the fields disabled; wait for an enabled one.
+    const tryFocus = () => {
+      const field = root.querySelector<HTMLTextAreaElement>("textarea:not([disabled])");
+      if (!field) return false;
+      field.focus({ preventScroll: true });
+      field.scrollIntoView({ block: "center" });
+      setFocusPending(false);
+      return true;
+    };
+    if (tryFocus()) return;
+    const observer = new MutationObserver(() => {
+      if (tryFocus()) observer.disconnect();
+    });
+    observer.observe(root, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["disabled"],
+    });
+    return () => observer.disconnect();
   }, [focusPending, tab, editorTab]);
   return {
     tab,

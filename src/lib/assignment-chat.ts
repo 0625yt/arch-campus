@@ -158,6 +158,7 @@ export function formatChatReplyText(reply: AssignmentChatReplyT) {
       .join(reply.format ? "\n" : "\n\n");
   }
   return [
+    WIZARD_DRAFT_NOTICE,
     reply.heading,
     body,
     reply.question,

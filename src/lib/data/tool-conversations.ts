@@ -199,6 +199,8 @@ export function toolJob(job: JobView): ToolJob {
   }
   return {
     id: job.id,
+    tool: job.tool,
+    generationId: job.generationId,
     status: job.status,
     request: input.join("\n\n"),
     result: Array.from(sections).join("\n\n").slice(0, 30000),

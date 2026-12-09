@@ -31,6 +31,10 @@ export type ToolTurn = {
 };
 export type ToolJob = {
   id: string;
+  /** The wizard that ran the job, e.g. "presentation". */
+  tool: string;
+  /** History record of the result, when the wizard saved one. */
+  generationId: string | null;
   status: "pending" | "running" | "done" | "error" | "cancelled";
   request: string;
   result: string;

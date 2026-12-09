@@ -468,7 +468,7 @@ export function WizardDraft({
                 id={`${editorId}-${part.id}`}
                 disabled={loading}
                 rows={part.text ? 5 : 2}
-                className="mt-1 block w-full rounded-xl border border-[var(--color-apple-hairline)] px-3 py-2 text-sm leading-relaxed wght-450"
+                className="mt-1 block w-full rounded-xl border border-[var(--color-apple-hairline)] px-3 py-2 text-sm leading-relaxed wght-450 transition-colors focus:border-[var(--color-apple-action)] focus:shadow-[0_0_0_3px_var(--color-accent-soft)]"
                 placeholder="내 표현으로 작성"
                 value={edits[part.id] ?? part.text ?? ""}
                 onChange={(event) => edit(part.id, event.currentTarget.value)}

@@ -6,6 +6,7 @@ import { loadToolThread, toolJob } from "@/lib/data/tool-conversations";
 import { kstDateKey, kstTimeLabel } from "@/lib/kst";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import { ConversationToolKey, toolLabels } from "@/lib/tool-conversations";
+import { WIZARD_DRAFT_NOTICE } from "@/lib/wizard-limits";
 
 const cache = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
 const timestamp = (date: string) => `${kstDateKey(date)} ${kstTimeLabel(date)} (한국 시간)`;
@@ -36,7 +37,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         `기록된 생성 모델 · ${job.modelId ?? "저장된 정보 없음"}`,
         `생성 시각 · ${timestamp(job.finishedAt ?? job.createdAt)}`,
         `입력과 과제 조건\n${detail.request}`,
-        `생성 결과\n${detail.result}`,
+        // detail.result is already capped, so the closing warning always survives.
+        `생성 결과\n${WIZARD_DRAFT_NOTICE}\n\n${detail.result}\n\n${WIZARD_DRAFT_NOTICE}`,
         ...detail.evidence,
       );
     }

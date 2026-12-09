@@ -724,6 +724,16 @@ export function AssignmentChat({
                             : "결과를 생성하는 중이에요."}
                       </p>
                     )}
+                    {job.status === "done" &&
+                      job.generationId &&
+                      REWRITABLE_TOOLS.has(job.tool) && (
+                        <Link
+                          href={`/dashboard/history/${job.generationId}`}
+                          className="inline-flex min-h-12 items-center rounded-full bg-accent px-6 text-[15px] wght-620 text-on-accent"
+                        >
+                          내 표현으로 다시 쓰기
+                        </Link>
+                      )}
                   </section>
                 )}
                 {olderTurns && (
@@ -777,7 +787,9 @@ export function AssignmentChat({
                     aria-label="과제 마무리 결과"
                   >
                     <h2 className="mb-2 text-sm wght-700">마무리 정리</h2>
+                    <AiDraftNotice className="mb-3" />
                     <Answer key={final.heading} reply={final} copyLabel="정리 복사" />
+                    <AiDraftNotice className="mt-3" />
                   </section>
                 )}
 
@@ -1058,6 +1070,9 @@ function AnswerFormatPicker({
     </label>
   );
 }
+
+/** Saved body drafts whose history page has an editor for rewriting in the student's words. */
+const REWRITABLE_TOOLS = new Set(["presentation", "report-structure", "book-review"]);
 
 function Answer({
   reply,

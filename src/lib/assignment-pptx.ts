@@ -140,14 +140,16 @@ export function buildAssignmentDeck(
         },
       );
     }
-    slide.addText("AI 초안 · 발표 전 내용과 출처 확인", {
+    slide.addText(WIZARD_DRAFT_NOTICE, {
       x: 0.72,
       y: 7.0,
       w: 11,
       h: 0.2,
       margin: 0,
       fontFace,
+      fit: "shrink",
       fontSize: 9,
+      bold: true,
       color: highlighted ? "C8DEDB" : muted,
     });
     slide.addText(`${index + 1} / ${parts.length}`, {
@@ -168,6 +170,7 @@ export function buildAssignmentDeck(
         part.text?.trim() || "대본을 작성할 부분",
         `리허설 메모 — ${part.rehearsalNote}`,
         ...(part.references ?? []).map((ref) => `${referenceLabel(ref)} — ${ref.quote}`),
+        WIZARD_DRAFT_NOTICE,
       ].join("\n\n"),
     );
   }

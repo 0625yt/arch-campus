@@ -5,6 +5,7 @@ import { REPORT_TYPES } from "@/lib/assignment-types";
 import { PRESENTATION_MINUTES } from "@/lib/assignment-workspace";
 import { tryGetOwnerId } from "@/lib/auth";
 import {
+  BookReviewOutput,
   ChecklistOutput,
   type ChecklistOutputT,
   ExamCramOutput,
@@ -15,6 +16,7 @@ import {
   type ReportStructureOutputT,
 } from "@/lib/schemas";
 import { getAdminSupabase } from "@/lib/supabase/admin";
+import { BookReviewResultView } from "../../tools/book-review/wizard";
 import { ExamCramResultCard } from "../../tools/exam-cram/wizard";
 import { PresentationResultCard } from "../../tools/presentation/wizard";
 import { ReportChecklistResultCard } from "../../tools/report-checklist/wizard";
@@ -94,6 +96,13 @@ function ResultBody({ tool, payload }: { tool: string; payload: Record<string, u
         goal={asGoal(payload.goal) ?? "이해"}
       />
     );
+  }
+
+  if (tool === "book-review") {
+    // Old records may carry an older model watermark; the view always shows the current one.
+    const output = parseOutput(BookReviewOutput, payload.output);
+    if (!output) return <UnavailableNotice tool={tool} />;
+    return <BookReviewResultView output={output} />;
   }
 
   if (tool === "wizard-cram") {
