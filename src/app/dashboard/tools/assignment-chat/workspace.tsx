@@ -33,6 +33,7 @@ import {
   assignmentResponse,
   uploadAssignmentPdf,
 } from "@/lib/assignment-workspace-client";
+import { isImeComposing } from "@/lib/ime";
 import { keyedItems } from "@/lib/keyed-items";
 import {
   type ConversationTool,
@@ -846,7 +847,7 @@ export function AssignmentChat({
                           if (
                             (event.metaKey || event.ctrlKey) &&
                             event.key === "Enter" &&
-                            !event.nativeEvent.isComposing
+                            !isImeComposing(event.nativeEvent)
                           ) {
                             event.preventDefault();
                             void turn("chat");

@@ -1,6 +1,7 @@
 "use client";
 
 import { type KeyboardEvent, useRef, useState } from "react";
+import { isImeComposing } from "@/lib/ime";
 
 /**
  * 메시지 입력 — 한글 IME 가드(isComposing) 포함.
@@ -28,7 +29,7 @@ export function ChatComposer({
   function handleKey(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key !== "Enter") return;
     // 한글 IME 조합 중에는 Enter가 후보 확정. 전송 X.
-    if (e.nativeEvent.isComposing) return;
+    if (isImeComposing(e.nativeEvent)) return;
     if (e.shiftKey) return;
     e.preventDefault();
     submit();

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { isImeComposing } from "@/lib/ime";
 
 export interface ChatThreadSummary {
   id: string;
@@ -173,7 +174,7 @@ function ThreadRow({
           maxLength={100}
           onChange={(e) => onChangeRename(e.target.value)}
           onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing) return;
+            if (isImeComposing(e.nativeEvent)) return;
             if (e.key === "Enter") {
               e.preventDefault();
               void onSubmitRename();

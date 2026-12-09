@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { prepareChatHistory, readChatResponse } from "@/lib/chat-client";
+import { isImeComposing } from "@/lib/ime";
 
 type Role = "user" | "assistant";
 
@@ -157,7 +158,7 @@ export function ChatView() {
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+    if (e.key === "Enter" && !e.shiftKey && !isImeComposing(e.nativeEvent)) {
       e.preventDefault();
       void send(draft);
     }

@@ -20,6 +20,7 @@ import { QuizQuestionPrompt } from "@/components/quiz-passage";
 import { SelfAssessmentControl } from "@/components/self-assessment-control";
 import { clientErrorMessage } from "@/lib/client-error";
 import type { QuizSolveView } from "@/lib/data/quizzes";
+import { isImeComposing } from "@/lib/ime";
 import { QuizResultView, type ResultQuestion } from "./quiz-result-view";
 
 type SolveMode = "practice" | "exam";
@@ -821,7 +822,7 @@ function SolveSection({
                   enterKeyHint={examMode ? "done" : "go"}
                   onKeyDown={(e) => {
                     // Korean IME: Enter that ends a syllable composition is not a submit.
-                    if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                    if (e.key !== "Enter" || isImeComposing(e.nativeEvent)) return;
                     e.preventDefault();
                     if (examMode) e.currentTarget.blur();
                     else void onConfirm();

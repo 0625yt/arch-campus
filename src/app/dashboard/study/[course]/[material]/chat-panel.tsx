@@ -43,6 +43,8 @@ export function ChatPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  // A failed list load still unlocks the composer, but the next open retries the list.
+  const [listFailed, setListFailed] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -77,6 +79,7 @@ export function ChatPanel({
         if (cancelled) return;
         if (!body.ok) {
           setError(body.error ?? "대화 목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.");
+          setListFailed(true);
           setHydrated(true);
           return;
         }
@@ -96,6 +99,7 @@ export function ChatPanel({
               "대화 목록을 불러오지 못했어요. 연결을 확인하고 다시 열어 주세요.",
             ),
           );
+          setListFailed(true);
           setHydrated(true);
         }
       }
@@ -104,6 +108,14 @@ export function ChatPanel({
       cancelled = true;
     };
   }, [open, materialId, hydrated, loadMessagesFor]);
+
+  // The panel stays mounted while closed, so reset a failed load on close to retry on reopen.
+  useEffect(() => {
+    if (open || !listFailed) return;
+    setListFailed(false);
+    setHydrated(false);
+    setError(null);
+  }, [open, listFailed]);
 
   // thread 선택 — 다른 대화로 전환
   const selectThread = useCallback(
@@ -277,7 +289,7 @@ export function ChatPanel({
       <button
         type="button"
         aria-label="자료 챗 닫기"
-        className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm md:hidden"
+        className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm md:hidden print:hidden"
         onClick={onClose}
       />
 
@@ -286,7 +298,7 @@ export function ChatPanel({
           dvh(visualViewport 반영)로 입력창이 항상 보이게.
           데스크탑(md↑)에선 sidebar fixed라 무관. */}
       <aside
-        className="fixed inset-x-0 top-0 z-50 flex h-dvh flex-col bg-white md:inset-y-0 md:right-0 md:left-auto md:h-auto md:w-[380px] md:border-l md:border-[var(--color-apple-hairline)] md:shadow-xl"
+        className="fixed inset-x-0 top-0 z-50 flex h-dvh flex-col bg-white md:inset-y-0 md:right-0 md:left-auto md:h-auto md:w-[380px] md:border-l md:border-[var(--color-apple-hairline)] md:shadow-xl print:hidden"
         aria-label="자료 챗"
       >
         <header className="border-b border-[var(--color-apple-hairline)] px-5 py-3.5">

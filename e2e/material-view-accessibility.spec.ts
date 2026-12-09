@@ -175,3 +175,66 @@ test.describe("휴대폰 폭", () => {
     await expect(bar).toHaveCount(0);
   });
 });
+
+test.describe("자료 채팅 목록", () => {
+  test.use({ viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false });
+
+  test("대화 목록을 한 번 못 불러와도 창을 다시 열면 다시 불러온다", async ({ page }) => {
+    // Fail until the test flips this; dev StrictMode may fetch the list twice per open.
+    let failing = true;
+    let callsAfterRecovery = 0;
+    await page.route("**/api/chat/threads?materialId=*", async (route) => {
+      if (failing) {
+        await route.fulfill({ status: 500, json: { ok: false, error: "잠시 문제가 있어요" } });
+        return;
+      }
+      callsAfterRecovery += 1;
+      await route.fulfill({
+        json: {
+          ok: true,
+          threads: [
+            {
+              id: "thread-1",
+              title: "간격 효과 질문",
+              last_message_at: "2026-12-09T10:00:00Z",
+              created_at: "2026-12-09T09:00:00Z",
+            },
+          ],
+        },
+      });
+    });
+    await page.route("**/api/chat/threads/thread-1/messages", async (route) => {
+      await route.fulfill({
+        json: {
+          ok: true,
+          messages: [
+            {
+              id: "m1",
+              role: "assistant",
+              content: "간격 효과는 나눠서 복습할 때 오래 남는다는 뜻이에요.",
+              citations: [],
+              created_at: "2026-12-09T10:00:00Z",
+            },
+          ],
+        },
+      });
+    });
+
+    await page.goto("/dev/landing-material-preview");
+    const open = page.getByRole("button", { name: "이 자료 같이 보기" });
+    const chat = page.getByRole("complementary", { name: "자료 챗" });
+
+    await open.click();
+    await expect(chat.getByText("잠시 문제가 있어요")).toBeVisible();
+    failing = false;
+    await chat.getByRole("button", { name: "닫기" }).click();
+    await expect(chat).toHaveCount(0);
+
+    await open.click();
+    await expect(
+      chat.getByText("간격 효과는 나눠서 복습할 때 오래 남는다는 뜻이에요."),
+    ).toBeVisible();
+    await expect(chat.getByText("잠시 문제가 있어요")).toHaveCount(0);
+    expect(callsAfterRecovery).toBeGreaterThan(0);
+  });
+});

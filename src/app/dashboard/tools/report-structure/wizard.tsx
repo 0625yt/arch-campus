@@ -11,6 +11,7 @@ import {
 import { WizardWatermark } from "@/components/wizard-shell";
 import { REPORT_TYPES, type ReportType } from "@/lib/assignment-types";
 import { useJob } from "@/lib/hooks/use-job";
+import { isImeComposing } from "@/lib/ime";
 import { keyedItems } from "@/lib/keyed-items";
 import type { ReportStructureOutputT } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
@@ -19,7 +20,6 @@ import {
   WIZARD_NOTES_LIMIT,
   WIZARD_RUBRIC_LIMIT,
 } from "@/lib/wizard-limits";
-
 import {
   NumericChoice,
   OutputChoice,
@@ -297,7 +297,7 @@ function StepTopic({
         value={topic}
         onChange={(e) => setTopic(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.nativeEvent.isComposing && canNext) onNext();
+          if (e.key === "Enter" && !isImeComposing(e.nativeEvent) && canNext) onNext();
         }}
         placeholder="리포트 주제를 한 줄로"
         maxLength={200}
