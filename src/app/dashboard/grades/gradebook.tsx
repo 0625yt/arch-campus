@@ -69,7 +69,6 @@ export function Gradebook({
           <Link href={`/dashboard?term=${selectedKey}`} className={styles.backLink}>
             <ArrowLeft size={15} aria-hidden /> 내 캠퍼스
           </Link>
-          <p className={styles.eyebrow}>ACADEMIC RECORD</p>
           <h1>내 성적</h1>
           <p className={styles.description}>
             학기별 수강 과목과 학점을 정리하면 4.5 만점 평점을 자동으로 계산해요.
@@ -393,7 +392,6 @@ function SemesterGoalPanel({
   return (
     <section className={styles.goalPanel}>
       <div className={styles.goalIntro}>
-        <p>SEMESTER TARGET</p>
         <h2>이번 학기 목표</h2>
         <span>
           {comparison === null

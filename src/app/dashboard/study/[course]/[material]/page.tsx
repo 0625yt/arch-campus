@@ -556,10 +556,7 @@ function MaterialQuizzes({
   return (
     <section className={className}>
       <header className="flex items-baseline justify-between gap-3">
-        <h2
-          className="text-[14px] wght-620 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]"
-          style={{ letterSpacing: "0.06em" }}
-        >
+        <h2 className="text-[14px] wght-620 text-[var(--color-apple-muted)]">
           이 자료로 만든 문제 · {quizzes.length}세트
         </h2>
         <Link
@@ -585,7 +582,7 @@ function MaterialQuizzes({
               >
                 <div className="flex items-baseline justify-between gap-3">
                   <span
-                    className="text-[11px] wght-560 uppercase tracking-[0.06em]"
+                    className="text-[11px] wght-560"
                     style={{ color: dotColor, letterSpacing: "0.06em" }}
                   >
                     {q.difficulty} · {q.questionCount}문제

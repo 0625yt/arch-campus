@@ -144,7 +144,7 @@ function PendingQuizCard({
         />
         <div className="relative flex items-baseline justify-between gap-2">
           <p
-            className="min-w-0 flex-1 truncate text-[10.5px] wght-700 uppercase tracking-[0.06em]"
+            className="min-w-0 flex-1 truncate text-[10.5px] wght-700"
             style={{ color: `light-dark(${inkColor}, ${inkColorDark})` }}
           >
             {pending.courseName ?? "자료"}
@@ -216,7 +216,7 @@ function QuizCard({
       >
         <div className="relative flex items-baseline justify-between gap-2">
           <p
-            className="min-w-0 flex-1 truncate text-[10.5px] wght-700 uppercase tracking-[0.06em]"
+            className="min-w-0 flex-1 truncate text-[10.5px] wght-700"
             style={{ color: `light-dark(${inkColor}, ${inkColorDark})` }}
           >
             {quiz.courseName ?? "자료"}

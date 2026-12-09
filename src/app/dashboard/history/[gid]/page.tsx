@@ -68,7 +68,7 @@ export default async function HistoryDetailPage({ params }: { params: Promise<{ 
             <span className="transition-transform group-hover:-translate-x-0.5">‹</span>
             기록
           </Link>
-          <span className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+          <span className="text-[11px] wght-560 text-[var(--color-apple-muted)]">
             {createdAtLabel}
           </span>
         </header>

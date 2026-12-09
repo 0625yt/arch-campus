@@ -526,7 +526,7 @@ function StepMaterials({
 
       {hasMaterials ? (
         <div className="mt-8 flex flex-col gap-5">
-          <p className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+          <p className="text-[12px] wght-560 text-[var(--color-apple-muted)]">
             {selectedIds.size} / {WIZARD_MATERIAL_LIMIT}개 선택
           </p>
           <label className="flex flex-col gap-1.5 text-sm">
@@ -679,7 +679,7 @@ function AdditionalRequestField({
     <div className="mt-6 flex flex-col gap-2">
       <label
         htmlFor={id}
-        className="flex items-center gap-1.5 text-[11.5px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]"
+        className="flex items-center gap-1.5 text-[11.5px] wght-560 text-[var(--color-apple-muted)]"
       >
         내 주장·조사 메모 (선택)
       </label>
@@ -726,9 +726,7 @@ function SummaryBox({ summary }: { summary: Answers }) {
 function RunningCard({ topic }: { topic: string }) {
   return (
     <div className="rounded-[18px] bg-white p-7 sm:p-10">
-      <p className="text-[11.5px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-        만드는 중
-      </p>
+      <p className="text-[11.5px] wght-560 text-[var(--color-apple-muted)]">만드는 중</p>
       <h2
         className="mt-2 text-[20px] leading-[1.3] wght-620 text-[var(--color-apple-ink)] sm:text-[22px]"
         style={{ letterSpacing: "-0.012em" }}
@@ -779,7 +777,7 @@ export function PresentationResultCard({
     <div className="fade-up flex flex-col gap-6">
       {/* Hero */}
       <section className="rounded-[18px] bg-white p-7 sm:p-9">
-        <p className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-action)]">
+        <p className="text-[12px] wght-560 text-[var(--color-apple-action)]">
           {guide ? "슬라이드 구성" : "발표 초안"} · {output.outline.length}장 ·{" "}
           {formatSec(totalSec)}
         </p>
@@ -833,7 +831,7 @@ export function PresentationResultCard({
                               {formatSec(s.estimatedSec)}
                             </span>
                           </div>
-                          <p className="mt-1 text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-action)]">
+                          <p className="mt-1 text-[12px] wght-560 text-[var(--color-apple-action)]">
                             {s.purpose}
                           </p>
                           <ul
@@ -848,7 +846,7 @@ export function PresentationResultCard({
                             ))}
                           </ul>
                           <div className="mt-3 rounded-[8px] border-l-2 border-[var(--color-apple-action)] bg-[var(--color-apple-pearl)] px-3 py-2">
-                            <p className="text-[10.5px] wght-700 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+                            <p className="text-[10.5px] wght-700 text-[var(--color-apple-muted)]">
                               스피커 노트
                             </p>
                             <p
@@ -920,7 +918,7 @@ export function PresentationResultCard({
                             {q.question}
                           </h4>
                         </div>
-                        <p className="mt-2 text-[11.5px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+                        <p className="mt-2 text-[11.5px] wght-560 text-[var(--color-apple-muted)]">
                           의도 · {q.intent}
                         </p>
                         <p
@@ -1051,9 +1049,7 @@ function StepQuestion({ question, hint }: { question: string; hint: string }) {
 function FieldGroup({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-2.5">
-      <span className="text-[11.5px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-        {label}
-      </span>
+      <span className="text-[11.5px] wght-560 text-[var(--color-apple-muted)]">{label}</span>
       {children}
     </div>
   );

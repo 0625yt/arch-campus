@@ -264,9 +264,7 @@ function RunningStep({
   return (
     <div className="flex flex-col gap-6 py-4">
       <div className="rounded-[12px] bg-[var(--color-apple-pearl)] px-4 py-3.5">
-        <p className="text-[11.5px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-          만드는 중
-        </p>
+        <p className="text-[11.5px] wght-560 text-[var(--color-apple-muted)]">만드는 중</p>
         <p
           className="mt-2 text-[14px] wght-560 text-[var(--color-apple-ink)]"
           style={{ letterSpacing: "-0.012em" }}
@@ -307,7 +305,7 @@ export function ReportChecklistResultCard({
   if (output.rejected) {
     return (
       <div className="rounded-[18px] bg-white p-7 sm:p-9">
-        <p className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-urgent-strong)]">
+        <p className="text-[12px] wght-560 text-[var(--color-urgent-strong)]">
           체크리스트 추출 불가
         </p>
         <h2
@@ -331,9 +329,7 @@ export function ReportChecklistResultCard({
     <div className="flex flex-col gap-6 fade-up">
       {/* Hero */}
       <header className="rounded-[18px] bg-white p-7 sm:p-9">
-        <p className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-action)]">
-          요약
-        </p>
+        <p className="text-[12px] wght-560 text-[var(--color-apple-action)]">요약</p>
         <h2
           className="mt-3 text-[24px] leading-[1.2] wght-620 text-[var(--color-apple-ink)] sm:text-[28px]"
           style={{ letterSpacing: "-0.012em" }}
@@ -384,7 +380,7 @@ export function ReportChecklistResultCard({
         <div className="mt-5 flex flex-col gap-6">
           {grouped.map(([cat, list]) => (
             <div key={cat}>
-              <p className="text-[11.5px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+              <p className="text-[11.5px] wght-560 text-[var(--color-apple-muted)]">
                 {CATEGORY_LABEL[cat]}
               </p>
               <ul className="mt-2.5 flex flex-col gap-3">
@@ -533,7 +529,7 @@ function Field({
   const controlId = useId();
   return (
     <label htmlFor={controlId} className="flex flex-col gap-2.5">
-      <span className="flex items-center gap-1.5 text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+      <span className="flex items-center gap-1.5 text-[12px] wght-560 text-[var(--color-apple-muted)]">
         {label}
         {required && <span className="text-[var(--color-urgent-strong)]">*</span>}
       </span>
@@ -606,7 +602,7 @@ function WeightBadge({ weight }: { weight: ChecklistRequirementT["weight"] }) {
   const { label, color } = map[weight];
   return (
     <span
-      className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] wght-700 uppercase tracking-[0.06em] text-white"
+      className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] wght-700 text-white"
       style={{ backgroundColor: color }}
     >
       {label}

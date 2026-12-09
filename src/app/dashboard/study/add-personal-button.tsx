@@ -71,9 +71,7 @@ export function AddPersonalButton({ variant = "primary" }: { variant?: "primary"
         description="시간표에 없는 자격증·시험·개인 공부 주제를 따로 관리해요. 자료 업로드·문제 점검·오답 복습은 정규 강의와 똑같이 동작합니다."
       >
         <label className="flex flex-col gap-2">
-          <span className="text-[11.5px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-            주제 이름
-          </span>
+          <span className="text-[11.5px] wght-560 text-[var(--color-apple-muted)]">주제 이름</span>
           <input
             type="text"
             value={name}

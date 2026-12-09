@@ -52,7 +52,7 @@ export default async function QuizReviewPage({
         >
           ← 오늘의 복습
         </Link>
-        <span className="text-[11px] wght-620 uppercase tracking-[0.06em] text-[var(--color-apple-action)]">
+        <span className="text-[11px] wght-620 text-[var(--color-apple-action)]">
           지금 {quiz.questions.length}문제
         </span>
       </header>

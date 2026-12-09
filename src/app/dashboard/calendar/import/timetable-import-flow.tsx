@@ -710,9 +710,7 @@ function ReviewSection({
             "radial-gradient(640px 260px at 100% 0%, rgba(122,166,214,0.10), transparent 70%), radial-gradient(420px 200px at 0% 100%, rgba(255,179,138,0.06), transparent 70%)",
         }}
       >
-        <p className="relative text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-          학기
-        </p>
+        <p className="relative text-[11px] wght-560 text-[var(--color-apple-muted)]">학기</p>
         <h3
           className="relative mt-2 text-[26px] wght-620 text-[var(--color-apple-ink)] sm:text-[30px]"
           style={{ letterSpacing: "-0.012em" }}
@@ -847,7 +845,7 @@ function ReviewSection({
         )}
       </section>
 
-      <div className="sticky bottom-4 mt-10 flex gap-3 sm:bottom-6">
+      <div className="sticky bottom-[calc(80px+env(safe-area-inset-bottom))] mt-10 flex gap-3 md:bottom-6">
         <Link
           href="/dashboard/calendar"
           className="inline-flex h-[48px] flex-1 items-center justify-center rounded-full bg-white px-6 text-[14px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:bg-[var(--color-apple-pearl)]"

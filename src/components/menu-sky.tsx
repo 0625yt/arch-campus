@@ -17,6 +17,21 @@ export function menuSceneFor(pathname: string): MenuScene | null {
   return "calendar";
 }
 
+/**
+ * Screens where the student reads, solves or fills in a form. They get a flat canvas: the
+ * drifting pastel field is kept for the menu roots, so it marks "where am I" instead of
+ * sitting behind every screen.
+ */
+export function isFocusPath(pathname: string): boolean {
+  return (
+    /^\/dashboard\/tools\/[^/]+/.test(pathname) ||
+    /^\/dashboard\/quiz\/[^/]+/.test(pathname) ||
+    /^\/dashboard\/study\/[^/]+\/[^/]+/.test(pathname) ||
+    pathname.startsWith("/dashboard/settings") ||
+    pathname.startsWith("/dashboard/grades")
+  );
+}
+
 /** Moves the soft highlight of a `.home-glass` card to the pointer. */
 function trackPointer(event: PointerEvent) {
   const card = (event.target as HTMLElement | null)?.closest?.<HTMLElement>(".home-glass");
@@ -30,9 +45,16 @@ function trackPointer(event: PointerEvent) {
  * The home's four drifting lights behind every other menu, tinted per menu.
  * Sits under the content (z -1) so page sheets and dialogs stack as before.
  */
-export function MenuSky({ scene: forced }: { scene?: MenuScene } = {}) {
+export function MenuSky({
+  scene: forced,
+  quiet: forcedQuiet,
+}: {
+  scene?: MenuScene;
+  quiet?: boolean;
+} = {}) {
   const pathname = usePathname();
-  const scene = forced ?? menuSceneFor(pathname);
+  const quiet = forcedQuiet ?? isFocusPath(pathname);
+  const scene = quiet ? null : (forced ?? menuSceneFor(pathname));
 
   useEffect(() => {
     if (!scene) return;
@@ -40,6 +62,7 @@ export function MenuSky({ scene: forced }: { scene?: MenuScene } = {}) {
     return () => document.removeEventListener("pointermove", trackPointer);
   }, [scene]);
 
+  if (quiet) return <div className="menu-quiet" hidden />;
   if (!scene) return null;
   return (
     <>

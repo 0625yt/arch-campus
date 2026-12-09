@@ -301,7 +301,7 @@ export function WeekView({
                           onSelectEvent?.(event, rect);
                         }}
                         title={formatEventLabel(event)}
-                        className="absolute z-[2] overflow-hidden rounded-[8px] px-2 py-1 text-left transition-[filter] hover:z-10 hover:brightness-95"
+                        className="absolute z-[2] overflow-hidden rounded-[8px] px-1.5 py-1 text-left sm:px-2 transition-[filter] hover:z-10 hover:brightness-95"
                         style={{
                           top: Math.max(0, adjustedTop),
                           height: heightPx + Math.min(0, adjustedTop),
@@ -315,7 +315,7 @@ export function WeekView({
                           {/* 블록이 넉넉하면(>=44px) 제목 2줄까지 — 모바일 좁은 컬럼에서
                               "글로컬 영어 I"가 "글로…"로 짤리던 문제 완화. 짧은 블록은 1줄. */}
                           <span
-                            className={`block min-w-0 wrap-break-word text-[12px] wght-560 leading-[1.3] ${
+                            className={`block min-w-0 break-keep wrap-anywhere text-[12px] wght-560 leading-[1.3] ${
                               heightPx >= 44 ? "line-clamp-2" : "truncate"
                             }`}
                           >
@@ -326,7 +326,7 @@ export function WeekView({
                               aria-hidden
                               size={10}
                               strokeWidth={2}
-                              className="mt-[3px] shrink-0 opacity-70"
+                              className="mt-[3px] hidden shrink-0 opacity-70 sm:block"
                             />
                           )}
                         </div>

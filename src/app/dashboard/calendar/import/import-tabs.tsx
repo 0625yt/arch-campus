@@ -221,20 +221,14 @@ function Header() {
         <span className="wght-560 text-[var(--color-apple-ink)]">학교 자료 등록</span>
       </nav>
 
-      <header className="mt-10 fade-up fade-up-1 sm:mt-14">
-        <p
-          className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-action)]"
-          style={{ letterSpacing: "0.06em" }}
-        >
-          한 학기를 5분 안에
-        </p>
-        <h1
-          className="mt-4 max-w-[820px] text-[34px] leading-[1.07] wght-620 text-[var(--color-apple-ink)] sm:text-[46px] md:text-[54px]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
-          시간표·강의계획서, <br className="hidden sm:block" />
-          <span className="text-[var(--color-apple-muted)]">올리면 끝납니다</span>
+      <header className="mt-6 fade-up fade-up-1 sm:mt-10">
+        <h1 className="break-keep text-3xl wght-700 tracking-tight text-fg sm:text-4xl">
+          시간표·강의계획서 등록
         </h1>
+        <p className="mt-2 max-w-[600px] break-keep text-[14px] leading-[1.6] text-fg-muted sm:text-[15px]">
+          파일을 올리면 수업 시간과 시험·과제 일정을 읽어 와요. 저장하기 전에 하나씩 확인할 수
+          있어요
+        </p>
       </header>
     </>
   );

@@ -578,12 +578,12 @@ function EmptyTimetableHero({ importHref }: { importHref: string }) {
           <div className={styles.paperBack} />
           <div className={styles.paper}>
             <div className={styles.paperHeader}>
-              <span>MY WEEK</span>
+              <span>이번 주</span>
               <CalendarDays size={17} />
             </div>
             <div className={styles.paperDays}>
-              {["MON", "TUE", "WED", "THU", "FRI"].map((day) => (
-                <span key={day}>{day[0]}</span>
+              {["월", "화", "수", "목", "금"].map((day) => (
+                <span key={day}>{day}</span>
               ))}
             </div>
             <div className={styles.paperGrid}>

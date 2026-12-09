@@ -110,7 +110,7 @@ function Field({
   const controlId = useId();
   return (
     <label htmlFor={controlId} className="flex flex-col gap-2">
-      <span className="flex items-center gap-1.5 text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+      <span className="flex items-center gap-1.5 text-[12px] wght-560 text-[var(--color-apple-muted)]">
         {label}
         {required && <span className="text-[var(--color-urgent-strong)]">*</span>}
       </span>

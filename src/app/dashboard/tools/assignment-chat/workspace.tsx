@@ -496,23 +496,35 @@ export function AssignmentChat({
   }
 
   return (
-    <div className="mt-3 grid min-w-0 items-start gap-2 md:mt-5 md:grid-cols-[minmax(164px,210px)_minmax(0,1fr)] md:gap-4 lg:gap-6">
+    <div className="mt-3 grid min-w-0 items-start gap-2 lg:mt-5 lg:grid-cols-[minmax(164px,210px)_minmax(0,1fr)] lg:gap-4 lg:gap-6">
       <nav
         aria-label="대화 목록"
-        className="min-w-0 space-y-2 border-line md:sticky md:top-4 md:rounded-xl md:border md:bg-surface md:p-3"
+        className="min-w-0 space-y-2 border-line lg:sticky lg:top-4 lg:rounded-xl lg:border lg:bg-surface lg:p-3"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="hidden text-sm wght-700 md:block">대화 목록</h2>
+          <h2 className="hidden text-sm wght-700 lg:block">대화 목록</h2>
           <button
             type="button"
             aria-expanded={historyOpen}
             aria-controls={listId}
             onClick={() => setHistoryOpen((open) => !open)}
-            className="inline-flex min-h-11 items-center gap-1 text-sm wght-620 md:hidden"
+            className="inline-flex min-h-11 items-center gap-1 text-sm wght-620 lg:hidden"
           >
             대화 목록{" "}
             <ChevronDown size={16} aria-hidden className={historyOpen ? "rotate-180" : ""} />
           </button>
+          {initialWork && screen === "start" && (
+            <button
+              type="button"
+              onClick={() => {
+                setScreen("chat");
+                focusPanel();
+              }}
+              className="ml-auto inline-flex min-h-11 items-center gap-1 rounded-lg px-2.5 text-xs wght-620 text-fg hover:bg-surface-strong lg:hidden"
+            >
+              <MessageSquare size={15} aria-hidden /> 질문하기
+            </button>
+          )}
           <button
             type="button"
             onClick={() => startNew()}
@@ -521,9 +533,9 @@ export function AssignmentChat({
             <Plus size={15} aria-hidden /> 새 채팅
           </button>
         </div>
-        <div id={listId} className={historyOpen ? "space-y-2" : "hidden space-y-2 md:block"}>
+        <div id={listId} className={historyOpen ? "space-y-2" : "hidden space-y-2 lg:block"}>
           {threads.length ? (
-            <ul className="max-h-[30vh] space-y-0.5 overflow-y-auto overscroll-contain md:max-h-[56vh]">
+            <ul className="max-h-[30vh] space-y-0.5 overflow-y-auto overscroll-contain lg:max-h-[56vh]">
               {threads.map((thread) => (
                 <li key={thread.id}>
                   <button
@@ -583,7 +595,7 @@ export function AssignmentChat({
       >
         {initialWork && (
           <div key={formVersion} hidden={screen !== "start"}>
-            <div className="mb-3 flex justify-end">
+            <div className="mb-3 hidden justify-end lg:flex">
               <button
                 type="button"
                 onClick={() => {

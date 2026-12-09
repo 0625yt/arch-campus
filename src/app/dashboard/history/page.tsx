@@ -87,7 +87,7 @@ function ActivityList({ activities, className }: { activities: Activity[]; class
       <div className="flex flex-col gap-5">
         {days.map((day) => (
           <div key={day}>
-            <p className="text-[10.5px] wght-700 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+            <p className="text-[10.5px] wght-700 text-[var(--color-apple-muted)]">
               {formatDayLabel(day)}
             </p>
             <ul className="mt-2 overflow-hidden rounded-[10px] border border-[var(--color-apple-hairline)] bg-white">
@@ -107,7 +107,7 @@ function ActivityList({ activities, className }: { activities: Activity[]; class
                       className="group relative grid grid-cols-[52px_1fr_auto] items-center gap-3 px-4 py-3 transition-colors hover:bg-[var(--color-apple-pearl)] sm:grid-cols-[64px_1fr_auto] sm:px-5"
                     >
                       <span
-                        className="text-[10.5px] wght-700 uppercase tabular-nums tracking-[0.06em]"
+                        className="text-[10.5px] wght-700 tabular-nums"
                         style={{ color: accent }}
                       >
                         {a.kindLabel}

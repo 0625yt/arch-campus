@@ -56,10 +56,7 @@ export function SummarizeWithStyles({
       <SummaryScopePicker value={summaryScope} onChange={setSummaryScope} />
       <div className="w-full max-w-[460px]">
         <div className="flex items-baseline justify-between gap-3">
-          <p
-            className="text-[11px] wght-620 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]"
-            style={{ letterSpacing: "0.06em" }}
-          >
+          <p className="text-[11px] wght-620 text-[var(--color-apple-muted)]">
             어떻게 정리해드릴까요
           </p>
           <p

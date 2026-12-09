@@ -423,7 +423,7 @@ export function LectureRecorder({
           >
             {formatClock(recorder.elapsed)}
           </p>
-          <p className="mt-1 text-sm text-fg-muted">
+          <p className="mt-1 break-keep text-sm text-fg-muted">
             {recorder.state === "recording"
               ? "녹음 중 · 화면이 꺼지지 않게 유지해요"
               : recorder.state === "paused"

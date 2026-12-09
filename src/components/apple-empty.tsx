@@ -79,7 +79,7 @@ export function AppleEmptyState({
     >
       {eyebrow && (
         <p
-          className="text-[12px] wght-560 uppercase tracking-[0.06em]"
+          className="text-[12px] wght-560"
           style={{ color: `color-mix(in srgb, ${eyebrowColor} 60%, var(--color-fg))` }}
         >
           {eyebrow}

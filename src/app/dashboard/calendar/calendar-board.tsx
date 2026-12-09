@@ -560,12 +560,24 @@ export function CalendarBoard({
     return `${startMonth}월 ${startDay}일 – ${endMonth}월 ${endDay}일`;
   }, [scale, view, focusDate]);
 
-  // Phones drop the current year from the title so the top row fits on one line.
-  const currentYearPrefix = `${todayKey.slice(0, 4)}년 `;
-  const phoneTitle =
-    scale !== "year" && monthLabel.startsWith(currentYearPrefix)
-      ? monthLabel.slice(currentYearPrefix.length)
-      : monthLabel;
+  // Phones get a compact title that fits beside the controls without an ellipsis: the year
+  // goes when it is this year, ranges shorten to "12월 6–12" / "12.28–1.3", and the list  // view names only its first day.
+  const phoneTitle = useMemo(() => {
+    const thisYear = Number(todayKey.slice(0, 4));
+    if (scale === "year") return `${view.year}년`;
+    if (scale === "month")
+      return view.year === thisYear ? `${view.month + 1}월` : `${view.year}년 ${view.month + 1}월`;
+    const [year, month, day] = focusDate.split("-").map(Number);
+    if (scale === "day")
+      return year === thisYear ? `${month}월 ${day}일` : `${year}.${month}.${day}`;
+    if (scale === "agenda") return `${month}월 ${day}일~`;
+    const startKey = startOfWeekDateKey(focusDate);
+    const [, startMonth, startDay] = startKey.split("-").map(Number);
+    const [, endMonth, endDay] = addDaysToDateKey(startKey, 6).split("-").map(Number);
+    return startMonth === endMonth
+      ? `${startMonth}월 ${startDay}–${endDay}`
+      : `${startMonth}.${startDay}–${endMonth}.${endDay}`;
+  }, [scale, view, focusDate, todayKey]);
 
   const layerKey = layers.join(",");
   const visibleEvents = useMemo(() => {
@@ -703,7 +715,7 @@ export function CalendarBoard({
       <section aria-busy={rangeLoading} className="fade-up fade-up-1 px-1 pb-3 pt-4 sm:p-0">
         <div className="flex items-center gap-0.5 sm:flex-wrap sm:gap-x-2 sm:gap-y-1.5">
           <h1
-            className="min-w-0 flex-1 text-[22px] leading-[1.1] wght-600 text-[var(--color-apple-ink)] sm:flex-none sm:basis-full sm:text-[44px] lg:basis-auto"
+            className="min-w-0 flex-1 text-[20px] leading-[1.1] wght-600 text-[var(--color-apple-ink)] sm:flex-none sm:basis-full sm:text-[44px] lg:basis-auto"
             style={{ letterSpacing: "-0.03em" }}
           >
             {/* Phones: the title is the date jump, so the top stays one row. */}
@@ -712,11 +724,11 @@ export function CalendarBoard({
               aria-label={`${monthLabel}, 날짜로 이동`}
               aria-expanded={datePickerOpen}
               onClick={() => setDatePickerOpen((open) => !open)}
-              className="-ml-1 inline-flex min-h-11 max-w-full items-center gap-1 rounded-lg px-1 sm:hidden"
+              className="-ml-1 inline-flex min-h-11 max-w-full items-center gap-0.5 rounded-lg px-1 sm:hidden"
             >
               <span className="truncate">{phoneTitle}</span>
               <ChevronDown
-                size={18}
+                size={16}
                 aria-hidden
                 className={`shrink-0 text-[var(--color-apple-muted)] transition-transform ${datePickerOpen ? "rotate-180" : ""}`}
               />
@@ -741,7 +753,7 @@ export function CalendarBoard({
               type="button"
               aria-label="저장한 일정 검색"
               onClick={() => setSearchOpen(true)}
-              className="inline-flex h-11 w-10 items-center justify-center rounded-lg text-fg hover:bg-surface-strong sm:w-11"
+              className="inline-flex h-11 w-9 items-center justify-center rounded-lg text-fg hover:bg-surface-strong sm:w-11"
             >
               <Search size={17} aria-hidden />
             </button>
@@ -907,7 +919,8 @@ export function CalendarBoard({
             onClick={() => void loadVisibleRange()}
             className="mt-3 min-h-11 text-left text-[13px] wght-560 text-[var(--color-urgent-strong)]"
           >
-            {rangeError} <span className="underline underline-offset-2">다시 불러오기</span>
+            {rangeError}{" "}
+            <span className="whitespace-nowrap underline underline-offset-2">다시 불러오기</span>
           </button>
         )}
 

@@ -33,10 +33,7 @@ export function ConfidenceBadge({ value }: { value: number }) {
   const label = tone === "high" ? "확실" : tone === "mid" ? "확인 필요" : "추정";
 
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 text-[10.5px] wght-560 ${textCls}`}
-      style={{ letterSpacing: "0.04em" }}
-    >
+    <span className={`inline-flex items-center gap-1.5 text-[10.5px] wght-560 ${textCls}`}>
       <span aria-hidden className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${dotCls}`} />
       <span className="tabular-nums">{Math.round(value * 100)}%</span>
       <span className="hidden sm:inline">·</span>

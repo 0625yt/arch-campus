@@ -286,10 +286,7 @@ export function ChatPanel({
         <header className="border-b border-[var(--color-apple-hairline)] px-5 py-3.5">
           <div className="flex items-start justify-between">
             <div className="min-w-0">
-              <p
-                className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]"
-                style={{ letterSpacing: "0.06em" }}
-              >
+              <p className="text-[11px] wght-560 text-[var(--color-apple-muted)]">
                 이 자료 같이 보기
               </p>
               <h2

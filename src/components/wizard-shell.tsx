@@ -43,9 +43,7 @@ export function WizardResultShell({
   return (
     <section className="flex flex-col gap-6 fade-up">
       <header className="rounded-[18px] bg-white p-7 sm:p-9">
-        <p className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-action)]">
-          결과
-        </p>
+        <p className="text-[12px] wght-560 text-[var(--color-apple-action)]">결과</p>
         <h2
           className="mt-3 text-[24px] leading-[1.2] wght-620 text-[var(--color-apple-ink)] sm:text-[28px]"
           style={{ letterSpacing: "-0.012em" }}

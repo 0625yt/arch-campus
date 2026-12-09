@@ -267,7 +267,7 @@
   padding-bottom: 14px;
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: -0.01em;
   color: var(--color-apple-ink);
 }
 .paperDays {

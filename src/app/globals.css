@@ -408,6 +408,10 @@ html[data-theme="dark"] .auth-light [class*="bg-white/"]:not(.dark-keep-white) {
 .dashboard-canvas:has(> .menu-sky) {
   background: transparent;
 }
+/* Reading, solving and form screens: a flat canvas with one faint top wash. */
+.dashboard-canvas:has(> .menu-quiet) {
+  background-image: linear-gradient(180deg, rgb(196 220 255 / 0.28), transparent 280px);
+}
 html[data-theme="dark"] .home-sky,
 html[data-theme="dark"] .home-sky[data-scene] {
   --b1: rgb(70 110 220 / 0.32);
@@ -554,6 +558,9 @@ html[data-theme="dark"] .dashboard-canvas {
   background-image:
     radial-gradient(40% 36% at 6% 0%, rgb(70 110 200 / 0.18), transparent 70%),
     radial-gradient(36% 34% at 96% 8%, rgb(130 100 200 / 0.14), transparent 72%);
+}
+html[data-theme="dark"] .dashboard-canvas:has(> .menu-quiet) {
+  background-image: linear-gradient(180deg, rgb(70 110 200 / 0.12), transparent 280px);
 }
 
 /*
@@ -985,10 +992,9 @@ html[data-theme="dark"] .segmented-nav-item.is-idle:hover {
  */
 .page-kicker {
   color: var(--color-apple-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-variation-settings: "wght" 620;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-weight: 620;
 }
 .page-rail-link {
   display: inline-flex;

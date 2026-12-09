@@ -109,9 +109,7 @@ export function QuizResultView({
       {attemptId && <StudyTaskCompletion materialId={materialId} weakTopics={weakTopics} />}
       {showHero && (
         <header className="rounded-[24px] border border-[var(--color-apple-hairline)] bg-white/96 p-6 shadow-[0_24px_80px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:p-8">
-          <p className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-            {title}
-          </p>
+          <p className="text-[12px] wght-560 text-[var(--color-apple-muted)]">{title}</p>
           <div className="mt-4 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <p
@@ -282,7 +280,7 @@ function ResultCard({ q, idx }: { q: ResultQuestion; idx: number }) {
       }`}
     >
       <div className="flex items-center justify-between">
-        <p className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+        <p className="text-[12px] wght-560 text-[var(--color-apple-muted)]">
           {idx} · {q.topic}
         </p>
         <span
@@ -324,12 +322,12 @@ function ResultCard({ q, idx }: { q: ResultQuestion; idx: number }) {
                 <span className="wght-620">{c.key}.</span>
                 <span className="flex-1">{c.text}</span>
                 {isAnswer && (
-                  <span className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-success)]">
+                  <span className="text-[11px] wght-560 text-[var(--color-apple-success)]">
                     정답
                   </span>
                 )}
                 {wrongPick && (
-                  <span className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-urgent-strong)]">
+                  <span className="text-[11px] wght-560 text-[var(--color-urgent-strong)]">
                     내 답
                   </span>
                 )}
@@ -383,9 +381,7 @@ function ResultCard({ q, idx }: { q: ResultQuestion; idx: number }) {
       {/* 오답 이유 — 내 답이 왜 틀렸는지. */}
       {!q.correct && q.whyWrong && (
         <div className="mt-3 rounded-[14px] bg-[var(--color-urgent-soft)] px-3.5 py-3">
-          <p className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-urgent-strong)]">
-            왜 틀렸나요
-          </p>
+          <p className="text-[11px] wght-560 text-[var(--color-urgent-strong)]">왜 틀렸나요</p>
           <p className="mt-1.5 text-[13px] leading-[1.55] text-[var(--color-apple-ink)]">
             {q.whyWrong}
           </p>
@@ -393,9 +389,7 @@ function ResultCard({ q, idx }: { q: ResultQuestion; idx: number }) {
       )}
 
       <div className="mt-4 rounded-[18px] bg-[var(--color-apple-pearl)] p-4">
-        <p className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-          풀이
-        </p>
+        <p className="text-[12px] wght-560 text-[var(--color-apple-muted)]">풀이</p>
         <p className="mt-2 text-[13px] leading-[1.6] text-[var(--color-apple-ink)]">
           {q.explanation}
         </p>
@@ -433,7 +427,7 @@ function InsightCard({
 
   return (
     <div className={`rounded-[18px] px-4 py-3 ${toneClass}`}>
-      <p className="text-[11px] wght-560 uppercase tracking-[0.06em] opacity-75">{label}</p>
+      <p className="text-[11px] wght-560 opacity-75">{label}</p>
       <p className="mt-2 text-[13px] leading-[1.45] wght-620">{value}</p>
     </div>
   );
@@ -454,9 +448,7 @@ function AnswerBox({
         tone === "good" ? "bg-[color:rgba(52,199,89,0.10)]" : "bg-[color:rgba(59,130,246,0.06)]"
       }`}
     >
-      <p className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-        {label}
-      </p>
+      <p className="text-[11px] wght-560 text-[var(--color-apple-muted)]">{label}</p>
       <p className="mt-2 text-[13.5px] leading-[1.6] text-[var(--color-apple-ink)] whitespace-pre-line">
         {value}
       </p>

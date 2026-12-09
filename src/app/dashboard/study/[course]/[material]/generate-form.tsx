@@ -745,7 +745,7 @@ function FieldGroup({
   return (
     <div className={className}>
       <div className="flex items-baseline gap-2">
-        <h3 className="text-[11px] wght-700 tabular-nums uppercase text-[var(--color-apple-muted)]">
+        <h3 className="text-[11px] wght-700 tabular-nums text-[var(--color-apple-muted)]">
           {label}
         </h3>
         {hint && (

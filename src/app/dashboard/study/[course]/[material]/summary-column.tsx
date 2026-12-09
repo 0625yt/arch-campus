@@ -243,9 +243,7 @@ export function SummaryColumn({
 
       {summary.reviewSpots.length > 0 && (
         <div className="mt-10 rounded-[12px] bg-[var(--color-apple-pearl)] p-5 sm:p-6">
-          <p className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-            복습 포인트
-          </p>
+          <p className="text-[11px] wght-560 text-[var(--color-apple-muted)]">복습 포인트</p>
           <ul className="mt-3 flex flex-col gap-3">
             {keyedItems(summary.reviewSpots).map(({ item: spot, key: contentKey1 }) => (
               <li key={contentKey1}>

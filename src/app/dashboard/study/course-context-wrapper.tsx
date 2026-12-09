@@ -117,12 +117,7 @@ export function CourseContextWrapper({
       >
         <form onSubmit={handleSave} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1.5">
-            <span
-              className="text-[10px] wght-620 uppercase text-[var(--color-apple-muted)]"
-              style={{ letterSpacing: "0.08em" }}
-            >
-              이름
-            </span>
+            <span className="text-[10px] wght-620 text-[var(--color-apple-muted)]">이름</span>
             <input
               type="text"
               value={name}
@@ -134,10 +129,7 @@ export function CourseContextWrapper({
 
           {!isPersonal && (
             <label className="flex flex-col gap-1.5">
-              <span
-                className="text-[10px] wght-620 uppercase text-[var(--color-apple-muted)]"
-                style={{ letterSpacing: "0.08em" }}
-              >
+              <span className="text-[10px] wght-620 text-[var(--color-apple-muted)]">
                 교수 (선택)
               </span>
               <input
@@ -152,12 +144,7 @@ export function CourseContextWrapper({
           )}
 
           <fieldset className="flex flex-col gap-1.5">
-            <legend
-              className="text-[10px] wght-620 uppercase text-[var(--color-apple-muted)]"
-              style={{ letterSpacing: "0.08em" }}
-            >
-              색상
-            </legend>
+            <legend className="text-[10px] wght-620 text-[var(--color-apple-muted)]">색상</legend>
             <div className="flex flex-wrap gap-1.5">
               {COLOR_PALETTE.map((c) => (
                 <button

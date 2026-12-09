@@ -59,12 +59,7 @@ export function SummaryStylePicker({
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3">
-        <p
-          className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]"
-          style={{ letterSpacing: "0.06em" }}
-        >
-          요약 스타일
-        </p>
+        <p className="text-[11px] wght-560 text-[var(--color-apple-muted)]">요약 스타일</p>
         <p
           className="text-[11px] wght-450 tabular-nums text-[var(--color-apple-muted)]"
           style={{ letterSpacing: "-0.012em" }}

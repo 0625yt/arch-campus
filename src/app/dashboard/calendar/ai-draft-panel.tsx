@@ -448,12 +448,7 @@ export function EventAIDraftPanel({
 
         {/* 예시 칩 — 클릭 가능. 학습 어포던스를 미세 라벨로 분명히. */}
         <div className="mt-4 flex flex-col gap-2">
-          <p
-            className="text-[11px] wght-560 uppercase text-[var(--color-apple-muted)]"
-            style={{ letterSpacing: "0.06em" }}
-          >
-            눌러서 채우기
-          </p>
+          <p className="text-[11px] wght-560 text-[var(--color-apple-muted)]">눌러서 채우기</p>
           <div className="flex flex-wrap gap-1.5">
             {EXAMPLES.map((ex) => (
               <button
@@ -692,12 +687,7 @@ function FieldRow({ label, children }: { label: string; children: React.ReactNod
   const controlId = useId();
   return (
     <label htmlFor={controlId} className="flex flex-1 flex-col gap-1">
-      <span
-        className="text-[10.5px] wght-560 uppercase text-[var(--color-apple-muted)]"
-        style={{ letterSpacing: "0.06em" }}
-      >
-        {label}
-      </span>
+      <span className="text-[10.5px] wght-560 text-[var(--color-apple-muted)]">{label}</span>
       {isValidElement(children)
         ? cloneElement(children as ReactElement<{ id?: string }>, { id: controlId })
         : children}

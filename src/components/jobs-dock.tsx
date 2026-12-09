@@ -94,7 +94,7 @@ function JobRow({ job }: { job: ActiveJobRow }) {
           />
         </div>
       </div>
-      <span className="shrink-0 text-[10.5px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+      <span className="shrink-0 text-[10.5px] wght-560 text-[var(--color-apple-muted)]">
         {job.status === "pending" ? "대기" : "진행"}
       </span>
     </div>

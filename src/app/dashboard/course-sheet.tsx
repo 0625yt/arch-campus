@@ -97,12 +97,7 @@ export function CourseSheet({
                 className="h-2 w-2 rounded-full"
                 style={{ backgroundColor: dotColor }}
               />
-              <p
-                className="text-[11px] uppercase tracking-[0.08em] wght-700 text-[var(--color-apple-muted)]"
-                style={{ letterSpacing: "0.08em" }}
-              >
-                강의
-              </p>
+              <p className="text-[11px] wght-700 text-[var(--color-apple-muted)]">강의</p>
             </div>
             <h2
               className="mt-2 text-[24px] leading-[1.18] wght-700 text-[var(--color-apple-ink)]"
@@ -598,14 +593,7 @@ function timeToMin(t: string): number {
 /* ─────────────────────────── Atoms ─────────────────────────── */
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <p
-      className="text-[11px] uppercase tracking-[0.08em] wght-700 text-[var(--color-apple-muted)]"
-      style={{ letterSpacing: "0.08em" }}
-    >
-      {children}
-    </p>
-  );
+  return <p className="text-[11px] wght-700 text-[var(--color-apple-muted)]">{children}</p>;
 }
 
 function CloseIcon() {

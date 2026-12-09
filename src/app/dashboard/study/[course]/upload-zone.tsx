@@ -835,10 +835,7 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
                     : "PDF와 다른 형식은 한 자료로 합칠 수 없어요. '각각 등록'만 가능해요.";
               return (
                 <div className="mt-6">
-                  <h4
-                    className="text-[11px] wght-700 tabular-nums uppercase text-[var(--color-apple-muted)]"
-                    style={{ letterSpacing: "0.04em" }}
-                  >
+                  <h4 className="text-[11px] wght-700 tabular-nums text-[var(--color-apple-muted)]">
                     등록 방식
                   </h4>
                   <ul className="mt-2.5 -mx-1 flex flex-wrap gap-x-1 gap-y-2">
@@ -915,7 +912,6 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
             <label
               htmlFor="upload-intent-note"
               className="block text-[12px] wght-700 text-[var(--color-apple-muted)]"
-              style={{ letterSpacing: "0.04em" }}
             >
               요약 요청 <span className="wght-450 normal-case opacity-70">(선택)</span>
             </label>

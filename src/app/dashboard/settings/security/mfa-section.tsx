@@ -117,7 +117,7 @@ export function MfaSection({ className }: { className?: string }) {
             2단계 인증 (TOTP)
           </h2>
           <p
-            className="text-[11px] wght-560 uppercase tracking-[0.06em]"
+            className="text-[11px] wght-560"
             style={{
               letterSpacing: "0.06em",
               color: status === "on" ? "var(--color-apple-success)" : "var(--color-apple-muted)",
@@ -180,8 +180,7 @@ export function MfaSection({ className }: { className?: string }) {
             <div>
               <label
                 htmlFor="mfa-enrollment-code"
-                className="block text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]"
-                style={{ letterSpacing: "0.06em" }}
+                className="block text-[11px] wght-560 text-[var(--color-apple-muted)]"
               >
                 앱이 보여주는 6자리 코드
               </label>
@@ -194,7 +193,7 @@ export function MfaSection({ className }: { className?: string }) {
                 value={code}
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
                 placeholder="123456"
-                className="mt-2 w-full rounded-[10px] border border-[var(--color-apple-hairline)] bg-white px-4 py-2.5 text-center text-[18px] wght-560 tracking-[0.3em] tabular-nums text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)]"
+                className="mt-2 w-full rounded-[10px] border border-[var(--color-apple-hairline)] bg-white px-4 py-2.5 text-center text-[18px] wght-560 tabular-nums text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)]"
               />
             </div>
             <div className="flex gap-2">

@@ -66,7 +66,7 @@ export function AttemptReflectionCard({
       <div className="border-b border-[color:rgba(57,92,160,0.12)] p-6 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--color-apple-action)]">
+            <p className="text-[11px] font-semibold text-[var(--color-apple-action)]">
               After action review
             </p>
             <h2 className="mt-2 text-[21px] font-semibold tracking-[-0.025em] text-[var(--color-apple-ink)]">
@@ -233,9 +233,7 @@ function RatingField({
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-[86px] rounded-[15px] border border-white/80 bg-white/72 px-3 py-2.5 backdrop-blur">
-      <p className="text-[9.5px] font-semibold uppercase tracking-[0.08em] text-[var(--color-apple-muted)]">
-        {label}
-      </p>
+      <p className="text-[9.5px] font-semibold text-[var(--color-apple-muted)]">{label}</p>
       <p className="mt-1 max-w-[116px] truncate text-[13px] font-semibold text-[var(--color-apple-ink)]">
         {value}
       </p>

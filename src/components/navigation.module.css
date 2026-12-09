@@ -184,13 +184,6 @@ html[data-theme="dark"] .desktopTab.activeTab {
   border-bottom: 1px solid var(--color-line);
 }
 
-.profileEyebrow {
-  color: var(--color-fg-muted);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-}
-
 .profileName {
   overflow: hidden;
   margin-top: 7px;

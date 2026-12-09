@@ -183,7 +183,6 @@ export function ProfileMenu() {
           className={styles.profilePanel}
         >
           <div className={styles.profileHeader}>
-            <span className={styles.profileEyebrow}>MY CAMPUS</span>
             <p className={styles.profileName}>{name}</p>
             <p className={styles.profileMeta}>{sub}</p>
           </div>

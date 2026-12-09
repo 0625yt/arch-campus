@@ -259,7 +259,7 @@ function StepOne({
     <div className="flex flex-col gap-7">
       {orderedCourses.length > 0 && (
         <fieldset className="flex flex-col gap-2.5">
-          <legend className="mb-2.5 text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+          <legend className="mb-2.5 text-[12px] wght-560 text-[var(--color-apple-muted)]">
             내 과목에서 고르기
           </legend>
           <p className="-mt-1 text-[12.5px] text-[var(--color-apple-muted)]">
@@ -387,7 +387,7 @@ function StepTwo({
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <p className="text-[12.5px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+        <p className="text-[12.5px] wght-560 text-[var(--color-apple-muted)]">
           시험 범위 자료 (최대 8개)
         </p>
         <p
@@ -516,9 +516,7 @@ function StepThree({
       </Field>
 
       <div className="rounded-[12px] bg-[var(--color-apple-pearl)] px-4 py-3.5">
-        <p className="text-[11.5px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-          준비된 요청
-        </p>
+        <p className="text-[11.5px] wght-560 text-[var(--color-apple-muted)]">준비된 요청</p>
         <ul className="mt-2 flex flex-col gap-1 text-[13px] wght-450 text-[var(--color-apple-ink)]">
           <li>
             <span className="text-[var(--color-apple-muted)]">과목 </span>
@@ -573,9 +571,7 @@ export function ExamCramResultCard({
   if (output.rejected) {
     return (
       <div className="rounded-[18px] bg-white p-7 sm:p-9">
-        <p className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-urgent-strong)]">
-          벼락치기 추천 불가
-        </p>
+        <p className="text-[12px] wght-560 text-[var(--color-urgent-strong)]">벼락치기 추천 불가</p>
         <h2
           className="mt-3 text-[22px] leading-[1.2] wght-620 text-[var(--color-apple-ink)] sm:text-[26px]"
           style={{ letterSpacing: "-0.012em" }}
@@ -597,7 +593,7 @@ export function ExamCramResultCard({
     <div className="flex flex-col gap-6">
       {/* Hero */}
       <div className="rounded-[18px] bg-white p-7 sm:p-9">
-        <p className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-action)]">
+        <p className="text-[12px] wght-560 text-[var(--color-apple-action)]">
           벼락치기 계획 · 총 {formatDuration(totalMin)}
         </p>
         <h2
@@ -650,7 +646,7 @@ export function ExamCramResultCard({
               </ul>
               {t.commonMistakes && t.commonMistakes.length > 0 && (
                 <div className="mt-3 rounded-[10px] bg-[var(--color-urgent-soft)] px-3 py-2">
-                  <p className="text-[10.5px] wght-700 uppercase tracking-[0.06em] text-[var(--color-urgent-strong)]">
+                  <p className="text-[10.5px] wght-700 text-[var(--color-urgent-strong)]">
                     자주 헷갈리는 부분
                   </p>
                   <ul className="mt-1 flex flex-col gap-1">
@@ -762,7 +758,7 @@ function Field({
   const controlId = useId();
   return (
     <label htmlFor={controlId} className="flex flex-col gap-2.5">
-      <span className="flex items-center gap-1.5 text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+      <span className="flex items-center gap-1.5 text-[12px] wght-560 text-[var(--color-apple-muted)]">
         {label}
         {required && <span className="text-[var(--color-urgent-strong)]">*</span>}
       </span>
@@ -862,7 +858,7 @@ function PriorityBadge({ priority }: { priority: "high" | "mid" | "low" }) {
   const { label, color } = map[priority];
   return (
     <span
-      className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] wght-700 uppercase tracking-[0.06em] text-white"
+      className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] wght-700 text-white"
       style={{ backgroundColor: color }}
     >
       {label}
