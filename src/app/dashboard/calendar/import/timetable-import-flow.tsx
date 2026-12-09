@@ -845,7 +845,7 @@ function ReviewSection({
         )}
       </section>
 
-      <div className="sticky bottom-[calc(80px+env(safe-area-inset-bottom)+var(--jobs-dock-h,0px))] mt-10 flex gap-3 md:bottom-6">
+      <div className="sticky bottom-[calc(80px+env(safe-area-inset-bottom)+var(--jobs-dock-h,0px))] mt-10 flex gap-3 md:bottom-[calc(24px+var(--jobs-dock-h,0px))]">
         <Link
           href="/dashboard/calendar"
           className="inline-flex h-[48px] flex-1 items-center justify-center rounded-full bg-white px-6 text-[14px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:bg-[var(--color-apple-pearl)]"

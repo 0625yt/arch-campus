@@ -780,7 +780,7 @@ function SolveSection({
                       className="mt-1"
                     />
                     <span className="wght-620 text-[var(--color-apple-ink)]">{choice.key}.</span>
-                    <span className="flex-1 break-keep text-[var(--color-apple-ink)]">
+                    <span className="min-w-0 flex-1 break-keep wrap-anywhere text-[var(--color-apple-ink)]">
                       {choice.text}
                     </span>
                   </label>

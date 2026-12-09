@@ -733,7 +733,7 @@ export function CalendarBoard({
               onClick={() => setDatePickerOpen((open) => !open)}
               className="-ml-1 inline-flex min-h-11 max-w-full items-center gap-0.5 rounded-lg px-1 sm:hidden"
             >
-              <span className="truncate">{phoneTitle}</span>
+              <span className="min-w-0 wrap-anywhere">{phoneTitle}</span>
               <ChevronDown
                 size={16}
                 aria-hidden
