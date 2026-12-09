@@ -182,7 +182,7 @@ export function DayView({
             {isToday && nowMin >= startHour * 60 && (
               <div
                 aria-hidden
-                className="absolute right-1 -translate-y-1/2 rounded-full bg-[var(--color-apple-action)] px-1.5 py-[1px] text-[10px] wght-600 tabular-nums text-white"
+                className="absolute right-1 -translate-y-1/2 rounded-full bg-[var(--color-apple-action)] px-1.5 py-[1px] text-[10px] wght-600 tabular-nums text-on-accent"
                 style={{
                   top: (nowMin / 60 - startHour) * HOUR_HEIGHT_PX,
                   letterSpacing: "-0.006em",

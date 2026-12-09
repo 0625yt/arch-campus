@@ -124,7 +124,7 @@ function StepHeader({ step }: { step: Step }) {
             <span
               className={`inline-flex h-5 w-5 items-center justify-center rounded-full tabular-nums ${
                 done
-                  ? "bg-[var(--color-apple-action)] text-white"
+                  ? "bg-[var(--color-apple-action)] text-on-accent"
                   : active
                     ? "border border-[var(--color-apple-ink)] text-[var(--color-apple-ink)]"
                     : "border border-[var(--color-apple-hairline)] text-[var(--color-apple-muted)]"

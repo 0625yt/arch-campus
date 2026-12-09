@@ -97,7 +97,7 @@ export function SummarizeNowButton({
         type="button"
         onClick={handle}
         disabled={Boolean(isRunning)}
-        className="inline-flex h-[44px] items-center gap-2 rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-white transition-all hover:bg-[var(--color-apple-action-hover)] active:scale-[0.97] disabled:opacity-60"
+        className="inline-flex h-[44px] items-center gap-2 rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-on-accent transition-all hover:bg-[var(--color-apple-action-hover)] active:scale-[0.97] disabled:opacity-60"
         style={{ letterSpacing: "-0.012em" }}
       >
         {isRunning && <Spinner />}

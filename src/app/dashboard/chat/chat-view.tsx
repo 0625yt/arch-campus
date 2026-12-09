@@ -245,7 +245,7 @@ export function ChatView() {
               <button
                 type="submit"
                 disabled={!draft.trim() || submitting}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-apple-action)] text-white transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] active:scale-[0.95] disabled:opacity-30"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-apple-action)] text-on-accent transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] active:scale-[0.95] disabled:opacity-30"
                 aria-label="전송"
               >
                 <SendIcon />
@@ -319,7 +319,7 @@ function UserBubble({ text }: { text: string }) {
   return (
     <div className="flex justify-end">
       <div
-        className="max-w-[88%] whitespace-pre-wrap break-words rounded-[18px] bg-[var(--color-apple-action)] px-4 py-2.5 text-[14.5px] leading-[1.55] wght-450 text-white sm:max-w-[78%]"
+        className="max-w-[88%] whitespace-pre-wrap break-words rounded-[18px] bg-[var(--color-apple-action)] px-4 py-2.5 text-[14.5px] leading-[1.55] wght-450 text-on-accent sm:max-w-[78%]"
         style={{ letterSpacing: "-0.012em" }}
       >
         {text}

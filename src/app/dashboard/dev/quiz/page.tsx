@@ -244,7 +244,7 @@ export default function DevQuizPage() {
           <button
             type="submit"
             disabled={loading || !file}
-            className="mt-2 inline-flex h-[44px] items-center justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[15px] wght-560 text-white transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] disabled:opacity-50"
+            className="mt-2 inline-flex h-[44px] items-center justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[15px] wght-560 text-on-accent transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] disabled:opacity-50"
           >
             {loading ? "문제 만드는 중…" : "문제 만들기"}
           </button>
@@ -329,7 +329,7 @@ export default function DevQuizPage() {
               onClick={onSubmit}
               type="button"
               disabled={loading || Object.keys(answers).length < quiz.total}
-              className="inline-flex h-[44px] flex-[2] items-center justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[15px] wght-560 text-white transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] disabled:opacity-50"
+              className="inline-flex h-[44px] flex-[2] items-center justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[15px] wght-560 text-on-accent transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] disabled:opacity-50"
             >
               {loading
                 ? "채점 중…"
@@ -444,7 +444,7 @@ export default function DevQuizPage() {
             <button
               onClick={reset}
               type="button"
-              className="inline-flex h-[44px] flex-1 items-center justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[15px] wght-560 text-white transition-all duration-150 hover:bg-[var(--color-apple-action-hover)]"
+              className="inline-flex h-[44px] flex-1 items-center justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[15px] wght-560 text-on-accent transition-all duration-150 hover:bg-[var(--color-apple-action-hover)]"
             >
               새 문제 만들기
             </button>

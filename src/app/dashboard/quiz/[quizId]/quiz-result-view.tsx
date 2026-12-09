@@ -242,7 +242,7 @@ export function QuizResultView({
         {materialId && courseName && (
           <Link
             href={`/dashboard/study/${encodeURIComponent(courseName)}/${materialId}`}
-            className="inline-flex h-[44px] flex-1 items-center justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-white transition-all hover:bg-[var(--color-apple-action-hover)]"
+            className="inline-flex h-[44px] flex-1 items-center justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-on-accent transition-all hover:bg-[var(--color-apple-action-hover)]"
           >
             자료로 돌아가기
           </Link>

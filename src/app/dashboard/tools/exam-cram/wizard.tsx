@@ -195,7 +195,7 @@ function StepHeader({ step }: { step: Step }) {
             <span
               className={`inline-flex h-5 w-5 items-center justify-center rounded-full tabular-nums ${
                 done
-                  ? "bg-[var(--color-apple-action)] text-white"
+                  ? "bg-[var(--color-apple-action)] text-on-accent"
                   : active
                     ? "border border-[var(--color-apple-ink)] text-[var(--color-apple-ink)]"
                     : "border border-[var(--color-apple-hairline)] text-[var(--color-apple-muted)]"
@@ -376,7 +376,7 @@ function StepTwo({
         </p>
         <a
           href="/dashboard/study"
-          className="inline-flex h-10 w-fit items-center rounded-full bg-[var(--color-apple-action)] px-5 text-[13px] wght-560 text-white hover:bg-[var(--color-apple-action-hover)]"
+          className="inline-flex h-10 w-fit items-center rounded-full bg-[var(--color-apple-action)] px-5 text-[13px] wght-560 text-on-accent hover:bg-[var(--color-apple-action-hover)]"
         >
           자료 올리러 가기 →
         </a>
@@ -823,7 +823,7 @@ function CheckBox({ checked }: { checked: boolean }) {
       aria-hidden
       className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border ${
         checked
-          ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-white"
+          ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-on-accent"
           : "border-[var(--color-apple-hairline)] bg-white"
       }`}
     >

@@ -1847,7 +1847,7 @@ function DayCell({
         <span
           className={`inline-grid h-6 min-w-6 place-items-center rounded-full px-1 text-[12px] tabular-nums sm:text-[13px] ${
             cell.isToday
-              ? "bg-[var(--color-apple-action)] wght-620 text-white"
+              ? "bg-[var(--color-apple-action)] wght-620 text-on-accent"
               : !cell.inMonth
                 ? "text-fg-muted opacity-55"
                 : cell.date.getUTCDay() === 0

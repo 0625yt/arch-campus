@@ -1089,7 +1089,7 @@ function PrimaryButton({
         "group inline-flex h-[44px] items-center justify-center rounded-lg px-5 text-[14px] wght-560 transition-all duration-150 active:scale-[0.97]",
         disabled
           ? "cursor-not-allowed bg-[var(--color-apple-hairline)] text-white"
-          : "bg-[var(--color-apple-action)] text-white hover:bg-[var(--color-apple-action-hover)]",
+          : "bg-[var(--color-apple-action)] text-on-accent hover:bg-[var(--color-apple-action-hover)]",
       )}
       style={{ letterSpacing: "-0.012em" }}
     >
@@ -1127,7 +1127,7 @@ function CheckBox({ checked }: { checked: boolean }) {
       className={cn(
         "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border",
         checked
-          ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-white"
+          ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-on-accent"
           : "border-[var(--color-apple-hairline)] bg-white",
       )}
     >

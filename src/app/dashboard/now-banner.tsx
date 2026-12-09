@@ -87,7 +87,7 @@ export function NowBanner({ courses, now }: { courses: CourseListItem[]; now: Da
               key={w}
               className={`flex h-10 min-w-[44px] flex-col items-center justify-center rounded-[11px] px-2.5 transition-colors ${
                 isToday
-                  ? "bg-[var(--color-apple-action)] text-white"
+                  ? "bg-[var(--color-apple-action)] text-on-accent"
                   : "text-[var(--color-apple-muted)]"
               }`}
             >

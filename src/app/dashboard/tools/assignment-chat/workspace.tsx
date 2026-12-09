@@ -726,7 +726,7 @@ export function AssignmentChat({
                       <li key={message.id}>
                         {message.role === "user" ? (
                           <div className="ml-auto max-w-[90%]">
-                            <p className="whitespace-pre-wrap break-words rounded-xl rounded-tr-sm bg-[var(--color-apple-action)] px-4 py-3 text-sm leading-relaxed text-white">
+                            <p className="whitespace-pre-wrap break-words rounded-xl rounded-tr-sm bg-[var(--color-apple-action)] px-4 py-3 text-sm leading-relaxed text-on-accent">
                               {message.content}
                             </p>
                             {message.state === "error" && (

@@ -268,7 +268,7 @@ function RequestMoreDialog({
             type="button"
             onClick={handleSubmit}
             disabled={submitting}
-            className="inline-flex h-[44px] items-center justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-white transition-colors hover:bg-[var(--color-apple-action-hover)] disabled:opacity-60"
+            className="inline-flex h-[44px] items-center justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-on-accent transition-colors hover:bg-[var(--color-apple-action-hover)] disabled:opacity-60"
           >
             {submitting ? "요청 중…" : "만들기"}
           </button>

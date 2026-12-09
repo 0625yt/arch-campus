@@ -345,7 +345,7 @@ function ExtractExamEmpty({
         {isErrorState && (
           <span
             aria-hidden
-            className="mx-auto mb-4 flex h-7 w-7 items-center justify-center rounded-full bg-[#fde8eb] text-[14px] wght-700 text-[var(--color-urgent-strong)]"
+            className="mx-auto mb-4 flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-urgent-soft)] text-[14px] wght-700 text-[var(--color-urgent-strong)]"
           >
             !
           </span>

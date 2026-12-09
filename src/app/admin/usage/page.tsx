@@ -86,7 +86,7 @@ export default async function AdminUsagePage({
         </label>
         <button
           type="submit"
-          className="min-h-11 rounded-lg bg-[var(--color-apple-action)] px-4 text-sm font-semibold text-white"
+          className="min-h-11 rounded-lg bg-[var(--color-apple-action)] px-4 text-sm font-semibold text-on-accent"
         >
           조회
         </button>

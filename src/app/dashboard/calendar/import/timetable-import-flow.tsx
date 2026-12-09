@@ -522,7 +522,7 @@ export function TimetableImportFlow({
           <div className="relative mt-6 flex flex-wrap items-center justify-center gap-2">
             <Link
               href="/dashboard/calendar"
-              className="inline-flex h-[44px] items-center rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-white transition-all hover:bg-[var(--color-apple-action-hover)] active:scale-[0.97]"
+              className="inline-flex h-[44px] items-center rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-on-accent transition-all hover:bg-[var(--color-apple-action-hover)] active:scale-[0.97]"
               style={{ letterSpacing: "-0.012em" }}
             >
               캘린더에서 확인하기 →
@@ -653,7 +653,7 @@ function UploadCard({
             type="button"
             onClick={onSubmit}
             disabled={!file || extracting}
-            className="inline-flex h-[48px] items-center rounded-full bg-[var(--color-apple-action)] px-7 text-[15px] wght-560 text-white transition-all hover:bg-[var(--color-apple-action-hover)] active:scale-[0.97] disabled:opacity-50"
+            className="inline-flex h-[48px] items-center rounded-full bg-[var(--color-apple-action)] px-7 text-[15px] wght-560 text-on-accent transition-all hover:bg-[var(--color-apple-action-hover)] active:scale-[0.97] disabled:opacity-50"
             style={{ letterSpacing: "-0.012em" }}
           >
             {extracting ? "분석하고 있어요…" : "시간표 분석하기"}
@@ -943,7 +943,7 @@ function CourseRow({
             aria-hidden
             className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-[11px] wght-700 transition-colors ${
               kept
-                ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-white"
+                ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-on-accent"
                 : "border-[var(--color-apple-hairline)] bg-white text-transparent"
             }`}
           >

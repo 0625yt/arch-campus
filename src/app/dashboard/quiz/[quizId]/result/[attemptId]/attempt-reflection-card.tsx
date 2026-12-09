@@ -120,7 +120,7 @@ export function AttemptReflectionCard({
                   onClick={() => toggleCause(option.value)}
                   className={`rounded-full border px-3.5 py-2 text-[12.5px] font-medium transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-apple-action)] ${
                     selected
-                      ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-white shadow-[0_8px_20px_rgba(37,99,235,0.18)]"
+                      ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-on-accent shadow-[0_8px_20px_rgba(37,99,235,0.18)]"
                       : "border-[var(--color-apple-hairline)] bg-white/80 text-[var(--color-apple-muted)] hover:border-[color:rgba(37,99,235,0.35)] hover:text-[var(--color-apple-ink)]"
                   }`}
                 >
@@ -214,7 +214,7 @@ function RatingField({
             onClick={() => onChange(rating)}
             className={`h-10 rounded-[13px] border text-[13px] font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-apple-action)] ${
               value === rating
-                ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-white shadow-[0_8px_20px_rgba(37,99,235,0.18)]"
+                ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-on-accent shadow-[0_8px_20px_rgba(37,99,235,0.18)]"
                 : "border-[var(--color-apple-hairline)] bg-white/80 text-[var(--color-apple-muted)] hover:border-[color:rgba(37,99,235,0.35)]"
             }`}
           >

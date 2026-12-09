@@ -153,7 +153,7 @@ function UnavailableNotice({ tool }: { tool: string }) {
       </p>
       <Link
         href={tool === "chat-free" ? "/dashboard/chat" : "/dashboard/tools"}
-        className="mt-7 inline-flex h-[44px] items-center rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-white transition-all hover:bg-[var(--color-apple-action-hover)]"
+        className="mt-7 inline-flex h-[44px] items-center rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-on-accent transition-all hover:bg-[var(--color-apple-action-hover)]"
       >
         {tool === "chat-free" ? "코치 챗 열기" : "도구로 가기"} →
       </Link>

@@ -117,7 +117,7 @@ export function SummaryPane({
               <button
                 type="button"
                 onClick={requestCore}
-                className="mt-4 min-h-11 rounded-full bg-[var(--color-apple-action)] px-4 text-sm wght-560 text-white"
+                className="mt-4 min-h-11 rounded-full bg-[var(--color-apple-action)] px-4 text-sm wght-560 text-on-accent"
               >
                 {error ? "핵심 요약 다시 시도" : "핵심 요약 만들기"}
               </button>
@@ -345,10 +345,11 @@ function BlockRow({
   // callout
   const toneClass =
     block.tone === "warn"
-      ? "bg-[#fff5f5] border-[#f7c5c5]"
+      ? "bg-[color-mix(in_srgb,#e0445e_8%,transparent)] border-[color-mix(in_srgb,#e0445e_30%,transparent)]"
       : block.tone === "tip"
-        ? "bg-[#f0f9f1] border-[#bee0c1]"
-        : "bg-[#f0f7ff] border-[#c8e0f3]";
+        ? "bg-[color-mix(in_srgb,#34c759_10%,transparent)] border-[color-mix(in_srgb,#34c759_35%,transparent)]"
+        : "bg-[color-mix(in_srgb,#0066cc_7%,transparent)] border-[color-mix(in_srgb,#0066cc_25%,transparent)]";
+  // Translucent tints so the callout follows the page in both light and dark themes.
   return (
     <div className={`rounded-[12px] border p-4 ${toneClass}`}>
       <p

@@ -334,7 +334,7 @@ export function EventAIDraftPanel({
               type="button"
               onClick={handleConfirm}
               disabled={busy || selectedCount === 0}
-              className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-[10px] bg-[var(--color-apple-action)] px-4 py-2.5 text-[13.5px] wght-620 text-white transition-colors hover:bg-[var(--color-apple-action-hover)] disabled:opacity-40"
+              className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-[10px] bg-[var(--color-apple-action)] px-4 py-2.5 text-[13.5px] wght-620 text-on-accent transition-colors hover:bg-[var(--color-apple-action-hover)] disabled:opacity-40"
               style={{ letterSpacing: "-0.012em" }}
             >
               {busy ? (
@@ -503,7 +503,7 @@ export function EventAIDraftPanel({
             type="button"
             onClick={handleParse}
             disabled={busy || !trimmedReady}
-            className="inline-flex items-center gap-2 rounded-[10px] bg-[var(--color-apple-action)] px-4 py-2.5 text-[13.5px] wght-620 text-white shadow-[0_1px_2px_rgba(0,0,0,0.06),0_4px_12px_-4px_rgba(0,113,227,0.32)] transition-all duration-200 hover:bg-[var(--color-apple-action-hover)] hover:shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_20px_-4px_rgba(0,113,227,0.42)] active:scale-[0.98] disabled:opacity-40 disabled:shadow-none disabled:hover:bg-[var(--color-apple-action)]"
+            className="inline-flex items-center gap-2 rounded-[10px] bg-[var(--color-apple-action)] px-4 py-2.5 text-[13.5px] wght-620 text-on-accent shadow-[0_1px_2px_rgba(0,0,0,0.06),0_4px_12px_-4px_rgba(0,113,227,0.32)] transition-all duration-200 hover:bg-[var(--color-apple-action-hover)] hover:shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_20px_-4px_rgba(0,113,227,0.42)] active:scale-[0.98] disabled:opacity-40 disabled:shadow-none disabled:hover:bg-[var(--color-apple-action)]"
             style={{ letterSpacing: "-0.012em" }}
           >
             {busy ? (

@@ -146,7 +146,7 @@ export function PushSettings() {
     error: "알림 설정을 확인하지 못했어요. 다시 불러와 주세요.",
   };
   const buttonClass =
-    "mt-4 min-h-11 rounded-full bg-[var(--color-apple-action)] px-5 text-[13px] wght-600 text-white disabled:opacity-50";
+    "mt-4 min-h-11 rounded-full bg-[var(--color-apple-action)] px-5 text-[13px] wght-600 text-on-accent disabled:opacity-50";
   return (
     <section className="mt-5 fade-up fade-up-3">
       <div className="elev-1 rounded-[18px] bg-white px-6 py-7 sm:px-8">

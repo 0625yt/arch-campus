@@ -363,7 +363,7 @@ function ResultView({
   return (
     <article className="elev-1 rounded-[22px] bg-white">
       {/* 머리 워터마크 — 굵게, 절대 못 빠뜨림 */}
-      <header className="rounded-t-[22px] border-b border-[var(--color-apple-hairline)] bg-[var(--color-apple-coral-soft)] px-5 py-3 sm:px-7">
+      <header className="rounded-t-[22px] border-b border-[var(--color-apple-hairline)] bg-[var(--color-urgent-soft)] px-5 py-3 sm:px-7">
         <p className="text-[12px] wght-620 text-[var(--color-urgent-strong)]">
           ⚠ {output.watermark}
         </p>

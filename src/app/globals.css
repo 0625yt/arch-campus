@@ -281,6 +281,9 @@ html[data-theme="dark"] .auth-light {
   --color-surface-mist: #f4f6fb;
   --color-surface-cream: #fbfaf7;
   --color-apple-action-soft: #f0f7ff;
+  --color-urgent: #e0445e;
+  --color-urgent-strong: #c2364c;
+  --color-urgent-soft: #ffeef1;
   color-scheme: light;
 }
 /*
