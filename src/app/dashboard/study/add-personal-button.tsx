@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Modal } from "@/components/modal";
+import { isImeComposing } from "@/lib/ime";
 
 /**
  * 개인 공부 주제 (자격증·시험·개인 공부) 직접 생성 트리거.
@@ -79,7 +80,7 @@ export function AddPersonalButton({ variant = "primary" }: { variant?: "primary"
             placeholder="예: 정보처리기사 / TOEIC / 개인 사이드 프로젝트"
             maxLength={60}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && canSubmit) handleCreate();
+              if (e.key === "Enter" && !isImeComposing(e.nativeEvent) && canSubmit) handleCreate();
             }}
             className="h-11 rounded-[10px] border border-[var(--color-apple-hairline)] bg-white px-3.5 text-[14px] wght-450 text-[var(--color-apple-ink)] transition-all focus:border-[var(--color-apple-action)] focus:outline-none"
           />

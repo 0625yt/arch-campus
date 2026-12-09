@@ -72,7 +72,7 @@ export function JobsDock() {
         <ul
           id="active-job-list"
           hidden={!expanded}
-          className="max-h-[min(50dvh,320px)] overflow-y-auto"
+          className="max-h-[min(50dvh,320px,max(48px,calc(100dvh_-_260px)))] overflow-y-auto"
         >
           {jobs.slice(0, 3).map((j) => (
             <li key={j.id}>

@@ -237,4 +237,78 @@ test.describe("자료 채팅 목록", () => {
     await expect(chat.getByText("잠시 문제가 있어요")).toHaveCount(0);
     expect(callsAfterRecovery).toBeGreaterThan(0);
   });
+
+  test("목록을 못 불러온 뒤 시작한 대화는 다시 열어도 바뀌지 않는다", async ({ page }) => {
+    let failing = true;
+    let historyCalls = 0;
+    await page.route("**/api/chat/threads?materialId=*", async (route) => {
+      if (failing) {
+        await route.fulfill({ status: 500, json: { ok: false, error: "잠시 문제가 있어요" } });
+        return;
+      }
+      await route.fulfill({
+        json: {
+          ok: true,
+          threads: [
+            {
+              id: "thread-old",
+              title: "예전 대화",
+              last_message_at: "2026-12-08T10:00:00Z",
+              created_at: "2026-12-08T09:00:00Z",
+            },
+          ],
+        },
+      });
+    });
+    await page.route("**/api/chat/threads", async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      await route.fulfill({ json: { ok: true, threadId: "thread-new", title: "새 질문" } });
+    });
+    await page.route("**/api/chat/threads/thread-new/messages", async (route) => {
+      const data = (part: object) => `data: ${JSON.stringify(part)}\n\n`;
+      await route.fulfill({
+        status: 200,
+        contentType: "text/event-stream",
+        body:
+          data({ type: "start", messageId: "a1" }) +
+          data({ type: "text-delta", delta: "인출 연습은 떠올려 보는 연습이에요." }) +
+          "data: [DONE]\n\n",
+      });
+    });
+    await page.route("**/api/chat/threads/thread-old/messages", async (route) => {
+      historyCalls += 1;
+      await route.fulfill({
+        json: {
+          ok: true,
+          messages: [
+            {
+              id: "old-1",
+              role: "assistant",
+              content: "예전 대화의 답이에요.",
+              citations: [],
+              created_at: "2026-12-08T10:00:00Z",
+            },
+          ],
+        },
+      });
+    });
+
+    await page.goto("/dev/landing-material-preview");
+    const open = page.getByRole("button", { name: "이 자료 같이 보기" });
+    const chat = page.getByRole("complementary", { name: "자료 챗" });
+
+    await open.click();
+    await expect(chat.getByText("잠시 문제가 있어요")).toBeVisible();
+    await chat.getByPlaceholder("이 자료에 대해 물어보기…").fill("인출 연습이 뭐야?");
+    await chat.getByRole("button", { name: "전송" }).click();
+    await expect(chat.getByText("인출 연습은 떠올려 보는 연습이에요.")).toBeVisible();
+
+    failing = false;
+    await chat.getByRole("button", { name: "닫기" }).click();
+    await open.click();
+    await expect(chat.getByText("대화 2개")).toBeVisible();
+    await expect(chat.getByText("인출 연습은 떠올려 보는 연습이에요.")).toBeVisible();
+    await expect(chat.getByText("예전 대화의 답이에요.")).toHaveCount(0);
+    expect(historyCalls).toBe(0);
+  });
 });
