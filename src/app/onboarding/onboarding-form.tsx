@@ -125,7 +125,7 @@ function YearChip({ year }: { year: number }) {
   return (
     <label className="relative">
       <input type="radio" name="year" value={year} required className="peer sr-only" />
-      <span className="flex h-[52px] cursor-pointer items-center justify-center rounded-[12px] border border-[var(--color-apple-hairline)] bg-white text-[14px] wght-560 text-[var(--color-apple-ink)] transition-all hover:border-[var(--color-apple-action)] peer-checked:border-[var(--color-apple-action)] peer-checked:bg-[var(--color-apple-action)] peer-checked:text-on-accent">
+      <span className="flex h-[52px] cursor-pointer items-center justify-center rounded-[12px] border border-[var(--color-apple-hairline)] bg-[#fff] text-[14px] wght-560 text-[var(--color-apple-ink)] transition-all hover:border-[var(--color-apple-action)] peer-checked:border-[var(--color-apple-action)] peer-checked:bg-[var(--color-apple-action)] peer-checked:text-on-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--color-apple-action)]">
         {year}학년
       </span>
     </label>

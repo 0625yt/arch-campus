@@ -349,9 +349,18 @@ function BlockRow({
       : block.tone === "tip"
         ? "bg-[color-mix(in_srgb,#34c759_10%,transparent)] border-[color-mix(in_srgb,#34c759_35%,transparent)]"
         : "bg-[color-mix(in_srgb,#0066cc_7%,transparent)] border-[color-mix(in_srgb,#0066cc_25%,transparent)]";
-  // Translucent tints so the callout follows the page in both light and dark themes.
+  // Translucent tints follow the page in both themes; the label carries the tone
+  // for readers who cannot tell the tints apart.
+  const toneLabel = block.tone === "warn" ? "주의" : block.tone === "tip" ? "팁" : "참고";
+  const toneText =
+    block.tone === "warn"
+      ? "text-[var(--color-urgent-strong)]"
+      : block.tone === "tip"
+        ? "text-[color-mix(in_srgb,var(--color-apple-success)_60%,var(--color-fg))]"
+        : "text-[var(--color-apple-action)]";
   return (
     <div className={`rounded-[12px] border p-4 ${toneClass}`}>
+      <p className={`mb-1 text-[12px] wght-620 ${toneText}`}>{toneLabel}</p>
       <p
         className="text-[14px] leading-[1.6] wght-450 text-[var(--color-apple-ink)]"
         style={{ letterSpacing: "-0.012em" }}

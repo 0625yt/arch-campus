@@ -96,7 +96,7 @@ export function NowBanner({ courses, now }: { courses: CourseListItem[]; now: Da
               </span>
               <span
                 className={`text-[14px] wght-700 tabular-nums ${
-                  isToday ? "text-white" : "text-[var(--color-apple-ink)]"
+                  isToday ? "text-on-accent" : "text-[var(--color-apple-ink)]"
                 }`}
                 style={{ letterSpacing: "-0.018em" }}
               >
