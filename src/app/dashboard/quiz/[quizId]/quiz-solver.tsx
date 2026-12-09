@@ -698,7 +698,7 @@ function SolveSection({
           className="fade-up scroll-mt-20 rounded-[20px] border border-[var(--color-apple-hairline)] bg-white/96 p-5 shadow-[0_20px_70px_rgba(15,23,42,0.05)] backdrop-blur-xl sm:rounded-[24px] sm:p-6 md:scroll-mt-6"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <p className="min-w-0 flex-1 text-[12px] wght-560 text-[var(--color-apple-muted)] wrap-anywhere">
+            <p className="min-w-0 flex-1 break-keep text-[12px] wght-560 text-[var(--color-apple-muted)] wrap-anywhere">
               <span className="sr-only">
                 {stepIndex + 1} / {quiz.total} ·{" "}
               </span>
