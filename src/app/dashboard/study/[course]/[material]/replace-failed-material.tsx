@@ -214,7 +214,7 @@ export function ReplaceFailedMaterial({
       </fieldset>
 
       {error && (
-        <p role="alert" className="mt-2 text-[11.5px] wght-500 text-[var(--color-urgent)]">
+        <p role="alert" className="mt-2 text-[11.5px] wght-500 text-[var(--color-urgent-strong)]">
           {error}
         </p>
       )}

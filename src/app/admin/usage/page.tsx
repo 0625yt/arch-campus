@@ -164,7 +164,7 @@ export default async function AdminUsagePage({
                   )}
                 </>
               ) : (
-                <p role="alert" className="mt-2 text-sm text-[var(--color-urgent)]">
+                <p role="alert" className="mt-2 text-sm text-[var(--color-urgent-strong)]">
                   계정 상세를 불러오지 못했어요.
                 </p>
               )}

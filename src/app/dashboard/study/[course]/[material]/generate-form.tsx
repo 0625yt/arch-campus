@@ -626,7 +626,7 @@ export function GenerateForm({
 
       {errorMsg && (
         <p
-          className="mt-6 text-[12.5px] wght-450 text-[var(--color-urgent)]"
+          className="mt-6 text-[12.5px] wght-450 text-[var(--color-urgent-strong)]"
           style={{ letterSpacing: "-0.012em" }}
         >
           {errorMsg}

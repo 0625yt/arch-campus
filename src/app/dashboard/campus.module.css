@@ -172,7 +172,6 @@
   background: var(--glass-bg);
   box-shadow: var(--glass-shadow);
   backdrop-filter: blur(24px) saturate(170%);
-  -webkit-backdrop-filter: blur(24px) saturate(170%);
   border-radius: 18px;
   overflow: hidden;
 }
@@ -299,12 +298,6 @@
 .paperClass:nth-child(2n) {
   background: var(--color-surface-strong);
   color: var(--color-apple-muted);
-}
-.paperFooter {
-  margin-top: 12px;
-  color: var(--color-apple-muted);
-  font-size: 8px;
-  letter-spacing: 0.09em;
 }
 .paperNote {
   position: absolute;

@@ -236,7 +236,7 @@ export function ExamQuestionRow({
       )}
 
       {error && (
-        <p role="alert" className="mt-3 text-sm text-[var(--color-urgent)]">
+        <p role="alert" className="mt-3 text-sm text-[var(--color-urgent-strong)]">
           {error}
         </p>
       )}
@@ -288,7 +288,9 @@ export function ExamQuestionRow({
                 {isMC && myAnswer && !judgement?.pending && (
                   <span
                     className={`ml-2 text-[12px] wght-560 ${
-                      isCorrect ? "text-[var(--color-apple-success)]" : "text-[var(--color-urgent)]"
+                      isCorrect
+                        ? "text-[var(--color-apple-success)]"
+                        : "text-[var(--color-urgent-strong)]"
                     }`}
                   >
                     {isCorrect

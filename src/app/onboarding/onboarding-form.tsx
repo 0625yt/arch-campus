@@ -79,7 +79,7 @@ export function OnboardingForm({
       </Field>
 
       {state?.error && (
-        <p className="text-[13px] wght-450 text-[var(--color-urgent)]">{state.error}</p>
+        <p className="text-[13px] wght-450 text-[var(--color-urgent-strong)]">{state.error}</p>
       )}
 
       <div className="mt-2 flex flex-col gap-3">
@@ -112,7 +112,7 @@ function Field({
     <label htmlFor={controlId} className="flex flex-col gap-2">
       <span className="flex items-center gap-1.5 text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
         {label}
-        {required && <span className="text-[var(--color-urgent)]">*</span>}
+        {required && <span className="text-[var(--color-urgent-strong)]">*</span>}
       </span>
       {isValidElement(children)
         ? cloneElement(children as ReactElement<{ id?: string }>, { id: controlId })

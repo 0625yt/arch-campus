@@ -73,7 +73,7 @@ export default async function QuizWrongOnlyPage({
           >
             ← 오답 복습
           </Link>
-          <span className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-urgent)]">
+          <span className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-urgent-strong)]">
             오답만 {quiz.questions.length}문제
           </span>
         </header>

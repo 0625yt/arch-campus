@@ -87,7 +87,9 @@ export function AddPersonalButton({ variant = "primary" }: { variant?: "primary"
           />
         </label>
 
-        {error && <p className="mt-3 text-[12.5px] wght-450 text-[var(--color-urgent)]">{error}</p>}
+        {error && (
+          <p className="mt-3 text-[12.5px] wght-450 text-[var(--color-urgent-strong)]">{error}</p>
+        )}
 
         <div className="mt-6 flex justify-end gap-2">
           <button

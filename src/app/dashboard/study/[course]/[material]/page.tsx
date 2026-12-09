@@ -196,7 +196,7 @@ export default async function MaterialDetailPage({
         )}
 
         {!isExamType && quizJob?.status === "error" && quizJob.errorMessage && (
-          <p role="status" className="mt-6 text-sm text-[var(--color-urgent)]">
+          <p role="status" className="mt-6 text-sm text-[var(--color-urgent-strong)]">
             {quizJob.errorMessage}
           </p>
         )}
@@ -345,7 +345,7 @@ function ExtractExamEmpty({
         {isErrorState && (
           <span
             aria-hidden
-            className="mx-auto mb-4 flex h-7 w-7 items-center justify-center rounded-full bg-[#fde8eb] text-[14px] wght-700 text-[var(--color-urgent)]"
+            className="mx-auto mb-4 flex h-7 w-7 items-center justify-center rounded-full bg-[#fde8eb] text-[14px] wght-700 text-[var(--color-urgent-strong)]"
           >
             !
           </span>
@@ -621,7 +621,7 @@ function MaterialQuizzes({
                 </p>
                 {hasWrong && (
                   <div className="mt-2 flex items-center justify-between gap-2 border-t border-[var(--color-apple-hairline)] pt-2">
-                    <span className="text-[11.5px] wght-620 text-[var(--color-urgent)]">
+                    <span className="text-[11.5px] wght-620 text-[var(--color-urgent-strong)]">
                       오답 {wrongCount}문제 복습 →
                     </span>
                     <span className="text-[10.5px] wght-450 text-[var(--color-apple-muted)]">

@@ -353,7 +353,7 @@ export function ChatPanel({
             className="border-t border-[var(--color-apple-hairline)] bg-[var(--color-urgent)]/5 px-5 py-2"
           >
             <p
-              className="text-[12px] wght-450 text-[var(--color-urgent)]"
+              className="text-[12px] wght-450 text-[var(--color-urgent-strong)]"
               style={{ letterSpacing: "-0.012em" }}
             >
               {error}

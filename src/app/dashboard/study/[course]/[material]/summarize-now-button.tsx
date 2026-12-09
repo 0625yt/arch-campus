@@ -104,7 +104,7 @@ export function SummarizeNowButton({
         {label}
       </button>
       {isError && errorMsg && (
-        <p className="text-[12px] wght-450 text-[var(--color-urgent)]">{errorMsg}</p>
+        <p className="text-[12px] wght-450 text-[var(--color-urgent-strong)]">{errorMsg}</p>
       )}
       {job?.status === "error" && (
         <OperationReport key={job.id} context={{ source: "job", jobId: job.id }} />

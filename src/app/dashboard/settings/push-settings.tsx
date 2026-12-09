@@ -184,7 +184,7 @@ export function PushSettings() {
               </p>
             )}
             {error && (
-              <p role="alert" className="mt-3 text-[12px] text-[var(--color-urgent)]">
+              <p role="alert" className="mt-3 text-[12px] text-[var(--color-urgent-strong)]">
                 {error}
               </p>
             )}

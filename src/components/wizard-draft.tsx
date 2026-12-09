@@ -408,7 +408,7 @@ export function WizardDraft({
             <p className="mt-2 break-words">작성할 부분 · {review.missing.join(", ")}</p>
           )}
           {review.unknownReferences.length > 0 && (
-            <ul className="mt-2 space-y-1 text-[var(--color-urgent)]">
+            <ul className="mt-2 space-y-1 text-[var(--color-urgent-strong)]">
               {review.unknownReferences.map(({ heading, ids }, index) => (
                 <li key={`${heading}-${parts[index]?.id ?? index}`}>
                   {heading}의 인용 표시 {ids.join(", ")}에 연결된 원문이 없어요.

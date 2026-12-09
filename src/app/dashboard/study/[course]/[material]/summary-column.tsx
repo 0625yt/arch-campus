@@ -110,7 +110,7 @@ export function SummaryPane({
                 사용해요.
               </p>
               {error && (
-                <p role="alert" className="mt-3 text-sm text-[var(--color-urgent)]">
+                <p role="alert" className="mt-3 text-sm text-[var(--color-urgent-strong)]">
                   {error}
                 </p>
               )}

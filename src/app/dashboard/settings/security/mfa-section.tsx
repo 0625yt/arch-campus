@@ -237,7 +237,7 @@ export function MfaSection({ className }: { className?: string }) {
             <button
               type="button"
               onClick={() => setConfirmingDisable(true)}
-              className="rounded-full border border-[var(--color-apple-hairline)] px-4 py-2 text-[13px] wght-560 text-[var(--color-urgent)] hover:bg-[var(--color-urgent)]/5"
+              className="rounded-full border border-[var(--color-apple-hairline)] px-4 py-2 text-[13px] wght-560 text-[var(--color-urgent-strong)] hover:bg-[var(--color-urgent)]/5"
               style={{ letterSpacing: "-0.012em" }}
             >
               MFA 해제
@@ -276,7 +276,7 @@ export function MfaSection({ className }: { className?: string }) {
 
         {error && (
           <p
-            className="mt-4 text-[12.5px] wght-450 text-[var(--color-urgent)]"
+            className="mt-4 text-[12.5px] wght-450 text-[var(--color-urgent-strong)]"
             style={{ letterSpacing: "-0.012em" }}
           >
             {error}

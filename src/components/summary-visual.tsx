@@ -93,7 +93,7 @@ export function SummaryCoverage({ coverage }: { coverage: SummarizeOutputT["cove
         확인하세요.
       </p>
       {keyedItems(coverage.warnings).map(({ item, key }) => (
-        <p className="mt-2 font-medium text-[var(--color-urgent)]" key={key}>
+        <p className="mt-2 font-medium text-[var(--color-urgent-strong)]" key={key}>
           {item}
         </p>
       ))}

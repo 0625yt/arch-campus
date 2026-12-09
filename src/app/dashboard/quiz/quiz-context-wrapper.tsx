@@ -251,7 +251,9 @@ function RequestMoreDialog({
           ))}
         </div>
 
-        {error && <p className="mt-3 text-[12.5px] wght-450 text-[var(--color-urgent)]">{error}</p>}
+        {error && (
+          <p className="mt-3 text-[12.5px] wght-450 text-[var(--color-urgent-strong)]">{error}</p>
+        )}
 
         <div className="mt-5 flex items-center justify-end gap-2">
           <button

@@ -541,7 +541,7 @@ export function AssignmentChat({
             !historyError && <p className="text-xs text-fg-muted">질문을 보내면 여기에 저장돼요.</p>
           )}
           {historyError && (
-            <p role="alert" className="text-xs text-[var(--color-urgent)]">
+            <p role="alert" className="text-xs text-[var(--color-urgent-strong)]">
               {historyError}
             </p>
           )}
@@ -901,7 +901,7 @@ export function AssignmentChat({
                 {error && (
                   <p
                     role="alert"
-                    className="whitespace-pre-line text-sm text-[var(--color-urgent)]"
+                    className="whitespace-pre-line text-sm text-[var(--color-urgent-strong)]"
                   >
                     {error}
                   </p>

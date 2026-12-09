@@ -158,7 +158,7 @@ export function WeekView({
                     isToday
                       ? "text-[var(--color-apple-action)]"
                       : dow === 0
-                        ? "text-[var(--color-urgent)]"
+                        ? "text-[var(--color-urgent-strong)]"
                         : "text-[var(--color-apple-muted)]"
                   }`}
                 >

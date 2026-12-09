@@ -599,7 +599,6 @@ function EmptyTimetableHero({ importHref }: { importHref: string }) {
               <span className={styles.paperClass} style={{ gridColumn: "2", gridRow: "4 / 6" }} />
               <span className={styles.paperClass} style={{ gridColumn: "4", gridRow: "4 / 6" }} />
             </div>
-            <div className={styles.paperFooter}>YOUR SEMESTER, CONNECTED.</div>
           </div>
           <span className={styles.paperNote}>
             <Check size={15} /> 내 시간표를 한눈에

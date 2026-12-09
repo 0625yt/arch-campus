@@ -789,7 +789,7 @@ function ReviewSection({
                 </span>
               )}
               {dist.low > 0 && (
-                <span className="inline-flex items-center gap-1.5 text-[var(--color-urgent)]">
+                <span className="inline-flex items-center gap-1.5 text-[var(--color-urgent-strong)]">
                   <span
                     aria-hidden
                     className="inline-block h-3 w-[2px] rounded-full bg-[var(--color-urgent)]"
@@ -1115,7 +1115,7 @@ function CourseEditCard({
               type="button"
               onClick={() => removeSlot(i)}
               aria-label="이 시간 삭제"
-              className="ml-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-urgent)]"
+              className="ml-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-urgent-strong)]"
             >
               <Trash2 aria-hidden size={16} strokeWidth={1.8} />
             </button>
@@ -1133,7 +1133,7 @@ function CourseEditCard({
       </ul>
 
       {formError && (
-        <p role="alert" className="text-[12px] wght-560 text-[var(--color-urgent)]">
+        <p role="alert" className="text-[12px] wght-560 text-[var(--color-urgent-strong)]">
           {formError}
         </p>
       )}
@@ -1193,7 +1193,7 @@ function CourseEditCard({
 
 function ErrorBanner({ message }: { message: string }) {
   return (
-    <div className="mt-6 fade-up rounded-[14px] bg-[var(--color-urgent-soft)] px-5 py-4 text-[13px] wght-560 text-[var(--color-urgent)]">
+    <div className="mt-6 fade-up rounded-[14px] bg-[var(--color-urgent-soft)] px-5 py-4 text-[13px] wght-560 text-[var(--color-urgent-strong)]">
       {message}
     </div>
   );

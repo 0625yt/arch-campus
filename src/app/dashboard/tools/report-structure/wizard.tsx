@@ -606,7 +606,7 @@ function StepMaterials({
       <SummaryBox summary={summary} />
 
       {errorMsg && (
-        <p role="alert" className="mt-5 text-[12.5px] wght-450 text-[var(--color-urgent)]">
+        <p role="alert" className="mt-5 text-[12.5px] wght-450 text-[var(--color-urgent-strong)]">
           {errorMsg}
         </p>
       )}
@@ -731,7 +731,7 @@ export function ReportStructureResultCard({
   if (output.rejected) {
     return (
       <div className="rounded-[18px] bg-white p-7 sm:p-9">
-        <p className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-urgent)]">
+        <p className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-urgent-strong)]">
           구조 추천 불가
         </p>
         <h2
@@ -933,7 +933,7 @@ export function ReportStructureResultCard({
                         className="flex gap-2 text-[13.5px] wght-450 leading-[1.6] text-[var(--color-apple-ink)]"
                         style={{ letterSpacing: "-0.012em" }}
                       >
-                        <span aria-hidden className="text-[var(--color-urgent)]">
+                        <span aria-hidden className="text-[var(--color-urgent-strong)]">
                           ⚠
                         </span>
                         <span>{p}</span>

@@ -78,7 +78,7 @@ export function StudyTaskCompletion({
         {busy ? "기록 중…" : "공부 완료하고 Today로"}
       </button>
       {error && (
-        <p role="alert" className="mt-3 text-[13px] text-[var(--color-urgent)]">
+        <p role="alert" className="mt-3 text-[13px] text-[var(--color-urgent-strong)]">
           {error}
         </p>
       )}

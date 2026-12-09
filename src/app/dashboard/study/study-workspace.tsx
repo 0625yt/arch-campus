@@ -294,7 +294,7 @@ export function StudyWorkspace({
                 <summary>학기 관리</summary>
                 <button
                   type="button"
-                  className="min-h-11 rounded-md px-2 text-xs text-fg-muted hover:bg-surface-strong hover:text-[var(--color-urgent)]"
+                  className="min-h-11 rounded-md px-2 text-xs text-fg-muted hover:bg-surface-strong hover:text-[var(--color-urgent-strong)]"
                   onClick={() => {
                     setSemesterNotice(null);
                     setSemesterConfirmation({

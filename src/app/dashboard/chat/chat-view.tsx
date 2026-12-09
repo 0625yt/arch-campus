@@ -255,7 +255,7 @@ export function ChatView() {
               <p
                 id="chat-input-error"
                 role="alert"
-                className="mt-2 text-sm text-[var(--color-urgent)]"
+                className="mt-2 text-sm text-[var(--color-urgent-strong)]"
               >
                 {inputError}
               </p>
@@ -344,7 +344,10 @@ function AssistantBubble({ m }: { m: Message }) {
           </p>
         ) : null}
         {m.error && (
-          <p role="alert" className="mt-2 text-[13px] leading-relaxed text-[var(--color-urgent)]">
+          <p
+            role="alert"
+            className="mt-2 text-[13px] leading-relaxed text-[var(--color-urgent-strong)]"
+          >
             {m.error}
           </p>
         )}

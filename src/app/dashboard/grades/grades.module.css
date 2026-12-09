@@ -12,7 +12,7 @@
   position: absolute;
   z-index: -1;
   top: -160px;
-  right: -120px;
+  right: 0;
   width: 460px;
   height: 460px;
   border-radius: 50%;
@@ -310,6 +310,9 @@
 .courseRow select {
   padding: 0 9px;
 }
+.termSelect:focus-within,
+.goalPanel input:focus-visible,
+.goalPanel textarea:focus-visible,
 .courseRow select:focus,
 .addForm input:focus,
 .addForm select:focus {

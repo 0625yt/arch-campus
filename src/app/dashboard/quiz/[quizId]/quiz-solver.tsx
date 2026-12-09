@@ -280,7 +280,7 @@ function QuizSession({ quiz, scope, practiceNotes, draftKey }: SolverProps & { d
       {error && (
         <div
           role="alert"
-          className="mb-4 rounded-[16px] border border-[color:rgba(255,59,48,0.14)] bg-[var(--color-urgent-soft)] px-4 py-3 text-[13px] wght-560 text-[var(--color-urgent)]"
+          className="mb-4 rounded-[16px] border border-[color:rgba(255,59,48,0.14)] bg-[var(--color-urgent-soft)] px-4 py-3 text-[13px] wght-560 text-[var(--color-urgent-strong)]"
         >
           {error}
         </div>
@@ -658,7 +658,7 @@ function SolveSection({
                     graded
                       ? graded.correct
                         ? "border-[color:rgba(59,130,246,0.14)] bg-[color:rgba(59,130,246,0.10)] text-[var(--color-apple-action)]"
-                        : "border-[color:rgba(255,59,48,0.20)] bg-[var(--color-urgent-soft)] text-[var(--color-urgent)]"
+                        : "border-[color:rgba(255,59,48,0.20)] bg-[var(--color-urgent-soft)] text-[var(--color-urgent-strong)]"
                       : answeredHere
                         ? "border-[var(--color-apple-action)]/20 bg-[var(--color-apple-action)]/10 text-[var(--color-apple-action)]"
                         : "border-[var(--color-apple-hairline)] bg-white text-[var(--color-apple-muted)] hover:border-[var(--color-apple-action)]/25 hover:text-[var(--color-apple-ink)]",
@@ -873,7 +873,9 @@ function SolveSection({
           )}
 
           {stepError && (
-            <p className="mt-4 text-[12.5px] wght-450 text-[var(--color-urgent)]">{stepError}</p>
+            <p className="mt-4 text-[12.5px] wght-450 text-[var(--color-urgent-strong)]">
+              {stepError}
+            </p>
           )}
 
           {/* 액션 행 — 좌측 보조(이전·자료로) / 우측 주액션(확인·다음).
@@ -999,7 +1001,7 @@ function GradeFeedback({ graded }: { graded: StepGradeResult }) {
             "inline-flex h-6 w-6 items-center justify-center rounded-full text-[12px] wght-700",
             graded.correct
               ? "bg-[color:rgba(59,130,246,0.16)] text-[var(--color-apple-action)]"
-              : "bg-[color:rgba(255,59,48,0.14)] text-[var(--color-urgent)]",
+              : "bg-[color:rgba(255,59,48,0.14)] text-[var(--color-urgent-strong)]",
           ].join(" ")}
         >
           {graded.correct ? "✓" : "✕"}
@@ -1245,7 +1247,7 @@ function ReviewRatingControl({
         </div>
       )}
       {ratingError && (
-        <p className="mt-2 px-1 text-[11.5px] text-[var(--color-urgent)]">{ratingError}</p>
+        <p className="mt-2 px-1 text-[11.5px] text-[var(--color-urgent-strong)]">{ratingError}</p>
       )}
     </div>
   );
@@ -1354,7 +1356,7 @@ function StepMinimapMobile({
                   graded
                     ? graded.correct
                       ? "border-[color:rgba(59,130,246,0.14)] bg-[color:rgba(59,130,246,0.10)] text-[var(--color-apple-action)]"
-                      : "border-[color:rgba(255,59,48,0.20)] bg-[var(--color-urgent-soft)] text-[var(--color-urgent)]"
+                      : "border-[color:rgba(255,59,48,0.20)] bg-[var(--color-urgent-soft)] text-[var(--color-urgent-strong)]"
                     : answeredHere
                       ? "border-[var(--color-apple-action)]/20 bg-[var(--color-apple-action)]/10 text-[var(--color-apple-action)]"
                       : "border-[var(--color-apple-hairline)] bg-white text-[var(--color-apple-muted)]",

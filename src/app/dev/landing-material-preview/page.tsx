@@ -580,7 +580,7 @@ function QuizSetList() {
               </p>
               {quiz.wrongCount > 0 && (
                 <div className="mt-2 flex items-center justify-between gap-2 border-t border-[var(--color-apple-hairline)] pt-2">
-                  <span className="text-[11.5px] wght-620 text-[var(--color-urgent)]">
+                  <span className="text-[11.5px] wght-620 text-[var(--color-urgent-strong)]">
                     오답 {quiz.wrongCount}문제 복습 →
                   </span>
                   <span className="text-[10.5px] wght-450 text-[var(--color-apple-muted)]">

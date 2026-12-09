@@ -165,7 +165,9 @@ export function AttemptReflectionCard({
         <div className="flex flex-wrap items-center justify-between gap-3 lg:col-span-2">
           <p aria-live="polite" className="text-[12px] text-[var(--color-apple-muted)]">
             {status === "saved" && "저장됐어요. 다음 복습 전에 다시 볼 수 있어요."}
-            {status === "error" && <span className="text-[var(--color-urgent)]">{error}</span>}
+            {status === "error" && (
+              <span className="text-[var(--color-urgent-strong)]">{error}</span>
+            )}
             {status === "idle" && initial && "수정한 내용은 저장 버튼을 눌러 반영해주세요."}
           </p>
           <button

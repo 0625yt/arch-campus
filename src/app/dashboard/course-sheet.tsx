@@ -526,7 +526,7 @@ function EditForm({
                 <button
                   type="button"
                   onClick={() => removeSlot(idx)}
-                  className="spring-press flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--color-apple-muted)] transition-colors hover:bg-white hover:text-[var(--color-urgent)]"
+                  className="spring-press flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--color-apple-muted)] transition-colors hover:bg-white hover:text-[var(--color-urgent-strong)]"
                   aria-label="이 시간 삭제"
                 >
                   <CloseIcon />
@@ -539,7 +539,7 @@ function EditForm({
 
       {error && (
         <p
-          className="rounded-[8px] bg-[var(--color-urgent)]/8 px-3 py-2 text-[12.5px] wght-560 text-[var(--color-urgent)]"
+          className="rounded-[8px] bg-[var(--color-urgent)]/8 px-3 py-2 text-[12.5px] wght-560 text-[var(--color-urgent-strong)]"
           style={{ letterSpacing: "-0.012em" }}
         >
           {error}

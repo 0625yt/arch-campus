@@ -50,7 +50,7 @@ export function AccountSection({
     <section className={className}>
       <div className="glass-card rounded-[18px] px-7 py-8 sm:px-9">
         <h2
-          className="text-[18px] wght-620 text-[var(--color-urgent)] sm:text-[20px]"
+          className="text-[18px] wght-620 text-[var(--color-urgent-strong)] sm:text-[20px]"
           style={{ letterSpacing: "-0.012em" }}
         >
           계정 삭제
@@ -67,7 +67,7 @@ export function AccountSection({
             <button
               type="button"
               onClick={() => setConfirming(true)}
-              className="rounded-full border border-[var(--color-urgent)] bg-white px-4 py-2 text-[13.5px] wght-560 text-[var(--color-urgent)] hover:bg-[var(--color-urgent)]/5"
+              className="rounded-full border border-[var(--color-urgent)] bg-white px-4 py-2 text-[13.5px] wght-560 text-[var(--color-urgent-strong)] hover:bg-[var(--color-urgent)]/5"
               style={{ letterSpacing: "-0.012em" }}
             >
               계정 영구 삭제
@@ -126,7 +126,7 @@ export function AccountSection({
 
         {error && (
           <p
-            className="mt-4 text-[12.5px] wght-450 text-[var(--color-urgent)]"
+            className="mt-4 text-[12.5px] wght-450 text-[var(--color-urgent-strong)]"
             style={{ letterSpacing: "-0.012em" }}
           >
             {error}

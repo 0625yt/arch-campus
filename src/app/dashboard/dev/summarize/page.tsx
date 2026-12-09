@@ -157,7 +157,7 @@ export default function DevSummarizePage() {
 
       {result && !result.ok && (
         <section className="mt-6 rounded-[14px] bg-[var(--color-urgent-soft)] p-6">
-          <p className="text-[13px] wght-560 uppercase tracking-[0.06em] text-[var(--color-urgent)]">
+          <p className="text-[13px] wght-560 uppercase tracking-[0.06em] text-[var(--color-urgent-strong)]">
             실패
           </p>
           <p className="mt-2 text-[15px] wght-560 text-[var(--color-apple-ink)]">{result.error}</p>

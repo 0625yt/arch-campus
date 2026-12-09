@@ -28,7 +28,7 @@ export function ConfidenceBadge({ value }: { value: number }) {
       ? "text-[var(--color-apple-success)]"
       : tone === "mid"
         ? "text-[var(--color-apple-warn-ink)]"
-        : "text-[var(--color-urgent)]";
+        : "text-[var(--color-urgent-strong)]";
 
   const label = tone === "high" ? "확실" : tone === "mid" ? "확인 필요" : "추정";
 

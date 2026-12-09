@@ -101,7 +101,7 @@ export function ForgotPanel() {
 
       {errorMsg && (
         <p
-          className="mt-2 rounded-[10px] bg-[var(--color-urgent-soft)] px-4 py-3 text-center text-[13px] wght-450 text-[var(--color-urgent)]"
+          className="mt-2 rounded-[10px] bg-[var(--color-urgent-soft)] px-4 py-3 text-center text-[13px] wght-450 text-[var(--color-urgent-strong)]"
           style={{ letterSpacing: "-0.012em" }}
         >
           {errorMsg}

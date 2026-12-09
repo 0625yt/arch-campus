@@ -181,7 +181,7 @@ export function DesktopAi() {
           )}
 
           {error && (
-            <p role="alert" className="mt-3 text-[13px] text-[var(--color-urgent)]">
+            <p role="alert" className="mt-3 text-[13px] text-[var(--color-urgent-strong)]">
               {error}
             </p>
           )}
@@ -276,7 +276,7 @@ function StudyBox({
       </div>
 
       {error && (
-        <p role="alert" className="mt-3 text-[13px] text-[var(--color-urgent)]">
+        <p role="alert" className="mt-3 text-[13px] text-[var(--color-urgent-strong)]">
           {error}
         </p>
       )}

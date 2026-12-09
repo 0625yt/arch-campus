@@ -641,7 +641,7 @@ function StepMaterials({
       <SummaryBox summary={summary} />
 
       {errorMsg && (
-        <p role="alert" className="mt-5 text-[12.5px] wght-450 text-[var(--color-urgent)]">
+        <p role="alert" className="mt-5 text-[12.5px] wght-450 text-[var(--color-urgent-strong)]">
           {errorMsg}
         </p>
       )}

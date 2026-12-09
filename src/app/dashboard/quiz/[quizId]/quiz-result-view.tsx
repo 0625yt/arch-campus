@@ -287,7 +287,7 @@ function ResultCard({ q, idx }: { q: ResultQuestion; idx: number }) {
         </p>
         <span
           className={`text-[12px] wght-620 ${
-            q.correct ? "text-[var(--color-apple-success)]" : "text-[var(--color-urgent)]"
+            q.correct ? "text-[var(--color-apple-success)]" : "text-[var(--color-urgent-strong)]"
           }`}
         >
           {q.correct ? "정답" : q.submitted === null ? "미응답" : "오답"}
@@ -317,7 +317,7 @@ function ResultCard({ q, idx }: { q: ResultQuestion; idx: number }) {
                   isAnswer
                     ? "bg-[color:rgba(52,199,89,0.12)] text-[var(--color-apple-ink)]"
                     : wrongPick
-                      ? "bg-[var(--color-urgent-soft)] text-[var(--color-urgent)]"
+                      ? "bg-[var(--color-urgent-soft)] text-[var(--color-urgent-strong)]"
                       : "bg-[var(--color-apple-pearl)] text-[var(--color-apple-muted)]"
                 }`}
               >
@@ -329,7 +329,7 @@ function ResultCard({ q, idx }: { q: ResultQuestion; idx: number }) {
                   </span>
                 )}
                 {wrongPick && (
-                  <span className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-urgent)]">
+                  <span className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-urgent-strong)]">
                     내 답
                   </span>
                 )}
@@ -371,7 +371,7 @@ function ResultCard({ q, idx }: { q: ResultQuestion; idx: number }) {
           {q.partial.missingParts.map((p) => (
             <span
               key={`x-${p}`}
-              className="inline-flex items-center gap-1 rounded-[9px] bg-[var(--color-urgent-soft)] px-2 py-1 text-[12.5px] wght-560 text-[var(--color-urgent)]"
+              className="inline-flex items-center gap-1 rounded-[9px] bg-[var(--color-urgent-soft)] px-2 py-1 text-[12.5px] wght-560 text-[var(--color-urgent-strong)]"
             >
               <span aria-hidden>✕</span>
               {p}
@@ -383,7 +383,7 @@ function ResultCard({ q, idx }: { q: ResultQuestion; idx: number }) {
       {/* 오답 이유 — 내 답이 왜 틀렸는지. */}
       {!q.correct && q.whyWrong && (
         <div className="mt-3 rounded-[14px] bg-[var(--color-urgent-soft)] px-3.5 py-3">
-          <p className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-urgent)]">
+          <p className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-urgent-strong)]">
             왜 틀렸나요
           </p>
           <p className="mt-1.5 text-[13px] leading-[1.55] text-[var(--color-apple-ink)]">
@@ -428,7 +428,7 @@ function InsightCard({
     tone === "good"
       ? "bg-[color:rgba(52,199,89,0.10)] text-[var(--color-apple-success)]"
       : tone === "bad"
-        ? "bg-[var(--color-urgent-soft)] text-[var(--color-urgent)]"
+        ? "bg-[var(--color-urgent-soft)] text-[var(--color-urgent-strong)]"
         : "bg-[var(--color-apple-pearl)] text-[var(--color-apple-ink)]";
 
   return (

@@ -615,7 +615,7 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
             >
               {uploaded.length === 1 ? uploaded[0].filename : `자료 ${uploaded.length}개 올렸어요`}
               {failed.length > 0 && (
-                <span className="ml-1.5 text-[12px] wght-450 text-[var(--color-urgent)]">
+                <span className="ml-1.5 text-[12px] wght-450 text-[var(--color-urgent-strong)]">
                   · {failed.length}개 실패
                 </span>
               )}
@@ -705,7 +705,7 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
 
       {!busy && failed.length > 0 && (
         <div className="mt-3 rounded-xl border border-line bg-surface p-4">
-          <ul className="space-y-2 text-sm text-[var(--color-urgent)]">
+          <ul className="space-y-2 text-sm text-[var(--color-urgent-strong)]">
             {keyedItems(failed).map(({ item, key }) => (
               <li key={key} className="space-y-1">
                 <span className="block break-all wght-560">{item.filename}</span>
@@ -897,7 +897,7 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
                       ? mergeHint
                       : `${pendingFiles.length}개 파일이 각각 별도 자료로 등록돼요.`}
                     {!canMerge && (
-                      <span className="ml-1 text-[var(--color-urgent)]">{mergeHint}</span>
+                      <span className="ml-1 text-[var(--color-urgent-strong)]">{mergeHint}</span>
                     )}
                   </p>
                 </div>

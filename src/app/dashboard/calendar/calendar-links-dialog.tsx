@@ -105,7 +105,7 @@ export function CalendarLinksDialog({ open, onClose }: { open: boolean; onClose:
           </p>
           {!ready && !error && <p role="status">구독 정보를 확인하는 중이에요.</p>}
           {error && (
-            <p role="alert" className="text-[var(--color-urgent)]">
+            <p role="alert" className="text-[var(--color-urgent-strong)]">
               {error}
             </p>
           )}
@@ -166,7 +166,7 @@ export function CalendarLinksDialog({ open, onClose }: { open: boolean; onClose:
                   type="button"
                   onClick={() => void change("DELETE")}
                   disabled={loading}
-                  className="min-h-11 rounded-lg px-3 text-[var(--color-urgent)] hover:bg-surface-strong disabled:opacity-60"
+                  className="min-h-11 rounded-lg px-3 text-[var(--color-urgent-strong)] hover:bg-surface-strong disabled:opacity-60"
                 >
                   구독 해제
                 </button>

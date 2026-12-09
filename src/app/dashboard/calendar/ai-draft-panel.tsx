@@ -307,7 +307,7 @@ export function EventAIDraftPanel({
           {error && (
             <p
               role="alert"
-              className="mt-4 rounded-[8px] bg-[var(--color-urgent-soft)] px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent)]"
+              className="mt-4 rounded-[8px] bg-[var(--color-urgent-soft)] px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent-strong)]"
             >
               {error}
             </p>
@@ -482,7 +482,7 @@ export function EventAIDraftPanel({
         {error && (
           <p
             role="alert"
-            className="mt-4 rounded-[8px] bg-[var(--color-urgent-soft)] px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent)]"
+            className="mt-4 rounded-[8px] bg-[var(--color-urgent-soft)] px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent-strong)]"
           >
             {error}
           </p>
@@ -724,7 +724,9 @@ function CardIconButton({
       aria-label={ariaLabel}
       title={ariaLabel}
       className={`inline-flex size-11 items-center justify-center rounded-lg sm:size-9 text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] ${
-        destructive ? "hover:bg-[var(--color-urgent-soft)] hover:text-[var(--color-urgent)]" : ""
+        destructive
+          ? "hover:bg-[var(--color-urgent-soft)] hover:text-[var(--color-urgent-strong)]"
+          : ""
       }`}
     >
       {children}

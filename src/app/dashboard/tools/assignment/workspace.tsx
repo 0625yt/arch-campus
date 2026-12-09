@@ -1420,7 +1420,7 @@ export function AssignmentWorkspace({
         {error && (
           <p
             role="alert"
-            className="mt-4 whitespace-pre-line break-words text-sm text-[var(--color-urgent)]"
+            className="mt-4 whitespace-pre-line break-words text-sm text-[var(--color-urgent-strong)]"
           >
             {error}
           </p>

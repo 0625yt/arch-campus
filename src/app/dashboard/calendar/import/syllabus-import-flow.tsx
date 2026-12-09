@@ -550,7 +550,7 @@ function ReviewSection({
                 </span>
               )}
               {dist.low > 0 && (
-                <span className="inline-flex items-center gap-1.5 text-[var(--color-urgent)]">
+                <span className="inline-flex items-center gap-1.5 text-[var(--color-urgent-strong)]">
                   <span
                     aria-hidden
                     className="inline-block h-3 w-[2px] rounded-full bg-[var(--color-urgent)]"
@@ -785,7 +785,7 @@ function ConfidenceBadge({ value }: { value: number }) {
       ? "text-[var(--color-apple-success)]"
       : tone === "mid"
         ? "text-[var(--color-apple-muted)]"
-        : "text-[var(--color-urgent)]";
+        : "text-[var(--color-urgent-strong)]";
   const label = tone === "high" ? "확실" : tone === "mid" ? "확인 필요" : "추정";
   return (
     <span
@@ -846,7 +846,7 @@ function ActionFooter({ keepCount, onConfirm }: { keepCount: number; onConfirm: 
 
 function ErrorBanner({ message }: { message: string }) {
   return (
-    <div className="mt-6 fade-up rounded-[14px] bg-[var(--color-urgent-soft)] px-5 py-4 text-[13px] wght-560 text-[var(--color-urgent)]">
+    <div className="mt-6 fade-up rounded-[14px] bg-[var(--color-urgent-soft)] px-5 py-4 text-[13px] wght-560 text-[var(--color-urgent-strong)]">
       {message}
     </div>
   );

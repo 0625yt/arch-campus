@@ -97,7 +97,7 @@ export function AppleHero({
     <section className={`mt-6 fade-up fade-up-1 sm:mt-8 ${className}`}>
       <p
         className="text-[11px] wght-700 uppercase tracking-[0.08em]"
-        style={{ color: eyebrowColor }}
+        style={{ color: `color-mix(in srgb, ${eyebrowColor} 60%, var(--color-fg))` }}
       >
         {eyebrow}
       </p>

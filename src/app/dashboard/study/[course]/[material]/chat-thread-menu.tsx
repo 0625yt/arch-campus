@@ -258,7 +258,7 @@ function ThreadRow({
       <button
         type="button"
         onClick={onStartDelete}
-        className="text-[10px] wght-450 text-[var(--color-apple-muted)] opacity-0 transition-opacity hover:text-[var(--color-urgent)] group-hover:opacity-100"
+        className="text-[10px] wght-450 text-[var(--color-apple-muted)] opacity-0 transition-opacity hover:text-[var(--color-urgent-strong)] group-hover:opacity-100"
         title="삭제"
       >
         삭제

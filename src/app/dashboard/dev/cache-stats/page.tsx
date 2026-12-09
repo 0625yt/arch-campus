@@ -50,7 +50,7 @@ export default async function CacheStatsPage() {
   if (error) {
     return (
       <div className="mx-auto max-w-[920px] px-6 pt-12">
-        <p className="text-[var(--color-urgent)]">조회 실패: {error.message}</p>
+        <p className="text-[var(--color-urgent-strong)]">조회 실패: {error.message}</p>
       </div>
     );
   }
@@ -184,7 +184,7 @@ export default async function CacheStatsPage() {
                     <td
                       className={`px-3 py-3 text-right wght-560 ${
                         noCacheUse
-                          ? "text-[var(--color-urgent)]"
+                          ? "text-[var(--color-urgent-strong)]"
                           : hitRate >= 60
                             ? "text-[var(--color-apple-success)]"
                             : hitRate > 0

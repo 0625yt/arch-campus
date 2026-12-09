@@ -173,7 +173,7 @@ export function BookReviewWizard() {
                 <button
                   type="button"
                   onClick={() => setNotes(notes.filter((_, idx) => idx !== i))}
-                  className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-coral)]"
+                  className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-urgent-strong)]"
                   aria-label="메모 삭제"
                 >
                   −
@@ -220,7 +220,7 @@ export function BookReviewWizard() {
                 )}
               >
                 <div className="text-[13px]">{opt.label}</div>
-                <div className="mt-0.5 text-[10.5px] wght-450 text-[var(--color-apple-muted)]">
+                <div className="mt-0.5 break-keep text-[11px] wght-450 text-[var(--color-apple-muted)]">
                   {opt.sub}
                 </div>
               </button>
@@ -238,7 +238,7 @@ export function BookReviewWizard() {
           type="submit"
           disabled={!canSubmit || isRunning}
           className={cn(
-            "rounded-full px-5 py-2.5 text-[13.5px] wght-620 transition-all",
+            "min-h-11 shrink-0 whitespace-nowrap rounded-full px-5 py-2.5 text-[13.5px] wght-620 transition-all",
             !canSubmit || isRunning
               ? "cursor-not-allowed bg-[var(--color-apple-hairline)] text-[var(--color-apple-muted)]"
               : "bg-accent text-on-accent hover:-translate-y-px hover:bg-accent hover:shadow-[0_8px_20px_-6px_rgba(0,0,0,0.3)] active:translate-y-0",
@@ -249,7 +249,7 @@ export function BookReviewWizard() {
       </div>
 
       {hasError && (
-        <p className="mt-3 text-[12px] wght-560 text-[var(--color-apple-coral)]">
+        <p className="mt-3 text-[12px] wght-560 text-[var(--color-urgent-strong)]">
           {String(submitError || jobError || job?.errorMessage)}
         </p>
       )}
@@ -310,7 +310,7 @@ function Field({
       <div className="mb-1.5 flex items-baseline gap-1.5">
         <span className="text-[12.5px] wght-560 text-[var(--color-apple-ink)]">{label}</span>
         {required && (
-          <span className="text-[11px] wght-560 text-[var(--color-apple-coral)]">필수</span>
+          <span className="text-[11px] wght-560 text-[var(--color-urgent-strong)]">필수</span>
         )}
         {hint && (
           <span className="text-[11px] wght-450 text-[var(--color-apple-muted)]">{hint}</span>
@@ -364,7 +364,9 @@ function ResultView({
     <article className="elev-1 rounded-[22px] bg-white">
       {/* 머리 워터마크 — 굵게, 절대 못 빠뜨림 */}
       <header className="rounded-t-[22px] border-b border-[var(--color-apple-hairline)] bg-[var(--color-apple-coral-soft)] px-5 py-3 sm:px-7">
-        <p className="text-[12px] wght-620 text-[var(--color-apple-coral)]">⚠ {output.watermark}</p>
+        <p className="text-[12px] wght-620 text-[var(--color-urgent-strong)]">
+          ⚠ {output.watermark}
+        </p>
       </header>
 
       <div className="px-5 py-6 sm:px-8 sm:py-9">

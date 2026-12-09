@@ -182,7 +182,7 @@ export function CourseContextWrapper({
           </fieldset>
 
           {error && (
-            <p className="rounded-[8px] bg-[var(--color-urgent)]/10 px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent)]">
+            <p className="rounded-[8px] bg-[var(--color-urgent)]/10 px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent-strong)]">
               {error}
             </p>
           )}

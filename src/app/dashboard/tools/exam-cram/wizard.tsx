@@ -185,13 +185,13 @@ export function ExamCramWizard({
 function StepHeader({ step }: { step: Step }) {
   const labels = ["과목·시간", "자료 선택", "약점·실행"];
   return (
-    <ol className="-mt-1 mb-7 flex items-center gap-2 text-[11.5px] wght-560 uppercase tracking-[0.06em]">
+    <ol className="-mt-1 mb-7 flex items-center gap-3 text-[12px] wght-560">
       {labels.map((label, idx) => {
         const n = (idx + 1) as Step;
         const active = step === n;
         const done = step > n;
         return (
-          <li key={label} className="flex items-center gap-2">
+          <li key={label} className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
             <span
               className={`inline-flex h-5 w-5 items-center justify-center rounded-full tabular-nums ${
                 done
@@ -215,7 +215,10 @@ function StepHeader({ step }: { step: Step }) {
               {label}
             </span>
             {idx < labels.length - 1 && (
-              <span aria-hidden className="h-px w-4 bg-[var(--color-apple-hairline)]" />
+              <span
+                aria-hidden
+                className="hidden h-px w-4 bg-[var(--color-apple-hairline)] sm:block"
+              />
             )}
           </li>
         );
@@ -505,7 +508,7 @@ function StepThree({
           placeholder="예: 동기화 단원 약해요. 수식 풀이 위주로. 객관식 위주로 보고 싶어요."
           rows={3}
           maxLength={800}
-          className={`${inputClass} resize-none py-3`}
+          className={`${textareaClass} resize-none py-3`}
         />
         <p className="mt-1.5 text-[11.5px] wght-450 text-[var(--color-apple-muted)]">
           비워두면 위 자료 기준으로만 짜요. 약점·중점·문제 유형 등을 적으면 결과에 반영돼요.
@@ -532,7 +535,9 @@ function StepThree({
         </ul>
       </div>
 
-      {errorMsg && <p className="text-[12.5px] wght-450 text-[var(--color-urgent)]">{errorMsg}</p>}
+      {errorMsg && (
+        <p className="text-[12.5px] wght-450 text-[var(--color-urgent-strong)]">{errorMsg}</p>
+      )}
 
       <div className="mt-2 flex items-center justify-between gap-3">
         <SecondaryButton onClick={onBack} disabled={isRunning}>
@@ -568,7 +573,7 @@ export function ExamCramResultCard({
   if (output.rejected) {
     return (
       <div className="rounded-[18px] bg-white p-7 sm:p-9">
-        <p className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-urgent)]">
+        <p className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-urgent-strong)]">
           벼락치기 추천 불가
         </p>
         <h2
@@ -759,7 +764,7 @@ function Field({
     <label htmlFor={controlId} className="flex flex-col gap-2.5">
       <span className="flex items-center gap-1.5 text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
         {label}
-        {required && <span className="text-[var(--color-urgent)]">*</span>}
+        {required && <span className="text-[var(--color-urgent-strong)]">*</span>}
       </span>
       {isValidElement(children)
         ? cloneElement(children as ReactElement<{ id?: string }>, { id: controlId })
@@ -893,3 +898,6 @@ function formatDuration(min: number): string {
 
 const inputClass =
   "h-11 rounded-[10px] border border-[var(--color-apple-hairline)] bg-white px-3.5 text-[14px] wght-450 text-[var(--color-apple-ink)] transition-all placeholder:text-[var(--color-apple-muted)] focus:border-[var(--color-apple-action)] focus:outline-none";
+
+// Textareas size by their rows; the fixed control height would crop them to one line.
+const textareaClass = inputClass.replace("h-11 ", "");

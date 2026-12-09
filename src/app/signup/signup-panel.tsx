@@ -183,7 +183,7 @@ export function SignupPanel({ next, error }: { next?: string; error?: string }) 
 
       {formError && (
         <p
-          className="mt-5 rounded-[10px] bg-[var(--color-urgent-soft)] px-4 py-3 text-center text-[13px] wght-450 text-[var(--color-urgent)]"
+          className="mt-5 rounded-[10px] bg-[var(--color-urgent-soft)] px-4 py-3 text-center text-[13px] wght-450 text-[var(--color-urgent-strong)]"
           style={{ letterSpacing: "-0.012em" }}
         >
           {formError}

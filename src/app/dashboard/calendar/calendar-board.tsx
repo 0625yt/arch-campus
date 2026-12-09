@@ -703,7 +703,7 @@ export function CalendarBoard({
       <section aria-busy={rangeLoading} className="fade-up fade-up-1 px-1 pb-3 pt-4 sm:p-0">
         <div className="flex items-center gap-0.5 sm:flex-wrap sm:gap-x-2 sm:gap-y-1.5">
           <h1
-            className="min-w-0 flex-1 text-[22px] leading-[1.1] wght-600 text-[var(--color-apple-ink)] sm:flex-none sm:text-[44px]"
+            className="min-w-0 flex-1 text-[22px] leading-[1.1] wght-600 text-[var(--color-apple-ink)] sm:flex-none sm:basis-full sm:text-[44px] lg:basis-auto"
             style={{ letterSpacing: "-0.03em" }}
           >
             {/* Phones: the title is the date jump, so the top stays one row. */}
@@ -864,7 +864,9 @@ export function CalendarBoard({
                     >
                       <span
                         className={`text-[13px] wght-600 tabular-nums ${
-                          soon ? "text-[var(--color-urgent)]" : "text-[var(--color-apple-action)]"
+                          soon
+                            ? "text-[var(--color-urgent-strong)]"
+                            : "text-[var(--color-apple-action)]"
                         }`}
                       >
                         {daysLeft === 0 ? "오늘" : `D-${daysLeft}`}
@@ -903,9 +905,9 @@ export function CalendarBoard({
           <button
             type="button"
             onClick={() => void loadVisibleRange()}
-            className="mt-3 text-left text-[12px] wght-560 text-[var(--color-urgent)]"
+            className="mt-3 min-h-11 text-left text-[13px] wght-560 text-[var(--color-urgent-strong)]"
           >
-            {rangeError} 다시 불러오기
+            {rangeError} <span className="underline underline-offset-2">다시 불러오기</span>
           </button>
         )}
 
@@ -918,7 +920,7 @@ export function CalendarBoard({
                   {WEEKDAYS.map((d, index) => (
                     <li
                       key={d}
-                      className={`pb-2 pl-1.5 sm:pl-2 ${index === 0 ? "text-[var(--color-urgent)]" : ""}`}
+                      className={`pb-2 pl-1.5 sm:pl-2 ${index === 0 ? "text-[var(--color-urgent-strong)]" : ""}`}
                     >
                       {d}
                     </li>
@@ -1389,7 +1391,7 @@ function PhoneDayList({
             <span
               className={`shrink-0 wght-600 tabular-nums ${
                 nextDeadline.daysLeft <= 3
-                  ? "text-[var(--color-urgent)]"
+                  ? "text-[var(--color-urgent-strong)]"
                   : "text-[var(--color-apple-action)]"
               }`}
             >
@@ -1524,7 +1526,7 @@ function MonthAside({
                   <span
                     className={`w-12 shrink-0 text-[14px] tabular-nums ${
                       isStudyEvent(event)
-                        ? "wght-500 text-[var(--color-urgent)]"
+                        ? "wght-500 text-[var(--color-urgent-strong)]"
                         : "text-[var(--color-apple-muted)]"
                     }`}
                   >
@@ -1571,7 +1573,7 @@ function MonthAside({
                     <span
                       className={`w-12 shrink-0 text-[15px] wght-600 tabular-nums ${
                         daysLeft <= 3
-                          ? "text-[var(--color-urgent)]"
+                          ? "text-[var(--color-urgent-strong)]"
                           : "text-[var(--color-apple-ink)]"
                       }`}
                     >
@@ -1849,7 +1851,7 @@ function DayCell({
               : !cell.inMonth
                 ? "text-fg-muted opacity-55"
                 : cell.date.getUTCDay() === 0
-                  ? "text-[var(--color-urgent)]"
+                  ? "text-[var(--color-urgent-strong)]"
                   : "text-fg"
           }`}
         >
@@ -2575,7 +2577,7 @@ function InspectorIconButton({
       title={ariaLabel}
       className={
         destructive
-          ? "inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-urgent-soft)] hover:text-[var(--color-urgent)]"
+          ? "inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-urgent-soft)] hover:text-[var(--color-urgent-strong)]"
           : "inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
       }
     >
@@ -3154,7 +3156,7 @@ function EventEditForm({
 
         {!allDay && <EventConflictNotice start={startsAt} end={endsAt} ignoreId={event.id} />}
         {error && (
-          <p className="mt-4 rounded-[8px] bg-[var(--color-urgent-soft)] px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent)]">
+          <p className="mt-4 rounded-[8px] bg-[var(--color-urgent-soft)] px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent-strong)]">
             {error}
           </p>
         )}
@@ -3632,7 +3634,7 @@ function EventCreateForm({
           )}
 
           {error && (
-            <p className="rounded-[8px] bg-[var(--color-urgent-soft)] px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent)]">
+            <p className="rounded-[8px] bg-[var(--color-urgent-soft)] px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent-strong)]">
               {error}
             </p>
           )}
