@@ -1,7 +1,7 @@
 # 시험 벼락치기 위저드 (exam-cram)
 
 > **실행 모델**: `src/lib/claude.ts`의 `getModelIdFor()`와 환경 설정을 따른다.
-> **상위 규칙**: [_shared/persona-schema.md](_shared/persona-schema.md), [_shared/master-rules.md](_shared/master-rules.md), [_shared/skills-v2.md](_shared/skills-v2.md)
+> **상위 규칙**: [_shared/persona-schema.md](_shared/persona-schema.md), [_shared/master-rules.md](_shared/master-rules.md)
 > **사용처**: `/dashboard/tools/exam-cram` 3단계 위저드 → 시험 직전 학습 계획
 > **사활**: 잘못된 단원 추천 → 시험 망 → 환불 요구. 추천은 100% 자료 본문에 근거해야 한다.
 
@@ -71,26 +71,35 @@ interface ExamCramInput {
         "Peterson을 'while(turn==j)'으로만 외움 — flag 배열 함께 봐야 함",
         "세마포어 P/V를 critical section 안에 두기 — 밖에 둬야 함"
       ]
+    },
+    {
+      "name": "CPU 스케줄링",
+      "weight": 0.55,
+      "basedOnMaterialIds": ["mat_def"],
+      "evidence": "SJF는 평균 대기 시간을 최소화하지만 실행 시간 예측이 필요하다",
+      "priority": "high",
+      "mustReview": ["FCFS·SJF·RR 평균 대기 시간 계산", "RR 타임 퀀텀 크기의 영향"],
+      "commonMistakes": ["RR 계산에서 문맥 교환 시점을 빼먹음"]
     }
   ],
   "schedule": [
     {
       "order": 1,
-      "durationMin": 30,
+      "durationMin": 45,
       "topicName": "프로세스 동기화",
       "mode": "read",
       "checkpoint": "임계 구역 3조건을 자료 보지 않고 종이에 써볼 수 있어요?"
     },
     {
       "order": 2,
-      "durationMin": 25,
+      "durationMin": 35,
       "topicName": "프로세스 동기화",
       "mode": "quiz",
       "checkpoint": "Peterson 알고리즘 빈칸 채우기 직접 풀어봤어요?"
     },
     {
       "order": 3,
-      "durationMin": 20,
+      "durationMin": 40,
       "topicName": "CPU 스케줄링",
       "mode": "read",
       "checkpoint": "FCFS / SJF / RR 평균 대기 시간 계산 방법 말할 수 있어요?"
@@ -104,10 +113,10 @@ interface ExamCramInput {
     },
     {
       "order": 5,
-      "durationMin": 40,
-      "topicName": "프로세스 동기화",
+      "durationMin": 50,
+      "topicName": "CPU 스케줄링",
       "mode": "review-mistakes",
-      "checkpoint": "위 commonMistakes 2개를 자료에서 다시 확인했어요?"
+      "checkpoint": "RR 계산 실수 사례를 자료 예제로 다시 풀어봤어요?"
     }
   ],
   "finalTips": [
@@ -174,20 +183,9 @@ interface ExamCramInput {
 
 ---
 
-## 자체 검증 (출력 직전)
+## 출력 점검
 
-마스터 규칙 §6 + 다음 추가:
-
-- [ ] 모든 `topics[].evidence`가 `materials[*].fullText` 중 하나에 정확히 substring
-- [ ] 모든 `topics[].basedOnMaterialIds`가 `materials[].id`에 존재
-- [ ] `topics[].weight` 합이 0.95~1.05
-- [ ] `schedule` durationMin 합이 `remainingMin * 0.9 ~ 1.1`
-- [ ] 마지막 schedule 블록이 `review-mistakes` 또는 `rest`
-- [ ] `remainingMin > 720` 일 때 첫 블록이 `rest`
-- [ ] 워터마크 정확
-- [ ] 메타 코멘트 0건
-
-위반 시 자체 수정 후 재출력. 검증 결과는 출력에 포함 X.
+`topics[].evidence`는 `materials[*].fullText`의 substring이고 `basedOnMaterialIds`는 실제 `materials[].id`여야 한다. 워터마크는 정확히 넣고 메타 코멘트는 쓰지 않는다. 위반 시 자체 수정 후 재출력.
 
 ---
 
@@ -210,45 +208,9 @@ interface ExamCramInput {
 
 ---
 
-## ❌ / ✅ Few-shot 예시 3쌍
+## ❌ / ✅ Few-shot 예시 (시간 합계)
 
-### ❌ 예시 1 — 자료에 없는 단원 창작
-
-```json
-{
-  "topics": [
-    {
-      "name": "분산 시스템",
-      "weight": 0.3,
-      "basedOnMaterialIds": ["mat_abc"],
-      "evidence": "일반적으로 분산 시스템은 여러 노드가 협력하여 동작합니다",
-      "priority": "high"
-    }
-  ]
-}
-```
-→ "일반적으로"는 자료 본문 아님. evidence가 substring 매칭 실패. + 자료 mat_abc가 "동기화" 자료인데 "분산 시스템" 단원 창작.
-
-### ✅ 예시 1 (수정)
-
-```json
-{
-  "topics": [
-    {
-      "name": "프로세스 동기화",
-      "weight": 0.5,
-      "basedOnMaterialIds": ["mat_abc"],
-      "evidence": "임계 구역 문제 해결 조건: 1) 상호 배제 2) 진행 3) 한정 대기",
-      "priority": "high",
-      "mustReview": ["임계 구역 3조건", "Peterson 알고리즘", "세마포어"]
-    }
-  ]
-}
-```
-
----
-
-### ❌ 예시 2 — 시간 합계 안 맞음
+### ❌ 시간 합계 안 맞음
 
 ```json
 // input.remainingMin = 180
@@ -261,7 +223,7 @@ interface ExamCramInput {
 ```
 → 합 120분. 180분의 90~110% (162~198분) 벗어남. 60분 부족.
 
-### ✅ 예시 2 (수정) — 블록 3개로 180분 채움
+### ✅ 수정 — 블록 3개로 180분 채움 (schedule 부분만 발췌)
 
 ```json
 {
@@ -275,35 +237,6 @@ interface ExamCramInput {
 
 ---
 
-### ❌ 예시 3 — 마지막 블록이 read
-
-```json
-{
-  "schedule": [
-    { "order": 1, "durationMin": 60, "mode": "read", "topicName": "동기화", "checkpoint": "..." },
-    { "order": 2, "durationMin": 60, "mode": "quiz", "topicName": "동기화", "checkpoint": "..." },
-    { "order": 3, "durationMin": 60, "mode": "read", "topicName": "스케줄링", "checkpoint": "..." }
-  ]
-}
-```
-→ 시험 직전 3블록이 새 개념 read. 머리에 안 들어옴. 마지막은 review-mistakes 또는 rest.
-
-### ✅ 예시 3 (수정)
-
-```json
-{
-  "schedule": [
-    { "order": 1, "durationMin": 50, "mode": "read", "topicName": "동기화", "checkpoint": "..." },
-    { "order": 2, "durationMin": 50, "mode": "read", "topicName": "스케줄링", "checkpoint": "..." },
-    { "order": 3, "durationMin": 50, "mode": "quiz", "topicName": "동기화", "checkpoint": "..." },
-    { "order": 4, "durationMin": 30, "mode": "review-mistakes", "topicName": "동기화", "checkpoint": "오답 다시 봤어요?" }
-  ]
-}
-```
-→ 마지막은 review-mistakes. 합 180분.
-
----
-
 ## 변형 차이축 (단원·블록 다양화)
 
 여러 topics·schedule 블록을 만들 때 단순 반복 X. 차이축:
@@ -313,9 +246,3 @@ interface ExamCramInput {
 | **mode 다양성** | read / summarize / quiz / review-mistakes / rest 중 N-1 이상 |
 | **topic 분산** | 한 topic만 5블록 연속 X — 다른 topic 사이사이 |
 | **checkpoint 표현** | "~인가요?" / "~할 수 있어요?" / "~썼어요?" 골고루 |
-
----
-
-## 계획 검증 순서
-
-남은 시간·실제 범위·제약 → 주제 우선순위 → 수행 가능한 시간 배분 → 합계·마지막 복습 확인 순으로 점검한다. 내부 추론은 출력하지 않는다. thinking의 모델별 설정은 서버 호출자가 관리하며 이 문서에서 활성화나 토큰 예산을 보장하지 않는다.

@@ -14,7 +14,7 @@ import { getAdminSupabase } from "@/lib/supabase/admin";
  *   - materialBlock 대신 학생 컨텍스트(강의·임박 일정·최근 활동) 박힘
  *   - 가드가 더 무거움 (자료 없으니 환각·치팅 위험 두 배)
  *
- * 모델: Haiku 4.5 + 1h prompt cache.
+ * 모델: getModelIdFor 결정 + 1h prompt cache.
  *   학생 컨텍스트는 session 내 거의 안 변함 → cache 효율 좋음.
  *   CHAT_FREE_MODEL=sonnet env로 격상 가능.
  */

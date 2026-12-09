@@ -11,7 +11,7 @@ import type { Json } from "@/lib/supabase/types";
  * 책임:
  *   1) thread + history fetch (owner_id 가드)
  *   2) prompts/chat.md + 자료 snapshot으로 messages 조립
- *   3) streamChatReply 호출 (Haiku + 1h cache)
+ *   3) streamChatReply 호출 (getModelIdFor 모델 + 1h cache)
  *   4) onFinish 콜백에서 user/assistant 두 행 INSERT + cost 저장
  *
  * 라우트는 인증·rate limit·http만, 모델/검증/DB는 모두 여기.

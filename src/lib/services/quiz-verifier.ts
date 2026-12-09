@@ -30,12 +30,13 @@ const Verdicts = z.object({
     .array(
       z.object({
         questionId: z.number().int().positive(),
+        // Reason first: structured output keeps key order, so the model explains before judging.
+        reason: z.string().min(2).max(180),
         citationSupported: z.boolean(),
         correctChoiceKeys: z.array(z.enum(["A", "B", "C", "D"])).max(4),
         answerSupported: z.boolean(),
         explanationSupported: z.boolean(),
         valid: z.boolean(),
-        reason: z.string().min(2).max(180),
       }),
     )
     .max(BATCH_SIZE),
