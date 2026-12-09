@@ -132,6 +132,19 @@ const jobRequestLabels = {
   feeling: "읽고 느낀 점",
 };
 
+/** Body-draft wizards whose result card carries the "내 표현으로 다시 쓰기" editor. */
+const REWRITABLE_JOB_TOOLS = new Set(["presentation", "report-structure", "book-review"]);
+/** Request fields those result cards read; nothing else from the request is sent back. */
+const RESULT_CARD_INPUTS = [
+  "topic",
+  "durationMin",
+  "audience",
+  "goal",
+  "outputMode",
+  "reportType",
+  "targetPages",
+];
+
 export function toolJob(job: JobView): ToolJob {
   const input = Object.entries(jobRequestLabels).flatMap(([key, label]) => {
     const raw = job.inputParams[key];
@@ -185,6 +198,12 @@ export function toolJob(job: JobView): ToolJob {
         .filter(Boolean)
         .join("\n");
       if (content) sections.add(content);
+      // Book review paragraphs carry their quotes as `citations`.
+      for (const citation of Array.isArray(row.citations) ? row.citations : []) {
+        const ref = object(citation);
+        const quote = keyText(ref.quote);
+        if (quote) evidence.add(`[출처: ${keyText(ref.sourceLabel) || "출처 미상"}] "${quote}"`);
+      }
       for (const citation of Array.isArray(row.references) ? row.references : []) {
         const ref = object(citation);
         const quote = keyText(ref.quote);
@@ -197,10 +216,23 @@ export function toolJob(job: JobView): ToolJob {
       }
     }
   }
+  const rewritable =
+    job.status === "done" && REWRITABLE_JOB_TOOLS.has(job.tool) && job.result?.output;
   return {
     id: job.id,
     tool: job.tool,
     generationId: job.generationId,
+    payload: rewritable
+      ? {
+          ...Object.fromEntries(
+            RESULT_CARD_INPUTS.flatMap((key) => {
+              const value = job.inputParams[key];
+              return typeof value === "string" || typeof value === "number" ? [[key, value]] : [];
+            }),
+          ),
+          output: job.result?.output,
+        }
+      : null,
     status: job.status,
     request: input.join("\n\n"),
     result: Array.from(sections).join("\n\n").slice(0, 30000),

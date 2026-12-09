@@ -132,7 +132,8 @@ export function getChatTable(reply: AssignmentChatReplyT) {
   };
 }
 
-export function formatChatReplyText(reply: AssignmentChatReplyT) {
+/** A chat reply as plain text, without the AI-draft warnings: the seed for a rewrite. */
+export function chatReplyBodyText(reply: AssignmentChatReplyT) {
   const citations = new Set(
     reply.sections.flatMap(({ references }) =>
       references.map(({ title, page, quote }) =>
@@ -158,13 +159,16 @@ export function formatChatReplyText(reply: AssignmentChatReplyT) {
       .join(reply.format ? "\n" : "\n\n");
   }
   return [
-    WIZARD_DRAFT_NOTICE,
     reply.heading,
     body,
     reply.question,
     citations.size ? `자료 근거\n${[...citations].join("\n")}` : "",
-    WIZARD_DRAFT_NOTICE,
   ]
     .filter(Boolean)
     .join("\n\n");
+}
+
+/** A chat reply as copied: the fixed AI-draft warning at both ends (CLAUDE.md §4). */
+export function formatChatReplyText(reply: AssignmentChatReplyT) {
+  return `${WIZARD_DRAFT_NOTICE}\n\n${chatReplyBodyText(reply)}\n\n${WIZARD_DRAFT_NOTICE}`;
 }

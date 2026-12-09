@@ -45,7 +45,7 @@ export default async function PresentationWizardPage() {
   return (
     <AppleShell width="wide">
       <AppleHeroTopBar back={{ href: "/dashboard/tools", label: "도구" }} chip="발표 · PPTX" />
-      <ToolWorkbench tool="presentation" materials={materials}>
+      <ToolWorkbench tool="presentation" materials={materials} ownerId={ownerId}>
         <header className="pt-2">
           <h1 className="text-3xl wght-700 tracking-tight text-fg sm:text-4xl">발표 준비</h1>
           <p className="mt-2 max-w-2xl break-keep text-sm leading-relaxed text-fg-muted">
@@ -53,7 +53,7 @@ export default async function PresentationWizardPage() {
           </p>
         </header>
         <div className="mt-4 sm:mt-5">
-          <Wizard courses={courses} materials={materials} />
+          <Wizard courses={courses} materials={materials} ownerId={ownerId} />
         </div>
       </ToolWorkbench>
     </AppleShell>

@@ -70,52 +70,81 @@ export function RewriteInOwnWordsButton({
   );
 }
 
+const isShown = (element: Element) => element.getClientRects().length > 0;
+
 /**
  * Tab state for a result card whose editor tab is where the student rewrites the draft.
- * `openEditor` switches to that tab and puts the cursor in its first text field.
+ * `openEditor` switches to that tab and puts the cursor in its first text field. While saved
+ * edits load, focus waits on the editor area itself; the request is dropped if the student
+ * moves focus elsewhere or the result is hidden, so it never pulls focus back later.
  */
 export function useRewriteInEditor(editorTab: number) {
   const [tab, setTab] = useState(0);
-  const [focusPending, setFocusPending] = useState(false);
+  // Each activation is a new request, so pressing the button again always moves the cursor.
+  const [request, setRequest] = useState(0);
   const editorRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    if (!focusPending) return;
+    if (!request) return;
+    const cancel = () => setRequest(0);
     // The student moved to another tab before the editor was ready: drop the request.
     if (tab !== editorTab) {
-      setFocusPending(false);
+      cancel();
       return;
     }
     const root = editorRef.current;
     if (!root) return;
+    if (!isShown(root)) {
+      cancel();
+      return;
+    }
     root.scrollIntoView({ block: "start" });
-    // Saved edits can still be loading with the fields disabled; wait for an enabled one.
     const tryFocus = () => {
-      const field = root.querySelector<HTMLTextAreaElement>("textarea:not([disabled])");
+      if (!isShown(root)) {
+        cancel();
+        return true;
+      }
+      const field = [
+        ...root.querySelectorAll<HTMLTextAreaElement>("textarea:not([disabled])"),
+      ].find(isShown);
       if (!field) return false;
       field.focus({ preventScroll: true });
       field.scrollIntoView({ block: "center" });
-      setFocusPending(false);
+      cancel();
       return true;
     };
     if (tryFocus()) return;
+    // Saved edits are still loading with the fields disabled: hold focus on the editor area
+    // and wait for an enabled field, unless the student goes somewhere else first.
+    if (!root.hasAttribute("tabindex")) root.tabIndex = -1;
+    root.focus({ preventScroll: true });
     const observer = new MutationObserver(() => {
       if (tryFocus()) observer.disconnect();
     });
+    const onFocusIn = (event: FocusEvent) => {
+      if (event.target !== root) {
+        observer.disconnect();
+        cancel();
+      }
+    };
     observer.observe(root, {
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: ["disabled"],
+      attributeFilter: ["disabled", "class", "hidden"],
     });
-    return () => observer.disconnect();
-  }, [focusPending, tab, editorTab]);
+    document.addEventListener("focusin", onFocusIn);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("focusin", onFocusIn);
+    };
+  }, [request, tab, editorTab]);
   return {
     tab,
     setTab,
     editorRef,
     openEditor: () => {
       setTab(editorTab);
-      setFocusPending(true);
+      setRequest((count) => count + 1);
     },
   };
 }

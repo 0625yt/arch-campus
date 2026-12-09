@@ -17,6 +17,7 @@ import {
   downloadAssignment,
 } from "@/lib/assignment-export";
 import type { AssignmentSourceT } from "@/lib/assignment-workspace";
+import { copyDraftText } from "@/lib/draft-clipboard";
 import { keyedItems } from "@/lib/keyed-items";
 import type { AssignmentTableT, WizardSourceReferenceT } from "@/lib/schemas";
 import { createSourceLocator } from "@/lib/source-grounding";
@@ -486,7 +487,8 @@ export function WizardDraft({
               ? "수정본을 불러오는 중"
               : editSaveFailed && syncStatus !== "saved"
                 ? "이 기기에 수정본을 저장하지 못했어요."
-                : assignmentSyncLabels[syncStatus] || "수정본은 자동 저장돼요."}
+                : assignmentSyncLabels[syncStatus] ||
+                  (jobId ? "수정본은 자동 저장돼요." : "수정본은 이 기기에 자동 저장돼요.")}
           </span>
         )}
         <button
@@ -494,7 +496,7 @@ export function WizardDraft({
           className="min-h-11 rounded-lg border border-line-strong px-4 py-2 text-sm hover:bg-surface-strong"
           onClick={async () => {
             try {
-              await navigator.clipboard.writeText(documentText);
+              await copyDraftText(documentText);
               setStatus("수정본을 복사했어요.");
             } catch {
               setStatus("복사할 수 없어요. 다운로드로 저장해 주세요.");

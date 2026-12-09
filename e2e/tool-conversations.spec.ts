@@ -173,3 +173,113 @@ test("도구 목록에서 작업을 골라 필터와 관계없이 정확한 화�
   await expect(page).toHaveURL(/\/dashboard\/tools\/assignment-chat$/);
   await expect(page.getByRole("heading", { level: 1, name: "과제 채팅" })).toBeVisible();
 });
+
+test("다시 연 대화의 저장된 작업과 이전 마무리 정리는 경고와 다시 쓰기 편집 칸을 유지한다", async ({
+  page,
+}) => {
+  const id = "0f3c2b9a-1d2e-4f5a-8b6c-7d8e9f0a1b2c";
+  const thread: ToolThread = {
+    id,
+    title: "도서관 좌석 리포트",
+    updatedAt: new Date().toISOString(),
+  };
+  const turns: ToolTurn[] = [
+    {
+      id: "turn-finish",
+      prompt: "정리해 줘",
+      mode: "finish",
+      state: "done",
+      reply: {
+        heading: "제출 전 정리",
+        sections: [{ label: "결론", text: "두 제도는 대기 시간에서 차이가 난다.", references: [] }],
+        question: "",
+        plan: null,
+      },
+    },
+    {
+      id: "turn-chat",
+      prompt: "근거를 더 보강하려면?",
+      mode: "chat",
+      state: "done",
+      reply: {
+        heading: "근거 보강 방향",
+        sections: [{ label: "방향", text: "사례를 하나 더 찾아봐요.", references: [] }],
+        question: "",
+        plan: null,
+      },
+    },
+  ];
+  const section = (order: number, title: string) => ({
+    order,
+    title,
+    purpose: `${title}에서 독자가 얻을 내용을 정리한다.`,
+    keyQuestions: ["두 제도를 어떤 기준으로 비교할까?", "대기 시간 자료는 어디서 얻을까?"],
+    estimatedPages: 1,
+  });
+  const output = {
+    headline: "도서관 좌석 예약제 4쪽 분석 리포트",
+    thesis: "두 좌석 제도를 같은 기준으로 비교해 장단점을 정리한다.",
+    sections: [section(1, "비교 기준"), section(2, "대기 시간"), section(3, "공정성")],
+    preWriteChecks: [
+      "비교 기준을 먼저 정했는지 확인한다.",
+      "자료 출처를 기록했는지 확인한다.",
+      "결론이 기준과 맞는지 확인한다.",
+    ],
+    commonPitfalls: ["한 제도만 길게 설명하기 쉽다.", "출처 없는 수치를 쓰기 쉽다."],
+    watermark: "이 자료는 학습 보조용이며 본인이 다시 써야 해요.",
+  };
+  await page.route(/\/api\/tools\/conversations(?:\?|\/)/, (route) => {
+    const routeId = new URL(route.request().url()).pathname.split("/")[4];
+    if (!routeId) return route.fulfill({ json: { items: [thread], more: false } });
+    return route.fulfill({
+      json: {
+        thread,
+        turns,
+        files: [],
+        plan: null,
+        before: null,
+        // A wizard job finished without a history record (generationId null).
+        job: {
+          id: "job-1",
+          tool: "report-structure",
+          generationId: null,
+          status: "done",
+          request: "",
+          result: "도서관 좌석 예약제 4쪽 분석 리포트",
+          evidence: [],
+          payload: {
+            topic: "도서관 좌석 예약제",
+            reportType: "분석",
+            targetPages: 4,
+            audience: "교수님",
+            output,
+          },
+        },
+      },
+    });
+  });
+  await page.goto(`/dev/campus-preview?view=tool-conversations&conversation=${id}`);
+  const warning = (scope: ReturnType<typeof page.locator>) =>
+    scope.getByRole("note").filter({ hasText: "본인 표현으로 다시 쓰지 않으면" });
+
+  // The earlier finish reply keeps both warnings and its own rewrite editor; the plain
+  // coaching answer after it does not get them.
+  const summary = page.getByRole("listitem").filter({ hasText: "제출 전 정리" });
+  const coaching = page.getByRole("listitem").filter({ hasText: "근거 보강 방향" });
+  await expect(warning(summary)).toHaveCount(2);
+  await expect(warning(coaching)).toHaveCount(0);
+  await summary.getByRole("button", { name: "내 표현으로 다시 쓰기" }).click();
+  const ownWords = summary.getByRole("textbox", { name: /내 표현으로 다시 쓰기/ });
+  await expect(ownWords).toBeFocused();
+  await expect(ownWords).toHaveValue(/두 제도는 대기 시간에서 차이가 난다/);
+
+  // The saved job redraws the wizard card, whose rewrite action opens the editor tab.
+  const saved = page.getByRole("region", { name: "저장된 도구 작업" });
+  await expect(warning(saved)).toHaveCount(2);
+  await saved.getByRole("button", { name: "내 표현으로 다시 쓰기" }).first().click();
+  await expect(saved.getByRole("tab", { name: "편집·다운로드" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(saved.locator("[role=tabpanel]:not([hidden]) textarea").first()).toBeFocused();
+});

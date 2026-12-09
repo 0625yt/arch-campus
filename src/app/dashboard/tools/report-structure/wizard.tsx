@@ -17,6 +17,7 @@ import { REPORT_TYPES, type ReportType } from "@/lib/assignment-types";
 import { useJob } from "@/lib/hooks/use-job";
 import { isImeComposing } from "@/lib/ime";
 import { keyedItems } from "@/lib/keyed-items";
+import { ownWordsStorageKey } from "@/lib/own-words";
 import type { ReportStructureOutputT } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import {
@@ -83,9 +84,12 @@ const STEP_LABELS = ["주제", "유형·분량", "제출 조건", "자료·결�
 export function Wizard({
   courses,
   materials,
+  ownerId,
 }: {
   courses: CourseOption[];
   materials: MaterialOption[];
+  /** Keeps the student's edits of the result on this device. */
+  ownerId?: string;
 }) {
   const [step, setStep] = useState<0 | 1 | 2 | 3>(0);
   const [answers, setAnswers] = useState<Answers>({
@@ -199,6 +203,7 @@ export function Wizard({
       return (
         <ReportStructureResultCard
           output={output}
+          draftKey={ownerId ? ownWordsStorageKey(ownerId, "report-structure", output) : undefined}
           topic={answers.topic}
           reportType={answers.reportType}
           targetPages={pages}
@@ -879,7 +884,7 @@ export function ReportStructureResultCard({
           {
             label: "편집·다운로드",
             content: (
-              <div ref={rewrite.editorRef}>
+              <div ref={rewrite.editorRef} tabIndex={-1} className="outline-none">
                 <WizardDraft
                   title={topic}
                   format="docx"

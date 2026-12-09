@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { OwnWordsField, useOwnWords } from "@/components/own-words";
 import { AiDraftNotice, RewriteInOwnWordsButton } from "@/components/wizard-shell";
+import { copyDraftText } from "@/lib/draft-clipboard";
 import { useJob } from "@/lib/hooks/use-job";
+import { ownWordsStorageKey } from "@/lib/own-words";
 import type { BookReviewOutputT } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import { WIZARD_DRAFT_NOTICE } from "@/lib/wizard-limits";
@@ -23,7 +26,7 @@ const LENGTH_OPTIONS: { value: LengthHint; label: string; sub: string }[] = [
   { value: "long", label: "길게", sub: "단락 7~8개 · 1200~1500자" },
 ];
 
-export function BookReviewWizard() {
+export function BookReviewWizard({ ownerId }: { ownerId?: string }) {
   const [bookTitle, setBookTitle] = useState("");
   const [bookAuthor, setBookAuthor] = useState("");
   const [feeling, setFeeling] = useState("");
@@ -111,6 +114,7 @@ export function BookReviewWizard() {
     return (
       <BookReviewResultView
         output={output}
+        ownerId={ownerId}
         onParaphrase={onParaphrase}
         onReset={resetWizard}
         isParaphrasing={isRunning}
@@ -340,39 +344,54 @@ function RunningBar({ status }: { status: string }) {
 }
 
 // ─── 결과 화면 — 워터마크 + 본문 + 인용 + 다시쓰기 1급 ──────────
+/** `[출처: ...]` lines that keep each quote attached to its paragraph in plain text. */
+function citationLines(paragraph: BookReviewOutputT["paragraphs"][number]) {
+  return paragraph.citations.map((c) => `[출처: ${c.sourceLabel}] "${c.quote}"`);
+}
+
+/** Plain text of the draft with each paragraph's sources right below it. */
+export function bookReviewBodyText(output: BookReviewOutputT) {
+  return output.paragraphs.map((p) => [p.text, ...citationLines(p)].join("\n")).join("\n\n");
+}
+
 /**
  * Book review result. The first-class action opens an editor where the student rewrites the
  * draft in their own words (CLAUDE.md §4); asking the AI for another draft is a separate,
- * secondary action. Also used by the history page, which passes no AI or reset actions.
+ * secondary action. The rewrite is kept on this device per owner and draft, so the wizard,
+ * a saved conversation job and the history page all restore it. The history page passes no
+ * AI or reset actions.
  */
 export function BookReviewResultView({
   output,
+  ownerId,
   onParaphrase,
   onReset,
   isParaphrasing = false,
 }: {
   output: BookReviewOutputT;
+  ownerId?: string;
   onParaphrase?: () => void;
   onReset?: () => void;
   isParaphrasing?: boolean;
 }) {
-  const bodyText = output.paragraphs.map((p) => p.text).join("\n\n");
-  const [ownText, setOwnText] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
+  const bodyText = bookReviewBodyText(output);
+  const own = useOwnWords(ownerId ? ownWordsStorageKey(ownerId, "book-review", output) : undefined);
+  const [showDraft, setShowDraft] = useState(false);
   const [copyStatus, setCopyStatus] = useState("");
-  const editorRef = useRef<HTMLTextAreaElement | null>(null);
-  useEffect(() => {
-    if (!editing) return;
-    editorRef.current?.focus({ preventScroll: true });
-    editorRef.current?.scrollIntoView({ block: "center" });
-  }, [editing]);
+  const editing = own.text !== null && !showDraft;
+  const sources = output.paragraphs.flatMap(citationLines);
 
-  // Copies carry the fixed warning at both ends, never the model's own wording.
-  const fullText = `${WIZARD_DRAFT_NOTICE}\n\n${output.title}\n${output.bookTitle} — ${output.bookAuthor || "(저자 미입력)"}\n\n${ownText ?? bodyText}\n\n${WIZARD_DRAFT_NOTICE}`;
+  // Copies carry the fixed warning at both ends, never the model's own wording. A rewrite that
+  // dropped every source label still gets the source list, so no quote loses its attribution.
+  const ownBody =
+    own.text !== null && sources.length && !own.text.includes("[출처:")
+      ? `${own.text}\n\n인용 출처\n${sources.join("\n")}`
+      : own.text;
+  const fullText = `${WIZARD_DRAFT_NOTICE}\n\n${output.title}\n${output.bookTitle} — ${output.bookAuthor || "(저자 미입력)"}\n\n${ownBody ?? bodyText}\n\n${WIZARD_DRAFT_NOTICE}`;
 
   async function copyAll() {
     try {
-      await navigator.clipboard.writeText(fullText);
+      await copyDraftText(fullText);
       setCopyStatus("복사했어요.");
     } catch {
       setCopyStatus("복사 권한을 확인해 주세요.");
@@ -380,9 +399,8 @@ export function BookReviewResultView({
   }
 
   function startRewrite() {
-    setOwnText((current) => current ?? bodyText);
-    setEditing(true);
-    editorRef.current?.focus({ preventScroll: true });
+    setShowDraft(false);
+    own.start(bodyText);
   }
 
   const secondary =
@@ -408,21 +426,33 @@ export function BookReviewResultView({
         </p>
 
         {editing ? (
-          <label className="mt-6 block">
-            <span className="text-[13px] wght-620 text-[var(--color-apple-ink)]">
-              내 표현으로 다시 쓰기
-            </span>
-            <span className="mt-1 block text-[12px] wght-450 text-[var(--color-apple-muted)]">
-              AI 초안을 내 경험과 말투로 고쳐 써요. 복사하면 고친 글이 들어가요.
-            </span>
-            <textarea
-              ref={editorRef}
+          <>
+            <OwnWordsField
+              className="mt-6"
               rows={16}
-              value={ownText ?? ""}
-              onChange={(event) => setOwnText(event.currentTarget.value)}
-              className="mt-3 block w-full rounded-xl border border-[var(--color-apple-hairline)] px-3.5 py-3 text-[14.5px] leading-[1.7] wght-450 text-[var(--color-apple-ink)] transition-colors focus:border-[var(--color-apple-action)] focus:shadow-[0_0_0_3px_var(--color-accent-soft)]"
+              value={own.text ?? ""}
+              onChange={own.update}
+              activation={own.activation}
+              status={own.status}
+              hint="AI 초안을 내 경험과 말투로 고쳐 써요. 인용을 남길 때는 [출처: ...] 표시도 같이 남겨요. 복사하면 고친 글이 들어가요."
             />
-          </label>
+            {sources.length > 0 && (
+              <section
+                aria-label="인용 출처"
+                className="mt-4 space-y-1.5 border-l-2 border-[var(--color-apple-action)] pl-3"
+              >
+                {sources.map((line, i) => (
+                  <p
+                    // biome-ignore lint/suspicious/noArrayIndexKey: the same quote can appear twice
+                    key={`${line}-${i}`}
+                    className="text-[12px] wght-450 text-[var(--color-apple-muted)]"
+                  >
+                    {line}
+                  </p>
+                ))}
+              </section>
+            )}
+          </>
         ) : (
           <div className="mt-6 space-y-5">
             {output.paragraphs.map((p, i) => (
@@ -440,10 +470,10 @@ export function BookReviewResultView({
       <footer className="flex flex-col gap-3 rounded-b-[22px] border-t border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7">
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={copyAll} className={secondary}>
-            {ownText === null ? "전체 복사" : "고친 글 복사"}
+            {own.text === null ? "전체 복사" : "고친 글 복사"}
           </button>
           {editing && (
-            <button type="button" onClick={() => setEditing(false)} className={secondary}>
+            <button type="button" onClick={() => setShowDraft(true)} className={secondary}>
               AI 초안 보기
             </button>
           )}

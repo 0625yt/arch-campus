@@ -1,13 +1,54 @@
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
+import { bookReviewBodyText } from "@/app/dashboard/tools/book-review/wizard";
 import { formatChatReplyText } from "./assignment-chat";
 import { buildAssignmentDeck } from "./assignment-pptx";
+import { draftHtml } from "./draft-clipboard";
+import { ownWordsStorageKey } from "./own-words";
+import type { BookReviewOutputT } from "./schemas";
 import { WIZARD_DRAFT_NOTICE } from "./wizard-limits";
 
 const escapeXml = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
 describe("AI draft warning in exports (CLAUDE.md §4)", () => {
+  it("rich copies put every warning in bold and keep the plain text", () => {
+    const html = draftHtml(
+      `${WIZARD_DRAFT_NOTICE}\n\n본문 <첫 줄>\n둘째 줄\n\n${WIZARD_DRAFT_NOTICE}`,
+    );
+    expect(html.split(`<strong>${escapeXml(WIZARD_DRAFT_NOTICE)}</strong>`).length).toBe(3);
+    expect(html).toContain("본문 &lt;첫 줄&gt;<br>둘째 줄");
+  });
+
+  it("book review rewrites and copies keep each quote's source", () => {
+    const text = bookReviewBodyText({
+      title: "작은 것들의 힘",
+      bookTitle: "작은 것들",
+      bookAuthor: "김작가",
+      paragraphs: [
+        {
+          role: "intro",
+          text: "처음 읽었을 때 놀랐다.",
+          citations: [{ sourceLabel: "본문 12쪽", quote: "작은 것이 모인다" }],
+        },
+      ],
+      watermark: "",
+    } as unknown as BookReviewOutputT);
+    expect(text).toBe('처음 읽었을 때 놀랐다.\n[출처: 본문 12쪽] "작은 것이 모인다"');
+  });
+
+  it("the rewrite key ignores key order and differs between owners", () => {
+    const a = ownWordsStorageKey("owner-1", "book-review", { b: 1, a: [1, { y: 2, x: 1 }] });
+    const b = ownWordsStorageKey("owner-1", "book-review", { a: [1, { x: 1, y: 2 }], b: 1 });
+    expect(a).toBe(b);
+    expect(ownWordsStorageKey("owner-2", "book-review", { b: 1 })).not.toBe(
+      ownWordsStorageKey("owner-1", "book-review", { b: 1 }),
+    );
+    expect(ownWordsStorageKey("owner-1", "book-review", { b: 2 })).not.toBe(
+      ownWordsStorageKey("owner-1", "book-review", { b: 1 }),
+    );
+  });
+
   it("copied chat replies start and end with the warning", () => {
     const text = formatChatReplyText({
       heading: "결론 정리",
@@ -43,12 +84,19 @@ describe("AI draft warning in exports (CLAUDE.md §4)", () => {
     const slide = await zip.file(slideName as string)?.async("string");
     const notes = await zip.file(notesName as string)?.async("string");
     const notice = escapeXml(WIZARD_DRAFT_NOTICE);
-    expect(slide).toContain(notice);
-    const run = slide?.slice(
-      slide.lastIndexOf("<a:rPr", slide.indexOf(notice)),
-      slide.indexOf(notice),
-    );
-    expect(run).toContain('b="1"');
-    expect(notes?.split(notice).length).toBe(3);
+    // Opening and closing warnings on the slide itself, each in a bold run.
+    const positions = [...(slide ?? "").matchAll(new RegExp(notice, "g"))].map((m) => m.index);
+    expect(positions).toHaveLength(2);
+    for (const at of positions) {
+      const run = slide?.slice(slide.lastIndexOf("<a:rPr", at), at);
+      expect(run).toContain('b="1"');
+    }
+    // The opening warning comes before the heading, the closing one after the bullets.
+    expect(positions[0]).toBeLessThan(slide?.indexOf("비교 기준") ?? -1);
+    expect(positions[1]).toBeGreaterThan(slide?.indexOf("공정성") ?? Number.POSITIVE_INFINITY);
+    const notesText = notes ?? "";
+    expect(notesText.split(notice).length).toBe(3);
+    expect(notesText.indexOf(notice)).toBeLessThan(notesText.indexOf("리허설 메모"));
+    expect(notesText.lastIndexOf(notice)).toBeGreaterThan(notesText.indexOf("리허설 메모"));
   });
 });

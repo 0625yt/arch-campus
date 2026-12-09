@@ -28,6 +28,19 @@ export function buildAssignmentDeck(
     const last = index === parts.length - 1 && !part.table && !first;
     slide.background = { color: first || last ? ink : paper };
     const highlighted = first || last;
+    // Opening warning above every slide's content; the closing one sits at the bottom.
+    slide.addText(WIZARD_DRAFT_NOTICE, {
+      x: 0.72,
+      y: 0.07,
+      w: 11.9,
+      h: 0.2,
+      margin: 0,
+      fontFace,
+      fit: "shrink",
+      fontSize: 9,
+      bold: true,
+      color: highlighted ? "F2C7B8" : "9A3412",
+    });
     if (!first || topic !== part.heading)
       slide.addText(topic, {
         x: 0.72,
