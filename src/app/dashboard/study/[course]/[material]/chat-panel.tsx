@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readChatResponse } from "@/lib/chat-client";
+import { clientErrorMessage } from "@/lib/client-error";
 import { ChatComposer } from "./chat-composer";
 import { ChatEmptyState } from "./chat-empty-state";
 import { type ChatBubble, ChatMessageList } from "./chat-message-list";
@@ -75,7 +76,7 @@ export function ChatPanel({
         };
         if (cancelled) return;
         if (!body.ok) {
-          setError(body.error ?? "스레드 조회 실패");
+          setError(body.error ?? "대화 목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.");
           setHydrated(true);
           return;
         }
@@ -89,7 +90,12 @@ export function ChatPanel({
         setHydrated(true);
       } catch (e) {
         if (!cancelled) {
-          setError(e instanceof Error ? e.message : "조회 실패");
+          setError(
+            clientErrorMessage(
+              e,
+              "대화 목록을 불러오지 못했어요. 연결을 확인하고 다시 열어 주세요.",
+            ),
+          );
           setHydrated(true);
         }
       }
@@ -134,7 +140,7 @@ export function ChatPanel({
       }
       setThreads((prev) => prev.map((t) => (t.id === id ? { ...t, title: nextTitle } : t)));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "네트워크 오류");
+      setError(clientErrorMessage(e, "연결이 잠시 끊겼어요. 다시 시도해 주세요."));
     }
   }, []);
 
@@ -160,7 +166,7 @@ export function ChatPanel({
           }
         }
       } catch (e) {
-        setError(e instanceof Error ? e.message : "네트워크 오류");
+        setError(clientErrorMessage(e, "연결이 잠시 끊겼어요. 다시 시도해 주세요."));
       }
     },
     [threadId, threads, loadMessagesFor],
@@ -213,7 +219,7 @@ export function ChatPanel({
             ...prev,
           ]);
         } catch (e) {
-          setError(e instanceof Error ? e.message : "네트워크 오류");
+          setError(clientErrorMessage(e, "연결이 잠시 끊겼어요. 다시 시도해 주세요."));
           setBusy(false);
           return;
         }
@@ -254,7 +260,7 @@ export function ChatPanel({
         if (accumulated) {
           setMessages((prev) => [...prev, createAssistantBubble(accumulated)]);
         }
-        setError(e instanceof Error ? e.message : "네트워크 오류");
+        setError(clientErrorMessage(e, "연결이 잠시 끊겼어요. 다시 시도해 주세요."));
       } finally {
         setPendingAssistant("");
         setBusy(false);

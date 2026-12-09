@@ -1265,6 +1265,29 @@ select:focus-visible {
   outline: none;
 }
 
+/* iOS Safari zooms the whole page in when a text field under 16px gets focus, and the page
+   stays zoomed (cut-off tab bar, sideways scrolling) until the student pinches out. Touch
+   screens get 16px fields; mouse and trackpad screens keep the denser sizes. */
+@media (pointer: coarse) {
+  input:not(
+    [type="checkbox"],
+    [type="radio"],
+    [type="range"],
+    [type="color"],
+    [type="file"],
+    [type="button"],
+    [type="submit"],
+    [type="reset"],
+    [type="image"],
+    [type="hidden"]
+  ),
+  textarea,
+  select {
+    /* biome-ignore lint/complexity/noImportantStyles: CSS-module rules such as `.addForm input` match with equal specificity and load later, so a plain declaration loses on the grade and search fields. */
+    font-size: 16px !important;
+  }
+}
+
 ::selection {
   background: var(--color-accent-soft);
   color: var(--color-accent-strong);

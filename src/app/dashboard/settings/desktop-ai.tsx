@@ -10,6 +10,7 @@ import {
   type DesktopStudyTask,
   getDesktopBridge,
 } from "@/lib/desktop-bridge";
+import { splitDesktopQuizAnswers } from "@/lib/desktop-quiz-answers";
 
 type View =
   | { kind: "loading" }
@@ -201,17 +202,17 @@ function StudyBox({
   const [material, setMaterial] = useState("");
   const [question, setQuestion] = useState("");
   const [running, setRunning] = useState<DesktopStudyTask | null>(null);
-  const [answer, setAnswer] = useState("");
+  const [answer, setAnswer] = useState<{ task: DesktopStudyTask; text: string } | null>(null);
   const [error, setError] = useState("");
 
   async function run(task: DesktopStudyTask) {
     setRunning(task);
     setError("");
-    setAnswer("");
+    setAnswer(null);
     try {
       const result = await bridge.ai.run({ task, material, question });
       if (result.ok) {
-        setAnswer(result.data.text);
+        setAnswer({ task, text: result.data.text });
         return;
       }
       if (result.code !== "cancelled") setError(result.message);
@@ -280,11 +281,27 @@ function StudyBox({
           {error}
         </p>
       )}
-      {answer && (
-        <div className="mt-4 whitespace-pre-wrap rounded-[12px] bg-[var(--color-apple-pearl)] px-4 py-3.5 text-[13.5px] leading-[1.7] wght-450 text-[var(--color-apple-ink)]">
-          {answer}
-        </div>
-      )}
+      {answer && <StudyAnswer task={answer.task} text={answer.text} />}
+    </div>
+  );
+}
+
+const answerBox =
+  "mt-4 whitespace-pre-wrap rounded-[12px] bg-[var(--color-apple-pearl)] px-4 py-3.5 text-[13.5px] leading-[1.7] wght-450 text-[var(--color-apple-ink)]";
+
+/** Quiz answers stay folded until the student has tried the questions. */
+function StudyAnswer({ task, text }: { task: DesktopStudyTask; text: string }) {
+  const split = task === "quiz" ? splitDesktopQuizAnswers(text) : null;
+  if (!split) return <div className={answerBox}>{text}</div>;
+  return (
+    <div className={answerBox}>
+      {split.questions}
+      <details className="mt-4 border-t border-[var(--color-line)] pt-3">
+        <summary className="inline-flex min-h-10 cursor-pointer items-center text-[13px] wght-620 text-[var(--color-apple-action)]">
+          정답과 해설 보기
+        </summary>
+        <div className="mt-2">{split.answers}</div>
+      </details>
     </div>
   );
 }

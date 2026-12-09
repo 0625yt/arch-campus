@@ -52,7 +52,7 @@ ID는 코드 `MODELS`의 허용 목록으로 검증한다. 현재 허용값은 `
 
 `LLM_VENDOR=google|gemini`는 Google을 강제하지만 도구별 `*_MODEL_VENDOR=anthropic|claude`를 존중한다. 과거 `EXTRACT_MODEL`, `CHAT_MODEL`, `CHAT_FREE_MODEL`, `SYLLABUS_MODEL`, `QUIZ_GRADE_MODEL`, `QUIZ_VERIFY_MODEL` 설정도 지원한다. `QUIZ_MODEL`은 Anthropic 공급자를 선택했을 때만 사용한다. `PDF_OCR_VENDOR=off|none`은 PDF OCR을 비활성화한다. `PDF_OCR_VENDOR=anthropic`은 모델 ID나 공급자가 별도로 지정되지 않았을 때 OCR 공급자로 Anthropic을 선택한다.
 
-기능은 지정된 모델로만 실행한다. 공급자가 크레딧 부족이나 결제 계정 오류를 반환하면 작업을 중단하고 이유를 표시한다. 결제 상태를 해결한 뒤 같은 기능을 다시 실행한다.
+기능은 지정된 모델로만 실행한다. 공급자가 크레딧 부족이나 결제 계정 오류를 반환하면 작업을 중단한다. 학생에게는 서비스 사정이라는 안내만 보이고(학생이 충전할 수 없으므로), 공급자와 원인은 서버 로그 `[ai-billing]`과 관리자 피드백 분석 화면에 남는다. 결제 상태를 해결한 뒤 같은 기능을 다시 실행한다.
 
 ## 비용 및 검증
 

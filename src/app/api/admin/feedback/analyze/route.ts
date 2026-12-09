@@ -159,7 +159,7 @@ ${promptBody.slice(0, 6000)}
       }
     } catch (error) {
       if (error instanceof ProviderBillingError)
-        return NextResponse.json({ error: error.message }, { status: 502 });
+        return NextResponse.json({ error: error.operatorMessage }, { status: 502 });
       console.error(`[analyze] ${type} 분석을 완료하지 못했습니다.`);
     }
   }

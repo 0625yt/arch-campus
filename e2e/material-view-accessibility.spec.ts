@@ -132,3 +132,46 @@ test("요약에서 맨 아래로 이동하면 문제 영역에 초점이 가고 
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await expect(jump).toBeInViewport();
 });
+
+test.describe("휴대폰 폭", () => {
+  // The preview's mock desktop header overflows at 390px; without isMobile the layout viewport
+  // stays at the phone width, which is what the real dashboard (no overflow) gives.
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: false, hasTouch: true });
+
+  test("휴대폰 자료 화면의 질문 바와 채팅은 애니메이션 뒤에도 화면에 붙어 있다", async ({
+    page,
+  }) => {
+    await page.goto("/dev/landing-material-preview");
+
+    // The real page wraps MaterialView in `fade-up`; its finished animation keeps a transform.
+    await page.evaluate(async () => {
+      const section = document.getElementById("arch-summary-wrap")?.closest("section");
+      if (!section) throw new Error("MaterialView section not found");
+      section.classList.add("fade-up");
+      await Promise.all(section.getAnimations().map((animation) => animation.finished));
+    });
+
+    const bar = page.locator("[data-material-phone-bar]");
+    await page.evaluate(() => window.scrollTo({ top: 900, behavior: "instant" }));
+    const viewportHeight = await page.evaluate(() => window.innerHeight);
+    const tabBarTop = viewportHeight - 80;
+    const barBox = await bar.boundingBox();
+    expect(barBox).not.toBeNull();
+    // Stays in view, just above where the tab bar sits, after scrolling.
+    expect(barBox!.y).toBeGreaterThan(tabBarTop - 120);
+    expect(barBox!.y + barBox!.height).toBeLessThanOrEqual(tabBarTop + 1);
+
+    // The jump buttons sit above the bar instead of on top of it.
+    const jump = page.getByRole("button", { name: /맨 (위|아래)로/ }).first();
+    const jumpBox = await jump.boundingBox();
+    expect(jumpBox!.y + jumpBox!.height).toBeLessThanOrEqual(barBox!.y + 1);
+
+    await bar.getByRole("button", { name: "질문하기" }).click();
+    const chat = page.getByRole("complementary", { name: "자료 챗" });
+    await expect(chat).toBeVisible();
+    const chatBox = await chat.boundingBox();
+    expect(Math.round(chatBox!.y)).toBe(0);
+    expect(chatBox!.height).toBeLessThanOrEqual(viewportHeight + 1);
+    await expect(bar).toHaveCount(0);
+  });
+});

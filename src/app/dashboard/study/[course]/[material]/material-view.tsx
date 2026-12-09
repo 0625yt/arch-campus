@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { CoreSummaryT } from "@/lib/core-summary";
 import type { SummarizeOutputT } from "@/lib/schemas";
 import { ChatPanel } from "./chat-panel";
@@ -45,6 +46,25 @@ export function MaterialView({
   const [view, setView] = useSplitView();
   const [ratio, commitRatio] = useSplitRatio();
   const [chatOpen, setChatOpen] = useState(false);
+  // The phone action bar and the chat panel are position:fixed. The page wraps this section in
+  // `fade-up`, whose finished animation leaves an identity transform behind; a transformed
+  // ancestor becomes the containing block of fixed children, so they would scroll with the
+  // section instead of staying on screen. Render them at <body>, as the calendar sheet does.
+  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setPortalTarget(document.body);
+  }, []);
+
+  // Let the jump buttons and the page's bottom padding clear the phone action bar.
+  const phoneBarVisible = portalTarget !== null && !chatOpen;
+  useEffect(() => {
+    if (!phoneBarVisible) return;
+    const root = document.documentElement;
+    root.style.setProperty("--material-bar-h", `${PHONE_BAR_HEIGHT + 8}px`);
+    return () => {
+      root.style.removeProperty("--material-bar-h");
+    };
+  }, [phoneBarVisible]);
 
   // 드래그 중 부드러움을 위해 — DOM 직접 갱신용 refs.
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -290,38 +310,51 @@ export function MaterialView({
         </div>
       </div>
 
-      {!chatOpen && (
-        // Phones: the two next moves stay in reach above the tab bar.
-        <div
-          className="glass-card home-glass fixed inset-x-3 z-30 flex items-center gap-2 rounded-[24px] p-1.5 md:hidden print:hidden"
-          style={{ bottom: "calc(56px + env(safe-area-inset-bottom, 0px) + 10px)" }}
-        >
-          <button
-            type="button"
-            onClick={() => setChatOpen(true)}
-            className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full bg-[var(--color-accent-soft)] px-4 text-[15px] wght-600 text-accent"
-          >
-            질문하기
-          </button>
-          <a
-            href="#generate"
-            className="inline-flex min-h-11 flex-[1.4] items-center justify-center rounded-full bg-accent px-4 text-[15px] wght-600 text-on-accent"
-          >
-            이 자료로 문제 만들기
-          </a>
-        </div>
-      )}
-
-      <ChatPanel
-        open={chatOpen}
-        onClose={() => setChatOpen(false)}
-        materialId={materialId}
-        materialTitle={materialTitle}
-        onJumpPage={jumpFromChat}
-      />
+      {portalTarget &&
+        createPortal(
+          <>
+            {phoneBarVisible && (
+              // Phones: the two next moves stay in reach above the tab bar (and the jobs dock).
+              // No `home-glass` here: its unlayered `position: relative` beats Tailwind's `fixed`.
+              <div
+                data-material-phone-bar
+                className="glass-card fixed inset-x-3 z-30 flex items-center gap-2 rounded-[24px] p-1.5 md:hidden print:hidden"
+                style={{
+                  bottom: "calc(80px + env(safe-area-inset-bottom, 0px) + var(--jobs-dock-h, 0px))",
+                  height: PHONE_BAR_HEIGHT,
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setChatOpen(true)}
+                  className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full bg-[var(--color-accent-soft)] px-4 text-[15px] wght-600 text-accent"
+                >
+                  질문하기
+                </button>
+                <a
+                  href="#generate"
+                  className="inline-flex min-h-11 flex-[1.4] items-center justify-center rounded-full bg-accent px-4 text-[15px] wght-600 text-on-accent"
+                >
+                  이 자료로 문제 만들기
+                </a>
+              </div>
+            )}
+            <ChatPanel
+              open={chatOpen}
+              onClose={() => setChatOpen(false)}
+              materialId={materialId}
+              materialTitle={materialTitle}
+              onJumpPage={jumpFromChat}
+            />
+          </>,
+          portalTarget,
+        )}
     </section>
   );
 }
+
+/** 44px buttons plus the bar's 6px padding on each side. */
+const PHONE_BAR_HEIGHT = 56;
 
 export function PageChip({ page, onClick }: { page: number; onClick: () => void }) {
   return (

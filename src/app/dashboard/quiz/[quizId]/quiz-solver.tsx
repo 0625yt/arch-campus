@@ -18,6 +18,7 @@ import { ExamRubricFeedback } from "@/components/exam-rubric-feedback";
 import { FeedbackTriggerButton } from "@/components/feedback-trigger-button";
 import { QuizQuestionPrompt } from "@/components/quiz-passage";
 import { SelfAssessmentControl } from "@/components/self-assessment-control";
+import { clientErrorMessage } from "@/lib/client-error";
 import type { QuizSolveView } from "@/lib/data/quizzes";
 import { QuizResultView, type ResultQuestion } from "./quiz-result-view";
 
@@ -257,7 +258,12 @@ function QuizSession({ quiz, scope, practiceNotes, draftKey }: SolverProps & { d
       setResult(json);
       setPhase("result");
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(
+        clientErrorMessage(
+          e,
+          "제출하지 못했어요. 푼 답은 그대로 있으니 연결을 확인하고 다시 제출해 주세요.",
+        ),
+      );
     } finally {
       submitInFlight.current = false;
       setLoading(false);
@@ -550,7 +556,9 @@ function SolveSection({
           ?.scrollIntoView({ block: "nearest", behavior: reducedMotion ? "auto" : "smooth" });
       });
     } catch (e) {
-      setStepError(e instanceof Error ? e.message : String(e));
+      setStepError(
+        clientErrorMessage(e, "채점하지 못했어요. 연결을 확인하고 다시 확인을 눌러 주세요."),
+      );
     } finally {
       setConfirming(false);
     }
@@ -808,6 +816,16 @@ function SolveSection({
                   type="text"
                   value={value ?? ""}
                   disabled={isReviewing || loading || confirming}
+                  // Phones: the keyboard's return key confirms (or closes the keyboard in exam
+                  // mode); the confirm button sits behind the open keyboard.
+                  enterKeyHint={examMode ? "done" : "go"}
+                  onKeyDown={(e) => {
+                    // Korean IME: Enter that ends a syllable composition is not a submit.
+                    if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                    e.preventDefault();
+                    if (examMode) e.currentTarget.blur();
+                    else void onConfirm();
+                  }}
                   onChange={(e) =>
                     setAnswers((prev) => ({
                       ...prev,

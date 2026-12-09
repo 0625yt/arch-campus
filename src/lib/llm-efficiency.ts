@@ -25,16 +25,21 @@ export class ProviderCooldownError extends Error {
 type BillingIssue = "credits" | "account";
 
 export class ProviderBillingError extends Error {
+  /** For the operator (logs, admin screens): which provider and what to fix. */
+  public readonly operatorMessage: string;
+
   constructor(
     vendor: Vendor,
     public readonly issue: BillingIssue,
   ) {
+    // `message` reaches students through every AI route. A student cannot top up our API
+    // account, so it says only that the service, not they, needs to act.
+    super("지금은 서비스 사정으로 AI 기능을 잠시 쓸 수 없어요. 조금 뒤 다시 시도해주세요.");
     const provider = vendor === "google" ? "Gemini" : "Claude";
-    super(
+    this.operatorMessage =
       issue === "credits"
         ? `${provider} API 크레딧이 부족해 작업을 중단했어요. 충전 후 다시 시도해주세요.`
-        : `${provider} API 결제 계정 문제로 작업을 중단했어요. 결제 상태를 확인한 후 다시 시도해주세요.`,
-    );
+        : `${provider} API 결제 계정 문제로 작업을 중단했어요. 결제 상태를 확인한 후 다시 시도해주세요.`;
     this.name = "ProviderBillingError";
   }
 }
@@ -134,7 +139,9 @@ export function noteProviderFailure(vendor: Vendor, error: unknown): ProviderBil
         { until: Date.now() + duration, billing },
         { ttl: duration },
       );
-      return new ProviderBillingError(vendor, billing);
+      const billingError = new ProviderBillingError(vendor, billing);
+      console.error(`[ai-billing] ${billingError.operatorMessage}`);
+      return billingError;
     }
   }
   if (status === 401 || status === 403) {
