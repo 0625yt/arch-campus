@@ -499,7 +499,7 @@ export function AssignmentChat({
     <div className="mt-3 grid min-w-0 items-start gap-2 lg:mt-5 lg:grid-cols-[minmax(164px,210px)_minmax(0,1fr)] lg:gap-4 lg:gap-6">
       <nav
         aria-label="대화 목록"
-        className="min-w-0 space-y-2 border-line lg:sticky lg:top-4 lg:rounded-xl lg:border lg:bg-surface lg:p-3"
+        className="sticky top-0 z-20 min-w-0 space-y-2 rounded-xl border-line bg-[var(--glass-bg)] px-2 backdrop-blur-xl lg:top-4 lg:border lg:bg-surface lg:p-3 lg:backdrop-blur-none"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="hidden text-sm wght-700 lg:block">대화 목록</h2>

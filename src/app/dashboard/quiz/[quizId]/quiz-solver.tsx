@@ -888,7 +888,7 @@ function SolveSection({
           {/* 액션 행 — 좌측 보조(이전·자료로) / 우측 주액션(확인·다음).
               휴대폰에서는 탭 바 바로 위에 붙어서 확인과 다음 문제가 같은 자리에 머문다.
               채점 결과가 길어져도 스크롤해서 버튼을 찾을 필요가 없다. */}
-          <div className="sticky bottom-[calc(80px+env(safe-area-inset-bottom))] z-10 -mx-5 mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-apple-hairline)] bg-white/92 px-5 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6 md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:py-0 md:backdrop-blur-none print:hidden">
+          <div className="sticky bottom-[calc(80px+env(safe-area-inset-bottom)+var(--jobs-dock-h,0px))] z-10 -mx-5 mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-apple-hairline)] bg-white/92 px-5 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6 md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:py-0 md:backdrop-blur-none print:hidden">
             {/* 좌측 — 보조 버튼 */}
             <div className="flex flex-wrap items-center gap-2">
               {stepIndex > 0 && (

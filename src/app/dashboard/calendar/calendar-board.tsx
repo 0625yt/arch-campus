@@ -543,21 +543,24 @@ export function CalendarBoard({
     const [year, month, day] = focusDate.split("-").map(Number);
     if (scale === "day") return `${year}년 ${month}월 ${day}일`;
     if (scale === "agenda") {
-      const [, endMonth, endDay] = addDaysToDateKey(focusDate, AGENDA_DAYS - 1)
+      const [endYear, endMonth, endDay] = addDaysToDateKey(focusDate, AGENDA_DAYS - 1)
         .split("-")
         .map(Number);
-      return `${month}월 ${day}일 – ${endMonth}월 ${endDay}일`;
+      return endYear === year
+        ? `${year}년 ${month}월 ${day}일 – ${endMonth}월 ${endDay}일`
+        : `${year}년 ${month}월 ${day}일 – ${endYear}년 ${endMonth}월 ${endDay}일`;
     }
     // 주 뷰: 주 시작일 ~ 끝일
     const startKey = startOfWeekDateKey(focusDate);
     const endKey = addDaysToDateKey(startKey, 6);
     const [startYear, startMonth, startDay] = startKey.split("-").map(Number);
-    const [, endMonth, endDay] = endKey.split("-").map(Number);
-    const sameMonth = startMonth === endMonth;
-    if (sameMonth) {
+    const [endYear, endMonth, endDay] = endKey.split("-").map(Number);
+    if (startMonth === endMonth) {
       return `${startYear}년 ${startMonth}월 ${startDay}–${endDay}일`;
     }
-    return `${startMonth}월 ${startDay}일 – ${endMonth}월 ${endDay}일`;
+    return endYear === startYear
+      ? `${startYear}년 ${startMonth}월 ${startDay}일 – ${endMonth}월 ${endDay}일`
+      : `${startYear}년 ${startMonth}월 ${startDay}일 – ${endYear}년 ${endMonth}월 ${endDay}일`;
   }, [scale, view, focusDate]);
 
   // Phones get a compact title that fits beside the controls without an ellipsis: the year
@@ -570,13 +573,17 @@ export function CalendarBoard({
     const [year, month, day] = focusDate.split("-").map(Number);
     if (scale === "day")
       return year === thisYear ? `${month}월 ${day}일` : `${year}.${month}.${day}`;
-    if (scale === "agenda") return `${month}월 ${day}일~`;
+    // Another year shows as a short "27년" prefix; a week across New Year names both years.
+    const yearPrefix = (y: number) => (y === thisYear ? "" : `${y % 100}년 `);
+    if (scale === "agenda") return `${yearPrefix(year)}${month}월 ${day}일~`;
     const startKey = startOfWeekDateKey(focusDate);
-    const [, startMonth, startDay] = startKey.split("-").map(Number);
-    const [, endMonth, endDay] = addDaysToDateKey(startKey, 6).split("-").map(Number);
+    const [startYear, startMonth, startDay] = startKey.split("-").map(Number);
+    const [endYear, endMonth, endDay] = addDaysToDateKey(startKey, 6).split("-").map(Number);
+    if (startYear !== endYear)
+      return `${startYear % 100}.${startMonth}.${startDay}–${endYear % 100}.${endMonth}.${endDay}`;
     return startMonth === endMonth
-      ? `${startMonth}월 ${startDay}–${endDay}`
-      : `${startMonth}.${startDay}–${endMonth}.${endDay}`;
+      ? `${yearPrefix(startYear)}${startMonth}월 ${startDay}–${endDay}`
+      : `${yearPrefix(startYear)}${startMonth}.${startDay}–${endMonth}.${endDay}`;
   }, [scale, view, focusDate, todayKey]);
 
   const layerKey = layers.join(",");

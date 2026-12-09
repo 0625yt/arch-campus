@@ -52,6 +52,8 @@ test("왼쪽 목록으로 대화를 전환하고 새 채팅으로 작업 양식�
   const list = page.getByRole("navigation", { name: "대화 목록" });
   const toggle = list.getByRole("button", { name: "대화 목록", exact: true });
   const panel = page.getByRole("region", { name: "도구 작업 화면" });
+  // Phones and tablets put the button in the list row; laptops keep it above the form.
+  const ask = page.getByRole("button", { name: "질문하기" }).filter({ visible: true });
   const formTitle = panel.getByRole("heading", { name: "리포트 작업 양식" });
   const topic = panel.getByRole("textbox", { name: "리포트 주제" });
   const composer = panel.getByPlaceholder(/두 글을 비교하는 과제/);
@@ -73,7 +75,7 @@ test("왼쪽 목록으로 대화를 전환하고 새 채팅으로 작업 양식�
     expect(navBox && panelBox && navBox.x + navBox.width < panelBox.x).toBe(true);
   }
   await topic.fill("초기화할 작업 주제");
-  await panel.getByRole("button", { name: "질문하기" }).click();
+  await ask.click();
   await composer.fill(first);
   await format.selectOption("table");
   await send.click();
@@ -96,7 +98,7 @@ test("왼쪽 목록으로 대화를 전환하고 새 채팅으로 작업 양식�
   await expect(formTitle).toBeVisible();
   await expect(topic).toHaveValue("");
   await expect(page).not.toHaveURL(/conversation=/);
-  await panel.getByRole("button", { name: "질문하기" }).click();
+  await ask.click();
   await expect(composer).toHaveValue("");
   await expect(format).toHaveValue("auto");
   await composer.fill(second);
