@@ -8,7 +8,11 @@ import {
   WizardReferences,
   WizardReview,
 } from "@/components/wizard-draft";
-import { WizardWatermark } from "@/components/wizard-shell";
+import {
+  AiDraftNotice,
+  RewriteInOwnWordsButton,
+  useRewriteInEditor,
+} from "@/components/wizard-shell";
 import { REPORT_TYPES, type ReportType } from "@/lib/assignment-types";
 import { useJob } from "@/lib/hooks/use-job";
 import { isImeComposing } from "@/lib/ime";
@@ -726,6 +730,7 @@ export function ReportStructureResultCard({
   draftKey?: string;
   assignment?: AssignmentEditor;
 }) {
+  const rewrite = useRewriteInEditor(1);
   if (output.rejected) {
     return (
       <div className="rounded-[18px] bg-white p-7 sm:p-9">
@@ -751,6 +756,7 @@ export function ReportStructureResultCard({
 
   return (
     <div className="fade-up flex flex-col gap-6">
+      <AiDraftNotice />
       {/* Hero */}
       <section className="rounded-[18px] bg-white p-7 sm:p-9">
         <p className="text-[12px] wght-560 text-[var(--color-apple-action)]">
@@ -769,10 +775,15 @@ export function ReportStructureResultCard({
         >
           {reportType} · {targetPages}쪽 · 청중 {audience}
         </p>
+        <div className="mt-6">
+          <RewriteInOwnWordsButton onClick={rewrite.openEditor} />
+        </div>
       </section>
 
       <ResultTabs
         label="리포트 결과 보기"
+        active={rewrite.tab}
+        onActiveChange={rewrite.setTab}
         panels={[
           {
             label: "목차·작성 가이드",
@@ -868,21 +879,23 @@ export function ReportStructureResultCard({
           {
             label: "편집·다운로드",
             content: (
-              <WizardDraft
-                title={topic}
-                format="docx"
-                label={guide ? "Word 작성 가이드" : "리포트 초안 편집"}
-                guide={guide}
-                draftKey={draftKey}
-                assignment={assignment}
-                parts={output.sections.map((part) => ({
-                  id: part.order,
-                  heading: part.title,
-                  text: guide ? [part.purpose, ...part.keyQuestions].join("\n") : part.draft,
-                  references: part.references,
-                  table: part.table,
-                }))}
-              />
+              <div ref={rewrite.editorRef}>
+                <WizardDraft
+                  title={topic}
+                  format="docx"
+                  label={guide ? "Word 작성 가이드" : "리포트 초안 편집"}
+                  guide={guide}
+                  draftKey={draftKey}
+                  assignment={assignment}
+                  parts={output.sections.map((part) => ({
+                    id: part.order,
+                    heading: part.title,
+                    text: guide ? [part.purpose, ...part.keyQuestions].join("\n") : part.draft,
+                    references: part.references,
+                    table: part.table,
+                  }))}
+                />
+              </div>
             ),
           },
           {
@@ -943,12 +956,11 @@ export function ReportStructureResultCard({
         ]}
       />
 
-      {/* Watermark + restart */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex-1">
-          <WizardWatermark modelText={output.watermark} />
-        </div>
+      {/* Tail warning + restart */}
+      <AiDraftNotice />
+      <div className="flex flex-wrap items-center justify-end gap-3">
         {onRestart && <SecondaryButton onClick={onRestart}>요청 수정</SecondaryButton>}
+        <RewriteInOwnWordsButton onClick={rewrite.openEditor} />
       </div>
     </div>
   );

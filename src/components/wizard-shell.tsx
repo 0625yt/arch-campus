@@ -1,4 +1,6 @@
+import { useEffect, useRef, useState } from "react";
 import { WATERMARK } from "@/lib/schemas";
+import { AI_DRAFT_NOTICE } from "@/lib/wizard-limits";
 
 /**
  * 위저드 결과 화면 공통 푸터.
@@ -22,6 +24,76 @@ export function WizardWatermark({ modelText }: { modelText?: string | null }) {
       {safe}
     </p>
   );
+}
+
+/**
+ * Bold AI-draft warning for body-writing wizards (CLAUDE.md §4 guard 1). Always the fixed
+ * code constant, never model text, and placed at both the head and the tail of a result.
+ */
+export function AiDraftNotice({ className = "" }: { className?: string }) {
+  return (
+    <p
+      role="note"
+      className={`rounded-[12px] bg-[var(--color-urgent-soft)] px-4 py-3 text-[13px] leading-[1.55] wght-560 text-[var(--color-urgent-strong)] ${className}`}
+      style={{ letterSpacing: "-0.012em" }}
+    >
+      <span aria-hidden="true">⚠️ </span>
+      {AI_DRAFT_NOTICE.lead} <strong className="wght-700">{AI_DRAFT_NOTICE.warning}</strong>{" "}
+      {AI_DRAFT_NOTICE.responsibility}
+    </p>
+  );
+}
+
+/**
+ * The first-class "rewrite in my own words" action (CLAUDE.md §4 guard 3): the largest
+ * button on a body-draft result.
+ */
+export function RewriteInOwnWordsButton({
+  onClick,
+  disabled,
+  busyLabel,
+}: {
+  onClick: () => void;
+  disabled?: boolean;
+  busyLabel?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="min-h-12 rounded-full bg-accent px-6 text-[15px] wght-620 text-on-accent transition-all hover:-translate-y-px hover:shadow-[0_8px_20px_-6px_rgba(0,0,0,0.3)] active:translate-y-0 disabled:cursor-not-allowed disabled:bg-[var(--color-apple-hairline)] disabled:text-[var(--color-apple-muted)] disabled:hover:translate-y-0 disabled:hover:shadow-none"
+      style={{ letterSpacing: "-0.012em" }}
+    >
+      {disabled && busyLabel ? busyLabel : "내 표현으로 다시 쓰기"}
+    </button>
+  );
+}
+
+/**
+ * Tab state for a result card whose editor tab is where the student rewrites the draft.
+ * `openEditor` switches to that tab and puts the cursor in its first text field.
+ */
+export function useRewriteInEditor(editorTab: number) {
+  const [tab, setTab] = useState(0);
+  const [focusPending, setFocusPending] = useState(false);
+  const editorRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!focusPending || tab !== editorTab) return;
+    setFocusPending(false);
+    const field = editorRef.current?.querySelector<HTMLTextAreaElement>("textarea");
+    field?.focus({ preventScroll: true });
+    (field ?? editorRef.current)?.scrollIntoView({ block: "center" });
+  }, [focusPending, tab, editorTab]);
+  return {
+    tab,
+    setTab,
+    editorRef,
+    openEditor: () => {
+      setTab(editorTab);
+      setFocusPending(true);
+    },
+  };
 }
 
 /**

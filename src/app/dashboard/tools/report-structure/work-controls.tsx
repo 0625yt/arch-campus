@@ -69,12 +69,22 @@ export function OutputChoice({
 export function ResultTabs({
   label,
   panels,
+  active: controlledActive,
+  onActiveChange,
 }: {
   label: string;
   panels: { label: string; content: ReactNode }[];
+  /** Optional controlled tab, e.g. so "내 표현으로 다시 쓰기" can open the editor tab. */
+  active?: number;
+  onActiveChange?: (index: number) => void;
 }) {
   const id = useId();
-  const [active, setActive] = useState(0);
+  const [ownActive, setOwnActive] = useState(0);
+  const active = controlledActive ?? ownActive;
+  const setActive = (index: number) => {
+    setOwnActive(index);
+    onActiveChange?.(index);
+  };
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   return (
     <div className="min-w-0">

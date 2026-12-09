@@ -8,7 +8,11 @@ import {
   WizardReferences,
   WizardReview,
 } from "@/components/wizard-draft";
-import { WizardWatermark } from "@/components/wizard-shell";
+import {
+  AiDraftNotice,
+  RewriteInOwnWordsButton,
+  useRewriteInEditor,
+} from "@/components/wizard-shell";
 import { useJob } from "@/lib/hooks/use-job";
 import { isImeComposing } from "@/lib/ime";
 import { keyedItems } from "@/lib/keyed-items";
@@ -772,9 +776,11 @@ export function PresentationResultCard({
   const guide =
     outputMode === "outline" || (!outputMode && !output.outline.some((part) => part.draft));
   const totalSec = output.outline.reduce((a, s) => a + s.estimatedSec, 0);
+  const rewrite = useRewriteInEditor(1);
 
   return (
     <div className="fade-up flex flex-col gap-6">
+      <AiDraftNotice />
       {/* Hero */}
       <section className="rounded-[18px] bg-white p-7 sm:p-9">
         <p className="text-[12px] wght-560 text-[var(--color-apple-action)]">
@@ -793,10 +799,15 @@ export function PresentationResultCard({
         >
           {durationMin}분 · 청중 {audience} · 목적 {goal}
         </p>
+        <div className="mt-6">
+          <RewriteInOwnWordsButton onClick={rewrite.openEditor} />
+        </div>
       </section>
 
       <ResultTabs
         label="발표 결과 보기"
+        active={rewrite.tab}
+        onActiveChange={rewrite.setTab}
         panels={[
           {
             label: "슬라이드 흐름",
@@ -868,24 +879,26 @@ export function PresentationResultCard({
           {
             label: "편집·다운로드",
             content: (
-              <WizardDraft
-                title={topic}
-                format="pptx"
-                label={guide ? "PPTX 구성 편집" : "발표 대본 편집"}
-                guide={guide}
-                draftKey={draftKey}
-                assignment={assignment}
-                parts={output.outline.map((part) => ({
-                  id: part.slideNo,
-                  heading: part.title,
-                  text: part.draft,
-                  references: part.references,
-                  table: part.table,
-                  points: part.structure,
-                  rehearsalNote: part.speakerNote,
-                  seconds: part.estimatedSec,
-                }))}
-              />
+              <div ref={rewrite.editorRef}>
+                <WizardDraft
+                  title={topic}
+                  format="pptx"
+                  label={guide ? "PPTX 구성 편집" : "발표 대본 편집"}
+                  guide={guide}
+                  draftKey={draftKey}
+                  assignment={assignment}
+                  parts={output.outline.map((part) => ({
+                    id: part.slideNo,
+                    heading: part.title,
+                    text: part.draft,
+                    references: part.references,
+                    table: part.table,
+                    points: part.structure,
+                    rehearsalNote: part.speakerNote,
+                    seconds: part.estimatedSec,
+                  }))}
+                />
+              </div>
             ),
           },
           {
@@ -964,12 +977,11 @@ export function PresentationResultCard({
         ]}
       />
 
-      {/* Watermark + 다시 */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex-1">
-          <WizardWatermark modelText={output.watermark} />
-        </div>
+      {/* Tail warning + 다시 */}
+      <AiDraftNotice />
+      <div className="flex flex-wrap items-center justify-end gap-3">
         {onRestart && <SecondaryButton onClick={onRestart}>요청 수정</SecondaryButton>}
+        <RewriteInOwnWordsButton onClick={rewrite.openEditor} />
       </div>
     </div>
   );

@@ -15,6 +15,7 @@ import {
 import Link from "next/link";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { WizardReferences } from "@/components/wizard-draft";
+import { AiDraftNotice } from "@/components/wizard-shell";
 import {
   ANSWER_FORMATS,
   type AssignmentChatReplyT,
@@ -43,7 +44,7 @@ import {
   type ToolTurn,
   toolLabels,
 } from "@/lib/tool-conversations";
-import { WIZARD_DRAFT_NOTICE, WIZARD_MATERIAL_LIMIT } from "@/lib/wizard-limits";
+import { WIZARD_MATERIAL_LIMIT } from "@/lib/wizard-limits";
 import { AssignmentStartContext } from "../assignment/assignment-storage";
 import { AssignmentWorkspace } from "../assignment/workspace";
 
@@ -701,10 +702,11 @@ export function AssignmentChat({
                         <summary className="cursor-pointer py-2 text-sm wght-620">
                           생성 결과와 출처
                         </summary>
-                        <p className="mb-3 text-xs text-fg-muted">{WIZARD_DRAFT_NOTICE}</p>
+                        <AiDraftNotice className="mb-3" />
                         <div className="whitespace-pre-wrap break-words text-sm leading-relaxed">
                           {job.result}
                         </div>
+                        <AiDraftNotice className="mt-3" />
                         {job.evidence.length > 0 && (
                           <ul className="mt-3 space-y-2 text-xs text-fg-muted">
                             {job.evidence.map((ref) => (

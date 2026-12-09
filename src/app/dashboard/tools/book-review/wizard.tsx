@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { AiDraftNotice, RewriteInOwnWordsButton } from "@/components/wizard-shell";
 import { useJob } from "@/lib/hooks/use-job";
 import type { BookReviewOutputT } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
+import { WIZARD_DRAFT_NOTICE } from "@/lib/wizard-limits";
 
 type LengthHint = "short" | "medium" | "long";
 
@@ -350,7 +352,8 @@ function ResultView({
   isParaphrasing: boolean;
 }) {
   const bodyText = output.paragraphs.map((p) => p.text).join("\n\n");
-  const fullText = `${output.watermark}\n\n${output.title}\n${output.bookTitle} — ${output.bookAuthor || "(저자 미입력)"}\n\n${bodyText}\n\n${output.disclaimer}`;
+  // Copies carry the fixed warning at both ends, never the model's own wording.
+  const fullText = `${WIZARD_DRAFT_NOTICE}\n\n${output.title}\n${output.bookTitle} — ${output.bookAuthor || "(저자 미입력)"}\n\n${bodyText}\n\n${WIZARD_DRAFT_NOTICE}`;
 
   async function copyAll() {
     try {
@@ -362,11 +365,9 @@ function ResultView({
 
   return (
     <article className="elev-1 rounded-[22px] bg-white">
-      {/* 머리 워터마크 — 굵게, 절대 못 빠뜨림 */}
-      <header className="rounded-t-[22px] border-b border-[var(--color-apple-hairline)] bg-[var(--color-urgent-soft)] px-5 py-3 sm:px-7">
-        <p className="text-[12px] wght-620 text-[var(--color-urgent-strong)]">
-          ⚠ {output.watermark}
-        </p>
+      {/* 머리 경고 — 굵게, 절대 못 빠뜨림 (CLAUDE.md §4) */}
+      <header className="p-3 pb-0 sm:p-4 sm:pb-0">
+        <AiDraftNotice />
       </header>
 
       <div className="px-5 py-6 sm:px-8 sm:py-9">
@@ -388,10 +389,8 @@ function ResultView({
           ))}
         </div>
 
-        {/* 꼬리 약관 */}
-        <p className="mt-8 rounded-[10px] bg-[var(--color-apple-pearl)] px-3.5 py-2.5 text-[11.5px] wght-450 text-[var(--color-apple-muted)]">
-          {output.disclaimer}
-        </p>
+        {/* 꼬리 경고 */}
+        <AiDraftNotice className="mt-8" />
       </div>
 
       {/* 액션 바 — 다시 쓰기가 가장 크고 눈에 띄어야 함 (§4 정책) */}
@@ -413,20 +412,12 @@ function ResultView({
           </button>
         </div>
 
-        {/* 다시 쓰기 — 1급 액션 (가장 크고 검은색 검정) */}
-        <button
-          type="button"
+        {/* 다시 쓰기 — 1급 액션 (가장 크게) */}
+        <RewriteInOwnWordsButton
           onClick={onParaphrase}
           disabled={isParaphrasing}
-          className={cn(
-            "rounded-full px-5 py-2.5 text-[13.5px] wght-620 transition-all",
-            isParaphrasing
-              ? "cursor-not-allowed bg-[var(--color-apple-hairline)] text-[var(--color-apple-muted)]"
-              : "bg-accent text-on-accent hover:-translate-y-px hover:shadow-[0_8px_20px_-6px_rgba(0,0,0,0.3)] active:translate-y-0",
-          )}
-        >
-          {isParaphrasing ? "다시 쓰는 중…" : "✍ 내 표현으로 다시 쓰기"}
-        </button>
+          busyLabel="다시 쓰는 중…"
+        />
       </footer>
     </article>
   );

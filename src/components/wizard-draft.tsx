@@ -388,8 +388,7 @@ export function WizardDraft({
   return (
     <section className="rounded-[18px] bg-white p-4 sm:p-9">
       <h3 className="text-lg wght-620">{label}</h3>
-      <p className="mt-2 text-sm text-[var(--color-apple-muted)]">{WIZARD_DRAFT_NOTICE}</p>
-      <p className="mt-1 text-sm text-[var(--color-apple-muted)]">
+      <p className="mt-2 text-sm text-[var(--color-apple-muted)]">
         {format === "pptx"
           ? "아래에서 수정한 대본은 PPT의 발표자 노트에 들어가요."
           : "본문과 표를 Word에서 이어서 편집할 수 있어요."}
