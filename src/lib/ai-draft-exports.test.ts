@@ -8,7 +8,7 @@ import {
 } from "./assignment-chat";
 import { writeAssignmentDeck } from "./assignment-pptx";
 import { draftHtml } from "./draft-clipboard";
-import { ownWordsStorageKey, ownWordsSyncId } from "./own-words";
+import { ownWordsStorageKey } from "./own-words";
 import type { BookReviewOutputT } from "./schemas";
 import { WIZARD_DRAFT_NOTICE } from "./wizard-limits";
 
@@ -65,13 +65,23 @@ describe("AI draft warning in exports (CLAUDE.md §4)", () => {
     expect(looksLikeDraftReply(reply(long))).toBe(true);
     expect(looksLikeDraftReply(reply(long, "steps"))).toBe(true);
     expect(looksLikeDraftReply(reply("짧은 조언"))).toBe(false);
-  });
-
-  it("account sync ids are valid UUIDs, stable per draft and kind", () => {
-    const id = ownWordsSyncId("book-review", { b: 1, a: "가" });
-    expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-    expect(ownWordsSyncId("book-review", { a: "가", b: 1 })).toBe(id);
-    expect(ownWordsSyncId("presentation", { a: "가", b: 1 })).not.toBe(id);
+    // Table prose can sit entirely in the extra cells.
+    const cell = "나".repeat(240);
+    expect(
+      looksLikeDraftReply({
+        heading: "비교",
+        format: "table",
+        tableHeaders: ["기준", "A", "B", "C"],
+        sections: Array.from({ length: 2 }, () => ({
+          label: "기준",
+          text: "짧음",
+          extraCells: [cell, cell],
+          references: [],
+        })),
+        question: "",
+        plan: null,
+      }),
+    ).toBe(true);
   });
 
   it("copied chat replies start and end with the warning", () => {

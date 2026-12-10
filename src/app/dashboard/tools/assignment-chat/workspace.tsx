@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { OwnWordsField, ownWordsStore, useOwnWords } from "@/components/own-words";
+import { OwnWordsField, useOwnWords } from "@/components/own-words";
 import { SavedWizardResult } from "@/components/saved-wizard-result";
 import { WizardReferences } from "@/components/wizard-draft";
 import { AiDraftNotice, RewriteInOwnWordsButton } from "@/components/wizard-shell";
@@ -41,6 +41,7 @@ import {
 import { copyDraftText } from "@/lib/draft-clipboard";
 import { isImeComposing } from "@/lib/ime";
 import { keyedItems } from "@/lib/keyed-items";
+import { ownWordsStorageKey } from "@/lib/own-words";
 import {
   type ConversationTool,
   type ToolJob,
@@ -1122,7 +1123,9 @@ function DraftAnswer({
   ownerId?: string;
   copyLabel: string;
 }) {
-  const own = useOwnWords(ownWordsStore(ownerId, "assignment-chat", reply, reply.heading));
+  const own = useOwnWords(
+    ownerId ? ownWordsStorageKey(ownerId, "assignment-chat", reply) : undefined,
+  );
   const [copyStatus, setCopyStatus] = useState("");
   return (
     <div className="min-w-0 space-y-3">

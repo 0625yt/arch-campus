@@ -21,22 +21,6 @@ function stableStringify(value: unknown): string {
   return JSON.stringify(value) ?? "null";
 }
 
-/**
- * Account sync id (UUID form, as the saved-drafts store expects) for the same draft. The
- * server scopes it by owner, so the id itself carries no owner.
- */
-export function ownWordsSyncId(kind: string, content: unknown) {
-  const text = `${kind}:${stableStringify(content)}`;
-  const hex = [0x811c9dc5, 0x01000193, 0x5bd1e995, 0x27d4eb2d]
-    .map((seed) => {
-      let h = seed;
-      for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
-      return (h >>> 0).toString(16).padStart(8, "0");
-    })
-    .join("");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${((Number.parseInt(hex[16], 16) & 0x3) | 0x8).toString(16)}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
-}
-
 /** Two independent 32-bit FNV-1a passes: enough to tell one owner's drafts apart. */
 export function contentHash(content: unknown) {
   const text = stableStringify(content);

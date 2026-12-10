@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { OwnWordsField, ownWordsStore, useOwnWords } from "@/components/own-words";
+import { OwnWordsField, useOwnWords } from "@/components/own-words";
 import { AiDraftNotice, RewriteInOwnWordsButton } from "@/components/wizard-shell";
 import { copyDraftText } from "@/lib/draft-clipboard";
 import { useJob } from "@/lib/hooks/use-job";
+import { ownWordsStorageKey } from "@/lib/own-words";
 import type { BookReviewOutputT } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import { WIZARD_DRAFT_NOTICE } from "@/lib/wizard-limits";
@@ -374,7 +375,7 @@ export function BookReviewResultView({
   isParaphrasing?: boolean;
 }) {
   const bodyText = bookReviewBodyText(output);
-  const own = useOwnWords(ownWordsStore(ownerId, "book-review", output, output.title));
+  const own = useOwnWords(ownerId ? ownWordsStorageKey(ownerId, "book-review", output) : undefined);
   const [showDraft, setShowDraft] = useState(false);
   const [copyStatus, setCopyStatus] = useState("");
   const editing = own.text !== null && !showDraft;

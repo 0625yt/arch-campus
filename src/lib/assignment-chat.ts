@@ -138,7 +138,15 @@ export function getChatTable(reply: AssignmentChatReplyT) {
  */
 export function looksLikeDraftReply(reply: AssignmentChatReplyT) {
   // The display format (steps, checklist, table) says nothing about whether it is a body.
-  const prose = reply.sections.reduce((total, section) => total + section.text.length, 0);
+  const prose = reply.sections.reduce(
+    (total, section) =>
+      total +
+      section.text.length +
+      (reply.format === "table"
+        ? (section.extraCells ?? []).reduce((sum, cell) => sum + cell.length, 0)
+        : 0),
+    0,
+  );
   return prose >= DRAFT_LIKE_PROSE_CHARS;
 }
 export const DRAFT_LIKE_PROSE_CHARS = 900;

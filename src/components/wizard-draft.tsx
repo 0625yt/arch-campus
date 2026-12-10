@@ -181,7 +181,6 @@ export function WizardDraft({
   parts,
   guide = false,
   draftKey,
-  syncId,
   syncOwnerId,
   assignment,
 }: {
@@ -190,8 +189,6 @@ export function WizardDraft({
   label: string;
   guide?: boolean;
   draftKey?: string;
-  /** Account copy id for edits outside an assignment workspace (see ownWordsSyncId). */
-  syncId?: string;
   /** The account the editor was opened for; saves stop if the browser signs in as another. */
   syncOwnerId?: string;
 } & ({ format: "docx"; parts: AssignmentPart[] } | { format: "pptx"; parts: AssignmentSlide[] })) {
@@ -201,18 +198,14 @@ export function WizardDraft({
   const [exporting, setExporting] = useState(false);
   const [editSaveFailed, setEditSaveFailed] = useState(false);
   const [syncStatus, setSyncStatus] = useState<AssignmentSyncStatus>("waiting");
-  const [loading, setLoading] = useState(Boolean(draftKey && (assignment || syncId)));
+  const [loading, setLoading] = useState(Boolean(draftKey && assignment));
   const [checking, setChecking] = useState(false);
   const editorId = useId();
   const reviewRef = useRef<HTMLDivElement>(null);
   const pending = useRef<AssignmentSnapshot<AssignmentEdits> | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const version = useRef(0);
-  // Server version this device last saw, and parts edited here since: a save merges them
-  // into a newer account copy so edits of other parts on another device are kept.
-  const baseVersion = useRef(0);
-  const touched = useRef(new Set<number>());
-  const jobId = assignment?.jobId ?? syncId;
+  const jobId = assignment?.jobId;
 
   useEffect(() => {
     if (!draftKey) return;
@@ -248,8 +241,6 @@ export function WizardDraft({
       if (cancelled) return;
       const saved = remote && remote.version >= local.version ? remote.snapshot : local;
       version.current = saved.version;
-      baseVersion.current = remote?.version ?? 0;
-      touched.current = new Set();
       setEdits(saved.edits);
       setLastPart(saved.partId);
       if (remote && remote.snapshot === saved) {
@@ -311,38 +302,11 @@ export function WizardDraft({
     pending.current = item;
     setSyncStatus("saving");
     clearTimeout(saveTimer.current);
-    touched.current.add(partId);
-    saveTimer.current = setTimeout(() => void save(item), 600);
-  }
-
-  async function save(item: AssignmentSnapshot<AssignmentEdits> & { id: string }) {
-    let next = item;
-    const remote = await loadAssignmentState<AssignmentSnapshot<AssignmentEdits> | null>(
-      "drafts",
-      item.id,
-      syncOwnerId,
-    ).catch(() => undefined);
-    if (pending.current !== item) return;
-    if (remote && remote.version > baseVersion.current && remote.snapshot?.edits) {
-      const mine = Object.fromEntries(
-        [...touched.current].flatMap((id) =>
-          typeof item.snapshot.edits[id] === "string" ? [[id, item.snapshot.edits[id]]] : [],
-        ),
-      );
-      const merged = { ...remote.snapshot.edits, ...mine };
-      const snapshot = { ...item.snapshot, edits: merged };
-      next = { ...item, snapshot };
-      pending.current = next;
-      setEdits(merged);
-      try {
-        if (draftKey) localStorage.setItem(draftKey, JSON.stringify(snapshot));
-      } catch {
-        // The account copy below carries the merge.
-      }
-    }
-    const result = await syncAssignmentState("drafts", next, syncOwnerId);
-    if (result === "saved") baseVersion.current = next.version;
-    if (pending.current === next) setSyncStatus(result);
+    saveTimer.current = setTimeout(() => {
+      void syncAssignmentState("drafts", item, syncOwnerId).then((result) => {
+        if (pending.current === item) setSyncStatus(result);
+      });
+    }, 600);
   }
 
   function focusPart(id: number) {

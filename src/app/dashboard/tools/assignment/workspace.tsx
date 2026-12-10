@@ -324,7 +324,7 @@ export function AssignmentWorkspace({
         const projects = readSavedAssignments<SavedAssignment>(key);
         const cachedIds = [...new Set(Object.keys(projects).concat(initialProject ?? []))];
         const [accountList, deletedIds] = await Promise.all([
-          loadAssignmentState<AccountAssignment[]>(scope).catch(() => null),
+          loadAssignmentState<AccountAssignment[]>(scope, undefined, ownerId).catch(() => null),
           scope === "projects" ? loadDeletedAssignmentIds(cachedIds).catch(() => []) : [],
         ]);
         if (cancelled) return;
@@ -360,6 +360,7 @@ export function AssignmentWorkspace({
             ? await loadAssignmentState<AssignmentSnapshot<SavedAssignment> | null>(
                 scope,
                 id,
+                ownerId,
               ).catch(() => null)
             : null;
         if (cancelled) return;
@@ -386,7 +387,7 @@ export function AssignmentWorkspace({
             pending.current = next;
             setSyncStatus(remote ? "saving" : "offline");
             if (remote)
-              void syncAssignmentState(scope, next).then((status) => {
+              void syncAssignmentState(scope, next, ownerId).then((status) => {
                 if (!cancelled) finishSync(next, status);
               });
           } else {
@@ -482,7 +483,7 @@ export function AssignmentWorkspace({
     setSyncStatus("saving");
     const sync = () => {
       if (pending.current !== next) return;
-      void syncAssignmentState(scope, next).then((status) => {
+      void syncAssignmentState(scope, next, ownerId).then((status) => {
         finishSync(next, status);
       });
     };
@@ -523,7 +524,7 @@ export function AssignmentWorkspace({
     function retry() {
       const item = pending.current;
       if (item)
-        void syncAssignmentState(scope, item).then((status) => {
+        void syncAssignmentState(scope, item, ownerId).then((status) => {
           finishSync(item, status);
         });
     }
@@ -533,7 +534,7 @@ export function AssignmentWorkspace({
       window.removeEventListener("online", retry);
       window.removeEventListener("pagehide", retry);
       const item = pending.current;
-      if (item) void syncAssignmentState(scope, item);
+      if (item) void syncAssignmentState(scope, item, ownerId);
     };
   }, [scope]);
 
@@ -542,14 +543,14 @@ export function AssignmentWorkspace({
     try {
       setError("");
       const outgoing = pending.current;
-      if (outgoing && outgoing.id !== id) void syncAssignmentState(scope, outgoing);
+      if (outgoing && outgoing.id !== id) void syncAssignmentState(scope, outgoing, ownerId);
       pending.current = null;
       setSyncStatus("waiting");
       if (id) {
         setBusy("과제를 불러오는 중");
         const local = readSavedAssignments<SavedAssignment>(storageKey)[id];
         const [entry, deleted] = await Promise.all([
-          loadAssignmentState<AssignmentSnapshot<SavedAssignment> | null>(scope, id).catch(
+          loadAssignmentState<AssignmentSnapshot<SavedAssignment> | null>(scope, id, ownerId).catch(
             () => null,
           ),
           scope === "projects" && local ? loadDeletedAssignmentIds([id]).catch(() => []) : [],
