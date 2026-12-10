@@ -190,6 +190,50 @@ export function buildAssignmentDeck(
   return deck;
 }
 
+const xmlEscape = (text: string) =>
+  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+
+/**
+ * Speaker notes accept plain text only, so the written notes are rewritten to put each
+ * AI-draft warning in its own bold run (CLAUDE.md §4 guard 1).
+ */
+export function boldNoticeRuns(xml: string) {
+  const notice = xmlEscape(WIZARD_DRAFT_NOTICE);
+  return xml.replace(
+    /<a:r><a:rPr([^>]*?)\/><a:t>([^<]*)<\/a:t><\/a:r>/g,
+    (run, attrs: string, text: string) => {
+      if (!text.includes(notice)) return run;
+      return text
+        .split(notice)
+        .flatMap((part, index) => [
+          ...(index ? [`<a:r><a:rPr${attrs} b="1"/><a:t>${notice}</a:t></a:r>`] : []),
+          ...(part ? [`<a:r><a:rPr${attrs}/><a:t>${part}</a:t></a:r>`] : []),
+        ])
+        .join("");
+    },
+  );
+}
+
+export async function writeAssignmentDeck(
+  title: string,
+  parts: AssignmentSlide[],
+  fontFace?: string,
+): Promise<Uint8Array> {
+  const data = (await buildAssignmentDeck(title, parts, fontFace).write({
+    outputType: "uint8array",
+  })) as Uint8Array;
+  const { default: JSZip } = await import("jszip");
+  const zip = await JSZip.loadAsync(data);
+  for (const name of Object.keys(zip.files)) {
+    if (!/^ppt\/notesSlides\/notesSlide\d+\.xml$/.test(name)) continue;
+    const file = zip.file(name);
+    if (file) zip.file(name, boldNoticeRuns(await file.async("string")));
+  }
+  return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+}
+
 export async function packPresentation(title: string, parts: AssignmentSlide[], fontFace?: string) {
-  return (await buildAssignmentDeck(title, parts, fontFace).write({ outputType: "blob" })) as Blob;
+  return new Blob([(await writeAssignmentDeck(title, parts, fontFace)) as BlobPart], {
+    type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  });
 }

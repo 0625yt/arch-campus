@@ -181,6 +181,7 @@ export function WizardDraft({
   parts,
   guide = false,
   draftKey,
+  syncId,
   assignment,
 }: {
   assignment?: AssignmentEditor;
@@ -188,6 +189,8 @@ export function WizardDraft({
   label: string;
   guide?: boolean;
   draftKey?: string;
+  /** Account copy id for edits outside an assignment workspace (see ownWordsSyncId). */
+  syncId?: string;
 } & ({ format: "docx"; parts: AssignmentPart[] } | { format: "pptx"; parts: AssignmentSlide[] })) {
   const [edits, setEdits] = useState<Record<number, string>>({});
   const [lastPart, setLastPart] = useState<number>();
@@ -195,14 +198,14 @@ export function WizardDraft({
   const [exporting, setExporting] = useState(false);
   const [editSaveFailed, setEditSaveFailed] = useState(false);
   const [syncStatus, setSyncStatus] = useState<AssignmentSyncStatus>("waiting");
-  const [loading, setLoading] = useState(Boolean(draftKey && assignment));
+  const [loading, setLoading] = useState(Boolean(draftKey && (assignment || syncId)));
   const [checking, setChecking] = useState(false);
   const editorId = useId();
   const reviewRef = useRef<HTMLDivElement>(null);
   const pending = useRef<AssignmentSnapshot<AssignmentEdits> | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const version = useRef(0);
-  const jobId = assignment?.jobId;
+  const jobId = assignment?.jobId ?? syncId;
 
   useEffect(() => {
     if (!draftKey) return;

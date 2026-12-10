@@ -7,7 +7,7 @@ import { ReportChecklistResultCard } from "@/app/dashboard/tools/report-checklis
 import { ReportStructureResultCard } from "@/app/dashboard/tools/report-structure/wizard";
 import { REPORT_TYPES } from "@/lib/assignment-types";
 import { DraftOutputMode, PRESENTATION_MINUTES } from "@/lib/assignment-workspace";
-import { ownWordsStorageKey } from "@/lib/own-words";
+import { ownWordsStorageKey, ownWordsSyncId } from "@/lib/own-words";
 import {
   BookReviewOutput,
   ChecklistOutput,
@@ -36,6 +36,7 @@ export function SavedWizardResult({
   ownerId?: string;
 }) {
   const draftKey = ownerId ? ownWordsStorageKey(ownerId, tool, payload.output) : undefined;
+  const syncId = ownerId ? ownWordsSyncId(tool, payload.output) : undefined;
   if (tool === "presentation") {
     const output = parseOutput(PresentationOutput, payload.output);
     if (!output) return <UnavailableNotice tool={tool} />;
@@ -48,6 +49,7 @@ export function SavedWizardResult({
         goal={asGoal(payload.goal) ?? "이해"}
         outputMode={asOutputMode(payload.outputMode)}
         draftKey={draftKey}
+        syncId={syncId}
       />
     );
   }
@@ -83,6 +85,7 @@ export function SavedWizardResult({
         audience={asReportAudience(payload.audience) ?? "교수님"}
         outputMode={asOutputMode(payload.outputMode)}
         draftKey={draftKey}
+        syncId={syncId}
       />
     );
   }

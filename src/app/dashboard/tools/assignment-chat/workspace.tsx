@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { OwnWordsField, useOwnWords } from "@/components/own-words";
+import { OwnWordsField, ownWordsStore, useOwnWords } from "@/components/own-words";
 import { SavedWizardResult } from "@/components/saved-wizard-result";
 import { WizardReferences } from "@/components/wizard-draft";
 import { AiDraftNotice, RewriteInOwnWordsButton } from "@/components/wizard-shell";
@@ -30,6 +30,7 @@ import {
   chatReplyBodyText,
   formatChatReplyText,
   getChatTable,
+  looksLikeDraftReply,
 } from "@/lib/assignment-chat";
 import { ASSIGNMENT_REQUEST_MAX_CHARS } from "@/lib/assignment-workspace";
 import {
@@ -40,7 +41,6 @@ import {
 import { copyDraftText } from "@/lib/draft-clipboard";
 import { isImeComposing } from "@/lib/ime";
 import { keyedItems } from "@/lib/keyed-items";
-import { ownWordsStorageKey } from "@/lib/own-words";
 import {
   type ConversationTool,
   type ToolJob,
@@ -102,7 +102,7 @@ function messagesFromTurns(turns: ToolTurn[]): Message[] {
             id: `${turn.id}-answer`,
             role: "assistant" as const,
             reply: turn.reply,
-            draft: turn.mode === "finish",
+            draft: turn.mode === "finish" || looksLikeDraftReply(turn.reply),
           },
         ]
       : []),
@@ -508,7 +508,12 @@ export function AssignmentChat({
             ? [{ id: `summary-${turnId}`, role: "assistant" as const, reply: final, draft: true }]
             : []),
           { id: turnId, role: "user", content: prompt },
-          { id: `${turnId}-answer`, role: "assistant", reply: result.reply },
+          {
+            id: `${turnId}-answer`,
+            role: "assistant",
+            reply: result.reply,
+            draft: looksLikeDraftReply(result.reply),
+          },
         ]);
         setDraft("");
         setFinal(null);
@@ -789,7 +794,7 @@ export function AssignmentChat({
                           <DraftAnswer
                             reply={message.reply}
                             ownerId={ownerId}
-                            copyLabel="정리 복사"
+                            copyLabel="답변 복사"
                           />
                         ) : (
                           <Answer reply={message.reply} />
@@ -1106,9 +1111,7 @@ function DraftAnswer({
   ownerId?: string;
   copyLabel: string;
 }) {
-  const own = useOwnWords(
-    ownerId ? ownWordsStorageKey(ownerId, "assignment-chat", reply) : undefined,
-  );
+  const own = useOwnWords(ownWordsStore(ownerId, "assignment-chat", reply, reply.heading));
   const [copyStatus, setCopyStatus] = useState("");
   return (
     <div className="min-w-0 space-y-3">

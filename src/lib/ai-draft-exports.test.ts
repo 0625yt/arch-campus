@@ -1,10 +1,14 @@
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 import { bookReviewBodyText } from "@/app/dashboard/tools/book-review/wizard";
-import { formatChatReplyText } from "./assignment-chat";
-import { buildAssignmentDeck } from "./assignment-pptx";
+import {
+  DRAFT_LIKE_PROSE_CHARS,
+  formatChatReplyText,
+  looksLikeDraftReply,
+} from "./assignment-chat";
+import { writeAssignmentDeck } from "./assignment-pptx";
 import { draftHtml } from "./draft-clipboard";
-import { ownWordsStorageKey } from "./own-words";
+import { ownWordsStorageKey, ownWordsSyncId } from "./own-words";
 import type { BookReviewOutputT } from "./schemas";
 import { WIZARD_DRAFT_NOTICE } from "./wizard-limits";
 
@@ -49,6 +53,27 @@ describe("AI draft warning in exports (CLAUDE.md §4)", () => {
     );
   });
 
+  it("long prose chat answers are treated as drafts, structured coaching is not", () => {
+    const reply = (text: string, format?: "steps") => ({
+      heading: "방향",
+      sections: [{ label: "", text, references: [] }],
+      question: "",
+      plan: null,
+      ...(format ? { format } : {}),
+    });
+    const long = "가".repeat(DRAFT_LIKE_PROSE_CHARS);
+    expect(looksLikeDraftReply(reply(long))).toBe(true);
+    expect(looksLikeDraftReply(reply(long, "steps"))).toBe(false);
+    expect(looksLikeDraftReply(reply("짧은 조언"))).toBe(false);
+  });
+
+  it("account sync ids are valid UUIDs, stable per draft and kind", () => {
+    const id = ownWordsSyncId("book-review", { b: 1, a: "가" });
+    expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(ownWordsSyncId("book-review", { a: "가", b: 1 })).toBe(id);
+    expect(ownWordsSyncId("presentation", { a: "가", b: 1 })).not.toBe(id);
+  });
+
   it("copied chat replies start and end with the warning", () => {
     const text = formatChatReplyText({
       heading: "결론 정리",
@@ -61,7 +86,7 @@ describe("AI draft warning in exports (CLAUDE.md §4)", () => {
   });
 
   it("PPTX slides show the warning in bold and notes carry it before and after the script", async () => {
-    const deck = buildAssignmentDeck("도서관 좌석 예약", [
+    const deckParts = [
       {
         id: 1,
         heading: "비교 기준",
@@ -70,8 +95,8 @@ describe("AI draft warning in exports (CLAUDE.md §4)", () => {
         rehearsalNote: "기준을 먼저 말하기",
         seconds: 60,
       },
-    ]);
-    const buffer = (await deck.write({ outputType: "nodebuffer" })) as Buffer;
+    ];
+    const buffer = await writeAssignmentDeck("도서관 좌석 예약", deckParts);
     const zip = await JSZip.loadAsync(buffer);
     const slideName = Object.keys(zip.files).find((name) =>
       /^ppt\/slides\/slide\d+\.xml$/.test(name),
@@ -96,6 +121,8 @@ describe("AI draft warning in exports (CLAUDE.md §4)", () => {
     expect(positions[1]).toBeGreaterThan(slide?.indexOf("공정성") ?? Number.POSITIVE_INFINITY);
     const notesText = notes ?? "";
     expect(notesText.split(notice).length).toBe(3);
+    // Both notes warnings are bold runs of their own.
+    expect(notesText.split(`b="1"/><a:t>${notice}</a:t>`).length).toBe(3);
     expect(notesText.indexOf(notice)).toBeLessThan(notesText.indexOf("리허설 메모"));
     expect(notesText.lastIndexOf(notice)).toBeGreaterThan(notesText.indexOf("리허설 메모"));
   });

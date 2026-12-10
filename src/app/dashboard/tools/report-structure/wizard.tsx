@@ -17,7 +17,7 @@ import { REPORT_TYPES, type ReportType } from "@/lib/assignment-types";
 import { useJob } from "@/lib/hooks/use-job";
 import { isImeComposing } from "@/lib/ime";
 import { keyedItems } from "@/lib/keyed-items";
-import { ownWordsStorageKey } from "@/lib/own-words";
+import { ownWordsStorageKey, ownWordsSyncId } from "@/lib/own-words";
 import type { ReportStructureOutputT } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import {
@@ -204,6 +204,7 @@ export function Wizard({
         <ReportStructureResultCard
           output={output}
           draftKey={ownerId ? ownWordsStorageKey(ownerId, "report-structure", output) : undefined}
+          syncId={ownerId ? ownWordsSyncId("report-structure", output) : undefined}
           topic={answers.topic}
           reportType={answers.reportType}
           targetPages={pages}
@@ -723,6 +724,7 @@ export function ReportStructureResultCard({
   onRestart,
   outputMode,
   draftKey,
+  syncId,
   assignment,
 }: {
   output: ReportStructureOutputT;
@@ -733,6 +735,7 @@ export function ReportStructureResultCard({
   onRestart?: () => void;
   outputMode?: OutputMode;
   draftKey?: string;
+  syncId?: string;
   assignment?: AssignmentEditor;
 }) {
   const rewrite = useRewriteInEditor(1);
@@ -891,6 +894,7 @@ export function ReportStructureResultCard({
                   label={guide ? "Word 작성 가이드" : "리포트 초안 편집"}
                   guide={guide}
                   draftKey={draftKey}
+                  syncId={syncId}
                   assignment={assignment}
                   parts={output.sections.map((part) => ({
                     id: part.order,

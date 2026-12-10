@@ -16,7 +16,7 @@ import {
 import { useJob } from "@/lib/hooks/use-job";
 import { isImeComposing } from "@/lib/ime";
 import { keyedItems } from "@/lib/keyed-items";
-import { ownWordsStorageKey } from "@/lib/own-words";
+import { ownWordsStorageKey, ownWordsSyncId } from "@/lib/own-words";
 import type { PresentationOutputT } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import {
@@ -196,6 +196,7 @@ export function Wizard({
         <PresentationResultCard
           output={output}
           draftKey={ownerId ? ownWordsStorageKey(ownerId, "presentation", output) : undefined}
+          syncId={ownerId ? ownWordsSyncId("presentation", output) : undefined}
           topic={answers.topic}
           durationMin={duration}
           outputMode={answers.outputMode}
@@ -766,6 +767,7 @@ export function PresentationResultCard({
   onRestart,
   outputMode,
   draftKey,
+  syncId,
   assignment,
 }: {
   output: PresentationOutputT;
@@ -776,6 +778,7 @@ export function PresentationResultCard({
   onRestart?: () => void;
   outputMode?: OutputMode;
   draftKey?: string;
+  syncId?: string;
   assignment?: AssignmentEditor;
 }) {
   const guide =
@@ -891,6 +894,7 @@ export function PresentationResultCard({
                   label={guide ? "PPTX 구성 편집" : "발표 대본 편집"}
                   guide={guide}
                   draftKey={draftKey}
+                  syncId={syncId}
                   assignment={assignment}
                   parts={output.outline.map((part) => ({
                     id: part.slideNo,

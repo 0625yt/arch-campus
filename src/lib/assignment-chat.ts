@@ -132,6 +132,17 @@ export function getChatTable(reply: AssignmentChatReplyT) {
   };
 }
 
+/**
+ * Chat answers are coaching, but a long run of plain prose can be pasted as an assignment
+ * body. Such answers get the same warnings and rewrite editor as a "마무리 정리" draft.
+ */
+export function looksLikeDraftReply(reply: AssignmentChatReplyT) {
+  if (reply.format) return false;
+  const prose = reply.sections.reduce((total, section) => total + section.text.length, 0);
+  return prose >= DRAFT_LIKE_PROSE_CHARS;
+}
+export const DRAFT_LIKE_PROSE_CHARS = 900;
+
 /** A chat reply as plain text, without the AI-draft warnings: the seed for a rewrite. */
 export function chatReplyBodyText(reply: AssignmentChatReplyT) {
   const citations = new Set(

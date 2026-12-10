@@ -3,6 +3,7 @@ import { AssignmentChatReply, formatChatReplyText } from "@/lib/assignment-chat"
 import { tryGetOwnerId } from "@/lib/auth";
 import { getJob } from "@/lib/data/jobs";
 import { loadToolThread, toolJob } from "@/lib/data/tool-conversations";
+import { draftHtml } from "@/lib/draft-clipboard";
 import { kstDateKey, kstTimeLabel } from "@/lib/kst";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import { ConversationToolKey, toolLabels } from "@/lib/tool-conversations";
@@ -73,11 +74,15 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     if (data.length < batch) break;
   }
   sections.push("내가 확인한 근거와 수정한 내용\n");
-  return new Response(`\uFEFF${sections.join("\n\n")}`, {
+  // An HTML page so the AI-draft warning stays bold (CLAUDE.md §4) when opened, printed to
+  // PDF, or pasted into a document. Every part is escaped by draftHtml.
+  const page = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>AI 사용 기록</title><style>body{font:15px/1.7 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;max-width:760px;margin:40px auto;padding:0 20px;color:#172735;white-space:normal}strong{color:#9a3412}</style></head><body>${draftHtml(sections.join("\n\n"))}</body></html>`;
+  return new Response(page, {
     headers: {
       ...cache,
-      "Content-Type": "text/plain; charset=utf-8",
-      "Content-Disposition": 'attachment; filename="assignment-ai-usage.txt"',
+      "Content-Type": "text/html; charset=utf-8",
+      "Content-Disposition": 'attachment; filename="assignment-ai-usage.html"',
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
       "X-Content-Type-Options": "nosniff",
     },
   });
