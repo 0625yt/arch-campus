@@ -47,7 +47,7 @@
 | `Security` → Bearer 개인정보 리포트 | PR, main, 매주 월 | 코드가 다루는 개인정보 종류와 외부 전송처 목록(GDPR 처리활동기록 초안), 개인정보 로그 유출 검사. HTML·JSON 산출물 |
 | `DAST` → OWASP ZAP baseline | 수동, 매주 월 | 러너 안의 로컬 운영 빌드만 수동(passive) 검사. 운영 주소는 검사하지 않는다 |
 
-PR을 막는 것은 Gitleaks와 GitHub 코드 스캐닝 체크(새 경고가 error 등급일 때)뿐이다. Semgrep·Bearer·ZAP 작업 자체는 결과만 보고한다. ZAP 이미지는 아직 버전 태그로 고정돼 있다(digest 고정은 후속). 오탐을 정리한 뒤 막을지 정한다.
+PR을 막는 것은 Gitleaks와 GitHub 코드 스캐닝 체크(새 경고가 error 등급일 때)뿐이다. Semgrep·Bearer·ZAP 작업 자체는 결과만 보고한다. 후속: ZAP 이미지 digest 고정, Bearer 릴리스 SHA-256을 워크플로에 고정(지금은 같은 릴리스의 checksums.txt로 확인), 탈퇴 중 진행 중이던 녹음 업로드·부분 실패를 정리할 '삭제 진행 중' 상태와 주기 정리 작업. 오탐을 정리한 뒤 막을지 정한다.
 
 ## 5. 추천 스킬 (find-skills 검색)
 

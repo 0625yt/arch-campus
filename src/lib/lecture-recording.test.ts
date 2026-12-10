@@ -111,7 +111,8 @@ describe("transcription windows and parsing", () => {
   });
 
   it("parses padded brackets and drops lines with no text", () => {
-    const raw = "[    00:12] 첫 줄\n[00:20    ] 둘째 줄\n00:30        - 셋째 줄\n[00:40]   ";
+    const raw =
+      "[    00:12] 첫 줄\n[00:20    ] 둘째 줄\n00:30        - 셋째 줄\n[00:40]   \n00:50   \n00:55";
     expect(parseTranscriptLines(raw, { start: 0, end: 4500 })).toEqual([
       { start: 12, text: "첫 줄" },
       { start: 20, text: "둘째 줄" },

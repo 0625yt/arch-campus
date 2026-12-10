@@ -138,7 +138,7 @@ export const TranscriptSegment = z.object({
 });
 export type TranscriptSegmentT = z.infer<typeof TranscriptSegment>;
 
-const LINE_RE = /^\[? ?(\d{1,3}(?::\d{1,2}){1,2}) ?\]? ?[-–:]? ?(.+)$/u;
+const LINE_RE = /^\[? ?(\d{1,3}(?::\d{1,2}(?!\d)){1,2}) ?\]? ?[-–:]? ?(.+)$/u;
 
 /**
  * Parses "[MM:SS] text" lines from the transcription model.
