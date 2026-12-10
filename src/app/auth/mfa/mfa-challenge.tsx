@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { safeAuthRedirect } from "@/lib/auth-redirect";
+import { clearNativeWidget } from "@/lib/native-shell";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
 export function MfaChallenge({
@@ -43,6 +44,7 @@ export function MfaChallenge({
     try {
       const { error } = await getBrowserSupabase().auth.signOut({ scope: "local" });
       if (error) throw error;
+      await clearNativeWidget();
       router.replace("/login");
       router.refresh();
     } catch {

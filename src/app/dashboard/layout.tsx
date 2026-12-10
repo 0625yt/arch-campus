@@ -6,6 +6,7 @@ import { GlobalTopbar } from "@/components/global-topbar";
 import { JobsDock } from "@/components/jobs-dock";
 import { MenuSky } from "@/components/menu-sky";
 import { MobileTabBar, MobileTopbar } from "@/components/mobile-nav";
+import { NativeWidgetSync } from "@/components/native-widget-sync";
 import { NavigationProgress } from "@/components/navigation-progress";
 import { tryGetOwnerId } from "@/lib/auth";
 import { ensureConsent } from "@/lib/data/consent";
@@ -43,6 +44,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <MobileTabBar />
       <CommandPalette />
       <JobsDock />
+      <NativeWidgetSync />
     </div>
   );
 }

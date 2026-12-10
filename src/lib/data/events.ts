@@ -170,6 +170,8 @@ export async function searchSavedCalendarEvents(ownerId: string, search: string)
 export async function listUpcomingEvents(opts: {
   ownerId: string;
   limit?: number;
+  /** Throw on a database failure instead of returning an empty list. */
+  strict?: boolean;
 }): Promise<EventView[]> {
   const admin = getAdminSupabase();
   const now = new Date();
@@ -186,6 +188,7 @@ export async function listUpcomingEvents(opts: {
     // 레거시 학기 밖 수업을 거른 뒤에도 요청 개수를 채울 수 있게 여유 있게 읽는다.
     .limit(Math.min(100, Math.max(32, requestedLimit * 4)));
 
+  if (error && opts.strict) throw new Error("events unavailable");
   if (error || !data) return [];
   const rows = data as unknown as EventJoinRaw[];
   const sourceById = await loadSourceMaterialMap(opts.ownerId, rows);

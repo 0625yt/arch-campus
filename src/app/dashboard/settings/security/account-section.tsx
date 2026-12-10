@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { clearNativeWidget } from "@/lib/native-shell";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
 /**
@@ -45,6 +46,7 @@ export function AccountSection({
       }
       // 세션 종료 후 redirect
       await supabase.auth.signOut();
+      await clearNativeWidget();
       window.location.href = "/login";
     } catch (e) {
       setError(e instanceof Error ? e.message : "알 수 없는 오류");
