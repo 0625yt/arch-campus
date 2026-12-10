@@ -6,7 +6,7 @@ export const WIZARD_NOTES_LIMIT = 2000;
  * report, assignment drafts). Shown bold at the head and tail of results, and written into
  * copies and Word/PPTX exports. Plagiarism checkers match similarity and AI detectors are
  * probabilistic, so the warning says "may be flagged" rather than promising detection
- * (2026-12-10 user decision). The wording still needs legal review.
+ * (2026-12-11 user decision). The wording still needs legal review.
  */
 export const AI_DRAFT_NOTICE = {
   lead: "AI 초안입니다.",

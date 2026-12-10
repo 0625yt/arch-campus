@@ -17,7 +17,7 @@ final class ArchLinks {
      */
     static String webUrlFor(Uri link) {
         if (link == null || !"archcampus".equals(link.getScheme()) || link.getHost() == null) return null;
-        String path = link.getPath() == null ? "" : link.getPath();
+        String path = link.getEncodedPath() == null ? "" : link.getEncodedPath();
         switch (link.getHost()) {
             case "auth": {
                 if (!"/callback".equals(path)) return null;

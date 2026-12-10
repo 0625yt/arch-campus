@@ -86,3 +86,8 @@ iOS 프로젝트(`mobile/ios/App`)는 Capacitor 9 기본인 SwiftUI 앱 + Swift 
 - **AI 표시**: CLAUDE.md §4의 AI 초안 워터마크·약관 문구가 앱에서도 그대로 보이는지 확인한다. 개인정보 처리 항목(마이크 녹음, 위젯 스냅샷은 기기 안에만 저장)을 App Privacy 설문과 개인정보처리방침에 맞춘다.
 - **푸시 알림 미구현**: 웹 푸시는 iOS WKWebView에서 동작하지 않는다. 아침 알림 등을 앱에서 받으려면 `@capacitor/push-notifications`(APNs/FCM)와 서버 쪽 토큰 저장·발송이 따로 필요하다.
 - Android는 Play 정책상 WebView 래퍼도 허용되지만, 마이크·위젯 등 사용 목적을 데이터 안전 섹션에 적는다.
+
+## 알려진 동작
+
+- 앱 창은 archcampus.kr만 연다(`allowNavigation`). 그 밖의 주소(Supabase 저장소의 서명 URL 다운로드 등)로 화면 전체가 이동하면 시스템 브라우저에서 열린다. 앱 안에서 보여야 하는 파일은 같은 주소의 경로로 제공한다. `*.supabase.co` 전체를 허용하면 그 도메인의 페이지가 앱 기능(위젯 저장 등)을 부를 수 있어서 넣지 않는다.
+- 위젯 마감은 여러 날짜에 걸친 종일 일정을 첫날 기준으로만 센다.
