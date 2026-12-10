@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { getOwnerId } from "@/lib/auth";
 import { hasCurrentConsent } from "@/lib/data/consent";
+import { getCurrentUser } from "@/lib/supabase/server";
+import { ConsentExit } from "./consent-exit";
 import { ConsentForm } from "./consent-form";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +15,8 @@ export default async function ConsentPage() {
     redirect("/login");
   }
   if ((await hasCurrentConsent(ownerId)) === true) redirect("/dashboard");
+  const user = await getCurrentUser().catch(() => null);
+  const email = user?.id === ownerId ? (user.email ?? null) : null;
 
   return (
     <main className="auth-light min-h-screen bg-[var(--color-apple-pearl)]">
@@ -31,8 +35,14 @@ export default async function ConsentPage() {
             올린 자료는 AI 분석을 위해 국외 AI 회사로 전송돼요. 자세한 내용은 각 문서에서 볼 수
             있어요.
           </p>
+          {email ? (
+            <p className="mt-3 text-[13px] wght-560 text-[var(--color-apple-ink)]">
+              동의하는 계정: {email}
+            </p>
+          ) : null}
         </header>
         <ConsentForm />
+        <ConsentExit userEmail={email} />
       </div>
     </main>
   );

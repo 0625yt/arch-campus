@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/supabase/admin", () => ({
   getAdminSupabase: () => ({
     from: () => ({
-      select: () => ({ eq: () => ({ maybeSingle: mocks.maybeSingle }) }),
+      select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: mocks.maybeSingle }) }) }),
       upsert: mocks.upsert,
     }),
   }),
@@ -49,14 +49,29 @@ describe("ensureConsent", () => {
   });
 
   it("asks again after a version change or without metadata", async () => {
-    mocks.maybeSingle.mockResolvedValue({ data: { consent_version: "2000-01-01" }, error: null });
+    mocks.maybeSingle.mockResolvedValue({ data: null, error: null });
     mocks.getCurrentUser.mockResolvedValue({ id: "u", user_metadata: {} });
     await expect(ensureConsent("u")).resolves.toBe("required");
     expect(mocks.upsert).not.toHaveBeenCalled();
   });
 
-  it("does not lock users out when the lookup fails", async () => {
+  it("fails closed when the lookup fails", async () => {
     mocks.maybeSingle.mockResolvedValue({ data: null, error: { message: "relation missing" } });
-    await expect(ensureConsent("u")).resolves.toBe("ok");
+    await expect(ensureConsent("u")).resolves.toBe("required");
+  });
+
+  it("asks again when saving the sign-up agreement fails", async () => {
+    mocks.maybeSingle.mockResolvedValue({ data: null, error: null });
+    mocks.upsert.mockResolvedValue({ error: { message: "down" } });
+    mocks.getCurrentUser.mockResolvedValue({
+      id: "u",
+      user_metadata: {
+        consent_version: CONSENT_VERSION,
+        terms_agreed: true,
+        privacy_agreed: true,
+        age_14_or_older: true,
+      },
+    });
+    await expect(ensureConsent("u")).resolves.toBe("required");
   });
 });

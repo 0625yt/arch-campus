@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
+import { apiConsentMissing } from "@/lib/data/consent";
 import { recordUploadFailure } from "@/lib/data/operation-incidents";
 import { createMaterialUploadUrl } from "@/lib/storage";
 import { validateMaterialUpload } from "@/lib/upload-policy";
@@ -48,6 +49,12 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
       return NextResponse.json({ ok: false, error: e.message }, { status: 401 });
     }
     throw e;
+  }
+  if (await apiConsentMissing(ownerId)) {
+    return NextResponse.json(
+      { ok: false, error: "이용약관과 개인정보 처리방침에 동의한 뒤에 올릴 수 있어요." },
+      { status: 403 },
+    );
   }
 
   let body: z.infer<typeof Body>;

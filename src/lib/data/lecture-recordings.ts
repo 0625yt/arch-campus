@@ -287,6 +287,44 @@ export async function purgeExpiredLectureAudio(ownerId: string): Promise<void> {
   }
 }
 
+/**
+ * Scheduled sweep across all users, so audio of people who never open the lecture list
+ * is still deleted on time. Called from the 1-minute worker every 10 minutes.
+ */
+export async function purgeExpiredLectureAudioForAllOwners(limit = 200): Promise<number> {
+  const admin = getAdminSupabase();
+  const now = new Date().toISOString();
+  const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const [expired, orphans] = await Promise.all([
+    admin
+      .from("lecture_recordings")
+      .select("owner_id")
+      .is("audio_deleted_at", null)
+      .not("storage_path", "is", null)
+      .lt("audio_expires_at", now)
+      .limit(limit),
+    admin
+      .from("lecture_recordings")
+      .select("owner_id")
+      .eq("status", "uploading")
+      .lt("created_at", dayAgo)
+      .limit(limit),
+  ]);
+  if (expired.error || orphans.error) {
+    console.error("[lecture-audio] sweep lookup failed", {
+      error: expired.error?.message ?? orphans.error?.message,
+    });
+    return 0;
+  }
+  const owners = new Set([...(expired.data ?? []), ...(orphans.data ?? [])].map((r) => r.owner_id));
+  for (const ownerId of owners) {
+    await purgeExpiredLectureAudio(ownerId).catch((error: unknown) =>
+      console.error("[lecture-audio] sweep failed", { error: String(error) }),
+    );
+  }
+  return owners.size;
+}
+
 export async function listCourseMaterialsForLecture(ownerId: string, courseId: string) {
   const { data, error } = await getAdminSupabase()
     .from("materials")
