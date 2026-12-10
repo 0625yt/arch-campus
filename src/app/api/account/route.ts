@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { pickRequestContext, recordAudit } from "@/lib/audit";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
+import { LECTURE_AUDIO_BUCKET } from "@/lib/data/lecture-recordings";
 import { forgetExtractions } from "@/lib/parsers/cache";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -8,7 +9,9 @@ import { getAdminSupabase } from "@/lib/supabase/admin";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const BUCKET = "materials";
+// Every bucket that stores objects under `<ownerId>/`. Lecture audio rows are
+// removed by the auth.users cascade, so their files would lose the last reference.
+const OWNER_BUCKETS = ["materials", LECTURE_AUDIO_BUCKET] as const;
 
 interface DeleteOk {
   ok: true;
@@ -66,30 +69,34 @@ export async function DELETE(
   let storageDeleted = 0;
   try {
     const prefix = `${ownerId}`;
-    // recursive list
-    const allPaths: string[] = [];
-    let offset = 0;
-    const PAGE = 100;
-    for (;;) {
-      const { data, error } = await admin.storage
-        .from(BUCKET)
-        .list(prefix, { limit: PAGE, offset });
-      if (error) throw error;
-      if (!data || data.length === 0) break;
-      for (const f of data) {
-        allPaths.push(`${prefix}/${f.name}`);
+    // List every bucket before removing anything, so a listing error leaves all files intact.
+    const planned: Array<{ bucket: (typeof OWNER_BUCKETS)[number]; paths: string[] }> = [];
+    for (const bucket of OWNER_BUCKETS) {
+      const paths: string[] = [];
+      let offset = 0;
+      const PAGE = 100;
+      for (;;) {
+        const { data, error } = await admin.storage
+          .from(bucket)
+          .list(prefix, { limit: PAGE, offset });
+        if (error) throw error;
+        if (!data || data.length === 0) break;
+        for (const f of data) {
+          paths.push(`${prefix}/${f.name}`);
+        }
+        if (data.length < PAGE) break;
+        offset += PAGE;
       }
-      if (data.length < PAGE) break;
-      offset += PAGE;
+      planned.push({ bucket, paths });
     }
-    if (allPaths.length > 0) {
-      // remove는 한 번에 1000개까지 — 그 이상이면 chunk
-      const CHUNK = 1000;
-      for (let i = 0; i < allPaths.length; i += CHUNK) {
-        const slice = allPaths.slice(i, i + CHUNK);
-        const { error } = await admin.storage.from(BUCKET).remove(slice);
+    // remove는 한 번에 1000개까지 — 그 이상이면 chunk. 실패 후 재시도해도 안전하다.
+    const CHUNK = 1000;
+    for (const { bucket, paths } of planned) {
+      for (let i = 0; i < paths.length; i += CHUNK) {
+        const slice = paths.slice(i, i + CHUNK);
+        const { error } = await admin.storage.from(bucket).remove(slice);
         if (error) {
-          throw new Error(`storage remove failed: ${error.message}`);
+          throw new Error(`storage remove failed (${bucket}): ${error.message}`);
         }
         storageDeleted += slice.length;
       }

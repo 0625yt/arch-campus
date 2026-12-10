@@ -110,6 +110,16 @@ describe("transcription windows and parsing", () => {
     ]);
   });
 
+  it("parses padded brackets and drops lines with no text", () => {
+    const raw =
+      "[    00:12] 첫 줄\n[00:20    ] 둘째 줄\n00:30        - 셋째 줄\n[00:40]   \n00:50   \n00:55";
+    expect(parseTranscriptLines(raw, { start: 0, end: 4500 })).toEqual([
+      { start: 12, text: "첫 줄" },
+      { start: 20, text: "둘째 줄" },
+      { start: 30, text: "셋째 줄" },
+    ]);
+  });
+
   it("shifts restarted timestamps into a later window and keeps order monotonic", () => {
     const raw = "[00:10] 두 번째 구간 시작\n[00:05] 순서가 뒤집힌 줄";
     const parsed = parseTranscriptLines(raw, { start: 5400, end: 9000 });
@@ -266,5 +276,23 @@ describe("kst month start", () => {
   it("uses the Korean calendar month", () => {
     expect(kstMonthStartIso(new Date("2026-12-31T16:00:00Z"))).toBe("2026-12-31T15:00:00.000Z");
     expect(kstMonthStartIso(new Date("2026-12-05T00:00:00Z"))).toBe("2026-11-30T15:00:00.000Z");
+  });
+
+  it("parses normal transcript lines unchanged", () => {
+    const raw = "[00:12] 안녕하세요\n01:02:03 - 내용\n  [1:05]  : text";
+    expect(parseTranscriptLines(raw, { start: 0, end: 4500 })).toEqual([
+      { start: 12, text: "안녕하세요" },
+      { start: 3723, text: "내용" },
+    ]);
+    expect(parseTranscriptLines("  [1:05]  : text", { start: 0, end: 4500 })).toEqual([
+      { start: 65, text: "text" },
+    ]);
+  });
+
+  it("handles one long whitespace-heavy line without catastrophic backtracking", () => {
+    const started = performance.now();
+    parseTranscriptLines(`${"\t0:0".repeat(1500)}\t`, { start: 0, end: 4500 });
+    parseTranscriptLines(`${"\t0:0\t".repeat(1000)}`, { start: 0, end: 4500 });
+    expect(performance.now() - started).toBeLessThan(500);
   });
 });

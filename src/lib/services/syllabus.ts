@@ -385,13 +385,14 @@ function inferScheduleFromText(fullText: string): string[] {
   const text = fullText.replace(/\u00a0/g, " ");
   const lines = text
     .split(/\r?\n/)
-    .map((line) => line.trim())
+    // Collapsing whitespace keeps the bounded patterns below equivalent to unbounded \s*.
+    .map((line) => line.replace(/\s+/g, " ").trim())
     .filter(Boolean);
 
   for (const line of lines) {
     const dayFirst = Array.from(
       line.matchAll(
-        /((?:[월화수목금토일](?:요일)?(?:\s*(?:\/|,|·|&)\s*|\s+및\s+|\s+))*[월화수목금토일](?:요일)?)\s*(\d{1,2}:\d{2})\s*[~\-–—]\s*(\d{1,2}:\d{2})/g,
+        /((?:[월화수목금토일](?:요일)?(?:\s{0,3}(?:\/|,|·|&)\s{0,3}|\s{1,3}및\s{1,3}|\s{1,3})){0,6}[월화수목금토일](?:요일)?)\s{0,3}(\d{1,2}:\d{2})\s{0,3}[~\-–—]\s{0,3}(\d{1,2}:\d{2})/g,
       ),
     );
     for (const match of dayFirst) {
@@ -404,7 +405,7 @@ function inferScheduleFromText(fullText: string): string[] {
 
     const timeFirst = Array.from(
       line.matchAll(
-        /(\d{1,2}:\d{2})\s*[~\-–—]\s*(\d{1,2}:\d{2})\s*\(?(월|화|수|목|금|토|일)(?:요일)?\)?/g,
+        /(\d{1,2}:\d{2})\s{0,3}[~\-–—]\s{0,3}(\d{1,2}:\d{2})\s{0,3}\(?(월|화|수|목|금|토|일)(?:요일)?\)?/g,
       ),
     );
     for (const match of timeFirst) {
@@ -420,7 +421,7 @@ function inferScheduleFromText(fullText: string): string[] {
 }
 
 function extractWeekdayLabels(raw: string): string[] {
-  const found = raw.match(/[월화수목금토일](?=요일|[^가-힣]|$)/g) ?? [];
+  const found = raw.match(/(?<!요)[월화수목금토일](?=요일|[^가-힣]|$)/g) ?? [];
   return Array.from(new Set(found));
 }
 

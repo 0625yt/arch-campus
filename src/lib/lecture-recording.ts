@@ -138,7 +138,7 @@ export const TranscriptSegment = z.object({
 });
 export type TranscriptSegmentT = z.infer<typeof TranscriptSegment>;
 
-const LINE_RE = /^\s*\[?\s*(\d{1,3}(?::\d{1,2}){1,2})\s*\]?\s*[-–:]?\s*(.+)$/u;
+const LINE_RE = /^\[? ?(\d{1,3}(?::\d{1,2}(?!\d)){1,2}) ?\]? ?[-–:]? ?(.+)$/u;
 
 /**
  * Parses "[MM:SS] text" lines from the transcription model.
@@ -149,10 +149,14 @@ export function parseTranscriptLines(raw: string, window: TranscribeWindow): Tra
   const segments: TranscriptSegmentT[] = [];
   let last = window.start;
   for (const line of raw.split(/\r?\n/)) {
-    const match = LINE_RE.exec(line);
+    // Whitespace is collapsed first so the single optional spaces in LINE_RE stay linear.
+    const match = LINE_RE.exec(line.replace(/\s+/g, " ").trim());
     if (!match) continue;
     let at = parseClock(match[1]);
-    const text = match[2].replace(/\s+/g, " ").trim().slice(0, 2000);
+    const text = match[2]
+      .replace(/^\]?\s*/u, "")
+      .trim()
+      .slice(0, 2000);
     if (at === null || !text || text === "...") continue;
     // Some responses restart at 00:00 for a later window; shift them into place.
     if (window.start > 0 && at < window.start - 5 && at + window.start <= window.end + 5) {
