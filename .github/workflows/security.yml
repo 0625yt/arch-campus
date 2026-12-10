@@ -45,7 +45,7 @@ jobs:
         run: pipx install semgrep==1.189.0
       - name: Scan with Semgrep community rules
         run: >-
-          semgrep scan --metrics=off --error=false
+          semgrep scan --metrics=off
           --config p/default --config p/typescript --config p/react --config p/nextjs
           --exclude node_modules --exclude .next --exclude 'docs/audit'
           --sarif --output semgrep.sarif
