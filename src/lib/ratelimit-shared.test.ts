@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ rpc: vi.fn(), reserve: vi.fn() }));
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), reserve: vi.fn(), consentMissing: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ getAdminSupabase: () => ({ rpc: mocks.rpc }) }));
 vi.mock("@/lib/data/ai-usage", () => ({ reserveMonthlyAiBudget: mocks.reserve }));
+vi.mock("@/lib/data/consent", () => ({ apiConsentMissing: mocks.consentMissing }));
 
 import { checkRateLimit, guardRateLimit } from "./ratelimit";
 
@@ -22,6 +23,7 @@ describe("shared rate limits", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("AI_MONTHLY_BUDGET_USD", "3");
     vi.clearAllMocks();
+    mocks.consentMissing.mockResolvedValue(false);
     result(bucket());
   });
   afterEach(() => vi.unstubAllEnvs());
@@ -50,6 +52,17 @@ describe("shared rate limits", () => {
     result(bucket(true, 59));
     await checkRateLimit("constructor", "owner");
     expect(mocks.rpc.mock.calls[1][1]).toMatchObject({ p_kind: "default", p_tokens: 60 });
+  });
+
+  it("blocks AI and upload calls before consent without touching the rate limiter", async () => {
+    mocks.consentMissing.mockResolvedValue(true);
+    for (const kind of ["ai", "upload"]) {
+      const response = await guardRateLimit(kind, "owner");
+      expect(response?.status).toBe(403);
+      expect(await response?.json()).toMatchObject({ ok: false, kind: "consent" });
+    }
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(await guardRateLimit("login", "owner")).toBeNull();
   });
 
   it("returns shared remaining counts and a retry time when exhausted", async () => {

@@ -16,9 +16,11 @@ import { getBrowserSupabase } from "@/lib/supabase/client";
 export function AccountSection({
   className,
   userEmail,
+  userId,
 }: {
   className?: string;
   userEmail: string;
+  userId: string;
 }) {
   const supabase = getBrowserSupabase();
   const [confirming, setConfirming] = useState(false);
@@ -32,7 +34,11 @@ export function AccountSection({
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/account", { method: "DELETE" });
+      const res = await fetch("/api/account", {
+        method: "DELETE",
+        // The server refuses if the session now belongs to another account (tab switch).
+        headers: { "x-expected-user-id": userId },
+      });
       const body = (await res.json()) as { ok: boolean; error?: string };
       if (!res.ok || !body.ok) {
         throw new Error(body.error ?? "계정 삭제에 실패했어요");

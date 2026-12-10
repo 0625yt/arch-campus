@@ -4,6 +4,9 @@ const mocks = vi.hoisted(() => ({ config: vi.fn(), dispatch: vi.fn(), digest: vi
 vi.mock("@/lib/push", () => ({ getPushConfig: mocks.config }));
 vi.mock("@/lib/services/push-reminders", () => ({ dispatchPushReminders: mocks.dispatch }));
 vi.mock("@/lib/services/daily-digest", () => ({ dispatchDailyDigests: mocks.digest }));
+vi.mock("@/lib/data/lecture-recordings", () => ({
+  purgeExpiredLectureAudioForAllOwners: vi.fn().mockResolvedValue(0),
+}));
 
 import { GET, POST } from "./route";
 

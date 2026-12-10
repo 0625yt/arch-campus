@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { purgeExpiredLectureAudioForAllOwners } from "@/lib/data/lecture-recordings";
 import { getPushConfig } from "@/lib/push";
 import { dispatchDailyDigests } from "@/lib/services/daily-digest";
 import { dispatchPushReminders } from "@/lib/services/push-reminders";
@@ -47,6 +48,10 @@ export async function POST(request: Request) {
     const reminders = await dispatchPushReminders(parsed.data.ownerId);
     // The morning line rides on the same schedule; its failure must not hide reminder results.
     const digest = await dispatchDailyDigests(parsed.data.ownerId).catch(() => null);
+    // Retention sweep for lecture audio rides here too, every 10 minutes, for all users.
+    if (!parsed.data.ownerId && new Date().getUTCMinutes() % 10 === 7) {
+      await purgeExpiredLectureAudioForAllOwners().catch(() => 0);
+    }
     return NextResponse.json({ ok: true, ...reminders, digest }, { headers });
   } catch {
     return NextResponse.json(

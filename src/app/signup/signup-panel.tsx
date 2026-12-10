@@ -6,6 +6,7 @@ import { type FormEvent, useState } from "react";
 import { friendlyAuthError } from "@/lib/auth-errors";
 import { safeAuthRedirect } from "@/lib/auth-redirect";
 import { getDesktopBridge } from "@/lib/desktop-bridge";
+import { CONSENT_VERSION } from "@/lib/legal";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
 /**
@@ -25,10 +26,13 @@ export function SignupPanel({ next, error }: { next?: string; error?: string }) 
   const [passwordConfirm, setPasswordConfirm] = useState("");
   const [loading, setLoading] = useState<"none" | "email" | "google">("none");
   const [formError, setFormError] = useState<string | null>(error ?? null);
+  const [agreed, setAgreed] = useState({ terms: false, privacy: false, age14: false });
+  const allAgreed = agreed.terms && agreed.privacy && agreed.age14;
 
   function validate(): string | null {
     if (password.length < 8) return "비밀번호는 8자 이상으로 만들어 주세요.";
     if (password !== passwordConfirm) return "비밀번호 확인이 일치하지 않아요.";
+    if (!allAgreed) return "필수 항목에 모두 동의해 주세요.";
     return null;
   }
 
@@ -54,7 +58,16 @@ export function SignupPanel({ next, error }: { next?: string; error?: string }) 
     const { data, error: authError } = await supabase.auth.signUp({
       email: trimmedEmail,
       password,
-      options: { emailRedirectTo: emailRedirectTo.toString() },
+      options: {
+        emailRedirectTo: emailRedirectTo.toString(),
+        // Recorded in user_consents on the first visit (src/lib/data/consent.ts).
+        data: {
+          consent_version: CONSENT_VERSION,
+          terms_agreed: true,
+          privacy_agreed: true,
+          age_14_or_older: true,
+        },
+      },
     });
     if (authError) {
       setFormError(friendlyAuthError(authError));
@@ -143,6 +156,40 @@ export function SignupPanel({ next, error }: { next?: string; error?: string }) 
           />
         </label>
 
+        <fieldset className="mt-2 flex flex-col">
+          <legend className="sr-only">가입 동의</legend>
+          {(
+            [
+              ["terms", "[필수] 이용약관에 동의해요", "/terms"],
+              ["privacy", "[필수] 개인정보 수집·이용과 국외 이전에 동의해요", "/privacy"],
+              ["age14", "[필수] 만 14세 이상이에요", null],
+            ] as const
+          ).map(([key, label, href]) => (
+            <div key={key} className="flex items-center justify-between gap-3">
+              <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-3 text-[13.5px] wght-450 text-[var(--color-apple-ink)]">
+                <input
+                  type="checkbox"
+                  className="size-[18px] accent-[var(--color-apple-action)]"
+                  checked={agreed[key]}
+                  disabled={busy}
+                  onChange={(e) => setAgreed((a) => ({ ...a, [key]: e.target.checked }))}
+                />
+                {label}
+              </label>
+              {href ? (
+                <a
+                  href={href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="shrink-0 text-[12.5px] wght-560 text-[var(--color-apple-action)] underline-offset-2 hover:underline"
+                >
+                  보기
+                </a>
+              ) : null}
+            </div>
+          ))}
+        </fieldset>
+
         <button
           type="submit"
           disabled={busy}
@@ -210,15 +257,7 @@ export function SignupPanel({ next, error }: { next?: string; error?: string }) 
         className="mt-8 text-center text-[11.5px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]"
         style={{ letterSpacing: "-0.012em" }}
       >
-        계속하면{" "}
-        <a className="underline underline-offset-2" href="/terms">
-          이용약관
-        </a>{" "}
-        ·{" "}
-        <a className="underline underline-offset-2" href="/privacy">
-          개인정보처리방침
-        </a>
-        에 동의해요.
+        Google로 가입하면 다음 화면에서 같은 항목에 동의를 받아요.
       </p>
     </div>
   );

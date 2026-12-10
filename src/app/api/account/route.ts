@@ -58,6 +58,13 @@ export async function DELETE(
     throw e;
   }
 
+  if (req.headers.get("x-expected-user-id") !== ownerId) {
+    return NextResponse.json(
+      { ok: false, error: "다른 계정으로 바뀌었어요. 화면을 새로고침한 뒤 다시 시도해 주세요." },
+      { status: 409 },
+    );
+  }
+
   // login bucket으로 캡 — 분당 무한 삭제 시도 차단
   const block = await guardRateLimit("login", ownerId);
   if (block) return block;

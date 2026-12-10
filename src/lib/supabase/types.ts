@@ -288,6 +288,19 @@ export interface Database {
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
     Tables: {
+      user_consents: {
+        Row: {
+          owner_id: string;
+          consent_version: string;
+          terms_agreed: boolean;
+          privacy_agreed: boolean;
+          age_14_or_older: boolean;
+          agreed_at: string;
+        };
+        Insert: Database["public"]["Tables"]["user_consents"]["Row"];
+        Update: Partial<Database["public"]["Tables"]["user_consents"]["Row"]>;
+        Relationships: [];
+      };
       assignment_project_deletions: {
         Row: { owner_id: string; id: string };
         Insert: Database["public"]["Tables"]["assignment_project_deletions"]["Row"];

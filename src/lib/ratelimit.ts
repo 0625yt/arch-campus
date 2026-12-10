@@ -257,10 +257,33 @@ export interface RateLimitErrBody {
   resetAt?: string;
 }
 
+/**
+ * AI and upload routes all pass through guardRateLimit with the owner id, so the consent gate
+ * lives here: no data goes to AI providers or storage before the current terms are agreed.
+ */
+async function guardConsent(ownerId: string): Promise<NextResponse<RateLimitErrBody> | null> {
+  if (process.env.NODE_ENV !== "production") return null;
+  const { apiConsentMissing } = await import("@/lib/data/consent");
+  if (!(await apiConsentMissing(ownerId))) return null;
+  return NextResponse.json(
+    {
+      ok: false,
+      kind: "consent",
+      error: "이용약관과 개인정보 처리방침에 동의한 뒤에 쓸 수 있어요. 화면을 새로고침해 주세요.",
+      retryAfterSec: 0,
+    },
+    { status: 403, headers: { "Cache-Control": "private, no-store" } },
+  );
+}
+
 export async function guardRateLimit(
   kind: keyof typeof POLICIES | string,
   identifier: string,
 ): Promise<NextResponse<RateLimitErrBody> | null> {
+  if (kind === "ai" || kind === "upload") {
+    const consentBlock = await guardConsent(identifier);
+    if (consentBlock) return consentBlock;
+  }
   const { success, headers, unavailable } = await checkRateLimit(kind, identifier);
   if (success) {
     if (kind !== "ai" || readMonthlyBudgetUsd() === null) return null;
