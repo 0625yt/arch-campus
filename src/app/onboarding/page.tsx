@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getOwnerId } from "@/lib/auth";
+import { ensureConsent } from "@/lib/data/consent";
 import { getProfile } from "@/lib/data/profile";
 import { inferSemester } from "@/lib/semester";
 import { saveOnboarding } from "./actions";
@@ -13,6 +14,10 @@ export default async function OnboardingPage() {
     ownerId = await getOwnerId();
   } catch {
     redirect("/login");
+  }
+
+  if (process.env.NODE_ENV === "production" && (await ensureConsent(ownerId)) === "required") {
+    redirect("/consent");
   }
 
   const profile = await getProfile(ownerId);

@@ -8,11 +8,16 @@ import { MenuSky } from "@/components/menu-sky";
 import { MobileTabBar, MobileTopbar } from "@/components/mobile-nav";
 import { NavigationProgress } from "@/components/navigation-progress";
 import { tryGetOwnerId } from "@/lib/auth";
+import { ensureConsent } from "@/lib/data/consent";
 import { getProfile } from "@/lib/data/profile";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const ownerId = await tryGetOwnerId();
   if (!ownerId) redirect("/login");
+
+  if (process.env.NODE_ENV === "production" && (await ensureConsent(ownerId)) === "required") {
+    redirect("/consent");
+  }
 
   const profile = await getProfile(ownerId);
   // DEV에서는 fallback user가 profile 없이도 통과 — auth.ts §1 정책과 짝
