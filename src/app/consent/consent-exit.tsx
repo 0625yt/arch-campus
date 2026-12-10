@@ -5,14 +5,22 @@ import { AccountSection } from "@/app/dashboard/settings/security/account-sectio
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
 /** Declining must be possible: sign out, or delete the account without agreeing first. */
-export function ConsentExit({ userEmail }: { userEmail: string | null }) {
+export function ConsentExit({ userEmail, userId }: { userEmail: string | null; userId: string }) {
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function signOut() {
     setBusy(true);
-    await getBrowserSupabase()
+    setError(null);
+    const { error: signOutError } = await getBrowserSupabase()
       .auth.signOut()
-      .catch(() => undefined);
+      .catch(() => ({ error: new Error("offline") }));
+    if (signOutError) {
+      // Going to /login while still signed in would loop back here.
+      setError("로그아웃하지 못했어요. 잠시 후 다시 시도해 주세요.");
+      setBusy(false);
+      return;
+    }
     window.location.href = "/login";
   }
 
@@ -27,7 +35,12 @@ export function ConsentExit({ userEmail }: { userEmail: string | null }) {
       >
         동의하지 않고 로그아웃
       </button>
-      {userEmail ? <AccountSection className="mt-6" userEmail={userEmail} /> : null}
+      {error ? (
+        <p role="alert" className="mt-2 text-[13px] text-[var(--color-apple-danger,#d70015)]">
+          {error}
+        </p>
+      ) : null}
+      {userEmail ? <AccountSection className="mt-6" userEmail={userEmail} userId={userId} /> : null}
     </div>
   );
 }

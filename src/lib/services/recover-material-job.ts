@@ -1,5 +1,6 @@
 import "server-only";
 import { reserveMonthlyAiBudget } from "@/lib/data/ai-usage";
+import { apiConsentMissing } from "@/lib/data/consent";
 import { getExamProfile } from "@/lib/data/course-exams";
 import {
   type JobView,
@@ -28,6 +29,16 @@ function stringsFrom(value: unknown): string[] {
 
 /** stale로 판정되어 retry_count=1로 선점된 요약·문제 작업을 저장 입력으로 재구성한다. */
 export async function runRecoveredMaterialJob(job: JobView): Promise<void> {
+  // Recovered jobs resend stored material to AI, so they need the owner's current consent too.
+  if (await apiConsentMissing(job.ownerId)) {
+    await markJobError({
+      jobId: job.id,
+      ownerId: job.ownerId,
+      retryCount: job.retryCount,
+      errorMessage: "약관과 개인정보 처리방침에 동의한 뒤 다시 시도해 주세요.",
+    }).catch(() => undefined);
+    return;
+  }
   if (job.tool === "quiz" && job.inputParams.courseExamProfile) {
     await runCourseExamJob(job);
     return;

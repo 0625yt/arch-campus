@@ -252,7 +252,9 @@ export async function removeLectureAudio(storagePath: string, ownerId: string): 
   return true;
 }
 
-/** Deletes server copies past their retention date. Runs lazily on list requests. */
+const staleBefore = () => new Date(Date.now() - LECTURE_STALE_MS).toISOString();
+
+/** Deletes server copies past their retention date. Runs on list requests and on a schedule. */
 export async function purgeExpiredLectureAudio(ownerId: string): Promise<void> {
   const admin = getAdminSupabase();
   const { data } = await admin
@@ -262,6 +264,8 @@ export async function purgeExpiredLectureAudio(ownerId: string): Promise<void> {
     .is("audio_deleted_at", null)
     .not("storage_path", "is", null)
     .lt("audio_expires_at", new Date().toISOString())
+    // A recording being transcribed keeps its audio until the run ends or goes stale.
+    .or(`status.neq.processing,processing_started_at.lt."${staleBefore()}"`)
     .limit(50);
   for (const row of data ?? []) {
     if (row.storage_path && (await removeLectureAudio(row.storage_path, ownerId))) {
@@ -282,7 +286,12 @@ export async function purgeExpiredLectureAudio(ownerId: string): Promise<void> {
       row.audio_deleted_at ||
       (await removeLectureAudio(row.storage_path, ownerId));
     if (removed) {
-      await admin.from("lecture_recordings").delete().eq("owner_id", ownerId).eq("id", row.id);
+      await admin
+        .from("lecture_recordings")
+        .delete()
+        .eq("owner_id", ownerId)
+        .eq("id", row.id)
+        .eq("status", "uploading");
     }
   }
 }
@@ -302,6 +311,7 @@ export async function purgeExpiredLectureAudioForAllOwners(limit = 200): Promise
       .is("audio_deleted_at", null)
       .not("storage_path", "is", null)
       .lt("audio_expires_at", now)
+      .or(`status.neq.processing,processing_started_at.lt."${staleBefore()}"`)
       .limit(limit),
     admin
       .from("lecture_recordings")

@@ -43,7 +43,7 @@ export default async function SecuritySettingsPage() {
 
       <MfaSection className="mt-12" />
       <SessionsSection className="mt-8" />
-      {userEmail && <AccountSection className="mt-8" userEmail={userEmail} />}
+      {userEmail && <AccountSection className="mt-8" userEmail={userEmail} userId={ownerId} />}
     </div>
   );
 }

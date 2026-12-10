@@ -16,6 +16,11 @@ alter table public.user_consents enable row level security;
 revoke all on public.user_consents from anon, authenticated, public;
 grant select, insert, update on public.user_consents to service_role;
 
+-- Uploads go through server-issued signed upload URLs (after the consent check), which do not
+-- need these policies. Dropping them stops direct client uploads that would skip that check.
+drop policy if exists "materials_storage_insert_own" on storage.objects;
+drop policy if exists "materials_storage_update_own" on storage.objects;
+
 -- Access records (IP, browser) are kept for one year, as the privacy policy states.
 -- pg_cron is installed on production; cron.schedule replaces a job with the same name.
 do $do$

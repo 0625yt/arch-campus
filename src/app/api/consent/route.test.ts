@@ -28,7 +28,13 @@ describe("POST /api/consent", () => {
   });
 
   it("records consent when every required item is agreed", async () => {
-    const res = await post({ version: CONSENT_VERSION, terms: true, privacy: true, age14: true });
+    const res = await post({
+      version: CONSENT_VERSION,
+      terms: true,
+      privacy: true,
+      age14: true,
+      expectedUserId: "user-1",
+    });
     expect(res.status).toBe(200);
     expect(mocks.recordConsent).toHaveBeenCalledWith("user-1");
   });
@@ -38,6 +44,18 @@ describe("POST /api/consent", () => {
     expect(
       (await post({ version: "2000-01-01", terms: true, privacy: true, age14: true })).status,
     ).toBe(400);
+    expect(mocks.recordConsent).not.toHaveBeenCalled();
+  });
+
+  it("refuses when the session switched to another account", async () => {
+    const res = await post({
+      version: CONSENT_VERSION,
+      terms: true,
+      privacy: true,
+      age14: true,
+      expectedUserId: "user-2",
+    });
+    expect(res.status).toBe(409);
     expect(mocks.recordConsent).not.toHaveBeenCalled();
   });
 });

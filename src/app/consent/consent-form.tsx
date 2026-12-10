@@ -12,7 +12,7 @@ const ITEMS = [
 
 type Key = (typeof ITEMS)[number]["key"];
 
-export function ConsentForm() {
+export function ConsentForm({ userId }: { userId: string }) {
   const router = useRouter();
   const [checked, setChecked] = useState<Record<Key, boolean>>({
     terms: false,
@@ -31,7 +31,13 @@ export function ConsentForm() {
       const res = await fetch("/api/consent", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ version: CONSENT_VERSION, terms: true, privacy: true, age14: true }),
+        body: JSON.stringify({
+          version: CONSENT_VERSION,
+          terms: true,
+          privacy: true,
+          age14: true,
+          expectedUserId: userId,
+        }),
       });
       const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
       if (!res.ok || !body?.ok) {

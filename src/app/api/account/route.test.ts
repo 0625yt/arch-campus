@@ -30,6 +30,17 @@ import { DELETE } from "./route";
 const OWNER_ID = "00000000-0000-4000-8000-000000000001";
 
 describe("DELETE /api/account", () => {
+  it("refuses when the session belongs to a different account than the screen", async () => {
+    mocks.getOwnerId.mockResolvedValue(OWNER_ID);
+    const response = await DELETE(
+      new Request("http://localhost/api/account", {
+        method: "DELETE",
+        headers: { "x-expected-user-id": "someone-else" },
+      }),
+    );
+    expect(response.status).toBe(409);
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getOwnerId.mockResolvedValue(OWNER_ID);
@@ -47,7 +58,10 @@ describe("DELETE /api/account", () => {
     });
 
     const response = await DELETE(
-      new Request("http://localhost/api/account", { method: "DELETE" }),
+      new Request("http://localhost/api/account", {
+        method: "DELETE",
+        headers: { "x-expected-user-id": OWNER_ID },
+      }),
     );
 
     expect(response.status).toBe(500);
@@ -70,7 +84,10 @@ describe("DELETE /api/account", () => {
     });
 
     const response = await DELETE(
-      new Request("http://localhost/api/account", { method: "DELETE" }),
+      new Request("http://localhost/api/account", {
+        method: "DELETE",
+        headers: { "x-expected-user-id": OWNER_ID },
+      }),
     );
 
     expect(remove).toHaveBeenCalledWith([`${OWNER_ID}/material.pdf`]);
@@ -101,7 +118,10 @@ describe("DELETE /api/account", () => {
     });
 
     const response = await DELETE(
-      new Request("http://localhost/api/account", { method: "DELETE" }),
+      new Request("http://localhost/api/account", {
+        method: "DELETE",
+        headers: { "x-expected-user-id": OWNER_ID },
+      }),
     );
 
     expect(buckets.materials.remove).toHaveBeenCalledWith([`${OWNER_ID}/material.pdf`]);

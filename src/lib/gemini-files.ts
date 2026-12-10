@@ -66,7 +66,10 @@ export async function uploadGeminiFile(opts: {
   if (!done.ok) throw new Error(`음성 파일 업로드에 실패했어요 (HTTP ${done.status}).`);
   const json = (await done.json()) as { file?: FileResource };
   const file = json.file;
-  if (!file?.name || !file.uri) throw new Error("음성 파일 업로드 응답이 비어 있어요.");
+  if (!file?.name || !file.uri) {
+    if (file?.name) await deleteGeminiFile(file.name);
+    throw new Error("음성 파일 업로드 응답이 비어 있어요.");
+  }
   let active: FileResource;
   try {
     active = await waitUntilActive(file, key, opts.signal);
@@ -105,6 +108,7 @@ export async function deleteGeminiFile(name: string): Promise<void> {
     const res = await fetch(`${API_BASE}/v1beta/${name}`, {
       method: "DELETE",
       headers: { "x-goog-api-key": apiKey() },
+      signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok && res.status !== 404) {
       console.warn("[gemini-files] delete failed", res.status);

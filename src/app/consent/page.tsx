@@ -41,8 +41,8 @@ export default async function ConsentPage() {
             </p>
           ) : null}
         </header>
-        <ConsentForm />
-        <ConsentExit userEmail={email} />
+        <ConsentForm userId={ownerId} />
+        <ConsentExit userEmail={email} userId={ownerId} />
       </div>
     </main>
   );

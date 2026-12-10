@@ -11,6 +11,7 @@ const Body = z.object({
   terms: z.literal(true),
   privacy: z.literal(true),
   age14: z.literal(true),
+  expectedUserId: z.string().min(1),
 });
 
 export async function POST(req: Request) {
@@ -28,6 +29,12 @@ export async function POST(req: Request) {
     return NextResponse.json(
       { ok: false, error: "필수 항목에 모두 동의해야 시작할 수 있어요. 화면을 새로고침해 주세요." },
       { status: 400 },
+    );
+  }
+  if (parsed.data.expectedUserId !== ownerId) {
+    return NextResponse.json(
+      { ok: false, error: "다른 계정으로 바뀌었어요. 화면을 새로고침해 주세요." },
+      { status: 409 },
     );
   }
   try {
