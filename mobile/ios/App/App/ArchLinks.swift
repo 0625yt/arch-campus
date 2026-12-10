@@ -24,7 +24,7 @@ enum ArchLinks {
             comps.queryItems = [URLQueryItem(name: "code", value: code), URLQueryItem(name: "next", value: next)]
             return comps.url
         case "open":
-            // Only known in-app paths; default to the dashboard.
+            // Any same-origin path (validated by safeNext); default to the dashboard.
             let path = link.path.isEmpty || link.path == "/" ? "/dashboard" : link.path
             return origin.appendingPathComponent(safeNext(path))
         default:

@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import s from "@/components/auth-shell.module.css";
 import { SoftLoader } from "@/components/soft-loader";
 import form from "@/components/tool-form.module.css";
 import { friendlyAuthError } from "@/lib/auth-errors";
 import { safeAuthRedirect } from "@/lib/auth-redirect";
 import { getDesktopBridge } from "@/lib/desktop-bridge";
-import { getNativeShell } from "@/lib/native-shell";
+import { clearNativeWidget, getNativeShell } from "@/lib/native-shell";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
 /**
@@ -22,6 +22,11 @@ import { getBrowserSupabase } from "@/lib/supabase/client";
  * 에러는 폼 안 inline 표시. 입력값은 유지 (실패 시 다시 안 적어도 됨).
  */
 export function LoginPanel({ next, error }: { next?: string; error?: string }) {
+  // Reaching the login page means no session: drop any widget data left from the last account.
+  useEffect(() => {
+    void clearNativeWidget();
+  }, []);
+
   const router = useRouter();
   const targetPath = safeAuthRedirect(next);
   const [email, setEmail] = useState("");

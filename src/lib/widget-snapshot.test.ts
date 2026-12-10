@@ -63,7 +63,7 @@ describe("buildWidgetSnapshot", () => {
     expect(personal.classes).toEqual([]);
   });
 
-  it("picks the 3 soonest non-class timed events within 14 days", () => {
+  it("picks the 3 soonest non-class events within 14 days, all-day ones due at KST day end", () => {
     const events = [
       ev({ title: "d", startsAt: "2026-12-20T00:00:00.000Z" }),
       ev({ title: "a", startsAt: "2026-12-11T01:00:00.000Z" }),
@@ -75,7 +75,8 @@ describe("buildWidgetSnapshot", () => {
       ev({ title: "b", startsAt: "2026-12-13T00:00:00.000Z" }),
     ];
     const snap = buildWidgetSnapshot({ ...base, events });
-    expect(snap.deadlines.map((d) => d.title)).toEqual(["a", "b", "c"]);
+    expect(snap.deadlines.map((d) => d.title)).toEqual(["a", "allday", "b"]);
+    expect(snap.deadlines[1]?.dueAt).toBe("2026-12-11T14:59:00.000Z");
     expect(snap.deadlines[0]).toEqual({
       title: "a",
       dueAt: "2026-12-11T01:00:00.000Z",

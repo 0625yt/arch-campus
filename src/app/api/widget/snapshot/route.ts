@@ -27,7 +27,7 @@ export async function GET() {
     const term = inferAcademicTerm(now);
     const [courses, events, queue] = await Promise.all([
       loadSemesterCourses(ownerId, term.year, term.term),
-      listUpcomingEvents({ ownerId, limit: 100, strict: true }),
+      listUpcomingEvents({ ownerId, limit: 100, strict: true, excludeClasses: true }),
       listReviewQueue(ownerId, { strict: true }),
     ]);
     const endOfToday = Date.parse(endOfKstDayIso(now));
