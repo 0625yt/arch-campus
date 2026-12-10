@@ -4,7 +4,7 @@
 
 `package.json` 기준. 아래 11월 16일 표는 당시 기록이며 이후 바뀐 것만 적는다.
 
-- 웹: Next.js 16.5.0, React 19.3.1. AI: AI SDK 6.0.332, Anthropic 어댑터 3.0.142, Google 어댑터 3.0.146. 모델 라우팅은 `src/lib/claude.ts`의 `getModelIdFor()`(Gemini는 2.5 계열, 2026-06-01 종료된 2.0 계열은 쓰지 않음).
+- 웹: Next.js 16.5.0, React 19.3.1. AI: AI SDK 6.0.332, Anthropic 어댑터 3.0.142, Google 어댑터 3.0.146. 모델 라우팅은 `src/lib/claude.ts`의 `getModelIdFor()`(요약·문제는 Claude Haiku 5.5, 나머지는 Gemini 3.x 위주. 2.5는 정의만 있고, 2026-06-01 종료된 2.0 계열은 없음).
 - 문서 처리: OfficeParser 8.4.1. ExcelJS는 제거했고 XLSX는 `fflate`·`@xmldom/xmldom` 기반 자체 파서로 읽는다.
 - 학습: ts-fsrs 5.4.2(간격 반복 복습).
 - 보안: PR #53에서 자동 보안 스캔을 추가했다([점검 보고서](audit/2026-12-10-privacy-security-audit.md)). 번들 정리는 [성능 점검](audit/2026-12-10-performance-review.md)(PR #54, knip).
