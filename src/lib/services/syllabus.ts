@@ -385,7 +385,8 @@ function inferScheduleFromText(fullText: string): string[] {
   const text = fullText.replace(/\u00a0/g, " ");
   const lines = text
     .split(/\r?\n/)
-    .map((line) => line.trim())
+    // Collapsing whitespace keeps the bounded patterns below equivalent to unbounded \s*.
+    .map((line) => line.replace(/\s+/g, " ").trim())
     .filter(Boolean);
 
   for (const line of lines) {
@@ -420,7 +421,7 @@ function inferScheduleFromText(fullText: string): string[] {
 }
 
 function extractWeekdayLabels(raw: string): string[] {
-  const found = raw.match(/[월화수목금토일](?=요일|[^가-힣]|$)/g) ?? [];
+  const found = raw.match(/(?<!요)[월화수목금토일](?=요일|[^가-힣]|$)/g) ?? [];
   return Array.from(new Set(found));
 }
 

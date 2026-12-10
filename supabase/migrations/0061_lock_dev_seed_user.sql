@@ -10,3 +10,8 @@ set
   updated_at = now()
 where id = '00000000-0000-0000-0000-000000000001'
   and email = 'dev@arch-campus.local';
+
+-- A ban does not revoke tokens that were already issued. Drop its sessions so
+-- refresh tokens (cascade) stop working; access tokens expire within an hour.
+delete from auth.sessions
+where user_id = '00000000-0000-0000-0000-000000000001';

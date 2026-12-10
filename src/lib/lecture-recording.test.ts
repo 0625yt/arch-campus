@@ -110,6 +110,15 @@ describe("transcription windows and parsing", () => {
     ]);
   });
 
+  it("parses padded brackets and drops lines with no text", () => {
+    const raw = "[    00:12] 첫 줄\n[00:20    ] 둘째 줄\n00:30        - 셋째 줄\n[00:40]   ";
+    expect(parseTranscriptLines(raw, { start: 0, end: 4500 })).toEqual([
+      { start: 12, text: "첫 줄" },
+      { start: 20, text: "둘째 줄" },
+      { start: 30, text: "셋째 줄" },
+    ]);
+  });
+
   it("shifts restarted timestamps into a later window and keeps order monotonic", () => {
     const raw = "[00:10] 두 번째 구간 시작\n[00:05] 순서가 뒤집힌 줄";
     const parsed = parseTranscriptLines(raw, { start: 5400, end: 9000 });

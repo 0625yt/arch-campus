@@ -69,8 +69,10 @@ export async function DELETE(
   let storageDeleted = 0;
   try {
     const prefix = `${ownerId}`;
+    // List every bucket before removing anything, so a listing error leaves all files intact.
+    const planned: Array<{ bucket: (typeof OWNER_BUCKETS)[number]; paths: string[] }> = [];
     for (const bucket of OWNER_BUCKETS) {
-      const allPaths: string[] = [];
+      const paths: string[] = [];
       let offset = 0;
       const PAGE = 100;
       for (;;) {
@@ -80,15 +82,18 @@ export async function DELETE(
         if (error) throw error;
         if (!data || data.length === 0) break;
         for (const f of data) {
-          allPaths.push(`${prefix}/${f.name}`);
+          paths.push(`${prefix}/${f.name}`);
         }
         if (data.length < PAGE) break;
         offset += PAGE;
       }
-      // remove는 한 번에 1000개까지 — 그 이상이면 chunk
-      const CHUNK = 1000;
-      for (let i = 0; i < allPaths.length; i += CHUNK) {
-        const slice = allPaths.slice(i, i + CHUNK);
+      planned.push({ bucket, paths });
+    }
+    // remove는 한 번에 1000개까지 — 그 이상이면 chunk. 실패 후 재시도해도 안전하다.
+    const CHUNK = 1000;
+    for (const { bucket, paths } of planned) {
+      for (let i = 0; i < paths.length; i += CHUNK) {
+        const slice = paths.slice(i, i + CHUNK);
         const { error } = await admin.storage.from(bucket).remove(slice);
         if (error) {
           throw new Error(`storage remove failed (${bucket}): ${error.message}`);

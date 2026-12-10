@@ -44,6 +44,17 @@ describe("syllabus postprocess", () => {
     ]);
   });
 
+  it("keeps wide gaps, tabs and full-width spaces between day and time", () => {
+    expect(__test.inferScheduleFromText("월    10:00~11:15")).toEqual(["월 10:00-11:15"]);
+    expect(__test.inferScheduleFromText("월요일     및     수요일\t9:00~10:15")).toEqual([
+      "월 09:00-10:15",
+      "수 09:00-10:15",
+    ]);
+    expect(__test.inferScheduleFromText("10:00 ~ 11:15\u3000\u3000\u3000\u3000(목)")).toEqual([
+      "목 10:00-11:15",
+    ]);
+  });
+
   it("does not backtrack catastrophically on one long adversarial line", () => {
     const started = performance.now();
     __test.inferScheduleFromText("/금\t".repeat(31623));
