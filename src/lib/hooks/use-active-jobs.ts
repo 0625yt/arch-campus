@@ -33,6 +33,8 @@ export interface ActiveJobRow {
 
 /** 모든 useActiveJobs 인스턴스에 즉시 refetch 요청 */
 const refetchListeners = new Set<() => void>();
+/** Per-tab counter: channel names only need to be unique within this Supabase client. */
+let activeJobsChannelSeq = 0;
 export function pingActiveJobs(): void {
   for (const fn of refetchListeners) fn();
 }
@@ -166,7 +168,7 @@ export function useActiveJobs() {
       .then(({ getBrowserSupabase }) => {
         if (cancelled) return;
         supabase = getBrowserSupabase();
-        const channelName = `active-jobs:${typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : Math.random().toString(36).slice(2)}`;
+        const channelName = `active-jobs:${++activeJobsChannelSeq}`;
         channel = supabase
           .channel(channelName)
           .on("postgres_changes", { event: "*", schema: "public", table: "jobs" }, () => {

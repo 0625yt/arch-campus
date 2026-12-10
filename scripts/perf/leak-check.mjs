@@ -146,7 +146,4 @@ writeFileSync(`${out}/metrics.json`, JSON.stringify(summary, null, 1), {
   mode: 0o600,
   flag: "wx",
 });
-// biome-ignore lint/suspicious/noConsole: CLI output
-console.log(
-  JSON.stringify({ scenario: name, first, last, growthPerCycle: summary.growthPerCycle }),
-);
+process.stdout.write(`${out}/metrics.json written\n`);

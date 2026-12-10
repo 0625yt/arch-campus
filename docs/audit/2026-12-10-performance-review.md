@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | Next 번들 분석기(`next analyze`, Next 16.1+) | 화면별 첫 로딩 JS 크기와 원인 모듈 | `npx next analyze --output --snapshot <이름>` → `npx next analyze export --snapshot <이름>` |
 | Lighthouse 13 (모바일, 느린 4G 흉내) | 로딩 점수·LCP·TBT·안 쓰는 JS | `npx lighthouse <URL> --only-categories=performance` |
-| memlab + `scripts/perf/leak-check.mjs` | 같은 동작 반복 후 힙·DOM·이벤트 리스너 증가, 누수 추적 | `node scripts/perf/leak-check.mjs http://localhost:3000 calendar /tmp/leak-새폴더 10` (출력 폴더는 새로 만들어짐) → `npx memlab find-leaks --baseline s1 --target s2 --final s3` |
+| memlab + `scripts/perf/leak-check.mjs` | 같은 동작 반복 후 힙·DOM·이벤트 리스너 증가, 누수 추적 | `node scripts/perf/leak-check.mjs http://localhost:3000 calendar /tmp/leak-새폴더 10` (출력 폴더는 새로 만들어짐, 결과는 그 안의 metrics.json) → `npx memlab find-leaks --baseline s1 --target s2 --final s3` |
 | knip 6 | 안 쓰는 파일·의존성·내보내기 | `npm run check:unused` (파일·의존성만), 전체 목록은 `npx knip` |
 
 ## 2. 화면별 첫 로딩 JS (gzip, 번들 분석기 기준)
