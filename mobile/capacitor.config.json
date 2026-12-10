@@ -5,7 +5,7 @@
   "server": {
     "url": "https://archcampus.kr/dashboard",
     "cleartext": false,
-    "allowNavigation": ["archcampus.kr", "*.archcampus.kr", "*.supabase.co"]
+    "allowNavigation": ["archcampus.kr", "www.archcampus.kr"]
   },
   "ios": {
     "contentInset": "never",

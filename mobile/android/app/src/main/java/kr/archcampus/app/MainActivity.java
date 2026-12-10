@@ -32,6 +32,9 @@ public class MainActivity extends BridgeActivity {
         String target = ArchLinks.webUrlFor(link);
         if (target != null && getBridge() != null && getBridge().getWebView() != null) {
             getBridge().getWebView().loadUrl(target);
+            // Consume the link so a restored task does not replay a used sign-in code.
+            if (intent != null) intent.setData(null);
+            setIntent(new Intent());
         }
     }
 }

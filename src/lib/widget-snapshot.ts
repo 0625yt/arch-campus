@@ -108,8 +108,14 @@ export function buildWidgetSnapshot(input: {
   const nowMs = now.getTime();
   const deadlineEnd = nowMs + WIDGET_DEADLINE_WINDOW_DAYS * DAY_MS;
   const deadlines = input.events
-    .filter((event) => event.kind !== "class" && !event.allDay)
-    .map((event) => ({ event, at: Date.parse(event.startsAt) }))
+    .filter((event) => event.kind !== "class" && Number.isFinite(Date.parse(event.startsAt)))
+    // An all-day deadline is due at the end of its KST day.
+    .map((event) => ({
+      event,
+      at: event.allDay
+        ? Date.parse(endOfKstDayIso(new Date(event.startsAt))) - 60_000
+        : Date.parse(event.startsAt),
+    }))
     .filter(({ at }) => Number.isFinite(at) && at >= nowMs && at <= deadlineEnd)
     .sort((a, b) => a.at - b.at)
     .slice(0, WIDGET_MAX_DEADLINES)
