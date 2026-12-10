@@ -8,6 +8,7 @@ import { GlobalTopbar } from "@/components/global-topbar";
 import { JobsDock } from "@/components/jobs-dock";
 import { LectureUploadStrip } from "@/components/lecture-upload-status";
 import { MobileTabBar, MobileTopbar } from "@/components/mobile-nav";
+import { NativeWidgetSync } from "@/components/native-widget-sync";
 import { NavigationProgress } from "@/components/navigation-progress";
 import { OpeningScreen } from "@/components/pal/opening";
 import { RouteMotion } from "@/components/soft-motion";
@@ -69,6 +70,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <CommandPalette />
       <AskHost />
       <JobsDock />
+      <NativeWidgetSync />
     </div>
   );
 }
