@@ -85,7 +85,8 @@
     "test:exam-enhancements-db": "node --env-file=.env.local scripts/test-exam-enhancements-db.mjs",
     "test:exam-enhancements-live": "node --import tsx --env-file=.env.local scripts/test-exam-enhancements.mjs",
     "test:ai-efficiency": "vitest run src/lib/llm-efficiency.test.ts src/lib/tokens.test.ts src/lib/parsers/cache.test.ts src/lib/parsers/cached-document.test.ts src/lib/parsers/usage.test.ts src/lib/parsers/pdf.test.ts src/lib/claude-structured.test.ts src/lib/services/semantic-dedup.test.ts src/app/api/admin/feedback/analyze/route.test.ts",
-    "verify:migrations": "node --env-file=.env.local scripts/verify-migrations.mjs"
+    "verify:migrations": "node --env-file=.env.local scripts/verify-migrations.mjs",
+    "check:unused": "knip --no-progress --include files,dependencies,unlisted,binaries"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.142",
@@ -134,6 +135,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/web-push": "^3.6.4",
     "husky": "^9.1.7",
+    "knip": "^6.55.0",
     "pg": "^8.23.1",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",

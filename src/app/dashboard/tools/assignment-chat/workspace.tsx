@@ -12,10 +12,10 @@ import {
   Send,
   X,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { OwnWordsField, useOwnWords } from "@/components/own-words";
-import { SavedWizardResult } from "@/components/saved-wizard-result";
 import { WizardReferences } from "@/components/wizard-draft";
 import { AiDraftNotice, RewriteInOwnWordsButton } from "@/components/wizard-shell";
 import {
@@ -52,7 +52,22 @@ import {
 } from "@/lib/tool-conversations";
 import { WIZARD_DRAFT_NOTICE, WIZARD_MATERIAL_LIMIT } from "@/lib/wizard-limits";
 import { AssignmentStartContext } from "../assignment/assignment-storage";
-import { AssignmentWorkspace } from "../assignment/workspace";
+
+// Both open only after the student acts (a saved job, or "hand off to the workspace"). Loading
+// them on demand keeps every wizard's result card and schemas out of each tool page's first load.
+const LazyLoading = () => (
+  <p role="status" className="flex items-center gap-2 py-3 text-sm text-fg-muted">
+    <LoaderCircle size={16} aria-hidden className="motion-safe:animate-spin" /> 불러오는 중이에요.
+  </p>
+);
+const SavedWizardResult = dynamic(
+  () => import("@/components/saved-wizard-result").then((m) => m.SavedWizardResult),
+  { loading: LazyLoading },
+);
+const AssignmentWorkspace = dynamic(
+  () => import("../assignment/workspace").then((m) => m.AssignmentWorkspace),
+  { loading: LazyLoading },
+);
 
 const field =
   "w-full resize-y rounded-xl border border-[var(--color-apple-hairline)] bg-transparent px-3.5 py-2.5 text-sm leading-relaxed";

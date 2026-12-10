@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { getBrowserSupabase } from "@/lib/supabase/client";
+import type { getBrowserSupabase } from "@/lib/supabase/client";
 
 export type ClientJobStatus = "pending" | "running" | "done" | "error" | "cancelled";
 
@@ -51,6 +51,7 @@ export function useJob(jobId: string | null) {
   const channelRef = useRef<ReturnType<ReturnType<typeof getBrowserSupabase>["channel"]> | null>(
     null,
   );
+  const supabaseRef = useRef<ReturnType<typeof getBrowserSupabase> | null>(null);
 
   useEffect(() => {
     if (!jobId) {
@@ -113,8 +114,18 @@ export function useJob(jobId: string | null) {
 
       if (cancelled) return;
 
-      // 2) Realtime 구독 — channelRef에 박아두면 effect cleanup이 안전하게 해제
-      const supabase = getBrowserSupabase();
+      // 2) Realtime 구독 — channelRef에 박아두면 effect cleanup이 안전하게 해제.
+      // Supabase client is loaded on demand so it stays out of the page's initial JS.
+      let supabase: ReturnType<typeof getBrowserSupabase>;
+      try {
+        supabase = (await import("@/lib/supabase/client")).getBrowserSupabase();
+      } catch {
+        // Chunk load failed (offline, new deploy): polling alone still finishes the job view.
+        scheduleFallbackPoll();
+        return;
+      }
+      if (cancelled) return;
+      supabaseRef.current = supabase;
       const channel = supabase
         .channel(`job:${jobId}`)
         .on(
@@ -157,11 +168,10 @@ export function useJob(jobId: string | null) {
         clearTimeout(fallbackTimerRef.current);
         fallbackTimerRef.current = null;
       }
-      if (channelRef.current) {
-        const supabase = getBrowserSupabase();
-        supabase.removeChannel(channelRef.current);
-        channelRef.current = null;
+      if (channelRef.current && supabaseRef.current) {
+        void supabaseRef.current.removeChannel(channelRef.current);
       }
+      channelRef.current = null;
     };
   }, [jobId]);
 

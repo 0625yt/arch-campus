@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { getBrowserSupabase } from "@/lib/supabase/client";
+import type { getBrowserSupabase } from "@/lib/supabase/client";
 
 export interface ActiveJobRow {
   id: string;
@@ -157,14 +157,26 @@ export function useActiveJobs() {
     // 컴포넌트가 동시에 호출) supabase-js가 같은 채널을 재사용해서 subscribe() 후 .on()을
     // 박으려 하면 throw — "cannot add postgres_changes callbacks ... after subscribe()".
     // 매 instance마다 별도 채널 이름을 줘서 충돌 봉인.
-    const supabase = getBrowserSupabase();
-    const channelName = `active-jobs:${typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : Math.random().toString(36).slice(2)}`;
-    const channel = supabase
-      .channel(channelName)
-      .on("postgres_changes", { event: "*", schema: "public", table: "jobs" }, () => {
-        debouncedPing();
+    //
+    // The Supabase client (~70 KB gzip with Realtime) is loaded after the first paint instead
+    // of in every dashboard page's initial JS. Polling covers the short gap before it connects.
+    let supabase: ReturnType<typeof getBrowserSupabase> | null = null;
+    let channel: ReturnType<ReturnType<typeof getBrowserSupabase>["channel"]> | null = null;
+    void import("@/lib/supabase/client")
+      .then(({ getBrowserSupabase }) => {
+        if (cancelled) return;
+        supabase = getBrowserSupabase();
+        const channelName = `active-jobs:${typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : Math.random().toString(36).slice(2)}`;
+        channel = supabase
+          .channel(channelName)
+          .on("postgres_changes", { event: "*", schema: "public", table: "jobs" }, () => {
+            debouncedPing();
+          })
+          .subscribe();
       })
-      .subscribe();
+      .catch(() => {
+        // Chunk load failed (offline, new deploy): polling keeps the dock up to date.
+      });
 
     tick();
 
@@ -174,7 +186,7 @@ export function useActiveJobs() {
       optimisticListeners.delete(syncOptimistic);
       if (timerRef.current) clearTimeout(timerRef.current);
       if (debounceTimer) clearTimeout(debounceTimer);
-      supabase.removeChannel(channel);
+      if (supabase && channel) void supabase.removeChannel(channel);
     };
   }, []);
 
