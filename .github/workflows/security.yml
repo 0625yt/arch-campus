@@ -50,6 +50,8 @@ jobs:
           --exclude node_modules --exclude .next --exclude 'docs/audit'
           --sarif --output semgrep.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        # Fork and Dependabot PRs get a read-only token; keep the scan result instead of failing.
+        continue-on-error: true
         if: always() && hashFiles('semgrep.sarif') != ''
         with:
           sarif_file: semgrep.sarif
@@ -106,6 +108,8 @@ jobs:
           "$RUNNER_TEMP/bearer" scan . --quiet --hide-progress-bar --skip-path node_modules,.next,docs \
             --format sarif --output bearer-report/security.sarif --exit-code 0
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        # Fork and Dependabot PRs get a read-only token; keep the scan result instead of failing.
+        continue-on-error: true
         if: always() && hashFiles('bearer-report/security.sarif') != ''
         with:
           sarif_file: bearer-report/security.sarif
