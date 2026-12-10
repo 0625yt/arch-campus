@@ -7,14 +7,15 @@
 // Run it only against local fixture builds (fictional data), never a signed-in production tab.
 // Set CHROMIUM_PATH to use a browser other than Playwright's own.
 
-import { chmodSync, createWriteStream, mkdirSync, writeFileSync } from "node:fs";
+import { createWriteStream, mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 
 const [base, name, out, cyclesArg] = process.argv.slice(2);
 const cycles = Number(cyclesArg ?? 8);
 // Heap snapshots can hold page data: keep them in a directory only this user can read.
-mkdirSync(out, { recursive: true, mode: 0o700 });
-chmodSync(out, 0o700);
+// The output directory must not exist yet: it is created owner-only, and files inside are
+// created exclusively ("wx"), so an existing file or symlink is never followed or overwritten.
+mkdirSync(out, { mode: 0o700 });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function click(page, label, role = "button") {
   const loc = page.getByRole(role, { name: label, exact: true }).first();
@@ -56,7 +57,8 @@ const scenarios = {
     },
     // Stay in the same document so anything the page retains across uses would show up.
     back: async (p) => {
-      await p.getByRole("button", { name: "새 채팅", exact: true }).first().waitFor();
+      // Let the reset and its history refresh finish before sampling.
+      await p.waitForLoadState("networkidle");
       await wait(300);
     },
   },
@@ -102,7 +104,7 @@ async function metrics() {
 }
 async function snapshot(file) {
   await gc();
-  const ws = createWriteStream(file, { mode: 0o600 });
+  const ws = createWriteStream(file, { mode: 0o600, flags: "wx" });
   const onChunk = (e) => ws.write(e.chunk);
   cdp.on("HeapProfiler.addHeapSnapshotChunk", onChunk);
   await cdp.send("HeapProfiler.takeHeapSnapshot", { reportProgress: false });
@@ -124,6 +126,8 @@ for (let i = 0; i < cycles; i++) {
 }
 await snapshot(`${out}/s3.heapsnapshot`);
 await browser.close();
+// The s2 step adds one more action/back between the first and last sample.
+const measuredCycles = cycles + 1;
 const first = series[0],
   last = series.at(-1);
 const summary = {
@@ -132,13 +136,16 @@ const summary = {
   first,
   last,
   growthPerCycle: {
-    heapKB: +(((last.heapMB - first.heapMB) * 1024) / cycles).toFixed(1),
-    nodes: +((last.nodes - first.nodes) / cycles).toFixed(1),
-    listeners: +((last.listeners - first.listeners) / cycles).toFixed(1),
+    heapKB: +(((last.heapMB - first.heapMB) * 1024) / measuredCycles).toFixed(1),
+    nodes: +((last.nodes - first.nodes) / measuredCycles).toFixed(1),
+    listeners: +((last.listeners - first.listeners) / measuredCycles).toFixed(1),
   },
   series,
 };
-writeFileSync(`${out}/metrics.json`, JSON.stringify(summary, null, 1), { mode: 0o600 });
+writeFileSync(`${out}/metrics.json`, JSON.stringify(summary, null, 1), {
+  mode: 0o600,
+  flag: "wx",
+});
 // biome-ignore lint/suspicious/noConsole: CLI output
 console.log(
   JSON.stringify({ scenario: name, first, last, growthPerCycle: summary.growthPerCycle }),
