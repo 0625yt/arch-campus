@@ -111,9 +111,9 @@ export async function deleteGeminiFile(name: string): Promise<void> {
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok && res.status !== 404) {
-      console.warn("[gemini-files] delete failed", res.status);
+      console.warn("[gemini-files] delete rejected");
     }
-  } catch (error) {
-    console.warn("[gemini-files] delete failed", { name, error: String(error) });
+  } catch {
+    console.warn("[gemini-files] delete failed");
   }
 }
