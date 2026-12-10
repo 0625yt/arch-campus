@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { Component, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { OwnWordsField, useOwnWords } from "@/components/own-words";
 import { WizardReferences } from "@/components/wizard-draft";
 import { AiDraftNotice, RewriteInOwnWordsButton } from "@/components/wizard-shell";
@@ -68,6 +68,32 @@ const AssignmentWorkspace = dynamic(
   () => import("../assignment/workspace").then((m) => m.AssignmentWorkspace),
   { loading: LazyLoading },
 );
+
+/**
+ * Keeps a failed on-demand chunk (stale tab after a deploy, flaky network) inside its own box
+ * instead of bubbling to the dashboard error page and unmounting the whole conversation.
+ */
+class LazyPartBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div role="alert" className="flex flex-wrap items-center gap-3 py-3 text-sm text-fg-muted">
+        이 부분을 불러오지 못했어요.
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="inline-flex min-h-11 items-center rounded-lg border border-line px-3 text-sm text-fg hover:bg-surface-strong"
+        >
+          다시 불러오기
+        </button>
+      </div>
+    );
+  }
+}
 
 const field =
   "w-full resize-y rounded-xl border border-[var(--color-apple-hairline)] bg-transparent px-3.5 py-2.5 text-sm leading-relaxed";
@@ -685,14 +711,16 @@ export function AssignmentChat({
               >
                 ‹ 대화로 돌아가기
               </button>
-              <AssignmentWorkspace
-                materials={materials}
-                chatPlan={plan ?? blankPlan}
-                chatFiles={files}
-                initialRequest={completedRequest}
-                ownerId={selectedThread ? ownerId : undefined}
-                conversationId={selectedThread?.id}
-              />
+              <LazyPartBoundary>
+                <AssignmentWorkspace
+                  materials={materials}
+                  chatPlan={plan ?? blankPlan}
+                  chatFiles={files}
+                  initialRequest={completedRequest}
+                  ownerId={selectedThread ? ownerId : undefined}
+                  conversationId={selectedThread?.id}
+                />
+              </LazyPartBoundary>
             </div>
           ) : (
             <>
@@ -750,7 +778,13 @@ export function AssignmentChat({
                       </details>
                     )}
                     {job.status === "done" && job.payload ? (
-                      <SavedWizardResult tool={job.tool} payload={job.payload} ownerId={ownerId} />
+                      <LazyPartBoundary>
+                        <SavedWizardResult
+                          tool={job.tool}
+                          payload={job.payload}
+                          ownerId={ownerId}
+                        />
+                      </LazyPartBoundary>
                     ) : job.status === "done" && (job.result || job.evidence.length > 0) ? (
                       <details>
                         <summary className="cursor-pointer py-2 text-sm wght-620">

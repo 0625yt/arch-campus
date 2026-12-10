@@ -22,7 +22,7 @@ Next.js App Router에서 서버 페이지가 데이터를 조회하고 클라이
 2. `src/lib/schemas.ts` 및 도구별 스키마: 입력/출력 검증.
 3. `src/lib/services/*`: 모델 호출·후처리·생성 기록.
 4. `src/app/api/*/route.ts`: 사용자·입력·소유권·호출 제한 검증, 실행/작업 생성.
-5. `src/app/dashboard/*`: 입력·진행·결과·재시도. 필요하면 `wizard-history`와 결과 재방문 렌더러 등록.
+5. `src/app/dashboard/*`: 입력·진행·결과·재시도. 도구 화면은 `ToolWorkbench` 대화 흐름에 붙이고, 저장된 결과 다시 보기는 `src/components/saved-wizard-result.tsx`에 등록.
 
 도구 식별자를 추가할 때 `ToolKind`, 프롬프트, 라우트, 결과 렌더러, jobs/generations SQL 제약을 **실제 파일에서** 확인한다. 존재하지 않는 `api/history`를 등록 대상으로 사용하지 않는다.
 

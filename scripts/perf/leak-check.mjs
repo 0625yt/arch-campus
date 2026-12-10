@@ -4,14 +4,17 @@
 // Repeats a scenario, measures JS heap / DOM nodes / event listeners after a forced GC each cycle,
 // and saves s1/s2/s3 heap snapshots that `memlab find-leaks` can read. Growing nodes or listeners
 // per cycle means a leak; a small heap rise that levels off is browser JIT/font caches.
+// Run it only against local fixture builds (fictional data), never a signed-in production tab.
 // Set CHROMIUM_PATH to use a browser other than Playwright's own.
 
-import { createWriteStream, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, createWriteStream, mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 
 const [base, name, out, cyclesArg] = process.argv.slice(2);
 const cycles = Number(cyclesArg ?? 8);
-mkdirSync(out, { recursive: true });
+// Heap snapshots can hold page data: keep them in a directory only this user can read.
+mkdirSync(out, { recursive: true, mode: 0o700 });
+chmodSync(out, 0o700);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function click(page, label, role = "button") {
   const loc = page.getByRole(role, { name: label, exact: true }).first();
@@ -51,11 +54,10 @@ const scenarios = {
       await click(p, "질문하기");
       await click(p, "새 채팅");
     },
+    // Stay in the same document so anything the page retains across uses would show up.
     back: async (p) => {
-      await p.goBack().catch(() => {});
-      await p.goto(`${base}/dev/campus-preview?view=tool-conversations`, {
-        waitUntil: "networkidle",
-      });
+      await p.getByRole("button", { name: "새 채팅", exact: true }).first().waitFor();
+      await wait(300);
     },
   },
   study: {
@@ -100,7 +102,7 @@ async function metrics() {
 }
 async function snapshot(file) {
   await gc();
-  const ws = createWriteStream(file);
+  const ws = createWriteStream(file, { mode: 0o600 });
   const onChunk = (e) => ws.write(e.chunk);
   cdp.on("HeapProfiler.addHeapSnapshotChunk", onChunk);
   await cdp.send("HeapProfiler.takeHeapSnapshot", { reportProgress: false });
@@ -136,7 +138,7 @@ const summary = {
   },
   series,
 };
-writeFileSync(`${out}/metrics.json`, JSON.stringify(summary, null, 1));
+writeFileSync(`${out}/metrics.json`, JSON.stringify(summary, null, 1), { mode: 0o600 });
 // biome-ignore lint/suspicious/noConsole: CLI output
 console.log(
   JSON.stringify({ scenario: name, first, last, growthPerCycle: summary.growthPerCycle }),
