@@ -4,7 +4,7 @@
 
 `package.json` 기준. 아래 11월 16일 표는 당시 기록이며 이후 바뀐 것만 적는다.
 
-- 웹: Next.js 16.5.0, React 19.3.1. AI: AI SDK 6.0.332, Anthropic 어댑터 3.0.142, Google 어댑터 3.0.146. 모델 라우팅은 `src/lib/claude.ts`의 `getModelIdFor()`(요약·문제는 Claude Haiku 5.5, 나머지는 Gemini 3.x 위주. 2.5는 정의만 있고, 2026-06-01 종료된 2.0 계열은 없음).
+- 웹: Next.js 16.5.0, React 19.3.1. AI: AI SDK 6.0.332, Anthropic 어댑터 3.0.142, Google 어댑터 3.0.146. 모델 라우팅은 `src/lib/claude.ts`의 `getModelIdFor()`(요약·문제는 Claude Haiku 5.5, 시험 회고는 Haiku 4.5, 나머지는 Gemini 3.x 위주. 2.5는 정의만 있고, 2026-06-01 종료된 2.0 계열은 없음).
 - 문서 처리: OfficeParser 8.4.1. ExcelJS는 제거했고 XLSX는 `fflate`·`@xmldom/xmldom` 기반 자체 파서로 읽는다.
 - 학습: ts-fsrs 5.4.2(간격 반복 복습).
 - 보안: PR #53에서 자동 보안 스캔을 추가했다([점검 보고서](audit/2026-12-10-privacy-security-audit.md)). 번들 정리는 [성능 점검](audit/2026-12-10-performance-review.md)(PR #54, knip).
@@ -13,7 +13,7 @@
 ### Claude·Codex 작업 도구 (2026-12-10)
 
 - 저장소 `.claude/`: 에이전트 5개(code-reviewer, design-ux-architect, database-optimizer, minimal-change-engineer, sprint-prioritizer)와 `refine-request` 스킬. 에이전트별 모델은 각 파일의 `model:`.
-- 켜 두는 것: Supabase 커넥터, superpowers, impeccable·unslop, codex, playwright. 12/9~12/10에 Vercel 커넥터, context7, 쓰지 않는 플러그인을 껐다(시작 토큰 약 105k → 85.9k). 스킬·플러그인·커넥터는 평소 꺼 두고 필요할 때 Claude가 켜고 끈다(CLAUDE.md §11).
+- 켜 두는 것: Supabase 커넥터, superpowers, impeccable·unslop, codex, playwright. 12/9~12/10에 Vercel 커넥터, context7, 쓰지 않는 플러그인을 껐다(Mac Claude Code 새 대화 시작 토큰 기준 약 105k → 85.9k, 사용자 Mac 실측 12/10). 스킬·플러그인·커넥터는 평소 꺼 두고 필요할 때 Claude가 켜고 끈다(CLAUDE.md §11).
 - 쓰지 않기로 한 것: claude-mem, graphify, ponytail, Serena, Basic Memory, 21st.dev Magic.
 - 역할 분담과 리뷰 규칙: [AGENT-WORKFLOW D절](AGENT-WORKFLOW.md#d-codex-역할-분담-원래-claudemd-10).
 
