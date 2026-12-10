@@ -154,7 +154,7 @@ export function parseTranscriptLines(raw: string, window: TranscribeWindow): Tra
     if (!match) continue;
     let at = parseClock(match[1]);
     const text = match[2]
-      .replace(/^[\]\-–:\s]+/u, "")
+      .replace(/^\]?\s*/u, "")
       .trim()
       .slice(0, 2000);
     if (at === null || !text || text === "...") continue;
