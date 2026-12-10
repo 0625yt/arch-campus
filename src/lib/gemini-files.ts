@@ -107,7 +107,7 @@ export async function deleteGeminiFile(name: string): Promise<void> {
       headers: { "x-goog-api-key": apiKey() },
     });
     if (!res.ok && res.status !== 404) {
-      console.warn("[gemini-files] delete failed", { name, status: res.status });
+      console.warn("[gemini-files] delete failed", res.status);
     }
   } catch (error) {
     console.warn("[gemini-files] delete failed", { name, error: String(error) });

@@ -32,8 +32,8 @@ export async function POST(req: Request) {
   }
   try {
     await recordConsent(ownerId);
-  } catch (e) {
-    console.error("[consent] save failed", e);
+  } catch {
+    console.error("[consent] save failed");
     return NextResponse.json(
       { ok: false, error: "동의 기록을 저장하지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },

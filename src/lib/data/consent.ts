@@ -12,7 +12,7 @@ export async function hasCurrentConsent(ownerId: string): Promise<boolean | null
     .eq("consent_version", CONSENT_VERSION)
     .maybeSingle();
   if (error) {
-    console.error("[consent] lookup failed", { error: error.message });
+    console.error("[consent] lookup failed");
     return null;
   }
   return data !== null;
@@ -54,8 +54,8 @@ export async function ensureConsent(ownerId: string): Promise<"ok" | "required">
     try {
       await recordConsent(ownerId);
       return "ok";
-    } catch (e) {
-      console.error("[consent] auto-record failed", e);
+    } catch {
+      console.error("[consent] auto-record failed");
     }
   }
   return "required";

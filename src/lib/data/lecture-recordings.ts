@@ -311,15 +311,13 @@ export async function purgeExpiredLectureAudioForAllOwners(limit = 200): Promise
       .limit(limit),
   ]);
   if (expired.error || orphans.error) {
-    console.error("[lecture-audio] sweep lookup failed", {
-      error: expired.error?.message ?? orphans.error?.message,
-    });
+    console.error("[lecture-audio] sweep lookup failed");
     return 0;
   }
   const owners = new Set([...(expired.data ?? []), ...(orphans.data ?? [])].map((r) => r.owner_id));
   for (const ownerId of owners) {
-    await purgeExpiredLectureAudio(ownerId).catch((error: unknown) =>
-      console.error("[lecture-audio] sweep failed", { error: String(error) }),
+    await purgeExpiredLectureAudio(ownerId).catch(() =>
+      console.error("[lecture-audio] sweep failed"),
     );
   }
   return owners.size;
