@@ -13,9 +13,19 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import {
+  Component,
+  type ComponentType,
+  type LazyExoticComponent,
+  lazy,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { OwnWordsField, useOwnWords } from "@/components/own-words";
-import { SavedWizardResult } from "@/components/saved-wizard-result";
 import { WizardReferences } from "@/components/wizard-draft";
 import { AiDraftNotice, RewriteInOwnWordsButton } from "@/components/wizard-shell";
 import {
@@ -52,7 +62,91 @@ import {
 } from "@/lib/tool-conversations";
 import { WIZARD_DRAFT_NOTICE, WIZARD_MATERIAL_LIMIT } from "@/lib/wizard-limits";
 import { AssignmentStartContext } from "../assignment/assignment-storage";
-import { AssignmentWorkspace } from "../assignment/workspace";
+
+// Both open only after the student acts (a saved job, or "hand off to the workspace"). Loading
+// them on demand keeps every wizard's result card and schemas out of each tool page's first load.
+const LazyLoading = () => (
+  <p role="status" className="flex items-center gap-2 py-3 text-sm text-fg-muted">
+    <LoaderCircle size={16} aria-hidden className="motion-safe:animate-spin" /> 불러오는 중이에요.
+  </p>
+);
+type LazyLoader<P> = () => Promise<ComponentType<P>>;
+
+/**
+ * A lazy component that can be loaded again after a failed chunk request. React caches a
+ * rejected lazy import, so each retry gets a fresh lazy wrapper keyed by attempt number.
+ */
+function retryableLazy<P extends object>(load: LazyLoader<P>) {
+  const byAttempt = new Map<number, LazyExoticComponent<ComponentType<P>>>();
+  return (attempt: number) => {
+    let LazyPart = byAttempt.get(attempt);
+    if (!LazyPart) {
+      LazyPart = lazy(() => load().then((component) => ({ default: component })));
+      byAttempt.set(attempt, LazyPart);
+    }
+    return LazyPart;
+  };
+}
+
+const savedWizardResultFor = retryableLazy(() =>
+  import("@/components/saved-wizard-result").then((m) => m.SavedWizardResult),
+);
+const assignmentWorkspaceFor = retryableLazy(() =>
+  import("../assignment/workspace").then((m) => m.AssignmentWorkspace),
+);
+
+function isChunkLoadError(error: unknown) {
+  if (!(error instanceof Error)) return false;
+  return (
+    error.name === "ChunkLoadError" ||
+    /Loading chunk|Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(
+      error.message,
+    )
+  );
+}
+
+/**
+ * Keeps a failed on-demand chunk (stale tab after a deploy, flaky network) inside its own box,
+ * with a retry that keeps the conversation and drafts mounted. Any other error is rethrown so
+ * real bugs still reach the dashboard error page.
+ */
+class LazyPart extends Component<
+  { render: (attempt: number) => ReactNode },
+  { error: unknown; attempt: number }
+> {
+  state: { error: unknown; attempt: number } = { error: null, attempt: 0 };
+  static getDerivedStateFromError(error: unknown) {
+    return { error };
+  }
+  render() {
+    const { error, attempt } = this.state;
+    if (error && !isChunkLoadError(error)) throw error;
+    if (!error) {
+      return <Suspense fallback={<LazyLoading />}>{this.props.render(attempt)}</Suspense>;
+    }
+    return (
+      <div className="space-y-2 py-3 text-sm text-fg-muted">
+        <p role="alert">이 부분을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.</p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => this.setState({ error: null, attempt: attempt + 1 })}
+            className="inline-flex min-h-11 items-center rounded-lg border border-line px-3 text-sm text-fg hover:bg-surface-strong"
+          >
+            다시 불러오기
+          </button>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm text-fg-muted underline-offset-4 hover:underline"
+          >
+            페이지 새로고침(작성 중인 내용은 사라져요)
+          </button>
+        </div>
+      </div>
+    );
+  }
+}
 
 const field =
   "w-full resize-y rounded-xl border border-[var(--color-apple-hairline)] bg-transparent px-3.5 py-2.5 text-sm leading-relaxed";
@@ -136,6 +230,11 @@ export function AssignmentChat({
   const [files, setFiles] = useState<AssignmentPdfWithRole[]>([]);
   const [plan, setPlan] = useState<ChatPlanT | null>(null);
   const [handoff, setHandoff] = useState(false);
+  const handoffBackRef = useRef<HTMLButtonElement>(null);
+  // The button that opened the workspace unmounts; move keyboard focus to the way back.
+  useEffect(() => {
+    if (handoff) handoffBackRef.current?.focus();
+  }, [handoff]);
   const [finishing, setFinishing] = useState(false);
   const [extra, setExtra] = useState("");
   const [completedRequest, setCompletedRequest] = useState("");
@@ -664,19 +763,27 @@ export function AssignmentChat({
           ) : handoff ? (
             <div>
               <button
+                ref={handoffBackRef}
                 type="button"
                 className={`${secondary} mb-4`}
                 onClick={() => setHandoff(false)}
               >
                 ‹ 대화로 돌아가기
               </button>
-              <AssignmentWorkspace
-                materials={materials}
-                chatPlan={plan ?? blankPlan}
-                chatFiles={files}
-                initialRequest={completedRequest}
-                ownerId={selectedThread ? ownerId : undefined}
-                conversationId={selectedThread?.id}
+              <LazyPart
+                render={(attempt) => {
+                  const Workspace = assignmentWorkspaceFor(attempt);
+                  return (
+                    <Workspace
+                      materials={materials}
+                      chatPlan={plan ?? blankPlan}
+                      chatFiles={files}
+                      initialRequest={completedRequest}
+                      ownerId={selectedThread ? ownerId : undefined}
+                      conversationId={selectedThread?.id}
+                    />
+                  );
+                }}
               />
             </div>
           ) : (
@@ -735,7 +842,14 @@ export function AssignmentChat({
                       </details>
                     )}
                     {job.status === "done" && job.payload ? (
-                      <SavedWizardResult tool={job.tool} payload={job.payload} ownerId={ownerId} />
+                      <LazyPart
+                        render={(attempt) => {
+                          const Saved = savedWizardResultFor(attempt);
+                          return (
+                            <Saved tool={job.tool} payload={job.payload ?? {}} ownerId={ownerId} />
+                          );
+                        }}
+                      />
                     ) : job.status === "done" && (job.result || job.evidence.length > 0) ? (
                       <details>
                         <summary className="cursor-pointer py-2 text-sm wght-620">

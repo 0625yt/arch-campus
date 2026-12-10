@@ -1,0 +1,14 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["scripts/**/*.{mjs,ts}"],
+  "project": ["src/**/*.{ts,tsx}", "scripts/**/*.{mjs,ts}", "e2e/**/*.ts"],
+  "ignore": ["desktop/**", "services/**"],
+  "ignoreDependencies": [
+    "file-type",
+    "tailwindcss",
+    "@ai-sdk/provider-utils",
+    "lightningcss",
+    "playwright"
+  ],
+  "ignoreBinaries": ["vercel", "codex"]
+}

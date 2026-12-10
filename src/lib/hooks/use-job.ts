@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { getBrowserSupabase } from "@/lib/supabase/client";
+import type { getBrowserSupabase } from "@/lib/supabase/client";
 
 export type ClientJobStatus = "pending" | "running" | "done" | "error" | "cancelled";
 
@@ -51,6 +51,7 @@ export function useJob(jobId: string | null) {
   const channelRef = useRef<ReturnType<ReturnType<typeof getBrowserSupabase>["channel"]> | null>(
     null,
   );
+  const supabaseRef = useRef<ReturnType<typeof getBrowserSupabase> | null>(null);
 
   useEffect(() => {
     if (!jobId) {
@@ -72,18 +73,33 @@ export function useJob(jobId: string | null) {
       return j.job;
     }
 
+    let finished = false;
+    function releaseRealtime() {
+      if (channelRef.current && supabaseRef.current) {
+        void supabaseRef.current.removeChannel(channelRef.current);
+      }
+      channelRef.current = null;
+    }
+
     function applyJob(next: ClientJobView): boolean {
-      if (cancelled) return true;
+      if (cancelled || finished) return true;
       setJob(next);
       if (TERMINAL_STATUSES.includes(next.status)) {
         setLoading(false);
+        // Done: stop polling and drop the Realtime channel; late callbacks are ignored above.
+        finished = true;
+        if (fallbackTimerRef.current) {
+          clearTimeout(fallbackTimerRef.current);
+          fallbackTimerRef.current = null;
+        }
+        releaseRealtime();
         return true; // 끝
       }
       return false;
     }
 
     function scheduleFallbackPoll() {
-      if (cancelled) return;
+      if (cancelled || finished) return;
       fallbackTimerRef.current = setTimeout(async () => {
         try {
           const next = await fetchOnce();
@@ -113,8 +129,20 @@ export function useJob(jobId: string | null) {
 
       if (cancelled) return;
 
-      // 2) Realtime 구독 — channelRef에 박아두면 effect cleanup이 안전하게 해제
-      const supabase = getBrowserSupabase();
+      // 2) Polling safety net starts first, so a slow or failed Supabase chunk never leaves
+      // the view stuck on "running".
+      scheduleFallbackPoll();
+
+      // 3) Realtime 구독 — channelRef에 박아두면 effect cleanup이 안전하게 해제.
+      // Supabase client is loaded on demand so it stays out of the page's initial JS.
+      let supabase: ReturnType<typeof getBrowserSupabase>;
+      try {
+        supabase = (await import("@/lib/supabase/client")).getBrowserSupabase();
+      } catch {
+        return; // Chunk load failed (offline, new deploy): polling finishes the job view.
+      }
+      if (cancelled || finished) return;
+      supabaseRef.current = supabase;
       const channel = supabase
         .channel(`job:${jobId}`)
         .on(
@@ -146,9 +174,6 @@ export function useJob(jobId: string | null) {
         )
         .subscribe();
       channelRef.current = channel;
-
-      // 3) Realtime 안전망 — 4초 polling fallback
-      scheduleFallbackPoll();
     })().catch(() => {});
 
     return () => {
@@ -157,11 +182,7 @@ export function useJob(jobId: string | null) {
         clearTimeout(fallbackTimerRef.current);
         fallbackTimerRef.current = null;
       }
-      if (channelRef.current) {
-        const supabase = getBrowserSupabase();
-        supabase.removeChannel(channelRef.current);
-        channelRef.current = null;
-      }
+      releaseRealtime();
     };
   }, [jobId]);
 
