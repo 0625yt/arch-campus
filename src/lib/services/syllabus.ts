@@ -391,7 +391,7 @@ function inferScheduleFromText(fullText: string): string[] {
   for (const line of lines) {
     const dayFirst = Array.from(
       line.matchAll(
-        /((?:[월화수목금토일](?:요일)?(?:\s*(?:\/|,|·|&)\s*|\s+및\s+|\s+))*[월화수목금토일](?:요일)?)\s*(\d{1,2}:\d{2})\s*[~\-–—]\s*(\d{1,2}:\d{2})/g,
+        /((?:[월화수목금토일](?:요일)?(?:\s{0,3}(?:\/|,|·|&)\s{0,3}|\s{1,3}및\s{1,3}|\s{1,3})){0,6}[월화수목금토일](?:요일)?)\s{0,3}(\d{1,2}:\d{2})\s{0,3}[~\-–—]\s{0,3}(\d{1,2}:\d{2})/g,
       ),
     );
     for (const match of dayFirst) {
@@ -404,7 +404,7 @@ function inferScheduleFromText(fullText: string): string[] {
 
     const timeFirst = Array.from(
       line.matchAll(
-        /(\d{1,2}:\d{2})\s*[~\-–—]\s*(\d{1,2}:\d{2})\s*\(?(월|화|수|목|금|토|일)(?:요일)?\)?/g,
+        /(\d{1,2}:\d{2})\s{0,3}[~\-–—]\s{0,3}(\d{1,2}:\d{2})\s{0,3}\(?(월|화|수|목|금|토|일)(?:요일)?\)?/g,
       ),
     );
     for (const match of timeFirst) {

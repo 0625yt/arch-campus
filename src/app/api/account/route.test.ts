@@ -78,4 +78,37 @@ describe("DELETE /api/account", () => {
     expect(deleteUser).not.toHaveBeenCalled();
     expect(mocks.recordAudit).not.toHaveBeenCalled();
   });
+
+  it("removes lecture audio before deleting the account", async () => {
+    const deleteUser = vi.fn();
+    const buckets: Record<
+      string,
+      { list: ReturnType<typeof vi.fn>; remove: ReturnType<typeof vi.fn> }
+    > = {
+      materials: {
+        list: vi.fn().mockResolvedValue({ data: [{ name: "material.pdf" }], error: null }),
+        remove: vi.fn().mockResolvedValue({ error: null }),
+      },
+      "lecture-audio": {
+        list: vi.fn().mockResolvedValue({ data: [{ name: "lecture.webm" }], error: null }),
+        remove: vi.fn().mockResolvedValue({ error: { message: "remove failed" } }),
+      },
+    };
+
+    mocks.getAdminSupabase.mockReturnValue({
+      storage: { from: (bucket: string) => buckets[bucket] },
+      auth: { admin: { deleteUser } },
+    });
+
+    const response = await DELETE(
+      new Request("http://localhost/api/account", { method: "DELETE" }),
+    );
+
+    expect(buckets.materials.remove).toHaveBeenCalledWith([`${OWNER_ID}/material.pdf`]);
+    expect(buckets["lecture-audio"].list).toHaveBeenCalledWith(OWNER_ID, expect.anything());
+    expect(buckets["lecture-audio"].remove).toHaveBeenCalledWith([`${OWNER_ID}/lecture.webm`]);
+    expect(response.status).toBe(500);
+    expect(deleteUser).not.toHaveBeenCalled();
+    expect(mocks.recordAudit).not.toHaveBeenCalled();
+  });
 });

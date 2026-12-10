@@ -1,0 +1,55 @@
+name: DAST
+on:
+  workflow_dispatch:
+  schedule:
+    # Mondays 03:47 KST. Scans a local build on the runner, never a deployed site.
+    - cron: "47 18 * * 0"
+  pull_request:
+    paths:
+      - .github/workflows/dast.yml
+permissions:
+  contents: read
+concurrency:
+  group: dast-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  zap-baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54329
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
+      SUPABASE_SERVICE_ROLE_KEY: ci-placeholder
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run build
+      - name: Start the production build on the runner
+        run: |
+          nohup npx next start -p 3000 > next.log 2>&1 &
+          for _ in $(seq 1 30); do
+            curl -fsS -o /dev/null http://127.0.0.1:3000/ && exit 0
+            sleep 2
+          done
+          cat next.log
+          exit 1
+      - name: OWASP ZAP baseline scan (passive, local server only)
+        run: |
+          mkdir -p zap
+          chmod 777 zap
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:2.17.1 \
+            zap-baseline.py -t http://127.0.0.1:3000 -I -r zap-baseline.html -J zap-baseline.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: zap-baseline-report
+          path: |
+            zap/
+            next.log
+          retention-days: 30

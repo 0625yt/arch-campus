@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { Gradebook } from "@/app/dashboard/grades/gradebook";
 import type { CourseListItem } from "@/lib/data/materials";
 
@@ -61,5 +62,6 @@ const courses: CourseListItem[] = [
 ];
 
 export default function GradesPreviewPage() {
+  if (process.env.NODE_ENV === "production") notFound();
   return <Gradebook initialCourses={courses} selectedKey="2026-fall" />;
 }

@@ -13,6 +13,9 @@
 - 코드 검증을 통과한 소스에서 `vercel deploy --prod --skip-domain --yes`로 후보를 만든다. `node scripts/verify-vercel-release.mjs <deployment-id>`로 운영 프로젝트와 준비 상태, 보안 헤더 및 비인증 관리자 접근 차단을 점검한다.
 - 기능 스모크 테스트를 통과한 경우 같은 명령에 `--promote`를 추가한다. 승격 직전에 현재 운영 배포가 바뀌었는지 다시 확인하고, 승격 후 운영 도메인에서 스모크 검사를 반복한다. 기존 배포 ID를 기록해 필요 시 [Instant Rollback](https://vercel.com/docs/instant-rollback)에서 사용한다.
 - 네트워크의 자료와 운영 DB에 접근하지 않고도 저장소 이력은 `gitleaks git --redact --no-banner .`로 검사할 수 있다. GitHub의 Secret Scanning과 Push Protection도 활성화되어 있다.
+- `Security` 워크플로가 PR·main·매주 월요일에 CodeQL(`security-extended`), Semgrep 커뮤니티 규칙, Gitleaks(전체 이력), Bearer 개인정보 리포트를 돌린다. CodeQL·Semgrep·Bearer 결과는 Security 탭에 올라가고 PR을 막지 않는다. Gitleaks는 찾으면 실패한다. Bearer 리포트(`bearer-privacy-report` 산출물)는 코드가 다루는 개인정보 종류와 외부 전송처 목록이라 처리방침의 위탁·국외 이전 표를 갱신할 때 기준으로 쓴다.
+- `DAST` 워크플로는 러너 안에서 띄운 로컬 운영 빌드에만 OWASP ZAP baseline(수동 검사)을 돌린다. 매주 월요일과 수동 실행. 운영 주소에는 돌리지 않는다.
+- 최근 점검 결과는 [2026-12-10 개인정보·보안 점검](audit/2026-12-10-privacy-security-audit.md).
 
 ## HWP 변환 서비스
 

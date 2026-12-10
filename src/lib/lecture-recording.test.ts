@@ -267,4 +267,22 @@ describe("kst month start", () => {
     expect(kstMonthStartIso(new Date("2026-12-31T16:00:00Z"))).toBe("2026-12-31T15:00:00.000Z");
     expect(kstMonthStartIso(new Date("2026-12-05T00:00:00Z"))).toBe("2026-11-30T15:00:00.000Z");
   });
+
+  it("parses normal transcript lines unchanged", () => {
+    const raw = "[00:12] 안녕하세요\n01:02:03 - 내용\n  [1:05]  : text";
+    expect(parseTranscriptLines(raw, { start: 0, end: 4500 })).toEqual([
+      { start: 12, text: "안녕하세요" },
+      { start: 3723, text: "내용" },
+    ]);
+    expect(parseTranscriptLines("  [1:05]  : text", { start: 0, end: 4500 })).toEqual([
+      { start: 65, text: "text" },
+    ]);
+  });
+
+  it("handles one long whitespace-heavy line without catastrophic backtracking", () => {
+    const started = performance.now();
+    parseTranscriptLines(`${"\t0:0".repeat(1500)}\t`, { start: 0, end: 4500 });
+    parseTranscriptLines(`${"\t0:0\t".repeat(1000)}`, { start: 0, end: 4500 });
+    expect(performance.now() - started).toBeLessThan(500);
+  });
 });
