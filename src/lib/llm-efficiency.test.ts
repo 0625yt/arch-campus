@@ -34,7 +34,12 @@ it("blocks repeated confirmed credit errors, preserves another provider and reco
       }),
     )
     .mockResolvedValue("ok");
-  await expect(withProviderCooldown("anthropic", call)).rejects.toThrow("Claude API 크레딧이 부족");
+  const failure = await withProviderCooldown("anthropic", call).catch((error: unknown) => error);
+  // Students see a message about the service; the operator detail stays on the error.
+  expect(failure).toMatchObject({
+    message: expect.not.stringMatching(/크레딧|충전|Claude|Gemini/u),
+    operatorMessage: expect.stringContaining("Claude API 크레딧이 부족"),
+  });
   await expect(withProviderCooldown("anthropic", call)).rejects.toMatchObject({
     name: "ProviderBillingError",
     issue: "credits",
@@ -51,7 +56,9 @@ it("reports the Gemini outstanding-balance response as a billing account issue",
       data: { error: { message: "Your billing account has an outstanding balance" } },
     }),
   );
-  await expect(withProviderCooldown("google", call)).rejects.toThrow("Gemini API 결제 계정 문제");
+  await expect(withProviderCooldown("google", call)).rejects.toMatchObject({
+    operatorMessage: expect.stringContaining("Gemini API 결제 계정 문제"),
+  });
   await expect(withProviderCooldown("google", call)).rejects.toMatchObject({ issue: "account" });
   expect(call).toHaveBeenCalledOnce();
 });

@@ -63,7 +63,7 @@ export function SummaryScrollButtons({ bottomTargetId }: { bottomTargetId: strin
   return (
     <nav
       aria-label="요약 빠른 이동"
-      className="fixed right-5 bottom-[calc(80px+env(safe-area-inset-bottom,0px)+56px)] z-30 flex flex-col gap-2 md:right-6 md:bottom-6 lg:right-8 lg:bottom-8 print:hidden"
+      className="fixed right-3 bottom-[calc(88px+env(safe-area-inset-bottom,0px)+var(--jobs-dock-h,0px)+var(--material-bar-h,0px))] z-30 flex flex-col gap-1.5 md:right-6 md:bottom-6 lg:right-8 lg:bottom-8 print:hidden"
     >
       {showTop && (
         <JumpButton label="맨 위로" onClick={() => jump("top")}>
@@ -97,7 +97,7 @@ function JumpButton({
       aria-label={label}
       aria-controls={controls}
       title={label}
-      className="group inline-flex h-12 w-12 items-center justify-center gap-1.5 rounded-full bg-accent text-on-accent shadow-[0_8px_20px_-6px_rgba(0,0,0,0.35)] ring-4 ring-white/70 transition-[transform,opacity] hover:opacity-90 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-apple-action)] lg:w-auto lg:px-4"
+      className="group inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-full border border-line bg-[var(--glass-bg)] text-fg shadow-[0_6px_16px_-8px_rgba(0,0,0,0.3)] backdrop-blur-xl transition-[transform,opacity] hover:bg-surface-strong active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-apple-action)] lg:w-auto lg:px-4"
     >
       {children}
       <span className="hidden text-[13px] wght-620 lg:inline">{label}</span>

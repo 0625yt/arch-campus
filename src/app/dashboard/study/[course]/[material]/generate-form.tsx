@@ -360,7 +360,7 @@ export function GenerateForm({
                     className={cn(
                       "rounded-full px-3 py-1.5 text-[12.5px] transition-colors",
                       active
-                        ? "wght-560 bg-[var(--color-apple-action)] text-white"
+                        ? "wght-560 bg-[var(--color-apple-action)] text-on-accent"
                         : "wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]",
                     )}
                   >
@@ -553,7 +553,7 @@ export function GenerateForm({
                     className={cn(
                       "max-w-[200px] truncate rounded-full px-3 py-1.5 text-[12px] transition-colors",
                       active
-                        ? "wght-560 bg-[var(--color-apple-action)] text-white"
+                        ? "wght-560 bg-[var(--color-apple-action)] text-on-accent"
                         : reachedMax
                           ? "wght-450 cursor-not-allowed text-[var(--color-apple-muted)]/50"
                           : "wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]",
@@ -586,7 +586,7 @@ export function GenerateForm({
                     className={cn(
                       "rounded-full px-3 py-1.5 text-[12px] transition-colors",
                       active
-                        ? "wght-560 bg-[var(--color-apple-action)] text-white"
+                        ? "wght-560 bg-[var(--color-apple-action)] text-on-accent"
                         : "wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]",
                     )}
                   >
@@ -626,7 +626,7 @@ export function GenerateForm({
 
       {errorMsg && (
         <p
-          className="mt-6 text-[12.5px] wght-450 text-[var(--color-urgent)]"
+          className="mt-6 text-[12.5px] wght-450 text-[var(--color-urgent-strong)]"
           style={{ letterSpacing: "-0.012em" }}
         >
           {errorMsg}
@@ -745,7 +745,7 @@ function FieldGroup({
   return (
     <div className={className}>
       <div className="flex items-baseline gap-2">
-        <h3 className="text-[11px] wght-700 tabular-nums uppercase text-[var(--color-apple-muted)]">
+        <h3 className="text-[11px] wght-700 tabular-nums text-[var(--color-apple-muted)]">
           {label}
         </h3>
         {hint && (

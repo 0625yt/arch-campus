@@ -97,10 +97,7 @@ export function ExamQuestionRow({
       }}
     >
       <div className="flex items-baseline gap-3">
-        <span
-          className="text-[11px] wght-620 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]"
-          style={{ letterSpacing: "0.06em" }}
-        >
+        <span className="text-[11px] wght-620 text-[var(--color-apple-muted)]">
           문제 {displayNumber ?? q.id} · {kindLabel(q.kind)}
           {multiple ? " · 복수 정답" : ""}
           {q.sourceNumber ? ` · 원문 ${q.sourceNumber}번` : ""}
@@ -236,7 +233,7 @@ export function ExamQuestionRow({
       )}
 
       {error && (
-        <p role="alert" className="mt-3 text-sm text-[var(--color-urgent)]">
+        <p role="alert" className="mt-3 text-sm text-[var(--color-urgent-strong)]">
           {error}
         </p>
       )}
@@ -275,7 +272,7 @@ export function ExamQuestionRow({
           {q.answer != null ? (
             <>
               <p
-                className="text-[11px] wght-620 uppercase tracking-[0.06em]"
+                className="text-[11px] wght-620"
                 style={{ letterSpacing: "0.06em", color: "var(--color-apple-action)" }}
               >
                 {isAiGuess ? "AI 추정 정답" : "정답"}
@@ -288,7 +285,9 @@ export function ExamQuestionRow({
                 {isMC && myAnswer && !judgement?.pending && (
                   <span
                     className={`ml-2 text-[12px] wght-560 ${
-                      isCorrect ? "text-[var(--color-apple-success)]" : "text-[var(--color-urgent)]"
+                      isCorrect
+                        ? "text-[var(--color-apple-success)]"
+                        : "text-[var(--color-urgent-strong)]"
                     }`}
                   >
                     {isCorrect
@@ -353,10 +352,7 @@ export function ExamQuestionRow({
           )}
           {q.explanation && (
             <>
-              <p
-                className="mt-4 text-[11px] wght-620 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]"
-                style={{ letterSpacing: "0.06em" }}
-              >
+              <p className="mt-4 text-[11px] wght-620 text-[var(--color-apple-muted)]">
                 해설 · 보기 번호는 원문 기준
               </p>
               <p

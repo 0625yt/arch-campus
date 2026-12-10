@@ -208,9 +208,7 @@ function RequestMoreDialog({
       chromeless
     >
       <div className="w-full max-w-[420px] rounded-t-[20px] bg-white p-5 shadow-[0_20px_60px_rgba(0,0,0,0.18)] sm:rounded-[20px]">
-        <p className="text-[11px] wght-700 uppercase tracking-[0.06em] text-[var(--color-apple-action)]">
-          추가 요청
-        </p>
+        <p className="text-[11px] wght-700 text-[var(--color-apple-action)]">추가 요청</p>
         <h2
           className="mt-1.5 line-clamp-1 text-[17px] wght-620 text-[var(--color-apple-ink)]"
           style={{ letterSpacing: "-0.012em" }}
@@ -251,7 +249,9 @@ function RequestMoreDialog({
           ))}
         </div>
 
-        {error && <p className="mt-3 text-[12.5px] wght-450 text-[var(--color-urgent)]">{error}</p>}
+        {error && (
+          <p className="mt-3 text-[12.5px] wght-450 text-[var(--color-urgent-strong)]">{error}</p>
+        )}
 
         <div className="mt-5 flex items-center justify-end gap-2">
           <button
@@ -266,7 +266,7 @@ function RequestMoreDialog({
             type="button"
             onClick={handleSubmit}
             disabled={submitting}
-            className="inline-flex h-[44px] items-center justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-white transition-colors hover:bg-[var(--color-apple-action-hover)] disabled:opacity-60"
+            className="inline-flex h-[44px] items-center justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-on-accent transition-colors hover:bg-[var(--color-apple-action-hover)] disabled:opacity-60"
           >
             {submitting ? "요청 중…" : "만들기"}
           </button>

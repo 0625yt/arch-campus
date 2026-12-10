@@ -45,7 +45,7 @@ export default async function ReportStructurePage() {
   return (
     <AppleShell width="wide">
       <AppleHeroTopBar back={{ href: "/dashboard/tools", label: "도구" }} chip="과제 · Word" />
-      <ToolWorkbench tool="report-structure" materials={materials}>
+      <ToolWorkbench tool="report-structure" materials={materials} ownerId={ownerId}>
         <header className="pt-2">
           <h1 className="text-3xl wght-700 tracking-tight text-fg sm:text-4xl">리포트 작성</h1>
           <p className="mt-2 max-w-2xl break-keep text-sm leading-relaxed text-fg-muted">
@@ -53,7 +53,7 @@ export default async function ReportStructurePage() {
           </p>
         </header>
         <div className="mt-4 sm:mt-5">
-          <Wizard courses={courses} materials={materials} />
+          <Wizard courses={courses} materials={materials} ownerId={ownerId} />
         </div>
       </ToolWorkbench>
     </AppleShell>

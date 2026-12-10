@@ -1,9 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { OwnWordsField, useOwnWords } from "@/components/own-words";
+import { AiDraftNotice, RewriteInOwnWordsButton } from "@/components/wizard-shell";
+import { copyDraftText } from "@/lib/draft-clipboard";
 import { useJob } from "@/lib/hooks/use-job";
+import { ownWordsStorageKey } from "@/lib/own-words";
 import type { BookReviewOutputT } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
+import { WIZARD_DRAFT_NOTICE } from "@/lib/wizard-limits";
 
 type LengthHint = "short" | "medium" | "long";
 
@@ -21,7 +26,7 @@ const LENGTH_OPTIONS: { value: LengthHint; label: string; sub: string }[] = [
   { value: "long", label: "길게", sub: "단락 7~8개 · 1200~1500자" },
 ];
 
-export function BookReviewWizard() {
+export function BookReviewWizard({ ownerId }: { ownerId?: string }) {
   const [bookTitle, setBookTitle] = useState("");
   const [bookAuthor, setBookAuthor] = useState("");
   const [feeling, setFeeling] = useState("");
@@ -107,8 +112,9 @@ export function BookReviewWizard() {
 
   if (output) {
     return (
-      <ResultView
+      <BookReviewResultView
         output={output}
+        ownerId={ownerId}
         onParaphrase={onParaphrase}
         onReset={resetWizard}
         isParaphrasing={isRunning}
@@ -173,7 +179,7 @@ export function BookReviewWizard() {
                 <button
                   type="button"
                   onClick={() => setNotes(notes.filter((_, idx) => idx !== i))}
-                  className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-coral)]"
+                  className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-urgent-strong)]"
                   aria-label="메모 삭제"
                 >
                   −
@@ -220,7 +226,7 @@ export function BookReviewWizard() {
                 )}
               >
                 <div className="text-[13px]">{opt.label}</div>
-                <div className="mt-0.5 text-[10.5px] wght-450 text-[var(--color-apple-muted)]">
+                <div className="mt-0.5 break-keep text-[11px] wght-450 text-[var(--color-apple-muted)]">
                   {opt.sub}
                 </div>
               </button>
@@ -238,7 +244,7 @@ export function BookReviewWizard() {
           type="submit"
           disabled={!canSubmit || isRunning}
           className={cn(
-            "rounded-full px-5 py-2.5 text-[13.5px] wght-620 transition-all",
+            "min-h-11 shrink-0 whitespace-nowrap rounded-full px-5 py-2.5 text-[13.5px] wght-620 transition-all",
             !canSubmit || isRunning
               ? "cursor-not-allowed bg-[var(--color-apple-hairline)] text-[var(--color-apple-muted)]"
               : "bg-accent text-on-accent hover:-translate-y-px hover:bg-accent hover:shadow-[0_8px_20px_-6px_rgba(0,0,0,0.3)] active:translate-y-0",
@@ -249,7 +255,7 @@ export function BookReviewWizard() {
       </div>
 
       {hasError && (
-        <p className="mt-3 text-[12px] wght-560 text-[var(--color-apple-coral)]">
+        <p className="mt-3 text-[12px] wght-560 text-[var(--color-urgent-strong)]">
           {String(submitError || jobError || job?.errorMessage)}
         </p>
       )}
@@ -310,7 +316,7 @@ function Field({
       <div className="mb-1.5 flex items-baseline gap-1.5">
         <span className="text-[12.5px] wght-560 text-[var(--color-apple-ink)]">{label}</span>
         {required && (
-          <span className="text-[11px] wght-560 text-[var(--color-apple-coral)]">필수</span>
+          <span className="text-[11px] wght-560 text-[var(--color-urgent-strong)]">필수</span>
         )}
         {hint && (
           <span className="text-[11px] wght-450 text-[var(--color-apple-muted)]">{hint}</span>
@@ -338,33 +344,73 @@ function RunningBar({ status }: { status: string }) {
 }
 
 // ─── 결과 화면 — 워터마크 + 본문 + 인용 + 다시쓰기 1급 ──────────
-function ResultView({
+/** `[출처: ...]` lines that keep each quote attached to its paragraph in plain text. */
+function citationLines(paragraph: BookReviewOutputT["paragraphs"][number]) {
+  return paragraph.citations.map((c) => `[출처: ${c.sourceLabel}] "${c.quote}"`);
+}
+
+/** Plain text of the draft with each paragraph's sources right below it. */
+export function bookReviewBodyText(output: BookReviewOutputT) {
+  return output.paragraphs.map((p) => [p.text, ...citationLines(p)].join("\n")).join("\n\n");
+}
+
+/**
+ * Book review result. The first-class action opens an editor where the student rewrites the
+ * draft in their own words (CLAUDE.md §4); asking the AI for another draft is a separate,
+ * secondary action. The rewrite is kept on this device per owner and draft, so the wizard,
+ * a saved conversation job and the history page all restore it. The history page passes no
+ * AI or reset actions.
+ */
+export function BookReviewResultView({
   output,
+  ownerId,
   onParaphrase,
   onReset,
-  isParaphrasing,
+  isParaphrasing = false,
 }: {
   output: BookReviewOutputT;
-  onParaphrase: () => void;
-  onReset: () => void;
-  isParaphrasing: boolean;
+  ownerId?: string;
+  onParaphrase?: () => void;
+  onReset?: () => void;
+  isParaphrasing?: boolean;
 }) {
-  const bodyText = output.paragraphs.map((p) => p.text).join("\n\n");
-  const fullText = `${output.watermark}\n\n${output.title}\n${output.bookTitle} — ${output.bookAuthor || "(저자 미입력)"}\n\n${bodyText}\n\n${output.disclaimer}`;
+  const bodyText = bookReviewBodyText(output);
+  const own = useOwnWords(ownerId ? ownWordsStorageKey(ownerId, "book-review", output) : undefined);
+  const [showDraft, setShowDraft] = useState(false);
+  const [copyStatus, setCopyStatus] = useState("");
+  const editing = own.text !== null && !showDraft;
+  const sources = output.paragraphs.flatMap(citationLines);
+
+  // Copies carry the fixed warning at both ends, never the model's own wording. A rewrite that
+  // dropped every source label still gets the source list, so no quote loses its attribution.
+  const ownBody =
+    own.text !== null && sources.length && !own.text.includes("[출처:")
+      ? `${own.text}\n\n인용 출처\n${sources.join("\n")}`
+      : own.text;
+  const fullText = `${WIZARD_DRAFT_NOTICE}\n\n${output.title}\n${output.bookTitle} — ${output.bookAuthor || "(저자 미입력)"}\n\n${ownBody ?? bodyText}\n\n${WIZARD_DRAFT_NOTICE}`;
 
   async function copyAll() {
     try {
-      await navigator.clipboard.writeText(fullText);
+      await copyDraftText(fullText);
+      setCopyStatus("복사했어요.");
     } catch {
-      /* noop */
+      setCopyStatus("복사 권한을 확인해 주세요.");
     }
   }
 
+  function startRewrite() {
+    setShowDraft(false);
+    own.start(bodyText);
+  }
+
+  const secondary =
+    "min-h-11 rounded-full border border-[var(--color-apple-hairline)] bg-white px-4 text-[12.5px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:bg-[var(--color-apple-pearl)] disabled:cursor-not-allowed disabled:text-[var(--color-apple-muted)]";
+
   return (
     <article className="elev-1 rounded-[22px] bg-white">
-      {/* 머리 워터마크 — 굵게, 절대 못 빠뜨림 */}
-      <header className="rounded-t-[22px] border-b border-[var(--color-apple-hairline)] bg-[var(--color-apple-coral-soft)] px-5 py-3 sm:px-7">
-        <p className="text-[12px] wght-620 text-[var(--color-apple-coral)]">⚠ {output.watermark}</p>
+      {/* 머리 경고 — 굵게, 절대 못 빠뜨림 (CLAUDE.md §4) */}
+      <header className="p-3 pb-0 sm:p-4 sm:pb-0">
+        <AiDraftNotice />
       </header>
 
       <div className="px-5 py-6 sm:px-8 sm:py-9">
@@ -379,52 +425,80 @@ function ResultView({
           {output.bookAuthor && ` — ${output.bookAuthor}`}
         </p>
 
-        <div className="mt-6 space-y-5">
-          {output.paragraphs.map((p, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: 같은 role(body) 단락이 여러 개 가능 — index가 진짜 unique 시그널
-            <Paragraph key={`${p.role}-${i}`} paragraph={p} />
-          ))}
-        </div>
+        {editing ? (
+          <>
+            <OwnWordsField
+              className="mt-6"
+              rows={16}
+              value={own.text ?? ""}
+              onChange={own.update}
+              activation={own.activation}
+              status={own.status}
+              hint="AI 초안을 내 경험과 말투로 고쳐 써요. 인용을 남길 때는 [출처: ...] 표시도 같이 남겨요. 복사하면 고친 글이 들어가요."
+            />
+            {sources.length > 0 && (
+              <section
+                aria-label="인용 출처"
+                className="mt-4 space-y-1.5 border-l-2 border-[var(--color-apple-action)] pl-3"
+              >
+                {sources.map((line, i) => (
+                  <p
+                    // biome-ignore lint/suspicious/noArrayIndexKey: the same quote can appear twice
+                    key={`${line}-${i}`}
+                    className="text-[12px] wght-450 text-[var(--color-apple-muted)]"
+                  >
+                    {line}
+                  </p>
+                ))}
+              </section>
+            )}
+          </>
+        ) : (
+          <div className="mt-6 space-y-5">
+            {output.paragraphs.map((p, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: 같은 role(body) 단락이 여러 개 가능 — index가 진짜 unique 시그널
+              <Paragraph key={`${p.role}-${i}`} paragraph={p} />
+            ))}
+          </div>
+        )}
 
-        {/* 꼬리 약관 */}
-        <p className="mt-8 rounded-[10px] bg-[var(--color-apple-pearl)] px-3.5 py-2.5 text-[11.5px] wght-450 text-[var(--color-apple-muted)]">
-          {output.disclaimer}
-        </p>
+        {/* 꼬리 경고 */}
+        <AiDraftNotice className="mt-8" />
       </div>
 
       {/* 액션 바 — 다시 쓰기가 가장 크고 눈에 띄어야 함 (§4 정책) */}
       <footer className="flex flex-col gap-3 rounded-b-[22px] border-t border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7">
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={copyAll}
-            className="rounded-full border border-[var(--color-apple-hairline)] bg-white px-4 py-2 text-[12.5px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:bg-[var(--color-apple-pearl)]"
-          >
-            전체 복사
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={copyAll} className={secondary}>
+            {own.text === null ? "전체 복사" : "고친 글 복사"}
           </button>
-          <button
-            type="button"
-            onClick={onReset}
-            className="rounded-full border border-[var(--color-apple-hairline)] bg-white px-4 py-2 text-[12.5px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:bg-[var(--color-apple-pearl)]"
-          >
-            새 책으로
-          </button>
+          {editing && (
+            <button type="button" onClick={() => setShowDraft(true)} className={secondary}>
+              AI 초안 보기
+            </button>
+          )}
+          {onParaphrase && (
+            <button
+              type="button"
+              onClick={onParaphrase}
+              disabled={isParaphrasing}
+              className={secondary}
+            >
+              {isParaphrasing ? "새 초안 만드는 중…" : "AI 초안 새로 받기"}
+            </button>
+          )}
+          {onReset && (
+            <button type="button" onClick={onReset} className={secondary}>
+              새 책으로
+            </button>
+          )}
+          <span role="status" className="text-[12px] text-[var(--color-apple-muted)]">
+            {copyStatus}
+          </span>
         </div>
 
-        {/* 다시 쓰기 — 1급 액션 (가장 크고 검은색 검정) */}
-        <button
-          type="button"
-          onClick={onParaphrase}
-          disabled={isParaphrasing}
-          className={cn(
-            "rounded-full px-5 py-2.5 text-[13.5px] wght-620 transition-all",
-            isParaphrasing
-              ? "cursor-not-allowed bg-[var(--color-apple-hairline)] text-[var(--color-apple-muted)]"
-              : "bg-accent text-on-accent hover:-translate-y-px hover:shadow-[0_8px_20px_-6px_rgba(0,0,0,0.3)] active:translate-y-0",
-          )}
-        >
-          {isParaphrasing ? "다시 쓰는 중…" : "✍ 내 표현으로 다시 쓰기"}
-        </button>
+        {/* 다시 쓰기 — 1급 액션 (가장 크게): 학생이 직접 고쳐 쓰는 편집 칸을 연다 */}
+        <RewriteInOwnWordsButton onClick={startRewrite} />
       </footer>
     </article>
   );

@@ -17,6 +17,7 @@ import {
   downloadAssignment,
 } from "@/lib/assignment-export";
 import type { AssignmentSourceT } from "@/lib/assignment-workspace";
+import { copyDraftText } from "@/lib/draft-clipboard";
 import { keyedItems } from "@/lib/keyed-items";
 import type { AssignmentTableT, WizardSourceReferenceT } from "@/lib/schemas";
 import { createSourceLocator } from "@/lib/source-grounding";
@@ -180,6 +181,7 @@ export function WizardDraft({
   parts,
   guide = false,
   draftKey,
+  syncOwnerId,
   assignment,
 }: {
   assignment?: AssignmentEditor;
@@ -187,6 +189,8 @@ export function WizardDraft({
   label: string;
   guide?: boolean;
   draftKey?: string;
+  /** The account the editor was opened for; saves stop if the browser signs in as another. */
+  syncOwnerId?: string;
 } & ({ format: "docx"; parts: AssignmentPart[] } | { format: "pptx"; parts: AssignmentSlide[] })) {
   const [edits, setEdits] = useState<Record<number, string>>({});
   const [lastPart, setLastPart] = useState<number>();
@@ -231,6 +235,7 @@ export function WizardDraft({
         ? await loadAssignmentState<AssignmentSnapshot<AssignmentEdits> | null>(
             "drafts",
             jobId,
+            syncOwnerId,
           ).catch(() => undefined)
         : undefined;
       if (cancelled) return;
@@ -263,7 +268,7 @@ export function WizardDraft({
     function retry() {
       const next = pending.current;
       if (next)
-        void syncAssignmentState("drafts", next).then((result) => {
+        void syncAssignmentState("drafts", next, syncOwnerId).then((result) => {
           if (!cancelled && pending.current === next) setSyncStatus(result);
         });
     }
@@ -277,7 +282,7 @@ export function WizardDraft({
       window.removeEventListener("online", retry);
       window.removeEventListener("pagehide", retry);
     };
-  }, [draftKey, jobId, title]);
+  }, [draftKey, jobId, title, syncOwnerId]);
 
   function edit(partId: number, text: string) {
     const next = { ...edits, [partId]: text };
@@ -298,7 +303,7 @@ export function WizardDraft({
     setSyncStatus("saving");
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
-      void syncAssignmentState("drafts", item).then((result) => {
+      void syncAssignmentState("drafts", item, syncOwnerId).then((result) => {
         if (pending.current === item) setSyncStatus(result);
       });
     }, 600);
@@ -388,8 +393,7 @@ export function WizardDraft({
   return (
     <section className="rounded-[18px] bg-white p-4 sm:p-9">
       <h3 className="text-lg wght-620">{label}</h3>
-      <p className="mt-2 text-sm text-[var(--color-apple-muted)]">{WIZARD_DRAFT_NOTICE}</p>
-      <p className="mt-1 text-sm text-[var(--color-apple-muted)]">
+      <p className="mt-2 text-sm text-[var(--color-apple-muted)]">
         {format === "pptx"
           ? "아래에서 수정한 대본은 PPT의 발표자 노트에 들어가요."
           : "본문과 표를 Word에서 이어서 편집할 수 있어요."}
@@ -408,7 +412,7 @@ export function WizardDraft({
             <p className="mt-2 break-words">작성할 부분 · {review.missing.join(", ")}</p>
           )}
           {review.unknownReferences.length > 0 && (
-            <ul className="mt-2 space-y-1 text-[var(--color-urgent)]">
+            <ul className="mt-2 space-y-1 text-[var(--color-urgent-strong)]">
               {review.unknownReferences.map(({ heading, ids }, index) => (
                 <li key={`${heading}-${parts[index]?.id ?? index}`}>
                   {heading}의 인용 표시 {ids.join(", ")}에 연결된 원문이 없어요.
@@ -469,7 +473,7 @@ export function WizardDraft({
                 id={`${editorId}-${part.id}`}
                 disabled={loading}
                 rows={part.text ? 5 : 2}
-                className="mt-1 block w-full rounded-xl border border-[var(--color-apple-hairline)] px-3 py-2 text-sm leading-relaxed wght-450"
+                className="mt-1 block w-full rounded-xl border border-[var(--color-apple-hairline)] px-3 py-2 text-sm leading-relaxed wght-450 transition-colors focus:border-[var(--color-apple-action)] focus:shadow-[0_0_0_3px_var(--color-accent-soft)]"
                 placeholder="내 표현으로 작성"
                 value={edits[part.id] ?? part.text ?? ""}
                 onChange={(event) => edit(part.id, event.currentTarget.value)}
@@ -487,7 +491,8 @@ export function WizardDraft({
               ? "수정본을 불러오는 중"
               : editSaveFailed && syncStatus !== "saved"
                 ? "이 기기에 수정본을 저장하지 못했어요."
-                : assignmentSyncLabels[syncStatus] || "수정본은 자동 저장돼요."}
+                : assignmentSyncLabels[syncStatus] ||
+                  (jobId ? "수정본은 자동 저장돼요." : "수정본은 이 기기에 자동 저장돼요.")}
           </span>
         )}
         <button
@@ -495,7 +500,7 @@ export function WizardDraft({
           className="min-h-11 rounded-lg border border-line-strong px-4 py-2 text-sm hover:bg-surface-strong"
           onClick={async () => {
             try {
-              await navigator.clipboard.writeText(documentText);
+              await copyDraftText(documentText);
               setStatus("수정본을 복사했어요.");
             } catch {
               setStatus("복사할 수 없어요. 다운로드로 저장해 주세요.");

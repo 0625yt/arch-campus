@@ -105,7 +105,7 @@ export function CalendarLinksDialog({ open, onClose }: { open: boolean; onClose:
           </p>
           {!ready && !error && <p role="status">구독 정보를 확인하는 중이에요.</p>}
           {error && (
-            <p role="alert" className="text-[var(--color-urgent)]">
+            <p role="alert" className="text-[var(--color-urgent-strong)]">
               {error}
             </p>
           )}
@@ -124,7 +124,7 @@ export function CalendarLinksDialog({ open, onClose }: { open: boolean; onClose:
                   </label>
                   <button
                     type="button"
-                    className="min-h-11 rounded-lg bg-[var(--color-apple-action)] px-4 font-semibold text-white"
+                    className="min-h-11 rounded-lg bg-[var(--color-apple-action)] px-4 font-semibold text-on-accent"
                     onClick={async () => {
                       try {
                         await navigator.clipboard.writeText(address);
@@ -147,7 +147,7 @@ export function CalendarLinksDialog({ open, onClose }: { open: boolean; onClose:
                     type="button"
                     onClick={() => void change("POST")}
                     disabled={loading}
-                    className="min-h-11 rounded-lg bg-[var(--color-apple-action)] px-4 font-semibold text-white disabled:opacity-60"
+                    className="min-h-11 rounded-lg bg-[var(--color-apple-action)] px-4 font-semibold text-on-accent disabled:opacity-60"
                   >
                     {issuedAt ? "새 주소 발급" : "구독 주소 만들기"}
                   </button>
@@ -166,7 +166,7 @@ export function CalendarLinksDialog({ open, onClose }: { open: boolean; onClose:
                   type="button"
                   onClick={() => void change("DELETE")}
                   disabled={loading}
-                  className="min-h-11 rounded-lg px-3 text-[var(--color-urgent)] hover:bg-surface-strong disabled:opacity-60"
+                  className="min-h-11 rounded-lg px-3 text-[var(--color-urgent-strong)] hover:bg-surface-strong disabled:opacity-60"
                 >
                   구독 해제
                 </button>

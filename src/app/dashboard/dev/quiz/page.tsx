@@ -167,7 +167,7 @@ export default function DevQuizPage() {
       </header>
 
       {error && (
-        <div className="mb-4 rounded-[12px] bg-[var(--color-urgent-soft)] px-4 py-3 text-[13px] wght-560 text-[var(--color-urgent)]">
+        <div className="mb-4 rounded-[12px] bg-[var(--color-urgent-soft)] px-4 py-3 text-[13px] wght-560 text-[var(--color-urgent-strong)]">
           {error}
         </div>
       )}
@@ -244,7 +244,7 @@ export default function DevQuizPage() {
           <button
             type="submit"
             disabled={loading || !file}
-            className="mt-2 inline-flex h-[44px] items-center justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[15px] wght-560 text-white transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] disabled:opacity-50"
+            className="mt-2 inline-flex h-[44px] items-center justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[15px] wght-560 text-on-accent transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] disabled:opacity-50"
           >
             {loading ? "문제 만드는 중…" : "문제 만들기"}
           </button>
@@ -329,7 +329,7 @@ export default function DevQuizPage() {
               onClick={onSubmit}
               type="button"
               disabled={loading || Object.keys(answers).length < quiz.total}
-              className="inline-flex h-[44px] flex-[2] items-center justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[15px] wght-560 text-white transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] disabled:opacity-50"
+              className="inline-flex h-[44px] flex-[2] items-center justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[15px] wght-560 text-on-accent transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] disabled:opacity-50"
             >
               {loading
                 ? "채점 중…"
@@ -375,7 +375,9 @@ export default function DevQuizPage() {
                   </p>
                   <span
                     className={`text-[12px] wght-620 ${
-                      r.correct ? "text-[var(--color-apple-success)]" : "text-[var(--color-urgent)]"
+                      r.correct
+                        ? "text-[var(--color-apple-success)]"
+                        : "text-[var(--color-urgent-strong)]"
                     }`}
                   >
                     {r.correct ? "정답" : "오답"}
@@ -396,7 +398,7 @@ export default function DevQuizPage() {
                           isAnswer
                             ? "bg-[color:rgba(52,199,89,0.12)] text-[var(--color-apple-ink)]"
                             : wrongPick
-                              ? "bg-[var(--color-urgent-soft)] text-[var(--color-urgent)]"
+                              ? "bg-[var(--color-urgent-soft)] text-[var(--color-urgent-strong)]"
                               : "bg-[var(--color-apple-pearl)] text-[var(--color-apple-muted)]"
                         }`}
                       >
@@ -408,7 +410,7 @@ export default function DevQuizPage() {
                           </span>
                         )}
                         {wrongPick && (
-                          <span className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-urgent)]">
+                          <span className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-urgent-strong)]">
                             내 답
                           </span>
                         )}
@@ -442,7 +444,7 @@ export default function DevQuizPage() {
             <button
               onClick={reset}
               type="button"
-              className="inline-flex h-[44px] flex-1 items-center justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[15px] wght-560 text-white transition-all duration-150 hover:bg-[var(--color-apple-action-hover)]"
+              className="inline-flex h-[44px] flex-1 items-center justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[15px] wght-560 text-on-accent transition-all duration-150 hover:bg-[var(--color-apple-action-hover)]"
             >
               새 문제 만들기
             </button>

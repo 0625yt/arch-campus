@@ -196,7 +196,7 @@ export default async function MaterialDetailPage({
         )}
 
         {!isExamType && quizJob?.status === "error" && quizJob.errorMessage && (
-          <p role="status" className="mt-6 text-sm text-[var(--color-urgent)]">
+          <p role="status" className="mt-6 text-sm text-[var(--color-urgent-strong)]">
             {quizJob.errorMessage}
           </p>
         )}
@@ -345,7 +345,7 @@ function ExtractExamEmpty({
         {isErrorState && (
           <span
             aria-hidden
-            className="mx-auto mb-4 flex h-7 w-7 items-center justify-center rounded-full bg-[#fde8eb] text-[14px] wght-700 text-[var(--color-urgent)]"
+            className="mx-auto mb-4 flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-urgent-soft)] text-[14px] wght-700 text-[var(--color-urgent-strong)]"
           >
             !
           </span>
@@ -556,10 +556,7 @@ function MaterialQuizzes({
   return (
     <section className={className}>
       <header className="flex items-baseline justify-between gap-3">
-        <h2
-          className="text-[14px] wght-620 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]"
-          style={{ letterSpacing: "0.06em" }}
-        >
+        <h2 className="text-[14px] wght-620 text-[var(--color-apple-muted)]">
           이 자료로 만든 문제 · {quizzes.length}세트
         </h2>
         <Link
@@ -585,7 +582,7 @@ function MaterialQuizzes({
               >
                 <div className="flex items-baseline justify-between gap-3">
                   <span
-                    className="text-[11px] wght-560 uppercase tracking-[0.06em]"
+                    className="text-[11px] wght-560"
                     style={{ color: dotColor, letterSpacing: "0.06em" }}
                   >
                     {q.difficulty} · {q.questionCount}문제
@@ -621,7 +618,7 @@ function MaterialQuizzes({
                 </p>
                 {hasWrong && (
                   <div className="mt-2 flex items-center justify-between gap-2 border-t border-[var(--color-apple-hairline)] pt-2">
-                    <span className="text-[11.5px] wght-620 text-[var(--color-urgent)]">
+                    <span className="text-[11.5px] wght-620 text-[var(--color-urgent-strong)]">
                       오답 {wrongCount}문제 복습 →
                     </span>
                     <span className="text-[10.5px] wght-450 text-[var(--color-apple-muted)]">

@@ -64,7 +64,7 @@ export function ResetPanel() {
     return (
       <div className="mt-10">
         <p
-          className="rounded-[10px] bg-[var(--color-urgent-soft)] px-4 py-4 text-center text-[13px] leading-[1.6] wght-450 text-[var(--color-urgent)]"
+          className="rounded-[10px] bg-[var(--color-urgent-soft)] px-4 py-4 text-center text-[13px] leading-[1.6] wght-450 text-[var(--color-urgent-strong)]"
           style={{ letterSpacing: "-0.012em" }}
         >
           링크가 만료됐거나 잘못된 링크예요.
@@ -130,7 +130,7 @@ export function ResetPanel() {
 
       {errorMsg && (
         <p
-          className="mt-2 rounded-[10px] bg-[var(--color-urgent-soft)] px-4 py-3 text-center text-[13px] wght-450 text-[var(--color-urgent)]"
+          className="mt-2 rounded-[10px] bg-[var(--color-urgent-soft)] px-4 py-3 text-center text-[13px] wght-450 text-[var(--color-urgent-strong)]"
           style={{ letterSpacing: "-0.012em" }}
         >
           {errorMsg}

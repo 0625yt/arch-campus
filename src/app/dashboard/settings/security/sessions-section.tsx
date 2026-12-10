@@ -53,7 +53,7 @@ export function SessionsSection({ className }: { className?: string }) {
               type="button"
               onClick={() => setConfirming(true)}
               disabled={busy}
-              className="rounded-full border border-[var(--color-urgent)] bg-white px-4 py-2 text-[13.5px] wght-560 text-[var(--color-urgent)] hover:bg-[var(--color-urgent)]/5 disabled:opacity-50"
+              className="rounded-full border border-[var(--color-urgent)] bg-white px-4 py-2 text-[13.5px] wght-560 text-[var(--color-urgent-strong)] hover:bg-[var(--color-urgent)]/5 disabled:opacity-50"
               style={{ letterSpacing: "-0.012em" }}
             >
               모든 기기에서 로그아웃
@@ -93,7 +93,7 @@ export function SessionsSection({ className }: { className?: string }) {
         )}
         {error && (
           <p
-            className="mt-3 text-[12.5px] wght-450 text-[var(--color-urgent)]"
+            className="mt-3 text-[12.5px] wght-450 text-[var(--color-urgent-strong)]"
             style={{ letterSpacing: "-0.012em" }}
           >
             {error}

@@ -56,7 +56,7 @@ export function SelfAssessmentControl({
         {busy ? "저장 중…" : selfAssessed ? "자동 채점으로 되돌리기" : "내 답을 정답으로 인정"}
       </button>
       {error && (
-        <p role="alert" className="text-[var(--color-urgent)]">
+        <p role="alert" className="text-[var(--color-urgent-strong)]">
           {error}
         </p>
       )}

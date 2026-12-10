@@ -86,7 +86,7 @@ export default async function AdminUsagePage({
         </label>
         <button
           type="submit"
-          className="min-h-11 rounded-lg bg-[var(--color-apple-action)] px-4 text-sm font-semibold text-white"
+          className="min-h-11 rounded-lg bg-[var(--color-apple-action)] px-4 text-sm font-semibold text-on-accent"
         >
           조회
         </button>
@@ -164,7 +164,7 @@ export default async function AdminUsagePage({
                   )}
                 </>
               ) : (
-                <p role="alert" className="mt-2 text-sm text-[var(--color-urgent)]">
+                <p role="alert" className="mt-2 text-sm text-[var(--color-urgent-strong)]">
                   계정 상세를 불러오지 못했어요.
                 </p>
               )}

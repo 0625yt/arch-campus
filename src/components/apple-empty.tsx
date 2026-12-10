@@ -49,7 +49,7 @@ const CTA_CLASS = {
   primary:
     "inline-flex h-[44px] items-center rounded-full bg-accent px-6 text-[14px] wght-560 text-on-accent transition-opacity hover:opacity-90",
   action:
-    "inline-flex h-[44px] items-center rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-white transition-all hover:bg-[var(--color-apple-action-hover)]",
+    "inline-flex h-[44px] items-center rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-on-accent transition-all hover:bg-[var(--color-apple-action-hover)]",
   ghost:
     "inline-flex h-[44px] items-center rounded-full border border-[var(--color-apple-hairline)] bg-white px-6 text-[14px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:border-[var(--color-apple-action)]/40 hover:text-[var(--color-apple-action)]",
 } as const;
@@ -79,8 +79,8 @@ export function AppleEmptyState({
     >
       {eyebrow && (
         <p
-          className="text-[12px] wght-560 uppercase tracking-[0.06em]"
-          style={{ color: eyebrowColor }}
+          className="text-[12px] wght-560"
+          style={{ color: `color-mix(in srgb, ${eyebrowColor} 60%, var(--color-fg))` }}
         >
           {eyebrow}
         </p>

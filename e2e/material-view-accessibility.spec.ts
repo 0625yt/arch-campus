@@ -132,3 +132,183 @@ test("요약에서 맨 아래로 이동하면 문제 영역에 초점이 가고 
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await expect(jump).toBeInViewport();
 });
+
+test.describe("휴대폰 폭", () => {
+  // The preview's mock desktop header overflows at 390px; without isMobile the layout viewport
+  // stays at the phone width, which is what the real dashboard (no overflow) gives.
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: false, hasTouch: true });
+
+  test("휴대폰 자료 화면의 질문 바와 채팅은 애니메이션 뒤에도 화면에 붙어 있다", async ({
+    page,
+  }) => {
+    await page.goto("/dev/landing-material-preview");
+
+    // The real page wraps MaterialView in `fade-up`; its finished animation keeps a transform.
+    await page.evaluate(async () => {
+      const section = document.getElementById("arch-summary-wrap")?.closest("section");
+      if (!section) throw new Error("MaterialView section not found");
+      section.classList.add("fade-up");
+      await Promise.all(section.getAnimations().map((animation) => animation.finished));
+    });
+
+    const bar = page.locator("[data-material-phone-bar]");
+    await page.evaluate(() => window.scrollTo({ top: 900, behavior: "instant" }));
+    const viewportHeight = await page.evaluate(() => window.innerHeight);
+    const tabBarTop = viewportHeight - 80;
+    const barBox = await bar.boundingBox();
+    expect(barBox).not.toBeNull();
+    // Stays in view, just above where the tab bar sits, after scrolling.
+    expect(barBox!.y).toBeGreaterThan(tabBarTop - 120);
+    expect(barBox!.y + barBox!.height).toBeLessThanOrEqual(tabBarTop + 1);
+
+    // The jump buttons sit above the bar instead of on top of it.
+    const jump = page.getByRole("button", { name: /맨 (위|아래)로/ }).first();
+    const jumpBox = await jump.boundingBox();
+    expect(jumpBox!.y + jumpBox!.height).toBeLessThanOrEqual(barBox!.y + 1);
+
+    await bar.getByRole("button", { name: "질문하기" }).click();
+    const chat = page.getByRole("complementary", { name: "자료 챗" });
+    await expect(chat).toBeVisible();
+    const chatBox = await chat.boundingBox();
+    expect(Math.round(chatBox!.y)).toBe(0);
+    expect(chatBox!.height).toBeLessThanOrEqual(viewportHeight + 1);
+    await expect(bar).toHaveCount(0);
+  });
+});
+
+test.describe("자료 채팅 목록", () => {
+  test.use({ viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false });
+
+  test("대화 목록을 한 번 못 불러와도 창을 다시 열면 다시 불러온다", async ({ page }) => {
+    // Fail until the test flips this; dev StrictMode may fetch the list twice per open.
+    let failing = true;
+    let callsAfterRecovery = 0;
+    await page.route("**/api/chat/threads?materialId=*", async (route) => {
+      if (failing) {
+        await route.fulfill({ status: 500, json: { ok: false, error: "잠시 문제가 있어요" } });
+        return;
+      }
+      callsAfterRecovery += 1;
+      await route.fulfill({
+        json: {
+          ok: true,
+          threads: [
+            {
+              id: "thread-1",
+              title: "간격 효과 질문",
+              last_message_at: "2026-12-09T10:00:00Z",
+              created_at: "2026-12-09T09:00:00Z",
+            },
+          ],
+        },
+      });
+    });
+    await page.route("**/api/chat/threads/thread-1/messages", async (route) => {
+      await route.fulfill({
+        json: {
+          ok: true,
+          messages: [
+            {
+              id: "m1",
+              role: "assistant",
+              content: "간격 효과는 나눠서 복습할 때 오래 남는다는 뜻이에요.",
+              citations: [],
+              created_at: "2026-12-09T10:00:00Z",
+            },
+          ],
+        },
+      });
+    });
+
+    await page.goto("/dev/landing-material-preview");
+    const open = page.getByRole("button", { name: "이 자료 같이 보기" });
+    const chat = page.getByRole("complementary", { name: "자료 챗" });
+
+    await open.click();
+    await expect(chat.getByText("잠시 문제가 있어요")).toBeVisible();
+    failing = false;
+    await chat.getByRole("button", { name: "닫기" }).click();
+    await expect(chat).toHaveCount(0);
+
+    await open.click();
+    await expect(
+      chat.getByText("간격 효과는 나눠서 복습할 때 오래 남는다는 뜻이에요."),
+    ).toBeVisible();
+    await expect(chat.getByText("잠시 문제가 있어요")).toHaveCount(0);
+    expect(callsAfterRecovery).toBeGreaterThan(0);
+  });
+
+  test("목록을 못 불러온 뒤 시작한 대화는 다시 열어도 바뀌지 않는다", async ({ page }) => {
+    let failing = true;
+    let historyCalls = 0;
+    await page.route("**/api/chat/threads?materialId=*", async (route) => {
+      if (failing) {
+        await route.fulfill({ status: 500, json: { ok: false, error: "잠시 문제가 있어요" } });
+        return;
+      }
+      await route.fulfill({
+        json: {
+          ok: true,
+          threads: [
+            {
+              id: "thread-old",
+              title: "예전 대화",
+              last_message_at: "2026-12-08T10:00:00Z",
+              created_at: "2026-12-08T09:00:00Z",
+            },
+          ],
+        },
+      });
+    });
+    await page.route("**/api/chat/threads", async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      await route.fulfill({ json: { ok: true, threadId: "thread-new", title: "새 질문" } });
+    });
+    await page.route("**/api/chat/threads/thread-new/messages", async (route) => {
+      const data = (part: object) => `data: ${JSON.stringify(part)}\n\n`;
+      await route.fulfill({
+        status: 200,
+        contentType: "text/event-stream",
+        body:
+          data({ type: "start", messageId: "a1" }) +
+          data({ type: "text-delta", delta: "인출 연습은 떠올려 보는 연습이에요." }) +
+          "data: [DONE]\n\n",
+      });
+    });
+    await page.route("**/api/chat/threads/thread-old/messages", async (route) => {
+      historyCalls += 1;
+      await route.fulfill({
+        json: {
+          ok: true,
+          messages: [
+            {
+              id: "old-1",
+              role: "assistant",
+              content: "예전 대화의 답이에요.",
+              citations: [],
+              created_at: "2026-12-08T10:00:00Z",
+            },
+          ],
+        },
+      });
+    });
+
+    await page.goto("/dev/landing-material-preview");
+    const open = page.getByRole("button", { name: "이 자료 같이 보기" });
+    const chat = page.getByRole("complementary", { name: "자료 챗" });
+
+    await open.click();
+    await expect(chat.getByText("잠시 문제가 있어요")).toBeVisible();
+    await chat.getByPlaceholder("이 자료에 대해 물어보기…").fill("인출 연습이 뭐야?");
+    await chat.getByRole("button", { name: "전송" }).click();
+    await expect(chat.getByText("인출 연습은 떠올려 보는 연습이에요.")).toBeVisible();
+
+    failing = false;
+    await chat.getByRole("button", { name: "닫기" }).click();
+    await open.click();
+    await expect(chat.getByText("대화 2개")).toBeVisible();
+    await expect(chat.getByText("인출 연습은 떠올려 보는 연습이에요.")).toBeVisible();
+    await expect(chat.getByText("예전 대화의 답이에요.")).toHaveCount(0);
+    expect(historyCalls).toBe(0);
+  });
+});

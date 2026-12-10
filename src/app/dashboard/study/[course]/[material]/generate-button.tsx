@@ -76,8 +76,8 @@ export function GenerateButton({
           onClick={() => setOpen(true)}
           className={
             variant === "primary"
-              ? "group inline-flex h-[48px] items-center justify-center rounded-full bg-[var(--color-apple-action)] px-7 text-[15px] wght-560 text-white transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] active:scale-[0.97]"
-              : "group inline-flex h-[36px] items-center justify-center rounded-full bg-[var(--color-apple-action)] px-5 text-[14px] wght-450 text-white transition-colors hover:bg-[var(--color-apple-action-hover)]"
+              ? "group inline-flex h-[48px] items-center justify-center rounded-full bg-[var(--color-apple-action)] px-7 text-[15px] wght-560 text-on-accent transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] active:scale-[0.97]"
+              : "group inline-flex h-[36px] items-center justify-center rounded-full bg-[var(--color-apple-action)] px-5 text-[14px] wght-450 text-on-accent transition-colors hover:bg-[var(--color-apple-action-hover)]"
           }
           style={{ letterSpacing: "-0.012em" }}
         >

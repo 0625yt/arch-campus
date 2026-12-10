@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readChatResponse } from "@/lib/chat-client";
+import { clientErrorMessage } from "@/lib/client-error";
 import { ChatComposer } from "./chat-composer";
 import { ChatEmptyState } from "./chat-empty-state";
 import { type ChatBubble, ChatMessageList } from "./chat-message-list";
@@ -41,30 +42,36 @@ export function ChatPanel({
   const [pendingAssistant, setPendingAssistant] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // hydrated unlocks the composer after the first list attempt, even a failed one.
   const [hydrated, setHydrated] = useState(false);
+  // listLoaded stays false after a failure so the next open retries the list.
+  const [listLoaded, setListLoaded] = useState(false);
+  // Mirrors for async callbacks: a retry must not replace a conversation started meanwhile.
+  const threadIdRef = useRef<string | null>(null);
+  const busyRef = useRef(false);
+  useEffect(() => {
+    threadIdRef.current = threadId;
+    busyRef.current = busy;
+  }, [threadId, busy]);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   // 특정 thread의 메시지 로드 — 선택 변경 시 재사용
   const loadMessagesFor = useCallback(async (id: string) => {
-    try {
-      const res = await fetch(`/api/chat/threads/${id}/messages`);
-      const body = (await res.json()) as {
-        ok: boolean;
-        messages?: ChatBubble[];
-        error?: string;
-      };
-      if (body.ok) setMessages(body.messages ?? []);
-    } catch {
-      // 일시 오류는 빈 상태로 둠
-      setMessages([]);
-    }
+    const history = await fetchMessages(id);
+    if (history) setMessages(history);
   }, []);
 
-  // open 시점에 기존 thread 목록 fetch → 가장 최근 하나 자동 선택
+  // open 시점에 기존 thread 목록 fetch → 가장 최근 하나 자동 선택.
+  // After a failed load the student may already be chatting, so a retry only adds the
+  // missing threads and opens the most recent one if nothing else is open or sending.
   useEffect(() => {
-    if (!open || hydrated) return;
+    if (!open || listLoaded) return;
     let cancelled = false;
+    const failWith = (message: string) => {
+      setError(message);
+      setHydrated(true);
+    };
     (async () => {
       try {
         const res = await fetch(`/api/chat/threads?materialId=${materialId}`);
@@ -75,29 +82,37 @@ export function ChatPanel({
         };
         if (cancelled) return;
         if (!body.ok) {
-          setError(body.error ?? "스레드 조회 실패");
-          setHydrated(true);
+          failWith(body.error ?? "대화 목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.");
           return;
         }
         const list = body.threads ?? [];
-        setThreads(list);
+        setThreads((prev) => [
+          ...prev.filter((local) => !list.some((t) => t.id === local.id)),
+          ...list,
+        ]);
         const recent = list[0];
-        if (recent) {
-          setThreadId(recent.id);
-          await loadMessagesFor(recent.id);
+        if (recent && threadIdRef.current === null && !busyRef.current) {
+          const history = await fetchMessages(recent.id);
+          if (cancelled) return;
+          if (threadIdRef.current === null && !busyRef.current) {
+            setThreadId(recent.id);
+            setMessages(history ?? []);
+          }
         }
+        setError(null);
+        setListLoaded(true);
         setHydrated(true);
       } catch (e) {
-        if (!cancelled) {
-          setError(e instanceof Error ? e.message : "조회 실패");
-          setHydrated(true);
-        }
+        if (cancelled) return;
+        failWith(
+          clientErrorMessage(e, "대화 목록을 불러오지 못했어요. 연결을 확인하고 다시 열어 주세요."),
+        );
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [open, materialId, hydrated, loadMessagesFor]);
+  }, [open, materialId, listLoaded]);
 
   // thread 선택 — 다른 대화로 전환
   const selectThread = useCallback(
@@ -134,7 +149,7 @@ export function ChatPanel({
       }
       setThreads((prev) => prev.map((t) => (t.id === id ? { ...t, title: nextTitle } : t)));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "네트워크 오류");
+      setError(clientErrorMessage(e, "연결이 잠시 끊겼어요. 다시 시도해 주세요."));
     }
   }, []);
 
@@ -160,7 +175,7 @@ export function ChatPanel({
           }
         }
       } catch (e) {
-        setError(e instanceof Error ? e.message : "네트워크 오류");
+        setError(clientErrorMessage(e, "연결이 잠시 끊겼어요. 다시 시도해 주세요."));
       }
     },
     [threadId, threads, loadMessagesFor],
@@ -213,7 +228,7 @@ export function ChatPanel({
             ...prev,
           ]);
         } catch (e) {
-          setError(e instanceof Error ? e.message : "네트워크 오류");
+          setError(clientErrorMessage(e, "연결이 잠시 끊겼어요. 다시 시도해 주세요."));
           setBusy(false);
           return;
         }
@@ -254,7 +269,7 @@ export function ChatPanel({
         if (accumulated) {
           setMessages((prev) => [...prev, createAssistantBubble(accumulated)]);
         }
-        setError(e instanceof Error ? e.message : "네트워크 오류");
+        setError(clientErrorMessage(e, "연결이 잠시 끊겼어요. 다시 시도해 주세요."));
       } finally {
         setPendingAssistant("");
         setBusy(false);
@@ -271,7 +286,7 @@ export function ChatPanel({
       <button
         type="button"
         aria-label="자료 챗 닫기"
-        className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm md:hidden"
+        className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm md:hidden print:hidden"
         onClick={onClose}
       />
 
@@ -280,16 +295,13 @@ export function ChatPanel({
           dvh(visualViewport 반영)로 입력창이 항상 보이게.
           데스크탑(md↑)에선 sidebar fixed라 무관. */}
       <aside
-        className="fixed inset-x-0 top-0 z-50 flex h-dvh flex-col bg-white md:inset-y-0 md:right-0 md:left-auto md:h-auto md:w-[380px] md:border-l md:border-[var(--color-apple-hairline)] md:shadow-xl"
+        className="fixed inset-x-0 top-0 z-50 flex h-dvh flex-col bg-white md:inset-y-0 md:right-0 md:left-auto md:h-auto md:w-[380px] md:border-l md:border-[var(--color-apple-hairline)] md:shadow-xl print:hidden"
         aria-label="자료 챗"
       >
         <header className="border-b border-[var(--color-apple-hairline)] px-5 py-3.5">
           <div className="flex items-start justify-between">
             <div className="min-w-0">
-              <p
-                className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]"
-                style={{ letterSpacing: "0.06em" }}
-              >
+              <p className="text-[11px] wght-560 text-[var(--color-apple-muted)]">
                 이 자료 같이 보기
               </p>
               <h2
@@ -353,7 +365,7 @@ export function ChatPanel({
             className="border-t border-[var(--color-apple-hairline)] bg-[var(--color-urgent)]/5 px-5 py-2"
           >
             <p
-              className="text-[12px] wght-450 text-[var(--color-urgent)]"
+              className="text-[12px] wght-450 text-[var(--color-urgent-strong)]"
               style={{ letterSpacing: "-0.012em" }}
             >
               {error}
@@ -399,4 +411,16 @@ function parseClientCitations(text: string): {
     // fallthrough
   }
   return { body: text.trim(), citations: [] };
+}
+
+/** A thread's saved messages; null when the API refuses, [] on a network error. */
+async function fetchMessages(id: string): Promise<ChatBubble[] | null> {
+  try {
+    const res = await fetch(`/api/chat/threads/${id}/messages`);
+    const body = (await res.json()) as { ok: boolean; messages?: ChatBubble[] };
+    return body.ok ? (body.messages ?? []) : null;
+  } catch {
+    // 일시 오류는 빈 상태로 둠
+    return [];
+  }
 }

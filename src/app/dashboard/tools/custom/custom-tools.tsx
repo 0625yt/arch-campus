@@ -193,7 +193,7 @@ export function CustomTools({
       )}
 
       {failure && (
-        <p role="alert" className="text-sm text-[var(--color-urgent)]">
+        <p role="alert" className="text-sm text-[var(--color-urgent-strong)]">
           {failure}
         </p>
       )}

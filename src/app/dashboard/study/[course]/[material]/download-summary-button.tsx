@@ -63,7 +63,7 @@ export function DownloadSummaryButton({
       onClick={handle}
       className={
         className ??
-        "inline-flex h-[30px] items-center gap-1.5 rounded-full border border-[var(--color-apple-hairline)] bg-white px-3 text-[12px] wght-560 text-[var(--color-apple-ink)] hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-action)]"
+        "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--color-apple-hairline)] bg-white px-3 text-[12px] wght-560 text-[var(--color-apple-ink)] hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-action)]"
       }
       style={{ letterSpacing: "-0.012em" }}
       aria-label="요약을 PDF로 저장"

@@ -4,7 +4,6 @@
   border-color: var(--color-line);
   background: color-mix(in srgb, var(--color-surface) 80%, transparent);
   backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
 }
 
 .topbar {
@@ -185,13 +184,6 @@ html[data-theme="dark"] .desktopTab.activeTab {
   border-bottom: 1px solid var(--color-line);
 }
 
-.profileEyebrow {
-  color: var(--color-fg-muted);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-}
-
 .profileName {
   overflow: hidden;
   margin-top: 7px;
@@ -276,7 +268,6 @@ html[data-theme="dark"] .desktopTab.activeTab {
   border-radius: 28px;
   background: color-mix(in srgb, var(--color-bg) 84%, transparent);
   backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
   box-shadow:
     0 10px 30px -12px rgb(0 0 0 / 22%),
     0 1px 0 rgb(255 255 255 / 40%) inset;

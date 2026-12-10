@@ -132,7 +132,27 @@ export function getChatTable(reply: AssignmentChatReplyT) {
   };
 }
 
-export function formatChatReplyText(reply: AssignmentChatReplyT) {
+/**
+ * Chat answers are coaching, but a long run of plain prose can be pasted as an assignment
+ * body. Such answers get the same warnings and rewrite editor as a "마무리 정리" draft.
+ */
+export function looksLikeDraftReply(reply: AssignmentChatReplyT) {
+  // The display format (steps, checklist, table) says nothing about whether it is a body.
+  const prose = reply.sections.reduce(
+    (total, section) =>
+      total +
+      section.text.length +
+      (reply.format === "table"
+        ? (section.extraCells ?? []).reduce((sum, cell) => sum + cell.length, 0)
+        : 0),
+    0,
+  );
+  return prose >= DRAFT_LIKE_PROSE_CHARS;
+}
+export const DRAFT_LIKE_PROSE_CHARS = 900;
+
+/** A chat reply as plain text, without the AI-draft warnings: the seed for a rewrite. */
+export function chatReplyBodyText(reply: AssignmentChatReplyT) {
   const citations = new Set(
     reply.sections.flatMap(({ references }) =>
       references.map(({ title, page, quote }) =>
@@ -162,8 +182,12 @@ export function formatChatReplyText(reply: AssignmentChatReplyT) {
     body,
     reply.question,
     citations.size ? `자료 근거\n${[...citations].join("\n")}` : "",
-    WIZARD_DRAFT_NOTICE,
   ]
     .filter(Boolean)
     .join("\n\n");
+}
+
+/** A chat reply as copied: the fixed AI-draft warning at both ends (CLAUDE.md §4). */
+export function formatChatReplyText(reply: AssignmentChatReplyT) {
+  return `${WIZARD_DRAFT_NOTICE}\n\n${chatReplyBodyText(reply)}\n\n${WIZARD_DRAFT_NOTICE}`;
 }

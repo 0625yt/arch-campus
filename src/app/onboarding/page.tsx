@@ -34,9 +34,7 @@ export default async function OnboardingPage() {
         />
 
         <header>
-          <p className="text-[12px] wght-560 uppercase tracking-[0.08em] text-[var(--color-apple-muted)]">
-            첫 설정
-          </p>
+          <p className="text-[12px] wght-560 text-[var(--color-apple-muted)]">첫 설정</p>
           <h1
             className="mt-3 text-[30px] leading-[1.15] wght-620 text-[var(--color-apple-ink)] sm:text-[36px]"
             style={{ letterSpacing: "-0.012em" }}

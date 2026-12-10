@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { prepareChatHistory, readChatResponse } from "@/lib/chat-client";
+import { isImeComposing } from "@/lib/ime";
 
 type Role = "user" | "assistant";
 
@@ -157,7 +158,7 @@ export function ChatView() {
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+    if (e.key === "Enter" && !e.shiftKey && !isImeComposing(e.nativeEvent)) {
       e.preventDefault();
       void send(draft);
     }
@@ -245,7 +246,7 @@ export function ChatView() {
               <button
                 type="submit"
                 disabled={!draft.trim() || submitting}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-apple-action)] text-white transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] active:scale-[0.95] disabled:opacity-30"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-apple-action)] text-on-accent transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] active:scale-[0.95] disabled:opacity-30"
                 aria-label="전송"
               >
                 <SendIcon />
@@ -255,7 +256,7 @@ export function ChatView() {
               <p
                 id="chat-input-error"
                 role="alert"
-                className="mt-2 text-sm text-[var(--color-urgent)]"
+                className="mt-2 text-sm text-[var(--color-urgent-strong)]"
               >
                 {inputError}
               </p>
@@ -319,7 +320,7 @@ function UserBubble({ text }: { text: string }) {
   return (
     <div className="flex justify-end">
       <div
-        className="max-w-[88%] whitespace-pre-wrap break-words rounded-[18px] bg-[var(--color-apple-action)] px-4 py-2.5 text-[14.5px] leading-[1.55] wght-450 text-white sm:max-w-[78%]"
+        className="max-w-[88%] whitespace-pre-wrap break-words rounded-[18px] bg-[var(--color-apple-action)] px-4 py-2.5 text-[14.5px] leading-[1.55] wght-450 text-on-accent sm:max-w-[78%]"
         style={{ letterSpacing: "-0.012em" }}
       >
         {text}
@@ -344,7 +345,10 @@ function AssistantBubble({ m }: { m: Message }) {
           </p>
         ) : null}
         {m.error && (
-          <p role="alert" className="mt-2 text-[13px] leading-relaxed text-[var(--color-urgent)]">
+          <p
+            role="alert"
+            className="mt-2 text-[13px] leading-relaxed text-[var(--color-urgent-strong)]"
+          >
             {m.error}
           </p>
         )}

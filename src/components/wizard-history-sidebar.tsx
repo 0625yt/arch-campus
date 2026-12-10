@@ -111,7 +111,7 @@ export function WizardHistorySidebar({
           {/* 헤더 */}
           <div className="flex items-center justify-between gap-2 border-b border-[var(--color-apple-hairline)] px-4 py-3">
             <p
-              className="truncate text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]"
+              className="truncate text-[12px] wght-560 text-[var(--color-apple-muted)]"
               title={pageTitle}
             >
               {pageTitle}
@@ -138,9 +138,7 @@ export function WizardHistorySidebar({
 
           {/* 섹션 타이틀 + 전체 링크 */}
           <div className="flex items-baseline justify-between gap-2 px-4 pt-4 pb-2">
-            <h2 className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-              이전에 만든 것
-            </h2>
+            <h2 className="text-[11px] wght-560 text-[var(--color-apple-muted)]">이전에 만든 것</h2>
             <Link
               href="/dashboard/history"
               className="text-[11px] wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-action)]"

@@ -66,7 +66,7 @@ export function AttemptReflectionCard({
       <div className="border-b border-[color:rgba(57,92,160,0.12)] p-6 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--color-apple-action)]">
+            <p className="text-[11px] font-semibold text-[var(--color-apple-action)]">
               After action review
             </p>
             <h2 className="mt-2 text-[21px] font-semibold tracking-[-0.025em] text-[var(--color-apple-ink)]">
@@ -120,7 +120,7 @@ export function AttemptReflectionCard({
                   onClick={() => toggleCause(option.value)}
                   className={`rounded-full border px-3.5 py-2 text-[12.5px] font-medium transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-apple-action)] ${
                     selected
-                      ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-white shadow-[0_8px_20px_rgba(37,99,235,0.18)]"
+                      ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-on-accent shadow-[0_8px_20px_rgba(37,99,235,0.18)]"
                       : "border-[var(--color-apple-hairline)] bg-white/80 text-[var(--color-apple-muted)] hover:border-[color:rgba(37,99,235,0.35)] hover:text-[var(--color-apple-ink)]"
                   }`}
                 >
@@ -165,7 +165,9 @@ export function AttemptReflectionCard({
         <div className="flex flex-wrap items-center justify-between gap-3 lg:col-span-2">
           <p aria-live="polite" className="text-[12px] text-[var(--color-apple-muted)]">
             {status === "saved" && "저장됐어요. 다음 복습 전에 다시 볼 수 있어요."}
-            {status === "error" && <span className="text-[var(--color-urgent)]">{error}</span>}
+            {status === "error" && (
+              <span className="text-[var(--color-urgent-strong)]">{error}</span>
+            )}
             {status === "idle" && initial && "수정한 내용은 저장 버튼을 눌러 반영해주세요."}
           </p>
           <button
@@ -212,7 +214,7 @@ function RatingField({
             onClick={() => onChange(rating)}
             className={`h-10 rounded-[13px] border text-[13px] font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-apple-action)] ${
               value === rating
-                ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-white shadow-[0_8px_20px_rgba(37,99,235,0.18)]"
+                ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-on-accent shadow-[0_8px_20px_rgba(37,99,235,0.18)]"
                 : "border-[var(--color-apple-hairline)] bg-white/80 text-[var(--color-apple-muted)] hover:border-[color:rgba(37,99,235,0.35)]"
             }`}
           >
@@ -231,9 +233,7 @@ function RatingField({
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-[86px] rounded-[15px] border border-white/80 bg-white/72 px-3 py-2.5 backdrop-blur">
-      <p className="text-[9.5px] font-semibold uppercase tracking-[0.08em] text-[var(--color-apple-muted)]">
-        {label}
-      </p>
+      <p className="text-[9.5px] font-semibold text-[var(--color-apple-muted)]">{label}</p>
       <p className="mt-1 max-w-[116px] truncate text-[13px] font-semibold text-[var(--color-apple-ink)]">
         {value}
       </p>

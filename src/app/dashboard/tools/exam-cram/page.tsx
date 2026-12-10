@@ -65,11 +65,8 @@ export default async function ExamCramPage() {
       <AppleHeroTopBar back={{ href: "/dashboard/tools", label: "도구" }} chip="시험 · 3단계" />
       <ToolWorkbench tool="exam-cram" materials={materials}>
         <AppleHero
-          eyebrow="시험 벼락치기"
-          eyebrowColor="var(--color-urgent)"
-          title="남은 시간을"
-          titleMuted="한 블록씩"
-          sub="자료에서 단원 우선순위 · 시간 블록 · 자기 점검 질문까지. 평균 1분 안쪽."
+          title="시험 벼락치기"
+          sub="남은 시간과 시험 범위 자료로 공부 순서, 시간 블록, 자기 점검 질문을 정리해요"
         />
         <div className="mt-6 fade-up fade-up-3 sm:mt-8">
           <ExamCramWizard courses={courses} materials={materials} upcomingExams={upcomingExams} />

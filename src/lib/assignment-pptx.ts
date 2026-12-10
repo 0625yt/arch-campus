@@ -28,6 +28,19 @@ export function buildAssignmentDeck(
     const last = index === parts.length - 1 && !part.table && !first;
     slide.background = { color: first || last ? ink : paper };
     const highlighted = first || last;
+    // Opening warning above every slide's content; the closing one sits at the bottom.
+    slide.addText(WIZARD_DRAFT_NOTICE, {
+      x: 0.72,
+      y: 0.07,
+      w: 11.9,
+      h: 0.2,
+      margin: 0,
+      fontFace,
+      fit: "shrink",
+      fontSize: 9,
+      bold: true,
+      color: highlighted ? "F2C7B8" : "9A3412",
+    });
     if (!first || topic !== part.heading)
       slide.addText(topic, {
         x: 0.72,
@@ -140,14 +153,16 @@ export function buildAssignmentDeck(
         },
       );
     }
-    slide.addText("AI 초안 · 발표 전 내용과 출처 확인", {
+    slide.addText(WIZARD_DRAFT_NOTICE, {
       x: 0.72,
       y: 7.0,
       w: 11,
       h: 0.2,
       margin: 0,
       fontFace,
+      fit: "shrink",
       fontSize: 9,
+      bold: true,
       color: highlighted ? "C8DEDB" : muted,
     });
     slide.addText(`${index + 1} / ${parts.length}`, {
@@ -168,12 +183,57 @@ export function buildAssignmentDeck(
         part.text?.trim() || "대본을 작성할 부분",
         `리허설 메모 — ${part.rehearsalNote}`,
         ...(part.references ?? []).map((ref) => `${referenceLabel(ref)} — ${ref.quote}`),
+        WIZARD_DRAFT_NOTICE,
       ].join("\n\n"),
     );
   }
   return deck;
 }
 
+const xmlEscape = (text: string) =>
+  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+
+/**
+ * Speaker notes accept plain text only, so the written notes are rewritten to put each
+ * AI-draft warning in its own bold run (CLAUDE.md §4 guard 1).
+ */
+export function boldNoticeRuns(xml: string) {
+  const notice = xmlEscape(WIZARD_DRAFT_NOTICE);
+  return xml.replace(
+    /<a:r><a:rPr([^>]*?)\/><a:t>([^<]*)<\/a:t><\/a:r>/g,
+    (run, attrs: string, text: string) => {
+      if (!text.includes(notice)) return run;
+      return text
+        .split(notice)
+        .flatMap((part, index) => [
+          ...(index ? [`<a:r><a:rPr${attrs} b="1"/><a:t>${notice}</a:t></a:r>`] : []),
+          ...(part ? [`<a:r><a:rPr${attrs}/><a:t>${part}</a:t></a:r>`] : []),
+        ])
+        .join("");
+    },
+  );
+}
+
+export async function writeAssignmentDeck(
+  title: string,
+  parts: AssignmentSlide[],
+  fontFace?: string,
+): Promise<Uint8Array> {
+  const data = (await buildAssignmentDeck(title, parts, fontFace).write({
+    outputType: "uint8array",
+  })) as Uint8Array;
+  const { default: JSZip } = await import("jszip");
+  const zip = await JSZip.loadAsync(data);
+  for (const name of Object.keys(zip.files)) {
+    if (!/^ppt\/notesSlides\/notesSlide\d+\.xml$/.test(name)) continue;
+    const file = zip.file(name);
+    if (file) zip.file(name, boldNoticeRuns(await file.async("string")));
+  }
+  return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+}
+
 export async function packPresentation(title: string, parts: AssignmentSlide[], fontFace?: string) {
-  return (await buildAssignmentDeck(title, parts, fontFace).write({ outputType: "blob" })) as Blob;
+  return new Blob([(await writeAssignmentDeck(title, parts, fontFace)) as BlobPart], {
+    type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  });
 }

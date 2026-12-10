@@ -125,7 +125,7 @@ export default async function AuditStatsPage() {
                   <Td className="font-mono text-[12px]">{r.action}</Td>
                   <Td className="text-right tabular-nums">{r.action_count}</Td>
                   <Td
-                    className={`text-right tabular-nums ${suspicious ? "wght-620 text-[var(--color-urgent)]" : ""}`}
+                    className={`text-right tabular-nums ${suspicious ? "wght-620 text-[var(--color-urgent-strong)]" : ""}`}
                   >
                     {r.distinct_ip_count}
                   </Td>

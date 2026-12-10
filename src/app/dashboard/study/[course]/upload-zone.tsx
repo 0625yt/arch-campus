@@ -615,7 +615,7 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
             >
               {uploaded.length === 1 ? uploaded[0].filename : `자료 ${uploaded.length}개 올렸어요`}
               {failed.length > 0 && (
-                <span className="ml-1.5 text-[12px] wght-450 text-[var(--color-urgent)]">
+                <span className="ml-1.5 text-[12px] wght-450 text-[var(--color-urgent-strong)]">
                   · {failed.length}개 실패
                 </span>
               )}
@@ -705,7 +705,7 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
 
       {!busy && failed.length > 0 && (
         <div className="mt-3 rounded-xl border border-line bg-surface p-4">
-          <ul className="space-y-2 text-sm text-[var(--color-urgent)]">
+          <ul className="space-y-2 text-sm text-[var(--color-urgent-strong)]">
             {keyedItems(failed).map(({ item, key }) => (
               <li key={key} className="space-y-1">
                 <span className="block break-all wght-560">{item.filename}</span>
@@ -835,10 +835,7 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
                     : "PDF와 다른 형식은 한 자료로 합칠 수 없어요. '각각 등록'만 가능해요.";
               return (
                 <div className="mt-6">
-                  <h4
-                    className="text-[11px] wght-700 tabular-nums uppercase text-[var(--color-apple-muted)]"
-                    style={{ letterSpacing: "0.04em" }}
-                  >
+                  <h4 className="text-[11px] wght-700 tabular-nums text-[var(--color-apple-muted)]">
                     등록 방식
                   </h4>
                   <ul className="mt-2.5 -mx-1 flex flex-wrap gap-x-1 gap-y-2">
@@ -897,7 +894,7 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
                       ? mergeHint
                       : `${pendingFiles.length}개 파일이 각각 별도 자료로 등록돼요.`}
                     {!canMerge && (
-                      <span className="ml-1 text-[var(--color-urgent)]">{mergeHint}</span>
+                      <span className="ml-1 text-[var(--color-urgent-strong)]">{mergeHint}</span>
                     )}
                   </p>
                 </div>
@@ -915,7 +912,6 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
             <label
               htmlFor="upload-intent-note"
               className="block text-[12px] wght-700 text-[var(--color-apple-muted)]"
-              style={{ letterSpacing: "0.04em" }}
             >
               요약 요청 <span className="wght-450 normal-case opacity-70">(선택)</span>
             </label>

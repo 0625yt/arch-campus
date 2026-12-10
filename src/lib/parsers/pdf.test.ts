@@ -82,7 +82,9 @@ describe("parsePdf", () => {
     try {
       await expect(
         parsePdf({ bytes: new Uint8Array([1]), filename: "billing.pdf" }),
-      ).rejects.toThrow("Gemini API 크레딧이 부족");
+      ).rejects.toMatchObject({
+        operatorMessage: expect.stringContaining("Gemini API 크레딧이 부족"),
+      });
       expect(generateWithFile).toHaveBeenCalledOnce();
     } finally {
       vi.unstubAllEnvs();

@@ -143,7 +143,7 @@ export default function DevSummarizePage() {
         <button
           type="submit"
           disabled={loading || !file}
-          className="mt-2 inline-flex h-[44px] items-center justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[15px] wght-560 text-white transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] disabled:opacity-50"
+          className="mt-2 inline-flex h-[44px] items-center justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[15px] wght-560 text-on-accent transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] disabled:opacity-50"
         >
           {loading ? "요약 중…" : "요약 받기"}
         </button>
@@ -157,7 +157,7 @@ export default function DevSummarizePage() {
 
       {result && !result.ok && (
         <section className="mt-6 rounded-[14px] bg-[var(--color-urgent-soft)] p-6">
-          <p className="text-[13px] wght-560 uppercase tracking-[0.06em] text-[var(--color-urgent)]">
+          <p className="text-[13px] wght-560 uppercase tracking-[0.06em] text-[var(--color-urgent-strong)]">
             실패
           </p>
           <p className="mt-2 text-[15px] wght-560 text-[var(--color-apple-ink)]">{result.error}</p>

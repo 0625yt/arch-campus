@@ -67,7 +67,10 @@ export async function GET(
 
   if (error) {
     console.error("[chat.messages] list failed", error);
-    return NextResponse.json({ ok: false, error: "조회 실패" }, { status: 500 });
+    return NextResponse.json(
+      { ok: false, error: "대화를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요." },
+      { status: 500 },
+    );
   }
 
   // citations는 jsonb라 DB 타입상 generic Json. 저장 시점에 ChatCitation[] 형태로만 쓰여서

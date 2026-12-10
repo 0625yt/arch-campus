@@ -87,16 +87,14 @@ export function NowBanner({ courses, now }: { courses: CourseListItem[]; now: Da
               key={w}
               className={`flex h-10 min-w-[44px] flex-col items-center justify-center rounded-[11px] px-2.5 transition-colors ${
                 isToday
-                  ? "bg-[var(--color-apple-action)] text-white"
+                  ? "bg-[var(--color-apple-action)] text-on-accent"
                   : "text-[var(--color-apple-muted)]"
               }`}
             >
-              <span className="text-[9px] uppercase wght-620" style={{ letterSpacing: "0.06em" }}>
-                {KO[w]}
-              </span>
+              <span className="text-[9px] wght-620">{KO[w]}</span>
               <span
                 className={`text-[14px] wght-700 tabular-nums ${
-                  isToday ? "text-white" : "text-[var(--color-apple-ink)]"
+                  isToday ? "text-on-accent" : "text-[var(--color-apple-ink)]"
                 }`}
                 style={{ letterSpacing: "-0.018em" }}
               >
@@ -112,12 +110,7 @@ export function NowBanner({ courses, now }: { courses: CourseListItem[]; now: Da
         {current ? (
           <>
             <NowDot />
-            <span
-              className="text-[10px] uppercase wght-620 text-[var(--color-apple-action)]"
-              style={{ letterSpacing: "0.08em" }}
-            >
-              지금
-            </span>
+            <span className="text-[10px] wght-620 text-[var(--color-apple-action)]">지금</span>
             <span
               className="line-clamp-1 text-[15px] wght-700 text-[var(--color-apple-ink)]"
               style={{ letterSpacing: "-0.018em" }}
@@ -133,12 +126,7 @@ export function NowBanner({ courses, now }: { courses: CourseListItem[]; now: Da
           </>
         ) : next ? (
           <>
-            <span
-              className="text-[10px] uppercase wght-620 text-[var(--color-apple-muted)]"
-              style={{ letterSpacing: "0.08em" }}
-            >
-              다음
-            </span>
+            <span className="text-[10px] wght-620 text-[var(--color-apple-muted)]">다음</span>
             <span
               className="line-clamp-1 text-[15px] wght-700 text-[var(--color-apple-ink)]"
               style={{ letterSpacing: "-0.018em" }}

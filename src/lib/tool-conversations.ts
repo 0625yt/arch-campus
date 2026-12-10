@@ -31,6 +31,15 @@ export type ToolTurn = {
 };
 export type ToolJob = {
   id: string;
+  /** The wizard that ran the job, e.g. "presentation". */
+  tool: string;
+  /** History record of the result, when the wizard saved one. */
+  generationId: string | null;
+  /**
+   * `{ ...input, output }` of a finished body-draft job, so the conversation can redraw the
+   * wizard's own result card with its rewrite editor. Null for other tools.
+   */
+  payload: Record<string, unknown> | null;
   status: "pending" | "running" | "done" | "error" | "cancelled";
   request: string;
   result: string;

@@ -165,6 +165,17 @@ test("과제 조건과 요청한 형식을 그대로 사용해 Word와 PPTX를 �
     assignmentRubric: condition,
     outputMode: "outline",
   });
+  // CLAUDE.md §4: the bold AI-draft warning sits at the head and tail of the result, and
+  // "내 표현으로 다시 쓰기" opens the editor with the cursor in the first section.
+  await expect(
+    page.getByRole("note").filter({ hasText: "본인 표현으로 다시 쓰지 않으면" }),
+  ).toHaveCount(2);
+  await page.getByRole("button", { name: "내 표현으로 다시 쓰기" }).first().click();
+  await expect(page.getByRole("tab", { name: "편집·다운로드" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.locator("[role=tabpanel]:not([hidden]) textarea").first()).toBeFocused();
   await page.getByRole("tab", { name: "편집·다운로드" }).click();
   await expect(page.getByRole("textbox", { name: /비교 기준/ })).toHaveValue(
     /같은 기준을 어떻게 적용할까/,

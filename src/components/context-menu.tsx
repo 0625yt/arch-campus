@@ -217,8 +217,8 @@ export function ContextMenu({
               it.disabled
                 ? "flex w-full cursor-not-allowed items-center gap-2.5 rounded-[8px] px-2.5 py-1.5 text-left text-[12.5px] wght-450 text-[var(--color-apple-muted)] opacity-55"
                 : it.destructive
-                  ? "flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-1.5 text-left text-[12.5px] wght-560 text-[var(--color-apple-coral)] transition-colors hover:bg-[var(--color-apple-coral)] hover:text-white"
-                  : "flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-1.5 text-left text-[12.5px] wght-450 text-[var(--color-apple-ink)] transition-colors hover:bg-[var(--color-apple-action)] hover:text-white"
+                  ? "flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-1.5 text-left text-[12.5px] wght-560 text-[var(--color-urgent-strong)] transition-colors hover:bg-[var(--color-urgent-soft)]"
+                  : "flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-1.5 text-left text-[12.5px] wght-450 text-[var(--color-apple-ink)] transition-colors hover:bg-[var(--color-apple-action)] hover:text-on-accent"
             }
           >
             {it.icon && (

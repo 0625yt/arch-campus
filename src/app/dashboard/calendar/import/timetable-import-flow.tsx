@@ -522,7 +522,7 @@ export function TimetableImportFlow({
           <div className="relative mt-6 flex flex-wrap items-center justify-center gap-2">
             <Link
               href="/dashboard/calendar"
-              className="inline-flex h-[44px] items-center rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-white transition-all hover:bg-[var(--color-apple-action-hover)] active:scale-[0.97]"
+              className="inline-flex h-[44px] items-center rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-on-accent transition-all hover:bg-[var(--color-apple-action-hover)] active:scale-[0.97]"
               style={{ letterSpacing: "-0.012em" }}
             >
               캘린더에서 확인하기 →
@@ -653,7 +653,7 @@ function UploadCard({
             type="button"
             onClick={onSubmit}
             disabled={!file || extracting}
-            className="inline-flex h-[48px] items-center rounded-full bg-[var(--color-apple-action)] px-7 text-[15px] wght-560 text-white transition-all hover:bg-[var(--color-apple-action-hover)] active:scale-[0.97] disabled:opacity-50"
+            className="inline-flex h-[48px] items-center rounded-full bg-[var(--color-apple-action)] px-7 text-[15px] wght-560 text-on-accent transition-all hover:bg-[var(--color-apple-action-hover)] active:scale-[0.97] disabled:opacity-50"
             style={{ letterSpacing: "-0.012em" }}
           >
             {extracting ? "분석하고 있어요…" : "시간표 분석하기"}
@@ -710,9 +710,7 @@ function ReviewSection({
             "radial-gradient(640px 260px at 100% 0%, rgba(122,166,214,0.10), transparent 70%), radial-gradient(420px 200px at 0% 100%, rgba(255,179,138,0.06), transparent 70%)",
         }}
       >
-        <p className="relative text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-          학기
-        </p>
+        <p className="relative text-[11px] wght-560 text-[var(--color-apple-muted)]">학기</p>
         <h3
           className="relative mt-2 text-[26px] wght-620 text-[var(--color-apple-ink)] sm:text-[30px]"
           style={{ letterSpacing: "-0.012em" }}
@@ -789,7 +787,7 @@ function ReviewSection({
                 </span>
               )}
               {dist.low > 0 && (
-                <span className="inline-flex items-center gap-1.5 text-[var(--color-urgent)]">
+                <span className="inline-flex items-center gap-1.5 text-[var(--color-urgent-strong)]">
                   <span
                     aria-hidden
                     className="inline-block h-3 w-[2px] rounded-full bg-[var(--color-urgent)]"
@@ -847,7 +845,7 @@ function ReviewSection({
         )}
       </section>
 
-      <div className="sticky bottom-4 mt-10 flex gap-3 sm:bottom-6">
+      <div className="sticky bottom-[calc(80px+env(safe-area-inset-bottom)+var(--jobs-dock-h,0px))] mt-10 flex gap-3 md:bottom-[calc(24px+var(--jobs-dock-h,0px))]">
         <Link
           href="/dashboard/calendar"
           className="inline-flex h-[48px] flex-1 items-center justify-center rounded-full bg-white px-6 text-[14px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:bg-[var(--color-apple-pearl)]"
@@ -943,7 +941,7 @@ function CourseRow({
             aria-hidden
             className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-[11px] wght-700 transition-colors ${
               kept
-                ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-white"
+                ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-on-accent"
                 : "border-[var(--color-apple-hairline)] bg-white text-transparent"
             }`}
           >
@@ -1115,7 +1113,7 @@ function CourseEditCard({
               type="button"
               onClick={() => removeSlot(i)}
               aria-label="이 시간 삭제"
-              className="ml-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-urgent)]"
+              className="ml-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-urgent-strong)]"
             >
               <Trash2 aria-hidden size={16} strokeWidth={1.8} />
             </button>
@@ -1133,7 +1131,7 @@ function CourseEditCard({
       </ul>
 
       {formError && (
-        <p role="alert" className="text-[12px] wght-560 text-[var(--color-urgent)]">
+        <p role="alert" className="text-[12px] wght-560 text-[var(--color-urgent-strong)]">
           {formError}
         </p>
       )}
@@ -1193,7 +1191,7 @@ function CourseEditCard({
 
 function ErrorBanner({ message }: { message: string }) {
   return (
-    <div className="mt-6 fade-up rounded-[14px] bg-[var(--color-urgent-soft)] px-5 py-4 text-[13px] wght-560 text-[var(--color-urgent)]">
+    <div className="mt-6 fade-up rounded-[14px] bg-[var(--color-urgent-soft)] px-5 py-4 text-[13px] wght-560 text-[var(--color-urgent-strong)]">
       {message}
     </div>
   );

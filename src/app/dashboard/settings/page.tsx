@@ -50,7 +50,7 @@ export default async function SettingsPage() {
                 <Sparkles aria-hidden size={19} strokeWidth={1.8} />
               </span>
               <div className="min-w-0">
-                <p className="text-[11px] wght-620 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+                <p className="text-[11px] wght-620 text-[var(--color-apple-muted)]">
                   {usage?.periodLabel ?? "이번 달"}
                 </p>
                 <h2 className="mt-1.5 text-[19px] wght-650 text-[var(--color-apple-ink)]">

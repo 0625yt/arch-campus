@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Modal } from "@/components/modal";
+import { isImeComposing } from "@/lib/ime";
 
 /**
  * 개인 공부 주제 (자격증·시험·개인 공부) 직접 생성 트리거.
@@ -71,9 +72,7 @@ export function AddPersonalButton({ variant = "primary" }: { variant?: "primary"
         description="시간표에 없는 자격증·시험·개인 공부 주제를 따로 관리해요. 자료 업로드·문제 점검·오답 복습은 정규 강의와 똑같이 동작합니다."
       >
         <label className="flex flex-col gap-2">
-          <span className="text-[11.5px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-            주제 이름
-          </span>
+          <span className="text-[11.5px] wght-560 text-[var(--color-apple-muted)]">주제 이름</span>
           <input
             type="text"
             value={name}
@@ -81,13 +80,15 @@ export function AddPersonalButton({ variant = "primary" }: { variant?: "primary"
             placeholder="예: 정보처리기사 / TOEIC / 개인 사이드 프로젝트"
             maxLength={60}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && canSubmit) handleCreate();
+              if (e.key === "Enter" && !isImeComposing(e.nativeEvent) && canSubmit) handleCreate();
             }}
             className="h-11 rounded-[10px] border border-[var(--color-apple-hairline)] bg-white px-3.5 text-[14px] wght-450 text-[var(--color-apple-ink)] transition-all focus:border-[var(--color-apple-action)] focus:outline-none"
           />
         </label>
 
-        {error && <p className="mt-3 text-[12.5px] wght-450 text-[var(--color-urgent)]">{error}</p>}
+        {error && (
+          <p className="mt-3 text-[12.5px] wght-450 text-[var(--color-urgent-strong)]">{error}</p>
+        )}
 
         <div className="mt-6 flex justify-end gap-2">
           <button
@@ -101,7 +102,7 @@ export function AddPersonalButton({ variant = "primary" }: { variant?: "primary"
             type="button"
             onClick={handleCreate}
             disabled={!canSubmit}
-            className="inline-flex h-11 items-center justify-center rounded-full bg-[var(--color-apple-action)] px-5 text-[13px] wght-560 text-white transition-all hover:bg-[var(--color-apple-action-hover)] disabled:opacity-40"
+            className="inline-flex h-11 items-center justify-center rounded-full bg-[var(--color-apple-action)] px-5 text-[13px] wght-560 text-on-accent transition-all hover:bg-[var(--color-apple-action-hover)] disabled:opacity-40"
             style={{ letterSpacing: "-0.012em" }}
           >
             {submitting ? "만드는 중…" : "주제 만들기 →"}

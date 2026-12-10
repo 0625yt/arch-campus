@@ -79,7 +79,7 @@ export function OnboardingForm({
       </Field>
 
       {state?.error && (
-        <p className="text-[13px] wght-450 text-[var(--color-urgent)]">{state.error}</p>
+        <p className="text-[13px] wght-450 text-[var(--color-urgent-strong)]">{state.error}</p>
       )}
 
       <div className="mt-2 flex flex-col gap-3">
@@ -110,9 +110,9 @@ function Field({
   const controlId = useId();
   return (
     <label htmlFor={controlId} className="flex flex-col gap-2">
-      <span className="flex items-center gap-1.5 text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+      <span className="flex items-center gap-1.5 text-[12px] wght-560 text-[var(--color-apple-muted)]">
         {label}
-        {required && <span className="text-[var(--color-urgent)]">*</span>}
+        {required && <span className="text-[var(--color-urgent-strong)]">*</span>}
       </span>
       {isValidElement(children)
         ? cloneElement(children as ReactElement<{ id?: string }>, { id: controlId })
@@ -125,7 +125,7 @@ function YearChip({ year }: { year: number }) {
   return (
     <label className="relative">
       <input type="radio" name="year" value={year} required className="peer sr-only" />
-      <span className="flex h-[52px] cursor-pointer items-center justify-center rounded-[12px] border border-[var(--color-apple-hairline)] bg-white text-[14px] wght-560 text-[var(--color-apple-ink)] transition-all hover:border-[var(--color-apple-action)] peer-checked:border-[var(--color-apple-action)] peer-checked:bg-[var(--color-apple-action)] peer-checked:text-white">
+      <span className="flex h-[52px] cursor-pointer items-center justify-center rounded-[12px] border border-[var(--color-apple-hairline)] bg-[#fff] text-[14px] wght-560 text-[var(--color-apple-ink)] transition-all hover:border-[var(--color-apple-action)] peer-checked:border-[var(--color-apple-action)] peer-checked:bg-[var(--color-apple-action)] peer-checked:text-on-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--color-apple-action)]">
         {year}학년
       </span>
     </label>

@@ -18,7 +18,9 @@ import { ExamRubricFeedback } from "@/components/exam-rubric-feedback";
 import { FeedbackTriggerButton } from "@/components/feedback-trigger-button";
 import { QuizQuestionPrompt } from "@/components/quiz-passage";
 import { SelfAssessmentControl } from "@/components/self-assessment-control";
+import { clientErrorMessage } from "@/lib/client-error";
 import type { QuizSolveView } from "@/lib/data/quizzes";
+import { isImeComposing } from "@/lib/ime";
 import { QuizResultView, type ResultQuestion } from "./quiz-result-view";
 
 type SolveMode = "practice" | "exam";
@@ -257,7 +259,12 @@ function QuizSession({ quiz, scope, practiceNotes, draftKey }: SolverProps & { d
       setResult(json);
       setPhase("result");
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(
+        clientErrorMessage(
+          e,
+          "제출하지 못했어요. 푼 답은 그대로 있으니 연결을 확인하고 다시 제출해 주세요.",
+        ),
+      );
     } finally {
       submitInFlight.current = false;
       setLoading(false);
@@ -280,7 +287,7 @@ function QuizSession({ quiz, scope, practiceNotes, draftKey }: SolverProps & { d
       {error && (
         <div
           role="alert"
-          className="mb-4 rounded-[16px] border border-[color:rgba(255,59,48,0.14)] bg-[var(--color-urgent-soft)] px-4 py-3 text-[13px] wght-560 text-[var(--color-urgent)]"
+          className="mb-4 rounded-[16px] border border-[color:rgba(255,59,48,0.14)] bg-[var(--color-urgent-soft)] px-4 py-3 text-[13px] wght-560 text-[var(--color-urgent-strong)]"
         >
           {error}
         </div>
@@ -406,11 +413,16 @@ function Header({
   elapsedLabel: string;
 }) {
   return (
-    <header className="mb-8 fade-up">
-      <p
-        className="text-[12px] wght-450 text-[var(--color-apple-muted)]"
-        style={{ letterSpacing: "-0.012em" }}
-      >
+    <header className="mb-6 fade-up">
+      {quiz.materialId && (
+        <Link
+          href={getMaterialPath(quiz)}
+          className="-ml-2 mb-1 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-[13px] wght-560 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
+        >
+          <span aria-hidden>‹</span> 자료로
+        </Link>
+      )}
+      <p className="text-[12px] wght-450 text-[var(--color-apple-muted)]">
         {quiz.total}문제 · {quiz.difficulty}
       </p>
       <h1
@@ -419,11 +431,11 @@ function Header({
       >
         {quiz.title}
       </h1>
-      <div className="mt-5 flex flex-wrap gap-2">
-        <MetaPill label="푼 문제" value={`${answeredCount}/${quiz.total}`} />
-        <MetaPill label="헷갈림" value={`${flaggedCount}개`} />
-        <MetaPill label="걸린 시간" value={elapsedLabel} />
-      </div>
+      <dl className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-[var(--color-apple-muted)]">
+        <MetaStat label="푼 문제" value={`${answeredCount}/${quiz.total}`} />
+        <MetaStat label="헷갈림" value={`${flaggedCount}개`} />
+        <MetaStat label="걸린 시간" value={elapsedLabel} />
+      </dl>
     </header>
   );
 }
@@ -545,7 +557,9 @@ function SolveSection({
           ?.scrollIntoView({ block: "nearest", behavior: reducedMotion ? "auto" : "smooth" });
       });
     } catch (e) {
-      setStepError(e instanceof Error ? e.message : String(e));
+      setStepError(
+        clientErrorMessage(e, "채점하지 못했어요. 연결을 확인하고 다시 확인을 눌러 주세요."),
+      );
     } finally {
       setConfirming(false);
     }
@@ -607,9 +621,7 @@ function SolveSection({
         />
 
         <div className="hidden rounded-[18px] border border-[var(--color-apple-hairline)] bg-white/92 p-4 shadow-[0_20px_60px_rgba(15,23,42,0.06)] backdrop-blur-xl md:block xl:rounded-[24px] xl:p-5">
-          <p className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-            점검 현황
-          </p>
+          <p className="text-[12px] wght-560 text-[var(--color-apple-muted)]">점검 현황</p>
           <p
             className="mt-3 text-[30px] leading-none wght-620 text-[var(--color-apple-ink)]"
             style={{ letterSpacing: "-0.024em" }}
@@ -658,7 +670,7 @@ function SolveSection({
                     graded
                       ? graded.correct
                         ? "border-[color:rgba(59,130,246,0.14)] bg-[color:rgba(59,130,246,0.10)] text-[var(--color-apple-action)]"
-                        : "border-[color:rgba(255,59,48,0.20)] bg-[var(--color-urgent-soft)] text-[var(--color-urgent)]"
+                        : "border-[color:rgba(255,59,48,0.20)] bg-[var(--color-urgent-soft)] text-[var(--color-urgent-strong)]"
                       : answeredHere
                         ? "border-[var(--color-apple-action)]/20 bg-[var(--color-apple-action)]/10 text-[var(--color-apple-action)]"
                         : "border-[var(--color-apple-hairline)] bg-white text-[var(--color-apple-muted)] hover:border-[var(--color-apple-action)]/25 hover:text-[var(--color-apple-ink)]",
@@ -695,9 +707,11 @@ function SolveSection({
           className="fade-up scroll-mt-20 rounded-[20px] border border-[var(--color-apple-hairline)] bg-white/96 p-5 shadow-[0_20px_70px_rgba(15,23,42,0.05)] backdrop-blur-xl sm:rounded-[24px] sm:p-6 md:scroll-mt-6"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <p className="min-w-0 flex-1 text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)] wrap-anywhere">
-              {stepIndex + 1} / {quiz.total} · {currentQuestion.topic} ·{" "}
-              {currentQuestion.difficulty}
+            <p className="min-w-0 flex-1 break-keep text-[12px] wght-560 text-[var(--color-apple-muted)] wrap-anywhere">
+              <span className="sr-only">
+                {stepIndex + 1} / {quiz.total} ·{" "}
+              </span>
+              {currentQuestion.topic} · {currentQuestion.difficulty}
               {currentQuestion.exam &&
                 ` · 안내문 ${currentQuestion.exam.number}번 · ${currentQuestion.exam.points}점 · ${currentQuestion.exam.answerFormat}`}
             </p>
@@ -775,7 +789,9 @@ function SolveSection({
                       className="mt-1"
                     />
                     <span className="wght-620 text-[var(--color-apple-ink)]">{choice.key}.</span>
-                    <span className="flex-1 text-[var(--color-apple-ink)]">{choice.text}</span>
+                    <span className="min-w-0 flex-1 break-keep wrap-anywhere text-[var(--color-apple-ink)]">
+                      {choice.text}
+                    </span>
                   </label>
                 );
               })}
@@ -801,6 +817,16 @@ function SolveSection({
                   type="text"
                   value={value ?? ""}
                   disabled={isReviewing || loading || confirming}
+                  // Phones: the keyboard's return key confirms (or closes the keyboard in exam
+                  // mode); the confirm button sits behind the open keyboard.
+                  enterKeyHint={examMode ? "done" : "go"}
+                  onKeyDown={(e) => {
+                    // Korean IME: Enter that ends a syllable composition is not a submit.
+                    if (e.key !== "Enter" || isImeComposing(e.nativeEvent)) return;
+                    e.preventDefault();
+                    if (examMode) e.currentTarget.blur();
+                    else void onConfirm();
+                  }}
                   onChange={(e) =>
                     setAnswers((prev) => ({
                       ...prev,
@@ -827,7 +853,7 @@ function SolveSection({
             <div className="mt-4">
               {shownHints[currentQuestion.id] ? (
                 <div className="rounded-[18px] bg-[color:rgba(59,130,246,0.08)] p-4 text-[13px] leading-[1.6] text-[var(--color-apple-ink)]">
-                  <span className="mr-1.5 text-[11px] wght-620 uppercase tracking-[0.06em] text-[var(--color-apple-action)]">
+                  <span className="mr-1.5 text-[11px] wght-620 text-[var(--color-apple-action)]">
                     힌트
                   </span>
                   {currentQuestion.hint}
@@ -873,13 +899,15 @@ function SolveSection({
           )}
 
           {stepError && (
-            <p className="mt-4 text-[12.5px] wght-450 text-[var(--color-urgent)]">{stepError}</p>
+            <p className="mt-4 text-[12.5px] wght-450 text-[var(--color-urgent-strong)]">
+              {stepError}
+            </p>
           )}
 
           {/* 액션 행 — 좌측 보조(이전·자료로) / 우측 주액션(확인·다음).
               휴대폰에서는 탭 바 바로 위에 붙어서 확인과 다음 문제가 같은 자리에 머문다.
               채점 결과가 길어져도 스크롤해서 버튼을 찾을 필요가 없다. */}
-          <div className="sticky bottom-1 z-10 -mx-5 mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-apple-hairline)] bg-white/92 px-5 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6 md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:py-0 md:backdrop-blur-none print:hidden">
+          <div className="sticky bottom-[calc(80px+env(safe-area-inset-bottom)+var(--jobs-dock-h,0px))] z-10 -mx-5 mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-apple-hairline)] bg-white/92 px-5 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6 md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:py-0 md:backdrop-blur-none print:hidden">
             {/* 좌측 — 보조 버튼 */}
             <div className="flex flex-wrap items-center gap-2">
               {stepIndex > 0 && (
@@ -891,14 +919,6 @@ function SolveSection({
                 >
                   이전
                 </button>
-              )}
-              {quiz.materialId && (
-                <Link
-                  href={getMaterialPath(quiz)}
-                  className="inline-flex h-[44px] items-center justify-center whitespace-nowrap rounded-full bg-[var(--color-apple-pearl)] px-4 text-[13.5px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:bg-white"
-                >
-                  자료로
-                </Link>
               )}
               {/* 채점 후 오답이면 "다시 답하기" — 그 문제만 재시도 (처음부터 X). */}
               {isReviewing && !currentGraded?.correct && (
@@ -915,13 +935,13 @@ function SolveSection({
 
             {/* 우측 — 주액션(확인/다음) */}
             {examMode ? (
-              <div className="flex flex-wrap gap-2">
+              <div className="flex gap-2">
                 {!isLastStep && (
                   <button
                     type="button"
                     onClick={() => onJump(stepIndex + 1)}
                     disabled={loading}
-                    className="inline-flex h-11 items-center rounded-full bg-[var(--color-apple-pearl)] px-4 text-[13px] wght-560 text-[var(--color-apple-ink)] disabled:opacity-50"
+                    className="inline-flex h-11 items-center whitespace-nowrap rounded-full bg-[var(--color-apple-pearl)] px-4 text-[13px] wght-560 text-[var(--color-apple-ink)] disabled:opacity-50"
                   >
                     다음 문제 →
                   </button>
@@ -930,7 +950,7 @@ function SolveSection({
                   type="button"
                   onClick={onRequestExamSubmit}
                   disabled={completedCount === 0 || loading}
-                  className="inline-flex h-11 items-center rounded-full bg-[var(--color-apple-action)] px-5 text-[14px] wght-560 text-white hover:bg-[var(--color-apple-action-hover)] disabled:opacity-50"
+                  className="inline-flex h-11 items-center whitespace-nowrap rounded-full bg-[var(--color-apple-action)] px-5 text-[14px] wght-560 text-on-accent hover:bg-[var(--color-apple-action-hover)] disabled:opacity-50"
                 >
                   {loading ? "채점 중…" : "답안 제출"}
                 </button>
@@ -940,7 +960,7 @@ function SolveSection({
                 type="button"
                 onClick={onNext}
                 disabled={loading}
-                className="inline-flex h-[44px] items-center justify-center whitespace-nowrap rounded-full bg-[var(--color-apple-action)] px-5 text-[14px] wght-560 text-white transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] disabled:opacity-50"
+                className="inline-flex h-[44px] items-center justify-center whitespace-nowrap rounded-full bg-[var(--color-apple-action)] px-5 text-[14px] wght-560 text-on-accent transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] disabled:opacity-50"
               >
                 {loading
                   ? "채점 중…"
@@ -955,7 +975,7 @@ function SolveSection({
                 type="button"
                 onClick={onConfirm}
                 disabled={!canConfirm}
-                className="inline-flex h-[44px] items-center justify-center whitespace-nowrap rounded-full bg-[var(--color-apple-action)] px-5 text-[14px] wght-560 text-white transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] disabled:opacity-50"
+                className="inline-flex h-[44px] items-center justify-center whitespace-nowrap rounded-full bg-[var(--color-apple-action)] px-5 text-[14px] wght-560 text-on-accent transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] disabled:opacity-50"
               >
                 {confirming ? "채점 중…" : "확인"}
               </button>
@@ -999,7 +1019,7 @@ function GradeFeedback({ graded }: { graded: StepGradeResult }) {
             "inline-flex h-6 w-6 items-center justify-center rounded-full text-[12px] wght-700",
             graded.correct
               ? "bg-[color:rgba(59,130,246,0.16)] text-[var(--color-apple-action)]"
-              : "bg-[color:rgba(255,59,48,0.14)] text-[var(--color-urgent)]",
+              : "bg-[color:rgba(255,59,48,0.14)] text-[var(--color-urgent-strong)]",
           ].join(" ")}
         >
           {graded.correct ? "✓" : "✕"}
@@ -1075,9 +1095,7 @@ function GradeFeedback({ graded }: { graded: StepGradeResult }) {
       {/* 오답 이유 — "왜 틀렸는지"를 모범 답안보다 먼저. */}
       {!graded.correct && graded.whyWrong && (
         <div className="mt-3">
-          <p className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-urgent-strong)]">
-            왜 틀렸나요
-          </p>
+          <p className="text-[11px] wght-560 text-[var(--color-urgent-strong)]">왜 틀렸나요</p>
           <p
             className="mt-1.5 text-[13.5px] leading-[1.6] wght-450 text-[var(--color-apple-ink)]"
             style={{ letterSpacing: "-0.012em" }}
@@ -1089,9 +1107,7 @@ function GradeFeedback({ graded }: { graded: StepGradeResult }) {
 
       {graded.kind !== "multiple-choice" && (
         <div className="mt-3">
-          <p className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-            모범 답안
-          </p>
+          <p className="text-[11px] wght-560 text-[var(--color-apple-muted)]">모범 답안</p>
           <p
             className="mt-1.5 text-[13.5px] leading-[1.6] wght-450 text-[var(--color-apple-ink)]"
             style={{ letterSpacing: "-0.012em" }}
@@ -1110,9 +1126,7 @@ function GradeFeedback({ graded }: { graded: StepGradeResult }) {
 
       {graded.explanation && (
         <div className="mt-3">
-          <p className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-            풀이
-          </p>
+          <p className="text-[11px] wght-560 text-[var(--color-apple-muted)]">풀이</p>
           <p
             className="mt-1.5 text-[13.5px] leading-[1.6] wght-450 text-[var(--color-apple-ink)]"
             style={{ letterSpacing: "-0.012em" }}
@@ -1124,7 +1138,7 @@ function GradeFeedback({ graded }: { graded: StepGradeResult }) {
 
       {graded.evidence && (
         <div className="mt-3 rounded-[12px] bg-white/70 px-3 py-2.5">
-          <p className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+          <p className="text-[11px] wght-560 text-[var(--color-apple-muted)]">
             자료 근거{graded.evidencePage ? ` · p.${graded.evidencePage}` : ""}
           </p>
           <p
@@ -1245,7 +1259,7 @@ function ReviewRatingControl({
         </div>
       )}
       {ratingError && (
-        <p className="mt-2 px-1 text-[11.5px] text-[var(--color-urgent)]">{ratingError}</p>
+        <p className="mt-2 px-1 text-[11.5px] text-[var(--color-urgent-strong)]">{ratingError}</p>
       )}
     </div>
   );
@@ -1354,7 +1368,7 @@ function StepMinimapMobile({
                   graded
                     ? graded.correct
                       ? "border-[color:rgba(59,130,246,0.14)] bg-[color:rgba(59,130,246,0.10)] text-[var(--color-apple-action)]"
-                      : "border-[color:rgba(255,59,48,0.20)] bg-[var(--color-urgent-soft)] text-[var(--color-urgent)]"
+                      : "border-[color:rgba(255,59,48,0.20)] bg-[var(--color-urgent-soft)] text-[var(--color-urgent-strong)]"
                     : answeredHere
                       ? "border-[var(--color-apple-action)]/20 bg-[var(--color-apple-action)]/10 text-[var(--color-apple-action)]"
                       : "border-[var(--color-apple-hairline)] bg-white text-[var(--color-apple-muted)]",
@@ -1372,12 +1386,12 @@ function StepMinimapMobile({
   );
 }
 
-function MetaPill({ label, value }: { label: string; value: string }) {
+function MetaStat({ label, value }: { label: string; value: string }) {
   return (
-    <span className="inline-flex items-center gap-2 rounded-full border border-[var(--color-apple-hairline)] bg-white/88 px-3 py-1.5 text-[12px] text-[var(--color-apple-muted)]">
-      <span className="wght-450">{label}</span>
-      <span className="wght-620 text-[var(--color-apple-ink)]">{value}</span>
-    </span>
+    <div className="flex items-baseline gap-1.5">
+      <dt className="wght-450">{label}</dt>
+      <dd className="wght-620 tabular-nums text-[var(--color-apple-ink)]">{value}</dd>
+    </div>
   );
 }
 

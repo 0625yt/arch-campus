@@ -14,7 +14,10 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { OwnWordsField, useOwnWords } from "@/components/own-words";
+import { SavedWizardResult } from "@/components/saved-wizard-result";
 import { WizardReferences } from "@/components/wizard-draft";
+import { AiDraftNotice, RewriteInOwnWordsButton } from "@/components/wizard-shell";
 import {
   ANSWER_FORMATS,
   type AssignmentChatReplyT,
@@ -24,8 +27,10 @@ import {
   type ChatFormatChoiceT,
   type ChatPlanT,
   type CustomAssignmentToolT,
+  chatReplyBodyText,
   formatChatReplyText,
   getChatTable,
+  looksLikeDraftReply,
 } from "@/lib/assignment-chat";
 import { ASSIGNMENT_REQUEST_MAX_CHARS } from "@/lib/assignment-workspace";
 import {
@@ -33,7 +38,10 @@ import {
   assignmentResponse,
   uploadAssignmentPdf,
 } from "@/lib/assignment-workspace-client";
+import { copyDraftText } from "@/lib/draft-clipboard";
+import { isImeComposing } from "@/lib/ime";
 import { keyedItems } from "@/lib/keyed-items";
+import { ownWordsStorageKey } from "@/lib/own-words";
 import {
   type ConversationTool,
   type ToolJob,
@@ -62,7 +70,15 @@ type Message =
       mode?: ToolTurn["mode"];
       format?: ChatFormatChoiceT;
     }
-  | { id: string; role: "assistant"; reply: AssignmentChatReplyT };
+  | {
+      id: string;
+      role: "assistant";
+      reply: AssignmentChatReplyT;
+      /** A draft (finish reply or long prose) that keeps its warnings and rewrite editor. */
+      draft?: boolean;
+      /** A "마무리 정리" reply. */
+      finish?: boolean;
+    };
 const blankPlan: ChatPlanT = {
   topic: "",
   kind: "discussion",
@@ -84,7 +100,15 @@ function messagesFromTurns(turns: ToolTurn[]): Message[] {
   return turns.flatMap((turn): Message[] => [
     { id: turn.id, role: "user", content: turn.prompt, mode: turn.mode, state: turn.state },
     ...(turn.reply
-      ? [{ id: `${turn.id}-answer`, role: "assistant" as const, reply: turn.reply }]
+      ? [
+          {
+            id: `${turn.id}-answer`,
+            role: "assistant" as const,
+            reply: turn.reply,
+            draft: turn.mode === "finish" || looksLikeDraftReply(turn.reply),
+            finish: turn.mode === "finish",
+          },
+        ]
       : []),
   ]);
 }
@@ -484,9 +508,24 @@ export function AssignmentChat({
           ...current.filter(
             (message) => message.id !== turnId && message.id !== `${turnId}-answer`,
           ),
-          ...(final ? [{ id: `summary-${turnId}`, role: "assistant" as const, reply: final }] : []),
+          ...(final
+            ? [
+                {
+                  id: `summary-${turnId}`,
+                  role: "assistant" as const,
+                  reply: final,
+                  draft: true,
+                  finish: true,
+                },
+              ]
+            : []),
           { id: turnId, role: "user", content: prompt },
-          { id: `${turnId}-answer`, role: "assistant", reply: result.reply },
+          {
+            id: `${turnId}-answer`,
+            role: "assistant",
+            reply: result.reply,
+            draft: looksLikeDraftReply(result.reply),
+          },
         ]);
         setDraft("");
         setFinal(null);
@@ -496,23 +535,36 @@ export function AssignmentChat({
   }
 
   return (
-    <div className="mt-3 grid min-w-0 items-start gap-2 md:mt-5 md:grid-cols-[minmax(164px,210px)_minmax(0,1fr)] md:gap-4 lg:gap-6">
+    <div className="mt-3 grid min-w-0 items-start gap-2 lg:mt-5 lg:grid-cols-[minmax(164px,210px)_minmax(0,1fr)] lg:gap-4 lg:gap-6">
       <nav
         aria-label="대화 목록"
-        className="min-w-0 space-y-2 border-line md:sticky md:top-4 md:rounded-xl md:border md:bg-surface md:p-3"
+        className="min-w-0 space-y-2 border-line lg:sticky lg:top-4 lg:rounded-xl lg:border lg:bg-surface lg:p-3"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="hidden text-sm wght-700 md:block">대화 목록</h2>
+          <h2 className="hidden text-sm wght-700 lg:block">대화 목록</h2>
           <button
             type="button"
             aria-expanded={historyOpen}
             aria-controls={listId}
             onClick={() => setHistoryOpen((open) => !open)}
-            className="inline-flex min-h-11 items-center gap-1 text-sm wght-620 md:hidden"
+            className="inline-flex min-h-11 items-center gap-1 text-sm wght-620 lg:hidden"
           >
             대화 목록{" "}
             <ChevronDown size={16} aria-hidden className={historyOpen ? "rotate-180" : ""} />
           </button>
+          {initialWork && screen === "start" && (
+            <button
+              type="button"
+              onClick={() => {
+                setHistoryOpen(false);
+                setScreen("chat");
+                focusPanel();
+              }}
+              className="ml-auto inline-flex min-h-11 items-center gap-1 rounded-lg px-2.5 text-xs wght-620 text-fg hover:bg-surface-strong lg:hidden"
+            >
+              <MessageSquare size={15} aria-hidden /> 질문하기
+            </button>
+          )}
           <button
             type="button"
             onClick={() => startNew()}
@@ -521,9 +573,9 @@ export function AssignmentChat({
             <Plus size={15} aria-hidden /> 새 채팅
           </button>
         </div>
-        <div id={listId} className={historyOpen ? "space-y-2" : "hidden space-y-2 md:block"}>
+        <div id={listId} className={historyOpen ? "space-y-2" : "hidden space-y-2 lg:block"}>
           {threads.length ? (
-            <ul className="max-h-[30vh] space-y-0.5 overflow-y-auto overscroll-contain md:max-h-[56vh]">
+            <ul className="max-h-[30vh] space-y-0.5 overflow-y-auto overscroll-contain lg:max-h-[56vh]">
               {threads.map((thread) => (
                 <li key={thread.id}>
                   <button
@@ -541,7 +593,7 @@ export function AssignmentChat({
             !historyError && <p className="text-xs text-fg-muted">질문을 보내면 여기에 저장돼요.</p>
           )}
           {historyError && (
-            <p role="alert" className="text-xs text-[var(--color-urgent)]">
+            <p role="alert" className="text-xs text-[var(--color-urgent-strong)]">
               {historyError}
             </p>
           )}
@@ -583,7 +635,7 @@ export function AssignmentChat({
       >
         {initialWork && (
           <div key={formVersion} hidden={screen !== "start"}>
-            <div className="mb-3 flex justify-end">
+            <div className="mb-3 hidden justify-end lg:flex">
               <button
                 type="button"
                 onClick={() => {
@@ -682,15 +734,18 @@ export function AssignmentChat({
                         </p>
                       </details>
                     )}
-                    {job.status === "done" && (job.result || job.evidence.length > 0) ? (
+                    {job.status === "done" && job.payload ? (
+                      <SavedWizardResult tool={job.tool} payload={job.payload} ownerId={ownerId} />
+                    ) : job.status === "done" && (job.result || job.evidence.length > 0) ? (
                       <details>
                         <summary className="cursor-pointer py-2 text-sm wght-620">
                           생성 결과와 출처
                         </summary>
-                        <p className="mb-3 text-xs text-fg-muted">{WIZARD_DRAFT_NOTICE}</p>
+                        <AiDraftNotice className="mb-3" />
                         <div className="whitespace-pre-wrap break-words text-sm leading-relaxed">
                           {job.result}
                         </div>
+                        <AiDraftNotice className="mt-3" />
                         {job.evidence.length > 0 && (
                           <ul className="mt-3 space-y-2 text-xs text-fg-muted">
                             {job.evidence.map((ref) => (
@@ -726,7 +781,7 @@ export function AssignmentChat({
                       <li key={message.id}>
                         {message.role === "user" ? (
                           <div className="ml-auto max-w-[90%]">
-                            <p className="whitespace-pre-wrap break-words rounded-xl rounded-tr-sm bg-[var(--color-apple-action)] px-4 py-3 text-sm leading-relaxed text-white">
+                            <p className="whitespace-pre-wrap break-words rounded-xl rounded-tr-sm bg-[var(--color-apple-action)] px-4 py-3 text-sm leading-relaxed text-on-accent">
                               {message.content}
                             </p>
                             {message.state === "error" && (
@@ -747,6 +802,12 @@ export function AssignmentChat({
                               </p>
                             )}
                           </div>
+                        ) : message.draft ? (
+                          <DraftAnswer
+                            reply={message.reply}
+                            ownerId={ownerId}
+                            copyLabel={message.finish ? "정리 복사" : "답변 복사"}
+                          />
                         ) : (
                           <Answer reply={message.reply} />
                         )}
@@ -761,7 +822,12 @@ export function AssignmentChat({
                     aria-label="과제 마무리 결과"
                   >
                     <h2 className="mb-2 text-sm wght-700">마무리 정리</h2>
-                    <Answer key={final.heading} reply={final} copyLabel="정리 복사" />
+                    <DraftAnswer
+                      key={final.heading}
+                      reply={final}
+                      ownerId={ownerId}
+                      copyLabel="정리 복사"
+                    />
                   </section>
                 )}
 
@@ -833,7 +899,7 @@ export function AssignmentChat({
                           if (
                             (event.metaKey || event.ctrlKey) &&
                             event.key === "Enter" &&
-                            !event.nativeEvent.isComposing
+                            !isImeComposing(event.nativeEvent)
                           ) {
                             event.preventDefault();
                             void turn("chat");
@@ -901,7 +967,7 @@ export function AssignmentChat({
                 {error && (
                   <p
                     role="alert"
-                    className="whitespace-pre-line text-sm text-[var(--color-urgent)]"
+                    className="whitespace-pre-line text-sm text-[var(--color-urgent-strong)]"
                   >
                     {error}
                   </p>
@@ -1043,6 +1109,66 @@ function AnswerFormatPicker({
   );
 }
 
+/**
+ * A finish ("마무리 정리") reply is a draft the student may paste into an assignment, so it keeps
+ * the bold warning at both ends and the rewrite editor (CLAUDE.md §4) wherever it is shown:
+ * just finished, earlier in a continued conversation, or restored from the server.
+ */
+function DraftAnswer({
+  reply,
+  ownerId,
+  copyLabel,
+}: {
+  reply: AssignmentChatReplyT;
+  ownerId?: string;
+  copyLabel: string;
+}) {
+  const own = useOwnWords(
+    ownerId ? ownWordsStorageKey(ownerId, "assignment-chat", reply) : undefined,
+  );
+  const [copyStatus, setCopyStatus] = useState("");
+  return (
+    <div className="min-w-0 space-y-3">
+      <AiDraftNotice />
+      <Answer reply={reply} copyLabel={copyLabel} />
+      <div className="flex flex-wrap items-center gap-2">
+        <RewriteInOwnWordsButton onClick={() => own.start(chatReplyBodyText(reply))} />
+        {own.text !== null && (
+          <button
+            type="button"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line-strong px-4 text-sm wght-620 hover:bg-surface-strong"
+            onClick={async () => {
+              try {
+                await copyDraftText(
+                  `${WIZARD_DRAFT_NOTICE}\n\n${own.text ?? ""}\n\n${WIZARD_DRAFT_NOTICE}`,
+                );
+                setCopyStatus("고친 글을 복사했어요.");
+              } catch {
+                setCopyStatus("복사 권한을 확인해 주세요.");
+              }
+            }}
+          >
+            <Copy size={14} aria-hidden /> 고친 글 복사
+          </button>
+        )}
+        <span role="status" className="text-xs text-fg-muted">
+          {copyStatus}
+        </span>
+      </div>
+      {own.text !== null && (
+        <OwnWordsField
+          value={own.text}
+          onChange={own.update}
+          activation={own.activation}
+          status={own.status}
+          hint="정리를 내 생각과 말투로 고쳐 써요. 과제에 쓸 때는 고친 글을 복사해요."
+        />
+      )}
+      <AiDraftNotice />
+    </div>
+  );
+}
+
 function Answer({
   reply,
   copyLabel = "답변 복사",
@@ -1154,7 +1280,7 @@ function Answer({
           className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-1.5 text-xs wght-620 text-fg-muted hover:bg-surface-strong hover:text-fg"
           onClick={async () => {
             try {
-              await navigator.clipboard.writeText(formatChatReplyText(reply));
+              await copyDraftText(formatChatReplyText(reply));
               setCopyStatus("복사했어요.");
             } catch {
               setCopyStatus("복사 권한을 확인해 주세요.");

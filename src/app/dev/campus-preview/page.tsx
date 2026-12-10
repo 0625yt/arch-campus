@@ -10,15 +10,18 @@ import { CalendarBoard } from "../../dashboard/calendar/calendar-board";
 import styles from "../../dashboard/campus.module.css";
 import { DashboardClient } from "../../dashboard/dashboard-client";
 import { QuizResultView } from "../../dashboard/quiz/[quizId]/quiz-result-view";
+import { QuizSolver } from "../../dashboard/quiz/[quizId]/quiz-solver";
 import { GenerateButton } from "../../dashboard/study/[course]/[material]/generate-button";
 import { ReplaceFailedMaterial } from "../../dashboard/study/[course]/[material]/replace-failed-material";
 import { CourseSpace } from "../../dashboard/study/[course]/course-space";
 import { ExamEditor } from "../../dashboard/study/[course]/exam/exam-editor";
+import { LectureRecorder } from "../../dashboard/study/[course]/lectures/lecture-recorder";
 import { UploadZone } from "../../dashboard/study/[course]/upload-zone";
 import { StudyWorkspace } from "../../dashboard/study/study-workspace";
 import { TodayOverview } from "../../dashboard/today/today-overview";
 import ToolsPage from "../../dashboard/tools/page";
 import { ToolWorkbench } from "../../dashboard/tools/tool-workbench";
+import { demoQuiz } from "../material-fixtures";
 
 export const dynamic = "force-dynamic";
 
@@ -453,6 +456,29 @@ export default async function CampusPreviewPage({
         <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
           <MenuSky scene="tools" />
           {await ToolsPage({ searchParams: Promise.resolve({}) })}
+        </main>
+        <MobileTabBar />
+      </div>
+    );
+  }
+  if (view === "quiz" || view === "lectures") {
+    return (
+      <div className="flex h-screen-safe flex-col overflow-hidden">
+        <GlobalTopbar />
+        <MobileTopbar />
+        <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
+          <MenuSky quiet />
+          <AppleShell pb="tall">
+            {view === "quiz" ? (
+              <QuizSolver quiz={demoQuiz} />
+            ) : (
+              <LectureRecorder
+                courseId="preview-structures"
+                courseName="자료구조"
+                usage={{ usedMinutes: 42, limitMinutes: 300, remainingMinutes: 258 }}
+              />
+            )}
+          </AppleShell>
         </main>
         <MobileTabBar />
       </div>

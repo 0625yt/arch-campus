@@ -22,7 +22,7 @@ export default function DashboardError({
     <div className="flex min-h-[60vh] items-center justify-center px-6 py-16">
       <div className="glass-card w-full max-w-[480px] rounded-[18px] px-7 py-9 text-center sm:px-10 sm:py-12">
         <div
-          className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--color-urgent)]/10 text-[20px] text-[var(--color-urgent)]"
+          className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--color-urgent)]/10 text-[20px] text-[var(--color-urgent-strong)]"
           aria-hidden
         >
           ⚠

@@ -307,7 +307,7 @@ export function EventAIDraftPanel({
           {error && (
             <p
               role="alert"
-              className="mt-4 rounded-[8px] bg-[var(--color-urgent-soft)] px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent)]"
+              className="mt-4 rounded-[8px] bg-[var(--color-urgent-soft)] px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent-strong)]"
             >
               {error}
             </p>
@@ -334,7 +334,7 @@ export function EventAIDraftPanel({
               type="button"
               onClick={handleConfirm}
               disabled={busy || selectedCount === 0}
-              className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-[10px] bg-[var(--color-apple-action)] px-4 py-2.5 text-[13.5px] wght-620 text-white transition-colors hover:bg-[var(--color-apple-action-hover)] disabled:opacity-40"
+              className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-[10px] bg-[var(--color-apple-action)] px-4 py-2.5 text-[13.5px] wght-620 text-on-accent transition-colors hover:bg-[var(--color-apple-action-hover)] disabled:opacity-40"
               style={{ letterSpacing: "-0.012em" }}
             >
               {busy ? (
@@ -448,12 +448,7 @@ export function EventAIDraftPanel({
 
         {/* 예시 칩 — 클릭 가능. 학습 어포던스를 미세 라벨로 분명히. */}
         <div className="mt-4 flex flex-col gap-2">
-          <p
-            className="text-[11px] wght-560 uppercase text-[var(--color-apple-muted)]"
-            style={{ letterSpacing: "0.06em" }}
-          >
-            눌러서 채우기
-          </p>
+          <p className="text-[11px] wght-560 text-[var(--color-apple-muted)]">눌러서 채우기</p>
           <div className="flex flex-wrap gap-1.5">
             {EXAMPLES.map((ex) => (
               <button
@@ -482,7 +477,7 @@ export function EventAIDraftPanel({
         {error && (
           <p
             role="alert"
-            className="mt-4 rounded-[8px] bg-[var(--color-urgent-soft)] px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent)]"
+            className="mt-4 rounded-[8px] bg-[var(--color-urgent-soft)] px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent-strong)]"
           >
             {error}
           </p>
@@ -503,7 +498,7 @@ export function EventAIDraftPanel({
             type="button"
             onClick={handleParse}
             disabled={busy || !trimmedReady}
-            className="inline-flex items-center gap-2 rounded-[10px] bg-[var(--color-apple-action)] px-4 py-2.5 text-[13.5px] wght-620 text-white shadow-[0_1px_2px_rgba(0,0,0,0.06),0_4px_12px_-4px_rgba(0,113,227,0.32)] transition-all duration-200 hover:bg-[var(--color-apple-action-hover)] hover:shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_20px_-4px_rgba(0,113,227,0.42)] active:scale-[0.98] disabled:opacity-40 disabled:shadow-none disabled:hover:bg-[var(--color-apple-action)]"
+            className="inline-flex items-center gap-2 rounded-[10px] bg-[var(--color-apple-action)] px-4 py-2.5 text-[13.5px] wght-620 text-on-accent shadow-[0_1px_2px_rgba(0,0,0,0.06),0_4px_12px_-4px_rgba(0,113,227,0.32)] transition-all duration-200 hover:bg-[var(--color-apple-action-hover)] hover:shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_20px_-4px_rgba(0,113,227,0.42)] active:scale-[0.98] disabled:opacity-40 disabled:shadow-none disabled:hover:bg-[var(--color-apple-action)]"
             style={{ letterSpacing: "-0.012em" }}
           >
             {busy ? (
@@ -692,12 +687,7 @@ function FieldRow({ label, children }: { label: string; children: React.ReactNod
   const controlId = useId();
   return (
     <label htmlFor={controlId} className="flex flex-1 flex-col gap-1">
-      <span
-        className="text-[10.5px] wght-560 uppercase text-[var(--color-apple-muted)]"
-        style={{ letterSpacing: "0.06em" }}
-      >
-        {label}
-      </span>
+      <span className="text-[10.5px] wght-560 text-[var(--color-apple-muted)]">{label}</span>
       {isValidElement(children)
         ? cloneElement(children as ReactElement<{ id?: string }>, { id: controlId })
         : children}
@@ -724,7 +714,9 @@ function CardIconButton({
       aria-label={ariaLabel}
       title={ariaLabel}
       className={`inline-flex size-11 items-center justify-center rounded-lg sm:size-9 text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] ${
-        destructive ? "hover:bg-[var(--color-urgent-soft)] hover:text-[var(--color-urgent)]" : ""
+        destructive
+          ? "hover:bg-[var(--color-urgent-soft)] hover:text-[var(--color-urgent-strong)]"
+          : ""
       }`}
     >
       {children}

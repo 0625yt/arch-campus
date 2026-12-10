@@ -144,7 +144,7 @@ function PendingQuizCard({
         />
         <div className="relative flex items-baseline justify-between gap-2">
           <p
-            className="min-w-0 flex-1 truncate text-[10.5px] wght-700 uppercase tracking-[0.06em]"
+            className="min-w-0 flex-1 truncate text-[10.5px] wght-700"
             style={{ color: `light-dark(${inkColor}, ${inkColorDark})` }}
           >
             {pending.courseName ?? "자료"}
@@ -216,7 +216,7 @@ function QuizCard({
       >
         <div className="relative flex items-baseline justify-between gap-2">
           <p
-            className="min-w-0 flex-1 truncate text-[10.5px] wght-700 uppercase tracking-[0.06em]"
+            className="min-w-0 flex-1 truncate text-[10.5px] wght-700"
             style={{ color: `light-dark(${inkColor}, ${inkColorDark})` }}
           >
             {quiz.courseName ?? "자료"}
@@ -267,7 +267,7 @@ function QuizCard({
         <div className="relative z-10 mx-4 flex items-center justify-between gap-2 border-t border-[var(--color-apple-hairline)] py-2.5">
           <Link
             href={`/dashboard/quiz/${quiz.id}/wrong`}
-            className="inline-flex min-h-11 items-center text-[11.5px] wght-620 text-[var(--color-urgent)] hover:underline"
+            className="inline-flex min-h-11 items-center text-[11.5px] wght-620 text-[var(--color-urgent-strong)] hover:underline"
           >
             오답 {wrongCount}문제 복습 →
           </Link>

@@ -73,7 +73,7 @@ export default async function QuizWrongOnlyPage({
           >
             ← 오답 복습
           </Link>
-          <span className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-urgent)]">
+          <span className="text-[11px] wght-560 text-[var(--color-urgent-strong)]">
             오답만 {quiz.questions.length}문제
           </span>
         </header>
@@ -96,9 +96,7 @@ function EmptyWrong({
 }) {
   return (
     <section className="rounded-[18px] bg-white p-10 text-center fade-up">
-      <p className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-success)]">
-        오답 없음
-      </p>
+      <p className="text-[12px] wght-560 text-[var(--color-apple-success)]">오답 없음</p>
       <h1
         className="mt-4 text-[24px] wght-620 text-[var(--color-apple-ink)] sm:text-[28px]"
         style={{ letterSpacing: "-0.012em" }}

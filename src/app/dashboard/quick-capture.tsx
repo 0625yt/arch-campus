@@ -204,7 +204,7 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
           autoComplete="off"
           maxLength={500}
           placeholder="목요일 3시 운영체제 시험"
-          className="h-11 min-w-0 flex-1 border-0 bg-transparent text-[16px] wght-500 text-fg outline-none placeholder:text-fg-subtle"
+          className="h-11 min-w-0 flex-1 border-0 bg-transparent text-[16px] wght-500 text-fg outline-none placeholder:text-fg-muted"
         />
         {text.trim() && phase !== "review" && (
           <button

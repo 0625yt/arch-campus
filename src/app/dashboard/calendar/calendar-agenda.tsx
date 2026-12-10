@@ -98,7 +98,7 @@ export function AgendaView({
             placeholder="제목·과목·장소 검색"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            className="min-h-11 min-w-0 flex-1 bg-transparent text-sm text-fg outline-none"
+            className="min-h-11 min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-muted"
           />
         </label>
         <select

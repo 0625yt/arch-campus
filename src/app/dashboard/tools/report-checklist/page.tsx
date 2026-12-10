@@ -16,10 +16,8 @@ export default async function ReportChecklistPage() {
       <AppleHeroTopBar back={{ href: "/dashboard/tools", label: "도구" }} chip="과제 · 2단계" />
       <ToolWorkbench tool="report-checklist">
         <AppleHero
-          eyebrow="교수 요구사항 체크"
-          title="공지에 숨은"
-          titleMuted="감점 포인트"
-          sub="분량·형식·인용·마감·제출 방식까지 체크리스트로 정리. 본문은 본인이 직접."
+          title="교수 요구사항 체크"
+          sub="과제 공지에서 분량, 형식, 인용, 마감, 제출 방식을 체크리스트로 뽑아요. 본문은 직접 써요"
         />
         <div className="mt-6 fade-up fade-up-3 sm:mt-8">
           <ReportChecklistWizard />

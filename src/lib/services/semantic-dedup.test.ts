@@ -23,8 +23,12 @@ it("confirmed credit errors stop both embedding paths and surface the reason", a
   embedMany.mockRejectedValue(
     Object.assign(new Error("Your prepayment credits are depleted"), { statusCode: 400 }),
   );
-  await expect(dedupeBySemantics(items)).rejects.toThrow("Gemini API 크레딧이 부족");
-  await expect(dedupeBySemanticsCached([], items)).rejects.toThrow("Gemini API 크레딧이 부족");
+  await expect(dedupeBySemantics(items)).rejects.toMatchObject({
+    operatorMessage: expect.stringContaining("Gemini API 크레딧이 부족"),
+  });
+  await expect(dedupeBySemanticsCached([], items)).rejects.toMatchObject({
+    operatorMessage: expect.stringContaining("Gemini API 크레딧이 부족"),
+  });
   expect(embedMany).toHaveBeenCalledOnce();
   expect(embedMany.mock.calls[0][0].maxRetries).toBe(0);
 });

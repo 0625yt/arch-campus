@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type ActiveJobRow, useActiveJobs } from "@/lib/hooks/use-active-jobs";
 
 /**
@@ -15,14 +15,39 @@ import { type ActiveJobRow, useActiveJobs } from "@/lib/hooks/use-active-jobs";
 export function JobsDock() {
   const { jobs } = useActiveJobs();
   const [expanded, setExpanded] = useState(false);
-  if (jobs.length === 0) return null;
+  const dockRef = useRef<HTMLDivElement>(null);
+  const visible = jobs.length > 0;
+
+  // Sticky action bars (quiz, calendar import) sit above the tab bar at the same height as this
+  // dock. Publish the dock height so they can lift above it instead of hiding under it.
+  useEffect(() => {
+    const root = document.documentElement;
+    const node = dockRef.current;
+    if (!visible || !node) {
+      root.style.removeProperty("--jobs-dock-h");
+      return;
+    }
+    const publish = () => root.style.setProperty("--jobs-dock-h", `${node.offsetHeight + 8}px`);
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--jobs-dock-h");
+    };
+  }, [visible]);
+
+  if (!visible) return null;
 
   return (
     // 모바일 탭바(h-14=56px) + iOS safe area(최대 ~34px) + 여백 8px ≈ 98px.
     // 종전 bottom-[72px]는 탭바 위에 살짝 떴지만 iPhone 14 Pro Max safe-area에서 가림.
     // bottom-[calc(...)] 임의값 클래스로 모바일은 safe-area 반영, sm+에서는 bottom-6로 덮어쓰기.
     <div className="pointer-events-none fixed inset-x-0 bottom-[calc(80px+env(safe-area-inset-bottom))] z-40 flex justify-center px-4 sm:right-6 sm:bottom-6 sm:left-auto sm:justify-end sm:px-0">
-      <div className="pointer-events-auto w-full max-w-[360px] overflow-hidden rounded-[14px] border border-[var(--color-apple-hairline)] bg-white shadow-[0_8px_24px_rgba(0,0,0,0.08),0_2px_6px_rgba(0,0,0,0.04)]">
+      <div
+        ref={dockRef}
+        className="pointer-events-auto w-full max-w-[360px] overflow-hidden rounded-[14px] border border-[var(--color-apple-hairline)] bg-white shadow-[0_8px_24px_rgba(0,0,0,0.08),0_2px_6px_rgba(0,0,0,0.04)]"
+      >
         <button
           type="button"
           aria-expanded={expanded}
@@ -47,7 +72,7 @@ export function JobsDock() {
         <ul
           id="active-job-list"
           hidden={!expanded}
-          className="max-h-[min(50dvh,320px)] overflow-y-auto"
+          className="max-h-[min(50dvh,320px,max(48px,calc(100dvh_-_260px)))] overflow-y-auto"
         >
           {jobs.slice(0, 3).map((j) => (
             <li key={j.id}>
@@ -94,7 +119,7 @@ function JobRow({ job }: { job: ActiveJobRow }) {
           />
         </div>
       </div>
-      <span className="shrink-0 text-[10.5px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+      <span className="shrink-0 text-[10.5px] wght-560 text-[var(--color-apple-muted)]">
         {job.status === "pending" ? "대기" : "진행"}
       </span>
     </div>

@@ -68,7 +68,9 @@ export function ResendButton({ email }: { email: string }) {
       {message && (
         <p
           className={`text-[12px] wght-450 ${
-            status === "error" ? "text-[var(--color-urgent)]" : "text-[var(--color-apple-action)]"
+            status === "error"
+              ? "text-[var(--color-urgent-strong)]"
+              : "text-[var(--color-apple-action)]"
           }`}
           style={{ letterSpacing: "-0.012em" }}
         >

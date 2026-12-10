@@ -278,7 +278,7 @@ function ProgressBar({ phase }: { phase: Phase }) {
                   active
                     ? "bg-[var(--color-apple-ink)] text-white"
                     : done
-                      ? "bg-[var(--color-apple-action)] text-white"
+                      ? "bg-[var(--color-apple-action)] text-on-accent"
                       : "bg-white text-[var(--color-apple-muted)]"
                 }`}
               >
@@ -407,7 +407,7 @@ function UploadCard({
             type="button"
             onClick={onSubmit}
             disabled={!file || extracting}
-            className="inline-flex h-[48px] items-center rounded-full bg-[var(--color-apple-action)] px-7 text-[15px] wght-560 text-white transition-all hover:bg-[var(--color-apple-action-hover)] active:scale-[0.97] disabled:opacity-50"
+            className="inline-flex h-[48px] items-center rounded-full bg-[var(--color-apple-action)] px-7 text-[15px] wght-560 text-on-accent transition-all hover:bg-[var(--color-apple-action-hover)] active:scale-[0.97] disabled:opacity-50"
             style={{ letterSpacing: "-0.012em" }}
           >
             {extracting ? "분석하고 있어요…" : "강의계획서 분석하기"}
@@ -550,7 +550,7 @@ function ReviewSection({
                 </span>
               )}
               {dist.low > 0 && (
-                <span className="inline-flex items-center gap-1.5 text-[var(--color-urgent)]">
+                <span className="inline-flex items-center gap-1.5 text-[var(--color-urgent-strong)]">
                   <span
                     aria-hidden
                     className="inline-block h-3 w-[2px] rounded-full bg-[var(--color-urgent)]"
@@ -582,12 +582,7 @@ function ReviewSection({
           <div className="mt-7 flex flex-col gap-8">
             {grouped.map(({ month, events }) => (
               <div key={month}>
-                <p
-                  className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]"
-                  style={{ letterSpacing: "0.06em" }}
-                >
-                  {month}
-                </p>
+                <p className="text-[11px] wght-560 text-[var(--color-apple-muted)]">{month}</p>
                 <ul className="mt-3 overflow-hidden rounded-[16px] bg-white">
                   {events.map(({ event, idx }, listIdx) => (
                     <li
@@ -648,9 +643,7 @@ function CourseCard({ course }: { course: ExtractedCourse }) {
           "radial-gradient(640px 260px at 100% 0%, rgba(122,166,214,0.10), transparent 70%), radial-gradient(420px 200px at 0% 100%, rgba(255,179,138,0.06), transparent 70%)",
       }}
     >
-      <p className="relative text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-        과목
-      </p>
+      <p className="relative text-[11px] wght-560 text-[var(--color-apple-muted)]">과목</p>
       <h3
         className="relative mt-2 text-[26px] wght-620 text-[var(--color-apple-ink)] sm:text-[30px]"
         style={{ letterSpacing: "-0.012em" }}
@@ -662,7 +655,7 @@ function CourseCard({ course }: { course: ExtractedCourse }) {
         <dl className="relative mt-6 grid gap-x-8 gap-y-3 sm:grid-cols-2">
           {meta.map((item) => (
             <div key={item.label} className="flex items-baseline gap-3">
-              <dt className="w-16 shrink-0 text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+              <dt className="w-16 shrink-0 text-[11px] wght-560 text-[var(--color-apple-muted)]">
                 {item.label}
               </dt>
               <dd
@@ -708,7 +701,7 @@ function EventRow({
         aria-label={kept ? "이 일정 빼기" : "이 일정 등록"}
         className={`mt-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-[11px] wght-700 transition-colors ${
           kept
-            ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-white"
+            ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-on-accent"
             : "border-[var(--color-apple-hairline)] bg-white text-transparent"
         }`}
       >
@@ -726,10 +719,7 @@ function EventRow({
 
       <div className="min-w-0 flex flex-col gap-1.5">
         <div className="flex flex-wrap items-baseline gap-2">
-          <span
-            className="text-[10.5px] wght-700 uppercase tracking-[0.06em]"
-            style={{ color: KIND_TONE[event.kind] }}
-          >
+          <span className="text-[10.5px] wght-700" style={{ color: KIND_TONE[event.kind] }}>
             {KIND_LABEL[event.kind]}
           </span>
           {event.weightPercent != null && (
@@ -785,13 +775,10 @@ function ConfidenceBadge({ value }: { value: number }) {
       ? "text-[var(--color-apple-success)]"
       : tone === "mid"
         ? "text-[var(--color-apple-muted)]"
-        : "text-[var(--color-urgent)]";
+        : "text-[var(--color-urgent-strong)]";
   const label = tone === "high" ? "확실" : tone === "mid" ? "확인 필요" : "추정";
   return (
-    <span
-      className={`inline-flex items-center gap-1 text-[10.5px] wght-560 uppercase tracking-[0.06em] ${cls}`}
-      style={{ letterSpacing: "0.06em" }}
-    >
+    <span className={`inline-flex items-center gap-1 text-[10.5px] wght-560 ${cls}`}>
       <span aria-hidden className="tabular-nums">
         {Math.round(value * 100)}%
       </span>
@@ -822,7 +809,7 @@ function EmptyEvents() {
 
 function ActionFooter({ keepCount, onConfirm }: { keepCount: number; onConfirm: () => void }) {
   return (
-    <div className="sticky bottom-4 mt-10 flex gap-3 sm:bottom-6">
+    <div className="sticky bottom-[calc(80px+env(safe-area-inset-bottom)+var(--jobs-dock-h,0px))] mt-10 flex gap-3 md:bottom-[calc(24px+var(--jobs-dock-h,0px))]">
       <Link
         href="/dashboard/calendar"
         className="inline-flex h-[48px] flex-1 items-center justify-center rounded-full bg-white px-6 text-[14px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:bg-[var(--color-apple-pearl)]"
@@ -846,7 +833,7 @@ function ActionFooter({ keepCount, onConfirm }: { keepCount: number; onConfirm: 
 
 function ErrorBanner({ message }: { message: string }) {
   return (
-    <div className="mt-6 fade-up rounded-[14px] bg-[var(--color-urgent-soft)] px-5 py-4 text-[13px] wght-560 text-[var(--color-urgent)]">
+    <div className="mt-6 fade-up rounded-[14px] bg-[var(--color-urgent-soft)] px-5 py-4 text-[13px] wght-560 text-[var(--color-urgent-strong)]">
       {message}
     </div>
   );
@@ -926,7 +913,7 @@ function DoneCard({
         <button
           type="button"
           onClick={onGoCalendar}
-          className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[var(--color-apple-action)] px-5 text-[13px] wght-620 text-white transition-colors hover:bg-[var(--color-apple-action-hover)]"
+          className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[var(--color-apple-action)] px-5 text-[13px] wght-620 text-on-accent transition-colors hover:bg-[var(--color-apple-action-hover)]"
           style={{ letterSpacing: "-0.012em" }}
         >
           캘린더에서 보기

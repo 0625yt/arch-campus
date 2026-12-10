@@ -110,14 +110,14 @@ export function SummaryPane({
                 사용해요.
               </p>
               {error && (
-                <p role="alert" className="mt-3 text-sm text-[var(--color-urgent)]">
+                <p role="alert" className="mt-3 text-sm text-[var(--color-urgent-strong)]">
                   {error}
                 </p>
               )}
               <button
                 type="button"
                 onClick={requestCore}
-                className="mt-4 min-h-11 rounded-full bg-[var(--color-apple-action)] px-4 text-sm wght-560 text-white"
+                className="mt-4 min-h-11 rounded-full bg-[var(--color-apple-action)] px-4 text-sm wght-560 text-on-accent"
               >
                 {error ? "핵심 요약 다시 시도" : "핵심 요약 만들기"}
               </button>
@@ -243,9 +243,7 @@ export function SummaryColumn({
 
       {summary.reviewSpots.length > 0 && (
         <div className="mt-10 rounded-[12px] bg-[var(--color-apple-pearl)] p-5 sm:p-6">
-          <p className="text-[11px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-            복습 포인트
-          </p>
+          <p className="text-[11px] wght-560 text-[var(--color-apple-muted)]">복습 포인트</p>
           <ul className="mt-3 flex flex-col gap-3">
             {keyedItems(summary.reviewSpots).map(({ item: spot, key: contentKey1 }) => (
               <li key={contentKey1}>
@@ -345,12 +343,22 @@ function BlockRow({
   // callout
   const toneClass =
     block.tone === "warn"
-      ? "bg-[#fff5f5] border-[#f7c5c5]"
+      ? "bg-[color-mix(in_srgb,#e0445e_8%,transparent)] border-[color-mix(in_srgb,#e0445e_30%,transparent)]"
       : block.tone === "tip"
-        ? "bg-[#f0f9f1] border-[#bee0c1]"
-        : "bg-[#f0f7ff] border-[#c8e0f3]";
+        ? "bg-[color-mix(in_srgb,#34c759_10%,transparent)] border-[color-mix(in_srgb,#34c759_35%,transparent)]"
+        : "bg-[color-mix(in_srgb,#0066cc_7%,transparent)] border-[color-mix(in_srgb,#0066cc_25%,transparent)]";
+  // Translucent tints follow the page in both themes; the label carries the tone
+  // for readers who cannot tell the tints apart.
+  const toneLabel = block.tone === "warn" ? "주의" : block.tone === "tip" ? "팁" : "참고";
+  const toneText =
+    block.tone === "warn"
+      ? "text-[var(--color-urgent-strong)]"
+      : block.tone === "tip"
+        ? "text-[color-mix(in_srgb,var(--color-apple-success)_60%,var(--color-fg))]"
+        : "text-[var(--color-apple-action)]";
   return (
     <div className={`rounded-[12px] border p-4 ${toneClass}`}>
+      <p className={`mb-1 text-[12px] wght-620 ${toneText}`}>{toneLabel}</p>
       <p
         className="text-[14px] leading-[1.6] wght-450 text-[var(--color-apple-ink)]"
         style={{ letterSpacing: "-0.012em" }}

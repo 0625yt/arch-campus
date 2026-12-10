@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { isImeComposing } from "@/lib/ime";
 
 export interface ChatThreadSummary {
   id: string;
@@ -173,7 +174,7 @@ function ThreadRow({
           maxLength={100}
           onChange={(e) => onChangeRename(e.target.value)}
           onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing) return;
+            if (isImeComposing(e.nativeEvent)) return;
             if (e.key === "Enter") {
               e.preventDefault();
               void onSubmitRename();
@@ -247,10 +248,11 @@ function ThreadRow({
       >
         {thread.title}
       </button>
+      {/* Revealed on hover with a mouse; always shown on touch screens and to keyboard focus. */}
       <button
         type="button"
         onClick={onStartRename}
-        className="text-[10px] wght-450 text-[var(--color-apple-muted)] opacity-0 transition-opacity hover:text-[var(--color-apple-action)] group-hover:opacity-100"
+        className="text-[10px] wght-450 text-[var(--color-apple-muted)] opacity-0 transition-opacity hover:text-[var(--color-apple-action)] group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
         title="이름 바꾸기"
       >
         편집
@@ -258,7 +260,7 @@ function ThreadRow({
       <button
         type="button"
         onClick={onStartDelete}
-        className="text-[10px] wght-450 text-[var(--color-apple-muted)] opacity-0 transition-opacity hover:text-[var(--color-urgent)] group-hover:opacity-100"
+        className="text-[10px] wght-450 text-[var(--color-apple-muted)] opacity-0 transition-opacity hover:text-[var(--color-urgent-strong)] group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
         title="삭제"
       >
         삭제

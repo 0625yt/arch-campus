@@ -65,7 +65,10 @@ export async function GET(
 
   if (error) {
     console.error("[chat.threads] list failed", error);
-    return NextResponse.json({ ok: false, error: "조회 실패" }, { status: 500 });
+    return NextResponse.json(
+      { ok: false, error: "대화 목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요." },
+      { status: 500 },
+    );
   }
 
   return NextResponse.json({ ok: true, threads: data ?? [] });
@@ -116,8 +119,12 @@ export async function POST(
     .maybeSingle();
 
   if (materialErr) {
+    console.error("[chat.threads] material lookup failed", materialErr);
     return NextResponse.json(
-      { ok: false, error: `조회 실패: ${materialErr.message}` },
+      {
+        ok: false,
+        error: "자료를 불러오지 못해 대화를 시작하지 못했어요. 잠시 뒤 다시 시도해 주세요.",
+      },
       { status: 500 },
     );
   }

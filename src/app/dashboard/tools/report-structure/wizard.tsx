@@ -8,10 +8,16 @@ import {
   WizardReferences,
   WizardReview,
 } from "@/components/wizard-draft";
-import { WizardWatermark } from "@/components/wizard-shell";
+import {
+  AiDraftNotice,
+  RewriteInOwnWordsButton,
+  useRewriteInEditor,
+} from "@/components/wizard-shell";
 import { REPORT_TYPES, type ReportType } from "@/lib/assignment-types";
 import { useJob } from "@/lib/hooks/use-job";
+import { isImeComposing } from "@/lib/ime";
 import { keyedItems } from "@/lib/keyed-items";
+import { ownWordsStorageKey } from "@/lib/own-words";
 import type { ReportStructureOutputT } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import {
@@ -19,7 +25,6 @@ import {
   WIZARD_NOTES_LIMIT,
   WIZARD_RUBRIC_LIMIT,
 } from "@/lib/wizard-limits";
-
 import {
   NumericChoice,
   OutputChoice,
@@ -79,9 +84,12 @@ const STEP_LABELS = ["주제", "유형·분량", "제출 조건", "자료·결�
 export function Wizard({
   courses,
   materials,
+  ownerId,
 }: {
   courses: CourseOption[];
   materials: MaterialOption[];
+  /** Keeps the student's edits of the result on this device. */
+  ownerId?: string;
 }) {
   const [step, setStep] = useState<0 | 1 | 2 | 3>(0);
   const [answers, setAnswers] = useState<Answers>({
@@ -195,6 +203,7 @@ export function Wizard({
       return (
         <ReportStructureResultCard
           output={output}
+          draftKey={ownerId ? ownWordsStorageKey(ownerId, "report-structure", output) : undefined}
           topic={answers.topic}
           reportType={answers.reportType}
           targetPages={pages}
@@ -297,7 +306,7 @@ function StepTopic({
         value={topic}
         onChange={(e) => setTopic(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.nativeEvent.isComposing && canNext) onNext();
+          if (e.key === "Enter" && !isImeComposing(e.nativeEvent) && canNext) onNext();
         }}
         placeholder="리포트 주제를 한 줄로"
         maxLength={200}
@@ -499,7 +508,7 @@ function StepMaterials({
 
       {hasMaterials ? (
         <div className="mt-8 flex flex-col gap-5">
-          <p className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+          <p className="text-[12px] wght-560 text-[var(--color-apple-muted)]">
             {selectedIds.size} / {WIZARD_MATERIAL_LIMIT}개 선택
           </p>
           <label className="flex flex-col gap-1.5 text-sm">
@@ -606,7 +615,7 @@ function StepMaterials({
       <SummaryBox summary={summary} />
 
       {errorMsg && (
-        <p role="alert" className="mt-5 text-[12.5px] wght-450 text-[var(--color-urgent)]">
+        <p role="alert" className="mt-5 text-[12.5px] wght-450 text-[var(--color-urgent-strong)]">
           {errorMsg}
         </p>
       )}
@@ -642,7 +651,7 @@ function AdditionalRequestField({
     <div className="mt-6 flex flex-col gap-2">
       <label
         htmlFor={id}
-        className="flex items-center gap-1.5 text-[11.5px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]"
+        className="flex items-center gap-1.5 text-[11.5px] wght-560 text-[var(--color-apple-muted)]"
       >
         내 주장·조사 메모 (선택)
       </label>
@@ -683,9 +692,7 @@ function SummaryBox({ summary }: { summary: Answers }) {
 function RunningCard({ topic }: { topic: string }) {
   return (
     <div className="rounded-[18px] bg-white p-7 sm:p-10">
-      <p className="text-[11.5px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-        만드는 중
-      </p>
+      <p className="text-[11.5px] wght-560 text-[var(--color-apple-muted)]">만드는 중</p>
       <h2
         className="mt-2 text-[20px] leading-[1.3] wght-620 text-[var(--color-apple-ink)] sm:text-[22px]"
         style={{ letterSpacing: "-0.012em" }}
@@ -716,6 +723,7 @@ export function ReportStructureResultCard({
   onRestart,
   outputMode,
   draftKey,
+  syncOwnerId,
   assignment,
 }: {
   output: ReportStructureOutputT;
@@ -726,14 +734,14 @@ export function ReportStructureResultCard({
   onRestart?: () => void;
   outputMode?: OutputMode;
   draftKey?: string;
+  syncOwnerId?: string;
   assignment?: AssignmentEditor;
 }) {
+  const rewrite = useRewriteInEditor(1);
   if (output.rejected) {
     return (
       <div className="rounded-[18px] bg-white p-7 sm:p-9">
-        <p className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-urgent)]">
-          구조 추천 불가
-        </p>
+        <p className="text-[12px] wght-560 text-[var(--color-urgent-strong)]">구조 추천 불가</p>
         <h2
           className="mt-3 text-[22px] leading-[1.2] wght-620 text-[var(--color-apple-ink)] sm:text-[26px]"
           style={{ letterSpacing: "-0.012em" }}
@@ -755,9 +763,10 @@ export function ReportStructureResultCard({
 
   return (
     <div className="fade-up flex flex-col gap-6">
+      <AiDraftNotice />
       {/* Hero */}
       <section className="rounded-[18px] bg-white p-7 sm:p-9">
-        <p className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-action)]">
+        <p className="text-[12px] wght-560 text-[var(--color-apple-action)]">
           {guide ? "작성 가이드" : "리포트 초안"} · {output.sections.length}개 항목 ·{" "}
           {Number(totalPages.toFixed(2))}쪽 배분
         </p>
@@ -773,10 +782,15 @@ export function ReportStructureResultCard({
         >
           {reportType} · {targetPages}쪽 · 청중 {audience}
         </p>
+        <div className="mt-6">
+          <RewriteInOwnWordsButton onClick={rewrite.openEditor} />
+        </div>
       </section>
 
       <ResultTabs
         label="리포트 결과 보기"
+        active={rewrite.tab}
+        onActiveChange={rewrite.setTab}
         panels={[
           {
             label: "목차·작성 가이드",
@@ -784,7 +798,7 @@ export function ReportStructureResultCard({
               <>
                 {/* Thesis */}
                 <section className="rounded-[18px] bg-white p-7 sm:p-9">
-                  <h3 className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+                  <h3 className="text-[12px] wght-560 text-[var(--color-apple-muted)]">
                     전체 흐름
                   </h3>
                   <p
@@ -824,11 +838,11 @@ export function ReportStructureResultCard({
                               {s.estimatedPages}쪽
                             </span>
                           </div>
-                          <p className="mt-1 text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-action)]">
+                          <p className="mt-1 text-[12px] wght-560 text-[var(--color-apple-action)]">
                             {s.purpose}
                           </p>
                           <div className="mt-3">
-                            <p className="text-[10.5px] wght-700 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+                            <p className="text-[10.5px] wght-700 text-[var(--color-apple-muted)]">
                               본인이 답할 질문
                             </p>
                             <ul
@@ -849,7 +863,7 @@ export function ReportStructureResultCard({
                           </div>
                           {s.citationHint && (
                             <div className="mt-3 rounded-[8px] border-l-2 border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)] px-3 py-2">
-                              <p className="text-[10.5px] wght-700 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+                              <p className="text-[10.5px] wght-700 text-[var(--color-apple-muted)]">
                                 인용 단서
                               </p>
                               <p
@@ -872,21 +886,24 @@ export function ReportStructureResultCard({
           {
             label: "편집·다운로드",
             content: (
-              <WizardDraft
-                title={topic}
-                format="docx"
-                label={guide ? "Word 작성 가이드" : "리포트 초안 편집"}
-                guide={guide}
-                draftKey={draftKey}
-                assignment={assignment}
-                parts={output.sections.map((part) => ({
-                  id: part.order,
-                  heading: part.title,
-                  text: guide ? [part.purpose, ...part.keyQuestions].join("\n") : part.draft,
-                  references: part.references,
-                  table: part.table,
-                }))}
-              />
+              <div ref={rewrite.editorRef} tabIndex={-1} className="outline-none">
+                <WizardDraft
+                  title={topic}
+                  format="docx"
+                  label={guide ? "Word 작성 가이드" : "리포트 초안 편집"}
+                  guide={guide}
+                  draftKey={draftKey}
+                  syncOwnerId={syncOwnerId}
+                  assignment={assignment}
+                  parts={output.sections.map((part) => ({
+                    id: part.order,
+                    heading: part.title,
+                    text: guide ? [part.purpose, ...part.keyQuestions].join("\n") : part.draft,
+                    references: part.references,
+                    table: part.table,
+                  }))}
+                />
+              </div>
             ),
           },
           {
@@ -933,7 +950,7 @@ export function ReportStructureResultCard({
                         className="flex gap-2 text-[13.5px] wght-450 leading-[1.6] text-[var(--color-apple-ink)]"
                         style={{ letterSpacing: "-0.012em" }}
                       >
-                        <span aria-hidden className="text-[var(--color-urgent)]">
+                        <span aria-hidden className="text-[var(--color-urgent-strong)]">
                           ⚠
                         </span>
                         <span>{p}</span>
@@ -947,12 +964,11 @@ export function ReportStructureResultCard({
         ]}
       />
 
-      {/* Watermark + restart */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex-1">
-          <WizardWatermark modelText={output.watermark} />
-        </div>
+      {/* Tail warning + restart */}
+      <AiDraftNotice />
+      <div className="flex flex-wrap items-center justify-end gap-3">
         {onRestart && <SecondaryButton onClick={onRestart}>요청 수정</SecondaryButton>}
+        <RewriteInOwnWordsButton onClick={rewrite.openEditor} />
       </div>
     </div>
   );
@@ -1032,9 +1048,7 @@ function StepQuestion({ question, hint }: { question: string; hint: string }) {
 function FieldGroup({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-2.5">
-      <span className="text-[11.5px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-        {label}
-      </span>
+      <span className="text-[11.5px] wght-560 text-[var(--color-apple-muted)]">{label}</span>
       {children}
     </div>
   );
@@ -1089,7 +1103,7 @@ function PrimaryButton({
         "group inline-flex h-[44px] items-center justify-center rounded-lg px-5 text-[14px] wght-560 transition-all duration-150 active:scale-[0.97]",
         disabled
           ? "cursor-not-allowed bg-[var(--color-apple-hairline)] text-white"
-          : "bg-[var(--color-apple-action)] text-white hover:bg-[var(--color-apple-action-hover)]",
+          : "bg-[var(--color-apple-action)] text-on-accent hover:bg-[var(--color-apple-action-hover)]",
       )}
       style={{ letterSpacing: "-0.012em" }}
     >
@@ -1127,7 +1141,7 @@ function CheckBox({ checked }: { checked: boolean }) {
       className={cn(
         "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border",
         checked
-          ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-white"
+          ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-on-accent"
           : "border-[var(--color-apple-hairline)] bg-white",
       )}
     >

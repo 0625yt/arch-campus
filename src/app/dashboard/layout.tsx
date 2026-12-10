@@ -29,7 +29,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <MobileTopbar />
       <main
         data-dashboard-scroll
-        className="dashboard-canvas flex-1 overflow-y-auto overscroll-contain pb-[calc(84px+env(safe-area-inset-bottom))] md:pb-0"
+        className="dashboard-canvas flex-1 overflow-y-auto overscroll-contain pb-[calc(84px+env(safe-area-inset-bottom)+var(--material-bar-h,0px)+var(--jobs-dock-h,0px))] md:pb-0"
       >
         <MenuSky />
         <DashboardScrollReset />

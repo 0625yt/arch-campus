@@ -114,17 +114,17 @@ export function ReportChecklistWizard() {
 function StepHeader({ step }: { step: Step }) {
   const labels = ["과제·공지 입력", "체크리스트 만들기"];
   return (
-    <ol className="-mt-1 mb-7 flex items-center gap-2 text-[11.5px] wght-560 uppercase tracking-[0.06em]">
+    <ol className="-mt-1 mb-7 flex items-center gap-3 text-[12px] wght-560">
       {labels.map((label, idx) => {
         const n = (idx + 1) as Step;
         const active = step === n;
         const done = step > n;
         return (
-          <li key={label} className="flex items-center gap-2">
+          <li key={label} className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
             <span
               className={`inline-flex h-5 w-5 items-center justify-center rounded-full tabular-nums ${
                 done
-                  ? "bg-[var(--color-apple-action)] text-white"
+                  ? "bg-[var(--color-apple-action)] text-on-accent"
                   : active
                     ? "border border-[var(--color-apple-ink)] text-[var(--color-apple-ink)]"
                     : "border border-[var(--color-apple-hairline)] text-[var(--color-apple-muted)]"
@@ -144,7 +144,10 @@ function StepHeader({ step }: { step: Step }) {
               {label}
             </span>
             {idx < labels.length - 1 && (
-              <span aria-hidden className="h-px w-4 bg-[var(--color-apple-hairline)]" />
+              <span
+                aria-hidden
+                className="hidden h-px w-4 bg-[var(--color-apple-hairline)] sm:block"
+              />
             )}
           </li>
         );
@@ -204,11 +207,11 @@ function FormStep(props: {
           placeholder="LMS 공지·이메일·Word 본문을 그대로 붙여주세요. 분량·인용·제출방식·평가기준이 다 들어있을수록 좋아요."
           rows={10}
           maxLength={12_000}
-          className={`${inputClass} resize-y py-3`}
+          className={`${textareaClass} resize-y py-3`}
         />
         <p
           className={`mt-1.5 text-[11.5px] wght-450 ${
-            tooShort ? "text-[var(--color-urgent)]" : "text-[var(--color-apple-muted)]"
+            tooShort ? "text-[var(--color-urgent-strong)]" : "text-[var(--color-apple-muted)]"
           }`}
         >
           {noticeLength.toLocaleString()}자 / 30자 이상 필요
@@ -223,7 +226,7 @@ function FormStep(props: {
           placeholder="예: 강의 끝에 '인용 양식 꼭 Chicago' 강조, 분량 엄격, 표 1개 이상"
           rows={3}
           maxLength={2000}
-          className={`${inputClass} resize-none py-3`}
+          className={`${textareaClass} resize-none py-3`}
         />
         <p className="mt-1.5 text-[11.5px] wght-450 text-[var(--color-apple-muted)]">
           비워두면 위 공지만으로 만들어요. 교수님 구두 강조·본인 강조하고 싶은 점을 적으면
@@ -232,7 +235,7 @@ function FormStep(props: {
       </Field>
 
       {props.errorMsg && (
-        <p className="text-[12.5px] wght-450 text-[var(--color-urgent)]">{props.errorMsg}</p>
+        <p className="text-[12.5px] wght-450 text-[var(--color-urgent-strong)]">{props.errorMsg}</p>
       )}
 
       <div className="mt-2 flex items-center justify-end gap-3">
@@ -261,9 +264,7 @@ function RunningStep({
   return (
     <div className="flex flex-col gap-6 py-4">
       <div className="rounded-[12px] bg-[var(--color-apple-pearl)] px-4 py-3.5">
-        <p className="text-[11.5px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-          만드는 중
-        </p>
+        <p className="text-[11.5px] wght-560 text-[var(--color-apple-muted)]">만드는 중</p>
         <p
           className="mt-2 text-[14px] wght-560 text-[var(--color-apple-ink)]"
           style={{ letterSpacing: "-0.012em" }}
@@ -283,7 +284,7 @@ function RunningStep({
 
       {errorMsg && (
         <div className="flex flex-col gap-3">
-          <p className="text-[13px] wght-450 text-[var(--color-urgent)]">{errorMsg}</p>
+          <p className="text-[13px] wght-450 text-[var(--color-urgent-strong)]">{errorMsg}</p>
           <SecondaryButton onClick={onRetry}>← 입력 다시 하기</SecondaryButton>
         </div>
       )}
@@ -304,7 +305,7 @@ export function ReportChecklistResultCard({
   if (output.rejected) {
     return (
       <div className="rounded-[18px] bg-white p-7 sm:p-9">
-        <p className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-urgent)]">
+        <p className="text-[12px] wght-560 text-[var(--color-urgent-strong)]">
           체크리스트 추출 불가
         </p>
         <h2
@@ -328,9 +329,7 @@ export function ReportChecklistResultCard({
     <div className="flex flex-col gap-6 fade-up">
       {/* Hero */}
       <header className="rounded-[18px] bg-white p-7 sm:p-9">
-        <p className="text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-action)]">
-          요약
-        </p>
+        <p className="text-[12px] wght-560 text-[var(--color-apple-action)]">요약</p>
         <h2
           className="mt-3 text-[24px] leading-[1.2] wght-620 text-[var(--color-apple-ink)] sm:text-[28px]"
           style={{ letterSpacing: "-0.012em" }}
@@ -381,7 +380,7 @@ export function ReportChecklistResultCard({
         <div className="mt-5 flex flex-col gap-6">
           {grouped.map(([cat, list]) => (
             <div key={cat}>
-              <p className="text-[11.5px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+              <p className="text-[11.5px] wght-560 text-[var(--color-apple-muted)]">
                 {CATEGORY_LABEL[cat]}
               </p>
               <ul className="mt-2.5 flex flex-col gap-3">
@@ -530,9 +529,9 @@ function Field({
   const controlId = useId();
   return (
     <label htmlFor={controlId} className="flex flex-col gap-2.5">
-      <span className="flex items-center gap-1.5 text-[12px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
+      <span className="flex items-center gap-1.5 text-[12px] wght-560 text-[var(--color-apple-muted)]">
         {label}
-        {required && <span className="text-[var(--color-urgent)]">*</span>}
+        {required && <span className="text-[var(--color-urgent-strong)]">*</span>}
       </span>
       {isValidElement(children)
         ? cloneElement(children as ReactElement<{ id?: string }>, { id: controlId })
@@ -603,7 +602,7 @@ function WeightBadge({ weight }: { weight: ChecklistRequirementT["weight"] }) {
   const { label, color } = map[weight];
   return (
     <span
-      className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] wght-700 uppercase tracking-[0.06em] text-white"
+      className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] wght-700 text-white"
       style={{ backgroundColor: color }}
     >
       {label}
@@ -613,3 +612,6 @@ function WeightBadge({ weight }: { weight: ChecklistRequirementT["weight"] }) {
 
 const inputClass =
   "h-11 rounded-[10px] border border-[var(--color-apple-hairline)] bg-white px-3.5 text-[14px] wght-450 text-[var(--color-apple-ink)] transition-all placeholder:text-[var(--color-apple-muted)] focus:border-[var(--color-apple-action)] focus:outline-none";
+
+// Textareas size by their rows; the fixed control height would crop them to one line.
+const textareaClass = inputClass.replace("h-11 ", "");

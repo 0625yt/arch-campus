@@ -34,7 +34,8 @@ export type AssignmentSyncStatus =
   | "saved"
   | "offline"
   | "conflict"
-  | "deleted";
+  | "deleted"
+  | "account";
 
 async function readAccountAssignments<T>(query: URLSearchParams): Promise<T> {
   const response = await fetch(`/api/tools/assignment-state?${query}`, {
@@ -45,9 +46,10 @@ async function readAccountAssignments<T>(query: URLSearchParams): Promise<T> {
   return response.json();
 }
 
-export function loadAssignmentState<T>(scope: string, id?: string): Promise<T> {
+export function loadAssignmentState<T>(scope: string, id?: string, owner?: string): Promise<T> {
   const query = new URLSearchParams({ scope });
   if (id) query.set("id", id);
+  if (owner) query.set("owner", owner);
   return readAccountAssignments<T>(query);
 }
 
@@ -80,8 +82,9 @@ export type AssignmentSnapshot<T> = AccountAssignment & { snapshot: T };
 export async function syncAssignmentState(
   scope: string,
   entry: AssignmentSnapshot<object>,
+  owner?: string,
 ): Promise<AssignmentSyncStatus> {
-  const body = JSON.stringify({ scope, ...entry });
+  const body = JSON.stringify({ scope, ...entry, ...(owner ? { owner } : {}) });
   try {
     const response = await fetch("/api/tools/assignment-state", {
       method: "PUT",
@@ -93,6 +96,7 @@ export async function syncAssignmentState(
     if (response.ok) return "saved";
     if (response.status === 409) return "conflict";
     if (response.status === 410) return "deleted";
+    if (response.headers.get("X-Account-Changed")) return "account";
     return "offline";
   } catch {
     return "offline";
@@ -106,4 +110,5 @@ export const assignmentSyncLabels = {
   offline: "이 기기에 저장됨 · 계정 연결을 확인해 주세요",
   conflict: "계정에 더 최근 버전이 있어요 · 이 기기에도 사본이 남아 있어요",
   deleted: "저장한 과제를 삭제했어요.",
+  account: "다른 계정으로 바뀌어 저장을 멈췄어요 · 이 기기에 사본이 있어요",
 };

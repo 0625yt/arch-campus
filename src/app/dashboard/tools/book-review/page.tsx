@@ -14,16 +14,13 @@ export default async function BookReviewWizardPage() {
   return (
     <AppleShell width="wide">
       <AppleHeroTopBar back={{ href: "/dashboard/tools", label: "도구" }} chip="독후감 · 3단계" />
-      <ToolWorkbench tool="book-review">
+      <ToolWorkbench tool="book-review" ownerId={ownerId}>
         <AppleHero
-          eyebrow="독후감 초안"
-          eyebrowColor="var(--color-apple-cobalt)"
-          title="책 한 권을"
-          titleMuted="내 글로"
-          sub="책 정보·메모만 넣어도 4~8단락 초안. 인용·워터마크 자동, 내 표현으로 다시 쓰기 1초."
+          title="독후감 초안"
+          sub="책 정보와 내 메모로 4~8단락 초안을 만들어요. 인용 출처와 AI 초안 표시가 붙고, 내 표현으로 바로 다시 쓸 수 있어요"
         />
         <div className="mt-6 fade-up fade-up-3 sm:mt-8">
-          <BookReviewWizard />
+          <BookReviewWizard ownerId={ownerId} />
         </div>
       </ToolWorkbench>
     </AppleShell>

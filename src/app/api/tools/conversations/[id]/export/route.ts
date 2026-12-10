@@ -6,6 +6,7 @@ import { loadToolThread, toolJob } from "@/lib/data/tool-conversations";
 import { kstDateKey, kstTimeLabel } from "@/lib/kst";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import { ConversationToolKey, toolLabels } from "@/lib/tool-conversations";
+import { MARKED_DRAFT_NOTICE, WIZARD_DRAFT_NOTICE } from "@/lib/wizard-limits";
 
 const cache = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
 const timestamp = (date: string) => `${kstDateKey(date)} ${kstTimeLabel(date)} (한국 시간)`;
@@ -36,7 +37,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         `기록된 생성 모델 · ${job.modelId ?? "저장된 정보 없음"}`,
         `생성 시각 · ${timestamp(job.finishedAt ?? job.createdAt)}`,
         `입력과 과제 조건\n${detail.request}`,
-        `생성 결과\n${detail.result}`,
+        // detail.result is already capped, so the closing warning always survives.
+        `생성 결과\n${WIZARD_DRAFT_NOTICE}\n\n${detail.result}\n\n${WIZARD_DRAFT_NOTICE}`,
         ...detail.evidence,
       );
     }
@@ -71,7 +73,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     if (data.length < batch) break;
   }
   sections.push("내가 확인한 근거와 수정한 내용\n");
-  return new Response(`\uFEFF${sections.join("\n\n")}`, {
+  // Plain text so students can fill in the last section; the warning keeps the bold markers
+  // of the CLAUDE.md §4 wording, the only emphasis plain text can carry.
+  const text = sections.join("\n\n").replaceAll(WIZARD_DRAFT_NOTICE, MARKED_DRAFT_NOTICE);
+  return new Response(`\uFEFF${text}`, {
     headers: {
       ...cache,
       "Content-Type": "text/plain; charset=utf-8",

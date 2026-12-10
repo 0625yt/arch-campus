@@ -52,9 +52,7 @@ export function SummaryLoading({
             aria-hidden
             className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--color-apple-hairline)] border-t-[var(--color-apple-action)]"
           />
-          <p className="text-[13px] wght-560 uppercase tracking-[0.06em] text-[var(--color-apple-muted)]">
-            요약 만드는 중
-          </p>
+          <p className="text-[13px] wght-560 text-[var(--color-apple-muted)]">요약 만드는 중</p>
         </div>
         <p
           className="mt-5 text-[20px] leading-[1.5] wght-560 text-[var(--color-apple-ink)] sm:text-[22px]"

@@ -5,8 +5,14 @@ type Block = SummarizeOutputT["blocks"][number];
 /** Structured text only: no generated markup, executable diagrams, or external assets. */
 export function SummaryVisual({ block }: { block: Extract<Block, { type: "table" | "flow" }> }) {
   if (block.type === "table") {
+    // Focusable so keyboard users can scroll a wide table sideways.
     return (
-      <div className="summary-table-wrap overflow-x-auto rounded-xl border border-[var(--color-apple-hairline)]">
+      <section
+        aria-label={`${block.caption} 표`}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be reachable by keyboard.
+        tabIndex={0}
+        className="summary-table-wrap overflow-x-auto rounded-xl border border-[var(--color-apple-hairline)] focus-visible:outline-2 focus-visible:outline-[var(--color-apple-action)]"
+      >
         <table className="summary-table w-full border-collapse text-left text-sm leading-relaxed">
           <caption className="px-4 py-3 text-left font-semibold">{block.caption}</caption>
           <thead className="bg-[var(--color-apple-pearl)]">
@@ -47,7 +53,7 @@ export function SummaryVisual({ block }: { block: Extract<Block, { type: "table"
             ))}
           </tbody>
         </table>
-      </div>
+      </section>
     );
   }
   return (
@@ -60,7 +66,7 @@ export function SummaryVisual({ block }: { block: Extract<Block, { type: "table"
             className="rounded-lg border border-[var(--color-apple-hairline)] bg-white p-4 text-sm"
           >
             <p className="flex items-center gap-2 font-semibold">
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-apple-action)] text-xs text-white">
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-apple-action)] text-xs text-on-accent">
                 {i + 1}
               </span>
               {step.label.replace(/^\s*[1-8](?:[.)]\s*|\s*단계\s*)/u, "").trim() || "단계"}
@@ -93,7 +99,7 @@ export function SummaryCoverage({ coverage }: { coverage: SummarizeOutputT["cove
         확인하세요.
       </p>
       {keyedItems(coverage.warnings).map(({ item, key }) => (
-        <p className="mt-2 font-medium text-[var(--color-urgent)]" key={key}>
+        <p className="mt-2 font-medium text-[var(--color-urgent-strong)]" key={key}>
           {item}
         </p>
       ))}
