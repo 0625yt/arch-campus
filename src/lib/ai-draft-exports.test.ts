@@ -63,7 +63,7 @@ describe("AI draft warning in exports (CLAUDE.md §4)", () => {
     });
     const long = "가".repeat(DRAFT_LIKE_PROSE_CHARS);
     expect(looksLikeDraftReply(reply(long))).toBe(true);
-    expect(looksLikeDraftReply(reply(long, "steps"))).toBe(false);
+    expect(looksLikeDraftReply(reply(long, "steps"))).toBe(true);
     expect(looksLikeDraftReply(reply("짧은 조언"))).toBe(false);
   });
 

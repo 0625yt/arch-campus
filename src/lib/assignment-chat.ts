@@ -137,7 +137,7 @@ export function getChatTable(reply: AssignmentChatReplyT) {
  * body. Such answers get the same warnings and rewrite editor as a "마무리 정리" draft.
  */
 export function looksLikeDraftReply(reply: AssignmentChatReplyT) {
-  if (reply.format) return false;
+  // The display format (steps, checklist, table) says nothing about whether it is a body.
   const prose = reply.sections.reduce((total, section) => total + section.text.length, 0);
   return prose >= DRAFT_LIKE_PROSE_CHARS;
 }

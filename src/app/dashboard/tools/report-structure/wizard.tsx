@@ -205,6 +205,7 @@ export function Wizard({
           output={output}
           draftKey={ownerId ? ownWordsStorageKey(ownerId, "report-structure", output) : undefined}
           syncId={ownerId ? ownWordsSyncId("report-structure", output) : undefined}
+          syncOwnerId={ownerId}
           topic={answers.topic}
           reportType={answers.reportType}
           targetPages={pages}
@@ -725,6 +726,7 @@ export function ReportStructureResultCard({
   outputMode,
   draftKey,
   syncId,
+  syncOwnerId,
   assignment,
 }: {
   output: ReportStructureOutputT;
@@ -736,6 +738,7 @@ export function ReportStructureResultCard({
   outputMode?: OutputMode;
   draftKey?: string;
   syncId?: string;
+  syncOwnerId?: string;
   assignment?: AssignmentEditor;
 }) {
   const rewrite = useRewriteInEditor(1);
@@ -895,6 +898,7 @@ export function ReportStructureResultCard({
                   guide={guide}
                   draftKey={draftKey}
                   syncId={syncId}
+                  syncOwnerId={syncOwnerId}
                   assignment={assignment}
                   parts={output.sections.map((part) => ({
                     id: part.order,

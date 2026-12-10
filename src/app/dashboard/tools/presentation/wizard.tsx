@@ -197,6 +197,7 @@ export function Wizard({
           output={output}
           draftKey={ownerId ? ownWordsStorageKey(ownerId, "presentation", output) : undefined}
           syncId={ownerId ? ownWordsSyncId("presentation", output) : undefined}
+          syncOwnerId={ownerId}
           topic={answers.topic}
           durationMin={duration}
           outputMode={answers.outputMode}
@@ -768,6 +769,7 @@ export function PresentationResultCard({
   outputMode,
   draftKey,
   syncId,
+  syncOwnerId,
   assignment,
 }: {
   output: PresentationOutputT;
@@ -779,6 +781,7 @@ export function PresentationResultCard({
   outputMode?: OutputMode;
   draftKey?: string;
   syncId?: string;
+  syncOwnerId?: string;
   assignment?: AssignmentEditor;
 }) {
   const guide =
@@ -895,6 +898,7 @@ export function PresentationResultCard({
                   guide={guide}
                   draftKey={draftKey}
                   syncId={syncId}
+                  syncOwnerId={syncOwnerId}
                   assignment={assignment}
                   parts={output.outline.map((part) => ({
                     id: part.slideNo,

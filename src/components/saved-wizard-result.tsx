@@ -50,6 +50,7 @@ export function SavedWizardResult({
         outputMode={asOutputMode(payload.outputMode)}
         draftKey={draftKey}
         syncId={syncId}
+        syncOwnerId={ownerId}
       />
     );
   }
@@ -86,6 +87,7 @@ export function SavedWizardResult({
         outputMode={asOutputMode(payload.outputMode)}
         draftKey={draftKey}
         syncId={syncId}
+        syncOwnerId={ownerId}
       />
     );
   }

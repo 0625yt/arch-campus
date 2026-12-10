@@ -13,3 +13,5 @@ export const AI_DRAFT_NOTICE = {
 } as const;
 
 export const WIZARD_DRAFT_NOTICE = `⚠️ ${AI_DRAFT_NOTICE.lead} ${AI_DRAFT_NOTICE.warning} ${AI_DRAFT_NOTICE.responsibility}`;
+/** The same warning with the `**bold**` markers of CLAUDE.md §4, for plain-text files. */
+export const MARKED_DRAFT_NOTICE = `⚠️ ${AI_DRAFT_NOTICE.lead} **${AI_DRAFT_NOTICE.warning}** ${AI_DRAFT_NOTICE.responsibility}`;

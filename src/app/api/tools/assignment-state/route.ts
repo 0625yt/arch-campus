@@ -13,8 +13,13 @@ const State = z.object({
   title: z.string().max(180),
   version: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
   snapshot: z.record(z.string(), z.json()),
+  /** The account the editor was opened for; a save from a tab left open across a sign-in
+   * change is refused instead of landing in the new account. */
+  owner: z.string().min(1).max(64).optional(),
 });
 const headers = { "Cache-Control": "private, no-store" };
+/** 403 with this header tells the client the signed-in account changed. */
+const accountChanged = { ...headers, "X-Account-Changed": "1" };
 
 function isCrossOrigin(request: Request) {
   const origin = request.headers.get("origin");
@@ -28,6 +33,9 @@ export async function GET(request: Request) {
   const scope = Scope.safeParse(query.get("scope"));
   const id = z.uuid().nullable().safeParse(query.get("id"));
   if (!scope.success || !id.success) return new Response(null, { status: 400, headers });
+  const owner = query.get("owner");
+  if (owner && owner !== ownerId)
+    return new Response(null, { status: 403, headers: accountChanged });
   const deleted = query.get("deleted");
   if (deleted !== null) {
     const ids = ProjectIds.safeParse(deleted.split(","));
@@ -75,7 +83,9 @@ export async function PUT(request: Request) {
   if (!parsed.success || parsed.data.version > Date.now() + 120_000)
     return new Response(null, { status: 400, headers });
 
-  const { id, scope, title, version, snapshot } = parsed.data;
+  const { id, scope, title, version, snapshot, owner } = parsed.data;
+  if (owner && owner !== ownerId)
+    return new Response(null, { status: 403, headers: accountChanged });
   const { data, error } = await getAdminSupabase().rpc("save_assignment_workspace", {
     p_owner: ownerId,
     p_scope: scope,

@@ -1556,6 +1556,7 @@ function AssignmentJob({
           outputMode={request.outputMode}
           assignment={assignment}
           draftKey={ownerId ? assignmentStorageKey(ownerId, `job:${jobId}`) : undefined}
+          syncOwnerId={ownerId}
         />
       ) : (
         <PresentationResultCard
@@ -1567,6 +1568,7 @@ function AssignmentJob({
           outputMode={request.outputMode}
           assignment={assignment}
           draftKey={ownerId ? assignmentStorageKey(ownerId, `job:${jobId}`) : undefined}
+          syncOwnerId={ownerId}
         />
       );
     return (

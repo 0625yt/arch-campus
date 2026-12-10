@@ -73,8 +73,10 @@ type Message =
       id: string;
       role: "assistant";
       reply: AssignmentChatReplyT;
-      /** A "마무리 정리" (finish) reply: a draft that keeps its warnings and rewrite editor. */
+      /** A draft (finish reply or long prose) that keeps its warnings and rewrite editor. */
       draft?: boolean;
+      /** A "마무리 정리" reply. */
+      finish?: boolean;
     };
 const blankPlan: ChatPlanT = {
   topic: "",
@@ -103,6 +105,7 @@ function messagesFromTurns(turns: ToolTurn[]): Message[] {
             role: "assistant" as const,
             reply: turn.reply,
             draft: turn.mode === "finish" || looksLikeDraftReply(turn.reply),
+            finish: turn.mode === "finish",
           },
         ]
       : []),
@@ -505,7 +508,15 @@ export function AssignmentChat({
             (message) => message.id !== turnId && message.id !== `${turnId}-answer`,
           ),
           ...(final
-            ? [{ id: `summary-${turnId}`, role: "assistant" as const, reply: final, draft: true }]
+            ? [
+                {
+                  id: `summary-${turnId}`,
+                  role: "assistant" as const,
+                  reply: final,
+                  draft: true,
+                  finish: true,
+                },
+              ]
             : []),
           { id: turnId, role: "user", content: prompt },
           {
@@ -794,7 +805,7 @@ export function AssignmentChat({
                           <DraftAnswer
                             reply={message.reply}
                             ownerId={ownerId}
-                            copyLabel="답변 복사"
+                            copyLabel={message.finish ? "정리 복사" : "답변 복사"}
                           />
                         ) : (
                           <Answer reply={message.reply} />
