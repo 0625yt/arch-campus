@@ -3,7 +3,7 @@
 이 파일은 요청마다 읽힌다. 짧게 유지하고 상세는 링크로 넘긴다. 상세 규칙(스택 세부·에이전트 라우팅·작업 전 체크리스트·Codex 분담)은 [docs/AGENT-WORKFLOW.md](docs/AGENT-WORKFLOW.md)에 있다.
 
 - 현재 상태 → [docs/STATUS.md](docs/STATUS.md) · 구조 → [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · 컨벤션 → [docs/CONVENTIONS.md](docs/CONVENTIONS.md)
-- 제품 범위 → [docs/PRODUCT.md](docs/PRODUCT.md) · 디자인 → [docs/design/DESIGN.md](docs/design/DESIGN.md) (§10 절대 금지 패턴)
+- 제품 범위 → [docs/PRODUCT.md](docs/PRODUCT.md) · 시장·로드맵 → [docs/research/2026-12-10-market-research.md](docs/research/2026-12-10-market-research.md) · 디자인 → [docs/design/DESIGN.md](docs/design/DESIGN.md) (§10 절대 금지 패턴)
 - 모델 라우팅의 단일 출처는 `getModelIdFor()`/`resolveModel()`이다. 문서의 과거 모델·버전·가격은 lockfile과 공식 자료로 재확인한다.
 
 ## 0. 방향성 가드
@@ -32,7 +32,7 @@ https://archcampus.kr. `main` push는 운영, 다른 브랜치는 preview. `verc
 
 학습 보조이지 대신 써주는 AI가 아니다. 본문 생성 위저드(독후감·발표대본·보고서·자소서·이력서·공모전)는 초안을 허용하되 4중 가드를 모두 넣는다.
 
-1. 워터마크를 결과물 머리와 꼬리에 굵게: "⚠️ AI 초안입니다. **본인 표현으로 다시 쓰지 않으면 학교 표절 검사기에 잡힙니다.** 제출 책임은 본인."
+1. 워터마크를 결과물 머리와 꼬리에 굵게: "⚠️ AI 초안입니다. **본인 표현으로 다시 쓰지 않으면 AI 탐지·표절 검사에서 의심받을 수 있고, 학교 규정상 부정행위가 될 수 있습니다.** AI 사용 여부는 학교 규정대로 밝히세요. 제출 책임은 본인." (검출을 장담하지 않는다. 2026-12-11 사용자 결정, 법무 검토 남음)
 2. 인용 문장 옆에 `[출처: ...]`. 출처 없는 사실 주장 금지.
 3. "내 표현으로 다시 쓰기" 버튼을 가장 크게, 1급 액션으로.
 4. 약관 명시: AI 초안 그대로 제출 시 책임은 사용자. 가입 동의 + 결과물 푸터.
@@ -64,6 +64,6 @@ API 수정은 엔드포인트를 직접 호출해 보고, 배포 후에는 운�
 - **테스트는 `npm run test -- --reporter=dot`으로 돌린다.** 실패한 테스트만 다시 돌린다. verbose 출력은 dot보다 수십 배 크다.
 - **큰 파일은 필요한 부분만 읽는다.** 먼저 Grep으로 위치를 찾고 offset·limit으로 읽는다(예: `src/lib/claude.ts`는 1천 줄이 넘는다).
 - **작업이 바뀌면 새 세션으로 시작한다.** 앞 작업의 파일·로그가 다음 요청마다 다시 읽힌다. 이어갈 내용은 짧게 정리해 넘긴다.
-- **MCP는 쓰는 것만 켠다.** 작업을 시작할 때 `claude mcp list`로 확인하고, 로그인이 안 됐거나 연결에 실패하거나 이번 작업에 안 쓰는 서버는 끈다(MCP 서버만 요청마다 약 4.8k 토큰). 필요해지면 다시 켠다.
+- **MCP·스킬·플러그인·커넥터는 쓰는 것만 켠다.** 필요할 때 Claude가 켜고 다 쓰면 끈다(2026-12-10 사용자 결정, 사용자에게 맡기지 않음). 작업을 시작할 때 `claude mcp list`로 확인하고, 로그인이 안 됐거나 연결에 실패하거나 이번 작업에 안 쓰는 서버는 끈다(MCP 서버만 요청마다 약 4.8k 토큰). 필요해지면 다시 켠다.
 - claude-mem, graphify, ponytail은 쓰지 않는다(ponytail은 훅과 매 턴 주입 규칙 때문에 오히려 토큰이 늘 수 있다). headroom은 효과가 작으니 기대하지 않는다.
 - 근거: Mac 실측에서 요청마다 고정 컨텍스트가 약 35k 토큰이었다(저장소 약 9.8k, MCP 약 4.8k).

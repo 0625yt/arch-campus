@@ -78,6 +78,8 @@ Mac의 Claude Code에는 Codex 플러그인(`codex@openai-codex`)과 `codex-disp
 - 위임할 때 CLAUDE.md §6(확인 없이 하지 마라)을 함께 전달한다. 푸시·배포·DB 변경·모델 변경은 Codex가 하지 못하게 한다.
 - 작은 수정(1~2 파일, 50줄 미만)에는 Codex 리뷰를 돌리지 않는다. 한도 낭비.
 - 같은 변경에 Codex 리뷰는 최대 2회. 그 뒤엔 남은 지적을 사용자에게 보고한다.
+- 2026-12-09 사용자 결정: 앞으로의 작업은 Claude가 코딩하고 적대적 리뷰(`/codex:adversarial-review`)를 2회 거친다. Codex 모델은 중요한 작업에 6.2 sol high, 작은 작업에 light를 쓴다. Codex를 못 쓰는 클라우드 세션은 `code-reviewer` 에이전트로 대신한다.
+- 서브에이전트 모델: 파일 탐색·검색·단순 조회는 haiku, 구현·리뷰·조사 정리는 sonnet, 설계와 어려운 판단은 opus. 지시문은 영어로 쓴다(CLAUDE.md §11).
 - `.env`·키·사용자 데이터는 Codex 프롬프트에 넣지 않는다.
 
 **서브에이전트 모델 (세부 작업도 성격에 맞게):** 단순 조회·탐색·검색("X가 어디 있어", 파일 훑기)은 가벼운 모델(haiku)의 서브에이전트(`Explore` 등)에 맡긴다. 리뷰·구현·DB 튜닝·우선순위는 sonnet, 디자인 시스템·아키텍처 설계는 opus. `.claude/agents/*.md`의 `model:`이 기본값이고, 메인 대화 모델은 그대로 둔다. 한도를 아끼기 위해 가벼운 일에 opus를 쓰지 않는다.

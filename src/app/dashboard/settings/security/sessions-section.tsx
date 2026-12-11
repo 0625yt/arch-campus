@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { clearNativeWidget } from "@/lib/native-shell";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
 /**
@@ -28,6 +29,7 @@ export function SessionsSection({ className }: { className?: string }) {
       setBusy(false);
       return;
     }
+    await clearNativeWidget();
     window.location.href = "/login";
   }
 

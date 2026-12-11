@@ -75,3 +75,21 @@ supabase/.temp/
 # Local generated PDF fixtures and rendered verification pages
 /tmp/
 /output/
+
+# mobile/ (Capacitor shell) — own package; native build outputs
+/mobile/node_modules/
+/mobile/android/.gradle/
+/mobile/android/build/
+/mobile/android/app/build/
+/mobile/android/local.properties
+/mobile/android/app/src/main/assets/public/
+/mobile/android/app/src/main/assets/capacitor.config.json
+/mobile/android/app/src/main/assets/capacitor.plugins.json
+/mobile/ios/App/Pods/
+/mobile/ios/App/build/
+/mobile/ios/DerivedData/
+/mobile/ios/App/App/public/
+/mobile/ios/App/App/capacitor.config.json
+/mobile/ios/App/CapApp-SPM/.build/
+*.xcuserstate
+xcuserdata/

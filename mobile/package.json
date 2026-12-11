@@ -1,0 +1,25 @@
+{
+  "name": "arch-campus-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "arch-campus iOS/Android shell (Capacitor) with home-screen widgets",
+  "scripts": {
+    "sync": "cap sync",
+    "android:debug": "cap sync android && cd android && ./gradlew assembleDebug",
+    "open:ios": "cap open ios",
+    "open:android": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/browser": "^9.0.2",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/ios": "^9.1.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.1.1"
+  },
+  "overrides": {
+    "tar": "^8.1.7"
+  }
+}

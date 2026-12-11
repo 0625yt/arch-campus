@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { BrandMark } from "@/components/brand-mark";
 import { SearchTrigger } from "@/components/search-trigger";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { clearNativeWidget } from "@/lib/native-shell";
 import { cn } from "@/lib/utils";
 import styles from "./navigation.module.css";
 
@@ -220,7 +221,12 @@ export function ProfileMenu() {
             <span>화면 테마</span>
             <ThemeToggle className={styles.themeControl} />
           </div>
-          <form action="/auth/signout" method="post" className={styles.signout}>
+          <form
+            action="/auth/signout"
+            method="post"
+            className={styles.signout}
+            onSubmit={() => void clearNativeWidget()}
+          >
             <button type="submit" className={styles.menuLink}>
               <LogOut aria-hidden size={17} strokeWidth={1.7} />
               <span>로그아웃</span>

@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { friendlyAuthError } from "@/lib/auth-errors";
 import { safeAuthRedirect } from "@/lib/auth-redirect";
 import { getDesktopBridge } from "@/lib/desktop-bridge";
+import { clearNativeWidget, getNativeShell } from "@/lib/native-shell";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
 /**
@@ -18,6 +19,11 @@ import { getBrowserSupabase } from "@/lib/supabase/client";
  * 에러는 폼 안 inline 표시. 입력값은 유지 (실패 시 다시 안 적어도 됨).
  */
 export function LoginPanel({ next, error }: { next?: string; error?: string }) {
+  // Reaching the login page means no session: drop any widget data left from the last account.
+  useEffect(() => {
+    void clearNativeWidget();
+  }, []);
+
   const router = useRouter();
   const targetPath = safeAuthRedirect(next);
   const [email, setEmail] = useState("");
@@ -52,8 +58,9 @@ export function LoginPanel({ next, error }: { next?: string; error?: string }) {
     const supabase = getBrowserSupabase();
     const redirectTo = new URL("/auth/callback", window.location.origin);
     if (next) redirectTo.searchParams.set("next", targetPath);
-    // The desktop app finishes Google sign-in in the system browser, then hands the code back.
-    if (getDesktopBridge()) redirectTo.searchParams.set("desktop", "1");
+    // The desktop and native mobile apps finish Google sign-in in the system browser (Google
+    // blocks embedded WebViews), then the callback hands the code back via archcampus://.
+    if (getDesktopBridge() || getNativeShell()) redirectTo.searchParams.set("desktop", "1");
     const { error: oauthError } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: redirectTo.toString() },

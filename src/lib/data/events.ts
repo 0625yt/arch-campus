@@ -170,22 +170,26 @@ export async function searchSavedCalendarEvents(ownerId: string, search: string)
 export async function listUpcomingEvents(opts: {
   ownerId: string;
   limit?: number;
+  /** Throw on a database failure instead of returning an empty list. */
+  strict?: boolean;
+  /** Leave out class meetings so they cannot crowd deadlines and exams out of the limit. */
+  excludeClasses?: boolean;
 }): Promise<EventView[]> {
   const admin = getAdminSupabase();
   const now = new Date();
   const nowIso = now.toISOString();
   const todayIso = kstStartOfDay(now).toISOString();
   const requestedLimit = opts.limit ?? 8;
-  const { data, error } = await admin
-    .from("events")
-    .select(SELECT_COLS)
-    .eq("owner_id", opts.ownerId)
+  let query = admin.from("events").select(SELECT_COLS).eq("owner_id", opts.ownerId);
+  if (opts.excludeClasses) query = query.neq("kind", "class");
+  const { data, error } = await query
     // 오늘 종일 일정과 이미 시작했지만 아직 끝나지 않은 일정도 후보에 포함한다.
     .or(`starts_at.gte.${todayIso},ends_at.gt.${nowIso}`)
     .order("starts_at", { ascending: true })
     // 레거시 학기 밖 수업을 거른 뒤에도 요청 개수를 채울 수 있게 여유 있게 읽는다.
     .limit(Math.min(100, Math.max(32, requestedLimit * 4)));
 
+  if (error && opts.strict) throw new Error("events unavailable");
   if (error || !data) return [];
   const rows = data as unknown as EventJoinRaw[];
   const sourceById = await loadSourceMaterialMap(opts.ownerId, rows);
