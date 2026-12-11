@@ -2,7 +2,15 @@
 // old version and downloads + hash-checks the real installer.
 const { prepareUpdate } = require("../src/updater.cjs");
 (async () => {
-  const update = await prepareUpdate({ currentVersion: "0.0.1", exePath: process.execPath, platform: "win32", arch: "x64" });
+  const update = await prepareUpdate({
+    currentVersion: "0.0.1",
+    exePath: process.execPath,
+    platform: "win32",
+    arch: "x64",
+  });
   if (!update) throw new Error("no update offered for 0.0.1");
-  console.log("update offered:", update.version);
-})().catch((e) => { console.error(e); process.exit(1); });
+  console.log("update offered");
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

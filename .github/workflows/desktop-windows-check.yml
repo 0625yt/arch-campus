@@ -27,9 +27,7 @@ jobs:
           package-manager-cache: false
       - name: Install
         working-directory: desktop
-        run: |
-          npm ci
-          npm i --no-save playwright-core
+        run: npm ci
       - name: Build installer from this branch (version 9.0.0)
         working-directory: desktop
         env:
