@@ -114,7 +114,7 @@ async function findCodex(options = {}) {
  * Variables that would point Codex at another executor, server or config. The
  * student's sign-in stays where Codex keeps it ($CODEX_HOME), which we keep.
  */
-const DROPPED_ENV = /^(CODEX_(?!HOME$)|OPENAI_BASE_URL$|OPENAI_API_BASE$)/;
+const DROPPED_ENV = /^(CODEX_(?!HOME$)|OPENAI_BASE_URL$|OPENAI_API_BASE$)/i; // Windows names ignore case
 
 function codexEnv(env = process.env) {
   return Object.fromEntries(Object.entries(env).filter(([name]) => !DROPPED_ENV.test(name)));
@@ -177,6 +177,7 @@ async function probe(bin) {
       if (help.code !== 0 || !helpText.includes("exec")) throw new Error("probe failed");
       const missing = REQUIRED_EXEC_FLAGS.filter((flag) => !helpText.includes(flag));
       const list = await runSmall(bin, ["features", "list"], PROBE_TIMEOUT_MS);
+      if (list.code !== 0) throw new Error("probe failed");
       const known = new Set(
         list.stdout
           .split(/\r?\n/)
@@ -190,6 +191,30 @@ async function probe(bin) {
     pending.catch(() => probes.delete(key));
   }
   return probes.get(key);
+}
+
+/**
+ * System and company-managed Codex config can add MCP servers or loosen the
+ * sandbox in ways our flags cannot undo (tables are merged, requirements win).
+ * Student laptops normally have none; if one is present we do not run.
+ */
+const MANAGED_CONFIG = [
+  "/etc/codex/config.toml",
+  "/etc/codex/managed_config.toml",
+  "/etc/codex/requirements.toml",
+];
+
+function hasManagedConfig({ platform = process.platform, env = process.env } = {}) {
+  if (platform === "win32") {
+    const programData = env.ProgramData ?? env.PROGRAMDATA ?? "C:\\ProgramData";
+    return ["config.toml", "managed_config.toml", "requirements.toml"].some((name) =>
+      existsSync(join(programData, "OpenAI", "Codex", name)),
+    );
+  }
+  if (platform === "darwin" && existsSync("/Library/Managed Preferences/com.openai.codex.plist")) {
+    return true;
+  }
+  return MANAGED_CONFIG.some((path) => existsSync(path));
 }
 
 /**
@@ -323,6 +348,12 @@ async function runStudyTask(input, options = {}) {
     );
   }
   if (options.signal?.aborted) throw new RunnerError("cancelled", "취소했어요.");
+  if ((options.hasManagedConfig ?? hasManagedConfig)()) {
+    throw new RunnerError(
+      "managed_config",
+      "이 PC의 Codex에 회사·학교 관리 설정이 있어서 안전하게 실행할 수 없어요. 다른 AI를 골라 주세요.",
+    );
+  }
 
   // An empty folder, so Codex finds no project files or AGENTS.md.
   const cwd = await mkdtemp(join(tmpdir(), "arch-campus-ai-"));
@@ -373,6 +404,7 @@ module.exports = {
   runStudyTask,
   execArgs,
   effortForTask,
+  hasManagedConfig,
   classifyFailure,
   errorLines,
   OFF_FEATURES,

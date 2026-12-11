@@ -51,6 +51,8 @@ function createKeyStore({ dir, crypto }) {
   const file = join(dir, "ai-keys", "gemini.bin");
   // Saves and clears run one after another, so a slow save cannot undo a later clear.
   let queue = Promise.resolve();
+  // Bumped by every clear, so a save that started before a clear never lands after it.
+  let generation = 0;
   const inOrder = (task) => {
     const next = queue.then(task, task);
     queue = next.catch(() => {});
@@ -71,9 +73,16 @@ function createKeyStore({ dir, crypto }) {
         return null;
       }
     },
-    save: (key) =>
+    generation: () => generation,
+    save: (key, expected = generation) =>
       inOrder(async () => {
-        if (!crypto.isEncryptionAvailable()) {
+        if (expected !== generation) return false;
+        // On Linux without a keyring Electron falls back to a fixed password: not real encryption.
+        const backend =
+          process.platform === "linux" && typeof crypto.getSelectedStorageBackend === "function"
+            ? crypto.getSelectedStorageBackend()
+            : null;
+        if (!crypto.isEncryptionAvailable() || backend === "basic_text") {
           throw new RunnerError(
             "no_encryption",
             "이 컴퓨터에서는 키를 안전하게 저장할 수 없어요. 운영체제 키체인을 켠 뒤 다시 시도해 주세요.",
@@ -81,11 +90,15 @@ function createKeyStore({ dir, crypto }) {
         }
         await mkdir(dirname(file), { recursive: true, mode: 0o700 });
         // Write then rename, so a crash never leaves half a key file.
-        const temp = `${file}.${process.pid}.tmp`;
-        await writeFile(temp, crypto.encryptString(key), { mode: 0o600 });
+        const temp = `${file}.${process.pid}.${Date.now()}.tmp`;
+        await writeFile(temp, crypto.encryptString(key), { mode: 0o600, flag: "wx" });
         await rename(temp, file);
+        return true;
       }),
-    remove: () => inOrder(() => rm(file, { force: true })),
+    remove: () => {
+      generation++;
+      return inOrder(() => rm(file, { force: true }));
+    },
   };
 }
 
@@ -191,11 +204,17 @@ async function getStatus({ store }) {
   return { installed: true, loggedIn: key !== null, authMethod: key ? "api_key" : "none" };
 }
 
-async function saveKey(rawKey, { store, fetchImpl } = {}) {
+/**
+ * Checks the key with Google, then stores it unless the student cleared the key
+ * or gave up (`stillWanted`) while the check was running.
+ */
+async function saveKey(rawKey, { store, fetchImpl, stillWanted = () => true } = {}) {
   const key = typeof rawKey === "string" ? rawKey.trim() : "";
+  const before = store.generation ? store.generation() : undefined;
   await checkKey(key, { fetchImpl });
-  await store.save(key);
-  return { saved: true };
+  if (!stillWanted()) return { saved: false };
+  const saved = await store.save(key, before);
+  return { saved: saved !== false };
 }
 
 async function generate(key, model, prompt, { signal, fetchImpl = fetch, timeoutMs }) {
@@ -258,9 +277,16 @@ async function runStudyTask(input, { store, signal, fetchImpl, timeoutMs = RUN_T
   if (signal?.aborted) throw new RunnerError("cancelled", "취소했어요.");
 
   const started = Date.now();
-  const options = { signal, fetchImpl, timeoutMs };
-  let result = await generate(key, modelForTask(input.task), prompt, options);
-  if (result.status === 404) result = await generate(key, FALLBACK_MODEL, prompt, options);
+  let result = await generate(key, modelForTask(input.task), prompt, {
+    signal,
+    fetchImpl,
+    timeoutMs,
+  });
+  if (result.status === 404) {
+    // The fallback gets only what is left of the same time budget.
+    const left = Math.max(1_000, timeoutMs - (Date.now() - started));
+    result = await generate(key, FALLBACK_MODEL, prompt, { signal, fetchImpl, timeoutMs: left });
+  }
   if (signal?.aborted) throw new RunnerError("cancelled", "취소했어요.");
   if (!result.ok) throw failureFor(result.status, result.body);
 

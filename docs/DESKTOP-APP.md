@@ -35,7 +35,9 @@ PWA(`src/app/manifest.ts`)는 그대로 둔다. 휴대폰·태블릿은 PWA, 컴
 - 셸·앱·플러그인·훅·브라우저·컴퓨터 사용·이미지 생성 기능을 `--disable`로 끄고 웹 검색도 끈다. Codex가 모르는 기능 이름을 넘기면 실행이 실패하므로 `codex features list`로 아는 것만 넘기고, `shell_tool`을 끌 수 없는 오래된 Codex는 업데이트를 안내한다.
 - 모델은 학생 요금제의 Codex 기본값을 쓰고, 생각 수준만 질문 `low`, 요약·문제 `medium`.
 - `-c mcp_servers={}`로 시스템 설정의 MCP 서버도 빼고, `CODEX_HOME` 외의 `CODEX_*`·`OPENAI_BASE_URL` 환경변수는 넘기지 않는다. 답은 최종 메시지만 나오는 표준출력에서 읽는다. macOS·Linux는 별도 프로세스 그룹으로 띄워 취소 때 npm 셈과 실제 바이너리를 함께 끈다.
-- 회사가 관리하는 PC(관리형 requirements.toml)는 우리가 끈 설정을 덮어쓸 수 있다. 학생 개인 PC가 대상이라 출시 범위에서는 받아들이고, 문제가 보이면 `CODEX_VISIBLE`로 끈다. `CODEX_VISIBLE`은 화면 표시 스위치이고 앱의 브리지 자체는 남는다.
+- 회사·학교가 관리하는 Codex 설정(`/etc/codex/*.toml`, macOS 관리 프로필, Windows ProgramData)이 있으면 우리가 끈 설정을 덮을 수 있어서 실행하지 않고 다른 AI를 고르라고 안내한다. Windows 경로는 추정이라 실기기 확인 필요.
+- `CODEX_VISIBLE`은 화면 표시 스위치이고 앱의 브리지 자체는 남는다. 완전히 끄려면 앱 새 버전이 필요하다.
+- 받아들인 위험(리뷰 2회 뒤): PATH에 가짜 `codex`를 둘 수 있는 사람은 이미 학생 계정으로 코드를 실행할 수 있으므로 바이너리 서명 확인은 하지 않는다. Windows에서 `%`가 든 사용자 폴더 경로는 cmd가 변수로 풀 수 있다(학생 글은 표준입력이라 무관).
 - Gemini 키는 웹 화면이 아니라 앱 전용 창(`src/key-entry/`)에서 입력한다. 웹 페이지는 저장 여부만 받는다. Google 호출은 리디렉션을 따르지 않는다(`redirect: "error"`).
 
 ### Google (Gemini): 본인 API 키 (2026-12-11 사용자 결정)
@@ -49,6 +51,8 @@ Antigravity 약관(2026-11 개정 §6)은 수정하지 않은 공식 하네스�
 - 설정 > 내 PC의 AI > Gemini > "Google AI 구독으로 쓰기(실험)": 문서 폴더의 `arch-campus 공부/`에 자료를 넣고 폴더를 연다([study-workspace.cjs](../desktop/src/study-workspace.cjs)).
 - 그 폴더의 `.agents/mcp_config.json`(작업 폴더 전용, 학생 전역 설정은 건드리지 않음)이 [study-mcp-server.cjs](../desktop/src/study-mcp-server.cjs)를 앱 실행 파일 + `ELECTRON_RUN_AS_NODE=1`로 띄운다. 학생 PC에 Node가 없어도 된다.
 - 도구: `list_materials`, `read_material`, `get_study_guide`(우리 요약·문제 형식과 치팅 방지 규칙), `save_study_note`(notes/에 저장, 덮어쓰기 없음, AI 초안 꼬리말). 폴더 밖 파일은 읽고 쓰지 못한다.
+- 도구는 링크·정션을 따라가지 않고(lstat, O_NOFOLLOW, realpath 확인), 자료는 앞 6만 자까지만 읽고, 노트는 덮어쓰지 않으며 본인만 읽을 수 있게(0600) 저장한다. 설정 파일은 새로 써서 바꿔치우고(링크를 따라 쓰지 않음) 학생이 직접 넣은 다른 MCP 서버는 남긴다.
+- 서버는 `ELECTRON_RUN_AS_NODE`로 렌더러 샌드박스 없이 학생 권한으로 돈다. 학생 PC의 다른 프로그램이 이 폴더 설정을 고칠 수 있다면 이미 학생 권한이 있는 셈이라 받아들였다. Electron의 RunAsNode 퓨즈를 끄면 이 기능이 멈추므로 퓨즈를 바꿀 때 함께 본다.
 - Google이 이 구조를 직접 확인해 준 적은 없다. 포럼 문의 글 초안은 스레드에서 사용자 확인 뒤 올린다.
 
 ### OpenAI Sign in with ChatGPT (OAuth): 아직 막혀 있음

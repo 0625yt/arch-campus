@@ -304,6 +304,7 @@ export function DesktopAi() {
               key={provider}
               bridge={view.bridge}
               provider={provider}
+              authMethod={view.status.authMethod}
               onLoginRequired={() => void refresh()}
             />
           )}
@@ -398,6 +399,11 @@ function GeminiKeyForm({ bridge, onSaved }: { bridge: DesktopBridge; onSaved: ()
       <p className="mt-1.5 text-[12px] leading-[1.55] text-[var(--color-apple-muted)]">
         무료 키로 보낸 자료는 Google이 서비스 개선에 쓸 수 있어요. 개인정보가 든 자료는 넣지 마세요.
       </p>
+      {!bridge.ai.promptGeminiKey && (
+        <p className="mt-3 text-[12.5px] text-[var(--color-apple-muted)]">
+          이 기능은 새 버전 앱에서 돼요. 앱을 다시 열면 업데이트가 확인돼요
+        </p>
+      )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -515,10 +521,12 @@ function AntigravityFolder({ bridge }: { bridge: DesktopBridge }) {
 function StudyBox({
   bridge,
   provider,
+  authMethod,
   onLoginRequired,
 }: {
   bridge: DesktopBridge;
   provider: DesktopAiProvider;
+  authMethod: string;
   onLoginRequired: () => void;
 }) {
   const [material, setMaterial] = useState("");
@@ -557,7 +565,11 @@ function StudyBox({
         <p role="status" className="text-[13px] wght-620 text-[var(--color-apple-ink)]">
           {PROVIDERS[provider].account} 연결됨
           <span className="ml-1.5 wght-450 text-[var(--color-apple-muted)]">
-            사용량은 {PROVIDERS[provider].plan}에서 차감돼요
+            사용량은{" "}
+            {provider === "codex" && authMethod === "api_key"
+              ? "내 OpenAI API 키"
+              : PROVIDERS[provider].plan}
+            에서 차감돼요
           </span>
         </p>
         {provider === "gemini" && bridge.ai.clearGeminiKey && (

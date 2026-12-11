@@ -164,7 +164,18 @@ handle("ai:gemini-key-prompt", () => openKeyEntry());
 // Experimental: a study folder for the student's own Antigravity, with our tools as
 // a workspace MCP server. We only write files and open the folder; the student
 // starts Antigravity and talks to it themselves.
+let preparingFolder = false;
 handle("ai:study-folder", async (input) => {
+  if (preparingFolder) throw new RunnerError("busy", "공부 폴더를 준비하는 중이에요.");
+  preparingFolder = true;
+  try {
+    return await openStudyFolder(input);
+  } finally {
+    preparingFolder = false;
+  }
+});
+
+async function openStudyFolder(input) {
   const { dir, materialFile } = await prepareStudyWorkspace({
     root: join(app.getPath("documents"), "arch-campus 공부"),
     title: typeof input?.title === "string" ? input.title : "",
@@ -174,7 +185,7 @@ handle("ai:study-folder", async (input) => {
   });
   await shell.openPath(dir);
   return { materialFile };
-});
+}
 handle("ai:gemini-key-clear", async () => {
   await geminiKeys().remove();
   return null;
@@ -410,14 +421,19 @@ function keyEntryHandle(channel, fn) {
 }
 
 keyEntryHandle("key-entry:save", async (key) => {
+  const entry = keyEntry; // the window this answer belongs to, even if a newer one opens
+  let result;
   try {
-    await gemini.saveKey(key, { store: geminiKeys() });
+    result = await gemini.saveKey(key, {
+      store: geminiKeys(),
+      stillWanted: () => keyEntry === entry && !entry.window.isDestroyed(),
+    });
   } catch (error) {
     return failure(error);
   }
-  const current = keyEntry;
-  current?.finish({ saved: true });
-  current?.window.close();
+  if (!result.saved) return { ok: false, code: "cancelled", message: "저장하지 않았어요." };
+  entry?.finish({ saved: true });
+  if (entry && !entry.window.isDestroyed()) entry.window.close();
   return { ok: true };
 });
 keyEntryHandle("key-entry:cancel", () => {

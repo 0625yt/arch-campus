@@ -152,3 +152,58 @@ test("mcp: study guide carries the arch-campus rules", async () => {
   assert.match(reply.result.content[0].text, /대신 써 주지 않아요/);
   assert.match(reply.result.content[0].text, /정답과 해설/);
 });
+
+test("mcp: links inside the study folder are refused, never followed", async () => {
+  const { symlinkSync, mkdirSync } = require("node:fs");
+  const { root } = await workspace();
+  const outside = mkdtempSync(join(tmpdir(), "outside-"));
+  writeFileSync(join(outside, "secret.md"), "비밀");
+  symlinkSync(join(outside, "secret.md"), join(root, "materials", "link.md"));
+  const env = { ARCH_STUDY_DIR: root };
+  const read = await handleMessage(
+    {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: "read_material", arguments: { name: "link.md" } },
+    },
+    env,
+  );
+  assert.equal(read.result.isError, true);
+  assert.doesNotMatch(read.result.content[0].text, /비밀/);
+
+  // notes/ swapped for a link to another folder: saving is refused.
+  const { rmSync } = require("node:fs");
+  rmSync(join(root, "notes"), { recursive: true });
+  mkdirSync(join(outside, "notes"));
+  symlinkSync(join(outside, "notes"), join(root, "notes"));
+  const save = await handleMessage(
+    {
+      jsonrpc: "2.0",
+      id: 2,
+      method: "tools/call",
+      params: { name: "save_study_note", arguments: { title: "x", kind: "notes", content: "y" } },
+    },
+    env,
+  );
+  assert.equal(save.result.isError, true);
+  assert.equal(readdirSync(join(outside, "notes")).length, 0);
+});
+
+test("workspace: keeps the student's own MCP servers and never writes through a config link", async () => {
+  const { root } = await workspace();
+  const configFile = join(root, ".agents", "mcp_config.json");
+  writeFileSync(configFile, JSON.stringify({ mcpServers: { mine: { command: "x" } } }));
+  await prepareStudyWorkspace({ root, execPath: process.execPath, serverPath: SERVER });
+  const config = JSON.parse(readFileSync(configFile, "utf8"));
+  assert.ok(config.mcpServers.mine);
+  assert.ok(config.mcpServers["arch-campus"]);
+
+  const { symlinkSync, rmSync } = require("node:fs");
+  const target = join(mkdtempSync(join(tmpdir(), "target-")), "victim.json");
+  writeFileSync(target, "keep");
+  rmSync(configFile);
+  symlinkSync(target, configFile);
+  await prepareStudyWorkspace({ root, execPath: process.execPath, serverPath: SERVER });
+  assert.equal(readFileSync(target, "utf8"), "keep");
+});

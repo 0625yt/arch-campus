@@ -2,7 +2,7 @@
 // The folder carries a workspace-only MCP config (.agents/mcp_config.json), so
 // the student's global Antigravity settings are never touched.
 
-const { mkdir, writeFile, readFile } = require("node:fs/promises");
+const { lstat, mkdir, readFile, rename, writeFile } = require("node:fs/promises");
 const { join } = require("node:path");
 const { MAX_MATERIAL_CHARS } = require("./prompts.cjs");
 const { RunnerError } = require("./claude-runner.cjs");
@@ -42,26 +42,47 @@ async function prepareStudyWorkspace({ root, title, material, execPath, serverPa
   if (text.length > MAX_MATERIAL_CHARS) {
     throw new RunnerError("material_too_long", "자료가 너무 길어요. 나눠서 넣어 주세요.");
   }
-  await mkdir(join(root, ".agents"), { recursive: true });
-  await mkdir(join(root, "materials"), { recursive: true });
-  await mkdir(join(root, "notes"), { recursive: true });
+  for (const name of [".agents", "materials", "notes"]) {
+    await mkdir(join(root, name), { recursive: true, mode: 0o700 });
+    const info = await lstat(join(root, name));
+    // A link or junction here would send our writes somewhere else.
+    if (!info.isDirectory() || info.isSymbolicLink()) {
+      throw new RunnerError(
+        "bad_folder",
+        "공부 폴더 구조가 바뀌었어요. 폴더 이름을 바꾸고 다시 시도해 주세요.",
+      );
+    }
+  }
 
-  // Always rewritten: after an app update the executable path may change.
-  const config = {
-    mcpServers: {
-      "arch-campus": {
-        command: execPath,
-        args: [serverPath],
-        env: { ELECTRON_RUN_AS_NODE: "1", ARCH_STUDY_DIR: root },
-        timeoutSeconds: 60,
-      },
-    },
+  // Our server entry is rewritten each time (the app's path changes with updates);
+  // servers the student added themselves are kept.
+  const configFile = join(root, ".agents", "mcp_config.json");
+  let config = {};
+  try {
+    const parsed = JSON.parse(await readFile(configFile, "utf8"));
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) config = parsed;
+  } catch {
+    // Missing or unreadable: start fresh.
+  }
+  const servers =
+    config.mcpServers && typeof config.mcpServers === "object" ? { ...config.mcpServers } : {};
+  servers["arch-campus"] = {
+    command: execPath,
+    args: [serverPath],
+    env: { ELECTRON_RUN_AS_NODE: "1", ARCH_STUDY_DIR: root },
+    timeoutSeconds: 60,
   };
-  await writeFile(join(root, ".agents", "mcp_config.json"), `${JSON.stringify(config, null, 2)}\n`);
+  // Write a new file and rename it over the old one: a link at this name is replaced, not followed.
+  const temp = `${configFile}.${process.pid}.${Date.now()}.tmp`;
+  await writeFile(temp, `${JSON.stringify({ ...config, mcpServers: servers }, null, 2)}\n`, {
+    flag: "wx",
+    mode: 0o600,
+  });
+  await rename(temp, configFile);
 
   const readme = join(root, "README.md");
   const existing = await readFile(readme, "utf8").catch(() => null);
-  if (existing === null) await writeFile(readme, README);
+  if (existing === null) await writeFile(readme, README, { flag: "wx" }).catch(() => {});
 
   let materialFile = null;
   if (text) {
@@ -69,7 +90,7 @@ async function prepareStudyWorkspace({ root, title, material, execPath, serverPa
     for (let n = 1; n < 100; n++) {
       const name = n === 1 ? `${base}.md` : `${base} (${n}).md`;
       try {
-        await writeFile(join(root, "materials", name), `${text}\n`, { flag: "wx" });
+        await writeFile(join(root, "materials", name), `${text}\n`, { flag: "wx", mode: 0o600 });
         materialFile = name;
         break;
       } catch (error) {

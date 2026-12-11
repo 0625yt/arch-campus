@@ -299,6 +299,20 @@ test("gemini: key store encrypts on disk and refuses without OS encryption", asy
   await store.remove();
   assert.equal(await store.load(), null);
 
+  // A key check that was still running when the student cleared the key does not save it.
+  const checking = gemini.createKeyStore({ dir, crypto });
+  let release;
+  const slowFetch = () =>
+    new Promise((resolve) => {
+      release = () => resolve(jsonResponse(200, {}));
+    });
+  const pending = gemini.saveKey(KEY, { store: checking, fetchImpl: slowFetch });
+  await new Promise((resolve) => setImmediate(resolve));
+  await checking.remove();
+  release();
+  assert.deepEqual(await pending, { saved: false });
+  assert.equal(await checking.load(), null);
+
   // A clear that comes after a save always wins.
   const racing = gemini.createKeyStore({ dir, crypto });
   const saving = racing.save(KEY);

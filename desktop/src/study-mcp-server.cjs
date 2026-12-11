@@ -13,13 +13,17 @@
 // Tools only read material files the student put in the folder and write notes
 // into it. Nothing leaves the computer.
 
-const { readdir, readFile, writeFile, mkdir, stat } = require("node:fs/promises");
+const { constants } = require("node:fs");
+const { lstat, mkdir, open, readdir, realpath } = require("node:fs/promises");
 const { join, basename } = require("node:path");
 const { TASKS, MAX_MATERIAL_CHARS } = require("./prompts.cjs");
 
 const PROTOCOL_VERSION = "2025-06-18";
 const SERVER_INFO = { name: "arch-campus-study", version: "0.1.0" };
 const MAX_NOTE_CHARS = 100_000;
+const MAX_READ_BYTES = MAX_MATERIAL_CHARS * 4; // UTF-8 Korean is up to 3 bytes a character
+const MAX_FRAME_CHARS = 1_000_000;
+const NO_FOLLOW = constants.O_NOFOLLOW ?? 0; // not on Windows; the lstat checks cover it there
 const NOTE_KINDS = Object.freeze({ summary: "요약", quiz: "문제", notes: "노트" });
 
 const STUDY_RULES = [
@@ -56,35 +60,64 @@ function safeName(name) {
   return trimmed;
 }
 
+/**
+ * The materials/ or notes/ folder, only if it is a real folder inside the study
+ * folder: never a link or junction that points somewhere else.
+ */
+async function innerFolder(dir, name, { create = false } = {}) {
+  const folder = join(dir, name);
+  if (create) await mkdir(folder, { recursive: true, mode: 0o700 });
+  const info = await lstat(folder).catch(() => null);
+  if (!info) return null;
+  const moved = new ToolError("공부 폴더 구조가 바뀌었어요. 앱에서 다시 열어 주세요.");
+  if (!info.isDirectory() || info.isSymbolicLink()) throw moved;
+  const [realRoot, realFolder] = await Promise.all([realpath(dir), realpath(folder)]);
+  if (realFolder !== join(realRoot, name)) throw moved;
+  return folder;
+}
+
 async function listMaterials(dir) {
-  const folder = join(dir, "materials");
-  let names = [];
-  try {
-    names = await readdir(folder);
-  } catch {
-    return [];
-  }
+  const folder = await innerFolder(dir, "materials");
+  if (!folder) return [];
+  const names = await readdir(folder).catch(() => []);
   const files = [];
   for (const name of names.sort()) {
     if (name.startsWith(".") || !/\.(md|txt)$/i.test(name)) continue;
-    const info = await stat(join(folder, name)).catch(() => null);
+    const info = await lstat(join(folder, name)).catch(() => null);
     if (info?.isFile()) files.push({ name, chars: info.size });
   }
   return files;
 }
 
 async function readMaterial(dir, name) {
-  const file = join(dir, "materials", safeName(name));
-  let text;
+  const clean = safeName(name);
+  if (!/\.(md|txt)$/i.test(clean)) throw new ToolError("자료는 .md나 .txt 파일만 읽어요.");
+  const folder = await innerFolder(dir, "materials");
+  const missing = new ToolError("그 자료를 찾지 못했어요. list_materials로 이름을 확인해 주세요.");
+  if (!folder) throw missing;
+  const file = join(folder, clean);
+  const info = await lstat(file).catch(() => null);
+  if (!info?.isFile()) throw missing; // links, junctions and folders are refused
+  let handle;
   try {
-    text = await readFile(file, "utf8");
+    handle = await open(file, constants.O_RDONLY | NO_FOLLOW);
   } catch {
-    throw new ToolError("그 자료를 찾지 못했어요. list_materials로 이름을 확인해 주세요.");
+    throw missing;
   }
-  if (text.length > MAX_MATERIAL_CHARS) {
-    return `${text.slice(0, MAX_MATERIAL_CHARS)}\n\n(자료가 길어 앞 ${MAX_MATERIAL_CHARS.toLocaleString("ko-KR")}자만 보여요.)`;
+  try {
+    const opened = await handle.stat();
+    if (!opened.isFile()) throw missing;
+    // Read only what we can show, so a huge file cannot exhaust memory.
+    const buffer = Buffer.alloc(Math.min(opened.size, MAX_READ_BYTES));
+    const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
+    const text = buffer.subarray(0, bytesRead).toString("utf8");
+    if (text.length > MAX_MATERIAL_CHARS || opened.size > MAX_READ_BYTES) {
+      return `${text.slice(0, MAX_MATERIAL_CHARS)}\n\n(자료가 길어 앞부분만 보여요.)`;
+    }
+    return text;
+  } finally {
+    await handle.close();
   }
-  return text;
 }
 
 function stamp(date = new Date()) {
@@ -109,12 +142,21 @@ async function saveNote(dir, { title, kind, content }) {
       .trim()
       .slice(0, 60) || "제목 없음",
   );
-  const folder = join(dir, "notes");
-  await mkdir(folder, { recursive: true });
+  const folder = await innerFolder(dir, "notes", { create: true });
   const name = `${stamp()}-${NOTE_KINDS[kind]}-${cleanTitle}.md`;
   // A short footer keeps the AI-draft warning with the note wherever it goes.
   const footer = "\n\n---\n⚠️ AI가 만든 복습 노트예요. 자료와 대조해 보고 내 말로 정리해 두세요.\n";
-  await writeFile(join(folder, name), `${content.trim()}${footer}`, { flag: "wx" });
+  // Never overwrite, and never write through a link planted with this name.
+  const handle = await open(
+    join(folder, name),
+    constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | NO_FOLLOW,
+    0o600,
+  );
+  try {
+    await handle.writeFile(`${content.trim()}${footer}`);
+  } finally {
+    await handle.close();
+  }
   return name;
 }
 
@@ -229,6 +271,14 @@ function serve(input = process.stdin, output = process.stdout) {
   input.setEncoding("utf8");
   input.on("data", (chunk) => {
     buffer += chunk;
+    // One request is small; a frame this large is not a real client.
+    if (buffer.length > MAX_FRAME_CHARS && buffer.indexOf("\n") === -1) {
+      buffer = "";
+      output.write(
+        `${JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Request too large" } })}\n`,
+      );
+      return;
+    }
     let newline = buffer.indexOf("\n");
     while (newline !== -1) {
       const line = buffer.slice(0, newline).trim();
