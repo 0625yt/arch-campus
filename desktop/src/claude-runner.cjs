@@ -372,9 +372,10 @@ async function runStudyTask(input, options = {}) {
 
 /**
  * Flags for reading one PDF: the Read tool only, and nothing that needs approval.
- * In a non-interactive run, reads outside the working folder need approval, so
- * --permission-mode dontAsk denies them: Claude can read material.pdf in the
- * empty temp folder and nothing else on the student's computer.
+ * Reads inside the working folder need no approval; reads anywhere else do, and
+ * --permission-mode dontAsk denies every approval. There is deliberately no
+ * --allowedTools entry: a bare "Read" allow rule would approve reads of any path.
+ * So Claude can read material.pdf in the empty temp folder and nothing else.
  */
 function pdfReadArgs(model = "sonnet") {
   return [
@@ -384,8 +385,6 @@ function pdfReadArgs(model = "sonnet") {
     "--model",
     model,
     "--tools",
-    "Read",
-    "--allowedTools",
     "Read",
     "--permission-mode",
     "dontAsk",

@@ -271,6 +271,9 @@ printf '%s\\n' '{"type":"result","is_error":false,"result":"=== Page 1 ===\\n본
   assert.deepEqual(args, pdfReadArgs());
   assert.equal(args[args.indexOf("--tools") + 1], "Read");
   assert.equal(args[args.indexOf("--permission-mode") + 1], "dontAsk");
+  // A bare "Read" allow rule would approve reads of any path on the computer.
+  assert.ok(!args.includes("--allowedTools"));
+  assert.ok(!args.includes("--dangerously-skip-permissions"));
   assert.equal(args[args.indexOf("--setting-sources") + 1], "");
   assert.equal(readFileSync(join(dir, "ls"), "utf8").trim(), "material.pdf");
   assert.match(readFileSync(join(dir, "cwd"), "utf8"), /arch-campus-pdf-/);

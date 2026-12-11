@@ -260,6 +260,11 @@ export function acceptLocalTranscript(raw: string, pageCount: number): LocalTran
   }
   const joined = `${pages.join("\n\n")}\n`;
   if (hasUnreadablePdfPages(joined)) return { ok: false, reason: "unreadable marker" };
+  // A lecture PDF never holds key material; if a transcript does, something read a
+  // file it should not have. Drop it and let the server read the PDF.
+  if (/-----BEGIN [A-Z ]*PRIVATE KEY-----|\bssh-(?:rsa|ed25519) AAAA/.test(joined)) {
+    return { ok: false, reason: "secret-like content" };
+  }
   return { ok: true, text: joined };
 }
 

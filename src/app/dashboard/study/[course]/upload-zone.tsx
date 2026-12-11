@@ -8,6 +8,7 @@ import { OperationReport } from "@/components/operation-report";
 import { pingSidebarCourses } from "@/components/sidebar";
 import { type RailStep, StepRail } from "@/components/step-rail";
 import { SummaryScopePicker } from "@/components/summary-scope-picker";
+import { getDesktopBridge } from "@/lib/desktop-bridge";
 import { canReadPdfWithDesktopAi, isPdfFile, readPdfWithDesktopAi } from "@/lib/desktop-pdf-read";
 import { addOptimisticJob, pingActiveJobs, removeOptimisticJob } from "@/lib/hooks/use-active-jobs";
 import { keyedItems } from "@/lib/keyed-items";
@@ -136,6 +137,15 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
   const [failed, setFailed] = useState<FailedItem[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [retryNotice, setRetryNotice] = useState<string | null>(null);
+  // Stop the student's Claude if they leave this page mid-read, so the app is not
+  // left busy for minutes on a read nobody will upload.
+  const readingLocally = useRef(false);
+  useEffect(
+    () => () => {
+      if (readingLocally.current) void getDesktopBridge()?.ai.cancel();
+    },
+    [],
+  );
   // 파일 선택 후 자료 종류를 묻는 단계. N개 파일이 함께 같은 종류로.
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [pickedType, setPickedType] = useState<MaterialType>("lecture");
@@ -225,6 +235,7 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
 
   async function readLocally(file: File): Promise<string | null> {
     if (!isPdfFile(file) || !(await canReadPdfWithDesktopAi())) return null;
+    readingLocally.current = true;
     try {
       const result = await readPdfWithDesktopAi(file, (done, total) =>
         setRetryNotice(
@@ -233,6 +244,7 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
       );
       return result.ok ? result.transcript : null;
     } finally {
+      readingLocally.current = false;
       setRetryNotice(null);
     }
   }
