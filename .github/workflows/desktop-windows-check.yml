@@ -1,0 +1,86 @@
+name: Desktop Windows check
+# Installs the real Windows installer on a clean Windows runner and drives the
+# installed app. Stands in for a human on a Windows PC for everything that does
+# not need a person (SmartScreen, Google login, real Claude answer).
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop-windows-check.yml"
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install
+        working-directory: desktop
+        run: npm ci
+      - name: Build installer from this branch (version 9.0.0)
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm version 9.0.0 --no-git-tag-version --allow-same-version
+          npx --yes electron-builder@26.18.0 --win nsis --x64 --publish never
+          Get-ChildItem dist
+      - name: Download the shipped installer
+        run: Invoke-WebRequest https://github.com/0625yt/arch-campus/releases/latest/download/arch-campus-windows-x64.exe -OutFile shipped.exe
+      - name: Silent install (shipped)
+        run: |
+          $p = Start-Process -FilePath .\shipped.exe -ArgumentList '/S' -Wait -PassThru
+          "installer exit code: $($p.ExitCode)"
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\arch-campus'
+          Get-ChildItem $dir | Select-Object Name
+          (Get-Item "$dir\arch-campus.exe").VersionInfo.FileVersion
+          Get-ItemProperty 'HKCU:\Software\Classes\archcampus' -ErrorAction Continue | Format-List *
+          Get-ItemProperty 'HKCU:\Software\Classes\archcampus\shell\open\command' -ErrorAction Continue | Format-List *
+          Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" | Select-Object Name
+          Get-ChildItem "$env:USERPROFILE\Desktop" -Filter *.lnk | Select-Object Name
+          Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' | ForEach-Object { Get-ItemProperty $_.PSPath } | Where-Object DisplayName -like '*arch*' | Format-List DisplayName,DisplayVersion,UninstallString
+      - name: Drive the installed app (shipped)
+        working-directory: desktop
+        run: node scripts/win-installed-check.cjs "$env:LOCALAPPDATA\Programs\arch-campus\arch-campus.exe" "$env:RUNNER_TEMP\shots-shipped"
+      - name: Update over it the way the app does (--updated /S --force-run)
+        run: |
+          Get-Process arch-campus -ErrorAction SilentlyContinue | Stop-Process -Force
+          $new = (Resolve-Path desktop\dist\arch-campus-windows-x64.exe).Path
+          $p = Start-Process -FilePath $new -ArgumentList '--updated','/S' -Wait -PassThru
+          "installer exit code: $($p.ExitCode)"
+          (Get-Item "$env:LOCALAPPDATA\Programs\arch-campus\arch-campus.exe").VersionInfo.FileVersion
+      - name: Drive the installed app (after update)
+        working-directory: desktop
+        run: node scripts/win-installed-check.cjs "$env:LOCALAPPDATA\Programs\arch-campus\arch-campus.exe" "$env:RUNNER_TEMP\shots-updated"
+      - name: Live update manifest download
+        working-directory: desktop
+        run: node scripts/win-updater-live.cjs
+      - name: Uninstall
+        run: |
+          Get-Process arch-campus -ErrorAction SilentlyContinue | Stop-Process -Force
+          $u = Join-Path $env:LOCALAPPDATA 'Programs\arch-campus\Uninstall arch-campus.exe'
+          Test-Path $u
+          Start-Process -FilePath $u -ArgumentList '/S' -Wait
+          # NSIS uninstallers copy themselves to temp and exit early, so wait for the end.
+          for ($i=0; $i -lt 30 -and (Test-Path 'HKCU:\Software\Classes\archcampus'); $i++) { Start-Sleep 1 }
+          Get-Process | Where-Object Name -like '*nstall*' | Select-Object Name
+          "left behind: $(Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\arch-campus\arch-campus.exe'))"
+          "protocol key left: $(Test-Path 'HKCU:\Software\Classes\archcampus')"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: windows-shots
+          path: ${{ runner.temp }}/shots-*
+          if-no-files-found: ignore
+          retention-days: 7
