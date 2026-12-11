@@ -5,6 +5,9 @@
 
 export type DesktopStudyTask = "summarize" | "ask" | "quiz";
 
+/** claude: Claude Code, codex: OpenAI Codex (ChatGPT sign-in), gemini: the student's Gemini API key. */
+export type DesktopAiProvider = "claude" | "codex" | "gemini";
+
 export type DesktopAiStatus =
   | { installed: false }
   | { installed: true; loggedIn: boolean; authMethod: string };
@@ -15,16 +18,27 @@ export interface DesktopBridge {
   version: number;
   platform: string;
   ai: {
-    status(): Promise<DesktopResult<DesktopAiStatus>>;
-    login(): Promise<DesktopResult<{ pid?: number }>>;
+    /** Missing on apps before 0.2: those run Claude only and ignore `provider`. */
+    providers?: DesktopAiProvider[];
+    status(provider?: DesktopAiProvider): Promise<DesktopResult<DesktopAiStatus>>;
+    login(provider?: DesktopAiProvider): Promise<DesktopResult<{ started?: boolean }>>;
     run(input: {
+      provider?: DesktopAiProvider;
       task: DesktopStudyTask;
       material: string;
       question?: string;
     }): Promise<DesktopResult<{ text: string; durationMs: number | null }>>;
     cancel(): Promise<DesktopResult<null>>;
-    openInstallGuide(): Promise<DesktopResult<void>>;
+    openInstallGuide(provider?: DesktopAiProvider): Promise<DesktopResult<void>>;
+    setGeminiKey?(key: string): Promise<DesktopResult<null>>;
+    clearGeminiKey?(): Promise<DesktopResult<null>>;
   };
+}
+
+/** The AIs this app can run, in the order we show them. */
+export function desktopProviders(bridge: DesktopBridge): DesktopAiProvider[] {
+  const offered = Array.isArray(bridge.ai.providers) ? bridge.ai.providers : ["claude"];
+  return (["claude", "codex", "gemini"] as const).filter((name) => offered.includes(name));
 }
 
 export function getDesktopBridge(): DesktopBridge | null {

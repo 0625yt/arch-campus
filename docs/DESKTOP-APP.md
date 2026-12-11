@@ -1,5 +1,7 @@
 # 설치형 앱 (Windows·Mac)과 내 PC의 AI
 
+2026-12-11: Claude 외에 ChatGPT(공식 Codex)와 Gemini(본인 API 키)를 추가했다. 설정에서 AI를 고르고, 0.2 이전 앱은 Claude만 보인다.
+
 2026-12-06 시제품. 코드는 [desktop/](../desktop/)에 있고, 웹 쪽 연결은 설정의 "내 PC의 AI" 칸([desktop-ai.tsx](../src/app/dashboard/settings/desktop-ai.tsx))이다.
 
 ## 어떻게 동작하나
@@ -25,7 +27,19 @@ PWA(`src/app/manifest.ts`)는 그대로 둔다. 휴대폰·태블릿은 PWA, 컴
 
 사용량: [Agent SDK 지원 문서](https://support.claude.com/en/articles/15036540)에 따르면 6월 15일 발표된 별도 크레딧 변경은 보류되어, Claude 요금제로 로그인한 `claude -p`는 지금 요금제 한도에서 차감된다. 이 정책은 바뀔 수 있으니 출시 전 다시 확인한다.
 
-### OpenAI (ChatGPT): 아직 막혀 있음
+### OpenAI (ChatGPT): 공식 Codex 실행으로 켬 (2026-12-11 사용자 결정)
+
+[듀오](https://github.com/URounder/duo)·FMAX와 같은 방식으로, 학생 PC의 공식 Codex CLI를 학생 본인 ChatGPT 로그인으로 실행한다([codex-runner.cjs](../desktop/src/codex-runner.cjs)). 로그인은 `codex login`(OpenAI 브라우저 화면)으로만 하고, `auth.json`이나 토큰은 읽지 않는다. 상용 앱이 이렇게 써도 된다는 OpenAI의 서면 허용은 아직 없어 회색지대다. 문제가 생기면 웹의 `CODEX_VISIBLE`([desktop-ai.tsx](../src/app/dashboard/settings/desktop-ai.tsx)) 한 줄로 앱 업데이트 없이 끈다.
+
+- `codex exec --sandbox read-only --ephemeral --ignore-user-config --skip-git-repo-check`, 빈 임시 폴더, 프롬프트는 표준입력.
+- 셸·앱·플러그인·훅·브라우저·컴퓨터 사용·이미지 생성 기능을 `--disable`로 끄고 웹 검색도 끈다. Codex가 모르는 기능 이름을 넘기면 실행이 실패하므로 `codex features list`로 아는 것만 넘기고, `shell_tool`을 끌 수 없는 오래된 Codex는 업데이트를 안내한다.
+- 모델은 학생 요금제의 Codex 기본값을 쓰고, 생각 수준만 질문 `low`, 요약·문제 `medium`.
+
+### Google (Gemini): 본인 API 키 (2026-12-11 사용자 결정)
+
+Gemini CLI 구독 로그인을 다른 도구가 쓰면 계정 정지 사유다([공식 FAQ](https://geminicli.com/docs/resources/faq/)). 그래서 학생이 AI Studio에서 받은 본인 API 키를 넣는 방식으로 만들었다([gemini-runner.cjs](../desktop/src/gemini-runner.cjs)). 키는 Google 모델 목록 호출로 확인한 뒤 Electron safeStorage(운영체제 키체인)로 암호화해 앱 데이터 폴더에만 저장하고, 웹 페이지로 되돌려주지 않는다. 무료 키 입력은 Google이 서비스 개선에 쓸 수 있어 화면에 알린다. 구독 로그인(Antigravity 실행)은 "모델 대리 호출" 금지에 걸릴 수 있어 쓰지 않는다.
+
+### OpenAI Sign in with ChatGPT (OAuth): 아직 막혀 있음
 
 [Sign in with ChatGPT 문서](https://developers.openai.com/siwc/token-sharing-open-source)는 ChatGPT 요금제 사용을 **오픈소스이면서 로컬에서 도는 앱**에 열어 두었다. 유료이거나 원격 호스팅 앱은 [관심 신청서](https://openai.com/form/sign-in-with-chatgpt-interest/)로 따로 승인받아야 한다. arch-campus는 비공개 상용 서비스라 승인 전에는 붙이지 않는다. 대기 신청은 이미 제출했다([AI 모델 기준](AI-MODELS.md#개인-구독-연결)).
 

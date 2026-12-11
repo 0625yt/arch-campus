@@ -5,9 +5,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DESKTOP_DOWNLOAD_URL,
   DESKTOP_MATERIAL_LIMIT,
+  type DesktopAiProvider,
   type DesktopAiStatus,
   type DesktopBridge,
   type DesktopStudyTask,
+  desktopProviders,
   getDesktopBridge,
 } from "@/lib/desktop-bridge";
 import { splitDesktopQuizAnswers } from "@/lib/desktop-quiz-answers";
@@ -16,6 +18,70 @@ type View =
   | { kind: "loading" }
   | { kind: "browser" }
   | { kind: "ready"; bridge: DesktopBridge; status: DesktopAiStatus };
+
+/**
+ * GPT runs the student's own Codex CLI with their ChatGPT sign-in. OpenAI has not
+ * yet said in writing that a commercial app may do this, so it can be hidden here
+ * in one line without a new desktop release.
+ */
+const CODEX_VISIBLE = true;
+
+/** Gemini runs on the student's own AI Studio API key (owner's choice, 2026-12-11). */
+const GEMINI_VISIBLE = true;
+
+const PROVIDERS: Record<
+  DesktopAiProvider,
+  {
+    label: string;
+    program: string;
+    account: string;
+    plan: string;
+    loginHint: string;
+    loginButton: string;
+    waitHint: string;
+  }
+> = {
+  claude: {
+    label: "Claude",
+    program: "Claude Code",
+    account: "Claude",
+    plan: "내 Claude 요금제",
+    loginHint: "Claude 계정으로 한 번만 로그인하면 연결돼요. 로그인은 Anthropic 화면에서 진행돼요",
+    loginButton: "Claude로 로그인",
+    waitHint: "브라우저에서 Claude 로그인을 마치면 자동으로 연결돼요",
+  },
+  codex: {
+    label: "ChatGPT",
+    program: "Codex",
+    account: "ChatGPT",
+    plan: "내 ChatGPT 요금제",
+    loginHint: "ChatGPT 계정으로 한 번만 로그인하면 연결돼요. 로그인은 OpenAI 화면에서 진행돼요",
+    loginButton: "ChatGPT로 로그인",
+    waitHint: "브라우저에서 ChatGPT 로그인을 마치면 자동으로 연결돼요",
+  },
+  gemini: {
+    label: "Gemini",
+    program: "Gemini",
+    account: "Gemini",
+    plan: "내 Gemini API 키",
+    loginHint: "",
+    loginButton: "",
+    waitHint: "",
+  },
+};
+
+const PROVIDER_KEY = "arch.desktop-ai.provider";
+
+function savedProvider(offered: DesktopAiProvider[]): DesktopAiProvider {
+  try {
+    const saved = window.localStorage.getItem(PROVIDER_KEY);
+    const match = offered.find((name) => name === saved);
+    if (match) return match;
+  } catch {
+    // Storage blocked: fall through to the default.
+  }
+  return offered[0] ?? "claude";
+}
 
 const TASKS: { id: DesktopStudyTask; label: string }[] = [
   { id: "summarize", label: "요약하기" },
@@ -40,8 +106,39 @@ export function DesktopAi() {
   const [view, setView] = useState<View>({ kind: "loading" });
   const [error, setError] = useState("");
   const [waitingLogin, setWaitingLogin] = useState(false);
+  const [offered, setOffered] = useState<DesktopAiProvider[]>(["claude"]);
+  const [provider, setProvider] = useState<DesktopAiProvider | null>(null);
   const latest = useRef(0);
   const checking = useRef(false);
+
+  // Pick the provider once the bridge is known: older apps offer Claude only.
+  useEffect(() => {
+    const bridge = getDesktopBridge();
+    if (!bridge) {
+      setProvider("claude");
+      return;
+    }
+    const list = desktopProviders(bridge).filter(
+      (name) => (name !== "codex" || CODEX_VISIBLE) && (name !== "gemini" || GEMINI_VISIBLE),
+    );
+    setOffered(list);
+    setProvider(savedProvider(list));
+  }, []);
+
+  function choose(next: DesktopAiProvider) {
+    if (next === provider) return;
+    try {
+      window.localStorage.setItem(PROVIDER_KEY, next);
+    } catch {
+      // Not saved; the choice still applies now.
+    }
+    latest.current++; // drop any answer still coming for the previous provider
+    checking.current = false;
+    setError("");
+    setWaitingLogin(false);
+    setView({ kind: "loading" });
+    setProvider(next);
+  }
 
   const refresh = useCallback(async () => {
     const bridge = getDesktopBridge();
@@ -49,11 +146,14 @@ export function DesktopAi() {
       setView({ kind: "browser" });
       return;
     }
+    if (!provider) return;
     if (checking.current) return;
     checking.current = true;
     const request = ++latest.current;
     try {
-      const result = await bridge.ai.status();
+      // Older apps take no argument and answer for Claude.
+      const result =
+        provider === "claude" ? await bridge.ai.status() : await bridge.ai.status(provider);
       if (request !== latest.current) return;
       if (!result.ok) {
         setError(result.message);
@@ -65,9 +165,9 @@ export function DesktopAi() {
     } catch {
       if (request === latest.current) setError(UNREACHABLE);
     } finally {
-      checking.current = false;
+      if (request === latest.current) checking.current = false;
     }
-  }, []);
+  }, [provider]);
 
   useEffect(() => {
     void refresh();
@@ -88,10 +188,10 @@ export function DesktopAi() {
     };
   }, [waitingLogin, refresh]);
 
-  async function login(bridge: DesktopBridge) {
+  async function login(bridge: DesktopBridge, name: DesktopAiProvider) {
     setError("");
     try {
-      const result = await bridge.ai.login();
+      const result = name === "claude" ? await bridge.ai.login() : await bridge.ai.login(name);
       if (!result.ok) setError(result.message);
       else setWaitingLogin(true);
     } catch {
@@ -114,12 +214,17 @@ export function DesktopAi() {
               내 PC의 AI
             </h2>
             <p className="mt-1.5 text-[12.5px] leading-[1.55] wght-450 text-[var(--color-apple-muted)]">
-              설치형 앱에서 내 Claude 요금제로 요약·질문·문제 만들기를 해요. API 키는 필요 없어요
+              설치형 앱에서 내 AI 계정으로 요약·질문·문제 만들기를 해요. 사용량은 내 계정에서
+              차감되고 arch-campus 서버를 거치지 않아요
             </p>
           </div>
         </div>
 
         <div className="mt-6 border-t border-[var(--color-line)] pt-5">
+          {offered.length > 1 && provider && (
+            <ProviderPicker offered={offered} value={provider} onChange={choose} />
+          )}
+
           {view.kind === "loading" && !error && (
             <p className="text-[13px] text-[var(--color-apple-muted)]">확인하는 중…</p>
           )}
@@ -141,15 +246,19 @@ export function DesktopAi() {
             </div>
           )}
 
-          {view.kind === "ready" && !view.status.installed && (
+          {view.kind === "ready" && provider && !view.status.installed && (
             <div className="flex flex-wrap items-center gap-3">
               <p className="min-w-[12rem] flex-1 text-[13px] leading-[1.55] text-[var(--color-apple-muted)]">
-                이 PC에 Claude Code가 없어요. 설치한 뒤 다시 확인해 주세요
+                이 PC에 {PROVIDERS[provider].program}가 없어요. 설치한 뒤 다시 확인해 주세요
               </p>
               <button
                 type="button"
                 className={secondary}
-                onClick={() => void view.bridge.ai.openInstallGuide()}
+                onClick={() =>
+                  void (provider === "claude"
+                    ? view.bridge.ai.openInstallGuide()
+                    : view.bridge.ai.openInstallGuide(provider))
+                }
               >
                 설치 안내 열기
               </button>
@@ -159,26 +268,40 @@ export function DesktopAi() {
             </div>
           )}
 
-          {view.kind === "ready" && view.status.installed && !view.status.loggedIn && (
-            <div className="flex flex-wrap items-center gap-3">
-              <p className="min-w-[12rem] flex-1 text-[13px] leading-[1.55] text-[var(--color-apple-muted)]">
-                {waitingLogin
-                  ? "브라우저에서 Claude 로그인을 마치면 자동으로 연결돼요"
-                  : "Claude 계정으로 한 번만 로그인하면 연결돼요. 로그인은 Anthropic 화면에서 진행돼요"}
-              </p>
-              <button
-                type="button"
-                className={primary}
-                disabled={waitingLogin}
-                onClick={() => void login(view.bridge)}
-              >
-                {waitingLogin ? "로그인 기다리는 중" : "Claude로 로그인"}
-              </button>
-            </div>
-          )}
+          {view.kind === "ready" &&
+            provider === "gemini" &&
+            view.status.installed &&
+            !view.status.loggedIn && (
+              <GeminiKeyForm bridge={view.bridge} onSaved={() => void refresh()} />
+            )}
 
-          {view.kind === "ready" && view.status.installed && view.status.loggedIn && (
-            <StudyBox bridge={view.bridge} onLoginRequired={() => void refresh()} />
+          {view.kind === "ready" &&
+            provider &&
+            provider !== "gemini" &&
+            view.status.installed &&
+            !view.status.loggedIn && (
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="min-w-[12rem] flex-1 text-[13px] leading-[1.55] text-[var(--color-apple-muted)]">
+                  {waitingLogin ? PROVIDERS[provider].waitHint : PROVIDERS[provider].loginHint}
+                </p>
+                <button
+                  type="button"
+                  className={primary}
+                  disabled={waitingLogin}
+                  onClick={() => void login(view.bridge, provider)}
+                >
+                  {waitingLogin ? "로그인 기다리는 중" : PROVIDERS[provider].loginButton}
+                </button>
+              </div>
+            )}
+
+          {view.kind === "ready" && provider && view.status.installed && view.status.loggedIn && (
+            <StudyBox
+              key={provider}
+              bridge={view.bridge}
+              provider={provider}
+              onLoginRequired={() => void refresh()}
+            />
           )}
 
           {error && (
@@ -192,11 +315,128 @@ export function DesktopAi() {
   );
 }
 
+const pickerItem =
+  "inline-flex min-h-10 flex-1 items-center justify-center rounded-full px-3 text-[13px] wght-620 sm:flex-none sm:px-4";
+
+function ProviderPicker({
+  offered,
+  value,
+  onChange,
+}: {
+  offered: DesktopAiProvider[];
+  value: DesktopAiProvider;
+  onChange: (next: DesktopAiProvider) => void;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label="쓸 AI"
+      className="mb-5 flex w-full gap-1 rounded-full bg-surface-strong p-1 sm:w-fit"
+    >
+      {offered.map((name) => (
+        // biome-ignore lint/a11y/useSemanticElements: a pill group reads better than native radios here
+        <button
+          key={name}
+          type="button"
+          role="radio"
+          aria-checked={value === name}
+          onClick={() => onChange(name)}
+          className={`${pickerItem} ${
+            value === name
+              ? "bg-[var(--color-apple-pearl)] text-[var(--color-apple-ink)] shadow-sm"
+              : "text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
+          }`}
+        >
+          {PROVIDERS[name].label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The key goes to the desktop app, which checks it with Google and stores it
+ * encrypted on this computer. The page never reads it back.
+ */
+function GeminiKeyForm({ bridge, onSaved }: { bridge: DesktopBridge; onSaved: () => void }) {
+  const [key, setKey] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function save() {
+    if (!bridge.ai.setGeminiKey) return;
+    setSaving(true);
+    setError("");
+    try {
+      const result = await bridge.ai.setGeminiKey(key.trim());
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      setKey("");
+      onSaved();
+    } catch {
+      setError(UNREACHABLE);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div>
+      <p className="text-[13px] leading-[1.55] text-[var(--color-apple-muted)]">
+        Google AI Studio에서 무료로 받은 내 Gemini API 키를 넣어 주세요. 키는 이 PC에만 암호화해서
+        저장되고 arch-campus 서버로 보내지 않아요.
+      </p>
+      <p className="mt-1.5 text-[12px] leading-[1.55] text-[var(--color-apple-muted)]">
+        무료 키로 보낸 자료는 Google이 서비스 개선에 쓸 수 있어요. 개인정보가 든 자료는 넣지 마세요.
+      </p>
+      <form
+        className="mt-3 flex flex-wrap items-center gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <label className="min-w-[12rem] flex-1">
+          <span className="sr-only">Gemini API 키</span>
+          <input
+            type="password"
+            value={key}
+            onChange={(event) => setKey(event.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="AIza로 시작하는 키"
+            className="block min-h-11 w-full rounded-[12px] border border-line bg-transparent px-3 text-[13.5px] wght-450"
+          />
+        </label>
+        <button type="submit" className={primary} disabled={saving || !key.trim()}>
+          {saving ? "확인하는 중…" : "키 저장"}
+        </button>
+        <button
+          type="button"
+          className={secondary}
+          onClick={() => void bridge.ai.openInstallGuide("gemini")}
+        >
+          키 받으러 가기
+        </button>
+      </form>
+      {error && (
+        <p role="alert" className="mt-3 text-[13px] text-[var(--color-urgent-strong)]">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function StudyBox({
   bridge,
+  provider,
   onLoginRequired,
 }: {
   bridge: DesktopBridge;
+  provider: DesktopAiProvider;
   onLoginRequired: () => void;
 }) {
   const [material, setMaterial] = useState("");
@@ -210,7 +450,12 @@ function StudyBox({
     setError("");
     setAnswer(null);
     try {
-      const result = await bridge.ai.run({ task, material, question });
+      // Older apps ignore `provider` and run Claude, which is what they offer.
+      const result = await bridge.ai.run(
+        provider === "claude"
+          ? { task, material, question }
+          : { provider, task, material, question },
+      );
       if (result.ok) {
         setAnswer({ task, text: result.data.text });
         return;
@@ -226,12 +471,28 @@ function StudyBox({
 
   return (
     <div>
-      <p role="status" className="text-[13px] wght-620 text-[var(--color-apple-ink)]">
-        Claude 연결됨
-        <span className="ml-1.5 wght-450 text-[var(--color-apple-muted)]">
-          사용량은 내 Claude 요금제에서 차감돼요
-        </span>
-      </p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <p role="status" className="text-[13px] wght-620 text-[var(--color-apple-ink)]">
+          {PROVIDERS[provider].account} 연결됨
+          <span className="ml-1.5 wght-450 text-[var(--color-apple-muted)]">
+            사용량은 {PROVIDERS[provider].plan}에서 차감돼요
+          </span>
+        </p>
+        {provider === "gemini" && bridge.ai.clearGeminiKey && (
+          <button
+            type="button"
+            className="inline-flex min-h-10 items-center text-[12.5px] wght-560 text-[var(--color-apple-action)]"
+            disabled={running !== null}
+            onClick={async () => {
+              const result = await bridge.ai.clearGeminiKey?.().catch(() => null);
+              if (result?.ok) onLoginRequired();
+              else setError("키를 지우지 못했어요. 앱을 다시 열어 주세요");
+            }}
+          >
+            키 지우기
+          </button>
+        )}
+      </div>
 
       <label className="mt-4 block text-[12.5px] wght-560 text-[var(--color-apple-ink)]">
         공부할 자료

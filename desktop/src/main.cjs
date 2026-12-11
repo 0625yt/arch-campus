@@ -7,6 +7,7 @@ const {
   Notification,
   dialog,
   ipcMain,
+  safeStorage,
   session,
   shell,
   systemPreferences,
@@ -28,12 +29,20 @@ const {
   runStudyTask,
   RunnerError,
 } = require("./claude-runner.cjs");
+const codex = require("./codex-runner.cjs");
+const gemini = require("./gemini-runner.cjs");
 const { prepareUpdate } = require("./updater.cjs");
 const { settingsUrl, allowPermission, isSetupDone, markSetupDone } = require("./setup.cjs");
 
 const DEFAULT_URL = "https://archcampus.kr/dashboard";
 const AI_SETTINGS_PATH = "/dashboard/settings";
 const INSTALL_GUIDE_URL = "https://code.claude.com/docs/en/setup";
+/** Where each provider's setup lives. Gemini needs no install, only a key from AI Studio. */
+const GUIDE_URLS = Object.freeze({
+  claude: INSTALL_GUIDE_URL,
+  codex: "https://developers.openai.com/codex/cli",
+  gemini: "https://aistudio.google.com/apikey",
+});
 const RELEASES_URL = "https://github.com/0625yt/arch-campus/releases/latest";
 const UPDATE_FIRST_CHECK_MS = 10_000;
 const UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -42,7 +51,24 @@ const UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const START_URL = (!app.isPackaged && process.env.ARCH_DESKTOP_URL) || DEFAULT_URL;
 
 // Only development builds may point at a different claude binary.
-if (app.isPackaged) delete process.env.ARCH_CLAUDE_PATH;
+if (app.isPackaged) {
+  delete process.env.ARCH_CLAUDE_PATH;
+  delete process.env.ARCH_CODEX_PATH;
+}
+
+/** Created on first use: app.getPath("userData") is ready by the time a page calls us. */
+let geminiStore = null;
+function geminiKeys() {
+  geminiStore ??= gemini.createKeyStore({ dir: app.getPath("userData"), crypto: safeStorage });
+  return geminiStore;
+}
+
+/** "claude" when the page sends nothing (pages written before GPT and Gemini). */
+function providerOf(input) {
+  const name = input?.provider ?? "claude";
+  if (name === "claude" || name === "codex" || name === "gemini") return name;
+  throw new RunnerError("bad_provider", "지원하지 않는 AI예요.");
+}
 
 const APP_ORIGIN = originOf(START_URL);
 
@@ -107,9 +133,29 @@ function handle(channel, fn) {
   });
 }
 
-handle("ai:status", () => getStatus());
-handle("ai:login", () => startLogin());
-handle("ai:install-guide", () => shell.openExternal(INSTALL_GUIDE_URL));
+handle("ai:status", (input) => {
+  const provider = providerOf(input);
+  if (provider === "codex") return codex.getStatus();
+  if (provider === "gemini") return gemini.getStatus({ store: geminiKeys() });
+  return getStatus();
+});
+handle("ai:login", (input) => {
+  const provider = providerOf(input);
+  if (provider === "codex") return codex.startLogin();
+  if (provider === "gemini")
+    throw new RunnerError("bad_provider", "Gemini는 API 키를 넣어 연결해요.");
+  return startLogin();
+});
+handle("ai:install-guide", (input) => shell.openExternal(GUIDE_URLS[providerOf(input)]));
+// The key goes page -> here -> encrypted file. It is never sent back to any page.
+handle("ai:gemini-key-set", async (input) => {
+  await gemini.saveKey(input?.key, { store: geminiKeys() });
+  return null;
+});
+handle("ai:gemini-key-clear", async () => {
+  await geminiKeys().remove();
+  return null;
+});
 handle("ai:cancel", () => {
   running?.abort();
   return null;
@@ -118,10 +164,13 @@ handle("ai:run", async (input) => {
   if (running) throw new RunnerError("busy", "이전 작업이 끝난 뒤에 다시 시도해 주세요.");
   running = new AbortController();
   try {
-    return await runStudyTask(
-      { task: input?.task, material: input?.material, question: input?.question },
-      { signal: running.signal },
-    );
+    const provider = providerOf(input);
+    const task = { task: input?.task, material: input?.material, question: input?.question };
+    if (provider === "codex") return await codex.runStudyTask(task, { signal: running.signal });
+    if (provider === "gemini") {
+      return await gemini.runStudyTask(task, { store: geminiKeys(), signal: running.signal });
+    }
+    return await runStudyTask(task, { signal: running.signal });
   } finally {
     running = null;
   }
@@ -270,6 +319,7 @@ app.on("before-quit", () => {
   quitting = true;
   running?.abort();
   stopLogin();
+  codex.stopLogin();
 });
 
 // will-quit comes only once quitting is certain, after every window has closed.

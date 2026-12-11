@@ -1,0 +1,353 @@
+// Runs the student's own, unmodified OpenAI Codex CLI on their computer, signed in
+// with their own ChatGPT account (or their own OpenAI API key).
+//
+// Rules this file is written to:
+// - The official `codex` binary is run as OpenAI publishes it. We never ship,
+//   patch or wrap it.
+// - Sign-in happens only through OpenAI's own flow (`codex login`, which opens the
+//   browser). We never read, store or relay tokens, codes or passwords, and never
+//   touch $CODEX_HOME/auth.json.
+// - Usage is billed to the student's own ChatGPT plan or API key. We do not pay
+//   for, resell or route their usage.
+// - Codex is an agent. For study help we switch off everything that acts on the
+//   computer: shell, apps, plugins, hooks, browser and computer use, web search.
+//   It runs read-only in an empty folder and ignores the student's config.toml,
+//   so their MCP servers and rules are not loaded.
+
+const { spawn } = require("node:child_process");
+const { existsSync } = require("node:fs");
+const { mkdtemp, readFile, rm } = require("node:fs/promises");
+const { homedir, tmpdir } = require("node:os");
+const { join } = require("node:path");
+const { buildStudyPrompt, PromptInputError } = require("./prompts.cjs");
+const {
+  RunnerError,
+  collect,
+  killTree,
+  fromLoginShell,
+  quoteForCmd,
+} = require("./claude-runner.cjs");
+
+const RUN_TIMEOUT_MS = 240_000;
+const STATUS_TIMEOUT_MS = 15_000;
+const PROBE_TIMEOUT_MS = 15_000;
+const LOGIN_TIMEOUT_MS = 5 * 60_000;
+const MAX_ANSWER_BYTES = 2 * 1024 * 1024;
+const MAX_STDERR_BYTES = 64 * 1024;
+
+/**
+ * Reasoning effort per task. We leave the model to Codex's default for the
+ * student's plan, so we never pick one their plan does not include.
+ */
+const TASK_EFFORT = Object.freeze({
+  ask: "low",
+  summarize: "medium",
+  quiz: "medium",
+});
+
+/** Flags our run depends on. An older Codex without them must be updated first. */
+const REQUIRED_EXEC_FLAGS = Object.freeze([
+  "--skip-git-repo-check",
+  "--ephemeral",
+  "--ignore-user-config",
+  "--sandbox",
+  "--output-last-message",
+  "--disable",
+]);
+
+/** Features that let Codex act beyond answering. Each is turned off when this Codex knows it. */
+const OFF_FEATURES = Object.freeze([
+  "shell_tool",
+  "unified_exec",
+  "apps",
+  "plugins",
+  "hooks",
+  "multi_agent",
+  "browser_use",
+  "browser_use_external",
+  "in_app_browser",
+  "computer_use",
+  "image_generation",
+  "view_image",
+  "goals",
+  "tool_suggest",
+]);
+
+/** These must exist and be turned off, or we refuse to run. */
+const MUST_DISABLE = Object.freeze(["shell_tool"]);
+
+function effortForTask(task) {
+  return typeof task === "string" && Object.hasOwn(TASK_EFFORT, task)
+    ? TASK_EFFORT[task]
+    : "medium";
+}
+
+/** Places the official installers and package managers put `codex`. */
+function candidatePaths({ platform = process.platform, home = homedir(), env = process.env } = {}) {
+  if (platform === "win32") {
+    const appData = env.APPDATA ?? join(home, "AppData", "Roaming");
+    return [join(appData, "npm", "codex.cmd")];
+  }
+  return [
+    "/opt/homebrew/bin/codex",
+    "/usr/local/bin/codex",
+    join(home, ".npm-global", "bin", "codex"),
+    join(home, ".local", "bin", "codex"),
+    "/usr/bin/codex",
+  ];
+}
+
+async function findCodex(options = {}) {
+  const override = (options.env ?? process.env).ARCH_CODEX_PATH;
+  const fixed = [override, ...candidatePaths(options)].filter(Boolean);
+  const path =
+    fixed.find((candidate) => existsSync(candidate)) ?? (await fromLoginShell(options, "codex"));
+  if (!path) return null;
+  // npm's codex.cmd needs cmd.exe. Every argument we pass is a fixed ASCII flag or
+  // a path we made; student text goes over stdin, so the shell never sees it.
+  return { path, needsShell: /\.cmd$/i.test(path) };
+}
+
+function spawnCodex(bin, args, { cwd, timeoutMs, stdin = "pipe" }) {
+  const command = bin.needsShell ? quoteForCmd(bin.path) : bin.path;
+  const finalArgs = bin.needsShell ? args.map(quoteForCmd) : args;
+  const child = spawn(command, finalArgs, {
+    cwd,
+    env: process.env,
+    shell: bin.needsShell,
+    windowsHide: true,
+    stdio: [stdin, "pipe", "pipe"],
+  });
+  child.on("error", () => {});
+  child.stdin?.on("error", () => {});
+  const timer = setTimeout(() => killTree(child), timeoutMs);
+  child.on("close", () => clearTimeout(timer));
+  return child;
+}
+
+/** Reads stdout and stderr together, each capped; settles even if the pipe never closes. */
+function collectBoth(child, limit, deadlineMs) {
+  const errChunks = [];
+  let errSize = 0;
+  child.stderr.on("data", (chunk) => {
+    errSize += chunk.length;
+    if (errSize <= MAX_STDERR_BYTES) errChunks.push(chunk);
+  });
+  return collect(child, limit, deadlineMs).then((out) => ({
+    ...out,
+    stderr: Buffer.concat(errChunks).toString("utf8"),
+  }));
+}
+
+async function runSmall(bin, args, timeoutMs) {
+  const child = spawnCodex(bin, args, { cwd: homedir(), timeoutMs, stdin: "ignore" });
+  return collectBoth(child, 256 * 1024, timeoutMs + 5_000);
+}
+
+/**
+ * What this Codex supports, asked once per binary: its `exec` flags and its
+ * feature names. Unknown `--disable` names make Codex exit, so we only pass
+ * names it lists.
+ */
+const probes = new Map();
+
+async function probe(bin) {
+  const key = bin.path;
+  if (!probes.has(key)) {
+    const pending = (async () => {
+      const help = await runSmall(bin, ["exec", "--help"], PROBE_TIMEOUT_MS);
+      const helpText = `${help.stdout}\n${help.stderr}`;
+      const missing = REQUIRED_EXEC_FLAGS.filter((flag) => !helpText.includes(flag));
+      const list = await runSmall(bin, ["features", "list"], PROBE_TIMEOUT_MS);
+      const known = new Set(
+        list.stdout
+          .split(/\r?\n/)
+          .map((line) => line.trim().split(/\s+/)[0])
+          .filter((name) => /^[a-z0-9_]+$/.test(name ?? "")),
+      );
+      return { missing, known };
+    })();
+    probes.set(key, pending);
+    // A failed probe (Codex still installing, killed) is asked again next time.
+    pending.catch(() => probes.delete(key));
+  }
+  return probes.get(key);
+}
+
+/** Exec flags for a plain question-and-answer call. */
+function execArgs({ effort, outFile, known }) {
+  const disabled = OFF_FEATURES.filter((name) => known.has(name));
+  return [
+    "exec",
+    "--skip-git-repo-check",
+    "--ephemeral",
+    "--ignore-user-config",
+    "--sandbox",
+    "read-only",
+    "--color",
+    "never",
+    ...disabled.flatMap((name) => ["--disable", name]),
+    "-c",
+    'web_search="disabled"',
+    "-c",
+    `model_reasoning_effort="${effort}"`,
+    "--output-last-message",
+    outFile,
+    "-",
+  ];
+}
+
+/**
+ * @returns {Promise<{installed: false} | {installed: true, loggedIn: boolean, authMethod: string}>}
+ */
+async function getStatus(options = {}) {
+  const bin = options.bin ?? (await findCodex(options));
+  if (!bin) return { installed: false };
+  const { code, stdout, stderr } = await runSmall(bin, ["login", "status"], STATUS_TIMEOUT_MS);
+  const text = `${stdout}\n${stderr}`;
+  const loggedIn = code === 0 && /logged in/i.test(text) && !/not logged in/i.test(text);
+  let authMethod = "none";
+  if (loggedIn)
+    authMethod = /chatgpt/i.test(text) ? "chatgpt" : /api key/i.test(text) ? "api_key" : "other";
+  return { installed: true, loggedIn, authMethod };
+}
+
+let loginChild = null;
+const RESERVED = Symbol("reserved");
+
+/** Starts OpenAI's own browser sign-in. The student finishes it in their browser. */
+async function startLogin(options = {}) {
+  if (loginChild) return { started: false };
+  loginChild = RESERVED;
+  let bin;
+  try {
+    bin = options.bin ?? (await findCodex(options));
+  } finally {
+    if (!bin) loginChild = null;
+  }
+  if (!bin) throw new RunnerError("not_installed", "Codex가 설치되어 있지 않아요.");
+  const child = spawnCodex(bin, ["login"], { cwd: homedir(), timeoutMs: LOGIN_TIMEOUT_MS });
+  // Leave stdin open so the CLI keeps waiting while the browser is open.
+  child.stdout.resume();
+  child.stderr.resume();
+  loginChild = child;
+  const clear = () => {
+    if (loginChild === child) loginChild = null;
+  };
+  child.on("close", clear);
+  child.on("error", clear);
+  return { started: true };
+}
+
+function stopLogin() {
+  if (loginChild && loginChild !== RESERVED) killTree(loginChild);
+  loginChild = null;
+}
+
+/**
+ * Codex echoes the prompt (student material) to stderr, so classify only its own
+ * error lines, never the whole log.
+ */
+function errorLines(stderr) {
+  const lines = stderr.split(/\r?\n/).filter((line) => /^\s*(error|fatal)\b/i.test(line));
+  return lines.length > 0 ? lines.join("\n") : stderr.slice(-400);
+}
+
+function classifyFailure(text) {
+  if (/not logged in|codex login|sign in|unauthori[sz]ed|401|token (has )?expired/i.test(text)) {
+    return new RunnerError("login_required", "ChatGPT에 로그인한 뒤 다시 시도해 주세요.");
+  }
+  if (/usage limit|rate limit|limit reached|quota|429/i.test(text)) {
+    return new RunnerError(
+      "limit_reached",
+      "내 ChatGPT 요금제 사용량을 다 썼어요. 한도가 풀리면 다시 시도해 주세요.",
+    );
+  }
+  return new RunnerError("run_failed", "GPT가 답을 만들지 못했어요. 잠시 후 다시 시도해 주세요.");
+}
+
+/**
+ * @param {{task: string, material: string, question?: string}} input
+ * @returns {Promise<{text: string, durationMs: number|null}>}
+ */
+async function runStudyTask(input, options = {}) {
+  let prompt;
+  try {
+    prompt = buildStudyPrompt(input);
+  } catch (error) {
+    if (error instanceof PromptInputError) throw new RunnerError(error.code, error.message);
+    throw error;
+  }
+
+  const bin = options.bin ?? (await findCodex(options));
+  if (!bin) throw new RunnerError("not_installed", "Codex가 설치되어 있지 않아요.");
+  if (options.signal?.aborted) throw new RunnerError("cancelled", "취소했어요.");
+
+  const { missing, known } = await probe(bin);
+  if (missing.length > 0 || MUST_DISABLE.some((name) => !known.has(name))) {
+    throw new RunnerError(
+      "update_required",
+      "Codex가 오래된 버전이에요. 터미널에서 Codex를 최신 버전으로 업데이트한 뒤 다시 시도해 주세요.",
+    );
+  }
+  if (options.signal?.aborted) throw new RunnerError("cancelled", "취소했어요.");
+
+  // An empty folder, so Codex finds no project files or AGENTS.md.
+  const cwd = await mkdtemp(join(tmpdir(), "arch-campus-ai-"));
+  const outFile = join(cwd, "answer.txt");
+  const started = Date.now();
+  try {
+    const timeoutMs = options.timeoutMs ?? RUN_TIMEOUT_MS;
+    const child = spawnCodex(bin, execArgs({ effort: effortForTask(input.task), outFile, known }), {
+      cwd,
+      timeoutMs,
+    });
+    // Codex prints its progress to stderr and the answer to stdout; we read the answer file.
+    const collected = collectBoth(child, MAX_ANSWER_BYTES, timeoutMs + 10_000);
+    if (options.signal?.aborted) killTree(child);
+    else options.signal?.addEventListener("abort", () => killTree(child), { once: true });
+    child.stdin.end(prompt);
+
+    const { code, stdout, stderr, truncated } = await collected;
+    if (options.signal?.aborted) throw new RunnerError("cancelled", "취소했어요.");
+    if (truncated)
+      throw new RunnerError("too_large", "답이 너무 길어요. 자료를 나눠서 다시 시도해 주세요.");
+    if (code !== 0) throw classifyFailure(errorLines(stderr));
+
+    let text = "";
+    try {
+      const raw = await readFile(outFile);
+      if (raw.length > MAX_ANSWER_BYTES)
+        throw new RunnerError("too_large", "답이 너무 길어요. 자료를 나눠서 다시 시도해 주세요.");
+      text = raw.toString("utf8").trim();
+    } catch (error) {
+      if (error instanceof RunnerError) throw error;
+      text = stdout.trim();
+    }
+    if (!text) {
+      throw new RunnerError(
+        "run_failed",
+        "Codex가 응답하지 않았어요. 시간이 너무 오래 걸렸거나 실행이 중단됐어요.",
+      );
+    }
+    return { text, durationMs: Date.now() - started };
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+}
+
+module.exports = {
+  candidatePaths,
+  findCodex,
+  getStatus,
+  startLogin,
+  stopLogin,
+  runStudyTask,
+  execArgs,
+  effortForTask,
+  classifyFailure,
+  errorLines,
+  OFF_FEATURES,
+  TASK_EFFORT,
+  _resetProbes: () => probes.clear(),
+};
