@@ -89,7 +89,8 @@ GitHub Actions의 **Desktop release** 워크플로([desktop-release.yml](../.git
 
 설치형 앱에서 PDF를 올리고 학생의 Claude Code가 로그인돼 있으면, 서버 OCR 대신 학생 PC의 Claude가 PDF를 읽는다(서버 원가 절감. 원가 계산은 `docs/research/2026-12-11-plan-cost.md`, PR #57).
 
-- 웹([desktop-pdf-read.ts](../src/lib/desktop-pdf-read.ts))이 `archDesktop.capabilities`에 `read-pdf`가 있는지 보고, 쪽수를 세어(60쪽까지) 10쪽씩 `ai.readPdf`를 부른다. 업로드 전에 읽으므로 중간에 창을 닫아도 반쯤 등록된 자료가 남지 않는다.
+- 웹([desktop-pdf-read.ts](../src/lib/desktop-pdf-read.ts))이 `archDesktop.capabilities`에 `read-pdf`가 있는지 보고, 쪽수를 세어(60쪽까지) pdf-lib로 10쪽씩 잘라 새 PDF로 만든 뒤 `ai.readPdf`를 부른다. Claude에게 쪽 범위(`pages`)를 주면 poppler의 pdftoppm이 필요해 대부분의 학생 PC에서 실패하고(오류 표시 없이 "읽지 못했다"고 답함, 2026-12-11 Mac 실측), 통째로 읽게 하면 된다. 링크 주석은 다른 쪽을 끌고 들어오므로 자르기 전에 지우고, 암호화된 PDF는 서버가 읽는다. 각 묶음의 쪽 헤더가 하나라도 빠지면 바로 서버로 넘긴다.
+- 실측(Sonnet, 2026-12-11, 이산수학 PDF 5개 99쪽): 1쪽 약 2,700~3,300토큰, API 요금 기준 15~22원(짧은 파일은 실행당 기본 약 3,700토큰 때문에 30원 안팎), 40쪽 약 1~3분. Pro 5시간 사용량은 99쪽에 약 9%p(다른 작업 포함, 상한 추정). 업로드 전에 읽으므로 중간에 창을 닫아도 반쯤 등록된 자료가 남지 않는다.
 - 앱([claude-runner.cjs](../desktop/src/claude-runner.cjs) `runPdfRead`)은 빈 임시 폴더에 `material.pdf`만 두고 `--tools Read --permission-mode dontAsk`로 실행한다. 작업 폴더 안 읽기는 승인이 필요 없고 밖은 승인이 필요한데, dontAsk가 승인을 모두 거절하므로 PDF 말고는 읽을 수 없다. `--allowedTools Read`는 넣지 않는다(경로 없는 허용 규칙은 모든 경로 읽기를 승인한다). `%PDF-`로 시작하지 않는 파일은 실행 전에 거절한다.
 - 서버([pdf.ts](../src/lib/parsers/pdf.ts) `acceptLocalTranscript`)는 1쪽부터 마지막 쪽까지 빠짐없이, 순서대로, 내용이 있고, 읽기 실패 표시가 없을 때만 쓴다. 하나라도 어긋나면 지금처럼 서버 OCR로 읽는다. 받아들인 경우에도 PDF 자체 글자 중 빠진 부분은 덧붙인다.
 - 어떤 실패든(로그인 안 됨, 한도, 시간 초과, 61쪽 이상) 학생에게는 오류 없이 서버가 읽는다.

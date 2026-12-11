@@ -24,10 +24,35 @@ export async function canReadPdfWithDesktopAi(): Promise<boolean> {
   return Boolean(status?.ok && status.data.installed && status.data.loggedIn);
 }
 
-async function countPages(bytes: Uint8Array): Promise<number> {
-  const { PDFDocument } = await import("pdf-lib");
-  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
-  return doc.getPageCount();
+type PdfLib = typeof import("pdf-lib");
+type LoadedPdf = Awaited<ReturnType<PdfLib["PDFDocument"]["load"]>>;
+
+/**
+ * Copies pages [fromPage, toPage] (1-based) into a new PDF. Claude Code then reads
+ * the whole small file; asking it for a page range instead needs poppler's
+ * pdftoppm, which most student PCs do not have (measured 2026-12-11 on a Mac).
+ */
+async function slicePages(
+  lib: PdfLib,
+  source: LoadedPdf,
+  fromPage: number,
+  toPage: number,
+): Promise<Uint8Array> {
+  const part = await lib.PDFDocument.create();
+  const indices = Array.from({ length: toPage - fromPage + 1 }, (_, i) => fromPage - 1 + i);
+  for (const page of await part.copyPages(source, indices)) part.addPage(page);
+  return part.save();
+}
+
+/**
+ * Quick check that every page of the run has its header, so a bad run fails fast.
+ * The server's acceptLocalTranscript still checks order and duplicates strictly.
+ */
+function hasEveryPageHeader(text: string, fromPage: number, toPage: number): boolean {
+  for (let page = fromPage; page <= toPage; page += 1) {
+    if (!text.includes(`=== Page ${page} ===`)) return false;
+  }
+  return true;
 }
 
 export type DesktopPdfReadResult =
@@ -35,7 +60,8 @@ export type DesktopPdfReadResult =
   | { ok: false; reason: string };
 
 /**
- * Reads a PDF with the student's own Claude in the desktop app, 10 pages per run.
+ * Reads a PDF with the student's own Claude in the desktop app, 10 pages per run,
+ * sending each run as its own small PDF.
  * Never throws: any failure returns ok:false and the caller lets the server read
  * the PDF as before. The server re-checks every page before trusting the result.
  */
@@ -47,8 +73,17 @@ export async function readPdfWithDesktopAi(
   const readPdf = bridge?.ai.readPdf;
   if (!readPdf) return { ok: false, reason: "unsupported" };
   try {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const pageCount = await countPages(bytes);
+    const lib = await import("pdf-lib");
+    const source = await lib.PDFDocument.load(new Uint8Array(await file.arrayBuffer()), {
+      ignoreEncryption: true,
+      updateMetadata: false,
+    });
+    // Slices of an encrypted PDF would carry undecodable streams; the server reads it.
+    if (source.isEncrypted) return { ok: false, reason: "encrypted" };
+    // copyPages follows link targets, so a slice would carry the pages its links
+    // point at. Claude does not need links: drop them before any slicing.
+    for (const page of source.getPages()) page.node.delete(lib.PDFName.of("Annots"));
+    const pageCount = source.getPageCount();
     if (pageCount < 1) return { ok: false, reason: "no-pages" };
     if (pageCount > MAX_LOCAL_READ_PAGES) return { ok: false, reason: "too-many-pages" };
 
@@ -59,7 +94,14 @@ export async function readPdfWithDesktopAi(
       void bridge?.ai.cancel({ kind: "read-pdf" });
     }, OVERALL_DEADLINE_MS);
     try {
-      return await readRuns(readPdf, bytes, pageCount, runs, onProgress, () => timedOut);
+      return await readRuns(
+        readPdf,
+        (from, to) => slicePages(lib, source, from, to),
+        pageCount,
+        runs,
+        onProgress,
+        () => timedOut,
+      );
     } finally {
       clearTimeout(deadline);
     }
@@ -70,7 +112,7 @@ export async function readPdfWithDesktopAi(
 
 async function readRuns(
   readPdf: NonNullable<NonNullable<ReturnType<typeof getDesktopBridge>>["ai"]["readPdf"]>,
-  bytes: Uint8Array,
+  slice: (fromPage: number, toPage: number) => Promise<Uint8Array>,
   pageCount: number,
   runs: number,
   onProgress: (done: number, total: number) => void,
@@ -82,9 +124,16 @@ async function readRuns(
     onProgress(run, runs);
     const fromPage = run * PAGES_PER_RUN + 1;
     const toPage = Math.min(pageCount, fromPage + PAGES_PER_RUN - 1);
-    const result = await readPdf({ pdf: bytes, fromPage, toPage });
+    if (timedOut()) return { ok: false, reason: "deadline" };
+    const pdf = await slice(fromPage, toPage);
+    if (timedOut()) return { ok: false, reason: "deadline" };
+    const result = await readPdf({ pdf, fromPage, toPage });
     if (timedOut()) return { ok: false, reason: "deadline" };
     if (!result.ok) return { ok: false, reason: result.code };
+    // Claude Code can answer "could not read" without an error flag.
+    if (!hasEveryPageHeader(result.data.text, fromPage, toPage)) {
+      return { ok: false, reason: "missing-pages" };
+    }
     length += result.data.text.length;
     if (length > MAX_TRANSCRIPT_CHARS) return { ok: false, reason: "too-long" };
     parts.push(result.data.text.trim());

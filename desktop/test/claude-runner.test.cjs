@@ -278,7 +278,9 @@ printf '%s\\n' '{"type":"result","is_error":false,"result":"=== Page 1 ===\\n본
   assert.equal(readFileSync(join(dir, "ls"), "utf8").trim(), "material.pdf");
   assert.match(readFileSync(join(dir, "cwd"), "utf8"), /arch-campus-pdf-/);
   const stdin = readFileSync(join(dir, "stdin"), "utf8");
-  assert.ok(stdin.includes('pages: "1-2"'));
+  // A pages range needs poppler's pdftoppm, which most student PCs lack.
+  assert.ok(!stdin.includes('pages: "'));
+  assert.ok(stdin.includes("1~2쪽만 잘라 낸 2쪽짜리"));
 });
 
 test("rejects non-PDF bytes and bad page ranges before running claude", async () => {
