@@ -489,10 +489,12 @@ interface SinglePassResult {
 type SinglePassOutcome = SinglePassResult | { ok: false; reason: string };
 
 /**
- * Server OCR reads with the routed model (Haiku 5.5 by default, low effort: copying
- * text needs little reasoning). When an Anthropic read fails, comes back empty or is
- * refused, the same pages are read once more by Gemini Flash-Lite, the previous
- * default, so a provider hiccup never costs the student a page.
+ * Server OCR reads with the routed model (Gemini 3.5 Flash-Lite by default). If an
+ * Anthropic model is routed instead (PDF_OCR_MODEL_ID) and its read fails, comes
+ * back empty or is refused, the same pages are read once more by Gemini Flash-Lite.
+ * Haiku 5.5 was measured on 2026-12-11 (scripts/measure-pdf-ocr.mjs, 5 Discrete Math
+ * PDFs): about half the cost, but lower similarity on 3 of 5 PDFs and misread
+ * numbering, so it stays off by default.
  */
 const OCR_FALLBACK_MODEL = MODELS.geminiFlashLite;
 
