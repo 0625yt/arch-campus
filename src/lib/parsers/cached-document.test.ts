@@ -5,7 +5,11 @@ vi.mock("../claude", () => ({
   generateWithFile: mocks.generate,
   getModelIdFor: () => "fixture-ocr",
   getModelVendor: () => "google",
-  MODELS: { haiku: "fixture-fallback", geminiFlashLite: "fixture-fallback" },
+  MODELS: {
+    haiku: "fixture-fallback",
+    haiku55: "fixture-fallback",
+    geminiFlashLite: "fixture-fallback",
+  },
 }));
 vi.mock("./usage", () => ({ recordExtractionUsage: mocks.usage }));
 vi.mock("unpdf", () => ({
