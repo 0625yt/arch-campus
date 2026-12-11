@@ -153,7 +153,7 @@ async function parsePdfWithinDeadline(
       return (
         header +
         body.trim() +
-        (plain && !compactText(body).includes(compactText(plain))
+        (plain && !nativeTextCovered(body, plain, Boolean(local?.ok))
           ? `\n[원문 텍스트 보강]\n${plain}`
           : "") +
         "\n\n"
@@ -552,6 +552,27 @@ function fallbackPages(unpdf: UnpdfResult, start: number, end: number): string {
     const page = start + i;
     return `=== Page ${page} ===\n${unpdf.pageTexts[page - 1]?.trim() || "[unreadable: 페이지 추출 실패]"}`;
   }).join("\n\n");
+}
+
+/** Share of native words a local transcript must hold to skip the native-text append. */
+const LOCAL_NATIVE_COVERAGE = 0.9;
+
+/**
+ * Server OCR must contain the page's whole native text. A local transcript is told
+ * to drop repeated headers, footers and page numbers, so for it most native words
+ * being present is enough; otherwise nearly every page would get a duplicate copy.
+ */
+export function nativeTextCovered(body: string, plain: string, local: boolean): boolean {
+  const compactBody = compactText(body);
+  if (compactBody.includes(compactText(plain))) return true;
+  if (!local) return false;
+  const words = plain
+    .normalize("NFKC")
+    .split(/\s+/)
+    .filter((word) => word.length >= 2);
+  if (words.length === 0) return true;
+  const present = words.filter((word) => compactBody.includes(word)).length;
+  return present / words.length >= LOCAL_NATIVE_COVERAGE;
 }
 
 function compactText(text: string): string {

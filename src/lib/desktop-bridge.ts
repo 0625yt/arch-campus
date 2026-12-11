@@ -24,11 +24,12 @@ export interface DesktopBridge {
       material: string;
       question?: string;
     }): Promise<DesktopResult<{ text: string; durationMs: number | null }>>;
-    /** Present when capabilities includes "read-pdf". At most 10 pages per call. */
+    /**
+     * Present when capabilities includes "read-pdf". Transcribes up to 10 JPEG page
+     * images per call; `page` is the page number in the original PDF.
+     */
     readPdf?(input: {
-      pdf: Uint8Array;
-      fromPage: number;
-      toPage: number;
+      pages: { page: number; image: Uint8Array }[];
     }): Promise<DesktopResult<{ text: string; durationMs: number | null }>>;
     /** kind "read-pdf" stops only a PDF read (older apps ignore it and stop any run). */
     cancel(input?: { kind?: "read-pdf" }): Promise<DesktopResult<null>>;

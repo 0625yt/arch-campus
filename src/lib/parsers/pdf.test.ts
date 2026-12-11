@@ -10,7 +10,7 @@ vi.mock("unpdf", () => ({ getDocumentProxy, extractText }));
 vi.mock("../claude", () => ({ generateWithFile, MODELS: { haiku: "claude-haiku-4-5" } }));
 
 import { ProviderBillingError } from "../llm-efficiency";
-import { acceptLocalTranscript, parsePdf } from "./pdf";
+import { acceptLocalTranscript, nativeTextCovered, parsePdf } from "./pdf";
 
 const destroy = vi.fn();
 beforeEach(() => {
@@ -325,5 +325,23 @@ describe("parsePdf with a desktop transcript", () => {
     });
     expect(generateWithFile).toHaveBeenCalled();
     expect(parsed.text).toContain("Server two");
+  });
+});
+
+describe("nativeTextCovered", () => {
+  const body =
+    "점화식 a_n = 2a_{n-1} 의 일반항을 구한다. 초기값 a_0 = 1 이면 a_n = 2^n 이고 " +
+    "귀납법으로 증명한다. 특성방정식 r = 2 의 해를 이용하면 일반항을 바로 얻는다. " +
+    "동차 선형 점화식은 특성근이 서로 다를 때 각 근의 거듭제곱의 선형결합으로 표현된다.";
+  const plain = `이산수학 3주차\n${body}\n- 12 -`;
+  it("needs the whole native text for server OCR", () => {
+    expect(nativeTextCovered(body, plain, false)).toBe(false);
+    expect(nativeTextCovered(plain, plain, false)).toBe(true);
+  });
+  it("accepts a local transcript that drops a running header and page number", () => {
+    expect(nativeTextCovered(body, plain, true)).toBe(true);
+  });
+  it("still appends native text when a local transcript misses real content", () => {
+    expect(nativeTextCovered(body.slice(0, 60), plain, true)).toBe(false);
   });
 });

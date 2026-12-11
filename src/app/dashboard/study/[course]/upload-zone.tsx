@@ -139,10 +139,12 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
   const [retryNotice, setRetryNotice] = useState<string | null>(null);
   // Stop the student's Claude if they leave this page mid-read, so the app is not
   // left busy for minutes on a read nobody will upload.
-  const readingLocally = useRef(false);
+  const readingLocally = useRef(0);
+  const leftPage = useRef(false);
   useEffect(
     () => () => {
-      if (readingLocally.current) void getDesktopBridge()?.ai.cancel({ kind: "read-pdf" });
+      leftPage.current = true;
+      if (readingLocally.current > 0) void getDesktopBridge()?.ai.cancel({ kind: "read-pdf" });
     },
     [],
   );
@@ -235,16 +237,19 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
 
   async function readLocally(file: File): Promise<string | null> {
     if (!isPdfFile(file) || !(await canReadPdfWithDesktopAi())) return null;
-    readingLocally.current = true;
+    readingLocally.current += 1;
     try {
-      const result = await readPdfWithDesktopAi(file, (done, total) =>
-        setRetryNotice(
-          `내 PC의 Claude로 자료를 읽고 있어요 (${done}/${total}). 다 읽으면 바로 올려요.`,
-        ),
+      const result = await readPdfWithDesktopAi(
+        file,
+        (done, total) =>
+          setRetryNotice(
+            `내 PC의 Claude로 자료를 읽고 있어요 (${done}/${total}). 다 읽으면 바로 올려요.`,
+          ),
+        { cancelled: () => leftPage.current },
       );
       return result.ok ? result.transcript : null;
     } finally {
-      readingLocally.current = false;
+      readingLocally.current -= 1;
       setRetryNotice(null);
     }
   }

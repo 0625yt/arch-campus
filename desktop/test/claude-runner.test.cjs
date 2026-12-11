@@ -257,15 +257,23 @@ test("reads sign-in state when claude prints JSON over several lines", async () 
   });
 });
 
-const PDF = new Uint8Array(Buffer.from("%PDF-1.7\n% fake\n"));
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
 
-test("reads a PDF with only the Read tool, approvals denied, in a folder holding just the PDF", async () => {
+test("reads page images with only the Read tool, approvals denied, in a folder holding just them", async () => {
   const { bin, dir } = fakeClaude(
     `ls > "$(dirname "$0")/ls"
-printf '%s\\n' '{"type":"result","is_error":false,"result":"=== Page 1 ===\\n본문","duration_ms":30}'`,
+printf '%s\\n' '{"type":"result","is_error":false,"result":"=== Page 11 ===\\n본문","duration_ms":30}'`,
   );
-  const result = await runPdfRead({ pdf: PDF, fromPage: 1, toPage: 2 }, { bin });
-  assert.equal(result.text, "=== Page 1 ===\n본문");
+  const result = await runPdfRead(
+    {
+      pages: [
+        { page: 11, image: JPEG },
+        { page: 12, image: JPEG.buffer.slice(0) },
+      ],
+    },
+    { bin },
+  );
+  assert.equal(result.text, "=== Page 11 ===\n본문");
 
   const args = readFileSync(join(dir, "args"), "utf8").split("\n").slice(0, -1);
   assert.deepEqual(args, pdfReadArgs());
@@ -275,22 +283,36 @@ printf '%s\\n' '{"type":"result","is_error":false,"result":"=== Page 1 ===\\n본
   assert.ok(!args.includes("--allowedTools"));
   assert.ok(!args.includes("--dangerously-skip-permissions"));
   assert.equal(args[args.indexOf("--setting-sources") + 1], "");
-  assert.equal(readFileSync(join(dir, "ls"), "utf8").trim(), "material.pdf");
+  assert.deepEqual(readFileSync(join(dir, "ls"), "utf8").trim().split("\n"), [
+    "page-11.jpg",
+    "page-12.jpg",
+  ]);
   assert.match(readFileSync(join(dir, "cwd"), "utf8"), /arch-campus-pdf-/);
   const stdin = readFileSync(join(dir, "stdin"), "utf8");
-  // A pages range needs poppler's pdftoppm, which most student PCs lack.
-  assert.ok(!stdin.includes('pages: "'));
-  assert.ok(stdin.includes("1~2쪽만 잘라 낸 2쪽짜리"));
+  assert.ok(stdin.includes("page-11.jpg, page-12.jpg"));
+  assert.ok(stdin.includes("=== Page N ==="));
 });
 
-test("rejects non-PDF bytes and bad page ranges before running claude", async () => {
+test("rejects non-JPEG bytes and bad page lists before running claude", async () => {
   const { bin, dir } = fakeClaude('echo should-not-run > "$(dirname "$0")/ran"');
+  const many = Array.from({ length: 11 }, (_, i) => ({ page: i + 1, image: JPEG }));
   const cases = [
-    [{ pdf: new Uint8Array([1, 2, 3, 4, 5]), fromPage: 1, toPage: 1 }, "bad_file"],
-    [{ pdf: new Uint8Array(), fromPage: 1, toPage: 1 }, "empty_material"],
-    [{ pdf: PDF, fromPage: 0, toPage: 1 }, "bad_pages"],
-    [{ pdf: PDF, fromPage: 3, toPage: 2 }, "bad_pages"],
-    [{ pdf: PDF, fromPage: 1, toPage: 11 }, "too_many_pages"],
+    [{ pages: [{ page: 1, image: Buffer.from("%PDF-1.7") }] }, "bad_file"],
+    [{ pages: [{ page: 1, image: new Uint8Array() }] }, "empty_material"],
+    [{ pages: [] }, "empty_material"],
+    [{ pages: [{ page: 0, image: JPEG }] }, "bad_pages"],
+    [
+      {
+        pages: [
+          { page: 2, image: JPEG },
+          { page: 2, image: JPEG },
+        ],
+      },
+      "bad_pages",
+    ],
+    [{ pages: [{ page: "../x", image: JPEG }] }, "bad_pages"],
+    [{ pages: many }, "too_many_pages"],
+    [{ pages: [{ page: 1, image: new Uint8Array(5 * 1024 * 1024).fill(0xff) }] }, "too_large"],
   ];
   for (const [input, code] of cases) {
     await assert.rejects(runPdfRead(input, { bin }), (error) => error.code === code);

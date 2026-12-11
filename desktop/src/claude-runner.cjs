@@ -14,17 +14,18 @@ const { mkdtemp, rm, writeFile } = require("node:fs/promises");
 const { homedir, tmpdir, userInfo } = require("node:os");
 const { join } = require("node:path");
 const {
-  buildPdfReadPrompt,
+  buildPageImagesPrompt,
   buildStudyPrompt,
   MAX_PDF_PAGES_PER_RUN,
-  PDF_FILE_NAME,
+  pageImageName,
   PromptInputError,
 } = require("./prompts.cjs");
 
 const RUN_TIMEOUT_MS = 180_000;
 /** Reading up to 10 image-heavy pages takes longer than answering about text. */
 const PDF_RUN_TIMEOUT_MS = 300_000;
-const MAX_PDF_BYTES = 60 * 1024 * 1024;
+/** A 1024px JPEG page is well under 1 MB; anything bigger is not what the web app sends. */
+const MAX_PAGE_IMAGE_BYTES = 4 * 1024 * 1024;
 const STATUS_TIMEOUT_MS = 15_000;
 const LOGIN_TIMEOUT_MS = 5 * 60_000;
 const MAX_STDOUT_BYTES = 2 * 1024 * 1024;
@@ -375,7 +376,7 @@ async function runStudyTask(input, options = {}) {
  * Reads inside the working folder need no approval; reads anywhere else do, and
  * --permission-mode dontAsk denies every approval. There is deliberately no
  * --allowedTools entry: a bare "Read" allow rule would approve reads of any path.
- * So Claude can read material.pdf in the empty temp folder and nothing else.
+ * So Claude can read the page images in the empty temp folder and nothing else.
  */
 function pdfReadArgs(model = "sonnet") {
   return [
@@ -393,33 +394,46 @@ function pdfReadArgs(model = "sonnet") {
     "",
     "--no-session-persistence",
     "--system-prompt",
-    "You transcribe pages of one PDF for the arch-campus desktop app. Read only the file you are told to read. Answer in Korean.",
+    "You transcribe page images of one PDF for the arch-campus desktop app. Read only the files you are told to read. Answer in Korean.",
   ];
 }
 
-function toPdfBytes(value) {
+function toBytes(value) {
   if (value instanceof Uint8Array) return value;
   if (value instanceof ArrayBuffer) return new Uint8Array(value);
   return null;
 }
 
 /**
- * Transcribes pages [fromPage, toPage] (at most 10) of a PDF with the student's own Claude.
- * @param {{pdf: Uint8Array|ArrayBuffer, fromPage: number, toPage: number}} input
+ * Transcribes up to 10 page images of a PDF with the student's own Claude.
+ * The web app renders each page to a JPEG; N is the page number in the original PDF.
+ * @param {{pages: Array<{page: number, image: Uint8Array|ArrayBuffer}>}} input
  * @returns {Promise<{text: string, durationMs: number|null}>}
  */
 async function runPdfRead(input, options = {}) {
-  const bytes = toPdfBytes(input?.pdf);
-  if (!bytes || bytes.byteLength === 0)
-    throw new RunnerError("empty_material", "PDF가 비어 있어요.");
-  if (bytes.byteLength > MAX_PDF_BYTES) throw new RunnerError("too_large", "PDF가 너무 커요.");
-  // %PDF- magic: only PDFs reach Claude Code's Read tool.
-  if (Buffer.from(bytes.subarray(0, 5)).toString("latin1") !== "%PDF-") {
-    throw new RunnerError("bad_file", "PDF 파일이 아니에요.");
+  const pages = Array.isArray(input?.pages) ? input.pages : null;
+  if (!pages || pages.length === 0) throw new RunnerError("empty_material", "읽을 쪽이 없어요.");
+  if (pages.length > MAX_PDF_PAGES_PER_RUN) {
+    throw new RunnerError("too_many_pages", "한 번에 10쪽까지만 읽을 수 있어요.");
   }
+  const images = pages.map((entry) => {
+    const bytes = toBytes(entry?.image);
+    if (!bytes || bytes.byteLength === 0) {
+      throw new RunnerError("empty_material", "쪽 이미지가 비어 있어요.");
+    }
+    if (bytes.byteLength > MAX_PAGE_IMAGE_BYTES) {
+      throw new RunnerError("too_large", "쪽 이미지가 너무 커요.");
+    }
+    // JPEG magic: only images reach Claude Code's Read tool.
+    if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) {
+      throw new RunnerError("bad_file", "쪽 이미지가 JPEG가 아니에요.");
+    }
+    return bytes;
+  });
+  const numbers = pages.map((entry) => entry?.page);
   let prompt;
   try {
-    prompt = buildPdfReadPrompt({ fromPage: input?.fromPage, toPage: input?.toPage });
+    prompt = buildPageImagesPrompt(numbers);
   } catch (error) {
     if (error instanceof PromptInputError) throw new RunnerError(error.code, error.message);
     throw error;
@@ -431,7 +445,9 @@ async function runPdfRead(input, options = {}) {
 
   const cwd = await mkdtemp(join(tmpdir(), "arch-campus-pdf-"));
   try {
-    await writeFile(join(cwd, PDF_FILE_NAME), bytes);
+    for (let i = 0; i < images.length; i += 1) {
+      await writeFile(join(cwd, pageImageName(numbers[i])), images[i]);
+    }
     const timeoutMs = options.timeoutMs ?? PDF_RUN_TIMEOUT_MS;
     const child = spawnClaude(bin, pdfReadArgs(), { cwd, timeoutMs });
     const collected = collect(child, MAX_STDOUT_BYTES, timeoutMs + 10_000);
