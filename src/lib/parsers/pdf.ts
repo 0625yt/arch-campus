@@ -356,8 +356,8 @@ async function rereadMarkedPages(
   if (pageCount > 1) {
     try {
       source = await PDFDocument.load(bytes, { ignoreEncryption: true });
-    } catch (e) {
-      console.warn("[pdf.reread] pdf-lib load failed:", e);
+    } catch {
+      console.warn("[pdf.reread] pdf-lib load failed; keeping the first read");
       return { text, stillMarked: all, fixed: [] };
     }
   }
