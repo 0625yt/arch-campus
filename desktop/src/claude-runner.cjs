@@ -104,6 +104,15 @@ function collect(child, limit, deadlineMs) {
 /** On Windows a .cmd runs under cmd.exe, so kill the whole process tree. */
 function killTree(child) {
   if (child.exitCode !== null || child.signalCode !== null) return;
+  // Started with detached: true on macOS/Linux: stop its whole process group.
+  if (child.archGroup && child.pid && process.platform !== "win32") {
+    try {
+      process.kill(-child.pid, "SIGTERM");
+      return;
+    } catch {
+      // Group already gone; fall through to the child itself.
+    }
+  }
   if (process.platform === "win32" && child.pid) {
     spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true }).on(
       "error",
@@ -172,9 +181,12 @@ function claudeEnv(env = process.env) {
   }
 }
 
-/** cmd.exe drops empty arguments and splits on spaces; quote our fixed flags for it. */
+/**
+ * cmd.exe drops empty arguments, splits on spaces and treats & | < > ^ ( ) as syntax;
+ * quote our fixed flags and paths for it. Student text never goes through here.
+ */
 function quoteForCmd(arg) {
-  return arg === "" || /\s/.test(arg) ? `"${arg}"` : arg;
+  return arg === "" || /[\s&|<>^(),;=!]/.test(arg) ? `"${arg}"` : arg;
 }
 
 function spawnClaude(bin, args, { cwd, timeoutMs }) {

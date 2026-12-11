@@ -10,7 +10,7 @@
 //   returned to the web page, and never logged.
 // - Requests go straight from this computer to generativelanguage.googleapis.com.
 
-const { readFile, writeFile, rm, mkdir } = require("node:fs/promises");
+const { readFile, writeFile, rename, rm, mkdir } = require("node:fs/promises");
 const { join, dirname } = require("node:path");
 const { buildStudyPrompt, PromptInputError } = require("./prompts.cjs");
 const { RunnerError } = require("./claude-runner.cjs");
@@ -49,6 +49,13 @@ function isKeyShaped(key) {
  */
 function createKeyStore({ dir, crypto }) {
   const file = join(dir, "ai-keys", "gemini.bin");
+  // Saves and clears run one after another, so a slow save cannot undo a later clear.
+  let queue = Promise.resolve();
+  const inOrder = (task) => {
+    const next = queue.then(task, task);
+    queue = next.catch(() => {});
+    return next;
+  };
   return {
     async load() {
       let raw;
@@ -64,19 +71,21 @@ function createKeyStore({ dir, crypto }) {
         return null;
       }
     },
-    async save(key) {
-      if (!crypto.isEncryptionAvailable()) {
-        throw new RunnerError(
-          "no_encryption",
-          "이 컴퓨터에서는 키를 안전하게 저장할 수 없어요. 운영체제 키체인을 켠 뒤 다시 시도해 주세요.",
-        );
-      }
-      await mkdir(dirname(file), { recursive: true, mode: 0o700 });
-      await writeFile(file, crypto.encryptString(key), { mode: 0o600 });
-    },
-    async remove() {
-      await rm(file, { force: true });
-    },
+    save: (key) =>
+      inOrder(async () => {
+        if (!crypto.isEncryptionAvailable()) {
+          throw new RunnerError(
+            "no_encryption",
+            "이 컴퓨터에서는 키를 안전하게 저장할 수 없어요. 운영체제 키체인을 켠 뒤 다시 시도해 주세요.",
+          );
+        }
+        await mkdir(dirname(file), { recursive: true, mode: 0o700 });
+        // Write then rename, so a crash never leaves half a key file.
+        const temp = `${file}.${process.pid}.tmp`;
+        await writeFile(temp, crypto.encryptString(key), { mode: 0o600 });
+        await rename(temp, file);
+      }),
+    remove: () => inOrder(() => rm(file, { force: true })),
   };
 }
 
@@ -115,22 +124,23 @@ function parseJson(text) {
 function failureFor(status, body) {
   const reason = String(body?.error?.status ?? "");
   const message = String(body?.error?.message ?? "");
+  // Structured codes first: a 429 whose message mentions "API key" is still a limit.
+  if (status === 429 || reason === "RESOURCE_EXHAUSTED") {
+    return new RunnerError(
+      "limit_reached",
+      "내 Gemini API 사용 한도를 다 썼어요. 잠시 뒤 다시 시도하거나 AI Studio에서 한도를 확인해 주세요.",
+    );
+  }
   if (
     status === 401 ||
     status === 403 ||
     reason === "PERMISSION_DENIED" ||
     reason === "UNAUTHENTICATED" ||
-    /api key/i.test(message)
+    (status === 400 && /api key/i.test(message))
   ) {
     return new RunnerError(
       "login_required",
       "Gemini API 키가 맞지 않거나 사용이 막혔어요. 키를 다시 넣어 주세요.",
-    );
-  }
-  if (status === 429 || reason === "RESOURCE_EXHAUSTED") {
-    return new RunnerError(
-      "limit_reached",
-      "내 Gemini API 사용 한도를 다 썼어요. 잠시 뒤 다시 시도하거나 AI Studio에서 한도를 확인해 주세요.",
     );
   }
   return new RunnerError(
@@ -151,9 +161,14 @@ async function checkKey(key, { fetchImpl = fetch } = {}) {
   try {
     response = await fetchImpl(`${API_BASE}/models?pageSize=1`, {
       headers: { "x-goog-api-key": key },
+      // Never follow a redirect: it would carry the key to another address.
+      redirect: "error",
       signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
     });
-  } catch {
+  } catch (error) {
+    if (error?.name === "TimeoutError") {
+      throw new RunnerError("timeout", "Google이 너무 늦게 답해요. 잠시 후 다시 시도해 주세요.");
+    }
     throw new RunnerError("network", "Google에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.");
   }
   if (response.ok) return true;
@@ -184,30 +199,34 @@ async function saveKey(rawKey, { store, fetchImpl } = {}) {
 }
 
 async function generate(key, model, prompt, { signal, fetchImpl = fetch, timeoutMs }) {
-  let response;
+  // One deadline for the whole call, body included.
+  const deadline = withTimeout(signal, timeoutMs);
   try {
-    response = await fetchImpl(`${API_BASE}/models/${encodeURIComponent(model)}:generateContent`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: { maxOutputTokens: 8192 },
-      }),
-      signal: withTimeout(signal, timeoutMs),
-    });
+    const response = await fetchImpl(
+      `${API_BASE}/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: { maxOutputTokens: 8192 },
+        }),
+        // Never follow a redirect: it would carry the key and the material elsewhere.
+        redirect: "error",
+        signal: deadline,
+      },
+    );
+    const body = parseJson(await readCapped(response));
+    return { status: response.status, ok: response.ok, body };
   } catch (error) {
+    if (error instanceof RunnerError) throw error;
     if (signal?.aborted) throw new RunnerError("cancelled", "취소했어요.");
-    if (error?.name === "TimeoutError") {
-      throw new RunnerError(
-        "run_failed",
-        "Gemini가 너무 오래 걸려서 멈췄어요. 다시 시도해 주세요.",
-      );
+    if (deadline.aborted || error?.name === "TimeoutError") {
+      throw new RunnerError("timeout", "Gemini가 너무 오래 걸려서 멈췄어요. 다시 시도해 주세요.");
     }
     throw new RunnerError("network", "Google에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.");
   }
-  const body = parseJson(await readCapped(response));
-  return { status: response.status, ok: response.ok, body };
 }
 
 function answerText(body) {

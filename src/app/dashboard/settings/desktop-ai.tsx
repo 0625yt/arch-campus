@@ -132,6 +132,10 @@ export function DesktopAi() {
     } catch {
       // Not saved; the choice still applies now.
     }
+    // A job still running for the previous AI would lose its Cancel button: stop it.
+    void getDesktopBridge()
+      ?.ai.cancel()
+      .catch(() => {});
     latest.current++; // drop any answer still coming for the previous provider
     checking.current = false;
     setError("");
@@ -304,6 +308,10 @@ export function DesktopAi() {
             />
           )}
 
+          {view.kind === "ready" && provider === "gemini" && view.bridge.ai.openStudyFolder && (
+            <AntigravityFolder bridge={view.bridge} />
+          )}
+
           {error && (
             <p role="alert" className="mt-3 text-[13px] text-[var(--color-urgent-strong)]">
               {error}
@@ -355,38 +363,33 @@ function ProviderPicker({
 }
 
 /**
- * The key goes to the desktop app, which checks it with Google and stores it
- * encrypted on this computer. The page never reads it back.
+ * The key is typed into the desktop app's own window, never into this page. The
+ * app checks it with Google and stores it encrypted on this computer.
  */
 function GeminiKeyForm({ bridge, onSaved }: { bridge: DesktopBridge; onSaved: () => void }) {
-  const [key, setKey] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [opening, setOpening] = useState(false);
   const [error, setError] = useState("");
 
-  async function save() {
-    if (!bridge.ai.setGeminiKey) return;
-    setSaving(true);
+  async function enterKey() {
+    if (!bridge.ai.promptGeminiKey) return;
+    setOpening(true);
     setError("");
     try {
-      const result = await bridge.ai.setGeminiKey(key.trim());
-      if (!result.ok) {
-        setError(result.message);
-        return;
-      }
-      setKey("");
-      onSaved();
+      const result = await bridge.ai.promptGeminiKey();
+      if (!result.ok) setError(result.message);
+      else if (result.data.saved) onSaved();
     } catch {
       setError(UNREACHABLE);
     } finally {
-      setSaving(false);
+      setOpening(false);
     }
   }
 
   return (
     <div>
       <p className="text-[13px] leading-[1.55] text-[var(--color-apple-muted)]">
-        Google AI Studio에서 무료로 받은 내 Gemini API 키를 넣어 주세요. 키는 이 PC에만 암호화해서
-        저장되고 arch-campus 서버로 보내지 않아요.
+        Google AI Studio에서 받은 내 Gemini API 키로 연결해요. 키는 앱의 별도 창에서 넣고, 이 PC에만
+        암호화해서 저장돼요. arch-campus 서버로는 보내지 않아요.
       </p>
       <p className="mt-1.5 text-[12px] leading-[1.55] text-[var(--color-apple-muted)]">
         Google AI Pro·Ultra를 구독 중이면 매달 들어오는 Google Cloud 크레딧을 Gemini API에 쓸 수
@@ -395,27 +398,14 @@ function GeminiKeyForm({ bridge, onSaved }: { bridge: DesktopBridge; onSaved: ()
       <p className="mt-1.5 text-[12px] leading-[1.55] text-[var(--color-apple-muted)]">
         무료 키로 보낸 자료는 Google이 서비스 개선에 쓸 수 있어요. 개인정보가 든 자료는 넣지 마세요.
       </p>
-      <form
-        className="mt-3 flex flex-wrap items-center gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
-        }}
-      >
-        <label className="min-w-[12rem] flex-1">
-          <span className="sr-only">Gemini API 키</span>
-          <input
-            type="password"
-            value={key}
-            onChange={(event) => setKey(event.target.value)}
-            autoComplete="off"
-            spellCheck={false}
-            placeholder="AIza로 시작하는 키"
-            className="block min-h-11 w-full rounded-[12px] border border-line bg-transparent px-3 text-[13.5px] wght-450"
-          />
-        </label>
-        <button type="submit" className={primary} disabled={saving || !key.trim()}>
-          {saving ? "확인하는 중…" : "키 저장"}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          className={primary}
+          disabled={opening || !bridge.ai.promptGeminiKey}
+          onClick={() => void enterKey()}
+        >
+          {opening ? "키 창이 열려 있어요" : "API 키 넣기"}
         </button>
         <button
           type="button"
@@ -424,13 +414,101 @@ function GeminiKeyForm({ bridge, onSaved }: { bridge: DesktopBridge; onSaved: ()
         >
           키 받으러 가기
         </button>
-      </form>
+      </div>
       {error && (
         <p role="alert" className="mt-3 text-[13px] text-[var(--color-urgent-strong)]">
           {error}
         </p>
       )}
     </div>
+  );
+}
+
+/**
+ * Experimental: the student's own Antigravity (Google AI subscription) uses
+ * arch-campus study tools in a folder on this PC. The student drives it; we never
+ * send it prompts or touch its sign-in.
+ */
+function AntigravityFolder({ bridge }: { bridge: DesktopBridge }) {
+  const [title, setTitle] = useState("");
+  const [material, setMaterial] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  async function open() {
+    if (!bridge.ai.openStudyFolder) return;
+    setBusy(true);
+    setMessage("");
+    setError("");
+    try {
+      const result = await bridge.ai.openStudyFolder({ title, material });
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      setMaterial("");
+      setMessage(
+        result.data.materialFile
+          ? `자료를 '${result.data.materialFile}'로 넣었어요. 열린 폴더에서 Antigravity를 실행해 주세요`
+          : "공부 폴더를 열었어요. 그 폴더에서 Antigravity를 실행해 주세요",
+      );
+    } catch {
+      setError(UNREACHABLE);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <details className="mt-6 border-t border-[var(--color-line)] pt-4">
+      <summary className="inline-flex min-h-10 cursor-pointer items-center text-[13px] wght-620 text-[var(--color-apple-ink)]">
+        Google AI 구독으로 쓰기
+        <span className="ml-2 rounded-full bg-surface-strong px-2 py-0.5 text-[11px] wght-560 text-[var(--color-apple-muted)]">
+          실험
+        </span>
+      </summary>
+      <p className="mt-2 text-[12.5px] leading-[1.55] text-[var(--color-apple-muted)]">
+        내 PC의 Google Antigravity가 arch-campus 공부 도구를 쓰게 해요. 자료를 공부 폴더에 넣고
+        폴더를 열어 드려요. 그 폴더에서 Antigravity를 실행해 "자료로 복습 요약 만들어 줘"처럼 말하면
+        돼요. 사용량은 내 구독에서 차감돼요.
+      </p>
+      <input
+        value={title}
+        onChange={(event) => setTitle(event.target.value)}
+        maxLength={60}
+        placeholder="자료 이름 (예: 3주차 광합성)"
+        className="mt-3 block min-h-11 w-full rounded-[12px] border border-line bg-transparent px-3 text-[13.5px] wght-450"
+        aria-label="자료 이름"
+      />
+      <textarea
+        value={material}
+        onChange={(event) => setMaterial(event.target.value)}
+        maxLength={DESKTOP_MATERIAL_LIMIT}
+        rows={4}
+        placeholder="강의자료 내용을 붙여 넣어요 (비워 두면 폴더만 열어요)"
+        aria-label="공부 폴더에 넣을 자료"
+        className="mt-2 block w-full resize-y rounded-[12px] border border-line bg-transparent px-3 py-2.5 text-[13.5px] leading-[1.6] wght-450"
+      />
+      <button
+        type="button"
+        className={`${secondary} mt-3`}
+        disabled={busy}
+        onClick={() => void open()}
+      >
+        {busy ? "준비하는 중…" : "공부 폴더 열기"}
+      </button>
+      {message && (
+        <p role="status" className="mt-2 text-[12.5px] text-[var(--color-apple-muted)]">
+          {message}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="mt-2 text-[13px] text-[var(--color-urgent-strong)]">
+          {error}
+        </p>
+      )}
+    </details>
   );
 }
 

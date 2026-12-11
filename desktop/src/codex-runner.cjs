@@ -16,7 +16,7 @@
 
 const { spawn } = require("node:child_process");
 const { existsSync } = require("node:fs");
-const { mkdtemp, readFile, rm } = require("node:fs/promises");
+const { mkdtemp, realpath, rm } = require("node:fs/promises");
 const { homedir, tmpdir } = require("node:os");
 const { join } = require("node:path");
 const { buildStudyPrompt, PromptInputError } = require("./prompts.cjs");
@@ -51,7 +51,6 @@ const REQUIRED_EXEC_FLAGS = Object.freeze([
   "--ephemeral",
   "--ignore-user-config",
   "--sandbox",
-  "--output-last-message",
   "--disable",
 ]);
 
@@ -71,6 +70,7 @@ const OFF_FEATURES = Object.freeze([
   "view_image",
   "goals",
   "tool_suggest",
+  "shell_snapshot",
 ]);
 
 /** These must exist and be turned off, or we refuse to run. */
@@ -103,21 +103,37 @@ async function findCodex(options = {}) {
   const path =
     fixed.find((candidate) => existsSync(candidate)) ?? (await fromLoginShell(options, "codex"));
   if (!path) return null;
+  // Key the capability cache to the real file, not a link that could be swapped.
+  const real = await realpath(path).catch(() => path);
   // npm's codex.cmd needs cmd.exe. Every argument we pass is a fixed ASCII flag or
   // a path we made; student text goes over stdin, so the shell never sees it.
-  return { path, needsShell: /\.cmd$/i.test(path) };
+  return { path: real, needsShell: /\.cmd$/i.test(real) };
+}
+
+/**
+ * Variables that would point Codex at another executor, server or config. The
+ * student's sign-in stays where Codex keeps it ($CODEX_HOME), which we keep.
+ */
+const DROPPED_ENV = /^(CODEX_(?!HOME$)|OPENAI_BASE_URL$|OPENAI_API_BASE$)/;
+
+function codexEnv(env = process.env) {
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !DROPPED_ENV.test(name)));
 }
 
 function spawnCodex(bin, args, { cwd, timeoutMs, stdin = "pipe" }) {
   const command = bin.needsShell ? quoteForCmd(bin.path) : bin.path;
   const finalArgs = bin.needsShell ? args.map(quoteForCmd) : args;
+  const group = process.platform !== "win32";
   const child = spawn(command, finalArgs, {
     cwd,
-    env: process.env,
+    env: codexEnv(),
     shell: bin.needsShell,
     windowsHide: true,
+    // Its own process group, so cancel also stops the native binary npm's shim starts.
+    detached: group,
     stdio: [stdin, "pipe", "pipe"],
   });
+  child.archGroup = group;
   child.on("error", () => {});
   child.stdin?.on("error", () => {});
   const timer = setTimeout(() => killTree(child), timeoutMs);
@@ -157,6 +173,8 @@ async function probe(bin) {
     const pending = (async () => {
       const help = await runSmall(bin, ["exec", "--help"], PROBE_TIMEOUT_MS);
       const helpText = `${help.stdout}\n${help.stderr}`;
+      // No help at all (still installing, timed out): ask again next time, don't call it old.
+      if (help.code !== 0 || !helpText.includes("exec")) throw new Error("probe failed");
       const missing = REQUIRED_EXEC_FLAGS.filter((flag) => !helpText.includes(flag));
       const list = await runSmall(bin, ["features", "list"], PROBE_TIMEOUT_MS);
       const known = new Set(
@@ -174,8 +192,12 @@ async function probe(bin) {
   return probes.get(key);
 }
 
-/** Exec flags for a plain question-and-answer call. */
-function execArgs({ effort, outFile, known }) {
+/**
+ * Exec flags for a plain question-and-answer call. The answer is Codex's final
+ * message on stdout (progress goes to stderr), so no output file is needed.
+ * `-c` values are bare TOML-or-string words so cmd.exe quoting cannot break them.
+ */
+function execArgs({ effort, known }) {
   const disabled = OFF_FEATURES.filter((name) => known.has(name));
   return [
     "exec",
@@ -188,11 +210,12 @@ function execArgs({ effort, outFile, known }) {
     "never",
     ...disabled.flatMap((name) => ["--disable", name]),
     "-c",
-    'web_search="disabled"',
+    "web_search=disabled",
+    // No MCP servers, even ones a system config would add.
     "-c",
-    `model_reasoning_effort="${effort}"`,
-    "--output-last-message",
-    outFile,
+    "mcp_servers={}",
+    "-c",
+    `model_reasoning_effort=${effort}`,
     "-",
   ];
 }
@@ -205,7 +228,8 @@ async function getStatus(options = {}) {
   if (!bin) return { installed: false };
   const { code, stdout, stderr } = await runSmall(bin, ["login", "status"], STATUS_TIMEOUT_MS);
   const text = `${stdout}\n${stderr}`;
-  const loggedIn = code === 0 && /logged in/i.test(text) && !/not logged in/i.test(text);
+  // "Logged in using ChatGPT", "Logged in using an API key", "API key configured"…
+  const loggedIn = code === 0 && !/not logged in|logged out/i.test(text);
   let authMethod = "none";
   if (loggedIn)
     authMethod = /chatgpt/i.test(text) ? "chatgpt" : /api key/i.test(text) ? "api_key" : "other";
@@ -227,6 +251,14 @@ async function startLogin(options = {}) {
   }
   if (!bin) throw new RunnerError("not_installed", "Codex가 설치되어 있지 않아요.");
   const child = spawnCodex(bin, ["login"], { cwd: homedir(), timeoutMs: LOGIN_TIMEOUT_MS });
+  const spawned = await new Promise((resolve) => {
+    child.once("spawn", () => resolve(true));
+    child.once("error", () => resolve(false));
+  });
+  if (!spawned) {
+    loginChild = null;
+    throw new RunnerError("run_failed", "Codex 로그인을 시작하지 못했어요. 다시 시도해 주세요.");
+  }
   // Leave stdin open so the CLI keeps waiting while the browser is open.
   child.stdout.resume();
   child.stderr.resume();
@@ -294,15 +326,14 @@ async function runStudyTask(input, options = {}) {
 
   // An empty folder, so Codex finds no project files or AGENTS.md.
   const cwd = await mkdtemp(join(tmpdir(), "arch-campus-ai-"));
-  const outFile = join(cwd, "answer.txt");
   const started = Date.now();
   try {
     const timeoutMs = options.timeoutMs ?? RUN_TIMEOUT_MS;
-    const child = spawnCodex(bin, execArgs({ effort: effortForTask(input.task), outFile, known }), {
+    const child = spawnCodex(bin, execArgs({ effort: effortForTask(input.task), known }), {
       cwd,
       timeoutMs,
     });
-    // Codex prints its progress to stderr and the answer to stdout; we read the answer file.
+    // Codex prints its progress to stderr and only the final answer to stdout.
     const collected = collectBoth(child, MAX_ANSWER_BYTES, timeoutMs + 10_000);
     if (options.signal?.aborted) killTree(child);
     else options.signal?.addEventListener("abort", () => killTree(child), { once: true });
@@ -312,18 +343,15 @@ async function runStudyTask(input, options = {}) {
     if (options.signal?.aborted) throw new RunnerError("cancelled", "취소했어요.");
     if (truncated)
       throw new RunnerError("too_large", "답이 너무 길어요. 자료를 나눠서 다시 시도해 주세요.");
+    if (Date.now() - started >= timeoutMs) {
+      throw new RunnerError(
+        "timeout",
+        "GPT가 너무 오래 걸려서 멈췄어요. 자료를 줄여서 다시 시도해 주세요.",
+      );
+    }
     if (code !== 0) throw classifyFailure(errorLines(stderr));
 
-    let text = "";
-    try {
-      const raw = await readFile(outFile);
-      if (raw.length > MAX_ANSWER_BYTES)
-        throw new RunnerError("too_large", "답이 너무 길어요. 자료를 나눠서 다시 시도해 주세요.");
-      text = raw.toString("utf8").trim();
-    } catch (error) {
-      if (error instanceof RunnerError) throw error;
-      text = stdout.trim();
-    }
+    const text = stdout.trim();
     if (!text) {
       throw new RunnerError(
         "run_failed",

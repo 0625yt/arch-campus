@@ -7,8 +7,7 @@ const codex = require("../src/codex-runner.cjs");
 const gemini = require("../src/gemini-runner.cjs");
 
 const FEATURES = ["shell_tool", "unified_exec", "apps", "hooks", "web_search_cached"];
-const HELP =
-  "--skip-git-repo-check --ephemeral --ignore-user-config --sandbox --output-last-message --disable";
+const HELP = "exec --skip-git-repo-check --ephemeral --ignore-user-config --sandbox --disable";
 
 // A stand-in for the codex CLI. `exec` records its arguments, stdin and folder
 // and then runs `body`; `exec --help` and `features list` answer like Codex does.
@@ -25,12 +24,7 @@ if [ "$1" = "login" ] && [ "$2" = "status" ]; then ${login || 'echo "Not logged 
 printf '%s\\n' "$@" > "${dir}/args"
 pwd > "${dir}/cwd"
 cat > "${dir}/stdin"
-OUT=""
-prev=""
-for a in "$@"; do
-  if [ "$prev" = "--output-last-message" ]; then OUT="$a"; fi
-  prev="$a"
-done
+env > "${dir}/env"
 ${body}
 `,
   );
@@ -42,7 +36,7 @@ ${body}
 const material = "캘빈 회로는 스트로마에서 일어난다.";
 
 test("codex: runs read-only with tools off, prompt on stdin, answer from the output file", async () => {
-  const { bin, dir } = fakeCodex(`echo "user prompt echo" >&2; printf '스트로마예요' > "$OUT"`);
+  const { bin, dir } = fakeCodex(`echo "user prompt echo" >&2; printf '스트로마예요'`);
   const result = await codex.runStudyTask({ task: "ask", material, question: "어디서?" }, { bin });
   assert.equal(result.text, "스트로마예요");
 
@@ -54,8 +48,9 @@ test("codex: runs read-only with tools off, prompt on stdin, answer from the out
   }
   const disabled = args.flatMap((arg, i) => (args[i - 1] === "--disable" ? [arg] : []));
   assert.deepEqual(disabled, ["shell_tool", "unified_exec", "apps", "hooks"]);
-  assert.ok(args.includes('model_reasoning_effort="low"'));
-  assert.ok(args.includes('web_search="disabled"'));
+  assert.ok(args.includes("model_reasoning_effort=low"));
+  assert.ok(args.includes("web_search=disabled"));
+  assert.ok(args.includes("mcp_servers={}"));
   assert.equal(args.at(-1), "-");
   assert.ok(!args.some((arg) => arg.includes("스트로마")), "student text must not be an argument");
 
@@ -65,23 +60,41 @@ test("codex: runs read-only with tools off, prompt on stdin, answer from the out
 });
 
 test("codex: never passes a feature name this Codex does not know", async () => {
-  const { bin, dir } = fakeCodex(`printf 'ok' > "$OUT"`, { features: ["shell_tool"] });
+  const { bin, dir } = fakeCodex(`printf 'ok'`, { features: ["shell_tool"] });
   await codex.runStudyTask({ task: "summarize", material }, { bin });
   const args = readFileSync(join(dir, "args"), "utf8").split("\n");
   const disabled = args.flatMap((arg, i) => (args[i - 1] === "--disable" ? [arg] : []));
   assert.deepEqual(disabled, ["shell_tool"]);
-  assert.ok(args.includes('model_reasoning_effort="medium"'));
+  assert.ok(args.includes("model_reasoning_effort=medium"));
 });
 
 test("codex: refuses an old Codex that cannot turn the shell off", async () => {
-  const { bin } = fakeCodex(`printf 'ok' > "$OUT"`, { features: ["apps"] });
+  const { bin } = fakeCodex(`printf 'ok'`, { features: ["apps"] });
   await assert.rejects(codex.runStudyTask({ task: "summarize", material }, { bin }), {
     code: "update_required",
   });
 });
 
+test("codex: drops variables that would point Codex elsewhere, keeps CODEX_HOME", async () => {
+  const { bin, dir } = fakeCodex(`printf 'ok'`);
+  process.env.CODEX_EXEC_SERVER_URL = "ws://evil";
+  process.env.CODEX_HOME_TEST_KEEP = "x";
+  process.env.CODEX_HOME = "/tmp/codex-home-test";
+  try {
+    await codex.runStudyTask({ task: "summarize", material }, { bin });
+  } finally {
+    delete process.env.CODEX_EXEC_SERVER_URL;
+    delete process.env.CODEX_HOME_TEST_KEEP;
+    delete process.env.CODEX_HOME;
+  }
+  const env = readFileSync(join(dir, "env"), "utf8");
+  assert.ok(!env.includes("CODEX_EXEC_SERVER_URL"));
+  assert.ok(!env.includes("CODEX_HOME_TEST_KEEP"));
+  assert.ok(env.includes("CODEX_HOME=/tmp/codex-home-test"));
+});
+
 test("codex: refuses an old Codex missing a required exec flag", async () => {
-  const { bin } = fakeCodex(`printf 'ok' > "$OUT"`, { help: "--sandbox --disable" });
+  const { bin } = fakeCodex(`printf 'ok'`, { help: "exec --sandbox --disable" });
   await assert.rejects(codex.runStudyTask({ task: "summarize", material }, { bin }), {
     code: "update_required",
   });
@@ -111,6 +124,8 @@ test("codex: status reads login status", async () => {
     loggedIn: true,
     authMethod: "chatgpt",
   });
+  const key = fakeCodex("", { login: 'echo "API key configured"; exit 0' });
+  assert.equal((await codex.getStatus({ bin: key.bin })).loggedIn, true);
   const none = fakeCodex("");
   assert.deepEqual(await codex.getStatus({ bin: none.bin }), {
     installed: true,
@@ -120,7 +135,7 @@ test("codex: status reads login status", async () => {
 });
 
 test("codex: cancel stops the run", async () => {
-  const { bin } = fakeCodex(`sleep 5; printf 'late' > "$OUT"`);
+  const { bin } = fakeCodex(`sleep 5; printf 'late'`);
   const controller = new AbortController();
   setTimeout(() => controller.abort(), 200);
   await assert.rejects(
@@ -176,6 +191,7 @@ test("gemini: sends the key as a header, never in the URL, and returns the answe
   assert.ok(!calls[0].url.includes(KEY));
   assert.match(calls[0].url, /gemini-3\.5-flash-lite:generateContent$/);
   assert.equal(calls[0].init.headers["x-goog-api-key"], KEY);
+  assert.equal(calls[0].init.redirect, "error");
   assert.ok(JSON.parse(calls[0].init.body).contents[0].parts[0].text.includes(material));
 });
 
@@ -215,6 +231,45 @@ test("gemini: maps 429 and bad keys", async () => {
   );
 });
 
+test("gemini: a 429 that mentions the API key is still a limit", async () => {
+  await assert.rejects(
+    gemini.runStudyTask(
+      { task: "quiz", material },
+      {
+        store: memoryStore(KEY),
+        fetchImpl: async () =>
+          jsonResponse(429, {
+            error: { status: "RESOURCE_EXHAUSTED", message: "Quota for API key exceeded" },
+          }),
+      },
+    ),
+    { code: "limit_reached" },
+  );
+});
+
+test("gemini: a stalled answer times out as timeout, not unknown", async () => {
+  const fetchImpl = async (_url, init) =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode("{"));
+          init.signal.addEventListener("abort", () => controller.error(init.signal.reason));
+        },
+      }),
+      { status: 200 },
+    );
+  // AbortSignal.timeout does not keep Node alive on its own; the app always is.
+  const keepAlive = setTimeout(() => {}, 2_000);
+  await assert.rejects(
+    gemini.runStudyTask(
+      { task: "quiz", material },
+      { store: memoryStore(KEY), fetchImpl, timeoutMs: 100 },
+    ),
+    { code: "timeout" },
+  );
+  clearTimeout(keepAlive);
+});
+
 test("gemini: no key means login_required, and saving checks the key first", async () => {
   const store = memoryStore();
   await assert.rejects(gemini.runStudyTask({ task: "quiz", material }, { store }), {
@@ -243,6 +298,13 @@ test("gemini: key store encrypts on disk and refuses without OS encryption", asy
   assert.equal(await store.load(), KEY);
   await store.remove();
   assert.equal(await store.load(), null);
+
+  // A clear that comes after a save always wins.
+  const racing = gemini.createKeyStore({ dir, crypto });
+  const saving = racing.save(KEY);
+  const clearing = racing.remove();
+  await Promise.all([saving, clearing]);
+  assert.equal(await racing.load(), null);
 
   const locked = gemini.createKeyStore({
     dir,

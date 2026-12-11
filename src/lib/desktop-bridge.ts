@@ -30,8 +30,14 @@ export interface DesktopBridge {
     }): Promise<DesktopResult<{ text: string; durationMs: number | null }>>;
     cancel(): Promise<DesktopResult<null>>;
     openInstallGuide(provider?: DesktopAiProvider): Promise<DesktopResult<void>>;
-    setGeminiKey?(key: string): Promise<DesktopResult<null>>;
+    /** Opens the app's own key window. The key never reaches the page. */
+    promptGeminiKey?(): Promise<DesktopResult<{ saved: boolean }>>;
     clearGeminiKey?(): Promise<DesktopResult<null>>;
+    /** Experimental: writes the material into a study folder for the student's own Antigravity. */
+    openStudyFolder?(input: {
+      title?: string;
+      material?: string;
+    }): Promise<DesktopResult<{ materialFile: string | null }>>;
   };
 }
 

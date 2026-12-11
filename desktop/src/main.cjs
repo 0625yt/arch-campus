@@ -31,6 +31,7 @@ const {
 } = require("./claude-runner.cjs");
 const codex = require("./codex-runner.cjs");
 const gemini = require("./gemini-runner.cjs");
+const { prepareStudyWorkspace } = require("./study-workspace.cjs");
 const { prepareUpdate } = require("./updater.cjs");
 const { settingsUrl, allowPermission, isSetupDone, markSetupDone } = require("./setup.cjs");
 
@@ -133,11 +134,21 @@ function handle(channel, fn) {
   });
 }
 
+/** One status check per provider at a time; repeated calls share it. */
+const statusChecks = new Map();
 handle("ai:status", (input) => {
   const provider = providerOf(input);
-  if (provider === "codex") return codex.getStatus();
-  if (provider === "gemini") return gemini.getStatus({ store: geminiKeys() });
-  return getStatus();
+  if (!statusChecks.has(provider)) {
+    const check =
+      provider === "codex"
+        ? codex.getStatus()
+        : provider === "gemini"
+          ? gemini.getStatus({ store: geminiKeys() })
+          : getStatus();
+    statusChecks.set(provider, check);
+    check.finally(() => statusChecks.delete(provider)).catch(() => {});
+  }
+  return statusChecks.get(provider);
 });
 handle("ai:login", (input) => {
   const provider = providerOf(input);
@@ -147,10 +158,22 @@ handle("ai:login", (input) => {
   return startLogin();
 });
 handle("ai:install-guide", (input) => shell.openExternal(GUIDE_URLS[providerOf(input)]));
-// The key goes page -> here -> encrypted file. It is never sent back to any page.
-handle("ai:gemini-key-set", async (input) => {
-  await gemini.saveKey(input?.key, { store: geminiKeys() });
-  return null;
+// The key is typed into our own local window, not the web page, and goes from
+// there to the encrypted file. The page only learns whether it was saved.
+handle("ai:gemini-key-prompt", () => openKeyEntry());
+// Experimental: a study folder for the student's own Antigravity, with our tools as
+// a workspace MCP server. We only write files and open the folder; the student
+// starts Antigravity and talks to it themselves.
+handle("ai:study-folder", async (input) => {
+  const { dir, materialFile } = await prepareStudyWorkspace({
+    root: join(app.getPath("documents"), "arch-campus 공부"),
+    title: typeof input?.title === "string" ? input.title : "",
+    material: typeof input?.material === "string" ? input.material : "",
+    execPath: process.execPath,
+    serverPath: join(__dirname, "study-mcp-server.cjs"),
+  });
+  await shell.openPath(dir);
+  return { materialFile };
 });
 handle("ai:gemini-key-clear", async () => {
   await geminiKeys().remove();
@@ -166,6 +189,10 @@ handle("ai:run", async (input) => {
   try {
     const provider = providerOf(input);
     const task = { task: input?.task, material: input?.material, question: input?.question };
+    // The page is ours, but check sizes here too before anything is spawned or sent.
+    if (typeof task.material === "string" && task.material.length > 200_000) {
+      throw new RunnerError("material_too_long", "자료가 너무 길어요. 나눠서 넣어 주세요.");
+    }
     if (provider === "codex") return await codex.runStudyTask(task, { signal: running.signal });
     if (provider === "gemini") {
       return await gemini.runStudyTask(task, { store: geminiKeys(), signal: running.signal });
@@ -329,6 +356,73 @@ app.on("will-quit", () => {
     pendingInstall.update.install(pendingInstall.relaunch);
     pendingInstall = null;
   }
+});
+
+// --- Gemini key entry --------------------------------------------------------
+const KEY_ENTRY_PAGE = join(__dirname, "key-entry", "index.html");
+let keyEntry = null; // { window, done }
+
+function openKeyEntry() {
+  if (keyEntry) {
+    keyEntry.window.focus();
+    return keyEntry.done;
+  }
+  const window = new BrowserWindow({
+    width: 460,
+    height: 330,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    modal: Boolean(mainWindow),
+    parent: mainWindow ?? undefined,
+    title: "Gemini API 키 넣기",
+    webPreferences: {
+      preload: join(__dirname, "key-entry-preload.cjs"),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      spellcheck: false,
+    },
+  });
+  window.setMenuBarVisibility(false);
+  window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  window.webContents.on("will-navigate", (event) => event.preventDefault());
+  let finish;
+  const done = new Promise((resolve) => {
+    finish = resolve;
+  });
+  keyEntry = { window, done, finish };
+  window.on("closed", () => {
+    finish({ saved: false });
+    keyEntry = null;
+  });
+  void window.loadFile(KEY_ENTRY_PAGE);
+  return done;
+}
+
+function keyEntryHandle(channel, fn) {
+  ipcMain.handle(channel, async (event, input) => {
+    if (!keyEntry || event.sender !== keyEntry.window.webContents) return null;
+    if (event.senderFrame?.url !== pathToFileURL(KEY_ENTRY_PAGE).href) return null;
+    return fn(input);
+  });
+}
+
+keyEntryHandle("key-entry:save", async (key) => {
+  try {
+    await gemini.saveKey(key, { store: geminiKeys() });
+  } catch (error) {
+    return failure(error);
+  }
+  const current = keyEntry;
+  current?.finish({ saved: true });
+  current?.window.close();
+  return { ok: true };
+});
+keyEntryHandle("key-entry:cancel", () => {
+  keyEntry?.window.close();
+  return null;
 });
 
 // --- First-run setup -------------------------------------------------------
