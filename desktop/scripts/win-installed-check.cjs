@@ -108,8 +108,12 @@ function installFakeClaude() {
     const before = fs.readdirSync(os.tmpdir()).length;
     const ps = spawn("powershell.exe", ["-NoProfile", "-Command", `Start-Process '${link}'; Start-Sleep 3; (Get-Process arch-campus).Count`], { stdio: "inherit" });
     await new Promise((r) => ps.on("close", r));
-    await sleep(3000);
-    const navs2 = await app.evaluate(() => globalThis.__navs ?? []);
+    let navs2 = [];
+    for (let i = 0; i < 100; i++) {
+      navs2 = await app.evaluate(() => globalThis.__navs ?? []);
+      if (navs2.some((u) => u.includes("/auth/callback?code=abcdefgh12345678"))) break;
+      await sleep(200);
+    }
     log("shell-launch navigations", JSON.stringify(navs2), before >= 0);
     assert.ok(navs2.some((u) => u.includes("/auth/callback?code=abcdefgh12345678")), "Start-Process link did not reach the app");
     log("OK");
