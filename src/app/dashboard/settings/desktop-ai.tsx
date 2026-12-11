@@ -389,6 +389,10 @@ function GeminiKeyForm({ bridge, onSaved }: { bridge: DesktopBridge; onSaved: ()
         저장되고 arch-campus 서버로 보내지 않아요.
       </p>
       <p className="mt-1.5 text-[12px] leading-[1.55] text-[var(--color-apple-muted)]">
+        Google AI Pro·Ultra를 구독 중이면 매달 들어오는 Google Cloud 크레딧을 Gemini API에 쓸 수
+        있어요. Google 개발자 프로그램에서 크레딧을 받은 뒤 그 프로젝트로 키를 만들면 돼요.
+      </p>
+      <p className="mt-1.5 text-[12px] leading-[1.55] text-[var(--color-apple-muted)]">
         무료 키로 보낸 자료는 Google이 서비스 개선에 쓸 수 있어요. 개인정보가 든 자료는 넣지 마세요.
       </p>
       <form
