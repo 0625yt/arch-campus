@@ -13,7 +13,7 @@ assert.ok(exe && fs.existsSync(exe), `exe not found: ${exe}`);
 fs.mkdirSync(shotDir, { recursive: true });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const log = (...a) => console.log("[win-check]", ...a);
+const log = (note) => process.stdout.write(`[win-check] ${note}\n`);
 
 /** Fake claude where the official npm install puts it: %APPDATA%\npm\claude.cmd */
 function installFakeClaude() {
@@ -134,6 +134,7 @@ function installFakeClaude() {
     fs.rmSync(fake, { force: true });
   }
 })().catch((e) => {
-  console.error(e);
-  process.exit(1);
+  // Re-throw: Node prints the stack and exits non-zero.
+  process.exitCode = 1;
+  throw e;
 });

@@ -9,8 +9,8 @@ const { prepareUpdate } = require("../src/updater.cjs");
     arch: "x64",
   });
   if (!update) throw new Error("no update offered for 0.0.1");
-  console.log("update offered");
+  process.stdout.write("update offered\n");
 })().catch((e) => {
-  console.error(e);
-  process.exit(1);
+  process.exitCode = 1;
+  throw e;
 });
