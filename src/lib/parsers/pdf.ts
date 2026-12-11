@@ -125,7 +125,7 @@ async function parsePdfWithinDeadline(
     input.localTranscript === undefined
       ? null
       : acceptLocalTranscript(input.localTranscript, unpdfResult.pageCount);
-  if (local && !local.ok) console.warn("[pdf.local] transcript rejected:", local.reason);
+  if (local && !local.ok) console.warn("[pdf.local] transcript rejected; reading on the server");
 
   let ocr: ChunkedOcrResult;
   if (local?.ok) {
