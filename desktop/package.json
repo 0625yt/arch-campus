@@ -58,8 +58,7 @@
         "ko_KR"
       ],
       "language": "1042",
-      "artifactName": "arch-campus-windows-${arch}.${ext}",
-      "include": "build/installer.nsh"
+      "artifactName": "arch-campus-windows-${arch}.${ext}"
     },
     "protocols": [
       {
