@@ -83,14 +83,21 @@ function installFakeClaude() {
 
     // Windows hands the archcampus:// link to a second copy, which forwards it.
     const link = "archcampus://auth/callback?code=abcdefgh12345678&next=/dashboard";
+    await app.evaluate(({ webContents }) => {
+      globalThis.__navs = [];
+      for (const w of webContents.getAllWebContents())
+        w.on("did-start-navigation", (_e, url) => globalThis.__navs.push(url));
+    });
     const reg = spawn("reg", ["query", "HKCU\\Software\\Classes\\archcampus", "/s"], { stdio: "inherit" });
     await new Promise((r) => reg.on("close", r));
     spawn("powershell.exe", ["-NoProfile", "-Command", `Start-Process '${link}'`], { stdio: "inherit" });
     let landed = false;
     for (let i = 0; i < 100 && !landed; i++) {
-      landed = app.windows().some((w) => w.url().includes("/auth/callback?code=abcdefgh12345678"));
+      const navs = await app.evaluate(() => globalThis.__navs ?? []);
+      landed = navs.some((u) => u.includes("/auth/callback?code=abcdefgh12345678"));
       if (!landed) await sleep(200);
     }
+    log("navigations", JSON.stringify(await app.evaluate(() => globalThis.__navs ?? [])));
     log("windows now", JSON.stringify(app.windows().map((w) => w.url())));
     assert.ok(landed, "deep link did not reach the app window");
     log("OK");
