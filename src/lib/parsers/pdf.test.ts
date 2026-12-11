@@ -7,7 +7,13 @@ const { getDocumentProxy, extractText, generateWithFile } = vi.hoisted(() => ({
 }));
 
 vi.mock("unpdf", () => ({ getDocumentProxy, extractText }));
-vi.mock("../claude", () => ({ generateWithFile, MODELS: { haiku: "claude-haiku-4-5" } }));
+const ocrModel = vi.hoisted(() => ({ id: "gemini-3.5-flash-lite" }));
+vi.mock("../claude", () => ({
+  generateWithFile,
+  getModelIdFor: () => ocrModel.id,
+  getModelVendor: (id: string) => (id.includes("gemini") ? "google" : "anthropic"),
+  MODELS: { haiku: "claude-haiku-4-5", geminiFlashLite: "gemini-3.5-flash-lite" },
+}));
 
 import { ProviderBillingError } from "../llm-efficiency";
 import { acceptLocalTranscript, nativeTextCovered, parsePdf } from "./pdf";
@@ -89,6 +95,65 @@ describe("parsePdf", () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  describe("with Haiku as the OCR model", () => {
+    beforeEach(() => {
+      ocrModel.id = "claude-haiku-5-5";
+      vi.stubEnv("ANTHROPIC_API_KEY", "test");
+    });
+    afterEach(() => {
+      ocrModel.id = "gemini-3.5-flash-lite";
+      vi.unstubAllEnvs();
+    });
+    const ok = (text: string, modelId: string) => ({
+      text,
+      modelId,
+      finishReason: "stop",
+      usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheCreationTokens: 0 },
+    });
+
+    it("reads with Haiku at low effort and no fallback when it succeeds", async () => {
+      extractText.mockResolvedValue({ text: ["점화식"], totalPages: 1 });
+      generateWithFile.mockResolvedValue(
+        ok("=== Page 1 ===\n점화식 a_n = 2a_{n-1}", "claude-haiku-5-5"),
+      );
+      const parsed = await parsePdf({ bytes: new Uint8Array([1]), filename: "haiku.pdf" });
+      expect(generateWithFile).toHaveBeenCalledOnce();
+      expect(generateWithFile.mock.calls[0][0]).toMatchObject({
+        modelId: "claude-haiku-5-5",
+        effort: "low",
+      });
+      expect(parsed.text).toContain("a_n = 2a_{n-1}");
+    });
+
+    it.each([
+      ["an error", () => Promise.reject(new Error("overloaded"))],
+      ["an empty answer", () => Promise.resolve(ok("  ", "claude-haiku-5-5"))],
+      [
+        "a refusal",
+        () =>
+          Promise.resolve({
+            ...ok("=== Page 1 ===\n부분", "claude-haiku-5-5"),
+            finishReason: "content-filter",
+          }),
+      ],
+      [
+        "an exhausted balance",
+        () => Promise.reject(new ProviderBillingError("anthropic", "credits")),
+      ],
+    ])("reads the same pages with Gemini after %s", async (_label, firstCall) => {
+      extractText.mockResolvedValue({ text: ["점화식"], totalPages: 1 });
+      generateWithFile
+        .mockImplementationOnce(firstCall)
+        .mockResolvedValueOnce(ok("=== Page 1 ===\n제미나이 점화식", "gemini-3.5-flash-lite"));
+      const parsed = await parsePdf({ bytes: new Uint8Array([1]), filename: "fallback.pdf" });
+      expect(generateWithFile.mock.calls.map(([input]) => input.modelId)).toEqual([
+        "claude-haiku-5-5",
+        "gemini-3.5-flash-lite",
+      ]);
+      expect(parsed.text).toContain("제미나이 점화식");
+    });
   });
 
   it("rejects a scan when OCR fails instead of sending page-failure labels to AI", async () => {

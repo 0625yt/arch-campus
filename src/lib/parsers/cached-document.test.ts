@@ -4,7 +4,8 @@ const mocks = vi.hoisted(() => ({ generate: vi.fn(), usage: vi.fn(), extract: vi
 vi.mock("../claude", () => ({
   generateWithFile: mocks.generate,
   getModelIdFor: () => "fixture-ocr",
-  MODELS: { haiku: "fixture-fallback" },
+  getModelVendor: () => "google",
+  MODELS: { haiku: "fixture-fallback", geminiFlashLite: "fixture-fallback" },
 }));
 vi.mock("./usage", () => ({ recordExtractionUsage: mocks.usage }));
 vi.mock("unpdf", () => ({

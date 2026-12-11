@@ -2,7 +2,7 @@ import path from "node:path";
 import pLimit from "p-limit";
 import { PDFDocument } from "pdf-lib";
 import { extractText, getDocumentProxy } from "unpdf";
-import { generateWithFile } from "../claude";
+import { generateWithFile, getModelIdFor, getModelVendor, MODELS } from "../claude";
 import { ProviderBillingError } from "../llm-efficiency";
 import { hasUnreadablePdfPages } from "./content";
 import {
@@ -488,15 +488,47 @@ interface SinglePassResult {
 }
 type SinglePassOutcome = SinglePassResult | { ok: false; reason: string };
 
+/**
+ * Server OCR reads with the routed model (Haiku 5.5 by default, low effort: copying
+ * text needs little reasoning). When an Anthropic read fails, comes back empty or is
+ * refused, the same pages are read once more by Gemini Flash-Lite, the previous
+ * default, so a provider hiccup never costs the student a page.
+ */
+const OCR_FALLBACK_MODEL = MODELS.geminiFlashLite;
+
 async function ocrSinglePass(
   chunkBytes: Uint8Array,
   expectedPages: number | undefined,
   signal: AbortSignal,
   onUsage?: ParseInput["onUsage"],
 ): Promise<SinglePassOutcome> {
+  const primary = getModelIdFor("pdf-ocr");
+  if (getModelVendor(primary) !== "anthropic") {
+    return await ocrOnce(chunkBytes, expectedPages, signal, onUsage, primary);
+  }
+  try {
+    const first = await ocrOnce(chunkBytes, expectedPages, signal, onUsage, primary);
+    if (first.ok) return first;
+  } catch (e) {
+    // An exhausted Anthropic balance should not stop OCR while Gemini can still read.
+    if (!(e instanceof ProviderBillingError)) throw e;
+  }
+  console.warn("[pdf.ocr] primary model failed; retrying with the fallback model");
+  return await ocrOnce(chunkBytes, expectedPages, signal, onUsage, OCR_FALLBACK_MODEL);
+}
+
+async function ocrOnce(
+  chunkBytes: Uint8Array,
+  expectedPages: number | undefined,
+  signal: AbortSignal,
+  onUsage: ParseInput["onUsage"] | undefined,
+  modelId: string,
+): Promise<SinglePassOutcome> {
   try {
     const result = await generateWithFile({
       tool: "pdf-ocr",
+      modelId,
+      effort: "low",
       abortSignal: signal,
       rulePrompt: OCR_PROMPT,
       dynamicContext: "",
@@ -509,7 +541,10 @@ async function ocrSinglePass(
     await onUsage?.(result);
     const text = result.text.trim();
     if (text.length === 0) {
-      return { ok: false, reason: "Gemini가 빈 응답을 반환" };
+      return { ok: false, reason: "모델이 빈 응답을 반환" };
+    }
+    if (result.finishReason === "content-filter") {
+      return { ok: false, reason: "모델이 응답을 거절" };
     }
     return {
       ok: true,
