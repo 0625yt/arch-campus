@@ -139,7 +139,10 @@ handle("ai:read-pdf", async (input) => {
   running = new AbortController();
   runningKind = "read-pdf";
   try {
-    return await runPdfRead({ pages: input?.pages }, { signal: running.signal });
+    return await runPdfRead(
+      { pages: input?.pages, model: input?.model },
+      { signal: running.signal },
+    );
   } finally {
     running = null;
     runningKind = null;

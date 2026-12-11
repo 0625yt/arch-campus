@@ -276,7 +276,8 @@ printf '%s\\n' '{"type":"result","is_error":false,"result":"=== Page 11 ===\\në³
   assert.equal(result.text, "=== Page 11 ===\në³¸ë¬¸");
 
   const args = readFileSync(join(dir, "args"), "utf8").split("\n").slice(0, -1);
-  assert.deepEqual(args, pdfReadArgs());
+  assert.deepEqual(args, pdfReadArgs("haiku"));
+  assert.equal(args[args.indexOf("--model") + 1], "haiku");
   assert.equal(args[args.indexOf("--tools") + 1], "Read");
   assert.equal(args[args.indexOf("--permission-mode") + 1], "dontAsk");
   // A bare "Read" allow rule would approve reads of any path on the computer.
@@ -291,6 +292,13 @@ printf '%s\\n' '{"type":"result","is_error":false,"result":"=== Page 11 ===\\në³
   const stdin = readFileSync(join(dir, "stdin"), "utf8");
   assert.ok(stdin.includes("page-11.jpg, page-12.jpg"));
   assert.ok(stdin.includes("=== Page N ==="));
+});
+
+test("Sonnet re-reads use the same locked-down flags", () => {
+  const args = pdfReadArgs("sonnet");
+  assert.equal(args[args.indexOf("--model") + 1], "sonnet");
+  assert.equal(args[args.indexOf("--tools") + 1], "Read");
+  assert.ok(!args.includes("--allowedTools"));
 });
 
 test("rejects non-JPEG bytes and bad page lists before running claude", async () => {
@@ -312,6 +320,8 @@ test("rejects non-JPEG bytes and bad page lists before running claude", async ()
     ],
     [{ pages: [{ page: "../x", image: JPEG }] }, "bad_pages"],
     [{ pages: many }, "too_many_pages"],
+    [{ pages: [{ page: 1, image: JPEG }], model: "opus" }, "bad_model"],
+    [{ pages: [{ page: 1, image: JPEG }], model: "--dangerously-skip-permissions" }, "bad_model"],
     [{ pages: [{ page: 1, image: new Uint8Array(5 * 1024 * 1024).fill(0xff) }] }, "too_large"],
   ];
   for (const [input, code] of cases) {

@@ -372,13 +372,23 @@ async function runStudyTask(input, options = {}) {
 }
 
 /**
+ * Models the web app may ask for. Measured 2026-12-11 on Discrete Math PDFs: Haiku on
+ * 768px page images matched Sonnet's text (0.96-0.98 similarity) at about 1/15-1/20
+ * of the cost, so Haiku reads first and Sonnet re-reads only weak pages.
+ */
+const PDF_READ_MODELS = new Set(["haiku", "sonnet"]);
+
+/**
  * Flags for reading one PDF: the Read tool only, and nothing that needs approval.
  * Reads inside the working folder need no approval; reads anywhere else do, and
  * --permission-mode dontAsk denies every approval. There is deliberately no
  * --allowedTools entry: a bare "Read" allow rule would approve reads of any path.
  * So Claude can read the page images in the empty temp folder and nothing else.
  */
-function pdfReadArgs(model = "sonnet") {
+
+function pdfReadArgs(model = "haiku") {
+  if (!PDF_READ_MODELS.has(model))
+    throw new RunnerError("bad_model", "읽기 모델이 올바르지 않아요.");
   return [
     "-p",
     "--output-format",
@@ -407,10 +417,12 @@ function toBytes(value) {
 /**
  * Transcribes up to 10 page images of a PDF with the student's own Claude.
  * The web app renders each page to a JPEG; N is the page number in the original PDF.
- * @param {{pages: Array<{page: number, image: Uint8Array|ArrayBuffer}>}} input
+ * @param {{pages: Array<{page: number, image: Uint8Array|ArrayBuffer}>, model?: "haiku"|"sonnet"}} input
  * @returns {Promise<{text: string, durationMs: number|null}>}
  */
 async function runPdfRead(input, options = {}) {
+  const model = input?.model ?? "haiku";
+  const args = pdfReadArgs(model);
   const pages = Array.isArray(input?.pages) ? input.pages : null;
   if (!pages || pages.length === 0) throw new RunnerError("empty_material", "읽을 쪽이 없어요.");
   if (pages.length > MAX_PDF_PAGES_PER_RUN) {
@@ -449,7 +461,7 @@ async function runPdfRead(input, options = {}) {
       await writeFile(join(cwd, pageImageName(numbers[i])), images[i]);
     }
     const timeoutMs = options.timeoutMs ?? PDF_RUN_TIMEOUT_MS;
-    const child = spawnClaude(bin, pdfReadArgs(), { cwd, timeoutMs });
+    const child = spawnClaude(bin, args, { cwd, timeoutMs });
     const collected = collect(child, MAX_STDOUT_BYTES, timeoutMs + 10_000);
     if (options.signal?.aborted) killTree(child);
     else options.signal?.addEventListener("abort", () => killTree(child), { once: true });

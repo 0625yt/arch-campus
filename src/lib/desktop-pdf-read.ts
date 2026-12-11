@@ -10,12 +10,34 @@ const MAX_TRANSCRIPT_CHARS = 600_000;
 /** After this the student has waited long enough; the server reads the PDF instead. */
 const OVERALL_DEADLINE_MS = 6 * 60_000;
 /**
- * Page image sizes. Measured 2026-12-11 (Discrete Math PDFs, Sonnet): 768px read
- * 98.9% of the text at about half the cost of sending the PDF; pages that come back
- * incomplete are read once more at 1024px.
+ * Measured 2026-12-11 on Discrete Math PDFs (slides, a scanned textbook, answer
+ * sheets): Haiku reading 768px page images matched Sonnet's text (0.96-0.98
+ * similarity, same math and answers) at about 0.4-1원 per page, 15-20 times cheaper
+ * than Sonnet. So Haiku reads every page and Sonnet re-reads only weak pages.
  */
-const FIRST_LONG_SIDE = 768;
-const RETRY_LONG_SIDE = 1024;
+const PAGE_LONG_SIDE = 768;
+const FIRST_MODEL = "haiku";
+const RETRY_MODEL = "sonnet";
+/**
+ * A page whose free text layer holds at least this many distinct Hangul syllables
+ * must have this share of them in Haiku's text, or Sonnet reads it again. Distinct
+ * syllables, so faux-bold text drawn twice or a repeated footer does not skew it.
+ */
+const MIN_HANGUL_TO_CHECK = 20;
+const MIN_HANGUL_COVERAGE = 0.9;
+/**
+ * When more than this share of pages miss their text layer, the layer itself is
+ * likely odd (hidden OCR text, decorative fonts): keep Haiku's text instead of
+ * paying Sonnet for every page. The server still appends missing native text.
+ */
+const MAX_WEAK_SHARE = 0.5;
+/** Below this many pages the "layer is odd" guess is unreliable and Sonnet is cheap. */
+const MIN_PAGES_FOR_WEAK_SKIP = 4;
+/**
+ * Share of the text layer's Korean words (2+ characters) Haiku's text must hold, so a
+ * dropped paragraph is caught even when its syllables appear elsewhere on the page.
+ */
+const MIN_KOREAN_WORD_COVERAGE = 0.85;
 const UNREADABLE = "[unreadable]";
 
 export function isPdfFile(file: Pick<File, "name" | "type">): boolean {
@@ -74,6 +96,35 @@ export function splitTranscriptPages(raw: string, pages: number[]): Map<number, 
   return found;
 }
 
+function hangulSyllables(text: string): Set<string> {
+  return new Set(text.match(/[가-힣]/g) ?? []);
+}
+
+/**
+ * Share of the text layer's distinct Hangul syllables found in the transcript, or
+ * null when the layer has too little Hangul to judge (scans, English, Hanja).
+ */
+/**
+ * Share of the text layer's Korean words (with 2+ Hangul syllables) found in the
+ * transcript with spacing removed, or null when the layer has too few to judge.
+ */
+export function koreanWordCoverage(textLayer: string, transcript: string): number | null {
+  const words = (textLayer.normalize("NFC").match(/[가-힣]{2,}/g) ?? []).filter(Boolean);
+  if (words.length < MIN_HANGUL_TO_CHECK / 2) return null;
+  const compact = transcript.normalize("NFC").replace(/\s+/g, "");
+  const found = words.filter((word) => compact.includes(word)).length;
+  return found / words.length;
+}
+
+export function hangulCoverage(textLayer: string, transcript: string): number | null {
+  const expected = hangulSyllables(textLayer);
+  if (expected.size < MIN_HANGUL_TO_CHECK) return null;
+  const actual = hangulSyllables(transcript);
+  let found = 0;
+  for (const char of expected) if (actual.has(char)) found += 1;
+  return found / expected.size;
+}
+
 function chunk(pages: number[]): number[][] {
   const runs: number[][] = [];
   for (let i = 0; i < pages.length; i += PAGES_PER_RUN)
@@ -83,9 +134,10 @@ function chunk(pages: number[]): number[][] {
 
 /**
  * Reads a PDF with the student's own Claude in the desktop app: each page is
- * rendered to a small JPEG, 10 pages per run, and pages that come back missing or
- * unreadable are read once more at a larger size. Never throws: any failure returns
- * ok:false and the caller lets the server read the PDF as before. The server
+ * rendered to a small JPEG and Haiku reads 10 pages per run; pages that come back
+ * missing, unreadable or short of their own text layer are read once more by
+ * Sonnet. Never throws: any failure returns ok:false and the caller lets the
+ * server read the PDF as before. The server
  * re-checks every page before trusting the result.
  */
 export async function readPdfWithDesktopAi(
@@ -128,43 +180,72 @@ async function readAll(
   const pageCount = renderer.pageCount;
   const all = Array.from({ length: pageCount }, (_, i) => i + 1);
   const done = new Map<number, string>();
+  // Haiku text of pages that missed their text layer: used when the Sonnet run answers
+  // but leaves that page out. A failed Sonnet run sends the whole PDF to the server.
+  const weak = new Map<number, string>();
   const firstRuns = chunk(all);
   let total = firstRuns.length;
   let finished = 0;
 
-  const readRun = async (pages: number[], longSide: number): Promise<string | null> => {
+  const readRun = async (
+    pages: number[],
+    model: typeof FIRST_MODEL | typeof RETRY_MODEL,
+  ): Promise<string | null> => {
     onProgress(finished, total);
     const images: { page: number; image: Uint8Array }[] = [];
     for (const page of pages) {
       const stopped = stop();
       if (stopped) return stopped;
-      images.push({ page, image: await renderer.render(page, longSide) });
+      images.push({ page, image: await renderer.render(page, PAGE_LONG_SIDE) });
     }
     const before = stop();
     if (before) return before;
-    const result = await readPdf({ pages: images });
+    const result = await readPdf({ pages: images, model });
     const after = stop();
     if (after) return after;
     if (!result.ok) return result.code;
-    for (const [page, body] of splitTranscriptPages(result.data.text, pages)) done.set(page, body);
+    for (const [page, body] of splitTranscriptPages(result.data.text, pages)) {
+      if (model === FIRST_MODEL && !(await keepsTextLayer(renderer, page, body))) {
+        weak.set(page, body);
+        continue;
+      }
+      done.set(page, body);
+    }
     finished += 1;
     return null;
   };
 
   for (const pages of firstRuns) {
-    const failure = await readRun(pages, FIRST_LONG_SIDE);
+    const failure = await readRun(pages, FIRST_MODEL);
     if (failure) return { ok: false, reason: failure };
+  }
+  if (pageCount >= MIN_PAGES_FOR_WEAK_SKIP && weak.size > pageCount * MAX_WEAK_SHARE) {
+    for (const [page, body] of weak) done.set(page, body);
   }
   const retryRuns = chunk(all.filter((page) => !done.has(page)));
   total += retryRuns.length;
   for (const pages of retryRuns) {
-    const failure = await readRun(pages, RETRY_LONG_SIDE);
+    const failure = await readRun(pages, RETRY_MODEL);
     if (failure) return { ok: false, reason: failure };
   }
+  for (const [page, body] of weak) if (!done.has(page)) done.set(page, body);
   if (done.size !== pageCount) return { ok: false, reason: "missing-pages" };
 
   onProgress(total, total);
   const transcript = all.map((page) => done.get(page)).join("\n\n");
   if (transcript.length > MAX_TRANSCRIPT_CHARS) return { ok: false, reason: "too-long" };
   return { ok: true, transcript, pageCount };
+}
+
+/** False when the page's free text layer shows Haiku dropped Korean text. */
+async function keepsTextLayer(
+  renderer: PdfPageRenderer,
+  page: number,
+  body: string,
+): Promise<boolean> {
+  const layer = await renderer.text(page).catch(() => "");
+  const syllables = hangulCoverage(layer, body);
+  if (syllables !== null && syllables < MIN_HANGUL_COVERAGE) return false;
+  const words = koreanWordCoverage(layer, body);
+  return words === null || words >= MIN_KOREAN_WORD_COVERAGE;
 }

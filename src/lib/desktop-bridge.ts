@@ -30,6 +30,8 @@ export interface DesktopBridge {
      */
     readPdf?(input: {
       pages: { page: number; image: Uint8Array }[];
+      /** Haiku reads first; Sonnet re-reads weak pages. Defaults to Haiku. */
+      model?: "haiku" | "sonnet";
     }): Promise<DesktopResult<{ text: string; durationMs: number | null }>>;
     /** kind "read-pdf" stops only a PDF read (older apps ignore it and stop any run). */
     cancel(input?: { kind?: "read-pdf" }): Promise<DesktopResult<null>>;

@@ -3,14 +3,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const { bridge } = vi.hoisted(() => ({ bridge: { current: null as unknown } }));
 vi.mock("./desktop-bridge", () => ({ getDesktopBridge: () => bridge.current }));
 
-import { readPdfWithDesktopAi, splitTranscriptPages } from "./desktop-pdf-read";
+import {
+  hangulCoverage,
+  koreanWordCoverage,
+  readPdfWithDesktopAi,
+  splitTranscriptPages,
+} from "./desktop-pdf-read";
 import type { PdfPageRenderer } from "./desktop-pdf-render";
 
-type ReadInput = { pages: { page: number; image: Uint8Array }[] };
+type ReadInput = { pages: { page: number; image: Uint8Array }[]; model?: string };
 
 const file = { arrayBuffer: async () => new ArrayBuffer(8) } as unknown as File;
 
-function fakeRenderer(pageCount: number) {
+function fakeRenderer(pageCount: number, textLayer: (page: number) => string = () => "") {
   const renders: [number, number][] = [];
   const destroy = vi.fn(async () => {});
   const renderer: PdfPageRenderer = {
@@ -19,6 +24,7 @@ function fakeRenderer(pageCount: number) {
       renders.push([page, longSide]);
       return new Uint8Array([0xff, 0xd8, 0xff, page]);
     },
+    text: async (page) => textLayer(page),
     destroy,
   };
   return { open: async () => renderer, renders, destroy };
@@ -70,6 +76,32 @@ describe("splitTranscriptPages", () => {
   });
 });
 
+describe("hangulCoverage", () => {
+  const layer = "이산수학 점화식 일반항 특성방정식 선형결합 귀납법 증명 초기값 동차 비동차";
+  it("is null when the text layer has too little Korean to judge", () => {
+    expect(hangulCoverage("Discrete math 1 2 3", "아무거나")).toBeNull();
+    expect(hangulCoverage("", "본문")).toBeNull();
+  });
+  it("compares distinct syllables, so doubled faux-bold text does not count twice", () => {
+    expect(hangulCoverage(`${layer} ${layer}`, `**${layer.replaceAll(" ", "")}** $a_n$`)).toBe(1);
+    expect(hangulCoverage(layer, "이산수학 점화식")).toBeLessThan(0.5);
+  });
+});
+
+describe("koreanWordCoverage", () => {
+  it("catches a dropped paragraph whose syllables appear elsewhere on the page", () => {
+    const kept = "점화식 일반항 특성방정식 선형결합 귀납법 증명 초기값 동차 비동차 해법";
+    const dropped = "특성방정식의 근이 중근이면 일반항에 n을 곱한 항을 더한다 이것이 동차 해법이다";
+    const layer = `${kept} ${dropped}`;
+    expect(hangulCoverage(layer, kept)).toBeGreaterThan(0.6);
+    expect(koreanWordCoverage(layer, kept)).toBeLessThan(0.85);
+    expect(koreanWordCoverage(layer, layer.replaceAll(" ", "\n"))).toBe(1);
+  });
+  it("is null when there are too few Korean words", () => {
+    expect(koreanWordCoverage("Discrete math 점화식", "x")).toBeNull();
+  });
+});
+
 describe("readPdfWithDesktopAi", () => {
   it("renders 768px page images, 10 per run, and joins the pages in order", async () => {
     const renderer = fakeRenderer(23);
@@ -85,6 +117,7 @@ describe("readPdfWithDesktopAi", () => {
       [21, 22, 23],
     ]);
     expect(new Set(renderer.renders.map(([, side]) => side))).toEqual(new Set([768]));
+    expect(new Set(readPdf.mock.calls.map(([input]) => input.model))).toEqual(new Set(["haiku"]));
     expect(result).toMatchObject({ ok: true, pageCount: 23 });
     if (result.ok) {
       expect(result.transcript.startsWith("=== Page 1 ===\n본문 1")).toBe(true);
@@ -94,7 +127,7 @@ describe("readPdfWithDesktopAi", () => {
     expect(renderer.destroy).toHaveBeenCalled();
   });
 
-  it("reads missing or unreadable pages once more at 1024px", async () => {
+  it("re-reads missing or unreadable pages with Sonnet", async () => {
     const renderer = fakeRenderer(12);
     const readPdf = withReader(async (input: ReadInput) => {
       const pages = numbers(input);
@@ -109,16 +142,76 @@ describe("readPdfWithDesktopAi", () => {
       return { ok: true, data: { text: pagesText(pages), durationMs: 1 } };
     });
     const result = await readPdfWithDesktopAi(file, () => {}, { openRenderer: renderer.open });
-    expect(readPdf.mock.calls.map(([input]) => numbers(input))).toEqual([
-      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
-      [11, 12],
-      [4, 5],
-    ]);
-    expect(renderer.renders.filter(([, side]) => side === 1024)).toEqual([
-      [4, 1024],
-      [5, 1024],
+    expect(readPdf.mock.calls.map(([input]) => [input.model, numbers(input)])).toEqual([
+      ["haiku", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]],
+      ["haiku", [11, 12]],
+      ["sonnet", [4, 5]],
     ]);
     expect(result).toMatchObject({ ok: true, pageCount: 12 });
+  });
+
+  it("re-reads with Sonnet a page whose Haiku text misses the page's own Korean text", async () => {
+    const layer =
+      "점화식의 일반항을 구하는 방법은 특성방정식을 세우고 근을 찾아 선형결합으로 나타내는 것이다";
+    const renderer = fakeRenderer(2, (page) => (page === 2 ? layer : ""));
+    const readPdf = withReader(async (input: ReadInput) => {
+      const pages = numbers(input);
+      const text = pages
+        .map((page) =>
+          input.model === "sonnet" || page === 1
+            ? `=== Page ${page} ===\n${layer}`
+            : `=== Page ${page} ===\n점화식의 일반항`,
+        )
+        .join("\n");
+      return { ok: true, data: { text, durationMs: 1 } };
+    });
+    const result = await readPdfWithDesktopAi(file, () => {}, { openRenderer: renderer.open });
+    expect(readPdf.mock.calls.map(([input]) => [input.model, numbers(input)])).toEqual([
+      ["haiku", [1, 2]],
+      ["sonnet", [2]],
+    ]);
+    expect(result).toMatchObject({ ok: true, pageCount: 2 });
+  });
+
+  it("keeps Haiku's text when most pages miss an odd text layer", async () => {
+    const layer = "가나다라마바사아자차카타파하거너더러머버서어저처커터퍼허";
+    const renderer = fakeRenderer(4, () => layer);
+    const readPdf = withReader(async (input: ReadInput) => ({
+      ok: true,
+      data: { text: pagesText(numbers(input), "다른 글"), durationMs: 1 },
+    }));
+    const result = await readPdfWithDesktopAi(file, () => {}, { openRenderer: renderer.open });
+    expect(readPdf.mock.calls.map(([input]) => input.model)).toEqual(["haiku"]);
+    expect(result).toMatchObject({ ok: true, pageCount: 4 });
+  });
+
+  it("falls back to Haiku's text for a weak page Sonnet could not read", async () => {
+    const layer = "가나다라마바사아자차카타파하거너더러머버서어저처커터퍼허";
+    const renderer = fakeRenderer(3, (page) => (page === 3 ? layer : ""));
+    const readPdf = withReader(async (input: ReadInput) =>
+      input.model === "sonnet"
+        ? { ok: true, data: { text: "=== Page 3 ===\n[unreadable]", durationMs: 1 } }
+        : { ok: true, data: { text: pagesText(numbers(input)), durationMs: 1 } },
+    );
+    const result = await readPdfWithDesktopAi(file, () => {}, { openRenderer: renderer.open });
+    expect(readPdf.mock.calls.map(([input]) => input.model)).toEqual(["haiku", "sonnet"]);
+    expect(result).toMatchObject({ ok: true, pageCount: 3 });
+    if (result.ok) expect(result.transcript.endsWith("=== Page 3 ===\n본문 3")).toBe(true);
+  });
+
+  it("still asks Sonnet for a weak page in a short PDF", async () => {
+    const layer = "가나다라마바사아자차카타파하거너더러머버서어저처커터퍼허";
+    const renderer = fakeRenderer(1, () => layer);
+    const readPdf = withReader(async (input: ReadInput) => ({
+      ok: true,
+      data: {
+        text: pagesText(numbers(input), input.model === "sonnet" ? layer : "다른 글"),
+        durationMs: 1,
+      },
+    }));
+    const result = await readPdfWithDesktopAi(file, () => {}, { openRenderer: renderer.open });
+    expect(readPdf.mock.calls.map(([input]) => input.model)).toEqual(["haiku", "sonnet"]);
+    expect(result).toMatchObject({ ok: true, pageCount: 1 });
   });
 
   it("gives up when a page is still missing after the retry", async () => {
