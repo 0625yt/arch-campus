@@ -33,6 +33,9 @@ export const maxDuration = 300;
 const ALLOWED_TYPES = ["lecture", "assignment", "exam", "team", "syllabus", "notice"] as const;
 type MaterialType = (typeof ALLOWED_TYPES)[number];
 
+// ~1.8MB of Korean UTF-8, under the 4.5MB request limit with room for the rest.
+const MAX_LOCAL_TRANSCRIPT_CHARS = 600_000;
+
 const Body = z.object({
   /** /api/materials/upload-url이 발급한 storagePath. owner-prefix가 박혀있어야 통과 */
   storagePath: z.string().min(1).max(500),
@@ -52,6 +55,11 @@ const Body = z.object({
   /** 업로드 모달에서 사용자가 입력한 한 줄 요약 요청. 120자 cap. */
   intentNote: z.string().max(120).optional(),
   summaryScope: z.enum(SUMMARY_SCOPES).optional(),
+  /**
+   * PDF page transcription made by the student's own AI in the desktop app.
+   * The parser uses it only if every page checks out; otherwise it reads the PDF itself.
+   */
+  localTranscript: z.string().min(1).max(MAX_LOCAL_TRANSCRIPT_CHARS).optional(),
 });
 
 interface PipelineOk {
@@ -331,6 +339,7 @@ export async function POST(
         bytes,
         filename: body.filename,
         mimeType,
+        localTranscript: body.localTranscript,
       });
       assertDocumentContent(parsed);
     } catch (e) {

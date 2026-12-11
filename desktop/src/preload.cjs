@@ -5,10 +5,13 @@ const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("archDesktop", {
   version: 1,
   platform: process.platform,
+  /** Features this app build has; pages check these instead of comparing versions. */
+  capabilities: ["read-pdf"],
   ai: {
     status: () => ipcRenderer.invoke("ai:status"),
     login: () => ipcRenderer.invoke("ai:login"),
     run: (input) => ipcRenderer.invoke("ai:run", input),
+    readPdf: (input) => ipcRenderer.invoke("ai:read-pdf", input),
     cancel: () => ipcRenderer.invoke("ai:cancel"),
     openInstallGuide: () => ipcRenderer.invoke("ai:install-guide"),
   },

@@ -4,6 +4,8 @@ const { chmodSync, mkdtempSync, writeFileSync, readFileSync } = require("node:fs
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const {
+  pdfReadArgs,
+  runPdfRead,
   getStatus,
   runStudyTask,
   studyArgs,
@@ -253,4 +255,40 @@ test("reads sign-in state when claude prints JSON over several lines", async () 
     loggedIn: true,
     authMethod: "claude.ai",
   });
+});
+
+const PDF = new Uint8Array(Buffer.from("%PDF-1.7\n% fake\n"));
+
+test("reads a PDF with only the Read tool, approvals denied, in a folder holding just the PDF", async () => {
+  const { bin, dir } = fakeClaude(
+    `ls > "$(dirname "$0")/ls"
+printf '%s\\n' '{"type":"result","is_error":false,"result":"=== Page 1 ===\\n본문","duration_ms":30}'`,
+  );
+  const result = await runPdfRead({ pdf: PDF, fromPage: 1, toPage: 2 }, { bin });
+  assert.equal(result.text, "=== Page 1 ===\n본문");
+
+  const args = readFileSync(join(dir, "args"), "utf8").split("\n").slice(0, -1);
+  assert.deepEqual(args, pdfReadArgs());
+  assert.equal(args[args.indexOf("--tools") + 1], "Read");
+  assert.equal(args[args.indexOf("--permission-mode") + 1], "dontAsk");
+  assert.equal(args[args.indexOf("--setting-sources") + 1], "");
+  assert.equal(readFileSync(join(dir, "ls"), "utf8").trim(), "material.pdf");
+  assert.match(readFileSync(join(dir, "cwd"), "utf8"), /arch-campus-pdf-/);
+  const stdin = readFileSync(join(dir, "stdin"), "utf8");
+  assert.ok(stdin.includes('pages: "1-2"'));
+});
+
+test("rejects non-PDF bytes and bad page ranges before running claude", async () => {
+  const { bin, dir } = fakeClaude('echo should-not-run > "$(dirname "$0")/ran"');
+  const cases = [
+    [{ pdf: new Uint8Array([1, 2, 3, 4, 5]), fromPage: 1, toPage: 1 }, "bad_file"],
+    [{ pdf: new Uint8Array(), fromPage: 1, toPage: 1 }, "empty_material"],
+    [{ pdf: PDF, fromPage: 0, toPage: 1 }, "bad_pages"],
+    [{ pdf: PDF, fromPage: 3, toPage: 2 }, "bad_pages"],
+    [{ pdf: PDF, fromPage: 1, toPage: 11 }, "too_many_pages"],
+  ];
+  for (const [input, code] of cases) {
+    await assert.rejects(runPdfRead(input, { bin }), (error) => error.code === code);
+  }
+  assert.throws(() => readFileSync(join(dir, "ran")));
 });

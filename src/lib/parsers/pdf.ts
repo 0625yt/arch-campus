@@ -119,15 +119,28 @@ async function parsePdfWithinDeadline(
   // 1) unpdf로 항상 먼저 — pageCount 메타와 OCR 폴백/비교용
   const unpdfResult = await extractWithUnpdf(unpdfBytes);
 
-  // 2) OCR 시도 여부 판단
-  if (!shouldUseOcr()) {
-    return finalize(unpdfResult, input, []);
-  }
+  // 2) A transcription from the student's own AI (desktop app) replaces server OCR
+  //    only when it covers every page. Anything less falls back to server OCR.
+  const local =
+    input.localTranscript === undefined
+      ? null
+      : acceptLocalTranscript(input.localTranscript, unpdfResult.pageCount);
+  if (local && !local.ok) console.warn("[pdf.local] transcript rejected:", local.reason);
 
-  // 3) Gemini Flash OCR — 페이지 청크 분할로 잘림 회피
-  const ocr = await ocrPdfChunked(ocrBytes, unpdfResult, signal, input.onUsage);
-  if (!ocr.ok) {
-    return finalize(unpdfResult, input, [`[ocr-fallback] ${ocr.reason}`]);
+  let ocr: ChunkedOcrResult;
+  if (local?.ok) {
+    ocr = { ok: true, text: local.text, partialPages: [] };
+  } else {
+    // 3) OCR 시도 여부 판단
+    if (!shouldUseOcr()) {
+      return finalize(unpdfResult, input, []);
+    }
+
+    // 4) Gemini Flash OCR — 페이지 청크 분할로 잘림 회피
+    ocr = await ocrPdfChunked(ocrBytes, unpdfResult, signal, input.onUsage);
+    if (!ocr.ok) {
+      return finalize(unpdfResult, input, [`[ocr-fallback] ${ocr.reason}`]);
+    }
   }
 
   // A longer OCR response can still omit a short definition or numeric condition.
@@ -215,6 +228,39 @@ function shouldUseOcr(): boolean {
   const raw = process.env.PDF_OCR_VENDOR?.trim().toLowerCase();
   if (raw === "off" || raw === "none") return false;
   return Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.ANTHROPIC_API_KEY);
+}
+
+const PAGE_HEADER = /^=== Page (\d+) ===[ \t]*$/gm;
+
+type LocalTranscriptCheck = { ok: true; text: string } | { ok: false; reason: string };
+
+/**
+ * Accepts a desktop-made transcription only if it has exactly pages 1..pageCount,
+ * in order, each with content, and no unreadable-page markers. Text before the
+ * first page header (a model preamble) is dropped.
+ */
+export function acceptLocalTranscript(raw: string, pageCount: number): LocalTranscriptCheck {
+  if (!Number.isInteger(pageCount) || pageCount <= 0) {
+    return { ok: false, reason: "page count unknown" };
+  }
+  const text = raw.replace(/\r\n?/g, "\n");
+  const headers = [...text.matchAll(PAGE_HEADER)];
+  if (headers.length !== pageCount) {
+    return { ok: false, reason: `pages ${headers.length}/${pageCount}` };
+  }
+  const pages: string[] = [];
+  for (let i = 0; i < headers.length; i += 1) {
+    const header = headers[i]!;
+    if (Number(header[1]) !== i + 1) return { ok: false, reason: `page order at ${i + 1}` };
+    const start = header.index! + header[0].length;
+    const end = i + 1 < headers.length ? headers[i + 1]!.index! : text.length;
+    const body = text.slice(start, end).trim();
+    if (!body) return { ok: false, reason: `empty page ${i + 1}` };
+    pages.push(`=== Page ${i + 1} ===\n${body}`);
+  }
+  const joined = `${pages.join("\n\n")}\n`;
+  if (hasUnreadablePdfPages(joined)) return { ok: false, reason: "unreadable marker" };
+  return { ok: true, text: joined };
 }
 
 interface ChunkedOcrSuccess {

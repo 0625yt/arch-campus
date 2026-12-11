@@ -85,6 +85,17 @@ GitHub Actions의 **Desktop release** 워크플로([desktop-release.yml](../.git
 - Windows: 받은 NSIS 설치 파일을 `--updated /S --force-run`으로 조용히 실행한다.
 - 업데이트는 이 기능이 들어간 0.1.3부터 동작한다. 0.1.2 이하는 한 번 직접 새로 설치해야 한다.
 
+## 강의자료 PDF를 내 Claude로 읽기 (2026-12-11)
+
+설치형 앱에서 PDF를 올리고 학생의 Claude Code가 로그인돼 있으면, 서버 OCR 대신 학생 PC의 Claude가 PDF를 읽는다(서버 원가 절감, [요금제별 유지비](research/2026-12-11-plan-cost.md)).
+
+- 웹([desktop-pdf-read.ts](../src/lib/desktop-pdf-read.ts))이 `archDesktop.capabilities`에 `read-pdf`가 있는지 보고, 쪽수를 세어(60쪽까지) 10쪽씩 `ai.readPdf`를 부른다. 업로드 전에 읽으므로 중간에 창을 닫아도 반쯤 등록된 자료가 남지 않는다.
+- 앱([claude-runner.cjs](../desktop/src/claude-runner.cjs) `runPdfRead`)은 빈 임시 폴더에 `material.pdf`만 두고 `--tools Read --allowedTools Read --permission-mode dontAsk`로 실행한다. 비대화형 실행에서 작업 폴더 밖 읽기는 승인이 필요하고, dontAsk가 그 승인을 모두 거절하므로 PDF 말고는 읽을 수 없다. `%PDF-`로 시작하지 않는 파일은 실행 전에 거절한다.
+- 서버([pdf.ts](../src/lib/parsers/pdf.ts) `acceptLocalTranscript`)는 1쪽부터 마지막 쪽까지 빠짐없이, 순서대로, 내용이 있고, 읽기 실패 표시가 없을 때만 쓴다. 하나라도 어긋나면 지금처럼 서버 OCR로 읽는다. 받아들인 경우에도 PDF 자체 글자 중 빠진 부분은 덧붙인다.
+- 어떤 실패든(로그인 안 됨, 한도, 시간 초과, 61쪽 이상) 학생에게는 오류 없이 서버가 읽는다.
+- 옛 앱(0.1.4 이하)은 `capabilities`가 없어 그대로 서버가 읽는다. 새 앱 버전 배포 후에 동작한다.
+- 아이패드·휴대폰은 Claude Code를 설치할 수 없어 서버가 읽는다. 같은 계정의 PC 앱이 켜져 있으면 그 PC가 대신 읽는 중계는 2단계로 검토한다.
+
 ## 출시 전 남은 일
 
 - Windows 실기기 확인: `claude.cmd`(npm 설치)일 때 실행·취소·시간 초과가 맞게 동작하는지.

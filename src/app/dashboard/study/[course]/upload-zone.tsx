@@ -8,6 +8,7 @@ import { OperationReport } from "@/components/operation-report";
 import { pingSidebarCourses } from "@/components/sidebar";
 import { type RailStep, StepRail } from "@/components/step-rail";
 import { SummaryScopePicker } from "@/components/summary-scope-picker";
+import { canReadPdfWithDesktopAi, isPdfFile, readPdfWithDesktopAi } from "@/lib/desktop-pdf-read";
 import { addOptimisticJob, pingActiveJobs, removeOptimisticJob } from "@/lib/hooks/use-active-jobs";
 import { keyedItems } from "@/lib/keyed-items";
 import type { StudyPeriod } from "@/lib/study-period";
@@ -20,6 +21,12 @@ type Phase = "idle" | "uploading" | "done" | "error";
 type MaterialType = "lecture" | "exam";
 /** 파일 2개 이상일 때 사용자가 고름. 1개면 항상 separate(=N=1). */
 type MergeMode = "separate" | "merge";
+
+interface UploadAttempt {
+  source?: MaterialSource;
+  /** undefined: not tried yet; null: tried, the server reads the PDF. */
+  localTranscript?: string | null;
+}
 
 interface UploadedItem {
   filename: string;
@@ -148,11 +155,18 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
     type: MaterialType,
     note: string,
     scope: SummaryScope,
-    attempt: { source?: MaterialSource },
+    attempt: UploadAttempt,
   ): Promise<string> {
-    if (attempt.source) return registerUploadedFile(attempt.source, type, note, scope);
+    if (attempt.source)
+      return registerUploadedFile(attempt.source, type, note, scope, attempt.localTranscript);
     const invalid = validateMaterialUpload(file);
     if (invalid) throw new Error(invalid);
+    // 0) In the desktop app with the student's own Claude signed in, read the PDF
+    //    there first, before anything is uploaded (closing the window mid-read then
+    //    leaves no half-registered file). Any failure: the server reads it as before.
+    if (attempt.localTranscript === undefined) {
+      attempt.localTranscript = await readLocally(file);
+    }
     // 1) signed URL 발급
     const urlRes = await fetch("/api/materials/upload-url", {
       method: "POST",
@@ -202,10 +216,24 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
         mimeType: file.type || undefined,
         materialId: urlBody.materialId,
       };
-      return await registerUploadedFile(attempt.source, type, note, scope);
+      return await registerUploadedFile(attempt.source, type, note, scope, attempt.localTranscript);
     } catch (error) {
       removeOptimisticJob(optimisticId);
       throw error;
+    }
+  }
+
+  async function readLocally(file: File): Promise<string | null> {
+    if (!isPdfFile(file) || !(await canReadPdfWithDesktopAi())) return null;
+    try {
+      const result = await readPdfWithDesktopAi(file, (done, total) =>
+        setRetryNotice(
+          `내 PC의 Claude로 자료를 읽고 있어요 (${done}/${total}). 다 읽으면 바로 올려요.`,
+        ),
+      );
+      return result.ok ? result.transcript : null;
+    } finally {
+      setRetryNotice(null);
     }
   }
 
@@ -214,6 +242,7 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
     type: MaterialType,
     note: string,
     scope: SummaryScope,
+    localTranscript?: string | null,
   ) {
     const response = await finalizeUploadedMaterial(
       "/api/materials/finalize",
@@ -224,6 +253,7 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
         studyPeriod: period,
         intentNote: note || undefined,
         summaryScope: scope,
+        ...(localTranscript ? { localTranscript } : {}),
       },
       setRetryNotice,
     );
@@ -413,7 +443,7 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
     return runUploadTasks(
       files.map((file) => {
         // Finalize retries reuse the first Storage path and material ID.
-        const attempt: { source?: MaterialSource } = {};
+        const attempt: UploadAttempt = {};
         return {
           filename: file.name,
           retryable: !validateMaterialUpload(file),

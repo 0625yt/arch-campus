@@ -10,12 +10,21 @@
 
 const { spawn } = require("node:child_process");
 const { existsSync } = require("node:fs");
-const { mkdtemp, rm } = require("node:fs/promises");
+const { mkdtemp, rm, writeFile } = require("node:fs/promises");
 const { homedir, tmpdir, userInfo } = require("node:os");
 const { join } = require("node:path");
-const { buildStudyPrompt, PromptInputError } = require("./prompts.cjs");
+const {
+  buildPdfReadPrompt,
+  buildStudyPrompt,
+  MAX_PDF_PAGES_PER_RUN,
+  PDF_FILE_NAME,
+  PromptInputError,
+} = require("./prompts.cjs");
 
 const RUN_TIMEOUT_MS = 180_000;
+/** Reading up to 10 image-heavy pages takes longer than answering about text. */
+const PDF_RUN_TIMEOUT_MS = 300_000;
+const MAX_PDF_BYTES = 60 * 1024 * 1024;
 const STATUS_TIMEOUT_MS = 15_000;
 const LOGIN_TIMEOUT_MS = 5 * 60_000;
 const MAX_STDOUT_BYTES = 2 * 1024 * 1024;
@@ -361,7 +370,97 @@ async function runStudyTask(input, options = {}) {
   }
 }
 
+/**
+ * Flags for reading one PDF: the Read tool only, and nothing that needs approval.
+ * In a non-interactive run, reads outside the working folder need approval, so
+ * --permission-mode dontAsk denies them: Claude can read material.pdf in the
+ * empty temp folder and nothing else on the student's computer.
+ */
+function pdfReadArgs(model = "sonnet") {
+  return [
+    "-p",
+    "--output-format",
+    "json",
+    "--model",
+    model,
+    "--tools",
+    "Read",
+    "--allowedTools",
+    "Read",
+    "--permission-mode",
+    "dontAsk",
+    "--strict-mcp-config",
+    "--setting-sources",
+    "",
+    "--no-session-persistence",
+    "--system-prompt",
+    "You transcribe pages of one PDF for the arch-campus desktop app. Read only the file you are told to read. Answer in Korean.",
+  ];
+}
+
+function toPdfBytes(value) {
+  if (value instanceof Uint8Array) return value;
+  if (value instanceof ArrayBuffer) return new Uint8Array(value);
+  return null;
+}
+
+/**
+ * Transcribes pages [fromPage, toPage] (at most 10) of a PDF with the student's own Claude.
+ * @param {{pdf: Uint8Array|ArrayBuffer, fromPage: number, toPage: number}} input
+ * @returns {Promise<{text: string, durationMs: number|null}>}
+ */
+async function runPdfRead(input, options = {}) {
+  const bytes = toPdfBytes(input?.pdf);
+  if (!bytes || bytes.byteLength === 0)
+    throw new RunnerError("empty_material", "PDF가 비어 있어요.");
+  if (bytes.byteLength > MAX_PDF_BYTES) throw new RunnerError("too_large", "PDF가 너무 커요.");
+  // %PDF- magic: only PDFs reach Claude Code's Read tool.
+  if (Buffer.from(bytes.subarray(0, 5)).toString("latin1") !== "%PDF-") {
+    throw new RunnerError("bad_file", "PDF 파일이 아니에요.");
+  }
+  let prompt;
+  try {
+    prompt = buildPdfReadPrompt({ fromPage: input?.fromPage, toPage: input?.toPage });
+  } catch (error) {
+    if (error instanceof PromptInputError) throw new RunnerError(error.code, error.message);
+    throw error;
+  }
+
+  const bin = options.bin ?? (await findClaude(options));
+  if (!bin) throw new RunnerError("not_installed", "Claude Code가 설치되어 있지 않아요.");
+  if (options.signal?.aborted) throw new RunnerError("cancelled", "취소했어요.");
+
+  const cwd = await mkdtemp(join(tmpdir(), "arch-campus-pdf-"));
+  try {
+    await writeFile(join(cwd, PDF_FILE_NAME), bytes);
+    const timeoutMs = options.timeoutMs ?? PDF_RUN_TIMEOUT_MS;
+    const child = spawnClaude(bin, pdfReadArgs(), { cwd, timeoutMs });
+    const collected = collect(child, MAX_STDOUT_BYTES, timeoutMs + 10_000);
+    if (options.signal?.aborted) killTree(child);
+    else options.signal?.addEventListener("abort", () => killTree(child), { once: true });
+    child.stdin.end(prompt);
+
+    const { stdout, truncated } = await collected;
+    if (options.signal?.aborted) throw new RunnerError("cancelled", "취소했어요.");
+    if (truncated) throw new RunnerError("too_large", "읽은 내용이 너무 길어요.");
+    const result = parseJsonOutput(stdout);
+    if (!result) {
+      throw new RunnerError("run_failed", "Claude Code가 응답하지 않았어요.");
+    }
+    if (result.is_error || typeof result.result !== "string") throw classifyFailure(result);
+    return {
+      text: result.result,
+      durationMs: typeof result.duration_ms === "number" ? result.duration_ms : null,
+    };
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+}
+
 module.exports = {
+  MAX_PDF_PAGES_PER_RUN,
+  pdfReadArgs,
+  runPdfRead,
   RunnerError,
   candidatePaths,
   findClaude,

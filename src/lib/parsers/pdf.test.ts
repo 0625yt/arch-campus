@@ -10,7 +10,7 @@ vi.mock("unpdf", () => ({ getDocumentProxy, extractText }));
 vi.mock("../claude", () => ({ generateWithFile, MODELS: { haiku: "claude-haiku-4-5" } }));
 
 import { ProviderBillingError } from "../llm-efficiency";
-import { parsePdf } from "./pdf";
+import { acceptLocalTranscript, parsePdf } from "./pdf";
 
 const destroy = vi.fn();
 beforeEach(() => {
@@ -253,4 +253,76 @@ it("meters a discarded OCR response and stops on an accounting failure", async (
     vi.unstubAllEnvs();
     generateWithFile.mockReset();
   }
+});
+
+describe("acceptLocalTranscript", () => {
+  it("accepts every page in order and drops a preamble", () => {
+    const result = acceptLocalTranscript(
+      "Here is the text.\r\n=== Page 1 ===\nIntro\n=== Page 2 ===\n(빈 페이지)\n",
+      2,
+    );
+    expect(result).toEqual({
+      ok: true,
+      text: "=== Page 1 ===\nIntro\n\n=== Page 2 ===\n(빈 페이지)\n",
+    });
+  });
+
+  it.each([
+    ["a missing page", "=== Page 1 ===\nA", 2],
+    ["pages out of order", "=== Page 2 ===\nB\n=== Page 1 ===\nA", 2],
+    ["an empty page", "=== Page 1 ===\n\n=== Page 2 ===\nB", 2],
+    ["an unreadable marker", "=== Page 1 ===\n[unreadable: 페이지 추출 실패]", 1],
+    ["an unknown page count", "=== Page 1 ===\nA", 0],
+  ])("rejects %s", (_label, text, pages) => {
+    expect(acceptLocalTranscript(text, pages).ok).toBe(false);
+  });
+});
+
+describe("parsePdf with a desktop transcript", () => {
+  afterEach(() => {
+    extractText.mockReset();
+    generateWithFile.mockReset();
+    vi.unstubAllEnvs();
+  });
+
+  it("uses a complete transcript without calling server OCR", async () => {
+    vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "test");
+    extractText.mockResolvedValue({ text: ["Native one", "Native two"], totalPages: 2 });
+    const parsed = await parsePdf({
+      bytes: new Uint8Array([1]),
+      filename: "lecture.pdf",
+      localTranscript: "=== Page 1 ===\nNative one and a figure\n=== Page 2 ===\nNative two",
+    });
+    expect(generateWithFile).not.toHaveBeenCalled();
+    expect(parsed.text).toContain("Native one and a figure");
+    expect(parsed.pageCount).toBe(2);
+  });
+
+  it("keeps native text the transcript left out", async () => {
+    vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "test");
+    extractText.mockResolvedValue({ text: ["Threshold is 0.017."], totalPages: 1 });
+    const parsed = await parsePdf({
+      bytes: new Uint8Array([1]),
+      filename: "facts.pdf",
+      localTranscript: "=== Page 1 ===\nA figure of a curve.",
+    });
+    expect(generateWithFile).not.toHaveBeenCalled();
+    expect(parsed.text).toContain("Threshold is 0.017.");
+  });
+
+  it("falls back to server OCR when a page is missing", async () => {
+    vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "test");
+    extractText.mockResolvedValue({ text: ["One", "Two"], totalPages: 2 });
+    generateWithFile.mockResolvedValue({
+      text: "=== Page 1 ===\nServer one\n=== Page 2 ===\nServer two",
+      finishReason: "stop",
+    });
+    const parsed = await parsePdf({
+      bytes: new Uint8Array([1]),
+      filename: "lecture.pdf",
+      localTranscript: "=== Page 1 ===\nOnly one",
+    });
+    expect(generateWithFile).toHaveBeenCalled();
+    expect(parsed.text).toContain("Server two");
+  });
 });

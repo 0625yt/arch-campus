@@ -14,6 +14,8 @@ export type DesktopResult<T> = { ok: true; data: T } | { ok: false; code: string
 export interface DesktopBridge {
   version: number;
   platform: string;
+  /** Missing on app builds before PDF reading (0.1.4 and earlier). */
+  capabilities?: string[];
   ai: {
     status(): Promise<DesktopResult<DesktopAiStatus>>;
     login(): Promise<DesktopResult<{ pid?: number }>>;
@@ -21,6 +23,12 @@ export interface DesktopBridge {
       task: DesktopStudyTask;
       material: string;
       question?: string;
+    }): Promise<DesktopResult<{ text: string; durationMs: number | null }>>;
+    /** Present when capabilities includes "read-pdf". At most 10 pages per call. */
+    readPdf?(input: {
+      pdf: Uint8Array;
+      fromPage: number;
+      toPage: number;
     }): Promise<DesktopResult<{ text: string; durationMs: number | null }>>;
     cancel(): Promise<DesktopResult<null>>;
     openInstallGuide(): Promise<DesktopResult<void>>;

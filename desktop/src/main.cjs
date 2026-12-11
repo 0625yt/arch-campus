@@ -25,6 +25,7 @@ const {
   getStatus,
   startLogin,
   stopLogin,
+  runPdfRead,
   runStudyTask,
   RunnerError,
 } = require("./claude-runner.cjs");
@@ -120,6 +121,19 @@ handle("ai:run", async (input) => {
   try {
     return await runStudyTask(
       { task: input?.task, material: input?.material, question: input?.question },
+      { signal: running.signal },
+    );
+  } finally {
+    running = null;
+  }
+});
+
+handle("ai:read-pdf", async (input) => {
+  if (running) throw new RunnerError("busy", "이전 작업이 끝난 뒤에 다시 시도해 주세요.");
+  running = new AbortController();
+  try {
+    return await runPdfRead(
+      { pdf: input?.pdf, fromPage: input?.fromPage, toPage: input?.toPage },
       { signal: running.signal },
     );
   } finally {
