@@ -74,7 +74,9 @@ jobs:
           $u = Join-Path $env:LOCALAPPDATA 'Programs\arch-campus\Uninstall arch-campus.exe'
           Test-Path $u
           Start-Process -FilePath $u -ArgumentList '/S' -Wait
-          Start-Sleep 5
+          # NSIS uninstallers copy themselves to temp and exit early, so wait for the end.
+          for ($i=0; $i -lt 30 -and (Test-Path 'HKCU:\Software\Classes\archcampus'); $i++) { Start-Sleep 1 }
+          Get-Process | Where-Object Name -like '*nstall*' | Select-Object Name
           "left behind: $(Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\arch-campus\arch-campus.exe'))"
           "protocol key left: $(Test-Path 'HKCU:\Software\Classes\archcampus')"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
