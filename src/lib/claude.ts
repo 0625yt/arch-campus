@@ -437,6 +437,10 @@ export interface GenerateVisionInput {
   userText?: string;
   maxTokens?: number;
   temperature?: number;
+  /** Anthropic thinking depth. Ignored by Gemini. */
+  effort?: AnthropicEffort;
+  /** Use this listed model instead of the tool's routed one (e.g. a provider fallback). */
+  modelId?: string;
 }
 
 export interface GenerateUsage {
@@ -717,13 +721,18 @@ export async function generateWithFile({
   userText,
   maxTokens = 4096,
   temperature = 0.1,
+  effort,
+  modelId: modelOverride,
 }: GenerateVisionInput): Promise<GenerateResult> {
   assertAiCallsEnabled();
   maxTokens = limitOutputTokens(maxTokens);
   // File/image tokens are not represented by the local text estimate.
   assertInputTokenBudget([INJECTION_GUARD, rulePrompt, dynamicContext, userText ?? ""]);
 
-  const modelId = resolveModel(tool);
+  if (modelOverride !== undefined && !supportedModelIds.has(modelOverride)) {
+    throw new Error("Unsupported model override; use a model listed in docs/AI-MODELS.md");
+  }
+  const modelId = modelOverride ?? resolveModel(tool);
   const vendor = getModelVendor(modelId);
   warnIfBelowCacheMin(tool, modelId, rulePrompt);
 
@@ -765,7 +774,12 @@ export async function generateWithFile({
       system,
       messages,
       allowSystemInMessages: false,
-      providerOptions: callProviderOptions(vendor, modelId),
+      // Haiku 4.5 rejects effort; every newer Anthropic model we list accepts it.
+      providerOptions: callProviderOptions(
+        vendor,
+        modelId,
+        vendor === "anthropic" && modelId !== MODELS.haiku ? effort : undefined,
+      ),
     }),
   );
 

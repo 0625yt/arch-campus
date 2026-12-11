@@ -25,6 +25,7 @@ const {
   getStatus,
   startLogin,
   stopLogin,
+  runPdfRead,
   runStudyTask,
   RunnerError,
 } = require("./claude-runner.cjs");
@@ -64,6 +65,7 @@ function openOutside(url) {
 
 let mainWindow = null;
 let running = null;
+let runningKind = null;
 let pendingAuthLink = null;
 
 /** Finish a sign-in the system browser handed back through archcampus://. */
@@ -110,13 +112,17 @@ function handle(channel, fn) {
 handle("ai:status", () => getStatus());
 handle("ai:login", () => startLogin());
 handle("ai:install-guide", () => shell.openExternal(INSTALL_GUIDE_URL));
-handle("ai:cancel", () => {
-  running?.abort();
+handle("ai:cancel", (input) => {
+  // A page may cancel only its own kind of work ("read-pdf"), so leaving the upload
+  // page never stops a summary another page started. No kind cancels anything.
+  const kind = typeof input?.kind === "string" ? input.kind : null;
+  if (!kind || runningKind === kind) running?.abort();
   return null;
 });
 handle("ai:run", async (input) => {
   if (running) throw new RunnerError("busy", "이전 작업이 끝난 뒤에 다시 시도해 주세요.");
   running = new AbortController();
+  runningKind = "study";
   try {
     return await runStudyTask(
       { task: input?.task, material: input?.material, question: input?.question },
@@ -124,6 +130,22 @@ handle("ai:run", async (input) => {
     );
   } finally {
     running = null;
+    runningKind = null;
+  }
+});
+
+handle("ai:read-pdf", async (input) => {
+  if (running) throw new RunnerError("busy", "이전 작업이 끝난 뒤에 다시 시도해 주세요.");
+  running = new AbortController();
+  runningKind = "read-pdf";
+  try {
+    return await runPdfRead(
+      { pages: input?.pages, model: input?.model },
+      { signal: running.signal },
+    );
+  } finally {
+    running = null;
+    runningKind = null;
   }
 });
 
@@ -268,7 +290,10 @@ async function checkForUpdate() {
 
 app.on("before-quit", () => {
   quitting = true;
-  running?.abort();
+  // A page may cancel only its own kind of work ("read-pdf"), so leaving the upload
+  // page never stops a summary another page started. No kind cancels anything.
+  const kind = typeof input?.kind === "string" ? input.kind : null;
+  if (!kind || runningKind === kind) running?.abort();
   stopLogin();
 });
 

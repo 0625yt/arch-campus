@@ -83,7 +83,9 @@ export async function parseDocument(input: ParseInput): Promise<ParseResult> {
       ? (result) => recordExtractionUsage(input.ownerId!, result)
       : input.onUsage,
   };
-  if ((kind === "pdf" || kind === "image") && input.ownerId) {
+  // A desktop transcription is per upload; never mix it into the shared extraction cache.
+  const usesLocalTranscript = kind === "pdf" && normalized.localTranscript !== undefined;
+  if ((kind === "pdf" || kind === "image") && input.ownerId && !usesLocalTranscript) {
     const parsed = await reuseExtraction(
       extractionCacheKey({
         ownerId: input.ownerId,

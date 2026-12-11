@@ -4,6 +4,8 @@ const { chmodSync, mkdtempSync, writeFileSync, readFileSync } = require("node:fs
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const {
+  pdfReadArgs,
+  runPdfRead,
   getStatus,
   runStudyTask,
   studyArgs,
@@ -253,4 +255,77 @@ test("reads sign-in state when claude prints JSON over several lines", async () 
     loggedIn: true,
     authMethod: "claude.ai",
   });
+});
+
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
+
+test("reads page images with only the Read tool, approvals denied, in a folder holding just them", async () => {
+  const { bin, dir } = fakeClaude(
+    `ls > "$(dirname "$0")/ls"
+printf '%s\\n' '{"type":"result","is_error":false,"result":"=== Page 11 ===\\n본문","duration_ms":30}'`,
+  );
+  const result = await runPdfRead(
+    {
+      pages: [
+        { page: 11, image: JPEG },
+        { page: 12, image: JPEG.buffer.slice(0) },
+      ],
+    },
+    { bin },
+  );
+  assert.equal(result.text, "=== Page 11 ===\n본문");
+
+  const args = readFileSync(join(dir, "args"), "utf8").split("\n").slice(0, -1);
+  assert.deepEqual(args, pdfReadArgs("haiku"));
+  assert.equal(args[args.indexOf("--model") + 1], "haiku");
+  assert.equal(args[args.indexOf("--tools") + 1], "Read");
+  assert.equal(args[args.indexOf("--permission-mode") + 1], "dontAsk");
+  // A bare "Read" allow rule would approve reads of any path on the computer.
+  assert.ok(!args.includes("--allowedTools"));
+  assert.ok(!args.includes("--dangerously-skip-permissions"));
+  assert.equal(args[args.indexOf("--setting-sources") + 1], "");
+  assert.deepEqual(readFileSync(join(dir, "ls"), "utf8").trim().split("\n"), [
+    "page-11.jpg",
+    "page-12.jpg",
+  ]);
+  assert.match(readFileSync(join(dir, "cwd"), "utf8"), /arch-campus-pdf-/);
+  const stdin = readFileSync(join(dir, "stdin"), "utf8");
+  assert.ok(stdin.includes("page-11.jpg, page-12.jpg"));
+  assert.ok(stdin.includes("=== Page N ==="));
+});
+
+test("Sonnet re-reads use the same locked-down flags", () => {
+  const args = pdfReadArgs("sonnet");
+  assert.equal(args[args.indexOf("--model") + 1], "sonnet");
+  assert.equal(args[args.indexOf("--tools") + 1], "Read");
+  assert.ok(!args.includes("--allowedTools"));
+});
+
+test("rejects non-JPEG bytes and bad page lists before running claude", async () => {
+  const { bin, dir } = fakeClaude('echo should-not-run > "$(dirname "$0")/ran"');
+  const many = Array.from({ length: 11 }, (_, i) => ({ page: i + 1, image: JPEG }));
+  const cases = [
+    [{ pages: [{ page: 1, image: Buffer.from("%PDF-1.7") }] }, "bad_file"],
+    [{ pages: [{ page: 1, image: new Uint8Array() }] }, "empty_material"],
+    [{ pages: [] }, "empty_material"],
+    [{ pages: [{ page: 0, image: JPEG }] }, "bad_pages"],
+    [
+      {
+        pages: [
+          { page: 2, image: JPEG },
+          { page: 2, image: JPEG },
+        ],
+      },
+      "bad_pages",
+    ],
+    [{ pages: [{ page: "../x", image: JPEG }] }, "bad_pages"],
+    [{ pages: many }, "too_many_pages"],
+    [{ pages: [{ page: 1, image: JPEG }], model: "opus" }, "bad_model"],
+    [{ pages: [{ page: 1, image: JPEG }], model: "--dangerously-skip-permissions" }, "bad_model"],
+    [{ pages: [{ page: 1, image: new Uint8Array(5 * 1024 * 1024).fill(0xff) }] }, "too_large"],
+  ];
+  for (const [input, code] of cases) {
+    await assert.rejects(runPdfRead(input, { bin }), (error) => error.code === code);
+  }
+  assert.throws(() => readFileSync(join(dir, "ran")));
 });

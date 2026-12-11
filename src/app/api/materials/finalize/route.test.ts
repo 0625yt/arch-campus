@@ -149,6 +149,17 @@ describe("direct upload finalization", () => {
     expect(mocks.quiz).not.toHaveBeenCalled();
     expect(mocks.markError).not.toHaveBeenCalled();
   });
+  it("hands a desktop transcript to the parser, which still checks it page by page", async () => {
+    const localTranscript = "=== Page 1 ===\nCSS는 HTML의 모양을 꾸민다.";
+    expect((await POST(request({ localTranscript }))).status).toBe(200);
+    for (const callback of mocks.callbacks) await callback();
+    expect(mocks.parse).toHaveBeenCalledWith(expect.objectContaining({ ownerId, localTranscript }));
+  });
+  it("rejects an oversized desktop transcript before registering anything", async () => {
+    const response = await POST(request({ localTranscript: "가".repeat(600_001) }));
+    expect(response.status).toBe(400);
+    expect(mocks.insert).not.toHaveBeenCalled();
+  });
   it("honors an API caller's explicit question count", async () => {
     const response = await POST(request({ count: 20 }));
     expect((await response.json()).jobs.quiz.id).toBe("quiz");

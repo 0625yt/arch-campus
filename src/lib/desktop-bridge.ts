@@ -14,6 +14,8 @@ export type DesktopResult<T> = { ok: true; data: T } | { ok: false; code: string
 export interface DesktopBridge {
   version: number;
   platform: string;
+  /** Missing on app builds before PDF reading (0.1.4 and earlier). */
+  capabilities?: string[];
   ai: {
     status(): Promise<DesktopResult<DesktopAiStatus>>;
     login(): Promise<DesktopResult<{ pid?: number }>>;
@@ -22,7 +24,17 @@ export interface DesktopBridge {
       material: string;
       question?: string;
     }): Promise<DesktopResult<{ text: string; durationMs: number | null }>>;
-    cancel(): Promise<DesktopResult<null>>;
+    /**
+     * Present when capabilities includes "read-pdf". Transcribes up to 10 JPEG page
+     * images per call; `page` is the page number in the original PDF.
+     */
+    readPdf?(input: {
+      pages: { page: number; image: Uint8Array }[];
+      /** Haiku reads first; Sonnet re-reads weak pages. Defaults to Haiku. */
+      model?: "haiku" | "sonnet";
+    }): Promise<DesktopResult<{ text: string; durationMs: number | null }>>;
+    /** kind "read-pdf" stops only a PDF read (older apps ignore it and stop any run). */
+    cancel(input?: { kind?: "read-pdf" }): Promise<DesktopResult<null>>;
     openInstallGuide(): Promise<DesktopResult<void>>;
   };
 }

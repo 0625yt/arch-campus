@@ -2,7 +2,7 @@ import path from "node:path";
 import pLimit from "p-limit";
 import { PDFDocument } from "pdf-lib";
 import { extractText, getDocumentProxy } from "unpdf";
-import { generateWithFile } from "../claude";
+import { generateWithFile, getModelIdFor, getModelVendor, MODELS } from "../claude";
 import { ProviderBillingError } from "../llm-efficiency";
 import { hasUnreadablePdfPages } from "./content";
 import {
@@ -47,7 +47,7 @@ const OCR_PROMPT = `이 PDF의 **모든 페이지·모든 내용**을 빠짐없�
 
 **5. 다단 레이아웃**: 왼쪽 단 위→아래 먼저, 그 다음 오른쪽 단.
 
-**6. 손글씨/흐림**: \`[unreadable]\`로 표시, 추측 X.
+**6. 정말 못 읽는 글자만**: 가려지거나 훼손돼 글자 모양이 보이지 않는 자리에만 \`[unreadable]\`, 추측 X. 손글씨도 알아볼 수 있으면 옮긴다. 스캔 잡티와 뒷장에서 비쳐 보이는 글자는 이 쪽의 내용이 아니니 표시하지 않는다. 이 쪽에 인쇄된 글자는 모두 옮긴다.
 
 ## ★ 그림·사진·도표 처리 — 매우 중요
 
@@ -104,6 +104,7 @@ async function parsePdfWithinDeadline(
   input: ParseInput,
   signal: AbortSignal,
 ): Promise<ParsedDocument> {
+  const startedAt = Date.now();
   const sourceBytes = toUint8Array(input.bytes);
   if (sourceBytes.byteLength === 0) {
     throw new ParserRejectedError("빈 파일이에요", "empty");
@@ -119,15 +120,44 @@ async function parsePdfWithinDeadline(
   // 1) unpdf로 항상 먼저 — pageCount 메타와 OCR 폴백/비교용
   const unpdfResult = await extractWithUnpdf(unpdfBytes);
 
-  // 2) OCR 시도 여부 판단
-  if (!shouldUseOcr()) {
-    return finalize(unpdfResult, input, []);
-  }
+  // 2) A transcription from the student's own AI (desktop app) replaces server OCR
+  //    only when it covers every page. Anything less falls back to server OCR.
+  const local =
+    input.localTranscript === undefined
+      ? null
+      : acceptLocalTranscript(input.localTranscript, unpdfResult.pageCount);
+  if (local && !local.ok) console.warn("[pdf.local] transcript rejected; reading on the server");
 
-  // 3) Gemini Flash OCR — 페이지 청크 분할로 잘림 회피
-  const ocr = await ocrPdfChunked(ocrBytes, unpdfResult, signal, input.onUsage);
-  if (!ocr.ok) {
-    return finalize(unpdfResult, input, [`[ocr-fallback] ${ocr.reason}`]);
+  let ocr: ChunkedOcrResult;
+  let stillMarked: number[] = [];
+  if (local?.ok) {
+    ocr = { ok: true, text: local.text, partialPages: [] };
+  } else {
+    // 3) OCR 시도 여부 판단
+    if (!shouldUseOcr()) {
+      return finalize(unpdfResult, input, []);
+    }
+
+    // 4) Gemini Flash OCR — 페이지 청크 분할로 잘림 회피
+    ocr = await ocrPdfChunked(ocrBytes, unpdfResult, signal, input.onUsage);
+    if (!ocr.ok) {
+      return finalize(unpdfResult, input, [`[ocr-fallback] ${ocr.reason}`]);
+    }
+    const reread = await rereadMarkedPages(
+      ocr.text,
+      Uint8Array.from(sourceBytes),
+      unpdfResult.pageTexts,
+      signal,
+      startedAt + OCR_TIMEOUT_MS - REREAD_MARGIN_MS - Date.now(),
+      input.onUsage,
+    );
+    const fixed = new Set(reread.fixed);
+    ocr = {
+      ...ocr,
+      text: reread.text,
+      partialPages: ocr.partialPages.filter((page) => !fixed.has(page)),
+    };
+    stillMarked = reread.stillMarked;
   }
 
   // A longer OCR response can still omit a short definition or numeric condition.
@@ -140,7 +170,7 @@ async function parsePdfWithinDeadline(
       return (
         header +
         body.trim() +
-        (plain && !compactText(body).includes(compactText(plain))
+        (plain && !nativeTextCovered(body, plain, Boolean(local?.ok))
           ? `\n[원문 텍스트 보강]\n${plain}`
           : "") +
         "\n\n"
@@ -158,6 +188,11 @@ async function parsePdfWithinDeadline(
   }
 
   const warnings: string[] = [];
+  if (stillMarked.length > 0) {
+    warnings.push(
+      `${stillMarked.slice(0, 8).join(", ")}${stillMarked.length > 8 ? "..." : ""}쪽에 알아볼 수 없는 글자 표시가 남아 있어요. 원본과 비교해 확인해 주세요.`,
+    );
+  }
   if (text.trim().length < 40) {
     warnings.push("텍스트가 매우 짧아요. 자료에 글자가 거의 없는지 확인해주세요.");
   }
@@ -217,6 +252,44 @@ function shouldUseOcr(): boolean {
   return Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.ANTHROPIC_API_KEY);
 }
 
+const PAGE_HEADER = /^=== Page (\d+) ===[ \t]*$/gm;
+
+type LocalTranscriptCheck = { ok: true; text: string } | { ok: false; reason: string };
+
+/**
+ * Accepts a desktop-made transcription only if it has exactly pages 1..pageCount,
+ * in order, each with content, and no unreadable-page markers. Text before the
+ * first page header (a model preamble) is dropped.
+ */
+export function acceptLocalTranscript(raw: string, pageCount: number): LocalTranscriptCheck {
+  if (!Number.isInteger(pageCount) || pageCount <= 0) {
+    return { ok: false, reason: "page count unknown" };
+  }
+  const text = raw.replace(/\r\n?/g, "\n");
+  const headers = [...text.matchAll(PAGE_HEADER)];
+  if (headers.length !== pageCount) {
+    return { ok: false, reason: `pages ${headers.length}/${pageCount}` };
+  }
+  const pages: string[] = [];
+  for (let i = 0; i < headers.length; i += 1) {
+    const header = headers[i]!;
+    if (Number(header[1]) !== i + 1) return { ok: false, reason: `page order at ${i + 1}` };
+    const start = header.index! + header[0].length;
+    const end = i + 1 < headers.length ? headers[i + 1]!.index! : text.length;
+    const body = text.slice(start, end).trim();
+    if (!body) return { ok: false, reason: `empty page ${i + 1}` };
+    pages.push(`=== Page ${i + 1} ===\n${body}`);
+  }
+  const joined = `${pages.join("\n\n")}\n`;
+  if (hasUnreadablePdfPages(joined)) return { ok: false, reason: "unreadable marker" };
+  // A lecture PDF never holds key material; if a transcript does, something read a
+  // file it should not have. Drop it and let the server read the PDF.
+  if (/-----BEGIN [A-Z ]*PRIVATE KEY-----|\bssh-(?:rsa|ed25519) AAAA/.test(joined)) {
+    return { ok: false, reason: "secret-like content" };
+  }
+  return { ok: true, text: joined };
+}
+
 interface ChunkedOcrSuccess {
   ok: true;
   text: string;
@@ -229,6 +302,150 @@ type ChunkedOcrResult = ChunkedOcrSuccess | { ok: false; reason: string };
  * 페이지 단위 OCR — N페이지씩 잘라 Gemini 호출, 결과를 페이지 순서대로 concat.
  * 청크가 잘리면 절반으로 재시도, 1페이지도 잘리면 unpdf 텍스트로 폴백.
  */
+/** A transcription-level `[unreadable]` the model wrote itself (not our page-failure labels). */
+const MODEL_UNREADABLE = /\[unreadable\]/i;
+/** Re-reads per marked page with the routed model before one cross-vendor try. */
+const MARKED_PAGE_REREADS = 2;
+/** Bounds the extra calls a badly scanned file can trigger. */
+const MAX_MARKED_PAGES = 12;
+/** Re-reads must end this long before the OCR deadline so a finished read is still saved. */
+const REREAD_MARGIN_MS = 20_000;
+/** Below this much time, re-reading is skipped and the marked pages are reported. */
+const MIN_REREAD_MS = 30_000;
+/** A re-read must keep this share of the first read's text, so a short answer cannot erase a page. */
+const MIN_REREAD_LENGTH_RATIO = 0.7;
+/** Haiku 5.5 reads single pages cleanly and cheaply (~1원) where Flash-Lite keeps a marker. */
+const MARKED_PAGE_LAST_MODEL = MODELS.haiku55;
+
+/**
+ * Flash-Lite sometimes appends `[unreadable]` to a page it read in full (2026-12-11:
+ * 2 of 40 textbook pages, clean print; scan show-through suspected). The mark is
+ * random: re-reading that page alone came back clean every time. So each marked
+ * page is read again on its own, up to MARKED_PAGE_REREADS times, then once by a
+ * different vendor. A page that still carries the mark keeps its best text and is
+ * reported, never dropped silently.
+ */
+async function rereadMarkedPages(
+  text: string,
+  bytes: Uint8Array,
+  nativePages: string[],
+  signal: AbortSignal,
+  budgetMs: number,
+  onUsage?: ParseInput["onUsage"],
+): Promise<{ text: string; stillMarked: number[]; fixed: number[] }> {
+  const pageCount = nativePages.length;
+  const sections = [...text.matchAll(/^=== Page (\d+) ===[ \t]*$/gm)];
+  const marked = sections
+    .map((m, i) => {
+      const end = i + 1 < sections.length ? sections[i + 1].index : text.length;
+      return { page: Number(m[1]), start: m.index, end, body: text.slice(m.index, end) };
+    })
+    .filter(
+      (s) =>
+        MODEL_UNREADABLE.test(s.body) &&
+        s.page >= 1 &&
+        s.page <= pageCount &&
+        // The document itself prints "[unreadable]": that is content, not a failed read.
+        !MODEL_UNREADABLE.test(nativePages[s.page - 1] ?? ""),
+    );
+  const all = marked.map((s) => s.page);
+  if (marked.length === 0) return { text, stillMarked: [], fixed: [] };
+  if (budgetMs < MIN_REREAD_MS) return { text, stillMarked: all, fixed: [] };
+
+  let source: PDFDocument | null = null;
+  if (pageCount > 1) {
+    try {
+      source = await PDFDocument.load(bytes, { ignoreEncryption: true });
+    } catch {
+      console.warn("[pdf.reread] pdf-lib load failed; keeping the first read");
+      return { text, stillMarked: all, fixed: [] };
+    }
+  }
+
+  // Its own deadline: running out of time here keeps the first read, it never fails the file.
+  const rereadSignal = AbortSignal.any([signal, AbortSignal.timeout(budgetMs)]);
+  const routed = getModelIdFor("pdf-ocr");
+  // The last try uses the other vendor: Haiku after Gemini, Gemini after a routed Claude model.
+  const lastModel =
+    getModelVendor(routed) === "anthropic"
+      ? OCR_FALLBACK_MODEL
+      : process.env.ANTHROPIC_API_KEY
+        ? MARKED_PAGE_LAST_MODEL
+        : null;
+  const models = [
+    ...Array<string>(MARKED_PAGE_REREADS).fill(routed),
+    ...(lastModel ? [lastModel] : []),
+  ];
+  // A usage cap stops every extra read; a spent provider balance stops only that vendor.
+  let stop = false;
+  const spentVendors = new Set<string>();
+  const limit = pLimit(3);
+  const replacements = await Promise.all(
+    marked.slice(0, MAX_MARKED_PAGES).map((section) =>
+      limit(async () => {
+        if (stop || rereadSignal.aborted) return null;
+        const pageBytes = source
+          ? await extractPageRange(source, section.page, section.page)
+          : bytes;
+        if (!pageBytes) return null;
+        const firstLength = section.body
+          .replace(/^=== Page \d+ ===[ \t]*$/m, "")
+          .replace(MODEL_UNREADABLE, "")
+          .trim().length;
+        for (const modelId of models) {
+          if (stop || rereadSignal.aborted) return null;
+          if (spentVendors.has(getModelVendor(modelId))) continue;
+          let result: SinglePassOutcome;
+          try {
+            result = await ocrOnce(pageBytes, 1, rereadSignal, onUsage, modelId);
+          } catch (e) {
+            // The first read stays when an extra read hits a cap or a spent balance.
+            if (e instanceof ExtractionUsageError) {
+              stop = true;
+              return null;
+            }
+            if (e instanceof ProviderBillingError) {
+              spentVendors.add(getModelVendor(modelId));
+              continue;
+            }
+            if (rereadSignal.aborted) return null;
+            throw e;
+          }
+          if (!result.ok || result.truncated) continue;
+          const body = singlePageBody(result.text);
+          if (body === null || MODEL_UNREADABLE.test(body)) continue;
+          // A much shorter answer may have dropped content; keep the first read then.
+          if (body.length < firstLength * MIN_REREAD_LENGTH_RATIO) continue;
+          return { section, text: `=== Page ${section.page} ===\n${body}\n\n` };
+        }
+        return null;
+      }),
+    ),
+  );
+  signal.throwIfAborted();
+
+  let out = text;
+  const fixed = new Set<number>();
+  for (const r of replacements
+    .filter((r) => r !== null)
+    .sort((a, b) => b.section.start - a.section.start)) {
+    out = out.slice(0, r.section.start) + r.text + out.slice(r.section.end);
+    fixed.add(r.section.page);
+  }
+  return { text: out, stillMarked: all.filter((p) => !fixed.has(p)), fixed: [...fixed] };
+}
+
+/** Body of a one-page answer, or null unless it is exactly one `=== Page 1 ===` page. */
+function singlePageBody(raw: string): string | null {
+  const text = raw.replace(/\r\n?/g, "\n").trim();
+  const headers = [...text.matchAll(/^=== Page (\d+) ===[ \t]*$/gm)];
+  if (headers.length > 1 || (headers.length === 1 && headers[0][1] !== "1")) return null;
+  const body = (
+    headers.length === 1 ? text.slice(headers[0].index + headers[0][0].length) : text
+  ).trim();
+  return body.length > 0 ? body : null;
+}
+
 async function ocrPdfChunked(
   bytes: Uint8Array,
   unpdf: UnpdfResult,
@@ -437,15 +654,49 @@ interface SinglePassResult {
 }
 type SinglePassOutcome = SinglePassResult | { ok: false; reason: string };
 
+/**
+ * Server OCR reads with the routed model (Gemini 3.5 Flash-Lite by default). If an
+ * Anthropic model is routed instead (PDF_OCR_MODEL_ID) and its read fails, comes
+ * back empty or is refused, the same pages are read once more by Gemini Flash-Lite.
+ * Haiku 5.5 was measured on 2026-12-11 (scripts/measure-pdf-ocr.mjs, 5 Discrete Math
+ * PDFs): about half the cost, but lower similarity on 3 of 5 PDFs and misread
+ * numbering, so it stays off by default.
+ */
+const OCR_FALLBACK_MODEL = MODELS.geminiFlashLite;
+
 async function ocrSinglePass(
   chunkBytes: Uint8Array,
   expectedPages: number | undefined,
   signal: AbortSignal,
   onUsage?: ParseInput["onUsage"],
 ): Promise<SinglePassOutcome> {
+  const primary = getModelIdFor("pdf-ocr");
+  if (getModelVendor(primary) !== "anthropic") {
+    return await ocrOnce(chunkBytes, expectedPages, signal, onUsage, primary);
+  }
+  try {
+    const first = await ocrOnce(chunkBytes, expectedPages, signal, onUsage, primary);
+    if (first.ok) return first;
+  } catch (e) {
+    // An exhausted Anthropic balance should not stop OCR while Gemini can still read.
+    if (!(e instanceof ProviderBillingError)) throw e;
+  }
+  console.warn("[pdf.ocr] primary model failed; retrying with the fallback model");
+  return await ocrOnce(chunkBytes, expectedPages, signal, onUsage, OCR_FALLBACK_MODEL);
+}
+
+async function ocrOnce(
+  chunkBytes: Uint8Array,
+  expectedPages: number | undefined,
+  signal: AbortSignal,
+  onUsage: ParseInput["onUsage"] | undefined,
+  modelId: string,
+): Promise<SinglePassOutcome> {
   try {
     const result = await generateWithFile({
       tool: "pdf-ocr",
+      modelId,
+      effort: "low",
       abortSignal: signal,
       rulePrompt: OCR_PROMPT,
       dynamicContext: "",
@@ -458,7 +709,10 @@ async function ocrSinglePass(
     await onUsage?.(result);
     const text = result.text.trim();
     if (text.length === 0) {
-      return { ok: false, reason: "Gemini가 빈 응답을 반환" };
+      return { ok: false, reason: "모델이 빈 응답을 반환" };
+    }
+    if (result.finishReason === "content-filter") {
+      return { ok: false, reason: "모델이 응답을 거절" };
     }
     return {
       ok: true,
@@ -501,6 +755,27 @@ function fallbackPages(unpdf: UnpdfResult, start: number, end: number): string {
     const page = start + i;
     return `=== Page ${page} ===\n${unpdf.pageTexts[page - 1]?.trim() || "[unreadable: 페이지 추출 실패]"}`;
   }).join("\n\n");
+}
+
+/** Share of native words a local transcript must hold to skip the native-text append. */
+const LOCAL_NATIVE_COVERAGE = 0.9;
+
+/**
+ * Server OCR must contain the page's whole native text. A local transcript is told
+ * to drop repeated headers, footers and page numbers, so for it most native words
+ * being present is enough; otherwise nearly every page would get a duplicate copy.
+ */
+export function nativeTextCovered(body: string, plain: string, local: boolean): boolean {
+  const compactBody = compactText(body);
+  if (compactBody.includes(compactText(plain))) return true;
+  if (!local) return false;
+  const words = plain
+    .normalize("NFKC")
+    .split(/\s+/)
+    .filter((word) => word.length >= 2);
+  if (words.length === 0) return true;
+  const present = words.filter((word) => compactBody.includes(word)).length;
+  return present / words.length >= LOCAL_NATIVE_COVERAGE;
 }
 
 function compactText(text: string): string {
