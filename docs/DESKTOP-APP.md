@@ -87,7 +87,7 @@ GitHub Actions의 **Desktop release** 워크플로([desktop-release.yml](../.git
 
 ## 강의자료 PDF를 내 Claude로 읽기 (2026-12-11)
 
-설치형 앱에서 PDF를 올리고 학생의 Claude Code가 로그인돼 있으면, 서버 OCR 대신 학생 PC의 Claude가 PDF를 읽는다(서버 원가 절감, [요금제별 유지비](research/2026-12-11-plan-cost.md)).
+설치형 앱에서 PDF를 올리고 학생의 Claude Code가 로그인돼 있으면, 서버 OCR 대신 학생 PC의 Claude가 PDF를 읽는다(서버 원가 절감. 원가 계산은 `docs/research/2026-12-11-plan-cost.md`, PR #57).
 
 - 웹([desktop-pdf-read.ts](../src/lib/desktop-pdf-read.ts))이 `archDesktop.capabilities`에 `read-pdf`가 있는지 보고, 쪽수를 세어(60쪽까지) 10쪽씩 `ai.readPdf`를 부른다. 업로드 전에 읽으므로 중간에 창을 닫아도 반쯤 등록된 자료가 남지 않는다.
 - 앱([claude-runner.cjs](../desktop/src/claude-runner.cjs) `runPdfRead`)은 빈 임시 폴더에 `material.pdf`만 두고 `--tools Read --allowedTools Read --permission-mode dontAsk`로 실행한다. 비대화형 실행에서 작업 폴더 밖 읽기는 승인이 필요하고, dontAsk가 그 승인을 모두 거절하므로 PDF 말고는 읽을 수 없다. `%PDF-`로 시작하지 않는 파일은 실행 전에 거절한다.
