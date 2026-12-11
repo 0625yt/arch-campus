@@ -90,7 +90,7 @@ GitHub Actions의 **Desktop release** 워크플로([desktop-release.yml](../.git
 설치형 앱에서 PDF를 올리고 학생의 Claude Code가 로그인돼 있으면, 서버 OCR 대신 학생 PC의 Claude가 PDF를 읽는다(서버 원가 절감. 원가 계산은 `docs/research/2026-12-11-plan-cost.md`, PR #57).
 
 - 웹([desktop-pdf-read.ts](../src/lib/desktop-pdf-read.ts))이 `archDesktop.capabilities`에 `read-pdf`가 있는지 보고, 쪽수를 세어(60쪽까지) 10쪽씩 `ai.readPdf`를 부른다. 업로드 전에 읽으므로 중간에 창을 닫아도 반쯤 등록된 자료가 남지 않는다.
-- 앱([claude-runner.cjs](../desktop/src/claude-runner.cjs) `runPdfRead`)은 빈 임시 폴더에 `material.pdf`만 두고 `--tools Read --allowedTools Read --permission-mode dontAsk`로 실행한다. 비대화형 실행에서 작업 폴더 밖 읽기는 승인이 필요하고, dontAsk가 그 승인을 모두 거절하므로 PDF 말고는 읽을 수 없다. `%PDF-`로 시작하지 않는 파일은 실행 전에 거절한다.
+- 앱([claude-runner.cjs](../desktop/src/claude-runner.cjs) `runPdfRead`)은 빈 임시 폴더에 `material.pdf`만 두고 `--tools Read --permission-mode dontAsk`로 실행한다. 작업 폴더 안 읽기는 승인이 필요 없고 밖은 승인이 필요한데, dontAsk가 승인을 모두 거절하므로 PDF 말고는 읽을 수 없다. `--allowedTools Read`는 넣지 않는다(경로 없는 허용 규칙은 모든 경로 읽기를 승인한다). `%PDF-`로 시작하지 않는 파일은 실행 전에 거절한다.
 - 서버([pdf.ts](../src/lib/parsers/pdf.ts) `acceptLocalTranscript`)는 1쪽부터 마지막 쪽까지 빠짐없이, 순서대로, 내용이 있고, 읽기 실패 표시가 없을 때만 쓴다. 하나라도 어긋나면 지금처럼 서버 OCR로 읽는다. 받아들인 경우에도 PDF 자체 글자 중 빠진 부분은 덧붙인다.
 - 어떤 실패든(로그인 안 됨, 한도, 시간 초과, 61쪽 이상) 학생에게는 오류 없이 서버가 읽는다.
 - 옛 앱(0.1.4 이하)은 `capabilities`가 없어 그대로 서버가 읽는다. 새 앱 버전 배포 후에 동작한다.
