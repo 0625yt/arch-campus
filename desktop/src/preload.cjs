@@ -12,7 +12,7 @@ contextBridge.exposeInMainWorld("archDesktop", {
     login: () => ipcRenderer.invoke("ai:login"),
     run: (input) => ipcRenderer.invoke("ai:run", input),
     readPdf: (input) => ipcRenderer.invoke("ai:read-pdf", input),
-    cancel: () => ipcRenderer.invoke("ai:cancel"),
+    cancel: (input) => ipcRenderer.invoke("ai:cancel", input),
     openInstallGuide: () => ipcRenderer.invoke("ai:install-guide"),
   },
 });

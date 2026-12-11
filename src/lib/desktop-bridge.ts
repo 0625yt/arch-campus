@@ -30,7 +30,8 @@ export interface DesktopBridge {
       fromPage: number;
       toPage: number;
     }): Promise<DesktopResult<{ text: string; durationMs: number | null }>>;
-    cancel(): Promise<DesktopResult<null>>;
+    /** kind "read-pdf" stops only a PDF read (older apps ignore it and stop any run). */
+    cancel(input?: { kind?: "read-pdf" }): Promise<DesktopResult<null>>;
     openInstallGuide(): Promise<DesktopResult<void>>;
   };
 }

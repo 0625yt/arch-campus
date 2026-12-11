@@ -142,7 +142,7 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
   const readingLocally = useRef(false);
   useEffect(
     () => () => {
-      if (readingLocally.current) void getDesktopBridge()?.ai.cancel();
+      if (readingLocally.current) void getDesktopBridge()?.ai.cancel({ kind: "read-pdf" });
     },
     [],
   );
