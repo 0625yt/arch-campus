@@ -83,7 +83,9 @@ function installFakeClaude() {
 
     // Windows hands the archcampus:// link to a second copy, which forwards it.
     const link = "archcampus://auth/callback?code=abcdefgh12345678&next=/dashboard";
-    spawn("cmd.exe", ["/c", "start", '""', link], { stdio: "ignore", windowsHide: true });
+    const reg = spawn("reg", ["query", "HKCU\\Software\\Classes\\archcampus", "/s"], { stdio: "inherit" });
+    await new Promise((r) => reg.on("close", r));
+    spawn("powershell.exe", ["-NoProfile", "-Command", `Start-Process '${link}'`], { stdio: "inherit" });
     let landed = false;
     for (let i = 0; i < 100 && !landed; i++) {
       landed = app.windows().some((w) => w.url().includes("/auth/callback?code=abcdefgh12345678"));
