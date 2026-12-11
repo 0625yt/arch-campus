@@ -43,10 +43,10 @@ function installFakeClaude() {
 
 (async () => {
   const fake = installFakeClaude();
-  const userData = fs.mkdtempSync(path.join(os.tmpdir(), "arch-ud-"));
   const app = await _electron.launch({
     executablePath: exe,
-    args: [`--user-data-dir=${userData}`],
+    // Default profile, as a student has: the single-instance lock is per profile,
+    // so the link handler (a second copy) only finds this one if it uses it too.
   });
   const findWindow = async (match, label) => {
     for (let i = 0; i < 150; i++) {
@@ -90,7 +90,8 @@ function installFakeClaude() {
     });
     const reg = spawn("reg", ["query", "HKCU\\Software\\Classes\\archcampus", "/s"], { stdio: "inherit" });
     await new Promise((r) => reg.on("close", r));
-    spawn("powershell.exe", ["-NoProfile", "-Command", `Start-Process '${link}'`], { stdio: "inherit" });
+    // 1) The way Windows runs the registered handler: the exe with the link as argument.
+    spawn(exe, [link], { stdio: "ignore", detached: true }).unref();
     let landed = false;
     for (let i = 0; i < 100 && !landed; i++) {
       const navs = await app.evaluate(() => globalThis.__navs ?? []);
@@ -100,6 +101,15 @@ function installFakeClaude() {
     log("navigations", JSON.stringify(await app.evaluate(() => globalThis.__navs ?? [])));
     log("windows now", JSON.stringify(app.windows().map((w) => w.url())));
     assert.ok(landed, "deep link did not reach the app window");
+    // 2) Through the Windows shell, which reads the registry key the app wrote.
+    await app.evaluate(() => { globalThis.__navs = []; });
+    const before = fs.readdirSync(os.tmpdir()).length;
+    const ps = spawn("powershell.exe", ["-NoProfile", "-Command", `Start-Process '${link}'; Start-Sleep 3; (Get-Process arch-campus).Count`], { stdio: "inherit" });
+    await new Promise((r) => ps.on("close", r));
+    await sleep(3000);
+    const navs2 = await app.evaluate(() => globalThis.__navs ?? []);
+    log("shell-launch navigations", JSON.stringify(navs2), before >= 0);
+    assert.ok(navs2.some((u) => u.includes("/auth/callback?code=abcdefgh12345678")), "Start-Process link did not reach the app");
     log("OK");
   } finally {
     await app.close().catch(() => {});
