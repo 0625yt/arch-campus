@@ -7,6 +7,7 @@ const {
   Notification,
   dialog,
   ipcMain,
+  safeStorage,
   session,
   shell,
   systemPreferences,
@@ -28,12 +29,21 @@ const {
   runStudyTask,
   RunnerError,
 } = require("./claude-runner.cjs");
+const codex = require("./codex-runner.cjs");
+const gemini = require("./gemini-runner.cjs");
+const { prepareStudyWorkspace } = require("./study-workspace.cjs");
 const { prepareUpdate } = require("./updater.cjs");
 const { settingsUrl, allowPermission, isSetupDone, markSetupDone } = require("./setup.cjs");
 
 const DEFAULT_URL = "https://archcampus.kr/dashboard";
 const AI_SETTINGS_PATH = "/dashboard/settings";
 const INSTALL_GUIDE_URL = "https://code.claude.com/docs/en/setup";
+/** Where each provider's setup lives. Gemini needs no install, only a key from AI Studio. */
+const GUIDE_URLS = Object.freeze({
+  claude: INSTALL_GUIDE_URL,
+  codex: "https://developers.openai.com/codex/cli",
+  gemini: "https://aistudio.google.com/apikey",
+});
 const RELEASES_URL = "https://github.com/0625yt/arch-campus/releases/latest";
 const UPDATE_FIRST_CHECK_MS = 10_000;
 const UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -42,7 +52,24 @@ const UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const START_URL = (!app.isPackaged && process.env.ARCH_DESKTOP_URL) || DEFAULT_URL;
 
 // Only development builds may point at a different claude binary.
-if (app.isPackaged) delete process.env.ARCH_CLAUDE_PATH;
+if (app.isPackaged) {
+  delete process.env.ARCH_CLAUDE_PATH;
+  delete process.env.ARCH_CODEX_PATH;
+}
+
+/** Created on first use: app.getPath("userData") is ready by the time a page calls us. */
+let geminiStore = null;
+function geminiKeys() {
+  geminiStore ??= gemini.createKeyStore({ dir: app.getPath("userData"), crypto: safeStorage });
+  return geminiStore;
+}
+
+/** "claude" when the page sends nothing (pages written before GPT and Gemini). */
+function providerOf(input) {
+  const name = input?.provider ?? "claude";
+  if (name === "claude" || name === "codex" || name === "gemini") return name;
+  throw new RunnerError("bad_provider", "지원하지 않는 AI예요.");
+}
 
 const APP_ORIGIN = originOf(START_URL);
 
@@ -107,9 +134,62 @@ function handle(channel, fn) {
   });
 }
 
-handle("ai:status", () => getStatus());
-handle("ai:login", () => startLogin());
-handle("ai:install-guide", () => shell.openExternal(INSTALL_GUIDE_URL));
+/** One status check per provider at a time; repeated calls share it. */
+const statusChecks = new Map();
+handle("ai:status", (input) => {
+  const provider = providerOf(input);
+  if (!statusChecks.has(provider)) {
+    const check =
+      provider === "codex"
+        ? codex.getStatus()
+        : provider === "gemini"
+          ? gemini.getStatus({ store: geminiKeys() })
+          : getStatus();
+    statusChecks.set(provider, check);
+    check.finally(() => statusChecks.delete(provider)).catch(() => {});
+  }
+  return statusChecks.get(provider);
+});
+handle("ai:login", (input) => {
+  const provider = providerOf(input);
+  if (provider === "codex") return codex.startLogin();
+  if (provider === "gemini")
+    throw new RunnerError("bad_provider", "Gemini는 API 키를 넣어 연결해요.");
+  return startLogin();
+});
+handle("ai:install-guide", (input) => shell.openExternal(GUIDE_URLS[providerOf(input)]));
+// The key is typed into our own local window, not the web page, and goes from
+// there to the encrypted file. The page only learns whether it was saved.
+handle("ai:gemini-key-prompt", () => openKeyEntry());
+// Experimental: a study folder for the student's own Antigravity, with our tools as
+// a workspace MCP server. We only write files and open the folder; the student
+// starts Antigravity and talks to it themselves.
+let preparingFolder = false;
+handle("ai:study-folder", async (input) => {
+  if (preparingFolder) throw new RunnerError("busy", "공부 폴더를 준비하는 중이에요.");
+  preparingFolder = true;
+  try {
+    return await openStudyFolder(input);
+  } finally {
+    preparingFolder = false;
+  }
+});
+
+async function openStudyFolder(input) {
+  const { dir, materialFile } = await prepareStudyWorkspace({
+    root: join(app.getPath("documents"), "arch-campus 공부"),
+    title: typeof input?.title === "string" ? input.title : "",
+    material: typeof input?.material === "string" ? input.material : "",
+    execPath: process.execPath,
+    serverPath: join(__dirname, "study-mcp-server.cjs"),
+  });
+  await shell.openPath(dir);
+  return { materialFile };
+}
+handle("ai:gemini-key-clear", async () => {
+  await geminiKeys().remove();
+  return null;
+});
 handle("ai:cancel", () => {
   running?.abort();
   return null;
@@ -118,10 +198,17 @@ handle("ai:run", async (input) => {
   if (running) throw new RunnerError("busy", "이전 작업이 끝난 뒤에 다시 시도해 주세요.");
   running = new AbortController();
   try {
-    return await runStudyTask(
-      { task: input?.task, material: input?.material, question: input?.question },
-      { signal: running.signal },
-    );
+    const provider = providerOf(input);
+    const task = { task: input?.task, material: input?.material, question: input?.question };
+    // The page is ours, but check sizes here too before anything is spawned or sent.
+    if (typeof task.material === "string" && task.material.length > 200_000) {
+      throw new RunnerError("material_too_long", "자료가 너무 길어요. 나눠서 넣어 주세요.");
+    }
+    if (provider === "codex") return await codex.runStudyTask(task, { signal: running.signal });
+    if (provider === "gemini") {
+      return await gemini.runStudyTask(task, { store: geminiKeys(), signal: running.signal });
+    }
+    return await runStudyTask(task, { signal: running.signal });
   } finally {
     running = null;
   }
@@ -270,6 +357,7 @@ app.on("before-quit", () => {
   quitting = true;
   running?.abort();
   stopLogin();
+  codex.stopLogin();
 });
 
 // will-quit comes only once quitting is certain, after every window has closed.
@@ -279,6 +367,78 @@ app.on("will-quit", () => {
     pendingInstall.update.install(pendingInstall.relaunch);
     pendingInstall = null;
   }
+});
+
+// --- Gemini key entry --------------------------------------------------------
+const KEY_ENTRY_PAGE = join(__dirname, "key-entry", "index.html");
+let keyEntry = null; // { window, done }
+
+function openKeyEntry() {
+  if (keyEntry) {
+    keyEntry.window.focus();
+    return keyEntry.done;
+  }
+  const window = new BrowserWindow({
+    width: 460,
+    height: 330,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    modal: Boolean(mainWindow),
+    parent: mainWindow ?? undefined,
+    title: "Gemini API 키 넣기",
+    webPreferences: {
+      preload: join(__dirname, "key-entry-preload.cjs"),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      spellcheck: false,
+    },
+  });
+  window.setMenuBarVisibility(false);
+  window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  window.webContents.on("will-navigate", (event) => event.preventDefault());
+  let finish;
+  const done = new Promise((resolve) => {
+    finish = resolve;
+  });
+  keyEntry = { window, done, finish };
+  window.on("closed", () => {
+    finish({ saved: false });
+    keyEntry = null;
+  });
+  void window.loadFile(KEY_ENTRY_PAGE);
+  return done;
+}
+
+function keyEntryHandle(channel, fn) {
+  ipcMain.handle(channel, async (event, input) => {
+    if (!keyEntry || event.sender !== keyEntry.window.webContents) return null;
+    if (event.senderFrame?.url !== pathToFileURL(KEY_ENTRY_PAGE).href) return null;
+    return fn(input);
+  });
+}
+
+keyEntryHandle("key-entry:save", async (key) => {
+  const entry = keyEntry; // the window this answer belongs to, even if a newer one opens
+  let result;
+  try {
+    result = await gemini.saveKey(key, {
+      store: geminiKeys(),
+      stillWanted: () => keyEntry === entry && !entry.window.isDestroyed(),
+    });
+  } catch (error) {
+    return failure(error);
+  }
+  if (!result.saved) return { ok: false, code: "cancelled", message: "저장하지 않았어요." };
+  entry?.finish({ saved: true });
+  if (entry && !entry.window.isDestroyed()) entry.window.close();
+  return { ok: true };
+});
+keyEntryHandle("key-entry:cancel", () => {
+  keyEntry?.window.close();
+  return null;
 });
 
 // --- First-run setup -------------------------------------------------------

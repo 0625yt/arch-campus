@@ -104,6 +104,15 @@ function collect(child, limit, deadlineMs) {
 /** On Windows a .cmd runs under cmd.exe, so kill the whole process tree. */
 function killTree(child) {
   if (child.exitCode !== null || child.signalCode !== null) return;
+  // Started with detached: true on macOS/Linux: stop its whole process group.
+  if (child.archGroup && child.pid && process.platform !== "win32") {
+    try {
+      process.kill(-child.pid, "SIGTERM");
+      return;
+    } catch {
+      // Group already gone; fall through to the child itself.
+    }
+  }
   if (process.platform === "win32" && child.pid) {
     spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true }).on(
       "error",
@@ -115,10 +124,16 @@ function killTree(child) {
 }
 
 /** Apps opened from Finder do not inherit the shell PATH, so ask a login shell. */
-async function fromLoginShell({ platform = process.platform, env = process.env } = {}) {
-  if (platform === "win32") return fromWhere();
+async function fromLoginShell(
+  { platform = process.platform, env = process.env } = {},
+  name = "claude",
+) {
+  if (platform === "win32") return fromWhere(name);
   const shell = env.SHELL || (platform === "darwin" ? "/bin/zsh" : "/bin/sh");
-  const child = spawn(shell, ["-lc", "command -v claude"], { stdio: ["ignore", "pipe", "ignore"] });
+  // `name` is a fixed program name from our code (claude, codex), never student input.
+  const child = spawn(shell, ["-lc", `command -v ${name}`], {
+    stdio: ["ignore", "pipe", "ignore"],
+  });
   const timer = setTimeout(() => child.kill(), 5_000);
   const { code, stdout } = await collect(child, 4096);
   clearTimeout(timer);
@@ -126,10 +141,10 @@ async function fromLoginShell({ platform = process.platform, env = process.env }
   return code === 0 && found?.startsWith("/") ? found : null;
 }
 
-/** Windows: ask `where` for a claude found only on PATH (pnpm, yarn, scoop). */
-async function fromWhere() {
+/** Windows: ask `where` for a program found only on PATH (pnpm, yarn, scoop). */
+async function fromWhere(name = "claude") {
   // "$PATH:" limits the search to PATH; plain `where` also looks in the current folder.
-  const child = spawn("where", ["$PATH:claude"], {
+  const child = spawn("where", [`$PATH:${name}`], {
     stdio: ["ignore", "pipe", "ignore"],
     windowsHide: true,
   });
@@ -166,9 +181,12 @@ function claudeEnv(env = process.env) {
   }
 }
 
-/** cmd.exe drops empty arguments and splits on spaces; quote our fixed flags for it. */
+/**
+ * cmd.exe drops empty arguments, splits on spaces and treats & | < > ^ ( ) as syntax;
+ * quote our fixed flags and paths for it. Student text never goes through here.
+ */
 function quoteForCmd(arg) {
-  return arg === "" || /\s/.test(arg) ? `"${arg}"` : arg;
+  return arg === "" || /[\s&|<>^(),;=!]/.test(arg) ? `"${arg}"` : arg;
 }
 
 function spawnClaude(bin, args, { cwd, timeoutMs }) {
@@ -363,6 +381,10 @@ async function runStudyTask(input, options = {}) {
 
 module.exports = {
   RunnerError,
+  collect,
+  killTree,
+  fromLoginShell,
+  parseJsonOutput,
   candidatePaths,
   findClaude,
   getStatus,
