@@ -6,7 +6,6 @@ const { _electron } = require("playwright-core");
 const { spawn } = require("node:child_process");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const [exe, shotDir = "."] = process.argv.slice(2);
