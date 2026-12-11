@@ -42,6 +42,8 @@ function installFakeClaude() {
 }
 
 (async () => {
+  // Fresh first run every time, so the setup assistant shows.
+  fs.rmSync(path.join(process.env.APPDATA, "arch-campus"), { recursive: true, force: true });
   const fake = installFakeClaude();
   const app = await _electron.launch({
     executablePath: exe,
