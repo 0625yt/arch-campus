@@ -4,7 +4,7 @@ import { safeAuthRedirect } from "./lib/auth-redirect";
 import { requiresMfa } from "./lib/mfa";
 import type { Database } from "./lib/supabase/types";
 
-const PUBLIC_PREFIXES = ["/", "/login", "/signup", "/auth", "/terms", "/privacy", "/plans"];
+const PUBLIC_PREFIXES = ["/", "/login", "/signup", "/auth", "/terms", "/privacy"];
 
 /**
  * 모든 요청마다 Supabase 세션 쿠키 갱신 + 보호 라우트 게이트.

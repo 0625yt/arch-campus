@@ -24,7 +24,7 @@ export function InstallGuide({ os, onChange }: { os: GuideOs; onChange: (os: Gui
           </h3>
           <p className={styles.guideLede}>
             아직 앱 서명 절차를 밟는 중이라, 처음 설치할 때 컴퓨터가 한 번 확인을 요청해요. 아래
-            순서대로 하면 1분이면 끝나고, 그다음부터는 바로 열려요.
+            순서대로 하면 되고, 그다음부터는 바로 열려요.
           </p>
         </div>
         <div className={styles.guideTabs} role="tablist" aria-label="운영체제 고르기">
@@ -114,7 +114,7 @@ function MacSteps() {
         </li>
       </ol>
       <div className={styles.guideAdvanced}>
-        <p>터미널이 익숙하다면 경고 없이 한 줄로 설치할 수도 있어요</p>
+        <p>터미널이 익숙하다면 한 줄 명령으로 설치할 수도 있어요</p>
         <div className={styles.guideCode}>
           <code>{MAC_COMMAND}</code>
           <button

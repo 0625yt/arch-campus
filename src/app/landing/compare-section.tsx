@@ -60,11 +60,11 @@ export function CompareSection() {
           </p>
         </div>
         <div className={styles.offerPrice}>
-          <p className={styles.offerLabel}>정식 출시 가격</p>
+          <p className={styles.offerLabel}>정식 출시 후 예정 가격</p>
           <p className={styles.offerBig}>{PRICE_LABEL}부터</p>
           <p className={styles.offerMeta}>
-            지금 쓰는 AI를 연결할 때 기준이에요. 베타 기간은 무료예요.{" "}
-            <Link href="/plans">요금제 전체 보기</Link>
+            내 AI 연결은 무료이고, 자료 처리와 녹음 받아쓰기를 늘리는 스탠다드 기준이에요. 지금은
+            베타라 무료예요. <Link href="/plans">요금제 전체 보기</Link>
           </p>
         </div>
       </div>

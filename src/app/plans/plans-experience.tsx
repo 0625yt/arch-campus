@@ -141,7 +141,9 @@ export function PlansExperience() {
             <caption>한눈에 비교</caption>
             <thead>
               <tr>
-                <td />
+                <th scope="col">
+                  <span className="sr-only">기능</span>
+                </th>
                 {PLANS.map((plan) => (
                   <th key={plan.id} scope="col">
                     {plan.name}
@@ -269,7 +271,7 @@ const FAQ = [
   },
   {
     q: "휴대폰과 PC에서 같은 내용이 보이나요?",
-    a: "같은 계정으로 로그인하면 일정, 자료, 복습 카드가 어디서나 같아요. 내 AI로 만드는 건 PC 앱에서만 되고, 휴대폰에서는 arch의 AI를 써요.",
+    a: "계정에 저장한 일정·자료·복습 카드는 어느 기기에서나 같아요. PC 앱에서 내 AI로 만든 결과는 지금은 그 화면에만 보이고, 계정에 저장하는 기능은 준비하고 있어요.",
   },
   {
     q: "학교나 도서관 PC라 설치가 안 돼요.",

@@ -1632,6 +1632,13 @@
   color: var(--ink);
 }
 
+.startCardNote {
+  margin: -4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+  word-break: keep-all;
+}
+
 .startButtonQuiet {
   display: inline-flex;
   align-items: center;

@@ -65,10 +65,18 @@ const PATHS = [
   },
 ] as const;
 
+/** What the card costs. Connecting your own AI is free; Standard only adds capacity. */
 function planLabel(id: "free" | "byo" | "plus") {
   const plan = PLANS.find((p) => p.id === id);
-  if (!plan) return { name: "", price: "" };
-  return { name: plan.name, price: plan.month === 0 ? "0원" : `월 ${formatWon(plan.month)}` };
+  if (!plan || id === "free") return { name: "무료", price: "0원", note: "" };
+  if (id === "byo") {
+    return {
+      name: "연결은",
+      price: "무료",
+      note: `자료를 많이 쓰면 스탠다드 월 ${formatWon(plan.month)} (출시 후 예정)`,
+    };
+  }
+  return { name: plan.name, price: `월 ${formatWon(plan.month)}`, note: "정식 출시 후 예정 요금" };
 }
 
 /**
@@ -86,8 +94,8 @@ export function StartSection() {
           시작하세요
         </h2>
         <p className={styles.lede}>
-          지금은 무료 베타라 카드 등록 없이 모두 써 볼 수 있어요. 가격은 정식 출시 후 예정
-          금액이에요.
+          지금은 무료 베타라 카드 등록 없이 모두 써 볼 수 있어요. 베타가 끝나도 자동으로 결제되지
+          않아요.
         </p>
       </div>
 
@@ -103,6 +111,7 @@ export function StartSection() {
               <p className={styles.startCardPlan}>
                 {label.name} <strong>{label.price}</strong>
               </p>
+              {label.note && <p className={styles.startCardNote}>{label.note}</p>}
               <p className={styles.startCardBody}>{path.body}</p>
               <Link
                 href={path.href}

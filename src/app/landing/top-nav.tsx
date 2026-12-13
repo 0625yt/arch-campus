@@ -4,12 +4,24 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { AccountLink } from "../plans/account-link";
 import styles from "./home.module.css";
 
+const LANDING_LINKS = [
+  { href: "#why", label: "차별점" },
+  { href: "#story", label: "동작 방식" },
+  { href: "#highlights", label: "실제 화면" },
+] as const;
+
+/** On /plans the links stay on the page: signed-in students are sent from / to the dashboard. */
+const PLANS_LINKS = [
+  { href: "#install", label: "PC 앱" },
+  { href: "#pricing", label: "예정 요금" },
+  { href: "#faq", label: "자주 묻는 것" },
+] as const;
+
 /**
- * Landing and /plans share this bar. On /plans the section links go back to the landing.
+ * Landing and /plans share this bar. On /plans the links point to its own sections.
  * "구독 및 설치" stays visible on phones because it is the main next step.
  */
 export function TopNav({ onLanding = true }: { onLanding?: boolean }) {
-  const base = onLanding ? "" : "/";
   return (
     <header className={styles.nav}>
       <div className={styles.navInner}>
@@ -18,15 +30,11 @@ export function TopNav({ onLanding = true }: { onLanding?: boolean }) {
           arch
         </Link>
         <nav className={styles.navLinks} aria-label="주요 메뉴">
-          <a href={`${base}#why`} className={styles.navLink}>
-            차별점
-          </a>
-          <a href={`${base}#story`} className={styles.navLink}>
-            동작 방식
-          </a>
-          <a href={`${base}#highlights`} className={styles.navLink}>
-            실제 화면
-          </a>
+          {(onLanding ? LANDING_LINKS : PLANS_LINKS).map((link) => (
+            <a key={link.href} href={link.href} className={styles.navLink}>
+              {link.label}
+            </a>
+          ))}
           <ThemeToggle className="!h-11 !w-11 !border-transparent !bg-transparent" />
           {onLanding ? (
             <Link href="/login" className={styles.navLogin}>

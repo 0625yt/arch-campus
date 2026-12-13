@@ -34,8 +34,8 @@ export default function Home() {
               학기 자료를 한 번만 받아 일정, 요약, 문제, 복습으로 알아서 이어 줘요.
             </p>
             <p className={`${styles.heroOffer} ${styles.heroFade}`}>
-              <strong>{PRICE_LABEL}</strong>이면 한 학기 약 <strong>{SAVED_HOURS}시간</strong>을
-              아낄 수 있어요 (예상)
+              한 학기 약 <strong>{SAVED_HOURS}시간</strong>을 아낄 수 있어요 (예상). 정식 출시 후
+              예정 요금 <strong>{PRICE_LABEL}</strong>부터
             </p>
             <div className={`${styles.ctaRow} ${styles.heroFade}`}>
               <a href="#start" className={styles.ctaPrimary}>
@@ -47,7 +47,7 @@ export default function Home() {
               </Link>
             </div>
             <p className={`${styles.heroNote} ${styles.heroFade}`}>
-              베타 기간 무료, 카드 등록 없이 시작해요.{" "}
+              베타 기간 무료, 카드 등록 없이 시작하고 자동 결제도 없어요.{" "}
               <a href="#why" className={styles.heroNoteLink}>
                 시간 계산 기준 보기
                 <ChevronRight size={14} aria-hidden />

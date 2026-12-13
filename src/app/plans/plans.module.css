@@ -453,7 +453,11 @@ a.installOther {
   margin: 14px 0 0;
   font-size: 15px;
   font-weight: 600;
-  color: var(--cobalt);
+  color: var(--stage-cobalt);
+}
+
+.installMain :is(a, button):focus-visible {
+  outline-color: var(--stage-cobalt);
 }
 
 .phoneSteps {
@@ -849,6 +853,11 @@ a.installOther {
 .installMeta {
   font-size: 13px;
   color: var(--muted);
+}
+
+.installMeta a {
+  color: var(--stage-cobalt);
+  font-weight: 600;
 }
 
 .installFoot {

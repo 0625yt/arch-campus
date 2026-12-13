@@ -7,11 +7,12 @@ import { getDesktopBridge } from "@/lib/desktop-bridge";
 import { DESKTOP_DOWNLOADS } from "../landing/downloads";
 import { type GuideOs, InstallGuide } from "../landing/install-guide";
 import { useInstall } from "../landing/platform";
-import { jumpTo } from "./jump";
+import { focusSection } from "./jump";
 import styles from "./plans.module.css";
 import { useSignedIn } from "./use-signed-in";
 
 const PAGE_URL = "https://archcampus.kr/plans#install";
+const RELEASES_URL = "https://github.com/0625yt/arch-campus/releases/latest";
 
 const PHONE_STEPS = {
   ios: ["Safari 아래쪽 공유 버튼을 누르고", "홈 화면에 추가를 골라요"],
@@ -22,15 +23,15 @@ const PHONE_STEPS = {
 const AIS = [
   {
     name: "Claude",
-    need: "Claude Code를 쓸 수 있는 Claude 유료 요금제(Pro 이상), 그리고 PC에 Claude Code 설치",
+    need: "PC에 Claude Code 설치, 그리고 Claude Code를 쓸 수 있는 Claude 유료 요금제(Pro 이상)",
   },
   {
     name: "ChatGPT",
-    need: "ChatGPT 계정과 PC에 Codex 설치. 쓸 수 있는 양은 내 ChatGPT 요금제를 따라요",
+    need: "PC에 Codex CLI 설치, 그리고 Codex를 쓸 수 있는 ChatGPT 계정. 쓸 수 있는 양은 내 요금제를 따라요",
   },
   {
     name: "Gemini",
-    need: "Google AI Studio에서 만든 API 키. 무료 키는 사용량이 적고, 넘기면 Google 요금이 나올 수 있어요",
+    need: "Google AI Studio에서 만든 Gemini API 키. 무료 한도를 넘으면 요청이 제한되고, 결제를 설정한 프로젝트는 Google 요금이 나와요",
   },
 ] as const;
 
@@ -41,9 +42,12 @@ const AFTER_STEPS = [
   },
   {
     title: "내 AI 연결 확인",
-    body: "첫 실행 도우미에서 AI를 고르고, 그 회사 화면에서 로그인하면 '연결됨'이 떠요.",
+    body: "첫 실행 도우미에서 AI를 골라요. Claude·ChatGPT는 그 회사 화면에서 로그인, Gemini는 API 키를 넣어요.",
   },
-  { title: "강의자료로 첫 요약 보기", body: "자료 하나를 넣으면 내 AI가 요약과 문제를 만들어요." },
+  {
+    title: "첫 요약 만들어 보기",
+    body: "설정의 '내 PC의 AI'에 강의 내용을 붙여 넣으면 내 AI가 요약·질문 답·문제를 만들어요.",
+  },
 ] as const;
 
 /** In-app browsers (KakaoTalk, Naver, Instagram…) often block file downloads. */
@@ -61,12 +65,14 @@ export function InstallPanel() {
   const { canPrompt, platform, installed, prompt } = useInstall();
   const [inDesktopApp, setInDesktopApp] = useState(false);
   const [inApp, setInApp] = useState(false);
+  const [ready, setReady] = useState(false);
   const [chosenOs, setChosenOs] = useState<GuideOs | null>(null);
   const [showDesktopOnPhone, setShowDesktopOnPhone] = useState(false);
 
   useEffect(() => {
     setInDesktopApp(getDesktopBridge() !== null);
     setInApp(isInAppBrowser());
+    setReady(true);
   }, []);
 
   const phone = platform === "ios" || platform === "android";
@@ -77,7 +83,7 @@ export function InstallPanel() {
 
   function openGuide(next: GuideOs) {
     setChosenOs(next);
-    window.setTimeout(() => jumpTo("install-guide"), 120);
+    window.setTimeout(() => focusSection("install-guide"), 120);
   }
 
   if (inDesktopApp) {
@@ -123,7 +129,7 @@ export function InstallPanel() {
         </fieldset>
       </div>
 
-      {!detectedOs && !phone && (
+      {ready && !detectedOs && !phone && (
         <p className={styles.installBody}>
           기기를 확인하지 못했어요. Mac이나 Windows를 직접 골라 주세요. 그 밖의 기기에서는 웹으로 쓸
           수 있어요.
@@ -133,8 +139,9 @@ export function InstallPanel() {
       <p className={styles.warn}>
         <TriangleAlert size={17} aria-hidden />
         <span>
-          베타 설치 파일은 아직 서명 전이라, 처음 열 때 컴퓨터가 한 번 막아요. 아래 그림 안내대로
-          열면 1분이면 끝나요.
+          베타 설치 파일은 아직 서명 전이에요(Mac은 Apple 공증 전, Windows는 코드 서명 전). 처음 열
+          때 경고가 뜨고, 학교·회사 PC는 정책 때문에 설치가 막힐 수 있어요. 아래 그림 안내를 먼저
+          확인해 주세요.
         </span>
       </p>
 
@@ -195,10 +202,13 @@ export function InstallPanel() {
           )}
         </>
       ) : (
-        desktopCard
+        <>
+          <AiNeeds />
+          {desktopCard}
+        </>
       )}
 
-      <AiNeeds />
+      {phone && <AiNeeds />}
 
       <ol className={styles.after} aria-label="설치한 다음">
         {AFTER_STEPS.map((step, index) => (
@@ -281,8 +291,15 @@ function DownloadButtons({ os, onDownload }: { os: GuideOs; onDownload: (os: Gui
       )}
       <span className={styles.installMeta}>
         {os === "windows"
-          ? "Windows 10·11 (64비트)"
-          : "모르면 Apple 칩을 고르세요 (2020년 말 이후 Mac)"}
+          ? "Windows 64비트(x64)용"
+          : "칩 종류는 Apple 메뉴 → 이 Mac에 관하여에서 확인해요"}
+      </span>
+      <span className={styles.installMeta}>
+        받기가 안 되면{" "}
+        <a href={RELEASES_URL} target="_blank" rel="noreferrer">
+          공식 배포 페이지
+        </a>
+        에서 받아요
       </span>
     </div>
   );
@@ -304,8 +321,9 @@ function SendToPc() {
         text: "PC에서 이 링크를 열면 arch 설치 파일을 받을 수 있어요.",
         url: PAGE_URL,
       });
-    } catch {
-      // Closing the share sheet throws; nothing to do.
+    } catch (error) {
+      // Closing the share sheet is not a failure; anything else falls back to copy.
+      if (!(error instanceof DOMException && error.name === "AbortError")) void copy();
     }
   }
 
