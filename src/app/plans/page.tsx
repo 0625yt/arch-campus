@@ -6,7 +6,7 @@ import { PlansExperience } from "./plans-experience";
 export const dynamic = "force-static";
 
 export const metadata: Metadata = {
-  title: "구독 및 설치 · arch",
+  title: "구독 및 설치",
   description:
     "arch 요금제와 설치형 앱 받기. 일정 관리는 무료, AI는 이미 쓰는 구독을 연결하거나 arch의 AI로.",
 };

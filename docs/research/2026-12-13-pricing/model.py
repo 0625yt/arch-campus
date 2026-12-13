@@ -112,7 +112,7 @@ def fixed(mau):
     misc = 30000 + mau * 2          # upstash, email, monitoring, domain
     signing = 129000 / 12 + 10 * FX  # Apple Developer yearly + Windows cloud signing
     tax_agent = 100000 if mau >= 1000 else 50000
-    dev_ai = 300000                  # Claude/ChatGPT subscriptions used for development
+    dev_ai = 150000                  # Claude/ChatGPT subscriptions used for development
     return vercel + supabase + misc + signing + tax_agent + dev_ai
 
 print("\n== 고정비(월) ==")
