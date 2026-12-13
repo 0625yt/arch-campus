@@ -40,7 +40,8 @@ export async function proxy(request: NextRequest) {
     pathname === "/terms" ||
     pathname.startsWith("/terms/") ||
     pathname === "/privacy" ||
-    pathname.startsWith("/privacy/");
+    pathname.startsWith("/privacy/") ||
+    pathname === "/plans";
   if (isAuthFreePublicPage) return response;
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;

@@ -1614,6 +1614,60 @@
   color: var(--cobalt);
 }
 
+.startGrid[data-cols="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.startCardPlan {
+  margin: 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.startCardPlan strong {
+  margin-left: 4px;
+  font-size: 22px;
+  font-weight: 720;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+.startCardNote {
+  margin: -4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+  word-break: keep-all;
+}
+
+.startButtonQuiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--pearl);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+}
+
+.startMore {
+  margin: 18px 0 0;
+}
+
+.startMore a {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--cobalt);
+}
+
 .startCardBody {
   flex: 1;
   margin: 0;
@@ -1882,6 +1936,10 @@
     grid-template-columns: 1fr 1fr;
   }
 
+  .startGrid[data-cols="3"] {
+    grid-template-columns: 1fr;
+  }
+
   .startFeatures {
     gap: 20px 24px;
   }
@@ -1922,7 +1980,8 @@
     grid-template-columns: 1fr;
   }
 
-  .startGrid {
+  .startGrid,
+  .startGrid[data-cols="3"] {
     grid-template-columns: 1fr;
   }
 
@@ -1986,4 +2045,10 @@
     transition: none;
     animation: none;
   }
+}
+
+.offerMeta a {
+  color: var(--cobalt);
+  font-weight: 600;
+  white-space: nowrap;
 }

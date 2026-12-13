@@ -1,6 +1,14 @@
 "use client";
 
-import { ArrowUpRight, BarChart3, History, LogOut, Settings2, UserRound } from "lucide-react";
+import {
+  ArrowUpRight,
+  BarChart3,
+  CreditCard,
+  History,
+  LogOut,
+  Settings2,
+  UserRound,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
@@ -204,6 +212,11 @@ export function ProfileMenu() {
             >
               <BarChart3 aria-hidden size={17} strokeWidth={1.7} />
               <span>성적·학기 목표</span>
+              <ArrowUpRight aria-hidden size={15} className={styles.menuArrow} />
+            </Link>
+            <Link href="/plans" onClick={() => setOpenedOnPath(null)} className={styles.menuLink}>
+              <CreditCard aria-hidden size={17} strokeWidth={1.7} />
+              <span>구독 및 설치</span>
               <ArrowUpRight aria-hidden size={15} className={styles.menuArrow} />
             </Link>
             <Link

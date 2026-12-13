@@ -229,7 +229,7 @@ function Scene({
               href={lecturesHref(state.slot.courseId)}
               className={`${PRIMARY} bg-white text-[#1D1D1F]`}
             >
-              녹음 시작
+              녹음 올리기
             </Link>
             <Link
               href={courseHref(state.slot.courseId)}

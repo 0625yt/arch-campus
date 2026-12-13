@@ -1,11 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ config: vi.fn(), dispatch: vi.fn(), digest: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  config: vi.fn(),
+  dispatch: vi.fn(),
+  digest: vi.fn(),
+  purge: vi.fn(),
+}));
 vi.mock("@/lib/push", () => ({ getPushConfig: mocks.config }));
 vi.mock("@/lib/services/push-reminders", () => ({ dispatchPushReminders: mocks.dispatch }));
 vi.mock("@/lib/services/daily-digest", () => ({ dispatchDailyDigests: mocks.digest }));
 vi.mock("@/lib/data/lecture-recordings", () => ({
-  purgeExpiredLectureAudioForAllOwners: vi.fn().mockResolvedValue(0),
+  purgeExpiredLectureAudioForAllOwners: mocks.purge,
 }));
 
 import { GET, POST } from "./route";
@@ -24,6 +29,8 @@ describe("scheduled reminder worker", () => {
     mocks.config.mockReturnValue({ publicKey: "key" });
     mocks.dispatch.mockResolvedValue({ sent: 1, retried: 0, closed: 0 });
     mocks.digest.mockResolvedValue({ sent: 0, skipped: 1, retried: 0, closed: 0 });
+    // resetAllMocks clears this too; the route purges on minutes ending in 7.
+    mocks.purge.mockResolvedValue(0);
   });
   afterEach(() => vi.unstubAllEnvs());
   it("rejects missing configuration and bad worker credentials without claiming deliveries", async () => {
@@ -55,5 +62,16 @@ describe("scheduled reminder worker", () => {
     const response = await POST(request());
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ ok: true, sent: 1, digest: null });
+  });
+  it("still answers when the lecture audio purge runs (minutes ending in 7)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-13T05:07:00Z"));
+    try {
+      const response = await POST(request());
+      expect(response.status).toBe(200);
+      expect(mocks.purge).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

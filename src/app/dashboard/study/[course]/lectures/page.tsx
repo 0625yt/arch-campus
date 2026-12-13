@@ -59,7 +59,8 @@ export default async function LectureListPage({ params }: { params: Promise<{ co
       <header className="mb-5">
         <h1 className="text-2xl font-semibold text-fg sm:text-3xl">강의 녹음</h1>
         <p className="mt-1.5 text-sm text-fg-muted">
-          녹음하면 받아쓰기, 핵심 요약, 교수님 강조 포인트를 정리하고 이 과목 강의자료와 이어 줘요.
+          녹음 파일이나 받아쓴 글을 올리면 핵심 요약, 교수님 강조 포인트를 정리하고 이 과목
+          강의자료와 이어 줘요.
         </p>
       </header>
 
@@ -75,7 +76,7 @@ export default async function LectureListPage({ params }: { params: Promise<{ co
         {recordings.length === 0 ? (
           <div className="mt-3 flex items-center gap-3 rounded-xl border border-dashed border-line-strong px-4 py-6 text-sm text-fg-muted">
             <FileAudio size={18} aria-hidden />
-            아직 녹음이 없어요. 다음 수업에서 녹음 버튼을 눌러 보세요.
+            아직 올린 강의가 없어요. 녹음 파일이나 받아쓴 글을 올려 보세요.
           </div>
         ) : (
           <ul className="mt-3 divide-y divide-line overflow-hidden rounded-xl border border-line bg-bg">

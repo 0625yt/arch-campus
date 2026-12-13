@@ -1,9 +1,12 @@
 /**
  * 랜딩의 가격·시간 문구를 한곳에서 바꾸기 위한 값.
- * 가격은 아직 정하지 않았다. 정해지면 PRICE_LABEL만 바꾼다.
+ * 가격은 src/lib/plans.ts가 한 곳에서 정한다. 여기서는 가장 싼 유료 요금제를 쓴다.
  * 시간은 실측이 아닌 예상치라 화면에도 계산 기준을 같이 보여 준다.
  */
-export const PRICE_LABEL = "월 ○,○○○원";
+import { formatWon, PLANS } from "@/lib/plans";
+
+const cheapestPaid = Math.min(...PLANS.filter((p) => p.month > 0).map((p) => p.month));
+export const PRICE_LABEL = `월 ${formatWon(cheapestPaid)}`;
 
 export const ESTIMATE_BASIS =
   "과목 5개, 15주, 시험·과제 6번인 한 학기 기준 예상치예요. 실제로 잰 값은 아니고 사람마다 달라요.";

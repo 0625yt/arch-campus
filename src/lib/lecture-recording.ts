@@ -64,6 +64,12 @@ export function validateLectureUpload(input: {
   mime: string | null;
   sizeBytes: number;
   durationSeconds: number;
+  /**
+   * Audio sent for paid transcription is always capped to one window. Only an old in-app
+   * draft organised from its free live transcript (no audio upload) may be longer.
+   */
+  source?: "record" | "upload";
+  uploadAudio?: boolean;
 }): string | null {
   if (!input.mime) return "녹음 파일 형식을 알 수 없어요. m4a·mp3·webm·wav 파일을 올려 주세요.";
   if (!Number.isFinite(input.sizeBytes) || input.sizeBytes <= 0) return "빈 파일이에요.";
@@ -72,6 +78,12 @@ export function validateLectureUpload(input: {
   if (!Number.isFinite(input.durationSeconds) || input.durationSeconds < 1)
     return "녹음 길이를 확인하지 못했어요.";
   if (input.durationSeconds > LECTURE_MAX_SECONDS) return "4시간이 넘는 녹음은 나눠서 올려 주세요.";
+  // One transcription window per file: longer files re-send the whole audio per window.
+  if (
+    (input.source !== "record" || input.uploadAudio !== false) &&
+    input.durationSeconds > TRANSCRIBE_WINDOW_SECONDS
+  )
+    return "90분이 넘는 녹음 파일은 나눠서 올려 주세요. 받아쓴 글(txt)은 길어도 괜찮아요.";
   // A declared length far shorter than the file would under-count the monthly minutes.
   if (input.sizeBytes / input.durationSeconds > MAX_BYTES_PER_SECOND)
     return "녹음 길이와 파일 크기가 맞지 않아요. 파일을 다시 선택해 주세요.";
@@ -536,4 +548,240 @@ export function kstMonthStartIso(now = new Date()): string {
 /** Audio input is billed per second (32 tokens/s) at the audio rate. */
 export function audioInputTokens(durationSeconds: number): number {
   return Math.ceil(durationSeconds) * 32;
+}
+
+/** Text transcripts students export from ClovaNote, phone voice memos, or subtitle files. */
+export const TRANSCRIPT_FILE_EXTENSIONS = ["txt", "srt", "vtt"] as const;
+/** A semester lecture transcript is far below this; larger text is almost surely not one. */
+export const TRANSCRIPT_FILE_MAX_BYTES = 2 * 1024 * 1024;
+/** Upper bound on transcript characters the server accepts (about 4 hours of speech). */
+export const TRANSCRIPT_MAX_CHARS = 400_000;
+/** Korean lecture speech averages about 6 characters per second (used only without timestamps). */
+const SPOKEN_CHARS_PER_SECOND = 6;
+export const SEGMENT_MAX_CHARS = 2000;
+export const SEGMENT_MAX_COUNT = 5000;
+
+export function isTranscriptFile(name: string, mime = ""): boolean {
+  const ext = name.toLowerCase().split(".").pop() ?? "";
+  if ((TRANSCRIPT_FILE_EXTENSIONS as readonly string[]).includes(ext)) return true;
+  const base = mime.split(";")[0].trim().toLowerCase();
+  return base === "text/plain" || base === "text/vtt" || base === "application/x-subrip";
+}
+
+/** UTF-8 first; Korean Windows exports (CP949/EUC-KR) fall back to euc-kr. */
+export function decodeTranscriptBytes(bytes: ArrayBuffer): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("euc-kr").decode(bytes);
+  }
+}
+
+export interface ParsedTranscriptFile {
+  segments: TranscriptSegmentT[];
+  durationSeconds: number;
+  /** false when the file had no timestamps and times were estimated from text length. */
+  timed: boolean;
+  /** true when the text did not fit in SEGMENT_MAX_COUNT segments or TRANSCRIPT_MAX_CHARS. */
+  truncated: boolean;
+}
+
+// A clock needs two-digit minutes/seconds so ratios like "1:1" or "2:3" are never times.
+const CLOCK = String.raw`\d{1,3}:\d{2}(?::\d{2})?`;
+// "[00:12] 텍스트" or "00:12 텍스트" at the very start of a line.
+const INLINE_TIME_RE = new RegExp(
+  String.raw`^(?:\[(${CLOCK})(?:[.,]\d{1,3})?\]|(${CLOCK})(?=\s))\s?[-–:]?\s?(.*)$`,
+  "u",
+);
+// ClovaNote style header: "참석자 1 00:12" or a short name, with the speech on the next lines.
+const SPEAKER_TIME_RE = new RegExp(
+  String.raw`^((?:참석자|화자|Speaker)\s?\d{1,3}|[가-힣A-Za-z][가-힣A-Za-z.]{0,11}(?: [가-힣A-Za-z.]{1,12})?)\s(${CLOCK})$`,
+  "u",
+);
+// SRT/VTT cue timing: "00:00:01,000 --> 00:00:04,000"
+const CUE_RE = new RegExp(String.raw`^(${CLOCK})(?:[.,]\d{1,3})?\s?-->\s?(${CLOCK})?`, "u");
+const VTT_META_RE = /^(?:WEBVTT\b|Kind:|Language:|Region:|STYLE\b|NOTE\b)/u;
+const CUE_TAG_RE = /<\/?(?:v|c|i|b|u|lang|ruby|rt)(?:[\s.][^>]*)?>|<\d{1,2}:\d{2}[^>]*>/giu;
+
+function pushSegment(
+  out: TranscriptSegmentT[],
+  start: number,
+  text: string,
+  subtitles = false,
+): boolean {
+  // Cue tags exist only in subtitle files; plain lecture text may quote HTML on purpose.
+  const clean = (subtitles ? text.replace(CUE_TAG_RE, "") : text).replace(/\s+/g, " ").trim();
+  if (!clean) return true;
+  const at = Math.min(Math.max(0, Math.floor(start)), LECTURE_MAX_SECONDS);
+  for (let i = 0; i < clean.length; i += SEGMENT_MAX_CHARS) {
+    if (out.length >= SEGMENT_MAX_COUNT) return false;
+    out.push({ start: at, text: clean.slice(i, i + SEGMENT_MAX_CHARS) });
+  }
+  return true;
+}
+
+function clockStart(match: RegExpExecArray | null, ...groups: number[]): number | null {
+  if (!match) return null;
+  for (const g of groups) if (match[g]) return parseClock(match[g]);
+  return null;
+}
+
+/**
+ * Turns an exported transcript into segments. Timestamps are kept when present
+ * (inline, speaker header, or subtitle cues); lines before the first timestamp are
+ * treated as a title/date header and dropped. Plain text without times is split into
+ * paragraphs and times are estimated from text length (the UI says so).
+ */
+export function parseTranscriptFile(raw: string): ParsedTranscriptFile {
+  const lines = raw
+    .replace(/^﻿/, "")
+    .slice(0, TRANSCRIPT_MAX_CHARS * 2)
+    .split(/\r?\n/)
+    .map((l) => l.trim());
+  const segments: TranscriptSegmentT[] = [];
+  let pendingStart: number | null = null;
+  let buffer: string[] = [];
+  let timedCount = 0;
+  let last = 0;
+  let lastEnd = 0;
+  let inNote = false;
+  let fits = raw.length <= TRANSCRIPT_MAX_CHARS * 2;
+  let subtitles = false;
+  // Cue timings and speaker headers are strong signals; one is enough to trust the times.
+  let strongTimes = false;
+
+  const flush = () => {
+    if (pendingStart !== null && buffer.length && fits) {
+      fits = pushSegment(segments, pendingStart, buffer.join(" "), subtitles);
+    }
+    buffer = [];
+  };
+  const startAt = (at: number) => {
+    flush();
+    timedCount += 1;
+    // Times never go backwards; a jump back keeps the previous time instead of eating text.
+    pendingStart = Math.max(at, last);
+    last = pendingStart;
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line) {
+      flush();
+      inNote = false;
+      continue;
+    }
+    // VTT header lines only before the first cue; later "Kind:" is speech.
+    if (!subtitles && VTT_META_RE.test(line)) {
+      flush();
+      inNote = /^(?:NOTE|STYLE)\b/u.test(line);
+      continue;
+    }
+    if (inNote) continue;
+    const cue = CUE_RE.exec(line);
+    if (cue) {
+      const at = clockStart(cue, 1);
+      if (at !== null) {
+        subtitles = true;
+        strongTimes = true;
+        startAt(at);
+        const end = clockStart(cue, 2);
+        if (end !== null && end > lastEnd) lastEnd = end;
+        continue;
+      }
+    }
+    // An SRT cue number is a digit-only line directly above a cue timing line.
+    if (/^\d+$/.test(line) && CUE_RE.test(lines[i + 1] ?? "")) continue;
+    const speakerAt = clockStart(SPEAKER_TIME_RE.exec(line), 2);
+    if (speakerAt !== null) {
+      strongTimes = true;
+      startAt(speakerAt);
+      continue;
+    }
+    const inline = INLINE_TIME_RE.exec(line);
+    const inlineAt = clockStart(inline, 1, 2);
+    if (inline && inlineAt !== null) {
+      startAt(inlineAt);
+      if (inline[3]?.trim()) buffer.push(inline[3].trim());
+      continue;
+    }
+    // Before any timestamp the line is a header (title, date); keep it only for untimed text.
+    if (pendingStart === null) continue;
+    buffer.push(line);
+  }
+  flush();
+
+  if ((timedCount >= 2 || (strongTimes && timedCount >= 1)) && segments.length) {
+    const tail = segments.at(-1);
+    const tailSeconds = tail ? Math.ceil(tail.text.length / SPOKEN_CHARS_PER_SECOND) : 0;
+    const durationSeconds = Math.min(
+      LECTURE_MAX_SECONDS,
+      Math.max(1, lastEnd, (tail?.start ?? 0) + tailSeconds),
+    );
+    return { segments, durationSeconds, timed: true, truncated: !fits };
+  }
+
+  // No usable timestamps: paragraphs with estimated times.
+  const text = raw.replace(/^﻿/, "");
+  const paragraphs = text
+    .slice(0, TRANSCRIPT_MAX_CHARS)
+    .split(/\r?\n\s*\r?\n/)
+    .map((p) => p.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  const estimated: TranscriptSegmentT[] = [];
+  let clock = 0;
+  let estimatedFits = text.length <= TRANSCRIPT_MAX_CHARS;
+  for (const paragraph of paragraphs) {
+    if (!pushSegment(estimated, clock, paragraph)) {
+      estimatedFits = false;
+      break;
+    }
+    clock += paragraph.length / SPOKEN_CHARS_PER_SECOND;
+  }
+  return {
+    segments: estimated,
+    durationSeconds: Math.min(LECTURE_MAX_SECONDS, Math.max(1, Math.ceil(clock))),
+    timed: false,
+    truncated: !estimatedFits,
+  };
+}
+
+/**
+ * Server-side normalisation of a student transcript: masks personal info across
+ * segment boundaries (same-start pieces are joined first), re-splits to the schema
+ * limit and drops empty text. Returns null when the result breaks the limits.
+ */
+export function normalizeUploadedTranscript(
+  segments: TranscriptSegmentT[],
+  mask: (text: string) => string,
+): TranscriptSegmentT[] | null {
+  // Limits are checked before masking so a hostile payload cannot keep the regexes busy.
+  if (segments.length > SEGMENT_MAX_COUNT) return null;
+  let rawChars = 0;
+  for (const seg of segments) rawChars += seg.text.length;
+  if (rawChars > TRANSCRIPT_MAX_CHARS) return null;
+  // Pieces of one utterance share a start; rejoin them (with a space, so words never fuse)
+  // up to a bounded size so a number split across pieces is masked as a whole.
+  const GROUP_MAX_CHARS = SEGMENT_MAX_CHARS * 4;
+  const groups: TranscriptSegmentT[] = [];
+  for (const seg of segments) {
+    const prev = groups.at(-1);
+    if (prev && prev.start === seg.start && prev.text.length + seg.text.length < GROUP_MAX_CHARS) {
+      // A piece cut at exactly the segment limit is the same sentence; anything else is a
+      // separate cue that happens to share the second.
+      prev.text += prev.text.length % SEGMENT_MAX_CHARS === 0 ? seg.text : ` ${seg.text}`;
+    } else groups.push({ ...seg });
+  }
+  const out: TranscriptSegmentT[] = [];
+  let chars = 0;
+  for (const group of groups) {
+    const text = mask(group.text).replace(/\s+/g, " ").trim();
+    chars += text.length;
+    for (let i = 0; i < text.length; i += SEGMENT_MAX_CHARS) {
+      out.push({ start: group.start, text: text.slice(i, i + SEGMENT_MAX_CHARS) });
+    }
+  }
+  if (out.length > SEGMENT_MAX_COUNT || chars > TRANSCRIPT_MAX_CHARS) return null;
+  const valid = TranscriptSegment.array().safeParse(out);
+  return valid.success ? valid.data : null;
 }

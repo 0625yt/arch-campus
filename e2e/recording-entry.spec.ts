@@ -9,7 +9,7 @@ test("수업 시간에는 홈의 수업 카드에서 바로 녹음을 시작한�
   await page.clock.setFixedTime(new Date("2026-12-07T00:30:00Z"));
   await page.goto("/dev/campus-preview");
   const card = page.getByRole("region", { name: "지금 수업", exact: true });
-  const record = card.getByRole("link", { name: "녹음 시작" });
+  const record = card.getByRole("link", { name: "녹음 올리기" });
   await expect(record).toBeVisible();
   await expect(record).toHaveAttribute("href", /\/dashboard\/study\/[^/]+\/lectures$/);
   expect((await record.boundingBox())?.height).toBeGreaterThanOrEqual(44);
@@ -22,7 +22,7 @@ test("수업이 아닐 때는 녹음 대신 과목 자료를 보여준다", asyn
   await page.goto("/dev/campus-preview");
   const card = page.getByRole("region", { name: "지금 할 일", exact: true });
   await expect(card.getByRole("link", { name: /과목 자료/ })).toBeVisible();
-  await expect(card.getByRole("link", { name: "녹음 시작" })).toHaveCount(0);
+  await expect(card.getByRole("link", { name: "녹음 올리기" })).toHaveCount(0);
 });
 
 test("일정에서 수업을 누르면 이 수업 녹음으로 들어간다", async ({ page }) => {
@@ -45,7 +45,7 @@ test("일정에서 수업을 누르면 이 수업 녹음으로 들어간다", as
   );
   await page.goto("/dev/campus-preview?view=calendar&scale=agenda");
   await page.getByRole("button", { name: /09:00 운영체제/ }).click();
-  await expect(page.getByRole("link", { name: "이 수업 녹음" })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "이 수업 녹음 올리기" })).toHaveAttribute(
     "href",
     "/dashboard/study/course-os/lectures",
   );

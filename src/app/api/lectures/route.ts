@@ -10,13 +10,19 @@ import {
   LECTURE_TITLE_MAX,
   LectureBookmarks,
   normalizeAudioMime,
+  normalizeUploadedTranscript,
+  TRANSCRIPT_FILE_MAX_BYTES,
   TranscriptSegment,
   validateLectureUpload,
 } from "@/lib/lecture-recording";
 import { guardRateLimit } from "@/lib/ratelimit";
+import { maskPersonalInfo } from "@/lib/sanitize";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
+
+/** Stored as the row's mime type for transcript-only lectures (no audio file anywhere). */
+const TRANSCRIPT_MIME = "text/plain";
 
 const Body = z
   .object({
@@ -33,6 +39,8 @@ const Body = z
     uploadAudio: z.boolean().default(true),
     /** Free in-browser transcript; required when the audio is not uploaded. */
     liveTranscript: z.array(TranscriptSegment).max(5000).optional(),
+    /** A transcript file (txt·srt·vtt) the student exported; no audio, no transcription cost. */
+    transcriptFile: z.boolean().default(false),
     consent: z.literal(true),
   })
   .strict();
@@ -63,17 +71,43 @@ export async function POST(req: Request) {
     );
   }
   const body = parsed.data;
-  const mime = normalizeAudioMime(body.mimeType, body.filename);
-  const invalid = validateLectureUpload({
-    mime,
-    sizeBytes: body.sizeBytes,
-    durationSeconds: body.durationSeconds,
-  });
+  if (body.transcriptFile && body.uploadAudio) {
+    return NextResponse.json({ ok: false, error: "요청 형식이 올바르지 않아요." }, { status: 400 });
+  }
+  const mime = body.transcriptFile
+    ? TRANSCRIPT_MIME
+    : normalizeAudioMime(body.mimeType, body.filename);
+  const invalid = body.transcriptFile
+    ? body.sizeBytes > TRANSCRIPT_FILE_MAX_BYTES
+      ? "받아쓴 글 파일이 너무 커요. 2MB 이하로 올려 주세요."
+      : null
+    : validateLectureUpload({
+        mime,
+        sizeBytes: body.sizeBytes,
+        durationSeconds: body.durationSeconds,
+        source: body.source,
+        uploadAudio: body.uploadAudio,
+      });
   if (invalid || !mime) return NextResponse.json({ ok: false, error: invalid }, { status: 422 });
-  const live = body.uploadAudio ? [] : (body.liveTranscript ?? []);
+  // Transcript text is masked on the server (across segment boundaries) before it is stored
+  // or sent to a model, then re-validated against the stored schema.
+  const live = body.uploadAudio
+    ? []
+    : normalizeUploadedTranscript(body.liveTranscript ?? [], maskPersonalInfo);
+  if (live === null) {
+    return NextResponse.json(
+      { ok: false, error: "받아쓴 글이 너무 길어요. 강의를 나눠서 올려 주세요." },
+      { status: 413 },
+    );
+  }
   if (!body.uploadAudio && live.length === 0) {
     return NextResponse.json(
-      { ok: false, error: "실시간 받아쓰기 내용이 없어요. 정확한 받아쓰기로 진행해 주세요." },
+      {
+        ok: false,
+        error: body.transcriptFile
+          ? "파일에서 받아쓴 글을 찾지 못했어요."
+          : "실시간 받아쓰기 내용이 없어요. 정확한 받아쓰기로 진행해 주세요.",
+      },
       { status: 422 },
     );
   }

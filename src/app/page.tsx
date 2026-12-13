@@ -1,7 +1,5 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { BrandMark } from "@/components/brand-mark";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { CompareSection } from "./landing/compare-section";
 import { HeroDevice } from "./landing/hero-device";
 import { Highlights } from "./landing/highlights";
@@ -10,6 +8,7 @@ import { StartSection } from "./landing/install";
 import { PRICE_LABEL, SAVED_HOURS } from "./landing/offer";
 import { PromiseSection } from "./landing/promise-section";
 import { SemesterStory } from "./landing/semester-story";
+import { SiteFooter, TopNav } from "./landing/top-nav";
 
 export const dynamic = "force-static";
 
@@ -35,8 +34,9 @@ export default function Home() {
               학기 자료를 한 번만 받아 일정, 요약, 문제, 복습으로 알아서 이어 줘요.
             </p>
             <p className={`${styles.heroOffer} ${styles.heroFade}`}>
-              <strong>{PRICE_LABEL}</strong>이면 한 학기 약 <strong>{SAVED_HOURS}시간</strong>을
-              아낄 수 있어요 (예상)
+              한 학기 약 <strong>{SAVED_HOURS}시간</strong>을 아낄 수 있어요 (예상). 지금은 베타라
+              무료, PC 앱에서 내 AI 연결도 무료예요. 자료 한도를 늘리는 스탠다드는 출시 후{" "}
+              <strong>{PRICE_LABEL}</strong> 예정
             </p>
             <div className={`${styles.ctaRow} ${styles.heroFade}`}>
               <a href="#start" className={styles.ctaPrimary}>
@@ -48,7 +48,7 @@ export default function Home() {
               </Link>
             </div>
             <p className={`${styles.heroNote} ${styles.heroFade}`}>
-              베타 기간 무료, 카드 등록 없이 시작해요.{" "}
+              베타 기간 무료, 카드 등록 없이 시작하고 자동 결제도 없어요.{" "}
               <a href="#why" className={styles.heroNoteLink}>
                 시간 계산 기준 보기
                 <ChevronRight size={14} aria-hidden />
@@ -72,9 +72,9 @@ export default function Home() {
               이번 학기부터.
             </h2>
             <div className={styles.ctaRow}>
-              <a href="#start" className={styles.ctaPrimary}>
-                앱 받고 시작하기
-              </a>
+              <Link href="/plans" className={styles.ctaPrimary}>
+                구독 및 설치 보기
+              </Link>
               <Link href={START_HREF} className={styles.ctaText}>
                 무료로 시작하기
                 <ChevronRight size={18} aria-hidden />
@@ -87,52 +87,7 @@ export default function Home() {
           </div>
         </section>
       </main>
-      <Footer />
+      <SiteFooter />
     </div>
-  );
-}
-
-function TopNav() {
-  return (
-    <header className={styles.nav}>
-      <div className={styles.navInner}>
-        <Link href="/" className={styles.brand} aria-label="arch 처음으로">
-          <BrandMark size={22} />
-          arch
-        </Link>
-        <nav className={styles.navLinks} aria-label="주요 메뉴">
-          <a href="#why" className={styles.navLink}>
-            차별점
-          </a>
-          <a href="#story" className={styles.navLink}>
-            동작 방식
-          </a>
-          <a href="#highlights" className={styles.navLink}>
-            실제 화면
-          </a>
-          <ThemeToggle className="!h-11 !w-11 !border-transparent !bg-transparent" />
-          <Link href="/login" className={styles.navLogin}>
-            로그인
-          </Link>
-          <a href="#start" className={styles.navStart}>
-            앱 받기
-          </a>
-        </nav>
-      </div>
-    </header>
-  );
-}
-
-function Footer() {
-  return (
-    <footer className={styles.footer}>
-      <div className={styles.footerInner}>
-        <span>arch, 일정부터 복습까지 한곳에</span>
-        <span className="flex gap-5">
-          <Link href="/terms">이용약관</Link>
-          <Link href="/privacy">개인정보처리방침</Link>
-        </span>
-      </div>
-    </footer>
   );
 }

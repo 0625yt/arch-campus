@@ -343,6 +343,8 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
   const dropped: ReturnType<typeof validateEvidence>["dropped"] = [];
   const aggregated: QuizQuestionT[] = [];
   let firstResult: Awaited<ReturnType<typeof generate>> | null = null;
+  // Priced per request: long-context surcharges apply to one request, never to a job total.
+  let generationCostUsd = 0;
   let totalUsage = {
     inputTokens: 0,
     outputTokens: 0,
@@ -357,6 +359,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
   for (const r of successResults) {
     const res = r.result;
     if (!firstResult) firstResult = res;
+    generationCostUsd += estimateCost(res.usage, res.modelId);
     totalUsage = {
       inputTokens: totalUsage.inputTokens + res.usage.inputTokens,
       outputTokens: totalUsage.outputTokens + res.usage.outputTokens,
@@ -394,7 +397,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
       materialId: primary.materialId,
       modelId: firstResult?.modelId ?? getModelIdFor("quiz"),
       usage: totalUsage,
-      cost: estimateCost(totalUsage, firstResult?.modelId ?? getModelIdFor("quiz")),
+      cost: generationCostUsd,
       status: "rejected",
       errorMessage: firstReject.reason,
     });
@@ -406,7 +409,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
       materialId: primary.materialId,
       modelId: firstResult?.modelId ?? getModelIdFor("quiz"),
       usage: totalUsage,
-      cost: estimateCost(totalUsage, firstResult?.modelId ?? getModelIdFor("quiz")),
+      cost: generationCostUsd,
       status: "error",
       errorMessage: "모든 청크 zod 검증 실패",
       payload: { rawText: firstResult?.text.slice(0, 4000) },
@@ -576,6 +579,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
       topupTechnicalFailure = true;
       break; // 보충 실패해도 1차 결과로 진행
     }
+    generationCostUsd += estimateCost(topupResult.usage, topupResult.modelId);
     totalUsage = {
       inputTokens: totalUsage.inputTokens + topupResult.usage.inputTokens,
       outputTokens: totalUsage.outputTokens + topupResult.usage.outputTokens,
@@ -684,7 +688,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
       materialId: primary.materialId,
       modelId: result.modelId,
       usage: totalUsage,
-      cost: estimateCost(totalUsage, result.modelId),
+      cost: generationCostUsd,
       status: "error",
       errorMessage: "evidence 검증·중복 제거 후 남은 문제 0개",
       payload: { dropped: dropped.slice(0, 10), topupCount },
@@ -771,6 +775,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
       break;
     }
     Object.assign(generationUsage, sumUsage(generationUsage, supplemental.usage));
+    generationCostUsd += estimateCost(supplemental.usage, supplemental.modelId);
     totalUsage = sumUsage(totalUsage, supplemental.usage);
     let parsed: ReturnType<typeof parseQuizModelJson>;
     try {
@@ -850,7 +855,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
       materialId: primary.materialId,
       modelId: result.modelId,
       usage: totalUsage,
-      cost: estimateCost(generationUsage, result.modelId) + verificationCostUsd,
+      cost: generationCostUsd + verificationCostUsd,
       status: "error",
       errorMessage: "2차 정답·품질 검수 기술 실패 — 미검증 문항 저장 중단",
       payload: { dropped: dropped.slice(0, 20), topupCount, verifierTechnicalFailure: true },
@@ -881,7 +886,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
       materialId: primary.materialId,
       modelId: result.modelId,
       usage: totalUsage,
-      cost: estimateCost(generationUsage, result.modelId) + verificationCostUsd,
+      cost: generationCostUsd + verificationCostUsd,
       status: "error",
       errorMessage: "2차 정답·품질 검수 후 남은 문제 0개",
       payload: { dropped: dropped.slice(0, 20), topupCount, verifierModelId: verification.modelId },
@@ -902,7 +907,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
       materialId: primary.materialId,
       modelId: result.modelId,
       usage: totalUsage,
-      cost: estimateCost(generationUsage, result.modelId) + verificationCostUsd,
+      cost: generationCostUsd + verificationCostUsd,
       status: technicalShortfall ? "error" : "rejected",
       errorMessage: "정확한 유형별 개수를 충족하지 못해 저장하지 않음",
       payload: {
@@ -946,7 +951,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
   // quizzes 저장 — owner_id 강제, RLS 정책과 같은 키
   const admin = getAdminSupabase();
   // 서로 다른 모델의 토큰을 한 모델 단가로 계산하면 비용이 틀어진다. 생성과 검수를 분리 계산.
-  const costUsd = estimateCost(generationUsage, result.modelId) + verificationCostUsd;
+  const costUsd = generationCostUsd + verificationCostUsd;
   const titleForRow =
     usableMaterials.length > 1
       ? `${primary.title} 외 ${usableMaterials.length - 1}개 묶음`

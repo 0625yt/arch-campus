@@ -64,6 +64,7 @@ const PAGES: SearchItem[] = [
     detail: "학습과 도구 사용 기록",
   },
   { id: "settings", href: "/dashboard/settings", title: "설정", detail: "프로필·테마·알림" },
+  { id: "plans", href: "/plans", title: "구독 및 설치", detail: "요금제·설치형 앱 받기" },
   { id: "home", href: "/dashboard", title: "내 캠퍼스", detail: "학기와 시간표", keywords: "홈" },
 ];
 
