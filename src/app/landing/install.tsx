@@ -47,7 +47,7 @@ const PATHS = [
     key: "byo",
     icon: Monitor,
     title: "PC 앱에서 내 AI로",
-    planId: "byo",
+    planId: "own",
     body: "이미 쓰는 ChatGPT·Claude·Gemini를 연결해서 자료를 요약하고 문제를 만들어요.",
     href: "/plans#install",
     cta: "PC 앱 받기",
@@ -65,15 +65,15 @@ const PATHS = [
   },
 ] as const;
 
-/** What the card costs. Connecting your own AI is free; Standard only adds capacity. */
-function planLabel(id: "free" | "byo" | "plus") {
-  const plan = PLANS.find((p) => p.id === id);
+/** What the card costs. Connecting your own AI is free; paid plans are cheaper with it. */
+function planLabel(id: "free" | "own" | "plus") {
+  const plan = PLANS.find((p) => p.id === "plus");
   if (!plan || id === "free") return { name: "무료", price: "0원", note: "" };
-  if (id === "byo") {
+  if (id === "own") {
     return {
       name: "연결은",
       price: "무료",
-      note: `자료를 많이 쓰면 스탠다드 월 ${formatWon(plan.month)} (출시 후 예정)`,
+      note: `플러스는 AI 구독이 있으면 월 ${formatWon(plan.byoMonth)} (출시 후 예정)`,
     };
   }
   return { name: plan.name, price: `월 ${formatWon(plan.month)}`, note: "정식 출시 후 예정 요금" };
