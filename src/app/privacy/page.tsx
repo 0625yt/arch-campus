@@ -8,7 +8,7 @@ import {
   PRIVACY_OFFICER_NAME,
 } from "@/lib/legal";
 
-export const metadata = { title: "개인정보처리방침 · arch" };
+export const metadata = { title: "개인정보처리방침" };
 
 const PROCESSORS = [
   [
