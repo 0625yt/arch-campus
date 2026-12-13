@@ -15,6 +15,7 @@ import {
   validateLectureUpload,
 } from "@/lib/lecture-recording";
 import { guardRateLimit } from "@/lib/ratelimit";
+import { maskPersonalInfo } from "@/lib/sanitize";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -85,7 +86,12 @@ export async function POST(req: Request) {
         durationSeconds: body.durationSeconds,
       });
   if (invalid || !mime) return NextResponse.json({ ok: false, error: invalid }, { status: 422 });
-  const live = body.uploadAudio ? [] : (body.liveTranscript ?? []);
+  // Student-exported text is masked on the server before it is stored or sent to a model.
+  const live = body.uploadAudio
+    ? []
+    : (body.liveTranscript ?? [])
+        .map((seg) => ({ ...seg, text: maskPersonalInfo(seg.text).trim() }))
+        .filter((seg) => seg.text.length > 0);
   if (!body.uploadAudio && live.length === 0) {
     return NextResponse.json(
       {

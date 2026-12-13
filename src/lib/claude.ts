@@ -1034,7 +1034,8 @@ const PRICING = {
 const AUDIO_INPUT_RATE: Partial<Record<ModelTier, number>> = {
   flashLite31: 0.5,
   flash: 1,
-  flashLite: 1,
+  // 3.5 Flash-Lite has one input rate for all modalities (ai.google.dev pricing, 2026-12-13).
+  flashLite: 0.3,
 };
 
 /** Cost when `audioTokens` of the input were audio; the remainder uses text rates. */
