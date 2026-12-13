@@ -9,6 +9,7 @@ import {
   useLectureRecorder,
 } from "@/lib/hooks/use-lecture-recorder";
 import {
+  decodeTranscriptBytes,
   formatClock,
   isTranscriptFile,
   LECTURE_MAX_BYTES,
@@ -186,8 +187,11 @@ export function LectureRecorder({
     if (file.size > TRANSCRIPT_FILE_MAX_BYTES) {
       return setError("받아쓴 글 파일이 너무 커요. 2MB 이하로 올려 주세요.");
     }
-    const parsed = parseTranscriptFile(await file.text());
+    const parsed = parseTranscriptFile(decodeTranscriptBytes(await file.arrayBuffer()));
     if (!parsed.segments.length) return setError("파일에서 받아쓴 글을 찾지 못했어요.");
+    if (parsed.truncated) {
+      return setError("받아쓴 글이 너무 길어요. 강의 하나씩 나눠서 올려 주세요.");
+    }
     setPending({
       blob: file,
       mimeType: "text/plain",
@@ -276,7 +280,10 @@ export function LectureRecorder({
         body: "{}",
       }).then((r) => r.json());
       // The draft is the only copy until the device save or the server run succeeds.
-      if (savedLocally || started.ok) await clearDraft(courseId).catch(() => undefined);
+      // A transcript file never came from the draft, so the draft is left alone.
+      if (!transcriptFile && (savedLocally || started.ok)) {
+        await clearDraft(courseId).catch(() => undefined);
+      }
       if (!started.ok) {
         // The recording is saved; the detail page lets the user retry.
         router.push(`/dashboard/study/${courseId}/lectures/${created.id}?notice=retry`);
@@ -393,24 +400,26 @@ export function LectureRecorder({
                   </span>
                 </span>
               </label>
-              <label className="flex cursor-pointer gap-3 rounded-lg border border-line p-3 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
-                <input
-                  type="radio"
-                  name="mode"
-                  className="mt-1 accent-[var(--color-accent)]"
-                  checked={mode === "live"}
-                  disabled={pending.live.length === 0}
-                  onChange={() => setMode("live")}
-                />
-                <span className="text-sm">
-                  <strong className="block font-semibold text-fg">실시간 받아쓰기로 정리</strong>
-                  <span className="text-fg-muted">
-                    {pending.live.length
-                      ? `무료 · 녹음 중 받아쓴 ${pending.live.length}문장 사용 · 정확도는 낮아요`
-                      : "녹음할 때 실시간 받아쓰기를 켠 경우에만 쓸 수 있어요"}
+              {IN_APP_RECORDING || pending.live.length > 0 ? (
+                <label className="flex cursor-pointer gap-3 rounded-lg border border-line p-3 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
+                  <input
+                    type="radio"
+                    name="mode"
+                    className="mt-1 accent-[var(--color-accent)]"
+                    checked={mode === "live"}
+                    disabled={pending.live.length === 0}
+                    onChange={() => setMode("live")}
+                  />
+                  <span className="text-sm">
+                    <strong className="block font-semibold text-fg">실시간 받아쓰기로 정리</strong>
+                    <span className="text-fg-muted">
+                      {pending.live.length
+                        ? `무료 · 녹음 중 받아쓴 ${pending.live.length}문장 사용 · 정확도는 낮아요`
+                        : "녹음할 때 실시간 받아쓰기를 켠 경우에만 쓸 수 있어요"}
+                    </span>
                   </span>
-                </span>
-              </label>
+                </label>
+              ) : null}
             </div>
           </fieldset>
         )}
@@ -437,8 +446,10 @@ export function LectureRecorder({
             type="button"
             disabled={Boolean(busy)}
             onClick={async () => {
+              const wasTranscript = Boolean(pending.transcript);
               setPending(null);
-              await recorder.reset();
+              // Resetting the recorder clears the saved draft; a transcript file is not it.
+              if (!wasTranscript) await recorder.reset();
             }}
             className="inline-flex min-h-11 items-center rounded-lg border border-line-strong px-4 text-sm text-fg hover:bg-surface"
           >
@@ -516,7 +527,7 @@ export function LectureRecorder({
             <FileText size={20} className="mt-0.5 shrink-0 text-accent" aria-hidden />
             <span className="text-sm">
               <strong className="block font-semibold text-fg">받아쓴 글 올리기</strong>
-              <span className="text-fg-muted">txt·srt 파일 · 받아쓰기 시간을 쓰지 않아요</span>
+              <span className="text-fg-muted">txt·srt·vtt 파일 · 받아쓰기 시간을 쓰지 않아요</span>
             </span>
           </button>
           <button

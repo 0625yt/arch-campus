@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateCost, getModelVendor, MODELS } from "./claude";
+import { estimateAudioCost, estimateCost, getModelVendor, MODELS } from "./claude";
 
 /**
  * 1M 토큰 = 단가 1단위가 그대로 비용으로 떨어지게 만든 합성 usage.
@@ -76,14 +76,25 @@ describe("estimateCost — vendor·tier 단가 매트릭스 (2026-05-28 보정 �
     expect(estimateCost(usage, MODELS.geminiFlash)).toBeCloseTo(0.03, 5);
   });
 
-  it("캐시 단가를 모르는 Gemini 모델은 캐시 hit도 입력 단가 그대로", () => {
+  it("Gemini Pro 캐시 hit은 공시 캐시 단가로", () => {
     const usage = {
       inputTokens: 1_000_000,
       outputTokens: 0,
       cacheReadTokens: 1_000_000,
       cacheCreationTokens: 0,
     };
-    expect(estimateCost(usage, MODELS.geminiPro)).toBeCloseTo(1.25, 5);
+    expect(estimateCost(usage, MODELS.geminiPro)).toBeCloseTo(0.125, 5);
+  });
+
+  it("오디오 비용은 캐시 hit 토큰을 다시 더하지 않음", () => {
+    const usage = {
+      inputTokens: 100_000,
+      outputTokens: 0,
+      cacheReadTokens: 80_000,
+      cacheCreationTokens: 0,
+    };
+    // 80k cached at $0.03/M + 20k audio at $0.30/M
+    expect(estimateAudioCost(usage, MODELS.geminiFlashLite, 100_000)).toBeCloseTo(0.0084, 6);
   });
 
   it("미인식 슬러그는 Sonnet 단가로 보수적 fallback", () => {

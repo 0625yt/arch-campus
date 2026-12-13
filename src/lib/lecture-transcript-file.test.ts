@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isTranscriptFile, parseTranscriptFile } from "./lecture-recording";
+import {
+  decodeTranscriptBytes,
+  isTranscriptFile,
+  normalizeUploadedTranscript,
+  parseTranscriptFile,
+} from "./lecture-recording";
 
 describe("parseTranscriptFile", () => {
   it("keeps ClovaNote speaker headers as timestamps", () => {
@@ -50,5 +55,62 @@ describe("parseTranscriptFile", () => {
     expect(isTranscriptFile("lecture.SRT")).toBe(true);
     expect(isTranscriptFile("a", "text/plain;charset=utf-8")).toBe(true);
     expect(isTranscriptFile("강의.m4a", "audio/mp4")).toBe(false);
+  });
+
+  it("drops a ClovaNote title/date header instead of reading it as a time", () => {
+    const raw =
+      "자료구조 3주차\n2026.12.10 오후 2:03\n\n참석자 1 00:00\n하나\n\n참석자 1 00:45\n둘\n\n참석자 2 01:10\n셋";
+    const out = parseTranscriptFile(raw);
+    expect(out.segments).toEqual([
+      { start: 0, text: "하나" },
+      { start: 45, text: "둘" },
+      { start: 70, text: "셋" },
+    ]);
+  });
+
+  it("keeps ratios like 1:1 and 2:3 as text", () => {
+    const raw = "[00:00] 시작\n1:1 대응이란 뜻이에요\n[00:30] 다음\n2:3 비율";
+    const out = parseTranscriptFile(raw);
+    expect(out.segments).toEqual([
+      { start: 0, text: "시작 1:1 대응이란 뜻이에요" },
+      { start: 30, text: "다음 2:3 비율" },
+    ]);
+  });
+
+  it("parses VTT with metadata, notes, voice tags and numeric speech", () => {
+    const raw =
+      "WEBVTT - 강의\nKind: captions\n\nNOTE 이건 메모\n\n00:01.000 --> 00:03.000\n<v 교수>안녕하세요</v>\n\n00:04.000 --> 00:09.000\n3\n";
+    const out = parseTranscriptFile(raw);
+    expect(out.segments).toEqual([
+      { start: 1, text: "안녕하세요" },
+      { start: 4, text: "3" },
+    ]);
+    expect(out.durationSeconds).toBeGreaterThanOrEqual(9);
+  });
+
+  it("marks oversized text as truncated", () => {
+    const raw = Array.from(
+      { length: 6000 },
+      (_, i) => `[${Math.floor(i / 60)}:${String(i % 60).padStart(2, "0")}] 말`,
+    ).join("\n");
+    expect(parseTranscriptFile(raw).truncated).toBe(true);
+  });
+
+  it("decodes EUC-KR files", () => {
+    const eucKr = new Uint8Array([0xb0, 0xad, 0xc0, 0xc7]); // "강의"
+    expect(decodeTranscriptBytes(eucKr.buffer)).toBe("강의");
+  });
+
+  it("masks phone numbers split across segment boundaries and re-splits", () => {
+    const head = `${"가".repeat(1995)}010-1`;
+    const out = normalizeUploadedTranscript(
+      [
+        { start: 0, text: head.slice(0, 2000) },
+        { start: 0, text: `${head.slice(2000)}234-5678 끝` },
+      ],
+      (t) => t.replace(/01[016789]-?\d{3,4}-?\d{4}/g, "[masked-phone]"),
+    );
+    expect(out?.map((s) => s.text).join("")).toContain("[masked-phone]");
+    expect(out?.every((s) => s.text.length <= 2000)).toBe(true);
   });
 });

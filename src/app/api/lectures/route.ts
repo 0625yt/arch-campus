@@ -10,6 +10,7 @@ import {
   LECTURE_TITLE_MAX,
   LectureBookmarks,
   normalizeAudioMime,
+  normalizeUploadedTranscript,
   TRANSCRIPT_FILE_MAX_BYTES,
   TranscriptSegment,
   validateLectureUpload,
@@ -84,14 +85,20 @@ export async function POST(req: Request) {
         mime,
         sizeBytes: body.sizeBytes,
         durationSeconds: body.durationSeconds,
+        source: body.source,
       });
   if (invalid || !mime) return NextResponse.json({ ok: false, error: invalid }, { status: 422 });
-  // Student-exported text is masked on the server before it is stored or sent to a model.
+  // Transcript text is masked on the server (across segment boundaries) before it is stored
+  // or sent to a model, then re-validated against the stored schema.
   const live = body.uploadAudio
     ? []
-    : (body.liveTranscript ?? [])
-        .map((seg) => ({ ...seg, text: maskPersonalInfo(seg.text).trim() }))
-        .filter((seg) => seg.text.length > 0);
+    : normalizeUploadedTranscript(body.liveTranscript ?? [], maskPersonalInfo);
+  if (live === null) {
+    return NextResponse.json(
+      { ok: false, error: "받아쓴 글이 너무 길어요. 강의를 나눠서 올려 주세요." },
+      { status: 413 },
+    );
+  }
   if (!body.uploadAudio && live.length === 0) {
     return NextResponse.json(
       {
