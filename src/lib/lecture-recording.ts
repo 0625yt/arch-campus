@@ -537,3 +537,119 @@ export function kstMonthStartIso(now = new Date()): string {
 export function audioInputTokens(durationSeconds: number): number {
   return Math.ceil(durationSeconds) * 32;
 }
+
+/** Text transcripts students export from ClovaNote, phone voice memos, or subtitle files. */
+export const TRANSCRIPT_FILE_EXTENSIONS = ["txt", "srt", "vtt"] as const;
+/** A semester lecture transcript is far below this; larger text is almost surely not one. */
+export const TRANSCRIPT_FILE_MAX_BYTES = 2 * 1024 * 1024;
+/** Korean lecture speech averages about 6 characters per second (used only without timestamps). */
+const SPOKEN_CHARS_PER_SECOND = 6;
+const SEGMENT_MAX_CHARS = 2000;
+const SEGMENT_MAX_COUNT = 5000;
+
+export function isTranscriptFile(name: string, mime = ""): boolean {
+  const ext = name.toLowerCase().split(".").pop() ?? "";
+  if ((TRANSCRIPT_FILE_EXTENSIONS as readonly string[]).includes(ext)) return true;
+  const base = mime.split(";")[0].trim().toLowerCase();
+  return base === "text/plain" || base === "text/vtt" || base === "application/x-subrip";
+}
+
+export interface ParsedTranscriptFile {
+  segments: TranscriptSegmentT[];
+  durationSeconds: number;
+  /** false when the file had no timestamps and times were estimated from text length. */
+  timed: boolean;
+}
+
+// "[00:12] 텍스트", "00:12 텍스트", "1:02:03 - 텍스트"
+const INLINE_TIME_RE = /^\[?\s*(\d{1,3}(?::\d{1,2}){1,2})(?:[.,]\d{1,3})?\s*\]?\s*[-–:]?\s*(.*)$/u;
+// ClovaNote style header: "참석자 1 00:12" or "홍길동 01:02:03" with the speech on the next lines.
+const SPEAKER_TIME_RE = /^(.{1,30}?)\s+(\d{1,3}(?::\d{1,2}){1,2})\s*$/u;
+// SRT/VTT cue timing: "00:00:01,000 --> 00:00:04,000"
+const CUE_RE = /^(\d{1,3}(?::\d{1,2}){1,2})(?:[.,]\d{1,3})?\s*-->\s*/u;
+
+function pushSegment(out: TranscriptSegmentT[], start: number, text: string) {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (!clean) return;
+  const at = Math.min(Math.max(0, Math.floor(start)), LECTURE_MAX_SECONDS);
+  for (let i = 0; i < clean.length && out.length < SEGMENT_MAX_COUNT; i += SEGMENT_MAX_CHARS) {
+    out.push({ start: at, text: clean.slice(i, i + SEGMENT_MAX_CHARS) });
+  }
+}
+
+/**
+ * Turns an exported transcript into segments. Timestamps are kept when present
+ * (inline, speaker header, or subtitle cues). Plain text without times is split into
+ * paragraphs and times are estimated from text length so "중요 표시" still lands near
+ * the right place; the UI says the times are estimates.
+ */
+export function parseTranscriptFile(raw: string): ParsedTranscriptFile {
+  const lines = raw
+    .replace(/^﻿/, "")
+    .split(/\r?\n/)
+    .map((l) => l.trim());
+  const segments: TranscriptSegmentT[] = [];
+  let pendingStart: number | null = null;
+  let buffer: string[] = [];
+  let timedCount = 0;
+  let last = 0;
+
+  const flush = () => {
+    if (pendingStart !== null && buffer.length)
+      pushSegment(segments, pendingStart, buffer.join(" "));
+    buffer = [];
+  };
+
+  for (const line of lines) {
+    if (!line || line === "WEBVTT" || /^\d+$/.test(line) || /^NOTE\b/.test(line)) {
+      // Blank lines and SRT cue numbers end the current block.
+      if (!line) flush();
+      continue;
+    }
+    const cue = CUE_RE.exec(line);
+    const speaker = cue ? null : SPEAKER_TIME_RE.exec(line);
+    const inline = cue || speaker ? null : INLINE_TIME_RE.exec(line);
+    const clock = cue?.[1] ?? speaker?.[2] ?? inline?.[1];
+    const at = clock ? parseClock(clock) : null;
+    if (at !== null && at >= last - 30) {
+      flush();
+      timedCount += 1;
+      last = Math.max(last, at);
+      pendingStart = at;
+      const rest = inline?.[2]?.trim();
+      if (rest) buffer.push(rest);
+      continue;
+    }
+    if (pendingStart === null) pendingStart = 0;
+    buffer.push(line);
+  }
+  flush();
+
+  if (timedCount >= 2) {
+    const tail = segments.at(-1);
+    const tailSeconds = tail ? Math.ceil(tail.text.length / SPOKEN_CHARS_PER_SECOND) : 0;
+    const durationSeconds = Math.min(
+      LECTURE_MAX_SECONDS,
+      Math.max(1, (tail?.start ?? 0) + tailSeconds),
+    );
+    return { segments, durationSeconds, timed: true };
+  }
+
+  // No usable timestamps: paragraphs with estimated times.
+  const paragraphs = raw
+    .replace(/^﻿/, "")
+    .split(/\r?\n\s*\r?\n/)
+    .map((p) => p.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  const estimated: TranscriptSegmentT[] = [];
+  let clock = 0;
+  for (const paragraph of paragraphs) {
+    pushSegment(estimated, clock, paragraph);
+    clock += paragraph.length / SPOKEN_CHARS_PER_SECOND;
+  }
+  return {
+    segments: estimated,
+    durationSeconds: Math.min(LECTURE_MAX_SECONDS, Math.max(1, Math.ceil(clock))),
+    timed: false,
+  };
+}

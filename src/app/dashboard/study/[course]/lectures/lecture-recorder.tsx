@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark, FileAudio, Mic, Pause, Play, Square, Upload } from "lucide-react";
+import { Bookmark, FileAudio, FileText, Mic, Pause, Play, Square, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import {
@@ -10,8 +10,11 @@ import {
 } from "@/lib/hooks/use-lecture-recorder";
 import {
   formatClock,
+  isTranscriptFile,
   LECTURE_MAX_BYTES,
   normalizeAudioMime,
+  parseTranscriptFile,
+  TRANSCRIPT_FILE_MAX_BYTES,
   type TranscriptSegmentT,
   validateLectureUpload,
 } from "@/lib/lecture-recording";
@@ -40,7 +43,15 @@ interface Pending {
   bookmarks: FinishedRecording["bookmarks"];
   live: TranscriptSegmentT[];
   peaks: number[];
+  /** Set for an uploaded transcript file (txt·srt·vtt): no audio, nothing to transcribe. */
+  transcript?: { timed: boolean };
 }
+
+/**
+ * First launch: students bring their own recording (audio file or exported transcript).
+ * In-app recording stays in the code and returns when this is true.
+ */
+const IN_APP_RECORDING = false;
 
 function defaultTitle(courseName: string, iso: string): string {
   const d = new Date(iso);
@@ -105,6 +116,7 @@ export function LectureRecorder({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const textRef = useRef<HTMLInputElement>(null);
   const memoId = useId();
   const titleId = useId();
 
@@ -168,8 +180,33 @@ export function LectureRecorder({
     review({ ...finished, filename: "recording", source: "record" });
   }
 
+  async function onTranscriptFile(file: File | undefined) {
+    if (!file) return;
+    setError(null);
+    if (file.size > TRANSCRIPT_FILE_MAX_BYTES) {
+      return setError("받아쓴 글 파일이 너무 커요. 2MB 이하로 올려 주세요.");
+    }
+    const parsed = parseTranscriptFile(await file.text());
+    if (!parsed.segments.length) return setError("파일에서 받아쓴 글을 찾지 못했어요.");
+    setPending({
+      blob: file,
+      mimeType: "text/plain",
+      filename: file.name,
+      durationSeconds: parsed.durationSeconds,
+      startedAt: new Date(file.lastModified || Date.now()).toISOString(),
+      source: "upload",
+      bookmarks: [],
+      live: parsed.segments,
+      peaks: [],
+      transcript: { timed: parsed.timed },
+    });
+    setMode("live");
+    setTitle(file.name.replace(/\.[^.]+$/, "").slice(0, 120));
+  }
+
   async function onFile(file: File | undefined) {
     if (!file) return;
+    if (isTranscriptFile(file.name, file.type)) return onTranscriptFile(file);
     setError(null);
     const mime = normalizeAudioMime(file.type, file.name);
     const durationSeconds = await readAudioDuration(file);
@@ -192,7 +229,8 @@ export function LectureRecorder({
   async function submit() {
     if (!pending) return;
     setError(null);
-    const uploadAudio = mode === "gemini";
+    const transcriptFile = Boolean(pending.transcript);
+    const uploadAudio = !transcriptFile && mode === "gemini";
     try {
       setBusy("녹음 정보를 저장하는 중");
       const created = await fetch("/api/lectures", {
@@ -210,15 +248,19 @@ export function LectureRecorder({
           bookmarks: pending.bookmarks,
           uploadAudio,
           ...(uploadAudio ? {} : { liveTranscript: pending.live }),
+          transcriptFile,
           consent: true,
         }),
       }).then((r) => r.json());
       if (!created.ok) throw new Error(created.error ?? "녹음 정보를 저장하지 못했어요.");
 
-      const savedLocally = await saveLectureAudio(created.id, pending.blob)
-        .then(() => true)
-        .catch(() => false);
-      await saveLecturePeaks(created.id, pending.peaks).catch(() => undefined);
+      // A transcript file has no audio to keep on the device.
+      const savedLocally = transcriptFile
+        ? true
+        : await saveLectureAudio(created.id, pending.blob)
+            .then(() => true)
+            .catch(() => false);
+      if (!transcriptFile) await saveLecturePeaks(created.id, pending.peaks).catch(() => undefined);
       if (uploadAudio && created.upload) {
         await putWithProgress(
           created.upload.signedUrl,
@@ -304,7 +346,12 @@ export function LectureRecorder({
         aria-label="녹음 정리 준비"
       >
         <p className="text-sm text-fg-muted">
-          {pending.source === "record" ? "녹음 완료" : "파일 선택됨"} ·{" "}
+          {pending.transcript
+            ? `받아쓴 글 ${pending.live.length}문장`
+            : pending.source === "record"
+              ? "녹음 완료"
+              : "파일 선택됨"}{" "}
+          · {pending.transcript && !pending.transcript.timed ? "약 " : ""}
           {formatClock(pending.durationSeconds)}
           {pending.bookmarks.length ? ` · 중요 표시 ${pending.bookmarks.length}개` : ""}
         </p>
@@ -318,49 +365,60 @@ export function LectureRecorder({
           onChange={(e) => setTitle(e.target.value)}
           className="mt-1.5 min-h-11 w-full rounded-lg border border-line-strong bg-bg px-3 text-sm text-fg focus:border-accent focus:outline-none"
         />
-        <fieldset className="mt-5">
-          <legend className="text-sm font-medium text-fg">받아쓰기 방식</legend>
-          <div className="mt-2 grid gap-2 sm:grid-cols-2">
-            <label className="flex cursor-pointer gap-3 rounded-lg border border-line p-3 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
-              <input
-                type="radio"
-                name="mode"
-                className="mt-1 accent-[var(--color-accent)]"
-                checked={mode === "gemini"}
-                disabled={overLimit}
-                onChange={() => setMode("gemini")}
-              />
-              <span className="text-sm">
-                <strong className="block font-semibold text-fg">정확한 받아쓰기</strong>
-                <span className="text-fg-muted">
-                  이번 달 {usage.remainingMinutes}분 남음 · 이 녹음 {minutes}분
-                  {overLimit ? " · 남은 시간이 부족해요" : ""}
+        {pending.transcript ? (
+          <p className="mt-5 rounded-lg bg-surface px-3 py-2.5 text-sm text-fg">
+            받아쓴 글로 바로 정리해요. 이번 달 받아쓰기 시간은 쓰지 않아요.
+            {pending.transcript.timed
+              ? ""
+              : " 파일에 시간 표시가 없어서 강의 시각은 글 길이로 어림했어요."}
+          </p>
+        ) : (
+          <fieldset className="mt-5">
+            <legend className="text-sm font-medium text-fg">받아쓰기 방식</legend>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              <label className="flex cursor-pointer gap-3 rounded-lg border border-line p-3 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
+                <input
+                  type="radio"
+                  name="mode"
+                  className="mt-1 accent-[var(--color-accent)]"
+                  checked={mode === "gemini"}
+                  disabled={overLimit}
+                  onChange={() => setMode("gemini")}
+                />
+                <span className="text-sm">
+                  <strong className="block font-semibold text-fg">정확한 받아쓰기</strong>
+                  <span className="text-fg-muted">
+                    이번 달 {usage.remainingMinutes}분 남음 · 이 녹음 {minutes}분
+                    {overLimit ? " · 남은 시간이 부족해요" : ""}
+                  </span>
                 </span>
-              </span>
-            </label>
-            <label className="flex cursor-pointer gap-3 rounded-lg border border-line p-3 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
-              <input
-                type="radio"
-                name="mode"
-                className="mt-1 accent-[var(--color-accent)]"
-                checked={mode === "live"}
-                disabled={pending.live.length === 0}
-                onChange={() => setMode("live")}
-              />
-              <span className="text-sm">
-                <strong className="block font-semibold text-fg">실시간 받아쓰기로 정리</strong>
-                <span className="text-fg-muted">
-                  {pending.live.length
-                    ? `무료 · 녹음 중 받아쓴 ${pending.live.length}문장 사용 · 정확도는 낮아요`
-                    : "녹음할 때 실시간 받아쓰기를 켠 경우에만 쓸 수 있어요"}
+              </label>
+              <label className="flex cursor-pointer gap-3 rounded-lg border border-line p-3 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
+                <input
+                  type="radio"
+                  name="mode"
+                  className="mt-1 accent-[var(--color-accent)]"
+                  checked={mode === "live"}
+                  disabled={pending.live.length === 0}
+                  onChange={() => setMode("live")}
+                />
+                <span className="text-sm">
+                  <strong className="block font-semibold text-fg">실시간 받아쓰기로 정리</strong>
+                  <span className="text-fg-muted">
+                    {pending.live.length
+                      ? `무료 · 녹음 중 받아쓴 ${pending.live.length}문장 사용 · 정확도는 낮아요`
+                      : "녹음할 때 실시간 받아쓰기를 켠 경우에만 쓸 수 있어요"}
+                  </span>
                 </span>
-              </span>
-            </label>
-          </div>
-        </fieldset>
-        <p className="mt-3 text-xs text-fg-muted">
-          녹음 원본은 이 기기에 저장돼요. 서버에 올린 사본은 받아쓰기가 끝나면 바로 지워요.
-        </p>
+              </label>
+            </div>
+          </fieldset>
+        )}
+        {pending.transcript ? null : (
+          <p className="mt-3 text-xs text-fg-muted">
+            녹음 원본은 이 기기에 저장돼요. 서버에 올린 사본은 받아쓰기가 끝나면 바로 지워요.
+          </p>
+        )}
         {error ? (
           <p role="alert" className="mt-3 text-sm text-urgent">
             {error}
@@ -370,10 +428,10 @@ export function LectureRecorder({
           <button
             type="button"
             onClick={submit}
-            disabled={Boolean(busy) || (mode === "gemini" && overLimit)}
+            disabled={Boolean(busy) || (!pending.transcript && mode === "gemini" && overLimit)}
             className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent disabled:cursor-not-allowed disabled:bg-fg-disabled"
           >
-            {busy ?? "받아쓰고 정리하기"}
+            {busy ?? (pending.transcript ? "정리하기" : "받아쓰고 정리하기")}
           </button>
           <button
             type="button"
@@ -387,6 +445,105 @@ export function LectureRecorder({
             버리기
           </button>
         </div>
+      </section>
+    );
+  }
+
+  const fileInputs = (
+    <>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg,.aac,.flac"
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(e) => {
+          void onFile(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+      <input
+        ref={textRef}
+        type="file"
+        accept=".txt,.srt,.vtt,text/plain"
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(e) => {
+          void onTranscriptFile(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+    </>
+  );
+
+  if (!IN_APP_RECORDING && !recording) {
+    return (
+      <section
+        className="rounded-xl border border-line bg-bg p-5 sm:p-6"
+        aria-label="강의 녹음 올리기"
+      >
+        {draftInfo ? (
+          <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl bg-warn-soft px-3 py-2.5 text-sm text-fg">
+            <span className="mr-auto">
+              정리하지 않은 녹음이 있어요 ({formatClock(draftInfo.seconds)})
+            </span>
+            <button
+              type="button"
+              onClick={recoverDraft}
+              className="min-h-11 rounded-md px-3 font-semibold text-accent"
+            >
+              이어서 정리
+            </button>
+            <button
+              type="button"
+              onClick={discardDraft}
+              className="min-h-11 rounded-md px-3 text-fg-muted"
+            >
+              지우기
+            </button>
+          </div>
+        ) : null}
+        <h2 className="text-base font-semibold text-fg">녹음한 강의 올리기</h2>
+        <p className="mt-1 break-keep text-sm text-fg-muted">
+          휴대폰 녹음 앱이나 클로바노트로 녹음한 걸 올리면 요약·강조 포인트·자료 연결로 정리해요.
+        </p>
+        <div className="mt-4 grid gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => textRef.current?.click()}
+            className="flex min-h-11 items-start gap-3 rounded-lg border border-line-strong p-3 text-left hover:bg-surface"
+          >
+            <FileText size={20} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+            <span className="text-sm">
+              <strong className="block font-semibold text-fg">받아쓴 글 올리기</strong>
+              <span className="text-fg-muted">txt·srt 파일 · 받아쓰기 시간을 쓰지 않아요</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            className="flex min-h-11 items-start gap-3 rounded-lg border border-line-strong p-3 text-left hover:bg-surface"
+          >
+            <FileAudio size={20} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+            <span className="text-sm">
+              <strong className="block font-semibold text-fg">녹음 파일 올리기</strong>
+              <span className="text-fg-muted">
+                m4a·mp3 등 최대 {LECTURE_MAX_BYTES / 1024 / 1024}MB · 이번 달{" "}
+                {usage.remainingMinutes}분 남음
+              </span>
+            </span>
+          </button>
+        </div>
+        <p className="mt-3 break-keep text-xs text-fg-muted">
+          클로바노트는 노트 메뉴의 &apos;텍스트 내보내기&apos;로 txt를 받을 수 있어요. 교수님께
+          허락받은 수업만, 나만 복습용으로 써 주세요.
+        </p>
+        {fileInputs}
+        {error ? (
+          <p role="alert" className="mt-3 text-sm text-urgent">
+            {error}
+          </p>
+        ) : null}
       </section>
     );
   }
@@ -567,17 +724,14 @@ export function LectureRecorder({
           >
             <Upload size={16} aria-hidden /> 녹음 파일 올리기
           </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg,.aac,.flac"
-            className="sr-only"
-            tabIndex={-1}
-            onChange={(e) => {
-              void onFile(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
+          <button
+            type="button"
+            onClick={() => textRef.current?.click()}
+            className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-accent"
+          >
+            <FileText size={16} aria-hidden /> 받아쓴 글 올리기
+          </button>
+          {fileInputs}
           <span className="flex items-center gap-1.5 text-xs text-fg-muted">
             <FileAudio size={14} aria-hidden /> 클로바노트·음성 메모 파일 · 최대{" "}
             {LECTURE_MAX_BYTES / 1024 / 1024}MB

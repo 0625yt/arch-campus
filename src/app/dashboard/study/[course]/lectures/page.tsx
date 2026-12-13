@@ -75,7 +75,7 @@ export default async function LectureListPage({ params }: { params: Promise<{ co
         {recordings.length === 0 ? (
           <div className="mt-3 flex items-center gap-3 rounded-xl border border-dashed border-line-strong px-4 py-6 text-sm text-fg-muted">
             <FileAudio size={18} aria-hidden />
-            아직 녹음이 없어요. 다음 수업에서 녹음 버튼을 눌러 보세요.
+            아직 올린 강의가 없어요. 녹음 파일이나 받아쓴 글을 올려 보세요.
           </div>
         ) : (
           <ul className="mt-3 divide-y divide-line overflow-hidden rounded-xl border border-line bg-bg">

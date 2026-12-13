@@ -65,15 +65,25 @@ describe("estimateCost — vendor·tier 단가 매트릭스 (2026-05-28 보정 �
     expect(estimateCost(usage, MODELS.haiku)).toBeCloseTo(0.1 + 2, 5);
   });
 
-  it("Gemini는 캐시 컬럼 0 처리 — 캐시 토큰만 있으면 비용 0", () => {
+  it("Gemini 캐시 hit은 캐시 단가로 계산 — Flash-Lite는 입력의 1/10", () => {
     const usage = {
-      inputTokens: 0,
+      inputTokens: 1_000_000,
       outputTokens: 0,
       cacheReadTokens: 1_000_000,
-      cacheCreationTokens: 1_000_000,
+      cacheCreationTokens: 0,
     };
-    // Gemini는 명시 캐시 API 안 쓰는 한 cache 단가 0. 추후 도입 시 별도 보정.
-    expect(estimateCost(usage, MODELS.geminiFlash)).toBeCloseTo(0, 5);
+    expect(estimateCost(usage, MODELS.geminiFlashLite)).toBeCloseTo(0.03, 5);
+    expect(estimateCost(usage, MODELS.geminiFlash)).toBeCloseTo(0.03, 5);
+  });
+
+  it("캐시 단가를 모르는 Gemini 모델은 캐시 hit도 입력 단가 그대로", () => {
+    const usage = {
+      inputTokens: 1_000_000,
+      outputTokens: 0,
+      cacheReadTokens: 1_000_000,
+      cacheCreationTokens: 0,
+    };
+    expect(estimateCost(usage, MODELS.geminiPro)).toBeCloseTo(1.25, 5);
   });
 
   it("미인식 슬러그는 Sonnet 단가로 보수적 fallback", () => {
