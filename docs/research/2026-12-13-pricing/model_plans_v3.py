@@ -1,6 +1,9 @@
 """arch pricing model v3, 2026-12-13 (owner decision): Free / Plus / Max, each paid plan
 cheaper once the student's own AI is confirmed in the PC app (same features).
-Plus 9,900 (36,900 per 4 months) / own AI 5,900 (21,900); Max 19,900 (72,900) / own AI 11,900 (43,900).
+Plus 9,900 (36,900 per 4 months) / own AI 7,900 (29,900); Max 19,900 (72,900) / own AI 15,900 (59,900).
+Revision 2 (owner, 15:44): subscribers get the same limits on every device; only work done with the
+own AI on the PC is free of the limits. So a subscriber costs a blend of the two profiles, and the
+worst case is a subscriber who only uses the phone (= the arch-AI top profile).
 Reuses unit costs, free-user cost and fixed costs from model_option1.py. Run: python3 model_plans_v3.py
 """
 import contextlib
@@ -32,13 +35,17 @@ PROFILES = {
                 (.20, dict(mat_pc=100, mat_server=10, q=60, wizard=10, cram=7, rec_stt=15, nl=20)),
                 (.05, dict(mat_pc=150, mat_server=10, q=80, wizard=15, cram=10, rec_stt=20, nl=25))],
 }
-PRICE = {"plus_arch": (9900, 36900), "plus_own": (5900, 21900), "max_arch": (19900, 72900), "max_own": (11900, 43900)}
+PRICE = {"plus_arch": (9900, 36900), "plus_own": (7900, 29900), "max_arch": (19900, 72900), "max_own": (15900, 59900)}
+PC_SHARE = .5  # share of a subscriber's AI work done on the PC with their own AI (assumption)
 # Share of paying users. Own AI needs a PC + CLI or key + a paid AI plan, so it is the minority.
 MIX = {"plus_arch": .50, "plus_own": .20, "max_arch": .20, "max_own": .10}
 SEMESTER_SHARE = .4  # of each plan's buyers pay per 4 months
 
 avg = {k: sum(s * cost(p) for s, p in v) for k, v in PROFILES.items()}
 top = {k: cost(v[-1][1]) for k, v in PROFILES.items()}
+for plan in ("plus", "max"):
+    avg[f"{plan}_own"] = PC_SHARE * avg[f"{plan}_own"] + (1 - PC_SHARE) * avg[f"{plan}_arch"]
+    top[f"{plan}_own"] = top[f"{plan}_arch"]  # phone-only subscriber at the limit
 
 print("== 1명 한 달 ==")
 for k in PROFILES:

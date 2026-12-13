@@ -27,7 +27,7 @@ type HasAi = "yes" | "no" | null;
 const RECOMMENDED: PlanId = "plus";
 
 const HINT: Record<"yes" | "no", string> = {
-  yes: "구독 할인 가격으로 바꿔 보여 드려요. 기능은 같고, PC 앱에서 요약·질문·문제를 내 AI로 만들어요. 휴대폰·아이패드에서는 들어 있는 arch의 AI 몫을 써요.",
+  yes: "구독 할인 가격으로 바꿔 보여 드려요. PC 앱에서 내 AI 연결이 확인되면 이 가격이 적용돼요.",
   no: "arch의 AI가 들어 있는 가격이에요. 휴대폰·아이패드·PC 어디서나 바로 써요. 먼저 무료로 써 봐도 돼요.",
 };
 
@@ -236,7 +236,7 @@ function PlanCard({
   const price = free ? "0원" : formatWon(semester ? shown.semester : shown.month);
   const per = free ? "" : semester ? `/ ${SEMESTER_MONTHS}개월` : "/ 월";
   const otherPrice = formatWon(semester ? other.semester : other.month);
-  const extras = free ? [...plan.archAi, ...plan.ownAi] : ownAi ? plan.ownAi : plan.archAi;
+  const extras = free || ownAi ? [...plan.archAi, ...plan.ownAi] : plan.archAi;
 
   return (
     <li className={styles.plan} data-recommended={recommended ? "" : undefined}>
@@ -295,11 +295,11 @@ const FAQ = [
   },
   {
     q: "무료로도 내 AI를 연결할 수 있나요?",
-    a: "네. PC 앱에서 내 AI 연결은 무료에서도 돼요. 플러스·맥스는 구독이 있으면 기능은 그대로, 가격만 플러스 월 4,000원, 맥스 월 8,000원 싸져요.",
+    a: "네. PC 앱에서 내 AI 연결은 무료에서도 돼요. 플러스·맥스는 구독이 있으면 기능은 그대로, 가격만 플러스 월 2,000원, 맥스 월 4,000원 싸져요.",
   },
   {
     q: "휴대폰이나 아이패드에서도 내 AI를 쓸 수 있나요?",
-    a: "지금은 안 돼요. 내 AI는 Mac·Windows PC 앱이 내 컴퓨터의 Codex·Claude 프로그램이나 Gemini 키로 실행해요. 휴대폰·아이패드에서는 요금제에 들어 있는 arch의 AI를 써요.",
+    a: "내 AI는 Mac·Windows PC 앱에서만 돌아가요(내 컴퓨터의 Codex·Claude 프로그램이나 Gemini 키). 휴대폰·아이패드에서는 구독이 있어도 요금제 한도 그대로 arch의 AI로 요약·질문·문제를 만들 수 있어요.",
   },
   {
     q: "구독 할인은 어떻게 받나요?",
