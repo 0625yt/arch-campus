@@ -1,3 +1,4 @@
+import Link from "next/link";
 import styles from "./home.module.css";
 import {
   ARCH_HOURS,
@@ -60,8 +61,11 @@ export function CompareSection() {
         </div>
         <div className={styles.offerPrice}>
           <p className={styles.offerLabel}>정식 출시 가격</p>
-          <p className={styles.offerBig}>{PRICE_LABEL}</p>
-          <p className={styles.offerMeta}>가격은 출시 때 알려 드려요. 베타 기간은 무료예요</p>
+          <p className={styles.offerBig}>{PRICE_LABEL}부터</p>
+          <p className={styles.offerMeta}>
+            지금 쓰는 AI를 연결할 때 기준이에요. 베타 기간은 무료예요.{" "}
+            <Link href="/plans">요금제 전체 보기</Link>
+          </p>
         </div>
       </div>
       <p className={styles.offerNote}>{ESTIMATE_BASIS}</p>

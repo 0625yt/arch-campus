@@ -1,9 +1,9 @@
 "use client";
 
 import { Laptop } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  DESKTOP_DOWNLOAD_URL,
   DESKTOP_MATERIAL_LIMIT,
   type DesktopAiProvider,
   type DesktopAiStatus,
@@ -236,17 +236,12 @@ export function DesktopAi() {
           {view.kind === "browser" && (
             <div className="flex flex-wrap items-center gap-3">
               <p className="min-w-[12rem] flex-1 text-[13px] leading-[1.55] text-[var(--color-apple-muted)]">
-                Windows·Mac용 arch-campus 앱을 설치하면 이 자리에서 바로 쓸 수 있어요
+                Windows·Mac용 arch 앱을 설치하면 이미 쓰는 ChatGPT·Claude·Gemini를 여기서 연결할 수
+                있어요
               </p>
-              {DESKTOP_DOWNLOAD_URL ? (
-                <a href={DESKTOP_DOWNLOAD_URL} className={primary}>
-                  앱 받기
-                </a>
-              ) : (
-                <button type="button" disabled className={secondary}>
-                  설치 파일 준비 중
-                </button>
-              )}
+              <Link href="/plans#install" className={primary}>
+                앱 받기
+              </Link>
             </div>
           )}
 

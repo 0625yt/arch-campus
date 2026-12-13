@@ -71,9 +71,9 @@ export default function Home() {
               이번 학기부터.
             </h2>
             <div className={styles.ctaRow}>
-              <a href="#start" className={styles.ctaPrimary}>
-                앱 받고 시작하기
-              </a>
+              <Link href="/plans" className={styles.ctaPrimary}>
+                구독 및 설치 보기
+              </Link>
               <Link href={START_HREF} className={styles.ctaText}>
                 무료로 시작하기
                 <ChevronRight size={18} aria-hidden />

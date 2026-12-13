@@ -53,7 +53,4 @@ export function getDesktopBridge(): DesktopBridge | null {
   return bridge?.version === 1 && bridge.ai ? bridge : null;
 }
 
-/** Where the installer lives once a release is published. Unset means not yet. */
-export const DESKTOP_DOWNLOAD_URL = process.env.NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL || null;
-
 export const DESKTOP_MATERIAL_LIMIT = 60_000;
