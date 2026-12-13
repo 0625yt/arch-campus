@@ -192,11 +192,37 @@
   word-break: keep-all;
 }
 
-.planSummary {
+.planFor {
   margin: 14px 0 0;
-  font-size: 16px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--pearl);
+  font-size: 15px;
   font-weight: 600;
+  line-height: 1.45;
   letter-spacing: -0.02em;
+  word-break: keep-all;
+}
+
+.planFor span {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.planIncludes {
+  margin: 14px 0 0;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--cobalt);
+}
+
+.deviceNote {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--muted);
   word-break: keep-all;
 }
 
@@ -948,4 +974,11 @@ a.installOther {
     grid-template-columns: 1fr;
     gap: 2px;
   }
+}
+
+.planDiscount {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+  word-break: keep-all;
 }

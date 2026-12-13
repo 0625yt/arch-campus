@@ -5,6 +5,7 @@ import {
   CHORES,
   ESTIMATE_BASIS,
   MANUAL_HOURS,
+  PLUS_ARCH_LABEL,
   PRICE_LABEL,
   SAVED_HOURS,
 } from "./offer";
@@ -63,8 +64,9 @@ export function CompareSection() {
           <p className={styles.offerLabel}>정식 출시 후 예정 가격</p>
           <p className={styles.offerBig}>{PRICE_LABEL}부터</p>
           <p className={styles.offerMeta}>
-            내 AI 연결은 무료이고, 자료 처리와 녹음 받아쓰기를 늘리는 스탠다드 기준이에요. 지금은
-            베타라 무료예요. <Link href="/plans">요금제 전체 보기</Link>
+            AI 구독이 있는 학생의 플러스 가격이에요. 구독이 없으면 arch의 AI가 들어간{" "}
+            {PLUS_ARCH_LABEL}이에요. 지금은 베타라 무료예요.{" "}
+            <Link href="/plans">요금제 전체 보기</Link>
           </p>
         </div>
       </div>

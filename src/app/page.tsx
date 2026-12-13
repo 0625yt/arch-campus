@@ -35,7 +35,7 @@ export default function Home() {
             </p>
             <p className={`${styles.heroOffer} ${styles.heroFade}`}>
               한 학기 약 <strong>{SAVED_HOURS}시간</strong>을 아낄 수 있어요 (예상). 지금은 베타라
-              무료, PC 앱에서 내 AI 연결도 무료예요. 자료 한도를 늘리는 스탠다드는 출시 후{" "}
+              무료, PC 앱에서 내 AI 연결도 무료예요. 플러스는 출시 후 AI 구독이 있으면{" "}
               <strong>{PRICE_LABEL}</strong> 예정
             </p>
             <div className={`${styles.ctaRow} ${styles.heroFade}`}>

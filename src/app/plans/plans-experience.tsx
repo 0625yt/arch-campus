@@ -9,9 +9,12 @@ import {
   type Billing,
   COMPARE_ROWS,
   formatWon,
+  OWN_AI_WHERE,
+  ownAiDiscount,
   PLANS,
   type Plan,
   type PlanId,
+  planPrice,
   SEMESTER_MONTHS,
   semesterSaving,
 } from "@/lib/plans";
@@ -21,11 +24,11 @@ import { useSignedIn } from "./use-signed-in";
 
 type HasAi = "yes" | "no" | null;
 
-const RECOMMENDED: Record<"yes" | "no", PlanId> = { yes: "byo", no: "plus" };
+const RECOMMENDED: PlanId = "plus";
 
 const HINT: Record<"yes" | "no", string> = {
-  yes: "PC에서 공부를 많이 한다면 스탠다드가 맞아요. 휴대폰에서도 AI로 만들고 싶다면 플러스예요.",
-  no: "플러스가 맞아요. AI 구독 없이 휴대폰·PC 어디서나 바로 써요. 먼저 무료로 써 봐도 돼요.",
+  yes: "구독 할인 가격으로 바꿔 보여 드려요. PC 앱에서 내 AI 연결이 확인되면 이 가격이 적용돼요.",
+  no: "arch의 AI가 들어 있는 가격이에요. 휴대폰·아이패드·PC 어디서나 바로 써요. 먼저 무료로 써 봐도 돼요.",
 };
 
 /**
@@ -36,7 +39,8 @@ export function PlansExperience() {
   const signedIn = useSignedIn();
   const [hasAi, setHasAi] = useState<HasAi>(null);
   const [billing, setBilling] = useState<Billing>("month");
-  const recommended = hasAi ? RECOMMENDED[hasAi] : null;
+  const recommended = hasAi ? RECOMMENDED : null;
+  const ownAi = hasAi === "yes";
 
   return (
     <>
@@ -124,6 +128,7 @@ export function PlansExperience() {
         <p className={styles.answerHint} aria-live="polite">
           {hasAi ? HINT[hasAi] : ""}
         </p>
+        <p className={styles.deviceNote}>{OWN_AI_WHERE}</p>
 
         <ul className={styles.plans}>
           {PLANS.map((plan) => (
@@ -131,6 +136,7 @@ export function PlansExperience() {
               key={plan.id}
               plan={plan}
               billing={billing}
+              ownAi={ownAi}
               recommended={plan.id === recommended}
             />
           ))}
@@ -181,8 +187,9 @@ export function PlansExperience() {
           </>
         )}
         <p className={styles.footnote}>
-          가격은 부가세 포함 예정 금액이에요. 4개월 요금은 결제한 날부터 4개월 동안 써요. 내 AI로
-          만드는 만큼은 그 AI 회사의 요금제 한도에서 빠져요.
+          가격은 부가세 포함 예정 금액이에요. 4개월 요금은 결제한 날부터 4개월 동안 써요. 구독
+          할인은 PC 앱에서 내 AI 연결이 확인되면 적용돼요. 내 AI로 만드는 만큼은 그 AI 회사의 요금제
+          한도에서 빠져요. 과제·발표 도우미와 시험 범위 총정리는 어느 가격이든 arch의 AI로 만들어요.
         </p>
       </section>
 
@@ -214,16 +221,22 @@ function CompareValue({ value }: { value: string }) {
 function PlanCard({
   plan,
   billing,
+  ownAi,
   recommended,
 }: {
   plan: Plan;
   billing: Billing;
+  ownAi: boolean;
   recommended: boolean;
 }) {
   const free = plan.month === 0;
   const semester = billing === "semester" && !free;
-  const price = free ? "0원" : formatWon(semester ? plan.semester : plan.month);
+  const shown = planPrice(plan, ownAi);
+  const other = planPrice(plan, !ownAi);
+  const price = free ? "0원" : formatWon(semester ? shown.semester : shown.month);
   const per = free ? "" : semester ? `/ ${SEMESTER_MONTHS}개월` : "/ 월";
+  const otherPrice = formatWon(semester ? other.semester : other.month);
+  const extras = free || ownAi ? [...plan.archAi, ...plan.ownAi] : plan.archAi;
 
   return (
     <li className={styles.plan} data-recommended={recommended ? "" : undefined}>
@@ -238,19 +251,30 @@ function PlanCard({
         {free
           ? "계속 무료"
           : semester
-            ? `매달 4번보다 ${formatWon(semesterSaving(plan))} 아껴요`
-            : `${SEMESTER_MONTHS}개월 한 번에 ${formatWon(plan.semester)}`}
+            ? `매달 4번보다 ${formatWon(semesterSaving(plan, ownAi))} 아껴요`
+            : `${SEMESTER_MONTHS}개월 한 번에 ${formatWon(shown.semester)}`}
       </p>
-      <p className={styles.planSummary}>{plan.summary}</p>
+      {!free && (
+        <p className={styles.planDiscount}>
+          {ownAi
+            ? `AI 구독 할인 적용 · 구독 없으면 ${otherPrice}`
+            : `AI 구독 있으면 월 ${formatWon(ownAiDiscount(plan))} 할인 (${otherPrice})`}
+        </p>
+      )}
+      <p className={styles.planFor}>
+        <span>이런 학생에게 추천해요</span>
+        {plan.forWho}
+      </p>
+      {plan.includes && <p className={styles.planIncludes}>{plan.includes}</p>}
       <ul className={styles.planFeatures}>
-        {plan.features.map((feature) => (
+        {[...plan.features, ...extras].map((feature) => (
           <li key={feature}>
             <Check size={16} aria-hidden />
             {feature}
           </li>
         ))}
       </ul>
-      {plan.id === "byo" && (
+      {ownAi && !free && (
         <a href="#install" className={styles.planLink}>
           PC 앱 받기와 준비물 보기
           <ChevronRight size={16} aria-hidden />
@@ -271,7 +295,15 @@ const FAQ = [
   },
   {
     q: "무료로도 내 AI를 연결할 수 있나요?",
-    a: "네. PC 앱에서 내 AI 연결은 무료에서도 돼요. 스탠다드는 자료를 더 많이 올려 두고 녹음 파일을 받아쓰는 값이에요.",
+    a: "네. PC 앱에서 내 AI 연결은 무료에서도 돼요. 플러스·맥스는 구독이 있으면 기능은 그대로, 가격만 플러스 월 2,000원, 맥스 월 4,000원 싸져요.",
+  },
+  {
+    q: "휴대폰이나 아이패드에서도 내 AI를 쓸 수 있나요?",
+    a: "내 AI는 Mac·Windows PC 앱에서만 돌아가요(내 컴퓨터의 Codex·Claude 프로그램이나 Gemini 키). 휴대폰·아이패드에서는 구독이 있어도 요금제 한도 그대로 arch의 AI로 요약·질문·문제를 만들 수 있어요.",
+  },
+  {
+    q: "구독 할인은 어떻게 받나요?",
+    a: "PC 앱에서 내 AI 연결이 한 번 확인되면 적용돼요. 연결이 오래 끊기면 다음 결제부터 기본 가격으로 돌아갈 수 있어요. 자세한 기준은 결제가 열릴 때 알려 드려요.",
   },
   {
     q: "휴대폰과 PC에서 같은 내용이 보이나요?",
