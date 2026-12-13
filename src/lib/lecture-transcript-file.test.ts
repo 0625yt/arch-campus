@@ -113,4 +113,43 @@ describe("parseTranscriptFile", () => {
     expect(out?.map((s) => s.text).join("")).toContain("[masked-phone]");
     expect(out?.every((s) => s.text.length <= 2000)).toBe(true);
   });
+
+  it("accepts a single SRT cue and a single ClovaNote speaker block as timed", () => {
+    const srt = parseTranscriptFile("1\n00:00:02,000 --> 00:00:05,000\n한 줄\n");
+    expect(srt).toMatchObject({ timed: true, segments: [{ start: 2, text: "한 줄" }] });
+    const clova = parseTranscriptFile("참석자 1 00:07\n짧은 녹음");
+    expect(clova).toMatchObject({ timed: true, segments: [{ start: 7, text: "짧은 녹음" }] });
+  });
+
+  it("reads bracket times with fractions", () => {
+    const out = parseTranscriptFile("[00:01.000] 하나\n[00:02.500] 둘");
+    expect(out.segments.map((s) => s.start)).toEqual([1, 2]);
+  });
+
+  it("keeps HTML examples in plain text and Kind: inside cues", () => {
+    const plain = parseTranscriptFile("<b>굵게</b> 태그 설명");
+    expect(plain.segments[0].text).toBe("<b>굵게</b> 태그 설명");
+    const vtt = parseTranscriptFile("WEBVTT\n\n00:01.000 --> 00:02.000\nKind: 종류라는 뜻\n");
+    expect(vtt.segments[0].text).toBe("Kind: 종류라는 뜻");
+  });
+
+  it("joins same-second cues with a space so words do not fuse", () => {
+    const out = normalizeUploadedTranscript(
+      [
+        { start: 1, text: "Do not" },
+        { start: 1, text: "delete" },
+      ],
+      (t) => t,
+    );
+    expect(out?.[0].text).toBe("Do not delete");
+  });
+
+  it("rejects oversized input before masking", () => {
+    const big = Array.from({ length: 201 }, () => ({ start: 0, text: "가".repeat(2000) }));
+    expect(
+      normalizeUploadedTranscript(big, () => {
+        throw new Error("masked");
+      }),
+    ).toBeNull();
+  });
 });

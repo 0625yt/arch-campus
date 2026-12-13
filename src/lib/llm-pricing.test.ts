@@ -76,14 +76,14 @@ describe("estimateCost — vendor·tier 단가 매트릭스 (2026-05-28 보정 �
     expect(estimateCost(usage, MODELS.geminiFlash)).toBeCloseTo(0.03, 5);
   });
 
-  it("Gemini Pro 캐시 hit은 공시 캐시 단가로", () => {
+  it("Gemini Pro 캐시 hit은 공시 캐시 단가로 (200k 이하 요청)", () => {
     const usage = {
-      inputTokens: 1_000_000,
+      inputTokens: 100_000,
       outputTokens: 0,
-      cacheReadTokens: 1_000_000,
+      cacheReadTokens: 100_000,
       cacheCreationTokens: 0,
     };
-    expect(estimateCost(usage, MODELS.geminiPro)).toBeCloseTo(0.125, 5);
+    expect(estimateCost(usage, MODELS.geminiPro)).toBeCloseTo(0.0125, 6);
   });
 
   it("오디오 비용은 캐시 hit 토큰을 다시 더하지 않음", () => {

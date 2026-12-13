@@ -86,6 +86,7 @@ export async function POST(req: Request) {
         sizeBytes: body.sizeBytes,
         durationSeconds: body.durationSeconds,
         source: body.source,
+        uploadAudio: body.uploadAudio,
       });
   if (invalid || !mime) return NextResponse.json({ ok: false, error: invalid }, { status: 422 });
   // Transcript text is masked on the server (across segment boundaries) before it is stored

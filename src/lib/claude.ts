@@ -926,21 +926,26 @@ export function streamChatReply(input: StreamChatInput): StreamChatResult {
   // Per-turn context (question-specific excerpts) goes with the current question, after the
   // material and history, so the prefix stays identical across turns and both Anthropic
   // cache_control and Gemini implicit caching can reuse the material block.
-  const messages: ModelMessage[] = [
-    {
-      role: "user",
-      content: [
+  const materialTurns: ModelMessage[] = input.materialBlock.trim()
+    ? [
         {
-          type: "text",
-          text: `<user_input>\n${neutralizePromptBoundaryTags(input.materialBlock)}\n</user_input>`,
-          providerOptions: systemProviderOptions(vendor),
+          role: "user",
+          content: [
+            {
+              type: "text",
+              text: `<user_input>\n${neutralizePromptBoundaryTags(input.materialBlock)}\n</user_input>`,
+              providerOptions: systemProviderOptions(vendor),
+            },
+          ],
         },
-      ],
-    },
-    // A fixed model turn closes the material turn. Gemini implicit caching matches whole
-    // turns: without it the first question merges into the material turn and nothing is
-    // reused (measured 2026-12-13: 0% → 95% cached from the second question).
-    { role: "assistant", content: MATERIAL_ACK },
+        // A fixed model turn closes the material turn. Gemini implicit caching matches whole
+        // turns: without it the first question merges into the material turn and nothing is
+        // reused (measured 2026-12-13: 0% → 95% cached from the second question).
+        { role: "assistant", content: MATERIAL_ACK },
+      ]
+    : [];
+  const messages: ModelMessage[] = [
+    ...materialTurns,
     ...history.map<ModelMessage>((m) => ({
       role: m.role,
       content:

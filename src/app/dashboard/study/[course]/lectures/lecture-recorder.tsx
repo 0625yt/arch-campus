@@ -15,6 +15,7 @@ import {
   LECTURE_MAX_BYTES,
   normalizeAudioMime,
   parseTranscriptFile,
+  TRANSCRIBE_WINDOW_SECONDS,
   TRANSCRIPT_FILE_MAX_BYTES,
   type TranscriptSegmentT,
   validateLectureUpload,
@@ -138,7 +139,9 @@ export function LectureRecorder({
     setPending(next);
     setTitle(defaultTitle(courseName, next.startedAt));
     const minutes = Math.ceil(next.durationSeconds / 60);
-    setMode(minutes > usage.remainingMinutes && next.live.length ? "live" : "gemini");
+    const tooLong =
+      minutes > usage.remainingMinutes || next.durationSeconds > TRANSCRIBE_WINDOW_SECONDS;
+    setMode(tooLong && next.live.length ? "live" : "gemini");
   }
 
   async function recoverDraft() {
@@ -280,8 +283,8 @@ export function LectureRecorder({
         body: "{}",
       }).then((r) => r.json());
       // The draft is the only copy until the device save or the server run succeeds.
-      // A transcript file never came from the draft, so the draft is left alone.
-      if (!transcriptFile && (savedLocally || started.ok)) {
+      // Only a recording (live or recovered) is the draft; uploaded files leave it alone.
+      if (pending.source === "record" && (savedLocally || started.ok)) {
         await clearDraft(courseId).catch(() => undefined);
       }
       if (!started.ok) {
@@ -346,7 +349,9 @@ export function LectureRecorder({
 
   if (pending) {
     const minutes = Math.ceil(pending.durationSeconds / 60);
-    const overLimit = minutes > usage.remainingMinutes;
+    // Paid transcription takes one window per file; longer drafts use their live transcript.
+    const overLimit =
+      minutes > usage.remainingMinutes || pending.durationSeconds > TRANSCRIBE_WINDOW_SECONDS;
     return (
       <section
         className="rounded-xl border border-line bg-bg p-5 sm:p-6"
@@ -396,7 +401,11 @@ export function LectureRecorder({
                   <strong className="block font-semibold text-fg">정확한 받아쓰기</strong>
                   <span className="text-fg-muted">
                     이번 달 {usage.remainingMinutes}분 남음 · 이 녹음 {minutes}분
-                    {overLimit ? " · 남은 시간이 부족해요" : ""}
+                    {pending.durationSeconds > TRANSCRIBE_WINDOW_SECONDS
+                      ? " · 90분이 넘어 쓸 수 없어요"
+                      : overLimit
+                        ? " · 남은 시간이 부족해요"
+                        : ""}
                   </span>
                 </span>
               </label>
@@ -446,10 +455,10 @@ export function LectureRecorder({
             type="button"
             disabled={Boolean(busy)}
             onClick={async () => {
-              const wasTranscript = Boolean(pending.transcript);
+              const wasRecording = pending.source === "record";
               setPending(null);
-              // Resetting the recorder clears the saved draft; a transcript file is not it.
-              if (!wasTranscript) await recorder.reset();
+              // Resetting the recorder clears the saved draft; an uploaded file is not it.
+              if (wasRecording) await recorder.reset();
             }}
             className="inline-flex min-h-11 items-center rounded-lg border border-line-strong px-4 text-sm text-fg hover:bg-surface"
           >
