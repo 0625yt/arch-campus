@@ -4,10 +4,9 @@ import { Check, Copy, Download, Monitor, Share, Smartphone, TriangleAlert } from
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getDesktopBridge } from "@/lib/desktop-bridge";
-import { DESKTOP_DOWNLOADS } from "../landing/downloads";
+import { DESKTOP_DOWNLOAD_SHARED, DESKTOP_DOWNLOADS, hasDesktopFile } from "../landing/downloads";
 import { type GuideOs, InstallGuide } from "../landing/install-guide";
 import { useInstall } from "../landing/platform";
-import { focusSection } from "./jump";
 import styles from "./plans.module.css";
 import { useSignedIn } from "./use-signed-in";
 
@@ -41,12 +40,12 @@ const AFTER_STEPS = [
     body: "웹에서 쓰던 계정 그대로. 처음이면 앱에서 바로 가입해요.",
   },
   {
-    title: "내 AI 연결 확인",
-    body: "첫 실행 도우미에서 AI를 골라요. Claude·ChatGPT는 그 회사 화면에서 로그인, Gemini는 API 키를 넣어요.",
+    title: "AI 설정 열기",
+    body: "첫 실행 도우미 마지막에 'AI 설정 열기'를 눌러요. 설정의 '내 PC의 AI'에서 쓸 AI를 골라요. Gemini는 여기서 API 키를 넣어요.",
   },
   {
     title: "첫 요약 만들어 보기",
-    body: "설정의 '내 PC의 AI'에 강의 내용을 붙여 넣으면 내 AI가 요약·질문 답·문제를 만들어요.",
+    body: "같은 화면에 강의 내용을 붙여 넣고 요약을 눌러요. 지금은 결과가 이 화면에만 보이고 계정에 저장되지 않아요.",
   },
 ] as const;
 
@@ -81,10 +80,7 @@ export function InstallPanel() {
   const os: GuideOs = chosenOs ?? detectedOs ?? "mac";
   const webHref = signedIn ? "/dashboard" : "/signup";
 
-  function openGuide(next: GuideOs) {
-    setChosenOs(next);
-    window.setTimeout(() => focusSection("install-guide"), 120);
-  }
+  const osHasFile = hasDesktopFile(os);
 
   if (inDesktopApp) {
     return (
@@ -136,16 +132,18 @@ export function InstallPanel() {
         </p>
       )}
 
-      <p className={styles.warn}>
-        <TriangleAlert size={17} aria-hidden />
-        <span>
-          베타 설치 파일은 아직 서명 전이에요(Mac은 Apple 공증 전, Windows는 코드 서명 전). 처음 열
-          때 경고가 뜨고, 학교·회사 PC는 정책 때문에 설치가 막힐 수 있어요. 아래 그림 안내를 먼저
-          확인해 주세요.
-        </span>
-      </p>
+      {osHasFile && (
+        <p className={styles.warn}>
+          <TriangleAlert size={17} aria-hidden />
+          <span>
+            베타 설치 파일은 아직 서명 전이에요(Mac은 Apple 공증 전, Windows는 코드 서명 전). 처음
+            열 때 경고가 뜨고, 학교·회사 PC는 정책 때문에 설치가 막힐 수 있어요.{" "}
+            <a href="#install-guide">설치 안내 먼저 보기</a>
+          </span>
+        </p>
+      )}
 
-      <DownloadButtons os={os} onDownload={openGuide} />
+      <DownloadButtons os={os} />
 
       <p className={styles.installFoot}>
         설치가 어렵거나 학교 PC라면 <Link href={webHref}>웹에서 계속</Link>할 수 있어요.
@@ -167,28 +165,27 @@ export function InstallPanel() {
 
       {phone ? (
         <>
-          <div className={styles.installSplit}>
-            <div className={styles.installMain}>
-              <p className={styles.installTitle}>
-                <Smartphone size={20} aria-hidden />이 기기에서는 웹으로
-              </p>
-              <p className={styles.installBody}>
-                휴대폰·태블릿에서는 웹으로 공부할 수 있어요. 내 AI 연결은 Windows·Mac 앱에서 해요.
-              </p>
-              <div className={styles.installActions}>
-                <Link href={webHref} className={styles.installButton}>
-                  {signedIn ? "내 학기 열기" : "이 기기에서 웹으로 시작"}
-                </Link>
-              </div>
-              <PhoneHomeScreen
-                platform={platform}
-                canPrompt={canPrompt}
-                installed={installed}
-                prompt={prompt}
-              />
+          <div className={styles.installMain}>
+            <p className={styles.installTitle}>
+              <Smartphone size={20} aria-hidden />이 기기에서는 웹으로
+            </p>
+            <p className={styles.installBody}>
+              휴대폰·태블릿에서는 웹으로 공부할 수 있어요. 내 AI 연결은 Windows·Mac 앱에서 해요.
+            </p>
+            <div className={styles.installActions}>
+              <Link href={webHref} className={styles.installButton}>
+                {signedIn ? "내 학기 열기" : "이 기기에서 웹으로 시작"}
+              </Link>
             </div>
-            <SendToPc />
+            <PhoneHomeScreen
+              platform={platform}
+              canPrompt={canPrompt}
+              installed={installed}
+              prompt={prompt}
+            />
           </div>
+          <AiNeeds />
+          <SendToPc />
           {showDesktopOnPhone ? (
             <div className={styles.phoneDesktop}>{desktopCard}</div>
           ) : (
@@ -208,8 +205,6 @@ export function InstallPanel() {
         </>
       )}
 
-      {phone && <AiNeeds />}
-
       <ol className={styles.after} aria-label="설치한 다음">
         {AFTER_STEPS.map((step, index) => (
           <li key={step.title}>
@@ -222,7 +217,7 @@ export function InstallPanel() {
         ))}
       </ol>
 
-      {(!phone || showDesktopOnPhone) && (DESKTOP_DOWNLOADS.mac || DESKTOP_DOWNLOADS.windows) && (
+      {(!phone || showDesktopOnPhone) && osHasFile && (
         <InstallGuide os={os} onChange={setChosenOs} />
       )}
     </Section>
@@ -262,52 +257,87 @@ function AiNeeds() {
   );
 }
 
-function DownloadButtons({ os, onDownload }: { os: GuideOs; onDownload: (os: GuideOs) => void }) {
+function DownloadButtons({ os }: { os: GuideOs }) {
   const { mac, macIntel, windows } = DESKTOP_DOWNLOADS;
-  const url = os === "mac" ? mac : windows;
-  if (!url) {
+  const releases = (
+    <span className={styles.installMeta}>
+      받기가 안 되면{" "}
+      <a href={RELEASES_URL} target="_blank" rel="noreferrer">
+        공식 배포 페이지
+      </a>
+      에서 받아요
+    </span>
+  );
+
+  // Only the shared variable is set: one release page for both systems.
+  if (DESKTOP_DOWNLOAD_SHARED && mac) {
     return (
-      <p className={styles.installBody}>
-        {os === "mac" ? "Mac" : "Windows"}용 설치 파일을 준비하고 있어요. 그동안 웹에서 먼저 써
-        보세요.
-      </p>
+      <div className={styles.installActions}>
+        <a href={mac} target="_blank" rel="noreferrer" className={styles.installButton}>
+          <Download size={18} aria-hidden />
+          설치 파일 받으러 가기
+        </a>
+        <span className={styles.installMeta}>
+          {os === "windows" ? "Windows는 .exe 파일을 받아요" : "Mac은 .pkg 파일을 받아요"}
+        </span>
+      </div>
     );
   }
+
+  if (os === "windows") {
+    if (!windows) return <Preparing label="Windows" releases={releases} />;
+    return (
+      <div className={styles.installActions}>
+        <a href={windows} download className={styles.installButton}>
+          <Download size={18} aria-hidden />
+          Windows용 받기
+        </a>
+        <span className={styles.installMeta}>Windows 64비트(x64)용</span>
+        {releases}
+      </div>
+    );
+  }
+
+  if (!mac && !macIntel) return <Preparing label="Mac" releases={releases} />;
   return (
     <div className={styles.installActions}>
-      <a href={url} download className={styles.installButton} onClick={() => onDownload(os)}>
-        <Download size={18} aria-hidden />
-        {os === "windows" ? "Windows용 받기" : macIntel ? "Apple 칩 Mac용 받기" : "Mac용 받기"}
-      </a>
-      {os === "mac" && macIntel && (
-        <a
-          href={macIntel}
-          download
-          className={styles.installQuiet}
-          onClick={() => onDownload("mac")}
-        >
+      {mac && (
+        <a href={mac} download className={styles.installButton}>
+          <Download size={18} aria-hidden />
+          {macIntel ? "Apple 칩 Mac용 받기" : "Mac용 받기"}
+        </a>
+      )}
+      {macIntel && (
+        <a href={macIntel} download className={mac ? styles.installQuiet : styles.installButton}>
+          {!mac && <Download size={18} aria-hidden />}
           Intel Mac용 받기
         </a>
       )}
-      <span className={styles.installMeta}>
-        {os === "windows"
-          ? "Windows 64비트(x64)용"
-          : "칩 종류는 Apple 메뉴 → 이 Mac에 관하여에서 확인해요"}
-      </span>
-      <span className={styles.installMeta}>
-        받기가 안 되면{" "}
-        <a href={RELEASES_URL} target="_blank" rel="noreferrer">
-          공식 배포 페이지
-        </a>
-        에서 받아요
-      </span>
+      {mac && macIntel && (
+        <span className={styles.installMeta}>
+          칩 종류는 Apple 메뉴 → 이 Mac에 관하여에서 확인해요
+        </span>
+      )}
+      {releases}
     </div>
   );
 }
 
+function Preparing({ label, releases }: { label: string; releases: React.ReactNode }) {
+  return (
+    <div className={styles.installActions}>
+      <p className={styles.installBody}>
+        {label}용 설치 파일을 준비하고 있어요. 그동안 웹에서 먼저 써 보세요.
+      </p>
+      {releases}
+    </div>
+  );
+}
+
+type ShareStatus = "idle" | "copied" | "failed";
+
 function SendToPc() {
-  const [copied, setCopied] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [status, setStatus] = useState<ShareStatus>("idle");
   const [canShare, setCanShare] = useState(false);
 
   useEffect(() => {
@@ -322,19 +352,19 @@ function SendToPc() {
         url: PAGE_URL,
       });
     } catch (error) {
-      // Closing the share sheet is not a failure; anything else falls back to copy.
-      if (!(error instanceof DOMException && error.name === "AbortError")) void copy();
+      // Closing the sheet is not a failure. Anything else (no share target, blocked) copies instead.
+      const aborted = error instanceof DOMException && error.name === "AbortError";
+      if (!aborted) void copy();
     }
   }
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(PAGE_URL);
-      setFailed(false);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2500);
+      setStatus("copied");
+      window.setTimeout(() => setStatus((s) => (s === "copied" ? "idle" : s)), 2500);
     } catch {
-      setFailed(true);
+      setStatus("failed");
     }
   }
 
@@ -356,16 +386,17 @@ function SendToPc() {
           </button>
         )}
         <button type="button" className={styles.installQuiet} onClick={() => void copy()}>
-          {copied ? <Check size={18} aria-hidden /> : <Copy size={18} aria-hidden />}
-          {copied ? "복사했어요" : "링크 복사"}
+          {status === "copied" ? <Check size={18} aria-hidden /> : <Copy size={18} aria-hidden />}
+          {status === "copied" ? "복사했어요" : "링크 복사"}
         </button>
       </div>
+      <p className={styles.installHint}>{PAGE_URL.replace("https://", "")}</p>
       <p className={styles.installHint} aria-live="polite">
-        {copied
-          ? "PC에서 이 링크를 열어 주세요."
-          : failed
-            ? "복사가 막혔어요. PC에서 archcampus.kr/plans 를 열어 주세요."
-            : "archcampus.kr/plans"}
+        {status === "copied"
+          ? "복사했어요. PC에서 이 주소를 열어 주세요."
+          : status === "failed"
+            ? "복사가 막혔어요. 위 주소를 PC 브라우저에 직접 입력해 주세요."
+            : ""}
       </p>
     </div>
   );

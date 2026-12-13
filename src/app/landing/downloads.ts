@@ -11,3 +11,16 @@ export const DESKTOP_DOWNLOADS = {
   mac: process.env.NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL_MAC || shared,
   macIntel: process.env.NEXT_PUBLIC_DESKTOP_DOWNLOAD_URL_MAC_INTEL || null,
 } as const;
+
+/**
+ * True when Mac and Windows point at one address (only the shared variable is set).
+ * Then it is a release page, not an OS file, and buttons must not claim an OS.
+ */
+export const DESKTOP_DOWNLOAD_SHARED =
+  DESKTOP_DOWNLOADS.mac !== null && DESKTOP_DOWNLOADS.mac === DESKTOP_DOWNLOADS.windows;
+
+export function hasDesktopFile(os: "mac" | "windows") {
+  return os === "mac"
+    ? Boolean(DESKTOP_DOWNLOADS.mac || DESKTOP_DOWNLOADS.macIntel)
+    : Boolean(DESKTOP_DOWNLOADS.windows);
+}

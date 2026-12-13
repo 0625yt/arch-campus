@@ -121,19 +121,28 @@ for m in (1000, 5000, 10000, 30000, 50000, 100000):
 
 # --- totals ---
 MIX = dict(plus_m=.30, plus_s=.20, std_m=.15, std_s=.10, exam=.15, rec=.10)  # share of paying users
-def month_profit(mau, rate, std_price=4900, plus_price=9900, usage=1.0, rec_on=True, free_usage=None):
+def month_profit(mau, rate, std_price=4900, plus_price=9900, usage=1.0, rec_on=False, exam_on=False, free_usage=None):
+    """First launch sells only Standard and Plus (rec_on/exam_on False).
+    When an add-on is off, its buyers are counted as the plan they would pick instead
+    (recording add-on buyers -> Plus monthly, exam pass buyers -> Standard monthly),
+    so paying users always sum to 100%."""
     free_usage = usage if free_usage is None else free_usage
     paid = mau * rate
+    mix = dict(MIX)
+    if not rec_on:
+        mix["plus_m"] += mix.pop("rec")
+    if not exam_on:
+        mix["std_m"] += mix.pop("exam")
     rev = cost_ = 0.0
     sa = std_avg * usage; pa = plus_avg * usage
-    rev += paid * MIX["plus_m"] * net(plus_price); cost_ += paid * MIX["plus_m"] * pa
-    rev += paid * MIX["plus_s"] * net(plus_price * 36900 / 39600 * 4, 4); cost_ += paid * MIX["plus_s"] * pa
-    rev += paid * MIX["std_m"] * net(std_price); cost_ += paid * MIX["std_m"] * sa
-    rev += paid * MIX["std_s"] * net(std_price * 17900 / 19600 * 4, 4); cost_ += paid * MIX["std_s"] * sa
-    # exam pass buyers: one pass per 4 months, spread monthly; free-tier usage the rest of the time
-    rev += paid * MIX["exam"] * net(6900) / 4; cost_ += paid * MIX["exam"] * (exam_cost * usage / 4 + free_avg * .75)
-    if rec_on:  # recording add-on on top of plus (already counted as plus users above)
-        rev += paid * MIX["rec"] * net(9900 + 5000); cost_ += paid * MIX["rec"] * (pa + 20 * U["rec_hour_server"] * .6 * usage)
+    rev += paid * mix["plus_m"] * net(plus_price); cost_ += paid * mix["plus_m"] * pa
+    rev += paid * mix["plus_s"] * net(plus_price * 36900 / 39600 * 4, 4); cost_ += paid * mix["plus_s"] * pa
+    rev += paid * mix["std_m"] * net(std_price); cost_ += paid * mix["std_m"] * sa
+    rev += paid * mix["std_s"] * net(std_price * 17900 / 19600 * 4, 4); cost_ += paid * mix["std_s"] * sa
+    if exam_on:  # one pass per 4 months, spread monthly; free-tier usage the rest of the time
+        rev += paid * mix["exam"] * net(6900) / 4; cost_ += paid * mix["exam"] * (exam_cost * usage / 4 + free_avg * .75)
+    if rec_on:  # recording add-on on top of Plus
+        rev += paid * mix["rec"] * net(plus_price + 5000); cost_ += paid * mix["rec"] * (pa + 20 * U["rec_hour_server"] * .6 * usage)
     free_cost = (mau - paid) * free_avg * free_usage
     return rev - cost_ - free_cost - fixed(mau)
 
@@ -150,6 +159,7 @@ print(f"  시험 기간인데 유료가 6%에 머물면 {month_profit(10000, .06
 print(f"  방학(사용량 x0.4, 유료 4%) {month_profit(10000, .04, usage=0.4)/1e4:,.0f}만")
 year = 4 * month_profit(10000, .08, usage=1.6, free_usage=1.3) + 4 * month_profit(10000, .06) + 4 * month_profit(10000, .04, usage=0.4)
 print(f"  1년(시험 4달·보통 4달·방학 4달) 합계 {year/1e4:,.0f}만, 월평균 {year/12/1e4:,.0f}만")
+print(f"  (참고) 녹음 추가·시험 패스까지 팔면 {month_profit(10000, .06, rec_on=True, exam_on=True)/1e4:,.0f}만")
 for sp, pp in [(3900, 9900), (5900, 9900), (4900, 8900), (4900, 11900)]:
     print(f"  스탠다드 {sp:,} / 플러스 {pp:,}: {month_profit(10000, .06, sp, pp)/1e4:,.0f}만")
 FX = 1600

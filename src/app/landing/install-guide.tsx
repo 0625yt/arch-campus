@@ -23,8 +23,9 @@ export function InstallGuide({ os, onChange }: { os: GuideOs; onChange: (os: Gui
             처음 한 번만 이렇게 열어 주세요
           </h3>
           <p className={styles.guideLede}>
-            아직 앱 서명 절차를 밟는 중이라, 처음 설치할 때 컴퓨터가 한 번 확인을 요청해요. 아래
-            순서대로 하면 되고, 그다음부터는 바로 열려요.
+            아직 앱 서명 전이라, 처음 설치할 때 컴퓨터가 확인을 요청할 수 있어요. 보통 아래 순서대로
+            하면 열리고, 학교·회사 PC는 정책 때문에 막힐 수 있어요. 그림은 실제 창을 단순화한
+            거예요.
           </p>
         </div>
         <div className={styles.guideTabs} role="tablist" aria-label="운영체제 고르기">
@@ -75,7 +76,7 @@ function MacSteps() {
             </div>
           </Figure>
           <StepText no={2} title="막혔다는 창이 뜨면 완료를 눌러요">
-            휴지통으로 이동은 누르지 마세요. 정상적인 첫 실행 확인이에요
+            휴지통으로 이동은 누르지 마세요. 서명 전 앱이라 뜨는 확인 창이에요
           </StepText>
         </li>
         <li>
