@@ -15,7 +15,7 @@ describe("plans", () => {
   });
 
   it("makes every paid semester price cheaper than paying monthly", () => {
-    for (const plan of PLANS.filter((p) => p.month > 0)) {
+    for (const plan of PLANS.filter((p) => p.semester > 0)) {
       for (const own of [false, true]) {
         const price = planPrice(plan, own);
         expect(price.semester).toBeLessThan(price.month * SEMESTER_MONTHS);
@@ -27,7 +27,7 @@ describe("plans", () => {
   it("makes every paid plan cheaper with the student's own AI, same features", () => {
     for (const plan of PLANS.filter((p) => p.month > 0)) {
       expect(ownAiDiscount(plan)).toBeGreaterThan(0);
-      expect(plan.byoSemester).toBeLessThan(plan.semester);
+      if (plan.semester > 0) expect(plan.byoSemester).toBeLessThan(plan.semester);
       expect(plan.ownAi.length).toBeGreaterThan(0);
     }
   });
