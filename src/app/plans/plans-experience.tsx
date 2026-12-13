@@ -9,6 +9,7 @@ import {
   type Billing,
   COMPARE_ROWS,
   formatWon,
+  hasSemester,
   OWN_AI_WHERE,
   ownAiDiscount,
   PLANS,
@@ -230,12 +231,13 @@ function PlanCard({
   recommended: boolean;
 }) {
   const free = plan.month === 0;
-  const semester = billing === "semester" && !free;
+  const semester = billing === "semester" && !free && hasSemester(plan);
   const shown = planPrice(plan, ownAi);
   const other = planPrice(plan, !ownAi);
   const price = free ? "0원" : formatWon(semester ? shown.semester : shown.month);
   const per = free ? "" : semester ? `/ ${SEMESTER_MONTHS}개월` : "/ 월";
   const otherPrice = formatWon(semester ? other.semester : other.month);
+  const monthOnly = billing === "semester" && !free && !hasSemester(plan);
   const extras = free || ownAi ? [...plan.archAi, ...plan.ownAi] : plan.archAi;
 
   return (
@@ -250,9 +252,13 @@ function PlanCard({
       <p className={styles.planSub}>
         {free
           ? "계속 무료"
-          : semester
-            ? `매달 4번보다 ${formatWon(semesterSaving(plan, ownAi))} 아껴요`
-            : `${SEMESTER_MONTHS}개월 한 번에 ${formatWon(shown.semester)}`}
+          : monthOnly
+            ? "4개월권 없이 매달 결제만 돼요"
+            : semester
+              ? `매달 4번보다 ${formatWon(semesterSaving(plan, ownAi))} 아껴요`
+              : hasSemester(plan)
+                ? `${SEMESTER_MONTHS}개월 한 번에 ${formatWon(shown.semester)}`
+                : "매달 결제만 (4개월권은 출시 후)"}
       </p>
       {!free && (
         <p className={styles.planDiscount}>
@@ -295,7 +301,7 @@ const FAQ = [
   },
   {
     q: "무료로도 내 AI를 연결할 수 있나요?",
-    a: "네. PC 앱에서 내 AI 연결은 무료에서도 돼요. 플러스·맥스는 구독이 있으면 기능은 그대로, 가격만 플러스 월 2,000원, 맥스 월 4,000원 싸져요.",
+    a: "네. PC 앱에서 내 AI 연결은 무료에서도 돼요. 플러스·맥스는 구독이 있으면 기능은 그대로, 가격만 플러스 월 1,000원, 맥스 월 2,000원 싸져요.",
   },
   {
     q: "휴대폰이나 아이패드에서도 내 AI를 쓸 수 있나요?",

@@ -73,17 +73,17 @@ export const PLANS: readonly Plan[] = [
     where: "웹 · 휴대폰 · 아이패드 · PC",
     month: 9_900,
     semester: 36_900,
-    byoMonth: 7_900,
-    byoSemester: 29_900,
+    byoMonth: 8_900,
+    byoSemester: 33_900,
     forWho: "강의자료로 요약하고 문제 풀며 복습하는 학생. 대부분 학생에게 맞아요",
     includes: "무료의 모든 기능에 더해",
     features: [
       "월 자료 50개 올리기·보관",
       "녹음 파일 받아쓰기 월 5시간, 받아쓴 글 정리 월 20개",
       "과제·발표 도우미 월 5회 (과제 조건표, 보고서 구조, 발표 대본)",
-      "시험 범위 총정리 월 2회",
+      "시험 범위 총정리 월 6회 (과목마다 한 번씩)",
     ],
-    archAi: ["arch의 AI로 요약 월 20개, 문제 20세트, 질문 월 200회 (하루 20회)"],
+    archAi: ["arch의 AI로 요약 월 24개, 문제 20세트, 질문 월 200회 (하루 40회)"],
     ownAi: ["PC 앱에서 내 AI로 만든 요약·질문·문제는 위 한도에서 빠지지 않아요"],
   },
   {
@@ -91,18 +91,19 @@ export const PLANS: readonly Plan[] = [
     name: "맥스",
     where: "웹 · 휴대폰 · 아이패드 · PC",
     month: 19_900,
-    semester: 72_900,
-    byoMonth: 15_900,
-    byoSemester: 59_900,
+    /** Monthly only at launch: the 4-month pass waits for real exam-season usage (GPT review 12/13). */
+    semester: 0,
+    byoMonth: 17_900,
+    byoSemester: 0,
     forWho: "매 수업을 녹음하거나, 과제·발표가 많은 학과, 시험 기간에 몰아서 공부하는 학생",
     includes: "플러스의 모든 기능에 더해",
     features: [
-      "월 자료 150개 올리기·보관",
-      "녹음 파일 받아쓰기 월 20시간, 받아쓴 글 정리 월 60개",
-      "과제·발표 도우미 월 15회 (독후감·초안 검토까지)",
+      "월 자료 90개 올리기·보관",
+      "녹음 파일 받아쓰기 월 15시간, 받아쓴 글 정리 월 36개",
+      "과제·발표 도우미 월 10회 (독후감·초안 검토까지)",
       "시험 범위 총정리 월 10회",
     ],
-    archAi: ["arch의 AI로 요약 월 60개, 문제 60세트, 질문 월 600회 (하루 40회)"],
+    archAi: ["arch의 AI로 요약 월 36개, 문제 36세트, 질문 월 350회 (하루 60회)"],
     ownAi: ["PC 앱에서 내 AI로 만든 요약·질문·문제는 위 한도에서 빠지지 않아요"],
   },
 ] as const;
@@ -110,16 +111,16 @@ export const PLANS: readonly Plan[] = [
 /** Rows for the side-by-side comparison. Order matches PLANS. */
 export const COMPARE_ROWS = [
   { label: "일정·시간표·복습 카드", values: ["O", "O", "O"] },
-  { label: "월 자료 올리기", values: ["2개", "50개", "150개"] },
-  { label: "녹음 파일 받아쓰기", values: ["—", "월 5시간", "월 20시간"] },
-  { label: "받아쓴 강의 글 정리", values: ["월 2개", "월 20개", "월 60개"] },
-  { label: "과제·발표 도우미", values: ["—", "월 5회", "월 15회"] },
-  { label: "시험 범위 총정리", values: ["—", "월 2회", "월 10회"] },
-  { label: "arch의 AI로 요약", values: ["2개", "월 20개", "월 60개"] },
-  { label: "arch의 AI로 질문", values: ["월 15회", "월 200회", "월 600회"] },
-  { label: "arch의 AI로 문제", values: ["월 1회", "20세트", "60세트"] },
+  { label: "월 자료 올리기", values: ["2개", "50개", "90개"] },
+  { label: "녹음 파일 받아쓰기", values: ["—", "월 5시간", "월 15시간"] },
+  { label: "받아쓴 강의 글 정리", values: ["월 2개", "월 20개", "월 36개"] },
+  { label: "과제·발표 도우미", values: ["—", "월 5회", "월 10회"] },
+  { label: "시험 범위 총정리", values: ["—", "월 6회", "월 10회"] },
+  { label: "arch의 AI로 요약", values: ["2개", "월 24개", "월 36개"] },
+  { label: "arch의 AI로 질문", values: ["월 15회", "월 200회", "월 350회"] },
+  { label: "arch의 AI로 문제", values: ["월 1회", "20세트", "36세트"] },
   { label: "PC 앱에서 내 AI 연결", values: ["O", "O", "O"] },
-  { label: "AI 구독 있으면", values: ["—", "월 2,000원 할인", "월 4,000원 할인"] },
+  { label: "AI 구독 있으면", values: ["—", "월 1,000원 할인", "월 2,000원 할인"] },
 ] as const;
 
 /**
@@ -145,9 +146,14 @@ export function ownAiDiscount(plan: Plan): number {
   return plan.month - plan.byoMonth;
 }
 
+/** True when the plan sells a 4-month pass. */
+export function hasSemester(plan: Plan): boolean {
+  return plan.semester > 0;
+}
+
 /** Won saved by paying once per semester instead of monthly. */
 export function semesterSaving(plan: Plan, ownAi = false): number {
   const price = planPrice(plan, ownAi);
-  if (price.month === 0) return 0;
+  if (price.month === 0 || price.semester === 0) return 0;
   return price.month * SEMESTER_MONTHS - price.semester;
 }
