@@ -65,7 +65,7 @@ export const PLANS: readonly Plan[] = [
       "요약·질문·문제·과제 도우미를 arch의 AI로",
       "월 자료 50개 올리기, 그중 20개를 arch의 AI로 요약",
       "월 문제 만들기 20세트",
-      "월 AI 질문 300회 (하루 20회까지)",
+      "월 AI 질문 200회 (하루 20회까지)",
       "월 녹음 받아쓰기 5시간",
       "PC 앱에서 내 AI 연결도 가능",
     ],
@@ -76,24 +76,18 @@ export const PLANS: readonly Plan[] = [
 export const COMPARE_ROWS = [
   { label: "웹·휴대폰에서 쓰기", values: ["O", "O", "O"] },
   { label: "PC 앱에서 내 AI로 만들기", values: ["O", "O", "O"] },
-  { label: "arch의 AI로 질문", values: ["월 15회", "—", "월 300회"] },
+  { label: "arch의 AI로 질문", values: ["월 15회", "—", "월 200회"] },
   { label: "월 자료 올리기", values: ["2개", "50개", "50개"] },
   { label: "arch의 AI로 자료 요약", values: ["2개", "—", "20개"] },
   { label: "월 녹음 받아쓰기", values: ["브라우저만", "3시간", "5시간"] },
 ] as const;
 
-export const ADD_ONS = [
-  {
-    name: "녹음 충전",
-    price: "5시간 3,900원",
-    body: "스탠다드·플러스에 더해요. 산 날부터 90일 안에 써요",
-  },
-  {
-    name: "시험 패스",
-    price: "21일 6,900원",
-    body: "한 번만 결제, 자동 결제 없음. 자료 20개·질문 200회·문제 25세트. 끝나도 만든 자료는 그대로",
-  },
-] as const;
+/**
+ * Recording top-ups and the exam pass are held back from the first paid launch:
+ * long recordings re-send the whole file per window and the pass margin is thin
+ * (docs/research/2026-12-13-pricing). Add entries here to show them again.
+ */
+export const ADD_ONS: readonly { name: string; price: string; body: string }[] = [];
 
 export function formatWon(value: number): string {
   return `${value.toLocaleString("ko-KR")}원`;

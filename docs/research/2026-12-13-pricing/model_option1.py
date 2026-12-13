@@ -8,7 +8,7 @@ FX = 1450  # KRW per USD (assumption)
 U = dict(
     mat_server=56,    # 20-page PDF, server OCR only for scanned pages, cheap review, batch summary
     mat_pc=21,        # same PDF read on the PC by the student's own AI (classify/store on server)
-    question=6.5,     # material Q&A with relevant chunks only
+    question=13,      # material Q&A: code sends up to 50k chars of the material today (GPT audit), not chunks only
     quiz10=26,        # 10 questions incl. validation
     grade=5,
     wizard=87,        # assignment/presentation wizard (3.8 Flash)
@@ -53,9 +53,9 @@ PROFILES = {
     ],
     "plus": [
         ("가볍게", .30, dict(mat_server=5, q=40, quiz=4, grade=8, wizard=1, rec_server=1, nl=8)),
-        ("보통", .45, dict(mat_server=12, q=100, quiz=10, grade=20, wizard=2, rec_server=3, nl=10)),
-        ("많이", .20, dict(mat_server=18, q=220, quiz=16, grade=40, wizard=4, rec_server=5, nl=15)),
-        ("최대", .05, dict(mat_server=20, q=300, quiz=20, grade=60, wizard=5, rec_server=5, nl=20)),
+        ("보통", .45, dict(mat_server=12, q=80, quiz=10, grade=20, wizard=2, rec_server=3, nl=10)),
+        ("많이", .20, dict(mat_server=18, q=150, quiz=16, grade=40, wizard=4, rec_server=5, nl=15)),
+        ("최대", .05, dict(mat_server=20, q=200, quiz=20, grade=60, wizard=5, rec_server=5, nl=20)),
     ],
 }
 EXAM = dict(mat_server=20, q=200, quiz=25, grade=40, cram=6, nl=5)  # one 21-day pass

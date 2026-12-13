@@ -166,16 +166,20 @@ export function PlansExperience() {
           </table>
         </div>
 
-        <h3 className={styles.addOnTitle}>추가 상품</h3>
-        <ul className={styles.addOns}>
-          {ADD_ONS.map((item) => (
-            <li key={item.name}>
-              <span className={styles.addOnName}>{item.name}</span>
-              <span className={styles.addOnPrice}>{item.price}</span>
-              <span className={styles.addOnBody}>{item.body}</span>
-            </li>
-          ))}
-        </ul>
+        {ADD_ONS.length > 0 && (
+          <>
+            <h3 className={styles.addOnTitle}>추가 상품</h3>
+            <ul className={styles.addOns}>
+              {ADD_ONS.map((item) => (
+                <li key={item.name}>
+                  <span className={styles.addOnName}>{item.name}</span>
+                  <span className={styles.addOnPrice}>{item.price}</span>
+                  <span className={styles.addOnBody}>{item.body}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         <p className={styles.footnote}>
           가격은 부가세 포함 예정 금액이에요. 4개월 요금은 결제한 날부터 4개월 동안 써요. 내 AI로
           만드는 만큼은 그 AI 회사의 요금제 한도에서 빠져요.
@@ -279,7 +283,7 @@ const FAQ = [
   },
   {
     q: "중간에 바꾸거나 해지할 수 있나요?",
-    a: "결제가 열린 뒤에도 요금제는 언제든 바꿀 수 있어요. 해지해도 일정과 자료는 그대로 남고, 시험 패스는 자동으로 결제되지 않아요.",
+    a: "결제가 열린 뒤에도 요금제는 언제든 바꿀 수 있어요. 해지해도 일정과 자료는 그대로 남아요.",
   },
 ] as const;
 
