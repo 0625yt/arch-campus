@@ -36,50 +36,69 @@ export const PLANS: readonly Plan[] = [
     summary: "일정 관리는 계속 무료, AI는 맛보기로",
     features: [
       "시간표·일정·복습 카드·알림 무제한",
-      "AI 맛보기: 자료 월 2개, 질문 월 15번, 문제 만들기 월 1번",
-      "녹음은 브라우저 받아쓰기로",
+      "월 자료 2개 처리",
+      "arch의 AI: 월 질문 15회, 월 문제 만들기 1회",
+      "PC 앱에서 내 AI 연결 가능 (자료 한도는 같아요)",
     ],
   },
   {
     id: "byo",
-    name: "내 AI 연결",
-    where: "PC 설치형 앱 · 휴대폰에서는 결과 보기",
+    name: "스탠다드",
+    where: "PC 앱에서 내 AI로 · 휴대폰에서는 보기와 복습",
     month: 4_900,
     semester: 17_900,
-    summary: "이미 쓰는 ChatGPT·Claude·Gemini로 더 싸게",
+    summary: "이미 쓰는 AI가 있고 자료가 많은 학생",
     features: [
-      "요약·질문·문제 만들기를 내 AI로",
-      "자료 월 50개까지 정리·보관",
-      "녹음 정확하게 받아쓰기 월 5시간",
+      "PC 앱에서 요약·질문·문제를 내 AI로 (횟수는 내 AI 요금제 한도)",
+      "월 자료 50개 처리",
+      "월 녹음 받아쓰기 5시간",
     ],
   },
   {
     id: "plus",
     name: "플러스",
-    where: "웹 · 휴대폰 · PC 어디서나",
+    where: "웹 · 휴대폰 · PC 어디서나 arch의 AI로",
     month: 9_900,
     semester: 36_900,
-    summary: "AI 구독 없이, arch의 AI로 전부",
+    summary: "AI 구독 없이, 휴대폰에서도 전부",
     features: [
       "요약·질문·문제·과제 도우미를 arch의 AI로",
-      "자료 월 50개, 질문 하루 30번",
-      "녹음 정확하게 받아쓰기 월 10시간",
-      "한도를 넘어도 멈추지 않고 가벼운 AI로 이어서",
+      "월 자료 50개 처리, 하루 AI 질문 30회",
+      "하루 30회 뒤에도 가벼운 AI로 질문 계속",
+      "월 녹음 받아쓰기 10시간",
+      "PC 앱에서 내 AI 연결도 가능",
     ],
   },
 ] as const;
 
+/** Rows for the side-by-side comparison. Order matches PLANS. */
+export const COMPARE_ROWS = [
+  { label: "웹·휴대폰에서 쓰기", values: ["O", "O", "O"] },
+  { label: "PC 앱에서 내 AI로 만들기", values: ["O", "O", "O"] },
+  { label: "arch의 AI로 만들기", values: ["맛보기", "—", "O"] },
+  { label: "월 자료 처리", values: ["2개", "50개", "50개"] },
+  { label: "월 녹음 받아쓰기", values: ["브라우저만", "5시간", "10시간"] },
+] as const;
+
 export const ADD_ONS = [
-  { name: "녹음 추가", price: "월 +5,000원", body: "정확하게 받아쓰기를 월 40시간까지" },
-  { name: "시험 패스", price: "3주 6,900원", body: "시험 기간에만 플러스처럼. 자동 결제 없음" },
+  {
+    name: "녹음 추가",
+    price: "월 +5,000원",
+    body: "플러스에 더해요. 녹음 받아쓰기를 월 30시간 더, 모두 40시간",
+  },
+  {
+    name: "시험 패스",
+    price: "21일 6,900원",
+    body: "한 번만 결제, 자동 결제 없음. 플러스와 같은 기능에 자료 20개. 끝나도 만든 자료는 그대로",
+  },
 ] as const;
 
 export function formatWon(value: number): string {
   return `${value.toLocaleString("ko-KR")}원`;
 }
 
-/** Percent saved by paying per semester instead of monthly, rounded down. */
+/** Won saved by paying once per semester instead of monthly. */
 export function semesterSaving(plan: Plan): number {
   if (plan.month === 0) return 0;
-  return Math.floor((1 - plan.semester / (plan.month * SEMESTER_MONTHS)) * 100);
+  return plan.month * SEMESTER_MONTHS - plan.semester;
 }

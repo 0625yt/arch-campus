@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { AccountLink } from "../plans/account-link";
 import styles from "./home.module.css";
 
 /**
@@ -27,9 +28,13 @@ export function TopNav({ onLanding = true }: { onLanding?: boolean }) {
             실제 화면
           </a>
           <ThemeToggle className="!h-11 !w-11 !border-transparent !bg-transparent" />
-          <Link href="/login" className={styles.navLogin}>
-            로그인
-          </Link>
+          {onLanding ? (
+            <Link href="/login" className={styles.navLogin}>
+              로그인
+            </Link>
+          ) : (
+            <AccountLink className={styles.navLogin} />
+          )}
           <Link
             href="/plans"
             className={styles.navStart}

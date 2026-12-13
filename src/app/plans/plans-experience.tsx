@@ -1,12 +1,13 @@
 "use client";
 
-import { Check, ChevronRight } from "lucide-react";
+import { Check, ChevronRight, Download } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ADD_ONS,
   BETA_FREE,
   type Billing,
+  COMPARE_ROWS,
   formatWon,
   PLANS,
   type Plan,
@@ -16,94 +17,96 @@ import {
 } from "@/lib/plans";
 import { InstallPanel } from "./install-panel";
 import styles from "./plans.module.css";
+import { useSignedIn } from "./use-signed-in";
 
 type HasAi = "yes" | "no" | null;
 
 const RECOMMENDED: Record<"yes" | "no", PlanId> = { yes: "byo", no: "plus" };
 
-/** ?ai=yes|no from the landing question preselects the answer. */
-function readAiParam(): HasAi {
-  const value = new URLSearchParams(window.location.search).get("ai");
-  return value === "yes" || value === "no" ? value : null;
-}
+const HINT: Record<"yes" | "no", string> = {
+  yes: "PC에서 공부를 많이 한다면 스탠다드가 맞아요. 휴대폰에서도 AI로 만들고 싶다면 플러스예요.",
+  no: "플러스가 맞아요. AI 구독 없이 휴대폰·PC 어디서나 바로 써요. 먼저 무료로 써 봐도 돼요.",
+};
 
-function scrollToId(id: string) {
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  document.getElementById(id)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth" });
-}
-
+/**
+ * 순서: 지금 할 수 있는 것(웹 시작·PC 앱) → 설치 → 정식 출시 후 예정 요금 → 묻는 것.
+ * 요금 카드는 순서를 바꾸지 않는다. 질문에 답하면 맞는 카드에 표시만 한다.
+ */
 export function PlansExperience() {
+  const signedIn = useSignedIn();
   const [hasAi, setHasAi] = useState<HasAi>(null);
   const [billing, setBilling] = useState<Billing>("month");
-
-  useEffect(() => {
-    setHasAi(readAiParam());
-  }, []);
-
   const recommended = hasAi ? RECOMMENDED[hasAi] : null;
-  const ordered = recommended
-    ? [...PLANS.filter((p) => p.id === recommended), ...PLANS.filter((p) => p.id !== recommended)]
-    : PLANS;
-
-  function choose(answer: "yes" | "no") {
-    setHasAi(answer);
-    const url = new URL(window.location.href);
-    url.searchParams.set("ai", answer);
-    window.history.replaceState(null, "", url);
-  }
 
   return (
     <>
       <section className={styles.hero} aria-labelledby="plans-title">
         <p className={styles.kicker}>구독 및 설치</p>
         <h1 id="plans-title" className={styles.title}>
-          일정 관리는 무료,
+          웹에서 바로,
           <br />
-          AI는 편한 방법으로
+          PC 앱에서는 내 AI로
         </h1>
         <p className={styles.lede}>
-          이미 쓰는 AI가 있으면 PC 앱에 연결해서 싸게, 없으면 arch의 AI로 휴대폰에서도 바로 써요.
+          일정 관리는 어디서나 무료예요. 이미 쓰는 ChatGPT·Claude·Gemini가 있으면 PC 앱에 연결해서
+          자료를 요약하고 문제를 만들 수 있어요.
         </p>
         {BETA_FREE && (
           <p className={styles.beta}>
-            지금은 베타라 모든 요금제를 무료로 써요. 결제가 시작되기 전에 미리 알려 드리고, 그때도
-            직접 고르기 전에는 돈이 나가지 않아요.
+            <strong>지금은 무료 베타예요.</strong> 카드 등록 없이 모든 기능을 써 볼 수 있어요.
           </p>
         )}
-
-        <fieldset className={styles.question}>
-          <legend className={styles.questionTitle}>
-            ChatGPT·Claude·Gemini 중 지금 쓰는 AI가 있나요?
-          </legend>
-          <div className={styles.answers}>
-            <AnswerButton
-              selected={hasAi === "yes"}
-              onClick={() => choose("yes")}
-              title="네, 있어요"
-              body="그 AI를 연결해서 더 싸게"
-            />
-            <AnswerButton
-              selected={hasAi === "no"}
-              onClick={() => choose("no")}
-              title="아직 없어요"
-              body="arch의 AI로 바로"
-            />
-          </div>
-          <p className={styles.answerHint} aria-live="polite">
-            {hasAi === "yes"
-              ? "내 AI 연결을 추천해요. PC 설치형 앱에서 연결하고, 휴대폰에서는 결과를 봐요."
-              : hasAi === "no"
-                ? "플러스를 추천해요. 웹·휴대폰·PC 어디서나 바로 쓰여요. 먼저 무료로 써 봐도 돼요."
-                : "고르면 맞는 요금제를 맨 앞에 보여 드려요."}
-          </p>
-        </fieldset>
+        <div className={styles.heroActions}>
+          <Link href={signedIn ? "/dashboard" : "/signup"} className={styles.primary}>
+            {signedIn ? "내 학기 열기" : "웹에서 무료로 시작"}
+            <ChevronRight size={18} aria-hidden />
+          </Link>
+          <a href="#install" className={styles.secondary}>
+            <Download size={18} aria-hidden />
+            PC 앱 받기
+          </a>
+        </div>
+        <p className={styles.heroLinks}>
+          {!signedIn && (
+            <>
+              계정이 있나요? <Link href="/login">로그인</Link>
+              <span aria-hidden> · </span>
+            </>
+          )}
+          <a href="#pricing">정식 출시 후 예정 요금 보기</a>
+        </p>
       </section>
 
+      <InstallPanel />
+
       <section id="pricing" className={styles.pricing} aria-labelledby="pricing-title">
-        <div className={styles.pricingHead}>
-          <h2 id="pricing-title" className={styles.sectionTitle}>
-            요금제
-          </h2>
+        <h2 id="pricing-title" className={styles.sectionTitle}>
+          정식 출시 후 예정 요금
+        </h2>
+        <p className={styles.sectionLede}>
+          {BETA_FREE
+            ? "지금은 모두 무료예요. 결제가 열리기 전에 미리 알려 드리고, 직접 고르기 전에는 돈이 나가지 않아요."
+            : "언제든 요금제를 바꿀 수 있어요."}
+        </p>
+
+        <div className={styles.pricingTools}>
+          <fieldset className={styles.helper}>
+            <legend>지금 쓰는 AI 구독이 있나요?</legend>
+            <div className={styles.chips}>
+              {(["yes", "no"] as const).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={hasAi === key}
+                  className={styles.chip}
+                  onClick={() => setHasAi(hasAi === key ? null : key)}
+                >
+                  {hasAi === key && <Check size={15} aria-hidden />}
+                  {key === "yes" ? "있어요" : "없어요"}
+                </button>
+              ))}
+            </div>
+          </fieldset>
           <fieldset className={styles.billing} aria-label="결제 주기">
             {(["month", "semester"] as const).map((key) => (
               <button
@@ -113,14 +116,17 @@ export function PlansExperience() {
                 className={styles.billingOption}
                 onClick={() => setBilling(key)}
               >
-                {key === "month" ? "매달" : `한 학기(${SEMESTER_MONTHS}개월)`}
+                {key === "month" ? "매달" : `${SEMESTER_MONTHS}개월 한 번에`}
               </button>
             ))}
           </fieldset>
         </div>
+        <p className={styles.answerHint} aria-live="polite">
+          {hasAi ? HINT[hasAi] : ""}
+        </p>
 
         <ul className={styles.plans}>
-          {ordered.map((plan) => (
+          {PLANS.map((plan) => (
             <PlanCard
               key={plan.id}
               plan={plan}
@@ -130,7 +136,36 @@ export function PlansExperience() {
           ))}
         </ul>
 
-        <ul className={styles.addOns} aria-label="추가 옵션">
+        <div className={styles.compareWrap}>
+          <table className={styles.compare}>
+            <caption>한눈에 비교</caption>
+            <thead>
+              <tr>
+                <td />
+                {PLANS.map((plan) => (
+                  <th key={plan.id} scope="col">
+                    {plan.name}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {COMPARE_ROWS.map((row) => (
+                <tr key={row.label}>
+                  <th scope="row">{row.label}</th>
+                  {row.values.map((value, index) => (
+                    <td key={PLANS[index]?.id ?? index}>
+                      <CompareValue value={value} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <h3 className={styles.addOnTitle}>추가 상품</h3>
+        <ul className={styles.addOns}>
           {ADD_ONS.map((item) => (
             <li key={item.name}>
               <span className={styles.addOnName}>{item.name}</span>
@@ -140,44 +175,34 @@ export function PlansExperience() {
           ))}
         </ul>
         <p className={styles.footnote}>
-          가격은 부가세 포함, 결제가 열릴 때 기준이에요. 일정·시간표·복습 카드는 어느 요금제든
-          제한이 없어요.
+          가격은 부가세 포함 예정 금액이에요. 4개월 요금은 결제한 날부터 4개월 동안 써요. 내 AI로
+          만드는 만큼은 그 AI 회사의 요금제 한도에서 빠져요.
         </p>
       </section>
-
-      <InstallPanel />
 
       <Faq />
     </>
   );
 }
 
-function AnswerButton({
-  selected,
-  onClick,
-  title,
-  body,
-}: {
-  selected: boolean;
-  onClick: () => void;
-  title: string;
-  body: string;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      className={styles.answer}
-      data-selected={selected ? "" : undefined}
-      onClick={onClick}
-    >
-      <span className={styles.answerTitle}>
-        {selected && <Check size={18} aria-hidden />}
-        {title}
-      </span>
-      <span className={styles.answerBody}>{body}</span>
-    </button>
-  );
+function CompareValue({ value }: { value: string }) {
+  if (value === "O") {
+    return (
+      <>
+        <Check size={17} aria-hidden />
+        <span className="sr-only">가능</span>
+      </>
+    );
+  }
+  if (value === "—") {
+    return (
+      <>
+        <span aria-hidden>—</span>
+        <span className="sr-only">없음</span>
+      </>
+    );
+  }
+  return <>{value}</>;
 }
 
 function PlanCard({
@@ -193,15 +218,10 @@ function PlanCard({
   const semester = billing === "semester" && !free;
   const price = free ? "0원" : formatWon(semester ? plan.semester : plan.month);
   const per = free ? "" : semester ? `/ ${SEMESTER_MONTHS}개월` : "/ 월";
-  const saving = semesterSaving(plan);
 
   return (
-    <li
-      className={styles.plan}
-      data-recommended={recommended ? "" : undefined}
-      aria-label={recommended ? `${plan.name}, 추천` : plan.name}
-    >
-      {recommended && <span className={styles.badge}>추천</span>}
+    <li className={styles.plan} data-recommended={recommended ? "" : undefined}>
+      {recommended && <span className={styles.badge}>맞는 요금제</span>}
       <h3 className={styles.planName}>{plan.name}</h3>
       <p className={styles.planWhere}>{plan.where}</p>
       <p className={styles.planPrice}>
@@ -212,10 +232,8 @@ function PlanCard({
         {free
           ? "계속 무료"
           : semester
-            ? `한 달 약 ${formatWon(Math.round(plan.semester / SEMESTER_MONTHS / 100) * 100)}, 매달보다 ${saving}% 싸요`
-            : BETA_FREE
-              ? "베타 기간에는 무료"
-              : "언제든 해지"}
+            ? `매달 4번보다 ${formatWon(semesterSaving(plan))} 아껴요`
+            : `${SEMESTER_MONTHS}개월 한 번에 ${formatWon(plan.semester)}`}
       </p>
       <p className={styles.planSummary}>{plan.summary}</p>
       <ul className={styles.planFeatures}>
@@ -226,61 +244,40 @@ function PlanCard({
           </li>
         ))}
       </ul>
-      <PlanAction plan={plan} recommended={recommended} />
+      {plan.id === "byo" && (
+        <a href="#install" className={styles.planLink}>
+          PC 앱 받기와 준비물 보기
+          <ChevronRight size={16} aria-hidden />
+        </a>
+      )}
     </li>
-  );
-}
-
-function PlanAction({ plan, recommended }: { plan: Plan; recommended: boolean }) {
-  const className = recommended || plan.id === "byo" ? styles.planCta : styles.planCtaQuiet;
-  if (plan.id === "byo") {
-    return (
-      <>
-        <button type="button" className={className} onClick={() => scrollToId("install")}>
-          설치형 앱 받기
-          <ChevronRight size={17} aria-hidden />
-        </button>
-        <span className={styles.planNote}>계정이 없어도 앱에서 바로 만들 수 있어요</span>
-      </>
-    );
-  }
-  return (
-    <>
-      <Link href="/signup" className={className}>
-        {plan.id === "free" ? "무료로 시작" : BETA_FREE ? "베타 기간 무료로 시작" : "플러스 시작"}
-        <ChevronRight size={17} aria-hidden />
-      </Link>
-      <span className={styles.planNote}>
-        {plan.id === "free" ? "카드 등록 없이 1분" : "웹에서 바로, 휴대폰은 홈 화면에 추가"}
-      </span>
-    </>
   );
 }
 
 const FAQ = [
   {
     q: "결제는 언제부터 하나요?",
-    a: "지금은 베타라 무료예요. 결제가 시작되기 최소 2주 전에 앱과 메일로 알려 드리고, 직접 요금제를 고르기 전에는 돈이 나가지 않아요.",
+    a: "아직 정해지지 않았어요. 정해지면 앱과 메일로 미리 알려 드려요. 직접 요금제를 고르기 전에는 돈이 나가지 않아요.",
+  },
+  {
+    q: "베타가 끝나면 지금 자료는 어떻게 되나요?",
+    a: "따로 신청하지 않으면 무료 요금제로 이어져요. 넣어 둔 일정·자료·복습 카드는 그대로 열 수 있어요.",
   },
   {
     q: "무료로도 내 AI를 연결할 수 있나요?",
-    a: "네. 설치형 앱에서 내 AI 연결은 무료 요금제에서도 돼요. 유료 요금제는 자료를 더 많이 정리하고 녹음을 정확하게 받아쓰는 값이에요.",
-  },
-  {
-    q: "내 AI를 연결하면 어떤 구독이 필요해요?",
-    a: "Claude는 Claude Code를 쓸 수 있는 Claude 유료 요금제, ChatGPT는 Codex를 쓸 수 있는 ChatGPT 계정, Gemini는 Google AI Studio에서 만든 API 키가 있으면 돼요. 쓰는 만큼 그 AI의 사용량에서 빠져요.",
+    a: "네. PC 앱에서 내 AI 연결은 무료에서도 돼요. 스탠다드는 자료를 더 많이 처리하고 녹음을 받아쓰는 값이에요.",
   },
   {
     q: "휴대폰과 PC에서 같은 내용이 보이나요?",
-    a: "같은 계정으로 로그인하면 일정, 자료, 복습 카드가 어디서나 같아요. 내 AI 연결만 PC 앱에서 되고, 휴대폰에서는 arch의 AI를 써요.",
+    a: "같은 계정으로 로그인하면 일정, 자료, 복습 카드가 어디서나 같아요. 내 AI로 만드는 건 PC 앱에서만 되고, 휴대폰에서는 arch의 AI를 써요.",
   },
   {
-    q: "설치할 때 경고가 떠요.",
-    a: "아직 앱 서명 절차를 밟는 중이라 처음 한 번 컴퓨터가 확인을 요청해요. 위의 설치 안내 그림대로 하면 1분이면 끝나고, 다음부터는 바로 열려요.",
+    q: "학교나 도서관 PC라 설치가 안 돼요.",
+    a: "관리자 권한이 없으면 설치가 막힐 수 있어요. 그럴 땐 웹에서 그대로 쓰면 돼요. 내 AI 연결만 빼고 같은 화면이에요.",
   },
   {
-    q: "중간에 해지하거나 바꿀 수 있나요?",
-    a: "결제가 열린 뒤에도 언제든 해지하고 요금제를 바꿀 수 있어요. 해지해도 일정과 자료는 그대로 남아요. 시험 패스는 자동으로 결제되지 않아요.",
+    q: "중간에 바꾸거나 해지할 수 있나요?",
+    a: "결제가 열린 뒤에도 요금제는 언제든 바꿀 수 있어요. 해지해도 일정과 자료는 그대로 남고, 시험 패스는 자동으로 결제되지 않아요.",
   },
 ] as const;
 
