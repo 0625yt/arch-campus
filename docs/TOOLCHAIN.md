@@ -43,3 +43,11 @@ GitHub 저장소에서 Dependabot 알림과 보안 수정 PR 생성을 켰다. �
 - Vitest 설정을 ESM 파일 `vitest.config.mts`로 옮겨 향후 Vite 설정 로더 전환 경고를 해소했다.
 - CI의 브라우저 검사는 로컬 모의 주소를 사용한다. 화면 테스트에서 다루는 API 응답은 테스트별 fixture로 제공하고, 그 밖의 서버 쿼리는 로컬 응답 서버가 즉시 404로 처리한다. 기본 개발과 인증된 환경 검사는 기존 연결 설정을 사용한다.
 - ExcelJS와 전용 `uuid` 재정의를 제거했다. XLSX·XLSM 읽기와 시간표 입력은 `fflate` 0.8.3과 `@xmldom/xmldom` 0.9.12를 사용하는 파서로 처리한다. 교체 후 앱의 운영 의존성 감사에서 0건을 확인했다. HWP 변환 서비스의 Express 4와 의존성 감사 결과는 독립적으로 확인한다. [GitHub 보안 권고](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g)
+
+## 2026-12-13 도구 점검
+
+- find-skills로 원가 절감·캐시·프롬프트 관련 스킬을 찾았지만 상위 스킬 내용이 이미 코드에 들어가 있어 새로 설치하지 않았다.
+- AI 원가 실측은 Mac(Remote Control)에서 `.env.local` 키로 실제 Gemini 호출을 돌리고 끝나면 키 사본을 지우는 방식으로 한다. 결과는 [COST.md §10](COST.md).
+- 큰 변경 뒤 리뷰는 Mac의 Codex `exec` 읽기 전용(high)으로 2회 돌린다.
+- 클라우드 Playwright: 설치된 브라우저 버전과 패키지가 기대하는 버전이 다르면 `PLAYWRIGHT_BROWSERS_PATH`를 임시 폴더로 두고 기존 브라우저 폴더를 기대 버전 이름으로 심볼릭 링크해서 돌린다(`playwright install` 금지).
+- 운영 배포 전 로컬 확인 순서: `npm run typecheck` → `npm run check` → `npm run test -- --reporter=dot` → `npm run build` → `npm run check:docs`.

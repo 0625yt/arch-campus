@@ -2438,7 +2438,7 @@ function EventDetailPanel({
             href={`/dashboard/study/${encodeURIComponent(event.courseId)}/lectures`}
             className="mt-4 inline-flex min-h-11 items-center gap-1.5 self-start rounded-full bg-accent px-4 text-sm wght-500 text-on-accent transition-opacity hover:opacity-90"
           >
-            <Mic size={15} aria-hidden /> 이 수업 녹음
+            <Mic size={15} aria-hidden /> 이 수업 녹음 올리기
           </Link>
         )}
 

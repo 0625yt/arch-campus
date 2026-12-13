@@ -59,7 +59,8 @@ export default async function LectureListPage({ params }: { params: Promise<{ co
       <header className="mb-5">
         <h1 className="text-2xl font-semibold text-fg sm:text-3xl">강의 녹음</h1>
         <p className="mt-1.5 text-sm text-fg-muted">
-          녹음하면 받아쓰기, 핵심 요약, 교수님 강조 포인트를 정리하고 이 과목 강의자료와 이어 줘요.
+          녹음 파일이나 받아쓴 글을 올리면 핵심 요약, 교수님 강조 포인트를 정리하고 이 과목
+          강의자료와 이어 줘요.
         </p>
       </header>
 

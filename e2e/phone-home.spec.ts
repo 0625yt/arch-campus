@@ -11,7 +11,7 @@ test("홈은 지금 칸, 오늘 흐름, 다가오는 마감을 한 화면 흐름
 
   const now = page.getByRole("region", { name: "지금 수업", exact: true });
   await expect(now.getByRole("heading", { name: "자료구조" })).toBeVisible();
-  await expect(now.getByRole("link", { name: "녹음 시작" })).toBeVisible();
+  await expect(now.getByRole("link", { name: "녹음 올리기" })).toBeVisible();
 
   await expect(page.getByRole("textbox", { name: /일정이나 할 일을 문장으로 적기/ })).toBeVisible();
 
