@@ -894,6 +894,9 @@ export interface StreamChatResult {
   toTextStreamResponse: () => Response;
 }
 
+/** Constant so the cached prefix stays byte-identical across turns. */
+const MATERIAL_ACK = "내용을 확인했어요. 질문해 주세요.";
+
 export function streamChatReply(input: StreamChatInput): StreamChatResult {
   assertAiCallsEnabled();
   const history = recentChatHistory(input.history);
@@ -931,6 +934,10 @@ export function streamChatReply(input: StreamChatInput): StreamChatResult {
         },
       ],
     },
+    // A fixed model turn closes the material turn. Gemini implicit caching matches whole
+    // turns: without it the first question merges into the material turn and nothing is
+    // reused (measured 2026-12-13: 0% → 95% cached from the second question).
+    { role: "assistant", content: MATERIAL_ACK },
     ...history.map<ModelMessage>((m) => ({
       role: m.role,
       content:
