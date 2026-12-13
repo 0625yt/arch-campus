@@ -1,0 +1,647 @@
+/*
+ * 구독 및 설치. 랜딩(home.module.css .page)의 색 변수를 그대로 쓴다.
+ * 흰 종이, 큰 한국어 타이포, 코발트 하나. 카드 속 카드·반복 애니메이션 없음.
+ */
+
+.hero,
+.pricing,
+.install,
+.faq {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding-left: 20px;
+  padding-right: 20px;
+}
+
+.hero {
+  padding-top: clamp(40px, 8vh, 88px);
+}
+
+.kicker {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--cobalt);
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(34px, 5.2vw, 60px);
+  font-weight: 760;
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+  word-break: keep-all;
+}
+
+.lede,
+.sectionLede {
+  margin: 16px 0 0;
+  max-width: 34em;
+  font-size: clamp(17px, 1.6vw, 20px);
+  line-height: 1.55;
+  letter-spacing: -0.018em;
+  color: var(--muted);
+  word-break: keep-all;
+}
+
+.beta {
+  margin: 18px 0 0;
+  max-width: 40em;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--pearl);
+  font-size: 15px;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+
+/* ───────── Question ───────── */
+
+.question {
+  margin: 36px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.questionTitle {
+  padding: 0;
+  font-size: clamp(19px, 2vw, 22px);
+  font-weight: 680;
+  letter-spacing: -0.025em;
+  word-break: keep-all;
+}
+
+.answers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 640px;
+  margin-top: 14px;
+}
+
+.answer {
+  display: grid;
+  gap: 4px;
+  min-height: 76px;
+  padding: 14px 16px;
+  border: 1.5px solid var(--hair);
+  border-radius: 18px;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 200ms var(--ease),
+    background 200ms var(--ease),
+    transform 200ms var(--ease);
+}
+
+.answer:hover {
+  border-color: color-mix(in oklab, var(--cobalt) 45%, var(--hair));
+}
+
+.answer:active {
+  transform: scale(0.98);
+}
+
+.answer[data-selected] {
+  border-color: var(--cobalt-solid);
+  background: color-mix(in oklab, var(--cobalt-solid) 7%, var(--paper));
+}
+
+.answerTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.answer[data-selected] .answerTitle {
+  color: var(--cobalt);
+}
+
+.answerBody {
+  font-size: 14px;
+  color: var(--muted);
+  word-break: keep-all;
+}
+
+.answerHint {
+  margin: 12px 0 0;
+  min-height: 1.55em;
+  font-size: 15px;
+  color: var(--muted);
+  word-break: keep-all;
+}
+
+/* ───────── Pricing ───────── */
+
+.pricing {
+  padding-top: clamp(48px, 8vh, 80px);
+  scroll-margin-top: 56px;
+}
+
+.pricingHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: clamp(28px, 3.6vw, 40px);
+  font-weight: 740;
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+}
+
+.billing {
+  display: inline-flex;
+  margin: 0;
+  border: 0;
+  min-inline-size: 0;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--pearl);
+}
+
+.billingOption {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 580;
+  cursor: pointer;
+}
+
+.billingOption[aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
+}
+
+.plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 14px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 22px 22px;
+  border: 1px solid var(--hair);
+  border-radius: 24px;
+  background: var(--paper);
+}
+
+.plan[data-recommended] {
+  border: 2px solid var(--cobalt-solid);
+  padding: 23px 21px 21px;
+}
+
+.badge {
+  position: absolute;
+  top: -12px;
+  left: 20px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--cobalt-solid);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.planName {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.planWhere {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+  word-break: keep-all;
+}
+
+.planPrice {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 18px 0 0;
+}
+
+.planPrice strong {
+  font-size: clamp(32px, 3.4vw, 38px);
+  font-weight: 740;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.planPrice span {
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.planSub {
+  margin: 2px 0 0;
+  min-height: 1.5em;
+  font-size: 14px;
+  font-weight: 560;
+  color: var(--cobalt);
+  word-break: keep-all;
+}
+
+.planSummary {
+  margin: 14px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  word-break: keep-all;
+}
+
+.planFeatures {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.planFeatures li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 8px;
+  word-break: keep-all;
+}
+
+.planFeatures svg {
+  margin-top: 3px;
+  color: var(--cobalt);
+}
+
+.planCta,
+.planCtaQuiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 50px;
+  margin-top: auto;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 640;
+  letter-spacing: -0.02em;
+  cursor: pointer;
+  transition:
+    transform 200ms var(--ease),
+    background 200ms var(--ease);
+}
+
+/* Keep CTAs aligned at the bottom of each card. */
+.planFeatures {
+  margin-bottom: 22px;
+}
+
+.planCta {
+  background: var(--cobalt-solid);
+  color: #fff;
+}
+
+.planCta:hover {
+  background: #1e40af;
+}
+
+.planCtaQuiet {
+  background: var(--pearl);
+  color: var(--ink);
+}
+
+.planCtaQuiet:hover {
+  background: color-mix(in oklab, var(--pearl) 80%, var(--ink) 8%);
+}
+
+.planCta:active,
+.planCtaQuiet:active {
+  transform: scale(0.98);
+}
+
+.planNote {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+  word-break: keep-all;
+}
+
+.addOns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.addOns li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: var(--pearl);
+}
+
+.addOnName {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.addOnPrice {
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.addOnBody {
+  grid-column: 1 / -1;
+  font-size: 14px;
+  color: var(--muted);
+  word-break: keep-all;
+}
+
+.footnote {
+  margin: 14px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+  word-break: keep-all;
+}
+
+/* ───────── Install ───────── */
+
+.install {
+  padding-top: clamp(64px, 10vh, 112px);
+  scroll-margin-top: 56px;
+}
+
+.installSplit {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 14px;
+  margin-top: 24px;
+}
+
+.installSplit .installMain {
+  margin-top: 0;
+}
+
+.installMain,
+.installSide {
+  padding: 24px 22px;
+  border-radius: 24px;
+}
+
+.installMain {
+  margin-top: 24px;
+  background: var(--stage);
+  color: var(--stage-ink);
+  --muted: var(--stage-muted);
+}
+
+.installSide {
+  border: 1px solid var(--hair);
+}
+
+.installTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.installBody {
+  margin: 8px 0 0;
+  max-width: 36em;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--muted);
+  word-break: keep-all;
+}
+
+.installActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 18px;
+}
+
+.installButton,
+.installQuiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 50px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 640;
+  letter-spacing: -0.02em;
+  cursor: pointer;
+  transition: transform 200ms var(--ease);
+}
+
+.installButton {
+  background: var(--cobalt-solid);
+  color: #fff;
+}
+
+.installMain .installButton {
+  margin-top: 0;
+}
+
+.installMain > .installButton {
+  margin-top: 18px;
+}
+
+.installQuiet {
+  background: var(--pearl);
+  color: var(--ink);
+}
+
+.installMain .installQuiet {
+  background: rgb(255 255 255 / 0.12);
+  color: var(--stage-ink);
+}
+
+.installButton:active,
+.installQuiet:active {
+  transform: scale(0.98);
+}
+
+.installOther {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.installOther a,
+a.installOther {
+  color: var(--stage-cobalt);
+  font-weight: 600;
+  margin-left: 4px;
+}
+
+.installHint {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.installDone {
+  margin: 14px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--cobalt);
+}
+
+.phoneSteps {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 0;
+  padding-left: 20px;
+  font-size: 15px;
+}
+
+.after {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 18px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.after li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 2px 10px;
+}
+
+.afterNum {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--pearl);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.afterTitle {
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.afterBody {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+  word-break: keep-all;
+}
+
+/* ───────── FAQ ───────── */
+
+.faq {
+  padding-top: clamp(64px, 10vh, 112px);
+  padding-bottom: clamp(64px, 10vh, 112px);
+}
+
+.faqList {
+  margin-top: 18px;
+  border-top: 1px solid var(--hair);
+}
+
+.faqItem {
+  border-bottom: 1px solid var(--hair);
+}
+
+.faqItem summary {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  padding: 8px 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  cursor: pointer;
+  list-style: none;
+}
+
+.faqItem summary::-webkit-details-marker {
+  display: none;
+}
+
+.faqItem summary::after {
+  content: "+";
+  margin-left: auto;
+  padding-left: 16px;
+  font-size: 22px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.faqItem[open] summary::after {
+  content: "−";
+}
+
+.faqItem p {
+  margin: 0 0 18px;
+  max-width: 44em;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--muted);
+  word-break: keep-all;
+}
+
+@media (max-width: 420px) {
+  .answers {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .answer,
+  .planCta,
+  .planCtaQuiet,
+  .installButton,
+  .installQuiet {
+    transition: none;
+  }
+}

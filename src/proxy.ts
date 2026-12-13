@@ -4,7 +4,7 @@ import { safeAuthRedirect } from "./lib/auth-redirect";
 import { requiresMfa } from "./lib/mfa";
 import type { Database } from "./lib/supabase/types";
 
-const PUBLIC_PREFIXES = ["/", "/login", "/signup", "/auth", "/terms", "/privacy"];
+const PUBLIC_PREFIXES = ["/", "/login", "/signup", "/auth", "/terms", "/privacy", "/plans"];
 
 /**
  * 모든 요청마다 Supabase 세션 쿠키 갱신 + 보호 라우트 게이트.
@@ -40,7 +40,8 @@ export async function proxy(request: NextRequest) {
     pathname === "/terms" ||
     pathname.startsWith("/terms/") ||
     pathname === "/privacy" ||
-    pathname.startsWith("/privacy/");
+    pathname.startsWith("/privacy/") ||
+    pathname === "/plans";
   if (isAuthFreePublicPage) return response;
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;

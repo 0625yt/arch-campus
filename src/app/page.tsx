@@ -1,7 +1,5 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { BrandMark } from "@/components/brand-mark";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { CompareSection } from "./landing/compare-section";
 import { HeroDevice } from "./landing/hero-device";
 import { Highlights } from "./landing/highlights";
@@ -10,6 +8,7 @@ import { StartSection } from "./landing/install";
 import { PRICE_LABEL, SAVED_HOURS } from "./landing/offer";
 import { PromiseSection } from "./landing/promise-section";
 import { SemesterStory } from "./landing/semester-story";
+import { SiteFooter, TopNav } from "./landing/top-nav";
 
 export const dynamic = "force-static";
 
@@ -87,52 +86,7 @@ export default function Home() {
           </div>
         </section>
       </main>
-      <Footer />
+      <SiteFooter />
     </div>
-  );
-}
-
-function TopNav() {
-  return (
-    <header className={styles.nav}>
-      <div className={styles.navInner}>
-        <Link href="/" className={styles.brand} aria-label="arch 처음으로">
-          <BrandMark size={22} />
-          arch
-        </Link>
-        <nav className={styles.navLinks} aria-label="주요 메뉴">
-          <a href="#why" className={styles.navLink}>
-            차별점
-          </a>
-          <a href="#story" className={styles.navLink}>
-            동작 방식
-          </a>
-          <a href="#highlights" className={styles.navLink}>
-            실제 화면
-          </a>
-          <ThemeToggle className="!h-11 !w-11 !border-transparent !bg-transparent" />
-          <Link href="/login" className={styles.navLogin}>
-            로그인
-          </Link>
-          <a href="#start" className={styles.navStart}>
-            앱 받기
-          </a>
-        </nav>
-      </div>
-    </header>
-  );
-}
-
-function Footer() {
-  return (
-    <footer className={styles.footer}>
-      <div className={styles.footerInner}>
-        <span>arch, 일정부터 복습까지 한곳에</span>
-        <span className="flex gap-5">
-          <Link href="/terms">이용약관</Link>
-          <Link href="/privacy">개인정보처리방침</Link>
-        </span>
-      </div>
-    </footer>
   );
 }
