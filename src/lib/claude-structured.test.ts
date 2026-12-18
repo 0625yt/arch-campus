@@ -146,6 +146,32 @@ describe("native structured generation", () => {
     });
     expect(streamTextMock).toHaveBeenLastCalledWith(expect.objectContaining({ temperature: 0.3 }));
   });
+  it("sends medium thinking to Gemini 4 Hydrogen", async () => {
+    vi.stubEnv("QUIZ_MODEL_ID", MODELS.gemini4Hydrogen);
+    generateTextMock.mockResolvedValue({ text: '{"ok":true}', usage, finishReason: "stop" });
+    await generate({ ...input, responseSchema: z.object({ ok: z.boolean() }) });
+    expect(generateTextMock.mock.lastCall?.[0]).toMatchObject({
+      temperature: undefined,
+      providerOptions: { google: { thinkingConfig: { thinkingLevel: "medium" } } },
+    });
+  });
+
+  it("answers material chat on Haiku 5.5 with low effort", () => {
+    streamChatReply({
+      rulePrompt: "답변",
+      dynamicContext: "",
+      materialBlock: "자료",
+      history: [],
+      userMessage: "질문",
+    });
+    expect(streamTextMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        model: expect.objectContaining({ modelId: MODELS.haiku55 }),
+        providerOptions: { anthropic: expect.objectContaining({ effort: "low" }) },
+      }),
+    );
+  });
+
   it("keeps the configured Anthropic cache settings", async () => {
     vi.stubEnv("QUIZ_MODEL_ID", MODELS.haiku);
     await generate({ ...input, cacheUserInput: true });
