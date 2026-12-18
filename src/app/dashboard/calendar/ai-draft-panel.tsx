@@ -586,6 +586,12 @@ function DraftCard({
   onRemove: () => void;
 }) {
   const lowConfidence = draft.confidence < 0.75;
+  // The only doubt about a week-only draft was its day; once the student picks it, the
+  // "확인 필요" badge has nothing left to ask.
+  const pickDay = (dateKey: string) => ({
+    ...weekDayPick(dateKey, draft.week_time, draft.week_end_time),
+    confidence: Math.max(draft.confidence, 0.75),
+  });
   const courseName = courses.find((c) => c.id === draft.course_id)?.name;
 
   const dDay = computeDDay(draft.starts_at);
@@ -681,7 +687,7 @@ function DraftCard({
       {draft.week_only && (
         <WeekdayPicker
           weekStart={kstDateKey(draft.starts_at)}
-          onPick={(dateKey) => onChange(weekDayPick(dateKey, draft.week_time, draft.week_end_time))}
+          onPick={(dateKey) => onChange(pickDay(dateKey))}
         />
       )}
 
@@ -708,7 +714,7 @@ function DraftCard({
                   const value = e.target.value;
                   // Typing a date for a week-only draft is the same as picking that day.
                   if (draft.week_only && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
-                    onChange(weekDayPick(value, draft.week_time, draft.week_end_time));
+                    onChange(pickDay(value));
                     return;
                   }
                   onChange({ starts_at: kstInputToIso(value, "09:00"), week_only: false });
