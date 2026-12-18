@@ -5,7 +5,10 @@ import {
   type GenerateUsage,
   generate,
   generateWithAudio,
+  getAudioModelIdFor,
   getModelVendor,
+  isSpeechToTextModel,
+  transcribeAudioFile,
 } from "@/lib/claude";
 import {
   getLectureRow,
@@ -14,7 +17,12 @@ import {
   removeLectureAudio,
   updateLectureRow,
 } from "@/lib/data/lecture-recordings";
-import { deleteGeminiFile, type GeminiFile, uploadGeminiFile } from "@/lib/gemini-files";
+import {
+  deleteGeminiFile,
+  type GeminiFile,
+  measureGeminiAudioSeconds,
+  uploadGeminiFile,
+} from "@/lib/gemini-files";
 import {
   audioInputTokens,
   fallbackLectureNotes,
@@ -22,6 +30,7 @@ import {
   formatClock,
   geminiAudioMime,
   groundLectureNotes,
+  LECTURE_TRANSCRIBE_MAX_SECONDS,
   LectureBookmarks,
   type LectureBookmarkT,
   type LectureNotes,
@@ -42,6 +51,7 @@ import {
 } from "@/lib/lecture-recording";
 import { loadStandalonePrompt } from "@/lib/prompts";
 import { parseModelJson } from "@/lib/schemas";
+import { textToEvenSegments, wordsToSegments } from "@/lib/stt-segments";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 type Logged = { costUsd: number };
@@ -106,6 +116,28 @@ async function transcribeWithGemini(opts: {
       displayName: `lecture-${opts.recordingId}`,
       signal: opts.signal,
     });
+    // Hard stop before any paid call: the real length must fit the per-file cap.
+    const measured = await measureGeminiAudioSeconds({
+      fileUri: file.uri,
+      mimeType: mediaType,
+      signal: opts.signal,
+    });
+    // Fail closed: without a measured length nothing paid runs.
+    if (measured === null) {
+      throw new Error("녹음 길이를 확인하지 못해 받아쓰기를 멈췄어요. 잠시 뒤 다시 시도해 주세요.");
+    }
+    if (measured > LECTURE_TRANSCRIBE_MAX_SECONDS + 5) {
+      throw new Error(
+        "녹음이 1시간을 넘어서 받아쓰기를 멈췄어요. 1시간 이하로 나눠서 올려 주세요.",
+      );
+    }
+    // The monthly minutes were reserved from the declared length; a longer real file is refused.
+    if (measured > opts.durationSeconds + 5) {
+      throw new Error("녹음 길이가 올릴 때 확인한 길이와 달라요. 파일을 다시 올려 주세요.");
+    }
+    if (isSpeechToTextModel(getAudioModelIdFor("lecture-transcribe"))) {
+      return await transcribeWithSttModel({ ...opts, fileUri: file.uri, mediaType });
+    }
     const rulePrompt = loadStandalonePrompt("lecture-transcribe");
     const windows = transcribeWindows(opts.durationSeconds);
     const parts: TranscriptSegmentT[][] = [];
@@ -168,6 +200,81 @@ async function transcribeWithGemini(opts: {
   } finally {
     if (file) await deleteGeminiFile(file.name);
   }
+}
+
+/** Gemini Transcribe 1 returns timed words for the whole file in one request (≤8 hours). */
+async function transcribeWithSttModel(opts: {
+  ownerId: string;
+  recordingId: string;
+  durationSeconds: number;
+  fileUri: string;
+  mediaType: string;
+  signal: AbortSignal;
+}): Promise<{ segments: TranscriptSegmentT[]; costUsd: number }> {
+  let result: Awaited<ReturnType<typeof transcribeAudioFile>>;
+  try {
+    result = await transcribeAudioFile({
+      fileUri: opts.fileUri,
+      mediaType: opts.mediaType,
+      abortSignal: opts.signal,
+    });
+  } catch (error) {
+    // A 4xx means Google rejected the request before processing the audio.
+    if (error instanceof Error && /HTTP 4\d\d/.test(error.message)) throw error;
+    // Google may already have billed a request that timed out or failed afterwards, so the
+    // attempt still counts against the monthly minutes; retries cannot run up free cost.
+    const modelId = getAudioModelIdFor("lecture-transcribe");
+    const audioTokens = Math.ceil(opts.durationSeconds) * 25;
+    const usage = {
+      inputTokens: audioTokens,
+      outputTokens: 0,
+      cacheReadTokens: 0,
+      cacheCreationTokens: 0,
+    };
+    await logGeneration({
+      ownerId: opts.ownerId,
+      tool: "lecture-transcribe",
+      modelId,
+      usage,
+      costUsd: estimateAudioCost(usage, modelId, audioTokens),
+      status: "error",
+      payload: {
+        recordingId: opts.recordingId,
+        engine: "stt",
+        billedSeconds: Math.ceil(opts.durationSeconds),
+        assumedBilled: true,
+      },
+      errorMessage: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
+  }
+  // Bill what Google counted (about 25 audio tokens per second), never less than declared.
+  const audioTokens = Math.max(
+    result.usage.inputTokens - result.usage.cacheReadTokens,
+    Math.ceil(opts.durationSeconds) * 25,
+  );
+  const costUsd = estimateAudioCost(result.usage, result.modelId, audioTokens);
+  // The real length was measured against the cap before this call, so no trimming here.
+  const segments = result.words.length
+    ? wordsToSegments(result.words, opts.durationSeconds)
+    : textToEvenSegments(result.text, opts.durationSeconds);
+  await logGeneration({
+    ownerId: opts.ownerId,
+    tool: "lecture-transcribe",
+    modelId: result.modelId,
+    usage: result.usage,
+    costUsd,
+    status: segments.length ? "ok" : "error",
+    payload: {
+      recordingId: opts.recordingId,
+      engine: "stt",
+      billedSeconds: Math.ceil(audioTokens / 25),
+      segments: segments.length,
+      timedWords: result.words.length,
+      finishReason: result.finishReason,
+    },
+  });
+  return { segments, costUsd };
 }
 
 export async function organizeLectureNotes(opts: {
