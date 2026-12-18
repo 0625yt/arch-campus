@@ -6,7 +6,7 @@
 
 | 영역 | 사용 도구와 역할 |
 | --- | --- |
-| 웹·배포 | Next.js 16.4.6 App Router, React·React DOM 19.3.1, TypeScript 5.9.3, Vercel |
+| 웹·배포 | Next.js 16.5.0 App Router, React·React DOM 19.3.1, TypeScript 5.9.3, Vercel |
 | UI | Tailwind CSS·PostCSS 플러그인 4.3.5, CSS Modules, Lucide React 1.73.0, 공용 모달과 디자인 토큰 |
 | 계정·데이터 | Supabase Auth·Postgres·Storage. `@supabase/ssr` 0.12.7과 `@supabase/supabase-js` 2.119.0 |
 | AI | Vercel AI SDK 6.0.332, Anthropic 어댑터 3.0.142, Google 어댑터 3.0.146, Zod 4.6.7. 모델과 비용은 [AI 모델 운영 기준](AI-MODELS.md) 참고 |
