@@ -10,9 +10,25 @@ describe("wrapNotation", () => {
 
   it("wraps plain powers and subscripts", () => {
     expect(wrapNotation("n_i^2 = 10^20, T^2 ∝ a^3")).toBe(
-      "\\(n_i^2\\) = \\(10^{20}\\), \\(T^2\\) ∝ \\(a^3\\)",
+      "\\(n_i^2 = 10^{20}\\), \\(T^2\\) ∝ \\(a^3\\)",
     );
-    expect(wrapNotation("I = I_S(e^{V/V_T}-1)")).toBe("I = \\(I_S\\)(\\(e^{V/V_T}\\)-1)");
+    expect(wrapNotation("r^2 - 5r + 6 = 0")).toBe("\\(r^2 - 5r + 6 = 0\\)");
+    expect(wrapNotation("농도 10^-7 cm^-3")).toBe("농도 \\(10^{-7}\\) \\(cm^{-3}\\)");
+    expect(wrapNotation("I = I_S(e^{V/V_T}-1)")).toBe("\\(I = I_S\\)(\\(e^{V/V_T}-1\\))");
+  });
+
+  it("joins split equations and braces numeric scripts in written math", () => {
+    expect(wrapNotation("\\(a_n\\) = \\(5a_{n-1}\\) - \\(6a_{n-2}\\)")).toBe(
+      "\\(a_n = 5a_{n-1} - 6a_{n-2}\\)",
+    );
+    expect(wrapNotation("\\(10^-7\\)")).toBe("\\(10^{-7}\\)");
+  });
+
+  it("leaves code names and variables alone", () => {
+    expect(wrapNotation("print(append_item(2)), read_int('abc')")).toBe(
+      "print(append_item(2)), read_int('abc')",
+    );
+    expect(wrapNotation("M1·V1 = M2·V2")).toBe("M1·V1 = M2·V2");
   });
 
   it("leaves rendered spans, plain words and node names alone", () => {

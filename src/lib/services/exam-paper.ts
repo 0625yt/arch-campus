@@ -102,6 +102,8 @@ export type ExamPaperGenerateResult =
       /** Paid re-solve calls of a paper that was then rejected; billed all the same. */
       resolve?: ExamPaperStageCost;
       costUsd: number;
+      /** Rethrow after logging: the provider account, not the paper, failed. */
+      billingError?: ProviderBillingError;
     };
 
 /**
@@ -227,7 +229,7 @@ export async function generateExamPaper(
       // thinking: Haiku's thinking at effort low counts against the same output cap, and the
       // first live run spent 5K of a 6.5K cap thinking and cut the paper off mid-group.
       maxTokens:
-        Math.min(16_000, 2_000 + Math.min(input.requestedCount, PAPER_MAX_BLANKS) * 450) +
+        Math.min(20_000, 2_000 + Math.min(input.requestedCount, PAPER_MAX_BLANKS) * 550) +
         PAPER_THINKING_HEADROOM[input.effort ?? "low"],
       effort: input.effort ?? "low",
       temperature: 0.4,
@@ -265,6 +267,14 @@ export async function generateExamPaper(
       costUsd: generation.costUsd,
     };
   }
+  if (!draft.rejected && draft.groups.length === 0)
+    return {
+      ok: false,
+      status: 502,
+      error: "시험지를 만들지 못했어요.",
+      generation,
+      costUsd: generation.costUsd,
+    };
   if (draft.rejected)
     return {
       ok: false,
@@ -329,8 +339,14 @@ export async function generateExamPaper(
     const serverChecked = round.filter(
       (q) => checkPaperAnswer(q.paper!, q.answer).status === "computed" && computeEndpointsShown(q),
     );
-    const needsResolve = round.filter((q) => !serverChecked.includes(q));
+    // Once the solver failed technically, later rounds keep only what the server proves.
+    const needsResolve = resolve.technicalFailure
+      ? []
+      : round.filter((q) => !serverChecked.includes(q));
     const solved = await resolveIndependently(needsResolve, input.abortSignal, generation.modelId);
+    if (resolve.technicalFailure)
+      for (const q of round)
+        if (!serverChecked.includes(q)) solved.rejected.set(q.id, "다시 풀기를 끝내지 못함");
     resolve.usage = addUsage(resolve.usage, solved.usage);
     resolve.costUsd += solved.costUsd;
     resolve.modelId = solved.modelId ?? resolve.modelId;
@@ -338,6 +354,16 @@ export async function generateExamPaper(
     resolve.disagreed += solved.rejected.size;
     resolve.technicalFailure ||= solved.technicalFailure;
     serverCheckedCount += serverChecked.length;
+    if (solved.billingError)
+      return {
+        ok: false,
+        status: 502,
+        error: solved.billingError.message,
+        generation,
+        resolve: { modelId: resolve.modelId, usage: resolve.usage, costUsd: resolve.costUsd },
+        costUsd: generation.costUsd + resolve.costUsd,
+        billingError: solved.billingError,
+      };
     for (const q of round) {
       const reason = solved.rejected.get(q.id);
       if (reason) dropped.push({ group: q.paper!.group.no, label: q.paper!.label ?? null, reason });
@@ -349,8 +375,6 @@ export async function generateExamPaper(
           reason: "요청한 개수를 넘음",
         });
     }
-    // A solver that cannot run (same model, outage) will not do better on the next round.
-    if (solved.technicalFailure) break;
   }
   for (const q of candidates.slice(next))
     dropped.push({
@@ -410,21 +434,17 @@ function renumber(questions: QuizQuestionT[], title: string, scope?: string): Qu
     [...new Set(questions.map((q) => q.paper!.group.no))]
       .map((no) => questions.find((q) => q.paper!.group.no === no)!.paper!.group.points)
       .reduce((a, b) => a + toCents(b), 0) / 100;
+  // Rounding each group can push an exact 1000 to 1000.01, past the header's limit.
+  const cappedTotal = Math.min(totalPoints, 1000);
   const header = questions.find((q) => q.paper?.header)?.paper?.header ?? { title };
   const itemPoints = groupItemPoints(questions);
-  // Dropped blanks leave gaps: "(2), (3)" under a group reads as if "(1)" went missing.
-  const seen = new Map<number, number>();
   return questions.map((q, index) => {
     const { header: _drop, ...paper } = q.paper!;
-    const position = (seen.get(paper.group.no) ?? 0) + 1;
-    seen.set(paper.group.no, position);
-    const label = paper.label && /^\(\d+\)$/u.test(paper.label) ? `(${position})` : paper.label;
     return {
       ...q,
       id: index + 1,
       paper: {
         ...paper,
-        ...(label ? { label } : {}),
         points: itemPoints[index],
         group: {
           ...paper.group,
@@ -436,7 +456,7 @@ function renumber(questions: QuizQuestionT[], title: string, scope?: string): Qu
               header: {
                 ...header,
                 ...(scope ? { scope: scope.slice(0, 200) } : {}),
-                totalPoints,
+                totalPoints: cappedTotal,
               },
             }
           : {}),
@@ -489,7 +509,12 @@ export function answerShownInQuestion(q: QuizQuestionT): boolean {
   const key = normalizeText(q.answer);
   if (key.length < 1) return false;
   // Each field on its own: joined, "\(x^2 = 9\)" at the end of the intro runs into the prompt.
-  const fields = [paper.group.intro ?? "", paper.prompt].map(normalizeText);
+  // Joined too, for a marker in one field and the value in the next ("정답은" | "9이다").
+  const fields = [
+    paper.group.intro ?? "",
+    paper.prompt,
+    `${paper.group.intro ?? ""}${paper.prompt}`,
+  ].map(normalizeText);
   const declared = ["답은", "답:", "정답은", "정답:", "answeris", "answer:"];
   // "= 9", "답은 9이다", "답: 9", "gives 9" right before the end or a sentence break.
   const markers =
@@ -497,6 +522,15 @@ export function answerShownInQuestion(q: QuizQuestionT): boolean {
       ? declared
       : [...declared, "=", "gives", "equals"];
   const endings = ["", ".", ",", "。", "이다", "입니다", "이고", "이며"];
+  // A select key written out in the question, with no rival option beside it: "I visited
+  // Busan last summer. … 고르시오" with the key "visited".
+  if (paper.format === "select" && key.length >= 2 && paper.options?.length) {
+    // A rival inside the key ("visit" in "visited") is no rival on the page.
+    const others = paper.options.map(normalizeText).filter((o) => o && !key.includes(o));
+    const plain = fields.slice(0, 2);
+    if (plain.some((t) => t.includes(key)) && !plain.some((t) => others.some((o) => t.includes(o))))
+      return true;
+  }
   return fields.some((text) =>
     markers.some((marker) => {
       for (let at = text.indexOf(marker + key); at >= 0; at = text.indexOf(marker + key, at + 1)) {
@@ -607,12 +641,14 @@ export async function resolveIndependently(
   costUsd: number;
   modelId: string | null;
   technicalFailure: boolean;
+  billingError?: ProviderBillingError;
 }> {
   const rejected = new Map<number, string>();
   let usage = ZERO;
   let costUsd = 0;
   let modelId: string | null = null;
   let technicalFailure = false;
+  let billingError: ProviderBillingError | undefined;
   // A model re-solving its own paper repeats its own mistakes: that is no check at all.
   if (
     questions.length &&
@@ -676,13 +712,14 @@ export async function resolveIndependently(
             rejected.set(q.id, "다시 풀어 본 답과 정답이 다름");
         }
       } catch (error) {
-        if (error instanceof ProviderBillingError) throw error;
+        // Let the other batches finish so their billed usage is counted, then report it.
+        if (error instanceof ProviderBillingError) billingError ??= error;
         technicalFailure = true;
         for (const q of batch) rejected.set(q.id, "다시 풀기를 끝내지 못함");
       }
     }),
   );
-  return { rejected, usage, costUsd, modelId, technicalFailure };
+  return { rejected, usage, costUsd, modelId, technicalFailure, billingError };
 }
 
 function addUsage(a: GenerateUsage, b: GenerateUsage): GenerateUsage {

@@ -256,8 +256,10 @@ function samplePoints(variable: "n" | "x", random: () => number): number[] {
 
 function close(a: number, b: number): boolean {
   if (a === b) return true;
-  // Relative, with only a float-noise floor: 0 and 1e-9 are different values.
-  return Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b)) + 1e-12;
+  // Student answers carry float noise ("(0.1+0.2-0.3)*1e6" is about 5.6e-11), so near zero
+  // the tolerance is absolute. Generation separates 0 from tiny keys in the recurrence check.
+  const scale = Math.max(1, Math.abs(a), Math.abs(b));
+  return Math.abs(a - b) <= 1e-9 * scale;
 }
 
 const MIN_COMPARED = 5;

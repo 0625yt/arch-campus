@@ -1161,6 +1161,7 @@ async function runExamPaperGeneration(ctx: {
       errorMessage: generated.error,
       payload: { style: "paper", mode: modeApplied },
     });
+    if (generated.billingError) throw generated.billingError;
     return { ok: false, status: generated.status, error: generated.error };
   }
 

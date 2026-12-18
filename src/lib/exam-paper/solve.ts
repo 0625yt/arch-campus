@@ -5,6 +5,8 @@ import {
   type ExamFigureT,
   type GraphFigureT,
   itemFigure,
+  NEEDS_SOURCE,
+  NEEDS_TARGET,
   type PaperItemT,
   type RecurrenceSpecT,
   type TreeFigureT,
@@ -431,11 +433,12 @@ export function closedFormMatchesRecurrence(
   } catch {
     return false;
   }
+  // Noise scales with the sequence itself, so a sequence of 1e-13s still tells 0 apart.
+  const magnitude = Math.max(...[...terms.values()].map(Math.abs));
   for (const [n, value] of terms) {
     const got = f(n);
     if (!Number.isFinite(got)) return false;
-    // Relative, with only a float-noise floor: 0 and 1e-9 are different keys.
-    if (Math.abs(got - value) > 1e-6 * Math.max(Math.abs(got), Math.abs(value)) + 1e-12)
+    if (Math.abs(got - value) > 1e-6 * Math.max(Math.abs(got), Math.abs(value)) + 1e-12 * magnitude)
       return false;
   }
   return true;
@@ -482,6 +485,13 @@ export function checkPaperAnswer(item: PaperItemT, modelAnswer: string): PaperAn
 export function paperAnswerKey(item: PaperItemT, storedAnswer: string): string {
   const figure = itemFigure(item);
   if (!item.compute || !figure) return storedAnswer;
+  // A paper saved before endpoints were required: recomputing from a guessed start would
+  // overwrite a key that was right for the question the student read.
+  if (
+    (NEEDS_SOURCE.has(item.compute.algo) && !item.compute.source) ||
+    (NEEDS_TARGET.has(item.compute.algo) && !item.compute.target)
+  )
+    return storedAnswer;
   return solveCompute(figure, item.compute) ?? storedAnswer;
 }
 

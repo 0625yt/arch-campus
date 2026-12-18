@@ -13,6 +13,11 @@ export interface FormatGrade {
   note?: string;
 }
 
+const textKey = (value: string) =>
+  clean(value)
+    .toLowerCase()
+    .replace(/[\s.。]+/gu, "");
+
 const clean = (value: string) =>
   value
     .normalize("NFKC")
@@ -211,7 +216,8 @@ export function gradeFormat(
       return { correct: format === "edges" ? sameSet(a, b) : sameList(a, b) };
     }
     case "text":
-      return { correct: clean(expected).toLowerCase() === clean(submitted).toLowerCase() };
+      // "제곱 법칙" and "제곱법칙" are one answer; so is a trailing period.
+      return { correct: textKey(expected) === textKey(submitted) };
   }
 }
 

@@ -403,10 +403,12 @@ describe("figure and item rules", () => {
   });
 
   it("tells zero from a tiny nonzero value", () => {
-    expect(expressionsEquivalent("0", "0.000000001", "n")).toBe(false);
+    expect(expressionsEquivalent("0", "(0.1+0.2-0.3)*1000000", "n")).toBe(true);
     const spec = { coefficients: [1], initial: [{ n: 0, value: 0.000000001 }] };
     expect(closedFormMatchesRecurrence(spec, "0")).toBe(false);
     expect(closedFormMatchesRecurrence(spec, "0.000000001")).toBe(true);
+    const tiny = { coefficients: [1], initial: [{ n: 0, value: 1e-13 }] };
+    expect(closedFormMatchesRecurrence(tiny, "0")).toBe(false);
   });
 
   it("still reads stored walks saved without an endpoint", () => {
@@ -425,6 +427,8 @@ describe("figure and item rules", () => {
       compute: { algo: "dijkstra-distance", target: "c" },
     });
     expect(stored.success).toBe(true);
+    // Its stored key stands: a guessed start of "a" would grade a different question.
+    if (stored.success) expect(paperAnswerKey(stored.data, "2")).toBe("2");
   });
 
   it("rejects select options that grade alike", () => {

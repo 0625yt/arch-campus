@@ -357,6 +357,21 @@ describe("exam paper checks", () => {
     expect(answerShownInQuestion(blank("\\(x^2 = 9\\)이다.", "x²의 값", "9"))).toBe(true);
     expect(answerShownInQuestion(blank("정답은 O이다.", "참인가", "O", "ox"))).toBe(true);
     expect(answerShownInQuestion(blank("\\(x^2 = 9\\)", "x²의 값을 구하시오.", "9"))).toBe(true);
+    expect(answerShownInQuestion(blank("최단 거리의 정답은", "9이다. 구하시오.", "9"))).toBe(true);
+    const select = (prompt: string) =>
+      ({
+        ...blank("", prompt, "visited", "select"),
+        paper: {
+          ...blank("", prompt, "visited", "select").paper!,
+          options: ["visited", "have visited", "visit"],
+        },
+      }) as ReturnType<typeof blank>;
+    expect(
+      answerShownInQuestion(select("I visited Busan last summer. 알맞은 형태를 고르시오.")),
+    ).toBe(true);
+    expect(answerShownInQuestion(select("I ___ Busan last summer. 알맞은 형태를 고르시오."))).toBe(
+      false,
+    );
   });
 
   it("requires the start and end nodes in the question text", () => {
