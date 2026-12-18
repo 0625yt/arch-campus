@@ -205,6 +205,10 @@ export async function runRecoveredMaterialJob(job: JobView): Promise<void> {
       scope: typeof job.inputParams.scope === "string" ? job.inputParams.scope : "",
       intentNote: typeof job.inputParams.intentNote === "string" ? job.inputParams.intentNote : "",
       style: job.inputParams.style === "paper" ? "paper" : "classic",
+      paperMode:
+        job.inputParams.paperMode === "weak" || job.inputParams.paperMode === "new"
+          ? job.inputParams.paperMode
+          : "mix",
       examInstruction:
         typeof job.inputParams.examInstruction === "string"
           ? job.inputParams.examInstruction

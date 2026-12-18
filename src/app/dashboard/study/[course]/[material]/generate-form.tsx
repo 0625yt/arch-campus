@@ -120,6 +120,7 @@ export function GenerateForm({
   // "paper": exam-paper format (groups, figures, worked steps, server-checked keys).
   const [style, setStyle] = useState<"classic" | "paper">("classic");
   const maxCount = style === "paper" ? PAPER_COUNT_MAX : COUNT_MAX;
+  const [paperMode, setPaperMode] = useState<"mix" | "weak" | "new">("mix");
   const [defaultRequest, setDefaultRequest] = useState("");
   const [defaultFailed, setDefaultFailed] = useState(false);
   const [composition, setComposition] = useState<QuizCompositionT | null>(null);
@@ -284,6 +285,7 @@ export function GenerateForm({
               scope: scope.trim(),
               intentNote: intentNote.trim(),
               style,
+              paperMode,
               extraMaterialIds:
                 examScopeRevision === undefined
                   ? Array.from(extraMaterialIds)
@@ -369,6 +371,52 @@ export function GenerateForm({
                       setStyle(value);
                       if (value === "paper") setCount((c) => Math.min(c, PAPER_COUNT_MAX));
                     }}
+                    aria-pressed={active}
+                    className={cn(
+                      "inline-flex items-baseline gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] transition-colors",
+                      active
+                        ? "wght-560 bg-[var(--color-apple-ink)] text-white"
+                        : "wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]",
+                    )}
+                  >
+                    {label}
+                    <span
+                      className={cn(
+                        "text-[10.5px] wght-450",
+                        active ? "text-white/65" : "text-[var(--color-apple-muted)]",
+                      )}
+                    >
+                      {subtitle}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </FieldGroup>
+      )}
+
+      {!isExamMaterial && style === "paper" && (
+        <FieldGroup
+          label="출제 방식"
+          hint="아직 틀린 문제가 없으면 새 유형으로 내요"
+          className="mb-7"
+        >
+          <ul className="-mx-1 flex flex-wrap gap-x-1 gap-y-2">
+            {(
+              [
+                ["mix", "섞어서", "약점 6 : 새 유형 4"],
+                ["weak", "자주 틀린 개념", "같은 개념, 다른 문제"],
+                ["new", "새 유형", "안 풀어 본 단원·형식"],
+              ] as const
+            ).map(([value, label, subtitle]) => {
+              const active = paperMode === value;
+              return (
+                <li key={value}>
+                  <button
+                    type="button"
+                    disabled={defaultsLoading || busy}
+                    onClick={() => setPaperMode(value)}
                     aria-pressed={active}
                     className={cn(
                       "inline-flex items-baseline gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] transition-colors",

@@ -35,6 +35,8 @@ const RequestBody = z.object({
   extraMaterialIds: z.array(z.string().uuid()).max(5).default([]),
   // "paper": exam-paper format with figures, worked steps and server-checked keys.
   style: z.enum(["classic", "paper"]).default("classic"),
+  // Paper only: weak spots, new types, or a mix of both (about 6 to 4).
+  paperMode: z.enum(["mix", "weak", "new"]).default("mix"),
 });
 
 /**
@@ -225,6 +227,7 @@ export async function POST(
       examInstruction: courseDefaultRequest,
       extraMaterialIds: extras.map((m) => m.id),
       style: body.style,
+      paperMode: body.paperMode,
     },
   });
 
@@ -241,6 +244,7 @@ export async function POST(
       job.inputParams.scope !== body.scope ||
       job.inputParams.intentNote !== body.intentNote ||
       (job.inputParams.style ?? "classic") !== body.style ||
+      (body.style === "paper" && (job.inputParams.paperMode ?? "mix") !== body.paperMode) ||
       job.inputParams.examInstruction !== courseDefaultRequest ||
       JSON.stringify(
         [
@@ -296,6 +300,7 @@ export async function POST(
         intentNote: body.intentNote,
         examInstruction: courseDefaultRequest,
         style: body.style,
+        paperMode: body.paperMode,
       });
 
       if (!result.ok) {

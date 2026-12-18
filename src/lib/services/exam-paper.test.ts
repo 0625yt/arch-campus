@@ -10,6 +10,7 @@ vi.mock("@/lib/claude", async (original) => ({
 import { draftToWire, type PaperDraftT } from "@/lib/exam-paper/draft";
 import {
   answerShownInQuestion,
+  buildExamPaperContext,
   computeEndpointsShown,
   generateExamPaper,
   groupItemPoints,
@@ -379,5 +380,39 @@ describe("parseDraftText", () => {
     expect(parsed.groups).toHaveLength(1);
     expect(parsed.groups[0].no).toBe(1);
     expect(() => parseDraftText(text.slice(0, 200))).toThrow();
+  });
+});
+
+describe("generation modes", () => {
+  const base = {
+    materialText: SOURCE,
+    title: "이산수학",
+    difficulty: "보통" as const,
+    requestedCount: 10,
+  };
+  const weakSpots = [
+    {
+      topic: "점화식",
+      misses: 3,
+      answered: 4,
+      samples: [{ question: "일반항을 구하시오", answer: "3^n", submitted: "2^n" }],
+    },
+  ];
+
+  it("lists weak spots and the 6:4 mix by default", () => {
+    const context = buildExamPaperContext({ ...base, weakSpots });
+    expect(context).toContain("4번 중 3번 틀림");
+    expect(context).toContain("학생 답 <user_metadata>2^n</user_metadata>");
+    expect(context).toContain("약 60%");
+  });
+
+  it("aims every group at weak spots in weak mode", () => {
+    expect(buildExamPaperContext({ ...base, weakSpots, mode: "weak" })).toContain("약점 보강");
+  });
+
+  it("falls back to new types without any miss", () => {
+    const context = buildExamPaperContext({ ...base, mode: "weak", weakSpots: [] });
+    expect(context).toContain("출제 방식: 새 유형");
+    expect(context).not.toContain("자주 틀린 개념");
   });
 });

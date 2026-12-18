@@ -55,6 +55,11 @@ export function PaperQuestionHead({
         <div className="text-[15px] leading-[1.6] text-[var(--color-apple-ink)] break-keep wrap-anywhere">
           <span className="mr-2 wght-680">{group.no}.</span>
           <span className="mr-2 text-[12px] text-[var(--color-apple-muted)]">{group.points}점</span>
+          {group.focus === "weak" && (
+            <span className="mr-2 rounded-full bg-[var(--color-apple-pearl)] px-2 py-0.5 text-[11px] wght-560 text-[var(--color-apple-ink)]">
+              약점 보강
+            </span>
+          )}
           {group.intro && <RichText text={group.intro} />}
         </div>
       )}
