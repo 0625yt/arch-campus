@@ -31,6 +31,8 @@ const draft: PaperDraftT = {
       evidencePage: null,
       intro: "각 함수가 어떤 함수인지 고르시오.",
       figure: null,
+      code: null,
+      table: null,
       items: [
         {
           label: "(1)",
@@ -83,6 +85,8 @@ const draft: PaperDraftT = {
         ],
         caption: null,
       },
+      code: null,
+      table: null,
       items: [
         {
           label: "(1)",

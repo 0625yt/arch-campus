@@ -22,6 +22,7 @@ import {
 import { ExamRubricFeedback } from "@/components/exam-rubric-feedback";
 import { FeedbackTriggerButton } from "@/components/feedback-trigger-button";
 import { QuizQuestionPrompt } from "@/components/quiz-passage";
+import { RichText } from "@/components/rich-text";
 import { SelfAssessmentControl } from "@/components/self-assessment-control";
 import { clientErrorMessage } from "@/lib/client-error";
 import type { QuizSolveView } from "@/lib/data/quizzes";
@@ -808,9 +809,10 @@ function SolveSection({
                       className="mt-1"
                     />
                     <span className="wght-620 text-[var(--color-apple-ink)]">{choice.key}.</span>
-                    <span className="min-w-0 flex-1 break-keep wrap-anywhere text-[var(--color-apple-ink)]">
-                      {choice.text}
-                    </span>
+                    <RichText
+                      text={choice.text}
+                      className="min-w-0 flex-1 break-keep wrap-anywhere text-[var(--color-apple-ink)]"
+                    />
                   </label>
                 );
               })}
@@ -1162,12 +1164,12 @@ function GradeFeedback({ graded }: { graded: StepGradeResult }) {
         <div className="mt-3">
           <p className="text-[11px] wght-560 text-[var(--color-apple-muted)]">풀이</p>
           <PaperSolution steps={graded.steps} trap={graded.trap} />
-          <p
+          <div
             className="mt-1.5 text-[13.5px] leading-[1.6] wght-450 text-[var(--color-apple-ink)]"
             style={{ letterSpacing: "-0.012em" }}
           >
-            {graded.explanation}
-          </p>
+            <RichText text={graded.explanation} />
+          </div>
         </div>
       )}
 

@@ -302,6 +302,8 @@ export async function resolveIndependently(
           id: q.id,
           intro: paper.group.intro ?? "",
           figure: itemFigure(paper) ?? null,
+          code: paper.group.code ?? null,
+          table: paper.group.table ?? null,
           prompt: paper.label ? `${paper.label} ${paper.prompt}` : paper.prompt,
           format: paper.format,
           options: paper.options ?? null,

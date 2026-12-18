@@ -1,4 +1,5 @@
 import { QuizVisualView } from "@/components/quiz-visual";
+import { RichText } from "@/components/rich-text";
 import { keyedItems } from "@/lib/keyed-items";
 import {
   formatQuizCode,
@@ -9,6 +10,7 @@ import {
   readQuizStemCode,
 } from "@/lib/quiz-passage";
 import { readQuizVisual } from "@/lib/quiz-visual";
+import { hasRichContent } from "@/lib/rich-text";
 
 const figureClassName =
   "my-5 min-w-0 rounded-xl border border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)] px-4 py-3 text-sm leading-relaxed sm:px-5";
@@ -28,11 +30,18 @@ export function QuizQuestionPrompt({
     passage && !visual ? readQuizPassageCode(normalizeQuizPassage(passage)) : null;
   const stemCode = passageCode === null ? readQuizStemCode(stem) : null;
   const code = passageCode ?? stemCode?.code;
+  const question = stemCode?.question ?? stem;
 
   return (
     <>
       {code !== undefined && <QuizCodeFigure code={code} />}
-      <p className={className}>{stemCode?.question ?? stem}</p>
+      {hasRichContent(question) ? (
+        <div className={className}>
+          <RichText text={question} />
+        </div>
+      ) : (
+        <p className={className}>{question}</p>
+      )}
       {passage && passageCode === null && <QuizPassage passage={passage} visual={visual} />}
     </>
   );

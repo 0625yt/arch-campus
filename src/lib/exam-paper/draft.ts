@@ -106,8 +106,27 @@ const DraftGroup = z.object({
     .max(2000)
     .describe("A contiguous verbatim source excerpt the group is built on."),
   evidencePage: z.number().int().positive().nullable(),
-  intro: z.string().min(5).max(1200).describe("Instruction or problem statement for the group."),
+  intro: z
+    .string()
+    .min(5)
+    .max(2500)
+    .describe("Instruction, problem statement or reading passage. Math as \\( … \\)."),
   figure: DraftFigure.nullable(),
+  code: z
+    .object({ language: z.string().max(20), source: z.string().min(1).max(4000) })
+    .nullable()
+    .describe("Code the group asks about, shown with line numbers. Otherwise null."),
+  table: z
+    .object({
+      caption: z.string().max(60).nullable(),
+      header: z.array(z.string().max(60)).min(1).max(8),
+      rows: z
+        .array(z.array(z.string().max(120)).min(1).max(8))
+        .min(1)
+        .max(16),
+    })
+    .nullable()
+    .describe("A data table the group needs. Every row has as many cells as the header."),
   items: z.array(DraftItem).min(1).max(6),
 });
 
@@ -213,6 +232,16 @@ export function draftToQuestions(
           ...(group.part ? { part: group.part } : {}),
           intro: group.intro,
           ...(figure ? { figure } : {}),
+          ...(group.code ? { code: group.code } : {}),
+          ...(group.table
+            ? {
+                table: {
+                  ...(group.table.caption ? { caption: group.table.caption } : {}),
+                  header: group.table.header,
+                  rows: group.table.rows,
+                },
+              }
+            : {}),
         },
         ...(item.label ? { label: item.label } : {}),
         prompt: item.prompt,

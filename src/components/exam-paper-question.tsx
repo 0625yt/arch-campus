@@ -2,9 +2,11 @@
 
 import { useId } from "react";
 import { ExamFigure } from "@/components/exam-figure";
+import { CodeBlock, RichText } from "@/components/rich-text";
 import type { PaperView } from "@/lib/data/quizzes";
-import { FORMAT_HINT } from "@/lib/exam-paper/schema";
+import { FORMAT_HINT, type PaperTableT } from "@/lib/exam-paper/schema";
 import { isImeComposing } from "@/lib/ime";
+import { keyedItems } from "@/lib/keyed-items";
 
 /** Paper header, part heading, group intro and figure above one sub-question. */
 export function PaperQuestionHead({
@@ -50,18 +52,22 @@ export function PaperQuestionHead({
         </p>
       )}
       {showGroup && (
-        <p className="text-[15px] leading-[1.6] text-[var(--color-apple-ink)] break-keep wrap-anywhere">
+        <div className="text-[15px] leading-[1.6] text-[var(--color-apple-ink)] break-keep wrap-anywhere">
           <span className="mr-2 wght-680">{group.no}.</span>
           <span className="mr-2 text-[12px] text-[var(--color-apple-muted)]">{group.points}점</span>
-          {group.intro}
-        </p>
+          {group.intro && <RichText text={group.intro} />}
+        </div>
+      )}
+      {showGroup && group.table && <PaperTable table={group.table} />}
+      {showGroup && group.code && (
+        <CodeBlock code={group.code.source} language={group.code.language} />
       )}
       {showGroup && group.figure && <ExamFigure figure={group.figure} />}
       {paper.figure && <ExamFigure figure={paper.figure} />}
-      <p className="mt-3 text-[16px] leading-[1.6] wght-560 text-[var(--color-apple-ink)] break-keep wrap-anywhere sm:text-[17px]">
+      <div className="mt-3 text-[16px] leading-[1.6] wght-560 text-[var(--color-apple-ink)] break-keep wrap-anywhere sm:text-[17px]">
         {paper.label && <span className="mr-1.5 wght-640">{paper.label}</span>}
-        {paper.prompt}
-      </p>
+        <RichText text={paper.prompt} />
+      </div>
     </div>
   );
 }
@@ -127,7 +133,7 @@ export function PaperAnswerInput({
                 disabled={disabled}
                 onChange={() => onChange(option)}
               />
-              {option}
+              <RichText text={option} />
             </label>
           );
         })}
@@ -189,17 +195,59 @@ export function PaperSolution({ steps, trap }: { steps?: string[]; trap?: string
               >
                 {index + 1}
               </span>
-              <span className="min-w-0 break-words">{step}</span>
+              <RichText text={step} className="min-w-0 break-words" />
             </li>
           ))}
         </ol>
       ) : null}
       {trap && (
-        <p className="rounded-[12px] bg-[var(--color-urgent-soft)] px-3 py-2.5 text-[12.5px] leading-[1.55] text-[var(--color-apple-ink)]">
+        <div className="rounded-[12px] bg-[var(--color-urgent-soft)] px-3 py-2.5 text-[12.5px] leading-[1.55] text-[var(--color-apple-ink)]">
           <span className="wght-620 text-[var(--color-urgent-strong)]">자주 하는 실수 </span>
-          {trap}
-        </p>
+          <RichText text={trap} />
+        </div>
       )}
     </div>
+  );
+}
+
+/** A data table on the paper; cells may hold formulas. Scrolls sideways on a phone. */
+function PaperTable({ table }: { table: PaperTableT }) {
+  return (
+    <figure className="my-3">
+      {table.caption && (
+        <figcaption className="mb-1.5 text-[12.5px] wght-560 text-[var(--color-apple-muted)]">
+          {table.caption}
+        </figcaption>
+      )}
+      <section
+        aria-label={table.caption ?? "표"}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: The scroll area needs keyboard access.
+        tabIndex={0}
+        className="overflow-x-auto rounded-[12px] border border-[var(--color-apple-hairline)]"
+      >
+        <table className="w-full border-collapse text-left text-[14px] leading-[1.5]">
+          <thead className="bg-[var(--color-apple-pearl)]">
+            <tr>
+              {keyedItems(table.header).map(({ key, item }) => (
+                <th key={key} scope="col" className="min-w-16 px-3 py-2 align-top wght-600">
+                  <RichText text={item} />
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {keyedItems(table.rows).map(({ key, item: row }) => (
+              <tr key={key} className="border-t border-[var(--color-apple-hairline)]">
+                {keyedItems(row).map(({ key: cellKey, item }) => (
+                  <td key={cellKey} className="px-3 py-2 align-top tabular-nums">
+                    <RichText text={item} />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    </figure>
   );
 }

@@ -198,6 +198,26 @@ export const PaperHeader = z.object({
 });
 export type PaperHeaderT = z.infer<typeof PaperHeader>;
 
+/** Code shown with line numbers (IT, semiconductors: Verilog, assembly, SQL, ...). */
+export const PaperCode = z.object({
+  language: z.string().max(20),
+  source: z.string().min(1).max(4000),
+});
+export type PaperCodeT = z.infer<typeof PaperCode>;
+
+/** A data table (chemistry data, truth tables, timing, vocabulary). Cells may hold math. */
+export const PaperTable = z
+  .object({
+    caption: z.string().max(60).optional(),
+    header: z.array(z.string().max(60)).min(1).max(8),
+    rows: z
+      .array(z.array(z.string().max(120)).min(1).max(8))
+      .min(1)
+      .max(16),
+  })
+  .refine((t) => t.rows.every((row) => row.length === t.header.length), "ragged table");
+export type PaperTableT = z.infer<typeof PaperTable>;
+
 export const PaperGroup = z.object({
   no: z.number().int().positive().max(100),
   points: z.number().positive().max(100),
@@ -206,6 +226,8 @@ export const PaperGroup = z.object({
   /** Shared instruction or passage for every sub-question of this group. */
   intro: z.string().max(2500).optional(),
   figure: ExamFigure.optional(),
+  code: PaperCode.optional(),
+  table: PaperTable.optional(),
 });
 export type PaperGroupT = z.infer<typeof PaperGroup>;
 

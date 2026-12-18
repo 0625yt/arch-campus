@@ -6,6 +6,7 @@ import { ExamFigure } from "@/components/exam-figure";
 import { PaperSolution } from "@/components/exam-paper-question";
 import { ExamRubricFeedback } from "@/components/exam-rubric-feedback";
 import { QuizQuestionPrompt } from "@/components/quiz-passage";
+import { RichText } from "@/components/rich-text";
 import { SelfAssessmentControl } from "@/components/self-assessment-control";
 import { StudyTaskCompletion } from "@/components/study-task-completion";
 import { WizardWatermark } from "@/components/wizard-shell";
@@ -329,7 +330,7 @@ function ResultCard({ q, idx }: { q: ResultQuestion; idx: number }) {
                 }`}
               >
                 <span className="wght-620">{c.key}.</span>
-                <span className="flex-1">{c.text}</span>
+                <RichText text={c.text} className="flex-1" />
                 {isAnswer && (
                   <span className="text-[11px] wght-560 text-[var(--color-apple-success)]">
                     정답
@@ -400,9 +401,9 @@ function ResultCard({ q, idx }: { q: ResultQuestion; idx: number }) {
       <div className="mt-4 rounded-[18px] bg-[var(--color-apple-pearl)] p-4">
         <p className="text-[12px] wght-560 text-[var(--color-apple-muted)]">풀이</p>
         <PaperSolution steps={q.steps} trap={q.trap} />
-        <p className="mt-2 text-[13px] leading-[1.6] text-[var(--color-apple-ink)]">
-          {q.explanation}
-        </p>
+        <div className="mt-2 text-[13px] leading-[1.6] text-[var(--color-apple-ink)]">
+          <RichText text={q.explanation} />
+        </div>
         {q.gradingNote && (
           <p className="mt-3 rounded-[14px] bg-white/80 px-3.5 py-3 text-[12.5px] leading-[1.55] text-[var(--color-apple-muted)]">
             {q.gradingNote}

@@ -43,6 +43,8 @@ const group = (overrides: Partial<DraftGroupT>): DraftGroupT => ({
   evidencePage: null,
   intro: "다음 그래프에 대하여 물음에 답하시오.",
   figure: graph,
+  code: null,
+  table: null,
   items: [item({})],
   ...overrides,
 });

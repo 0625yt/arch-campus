@@ -30,6 +30,9 @@ function parseNumber(raw: string): number | null {
     .toLowerCase();
   if (/^[+]?(?:inf|infinity|∞|무한대?)$/u.test(text)) return Number.POSITIVE_INFINITY;
   if (/^-(?:inf|infinity|∞|무한대?)$/u.test(text)) return Number.NEGATIVE_INFINITY;
+  // Scientific notation: 1.5e10, 1.5×10^10, 1.5*10^10.
+  const scientific = /^([+-]?\d+(?:\.\d+)?)(?:e|×10\^|\*10\^|x10\^)\(?([+-]?\d+)\)?$/u.exec(text);
+  if (scientific) return Number(scientific[1]) * 10 ** Number(scientific[2]);
   const fraction = /^([+-]?\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/u.exec(text);
   if (fraction) {
     const denominator = Number(fraction[2]);
