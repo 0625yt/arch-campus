@@ -89,47 +89,51 @@ export function PaperAnswerInput({
 }) {
   if (paper.format === "select" || paper.format === "ox") {
     const options = paper.format === "ox" ? ["O", "X"] : (paper.options ?? []);
+    // Native radios: one Tab stop for the group and arrow keys between options.
     return (
-      <div
-        role="radiogroup"
-        aria-label={paper.prompt}
+      <fieldset
         className={paper.format === "ox" ? "grid grid-cols-2 gap-2" : "grid gap-2 sm:grid-cols-2"}
       >
+        <legend className="sr-only">{paper.prompt}</legend>
         {options.map((option) => {
           const selected = value === option;
           const isCorrect = correctAnswer !== undefined && correctAnswer === option;
           const isWrong = correctAnswer !== undefined && selected && !isCorrect;
           return (
-            // biome-ignore lint/a11y/useSemanticElements: a styled radio card reads better than a native radio here
-            <button
+            <label
               key={option}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              disabled={disabled}
-              onClick={() => onChange(option)}
               className={[
                 chip,
+                "cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--color-apple-action)]",
                 paper.format === "ox" ? "text-center text-[18px] wght-640" : "text-left",
+                disabled ? "cursor-default" : "",
                 isCorrect
                   ? "border-[color:rgba(59,130,246,0.30)] bg-[color:rgba(59,130,246,0.10)]"
                   : isWrong
                     ? "border-[color:rgba(255,59,48,0.24)] bg-[var(--color-urgent-soft)]"
                     : selected
                       ? "border-[color:rgba(59,130,246,0.30)] bg-[color:rgba(59,130,246,0.07)]"
-                      : "border-[var(--color-apple-hairline)] bg-white hover:bg-[var(--color-apple-pearl)]",
+                      : "border-[var(--color-apple-hairline)] bg-[var(--color-bg)] hover:bg-[var(--color-apple-pearl)]",
               ].join(" ")}
             >
+              <input
+                type="radio"
+                className="sr-only"
+                name={`paper-${paper.group.no}-${paper.label ?? paper.prompt}`}
+                value={option}
+                checked={selected}
+                disabled={disabled}
+                onChange={() => onChange(option)}
+              />
               {option}
-            </button>
+            </label>
           );
         })}
-      </div>
+      </fieldset>
     );
   }
 
   const hint = paper.inputHint || FORMAT_HINT[paper.format];
-  const numeric = paper.format === "number";
   return (
     <div>
       <input
@@ -137,7 +141,9 @@ export function PaperAnswerInput({
         value={value}
         disabled={disabled}
         aria-label={paper.prompt}
-        inputMode={numeric ? "decimal" : "text"}
+        // A text keyboard: answers need minus signs, fractions and "inf", which some
+        // decimal keypads do not have.
+        inputMode="text"
         autoCapitalize="off"
         autoCorrect="off"
         spellCheck={false}
@@ -149,7 +155,7 @@ export function PaperAnswerInput({
         }}
         onChange={(e) => onChange(e.target.value.slice(0, 300))}
         placeholder={hint || "답을 적어요"}
-        className="h-[52px] w-full rounded-[14px] border border-[var(--color-apple-hairline)] bg-white px-4 font-mono text-[15px] text-[var(--color-apple-ink)] outline-none transition-colors placeholder:font-sans placeholder:text-[var(--color-apple-muted)]/60 focus:border-[var(--color-apple-action)] disabled:bg-[var(--color-apple-pearl)]"
+        className="h-[52px] w-full rounded-[14px] border border-[var(--color-apple-hairline)] bg-[var(--color-bg)] px-4 font-mono text-[15px] text-[var(--color-apple-ink)] outline-none transition-colors placeholder:font-sans placeholder:text-[var(--color-apple-muted)]/60 focus:border-[var(--color-apple-action)] disabled:bg-[var(--color-apple-pearl)]"
       />
       {hint && (
         <p className="mt-2 text-[12px] text-[var(--color-apple-muted)]">입력 형식: {hint}</p>

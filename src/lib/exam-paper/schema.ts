@@ -140,6 +140,8 @@ export const ComputeSpec = z.object({
   algo: z.enum(COMPUTE_ALGOS),
   source: NODE_ID.optional(),
   target: NODE_ID.optional(),
+  /** The question states the 사전적 순서 rule; without it a tie makes the item ill posed. */
+  ties: z.literal("lexicographic").optional(),
 });
 export type ComputeSpecT = z.infer<typeof ComputeSpec>;
 

@@ -12,6 +12,7 @@ import type { z } from "zod";
 import type { RubricFeedbackT } from "@/lib/exam-feedback";
 import { gradeFormat } from "@/lib/exam-paper/answer-grade";
 import { itemFigure } from "@/lib/exam-paper/schema";
+import { paperAnswerKey } from "@/lib/exam-paper/solve";
 import type { QuizQuestion } from "@/lib/schemas";
 
 export type Choice = "A" | "B" | "C" | "D";
@@ -140,6 +141,24 @@ function gradeQuestion(
   }
 
   const rawSubmitted = submitted?.response?.trim() ?? "";
+  const paper = question.paper;
+  if (paper && paper.format !== "text") {
+    const figure = itemFigure(paper);
+    const key = paperAnswerKey(paper, question.answer);
+    if (!rawSubmitted) return { correct: false, answer: key, submitted: null };
+    const graded = gradeFormat(
+      { ...paper, directed: figure?.kind === "graph" && figure.directed },
+      key,
+      rawSubmitted,
+    );
+    return {
+      correct: graded.correct,
+      answer: key,
+      submitted: rawSubmitted,
+      whyWrong: graded.correct ? undefined : graded.note,
+    };
+  }
+
   const submittedText = normalizeText(submitted?.response ?? "");
   if (!submittedText) {
     return {
@@ -150,22 +169,6 @@ function gradeQuestion(
         kind === "essay"
           ? "핵심 포인트를 직접 적어보면 더 정확하게 점검할 수 있어요."
           : "짧게라도 직접 적어보면 헷갈리는 부분을 더 빨리 잡을 수 있어요.",
-    };
-  }
-
-  const paper = question.paper;
-  if (paper && paper.format !== "text") {
-    const figure = itemFigure(paper);
-    const graded = gradeFormat(
-      { ...paper, directed: figure?.kind === "graph" && figure.directed },
-      question.answer,
-      rawSubmitted,
-    );
-    return {
-      correct: graded.correct,
-      answer: question.answer,
-      submitted: rawSubmitted,
-      whyWrong: graded.correct ? undefined : graded.note,
     };
   }
 

@@ -21,7 +21,10 @@ const clean = (value: string) =>
     .trim();
 
 function parseNumber(raw: string): number | null {
-  const text = clean(raw)
+  const cleaned = clean(raw);
+  // "3 6" is two numbers, not 36.
+  if (/[\d.]\s+[\d.]/u.test(cleaned)) return null;
+  const text = cleaned
     .replace(/\s+/gu, "")
     .replace(/,(?=\d{3}\b)/gu, "")
     .toLowerCase();
@@ -53,7 +56,10 @@ export function splitTokens(raw: string): string[] {
   return parts;
 }
 
-/** Splits "ab, ac, bd" or "(a,b), (a,c)" or "a-b, a-c" into normalized edge keys. */
+/**
+ * Splits "ab, ac, bd", "(a,b), (a,c)" or "a-b, a-c" into edge keys. Two run-together letters
+ * ("ab") only mean an edge for one-letter node names; longer names need a dash or a pair.
+ */
 export function splitEdges(raw: string, directed: boolean): string[] | null {
   const text = clean(raw);
   if (!text) return [];
@@ -77,10 +83,25 @@ export function splitEdges(raw: string, directed: boolean): string[] | null {
   return pairs;
 }
 
+/** One ordering of node names everywhere: case-insensitive, then exact (a < B < b < c). */
+export function compareIds(a: string, b: string): number {
+  const x = a.toLowerCase();
+  const y = b.toLowerCase();
+  if (x !== y) return x < y ? -1 : 1;
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** Structured edge key "a|b"; undirected edges put the smaller name first. */
 export function edgeKey(a: string, b: string, directed: boolean): string {
   const x = a.toLowerCase();
   const y = b.toLowerCase();
-  return directed || x <= y ? `${x}${y}` : `${y}${x}`;
+  return directed || compareIds(x, y) <= 0 ? `${x}|${y}` : `${y}|${x}`;
+}
+
+/** Shows an edge key the way students write it: "ab", or "a1-b2" for longer names. */
+export function formatEdge(key: string): string {
+  const [x, y] = key.split("|");
+  return x.length === 1 && y.length === 1 ? `${x}${y}` : `${x}-${y}`;
 }
 
 function ox(raw: string): "O" | "X" | null {
@@ -126,6 +147,7 @@ export function gradeFormat(
     case "number-set": {
       const parse = (v: string) =>
         clean(v)
+          .replace(/^\{(.*)\}$/u, "$1")
           .split(/[\s,，;]+/u)
           .filter(Boolean)
           .map(parseNumber);
@@ -149,7 +171,7 @@ export function gradeFormat(
         ? { correct }
         : {
             correct,
-            note: /[A-Za-z]/u.test(submitted.replace(new RegExp(variable, "gu"), ""))
+            note: /[A-Za-z]/u.test(submitted.replaceAll(variable, ""))
               ? `${variable}에 대한 식으로 적어요. 예: 2*3^${variable}`
               : undefined,
           };

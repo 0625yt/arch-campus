@@ -26,7 +26,6 @@ type Token =
 
 export class ExpressionError extends Error {}
 
-/** Normalizes look-alike characters and strips a leading "a_n =" or "f^-1(x) =". */
 const SUPERSCRIPT: Record<string, string> = {
   "⁰": "0",
   "¹": "1",
@@ -46,6 +45,7 @@ const SUPERSCRIPT: Record<string, string> = {
   "⁾": ")",
 };
 
+/** Normalizes look-alike characters and strips a leading "a_n =" or "f^-1(x) =". */
 export function normalizeExpression(raw: string): string {
   let text = raw
     // Superscripts must become exponents before NFKC turns 3ⁿ into 3n.
@@ -60,8 +60,16 @@ export function normalizeExpression(raw: string): string {
     .replace(/\\cdot|\\times/gu, "*")
     .replace(/\\left|\\right|\\,|\$/gu, "")
     .trim();
-  const eq = text.lastIndexOf("=");
-  if (eq >= 0) text = text.slice(eq + 1);
+  // Only a name may stand left of "=" ("a_n =", "f(x) =", "f^-1(x) ="), and only once:
+  // "2x = x + 1" is an equation, not an answer.
+  const parts = text.split("=");
+  if (parts.length > 2) throw new ExpressionError("more than one =");
+  if (parts.length === 2) {
+    const left = parts[0].replace(/\s+/gu, "").replace(/[ₙ]/gu, "n");
+    if (!/^[A-Za-z](?:_?\(?[nx]\)?|\^\(?-1\)?\([nx]\)|\([nx]\))?$/u.test(left))
+      throw new ExpressionError("left side is not a name");
+    text = parts[1];
+  }
   return text.trim();
 }
 
@@ -119,6 +127,8 @@ function tokenize(text: string, variable: string): Token[] {
   const out: Token[] = [];
   for (const token of tokens) {
     const prev = out[out.length - 1];
+    // Two numbers side by side ("3 6", "2..3") are a typo, never a product.
+    if (prev?.k === "num" && token.k === "num") throw new ExpressionError("numbers side by side");
     const prevEnds = prev && (prev.k === "num" || prev.k === "var" || prev.k === ")");
     const nextStarts =
       token.k === "num" || token.k === "var" || token.k === "(" || token.k === "fn";
@@ -228,8 +238,8 @@ export function compileExpression(raw: string, variable: "n" | "x"): CompiledExp
 }
 
 const SAMPLE_POINTS: Record<"n" | "x", number[]> = {
-  n: [0, 1, 2, 3, 4, 5, 6, 7],
-  x: [-2.5, -1, -0.3, 0.5, 1.7, 2, 3.2],
+  n: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+  x: [-9.3, -4.1, -2.5, -1, -0.3, 0.5, 1.7, 2, 3.2, 4.5, 6.1, 9.4, 12.7],
 };
 
 function close(a: number, b: number): boolean {
@@ -239,8 +249,9 @@ function close(a: number, b: number): boolean {
 }
 
 /**
- * True when both expressions agree on every sample point where both are defined, and on at
- * least three of them. Points where either side is undefined (division by zero) are skipped.
+ * True when the submitted expression agrees with the key wherever the key is defined, on at
+ * least three sample points. Being undefined where the key is defined is a mismatch, so
+ * sqrt(x)*sqrt(x) is not x on the reals.
  */
 export function expressionsEquivalent(
   expected: string,
@@ -258,9 +269,9 @@ export function expressionsEquivalent(
   let compared = 0;
   for (const point of SAMPLE_POINTS[variable]) {
     const a = f(point);
+    if (!Number.isFinite(a)) continue;
     const b = g(point);
-    if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
-    if (!close(a, b)) return false;
+    if (!Number.isFinite(b) || !close(a, b)) return false;
     compared++;
   }
   return compared >= 3;

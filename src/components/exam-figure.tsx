@@ -154,23 +154,29 @@ export function ExamFigure({ figure, className }: { figure: ExamFigureT; classNa
           let ny = (b.x - a.x) / length;
           const mx = (a.x + b.x) / 2;
           const my = (a.y + b.y) / 2;
-          // Bend outward, away from the drawing centre.
-          if ((mx - W / 2) * nx + (my - layout.height / 2) * ny < 0) {
+          // a→b and b→a both drawn: bend each to its own left so the two arcs and their
+          // weights separate. The normal flips with direction, so no outward flip here.
+          const twoWay =
+            directed && lines.some((other) => other.from === edge.to && other.to === edge.from);
+          // Otherwise bend outward, away from the drawing centre.
+          if (!twoWay && (mx - W / 2) * nx + (my - layout.height / 2) * ny < 0) {
             nx = -nx;
             ny = -ny;
           }
           // A straight edge that runs through another node would be misread: curve it.
-          const blocked = [...layout.at.entries()].some(
+          const throughNode = [...layout.at.entries()].some(
             ([id, point]) =>
               id !== edge.from && id !== edge.to && segmentDistance(point, a, b) < R + 4,
           );
+          const bend = throughNode ? 44 : twoWay ? 26 : 0;
+          const blocked = bend > 0;
           const weightAt = blocked
-            ? { x: mx + nx * 36, y: my + ny * 36 }
+            ? { x: mx + nx * (bend / 2 + 14), y: my + ny * (bend / 2 + 14) }
             : { x: mx + nx * 10, y: my + ny * 10 };
           const marker = directed ? `url(#${markerId})` : undefined;
           let shape: ReactElement;
           if (blocked) {
-            const control = { x: mx + nx * 44, y: my + ny * 44 };
+            const control = { x: mx + nx * bend, y: my + ny * bend };
             const [p] = shorten(a, control, R);
             const [q] = shorten(b, control, R + (directed ? 1 : 0));
             shape = (
@@ -207,7 +213,7 @@ export function ExamFigure({ figure, className }: { figure: ExamFigureT; classNa
                   dominantBaseline="central"
                   fontSize={12}
                   fill="currentColor"
-                  stroke="white"
+                  stroke="var(--color-bg)"
                   strokeWidth={4}
                   paintOrder="stroke"
                 >
@@ -223,7 +229,7 @@ export function ExamFigure({ figure, className }: { figure: ExamFigureT; classNa
               cx={point.x}
               cy={point.y}
               r={R}
-              fill="white"
+              fill="var(--color-bg)"
               stroke="currentColor"
               strokeWidth={1.4}
             />

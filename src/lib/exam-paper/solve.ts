@@ -1,4 +1,4 @@
-import { edgeKey, gradeFormat } from "./answer-grade";
+import { compareIds, edgeKey, formatEdge, gradeFormat } from "./answer-grade";
 import { compileExpression } from "./expression";
 import {
   type ComputeSpecT,
@@ -12,7 +12,8 @@ import {
 
 /**
  * Computes exam answers from figure data so graph and tree answers never depend on the model.
- * Ties follow the textbook convention: lexicographic order (사전적 순서).
+ * Ties are broken by name (사전적 순서) only when the question says so (`ties`); otherwise a
+ * tie that changes the answer makes the question ill posed and the solver returns null.
  * Returns the answer string in the paper's input format, or null when the question is ill
  * posed for the figure (unreachable target, disconnected graph for an MST, ...).
  */
@@ -22,6 +23,14 @@ interface Adjacent {
   weight: number;
 }
 
+/** Weights are compared with a tolerance, so 0.1 + 0.2 ties with 0.3. */
+const EPS = 1e-9;
+const same = (a: number, b: number) =>
+  Number.isFinite(a) && Number.isFinite(b)
+    ? Math.abs(a - b) <= EPS * Math.max(1, Math.abs(a), Math.abs(b))
+    : a === b;
+const less = (a: number, b: number) => a < b && !same(a, b);
+
 function adjacency(graph: GraphFigureT): Map<string, Adjacent[]> {
   const map = new Map<string, Adjacent[]>();
   for (const node of graph.nodes) map.set(node.id, []);
@@ -30,17 +39,20 @@ function adjacency(graph: GraphFigureT): Map<string, Adjacent[]> {
     map.get(edge.from)!.push({ to: edge.to, weight });
     if (!graph.directed) map.get(edge.to)!.push({ to: edge.from, weight });
   }
-  for (const list of map.values()) list.sort((a, b) => a.to.localeCompare(b.to));
+  for (const list of map.values()) list.sort((a, b) => compareIds(a.to, b.to));
   return map;
 }
 
-const sortedIds = (graph: GraphFigureT) =>
-  graph.nodes.map((n) => n.id).sort((a, b) => a.localeCompare(b));
+const sortedIds = (graph: GraphFigureT) => graph.nodes.map((n) => n.id).sort(compareIds);
 
 export interface DijkstraRun {
   order: string[];
   dist: Map<string, number>;
   prev: Map<string, string>;
+  /** A pick had an equal-distance rival: the order depends on a tie rule. */
+  orderTied: boolean;
+  /** Nodes reached by more than one shortest path. */
+  multiPath: Set<string>;
 }
 
 export function dijkstra(graph: GraphFigureT, source: string): DijkstraRun | null {
@@ -51,14 +63,20 @@ export function dijkstra(graph: GraphFigureT, source: string): DijkstraRun | nul
     sortedIds(graph).map((id) => [id, Number.POSITIVE_INFINITY]),
   );
   const prev = new Map<string, string>();
+  const multiPath = new Set<string>();
   const done = new Set<string>();
   const order: string[] = [];
+  let orderTied = false;
   dist.set(source, 0);
   while (done.size < dist.size) {
     let pick: string | null = null;
     for (const [id, d] of dist) {
       if (done.has(id) || !Number.isFinite(d)) continue;
-      if (pick === null || d < dist.get(pick)! || (d === dist.get(pick)! && id < pick)) pick = id;
+      if (pick === null || less(d, dist.get(pick)!)) pick = id;
+      else if (same(d, dist.get(pick)!)) {
+        orderTied = true;
+        if (compareIds(id, pick) < 0) pick = id;
+      }
     }
     if (pick === null) break;
     done.add(pick);
@@ -66,59 +84,72 @@ export function dijkstra(graph: GraphFigureT, source: string): DijkstraRun | nul
     for (const { to, weight } of adj.get(pick)!) {
       if (done.has(to)) continue;
       const candidate = dist.get(pick)! + weight;
-      // Strictly shorter only: an equal detour does not replace the first path found.
-      if (candidate < dist.get(to)!) {
+      if (less(candidate, dist.get(to)!)) {
         dist.set(to, candidate);
         prev.set(to, pick);
+        if (multiPath.has(pick)) multiPath.add(to);
+        else multiPath.delete(to);
+      } else if (same(candidate, dist.get(to)!)) {
+        multiPath.add(to);
       }
     }
   }
-  return { order, dist, prev };
+  return { order, dist, prev, orderTied, multiPath };
 }
 
-function kruskal(graph: GraphFigureT): string[] | null {
+interface PickedEdge {
+  key: string;
+  weight: number;
+}
+
+/** Kruskal's picks in order; `tied` when equal weights made the order a matter of rule. */
+function kruskal(graph: GraphFigureT): { picked: PickedEdge[]; tied: boolean } | null {
   if (graph.directed) return null;
   const parent = new Map(graph.nodes.map((n) => [n.id, n.id]));
   const find = (x: string): string => {
     while (parent.get(x) !== x) x = parent.get(x)!;
     return x;
   };
-  const edges = [...graph.edges].sort(
-    (a, b) =>
-      (a.weight ?? 1) - (b.weight ?? 1) ||
-      edgeKey(a.from, a.to, false).localeCompare(edgeKey(b.from, b.to, false)),
-  );
-  const picked: string[] = [];
-  for (const edge of edges) {
-    const x = find(edge.from);
-    const y = find(edge.to);
+  const edges = graph.edges
+    .map((e) => ({ key: edgeKey(e.from, e.to, false), weight: e.weight ?? 1, e }))
+    .sort((a, b) => (same(a.weight, b.weight) ? compareIds(a.key, b.key) : a.weight - b.weight));
+  const tied = edges.some((edge, i) => i > 0 && same(edge.weight, edges[i - 1].weight));
+  const picked: PickedEdge[] = [];
+  for (const { key, weight, e } of edges) {
+    const x = find(e.from);
+    const y = find(e.to);
     if (x === y) continue;
     parent.set(x, y);
-    picked.push(edgeKey(edge.from, edge.to, false));
+    picked.push({ key, weight });
   }
-  return picked.length === graph.nodes.length - 1 ? picked : null;
+  return picked.length === graph.nodes.length - 1 ? { picked, tied } : null;
 }
 
-function prim(graph: GraphFigureT, source: string): string[] | null {
+function prim(graph: GraphFigureT, source: string): { picked: PickedEdge[]; tied: boolean } | null {
   if (graph.directed) return null;
   const inTree = new Set([source]);
-  const picked: string[] = [];
+  const picked: PickedEdge[] = [];
+  let tied = false;
   while (inTree.size < graph.nodes.length) {
-    let best: { key: string; weight: number; node: string } | null = null;
+    let best: (PickedEdge & { node: string }) | null = null;
     for (const edge of graph.edges) {
       const a = inTree.has(edge.from);
       const b = inTree.has(edge.to);
       if (a === b) continue;
       const weight = edge.weight ?? 1;
       const key = edgeKey(edge.from, edge.to, false);
-      if (!best || weight < best.weight || (weight === best.weight && key < best.key))
-        best = { key, weight, node: a ? edge.to : edge.from };
+      const node = a ? edge.to : edge.from;
+      if (!best || less(weight, best.weight)) best = { key, weight, node };
+      else if (same(weight, best.weight)) {
+        tied = true;
+        if (compareIds(key, best.key) < 0) best = { key, weight, node };
+      }
     }
     if (!best) return null;
     inTree.add(best.node);
-    picked.push(best.key);
+    picked.push(best);
   }
-  return picked;
+  return { picked, tied };
 }
 
 function traverse(graph: GraphFigureT, source: string, kind: "dfs" | "bfs") {
@@ -155,14 +186,12 @@ function traverse(graph: GraphFigureT, source: string, kind: "dfs" | "bfs") {
   return { order, edges };
 }
 
-function connectedIgnoringIsolated(graph: GraphFigureT): boolean {
-  const adj = adjacency(graph);
-  const active = [...adj.keys()].filter((id) => adj.get(id)!.length > 0);
-  if (active.length === 0) return true;
-  // Weak connectivity for directed graphs.
+/** Connected over every node, isolated ones included (weakly, for directed graphs). */
+function connected(graph: GraphFigureT): boolean {
   const undirected = adjacency({ ...graph, directed: false });
-  const seen = new Set([active[0]]);
-  const stack = [active[0]];
+  const first = graph.nodes[0].id;
+  const seen = new Set([first]);
+  const stack = [first];
   while (stack.length) {
     for (const { to } of undirected.get(stack.pop()!)!) {
       if (!seen.has(to)) {
@@ -171,11 +200,16 @@ function connectedIgnoringIsolated(graph: GraphFigureT): boolean {
       }
     }
   }
-  return active.every((id) => seen.has(id));
+  return seen.size === graph.nodes.length;
 }
 
+/**
+ * Euler path and circuit on a connected graph (the definition in Korean lecture notes: an
+ * isolated vertex makes the graph disconnected). A circuit also counts as a path, so a path
+ * exists with 0 or 2 odd vertices; questions must say so when a course uses "open path only".
+ */
 function euler(graph: GraphFigureT, circuit: boolean): boolean {
-  if (!connectedIgnoringIsolated(graph)) return false;
+  if (!connected(graph)) return false;
   if (graph.directed) {
     let plus = 0;
     let minus = 0;
@@ -252,7 +286,8 @@ function leaves(tree: TreeFigureT): number {
 }
 
 const dash = (ids: string[]) => ids.join("-");
-const comma = (keys: string[]) => keys.join(", ");
+const comma = (keys: string[]) => keys.map(formatEdge).join(", ");
+const formatNumber = (value: number) => String(Math.round(value * 1e9) / 1e9);
 const ox = (value: boolean) => (value ? "O" : "X");
 
 export function solveCompute(figure: ExamFigureT, spec: ComputeSpecT): string | null {
@@ -266,10 +301,12 @@ export function solveCompute(figure: ExamFigureT, spec: ComputeSpecT): string | 
 
   const graph = figure;
   const source = spec.source ?? sortedIds(graph)[0];
+  const lexicographic = spec.ties === "lexicographic";
   switch (spec.algo) {
     case "dijkstra-order": {
       const run = dijkstra(graph, source);
-      return run ? dash(run.order) : null;
+      if (!run || (run.orderTied && !lexicographic)) return null;
+      return dash(run.order);
     }
     case "dijkstra-path":
     case "dijkstra-distance": {
@@ -277,32 +314,34 @@ export function solveCompute(figure: ExamFigureT, spec: ComputeSpecT): string | 
       const run = dijkstra(graph, source);
       const distance = run?.dist.get(spec.target);
       if (!run || distance === undefined || !Number.isFinite(distance)) return null;
-      if (spec.algo === "dijkstra-distance") return String(distance);
+      if (spec.algo === "dijkstra-distance") return formatNumber(distance);
+      // Two equally short paths make "the shortest path" ill posed: no tie rule fixes it.
+      if (run.multiPath.has(spec.target)) return null;
       const path = [spec.target];
       while (path[0] !== source) path.unshift(run.prev.get(path[0])!);
       return dash(path);
     }
     case "kruskal-order": {
-      const picked = kruskal(graph);
-      return picked ? comma(picked) : null;
+      const run = kruskal(graph);
+      if (!run || (run.tied && !lexicographic)) return null;
+      return comma(run.picked.map((p) => p.key));
     }
     case "prim-order": {
-      const picked = prim(graph, source);
-      return picked ? comma(picked) : null;
+      const run = prim(graph, source);
+      if (!run || (run.tied && !lexicographic)) return null;
+      return comma(run.picked.map((p) => p.key));
     }
     case "mst-weight": {
-      const picked = kruskal(graph);
-      if (!picked) return null;
-      const weight = picked.reduce((sum, key) => {
-        const edge = graph.edges.find((e) => edgeKey(e.from, e.to, false) === key)!;
-        return sum + (edge.weight ?? 1);
-      }, 0);
-      return String(weight);
+      const run = kruskal(graph);
+      if (!run) return null;
+      return formatNumber(run.picked.reduce((sum, p) => sum + p.weight, 0));
     }
     case "dfs-order":
     case "dfs-edges":
     case "bfs-order":
     case "bfs-edges": {
+      // Visiting order always depends on which neighbour goes first.
+      if (!lexicographic) return null;
       const run = traverse(graph, source, spec.algo.startsWith("dfs") ? "dfs" : "bfs");
       if (!run) return null;
       return spec.algo.endsWith("order") ? dash(run.order) : comma(run.edges);
@@ -345,7 +384,7 @@ export function recurrenceTerms(
 
 export function closedFormMatchesRecurrence(spec: RecurrenceSpecT, closedForm: string): boolean {
   const start = Math.min(...spec.initial.map((t) => t.n));
-  const terms = recurrenceTerms(spec.coefficients, spec.initial, start + 8);
+  const terms = recurrenceTerms(spec.coefficients, spec.initial, start + 14);
   if (!terms) return false;
   let f: (n: number) => number;
   try {
@@ -386,4 +425,14 @@ export function checkPaperAnswer(item: PaperItemT, modelAnswer: string): PaperAn
       : { status: "failed", reason: "closed form does not match the recurrence" };
   }
   return { status: "unchecked" };
+}
+
+/**
+ * The key a paper item is graded against: the server-computed answer when the item has a
+ * compute spec, so a wrong stored key can never fail a right student answer.
+ */
+export function paperAnswerKey(item: PaperItemT, storedAnswer: string): string {
+  const figure = itemFigure(item);
+  if (!item.compute || !figure) return storedAnswer;
+  return solveCompute(figure, item.compute) ?? storedAnswer;
 }
