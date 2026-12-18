@@ -258,7 +258,7 @@ function renumber(questions: QuizQuestionT[], title: string, scope?: string): Qu
   });
 }
 
-const ResolveOutput = z.object({
+export const ResolveOutput = z.object({
   answers: z.array(
     z.object({
       id: z.number().int(),

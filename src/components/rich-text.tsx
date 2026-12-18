@@ -102,6 +102,8 @@ function InlineMath({ tex }: { tex: string }) {
   return (
     <span
       className="katex-inline"
+      // KaTeX output with trust off: every input character is escaped, no links or styles pass.
+      // bearer:disable javascript_react_dangerously_set_inner_html
       // biome-ignore lint/security/noDangerouslySetInnerHtml: KaTeX output with trust off is escaped markup.
       dangerouslySetInnerHTML={{ __html: html }}
     />
@@ -115,6 +117,8 @@ function MathBlock({ tex }: { tex: string }) {
   return (
     <div
       className="my-2 max-w-full overflow-x-auto overflow-y-hidden py-1"
+      // KaTeX output with trust off: every input character is escaped, no links or styles pass.
+      // bearer:disable javascript_react_dangerously_set_inner_html
       // biome-ignore lint/security/noDangerouslySetInnerHtml: KaTeX output with trust off is escaped markup.
       dangerouslySetInnerHTML={{ __html: html }}
     />

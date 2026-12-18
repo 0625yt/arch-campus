@@ -1229,7 +1229,7 @@ async function runExamPaperGeneration(ctx: {
       .update({ generation_id: generationId })
       .eq("id", quizRow.id)
       .eq("owner_id", input.ownerId);
-    if (linkError) console.error("quiz generation 연결 실패:", linkError.message);
+    if (linkError) console.error("quiz generation 연결 실패:", linkError.code);
   }
 
   return {

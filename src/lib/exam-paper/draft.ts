@@ -20,23 +20,26 @@ import { checkPaperAnswer } from "./solve";
  * Field order is deliberate: evidence → intro → figure → per item (prompt → steps → answer).
  * The model works the solution out before it commits to an answer, and the server then
  * replaces nothing silently: a computed or recurrence answer that disagrees drops the item.
- * Provider JSON schemas stay simple: no unions, records or defaults; absent values are null.
+ * Provider JSON schemas stay simple: no records or defaults, and as few nullable fields as
+ * possible. Anthropic refuses a schema with more than 16 union-typed parameters, so plain
+ * values use an empty string, an empty list, 0 or "none" for "absent"; only whole optional
+ * objects (figure, code, table, compute, recurrence) are nullable. A test counts them.
  */
 
 const DraftEdge = z.object({
   from: z.string().min(1).max(3),
   to: z.string().min(1).max(3),
-  weight: z.number().nullable(),
+  weight: z.number().describe("Edge weight; ignored when the figure is not weighted."),
   side: z
-    .enum(["left", "right"])
-    .nullable()
-    .describe("Binary trees only: which child slot `to` takes under `from`. Otherwise null."),
+    .enum(["left", "right", "none"])
+    .describe('Binary trees only: which child slot `to` takes under `from`. Otherwise "none".'),
 });
 
 const DraftFigure = z.object({
   kind: z.enum(["graph", "tree"]),
   directed: z.boolean().describe("Graphs only. Trees: false."),
   binary: z.boolean().describe("Trees only: true for a binary tree. Graphs: false."),
+  weighted: z.boolean().describe("Graphs only: true when edges carry weights. Trees: false."),
   nodes: z
     .array(z.string().min(1).max(3))
     .min(2)
@@ -47,13 +50,13 @@ const DraftFigure = z.object({
     .min(1)
     .max(30)
     .describe("Graph edges, or tree parent→child links in left-to-right order."),
-  caption: z.string().max(40).nullable(),
+  caption: z.string().max(40).describe("Short caption, or empty."),
 });
 
 const DraftCompute = z.object({
   algo: z.enum(COMPUTE_ALGOS),
-  source: z.string().max(3).nullable(),
-  target: z.string().max(3).nullable(),
+  source: z.string().max(3).describe("Start node id, or empty when not needed."),
+  target: z.string().max(3).describe("End node id, or empty when not needed."),
   lexicographic: z
     .boolean()
     .describe("True only when the question text states the 사전적 순서 tie rule."),
@@ -72,7 +75,7 @@ const DraftRecurrence = z.object({
 });
 
 const DraftItem = z.object({
-  label: z.string().max(12).nullable().describe('Sub-question label such as "(1)", or null.'),
+  label: z.string().max(12).describe('Sub-question label such as "(1)", or empty.'),
   prompt: z.string().min(1).max(300).describe("Short line shown under the group."),
   stem: z
     .string()
@@ -80,24 +83,27 @@ const DraftItem = z.object({
     .max(400)
     .describe("The same sub-question as one self-contained sentence, for wrong-answer notes."),
   format: z.enum(ANSWER_FORMATS),
-  options: z.array(z.string().min(1).max(80)).max(8).nullable(),
-  variable: z.enum(["n", "x"]).nullable(),
+  options: z
+    .array(z.string().min(1).max(80))
+    .max(8)
+    .describe("select only: 2-8 candidates. Every other format: an empty list."),
+  variable: z.enum(["n", "x", "none"]).describe('expression only: n or x. Otherwise "none".'),
   compute: DraftCompute.nullable(),
   recurrence: DraftRecurrence.nullable(),
   steps: z
     .array(z.string().min(2).max(200))
     .min(1)
     .max(6)
-    .describe("Worked solution, one step per line, written before the answer."),
+    .describe("Worked solution shown to the student after grading, one step per line."),
   answer: z.string().min(1).max(200),
   explanation: z.string().min(20).max(500).describe("Why the answer holds, in 1-3 sentences."),
-  trap: z.string().max(300).nullable().describe("The mistake students most often make here."),
+  trap: z.string().max(300).describe("The mistake students most often make here, or empty."),
 });
 
 const DraftGroup = z.object({
   no: z.number().int().min(1).max(20),
   points: z.number().min(1).max(100),
-  part: z.string().max(60).nullable(),
+  part: z.string().max(60).describe("Part heading when the unit changes, or empty."),
   topic: z.string().min(1).max(60),
   difficulty: z.enum(["쉬움", "보통", "어려움"]),
   evidence: z
@@ -105,7 +111,11 @@ const DraftGroup = z.object({
     .min(10)
     .max(2000)
     .describe("A contiguous verbatim source excerpt the group is built on."),
-  evidencePage: z.number().int().positive().nullable(),
+  evidencePage: z
+    .number()
+    .int()
+    .min(0)
+    .describe("Page number only when the source shows it; otherwise 0."),
   intro: z
     .string()
     .min(5)
@@ -118,7 +128,7 @@ const DraftGroup = z.object({
     .describe("Code the group asks about, shown with line numbers. Otherwise null."),
   table: z
     .object({
-      caption: z.string().max(60).nullable(),
+      caption: z.string().max(60).describe("Short caption, or empty."),
       header: z.array(z.string().max(60)).min(1).max(8),
       rows: z
         .array(z.array(z.string().max(120)).min(1).max(8))
@@ -132,7 +142,7 @@ const DraftGroup = z.object({
 
 export const PaperDraftSchema = z.object({
   rejected: z.boolean(),
-  reason: z.string().nullable(),
+  reason: z.string().max(300).describe("Why the source was rejected; empty otherwise."),
   title: z.string().min(2).max(80),
   groups: z.array(DraftGroup).max(12),
 });
@@ -157,7 +167,7 @@ export function toFigure(draft: DraftFigureT): ExamFigureT | null {
       edges: draft.edges.map((e) => ({
         from: e.from.trim(),
         to: e.to.trim(),
-        ...(e.weight === null ? {} : { weight: e.weight }),
+        ...(draft.weighted ? { weight: e.weight } : {}),
       })),
       ...(draft.caption ? { caption: draft.caption } : {}),
     });
@@ -174,7 +184,7 @@ export function toFigure(draft: DraftFigureT): ExamFigureT | null {
     const to = edge.to.trim();
     children[from] ??= [];
     const kids = children[from];
-    if (draft.binary && edge.side) {
+    if (draft.binary && edge.side !== "none") {
       const slot = edge.side === "left" ? 0 : 1;
       while (kids.length <= slot) kids.push(null);
       if (kids[slot] !== null) return null;
@@ -219,12 +229,17 @@ export function draftToQuestions(
     const figure = group.figure ? toFigure(group.figure) : undefined;
     if (figure === null) {
       for (const item of group.items)
-        dropped.push({ group: no, label: item.label, reason: "그림 데이터가 올바르지 않음" });
+        dropped.push({
+          group: no,
+          label: item.label || null,
+          reason: "그림 데이터가 올바르지 않음",
+        });
       return;
     }
     const itemPoints = Math.round((group.points / group.items.length) * 100) / 100;
     for (const item of group.items) {
-      const reject = (reason: string) => dropped.push({ group: no, label: item.label, reason });
+      const reject = (reason: string) =>
+        dropped.push({ group: no, label: item.label || null, reason });
       const parsedItem = PaperItem.safeParse({
         group: {
           no,
@@ -246,8 +261,8 @@ export function draftToQuestions(
         ...(item.label ? { label: item.label } : {}),
         prompt: item.prompt,
         format: item.format,
-        ...(item.options?.length ? { options: item.options } : {}),
-        ...(item.variable ? { variable: item.variable } : {}),
+        ...(item.options.length ? { options: item.options } : {}),
+        ...(item.variable !== "none" ? { variable: item.variable } : {}),
         ...(FORMAT_HINT[item.format] ? { inputHint: FORMAT_HINT[item.format] } : {}),
         points: itemPoints,
         ...(item.compute
@@ -286,8 +301,8 @@ export function draftToQuestions(
         answer: item.answer.trim(),
         explanation: item.explanation,
         evidence: group.evidence,
-        evidencePage: group.evidencePage,
-        trapAnalysis: item.trap,
+        evidencePage: group.evidencePage > 0 ? group.evidencePage : null,
+        trapAnalysis: item.trap.trim() ? item.trap : null,
         paper,
       });
       if (!question.success) {

@@ -1,18 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { type DraftGroupT, draftToQuestions, type PaperDraftT, toFigure } from "./draft";
+import {
+  type DraftFigureT,
+  type DraftGroupT,
+  draftToQuestions,
+  type PaperDraftT,
+  toFigure,
+} from "./draft";
 
-const graph = {
-  kind: "graph" as const,
+const graph: DraftFigureT = {
+  kind: "graph",
   directed: false,
   binary: false,
+  weighted: true,
   nodes: ["a", "b", "c", "d"],
   edges: [
-    { from: "a", to: "b", weight: 1, side: null },
-    { from: "a", to: "c", weight: 4, side: null },
-    { from: "b", to: "c", weight: 2, side: null },
-    { from: "c", to: "d", weight: 1, side: null },
+    { from: "a", to: "b", weight: 1, side: "none" },
+    { from: "a", to: "c", weight: 4, side: "none" },
+    { from: "b", to: "c", weight: 2, side: "none" },
+    { from: "c", to: "d", weight: 1, side: "none" },
   ],
-  caption: null,
+  caption: "",
 };
 
 type DraftItemT = DraftGroupT["items"][number];
@@ -22,8 +29,8 @@ const item = (overrides: Partial<DraftItemT>): DraftItemT => ({
   prompt: "a에서 d까지의 최단 거리",
   stem: "그림의 그래프에서 a에서 d까지의 최단 거리를 구하시오.",
   format: "number",
-  options: null,
-  variable: null,
+  options: [],
+  variable: "none",
   compute: { algo: "dijkstra-distance", source: "a", target: "d", lexicographic: false },
   recurrence: null,
   steps: ["a-b 1, b-c 2로 c까지 3", "c-d 1을 더해 4"],
@@ -36,11 +43,11 @@ const item = (overrides: Partial<DraftItemT>): DraftItemT => ({
 const group = (overrides: Partial<DraftGroupT>): DraftGroupT => ({
   no: 1,
   points: 20,
-  part: null,
+  part: "",
   topic: "다익스트라",
   difficulty: "보통",
   evidence: "다익스트라 알고리즘은 시작 정점에서 가장 가까운 정점부터 확정한다.",
-  evidencePage: null,
+  evidencePage: 0,
   intro: "다음 그래프에 대하여 물음에 답하시오.",
   figure: graph,
   code: null,
@@ -51,7 +58,7 @@ const group = (overrides: Partial<DraftGroupT>): DraftGroupT => ({
 
 const paper = (groups: DraftGroupT[]): PaperDraftT => ({
   rejected: false,
-  reason: null,
+  reason: "",
   title: "그래프 연습 시험지",
   groups,
 });
@@ -62,13 +69,14 @@ describe("toFigure", () => {
       kind: "tree",
       directed: false,
       binary: true,
+      weighted: false,
       nodes: ["A", "B", "C", "D"],
       edges: [
-        { from: "A", to: "B", weight: null, side: "left" },
-        { from: "A", to: "C", weight: null, side: "right" },
-        { from: "B", to: "D", weight: null, side: "right" },
+        { from: "A", to: "B", weight: 0, side: "left" },
+        { from: "A", to: "C", weight: 0, side: "right" },
+        { from: "B", to: "D", weight: 0, side: "right" },
       ],
-      caption: null,
+      caption: "",
     });
     expect(tree).toEqual({
       kind: "tree",
@@ -83,13 +91,14 @@ describe("toFigure", () => {
       kind: "tree" as const,
       directed: false,
       binary: false,
-      caption: null,
+      weighted: false,
+      caption: "",
     };
     expect(
       toFigure({
         ...base,
         nodes: ["A", "B", "C"],
-        edges: [{ from: "A", to: "B", weight: null, side: null }],
+        edges: [{ from: "A", to: "B", weight: 0, side: "none" }],
       }),
     ).toBeNull();
     expect(
@@ -97,8 +106,8 @@ describe("toFigure", () => {
         ...base,
         nodes: ["A", "B"],
         edges: [
-          { from: "A", to: "B", weight: null, side: null },
-          { from: "B", to: "A", weight: null, side: null },
+          { from: "A", to: "B", weight: 0, side: "none" },
+          { from: "B", to: "A", weight: 0, side: "none" },
         ],
       }),
     ).toBeNull();
@@ -127,20 +136,20 @@ describe("draftToQuestions", () => {
   });
 
   it("drops a tie-rule claim the question text never states when the tie matters", () => {
-    const square = {
+    const square: DraftFigureT = {
       ...graph,
       edges: [
-        { from: "a", to: "b", weight: 1, side: null },
-        { from: "a", to: "c", weight: 1, side: null },
-        { from: "b", to: "d", weight: 1, side: null },
-        { from: "c", to: "d", weight: 1, side: null },
+        { from: "a", to: "b", weight: 1, side: "none" },
+        { from: "a", to: "c", weight: 1, side: "none" },
+        { from: "b", to: "d", weight: 1, side: "none" },
+        { from: "c", to: "d", weight: 1, side: "none" },
       ],
     };
     const order = item({
       prompt: "점이 확정되는 순서",
       stem: "그림의 그래프에서 a부터 다익스트라로 점이 확정되는 순서를 구하시오.",
       format: "sequence",
-      compute: { algo: "dijkstra-order", source: "a", target: null, lexicographic: true },
+      compute: { algo: "dijkstra-order", source: "a", target: "", lexicographic: true },
       answer: "a-b-c-d",
     });
     const unstated = draftToQuestions(paper([group({ figure: square, items: [order] })]));
@@ -171,7 +180,10 @@ describe("draftToQuestions", () => {
     expect(draftToQuestions(paper([group({ items: [select] })])).dropped[0].reason).toBe(
       "정답이 보기 안에 없음",
     );
-    const broken = { ...graph, edges: [{ from: "a", to: "z", weight: 1, side: null }] };
+    const broken: DraftFigureT = {
+      ...graph,
+      edges: [{ from: "a", to: "z", weight: 1, side: "none" }],
+    };
     expect(draftToQuestions(paper([group({ figure: broken })])).dropped[0].reason).toBe(
       "그림 데이터가 올바르지 않음",
     );
