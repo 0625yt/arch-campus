@@ -71,6 +71,7 @@ it("cleans the title and pins a week-only event to that week's Monday", async ()
     all_day: true,
     week_only: true,
     week_time: "19:00",
+    week_end_time: "21:00",
     repeat: null,
   });
   expect(json.events[0].confidence).toBeLessThanOrEqual(0.5);

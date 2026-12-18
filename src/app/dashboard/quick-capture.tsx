@@ -6,7 +6,13 @@ import { useEffect, useId, useRef, useState } from "react";
 import { validateEventRange } from "@/lib/calendar-event-time";
 import type { CalendarRepeatFrequency } from "@/lib/calendar-repetition";
 import type { CourseListItem } from "@/lib/data/materials";
-import { draftStartsAtForSave, REMINDER_LABELS, repeatSummary } from "@/lib/event-parse";
+import {
+  draftStartsAtForSave,
+  mondayOfDateKey,
+  REMINDER_LABELS,
+  repeatSummary,
+  weekDayPick,
+} from "@/lib/event-parse";
 import { addDaysToDateKey, kstDateKey, kstDateKeyToIso, kstParts, kstTimeLabel } from "@/lib/kst";
 
 type Kind = "exam" | "assignment" | "presentation" | "etc";
@@ -27,6 +33,9 @@ interface Draft {
   week_only: boolean;
   /** HH:MM named with a week-only draft, applied once the day is picked. */
   week_time: string | null;
+  week_end_time: string | null;
+  /** Started as week-only: the day chooser stays so a mistaken tap can be changed. */
+  week_choice: boolean;
   course_id: string | null;
 }
 
@@ -54,7 +63,8 @@ function dateToken(iso: string): string {
 }
 
 function weekDays(startsAt: string): string[] {
-  const start = kstDateKey(startsAt);
+  // Monday of the draft's week, also after a day was picked inside it.
+  const start = mondayOfDateKey(kstDateKey(startsAt));
   return Array.from({ length: 7 }, (_, index) => addDaysToDateKey(start, index));
 }
 
@@ -136,6 +146,8 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
           reminder_minutes: d.reminder_minutes ?? null,
           week_only: d.week_only ?? false,
           week_time: d.week_time ?? null,
+          week_end_time: d.week_end_time ?? null,
+          week_choice: d.week_only ?? false,
           editorId: crypto.randomUUID(),
           course_id: guessCourseId(d.title ?? "", courses),
         })),
@@ -327,41 +339,46 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
                       {KIND_LABEL[d.kind]}
                     </span>
                   </div>
-                  {d.week_only && (
+                  {d.week_choice && (
                     <fieldset className="mt-2 min-w-0">
-                      <legend className="text-[13px] wght-600 text-fg">요일을 골라 주세요</legend>
+                      <legend className="text-[13px] wght-600 text-fg">
+                        {d.week_only ? "요일을 골라 주세요" : "요일"}
+                      </legend>
                       <div className="mt-1.5 grid grid-cols-7 gap-1">
-                        {weekDays(d.starts_at).map((key) => (
-                          <button
-                            key={key}
-                            type="button"
-                            disabled={key < kstDateKey(new Date())}
-                            onClick={() =>
-                              setDrafts((prev) =>
-                                prev.map((item) =>
-                                  item.editorId === d.editorId
-                                    ? {
-                                        ...item,
-                                        starts_at: kstDateKeyToIso(key, item.week_time ?? "09:00"),
-                                        all_day: !item.week_time,
-                                        ends_at: null,
-                                        week_only: false,
-                                      }
-                                    : item,
-                                ),
-                              )
-                            }
-                            aria-label={`${dateToken(kstDateKeyToIso(key, "12:00"))}요일로 정하기`}
-                            className="flex min-h-11 flex-col items-center justify-center rounded-xl bg-surface-strong text-fg disabled:opacity-35"
-                          >
-                            <span className="text-[11px] wght-600 text-fg-muted">
-                              {WEEKDAY_KO[kstParts(kstDateKeyToIso(key, "12:00")).weekday]}
-                            </span>
-                            <span className="text-[14px] tabular-nums wght-600">
-                              {kstParts(kstDateKeyToIso(key, "12:00")).day}
-                            </span>
-                          </button>
-                        ))}
+                        {weekDays(d.starts_at).map((key) => {
+                          const picked = !d.week_only && kstDateKey(d.starts_at) === key;
+                          return (
+                            <button
+                              key={key}
+                              type="button"
+                              aria-pressed={picked}
+                              disabled={phase === "saving" || key < kstDateKey(new Date())}
+                              onClick={() =>
+                                setDrafts((prev) =>
+                                  prev.map((item) =>
+                                    item.editorId === d.editorId
+                                      ? {
+                                          ...item,
+                                          ...weekDayPick(key, item.week_time, item.week_end_time),
+                                        }
+                                      : item,
+                                  ),
+                                )
+                              }
+                              aria-label={`${dateToken(kstDateKeyToIso(key, "12:00"))}요일로 정하기`}
+                              className={`flex min-h-11 flex-col items-center justify-center rounded-xl disabled:opacity-35 ${picked ? "bg-accent text-on-accent" : "bg-surface-strong text-fg"}`}
+                            >
+                              <span
+                                className={`text-[11px] wght-600 ${picked ? "text-on-accent" : "text-fg-muted"}`}
+                              >
+                                {WEEKDAY_KO[kstParts(kstDateKeyToIso(key, "12:00")).weekday]}
+                              </span>
+                              <span className="text-[14px] tabular-nums wght-600">
+                                {kstParts(kstDateKeyToIso(key, "12:00")).day}
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
                     </fieldset>
                   )}
@@ -423,7 +440,8 @@ function RemovableToken({
         onClick={onRemove}
         disabled={disabled}
         aria-label={removeLabel}
-        className="-my-1 inline-flex size-7 items-center justify-center rounded-full text-fg-muted disabled:opacity-35"
+        // 44px hit area around a small icon; negative margins keep the chip's height.
+        className="-my-2 -mr-2 inline-flex size-11 items-center justify-center rounded-full text-fg-muted disabled:opacity-35"
       >
         <X aria-hidden className="size-3.5" />
       </button>

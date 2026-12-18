@@ -95,12 +95,40 @@ export function passedRepeatShiftDays(
   return kstDateKey(start) === kstDateKey(now) ? days : 0;
 }
 
+/**
+ * Fields for a week-only draft once the user picks its day. A time named with the week
+ * ("다음 주 저녁 7시부터 9시까지") is applied; otherwise the day is all-day.
+ */
+export function weekDayPick(
+  dateKey: string,
+  weekTime: string | null,
+  weekEndTime: string | null,
+): { starts_at: string; ends_at: string | null; all_day: boolean; week_only: false } {
+  return {
+    starts_at: kstDateKeyToIso(dateKey, weekTime ?? "09:00"),
+    ends_at: weekTime && weekEndTime ? kstDateKeyToIso(dateKey, weekEndTime) : null,
+    all_day: !weekTime,
+    week_only: false,
+  };
+}
+
 export interface ParsedRepeat {
   frequency: CalendarRepeatFrequency;
   until: string;
 }
 
-/** Keeps a model's repeat only when it names a known frequency, and clamps the end date. */
+function isRealDateKey(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  return date.toISOString().slice(0, 10) === value;
+}
+
+/**
+ * Keeps a model's repeat only when it names a known frequency. A missing or impossible end date
+ * gets the suggested one; an end before the second occurrence means a single event (null); an
+ * end past the longest allowed range is pulled back to it.
+ */
 export function normalizeRepeat(
   repeat: { frequency: string; until?: string | null } | null | undefined,
   startDateKey: string,
@@ -111,10 +139,10 @@ export function normalizeRepeat(
   const { min, max, suggested } = calendarRepeatEndDates(startDateKey, frequency);
   if (!suggested) return null;
   const until = repeat.until ?? "";
+  if (!isRealDateKey(until)) return { frequency, until: suggested };
   const day = dateKeyToDayNumber(until);
-  if (!Number.isFinite(day) || day < dateKeyToDayNumber(min) || day > dateKeyToDayNumber(max)) {
-    return { frequency, until: suggested };
-  }
+  if (day < dateKeyToDayNumber(min)) return null;
+  if (day > dateKeyToDayNumber(max)) return { frequency, until: max };
   return { frequency, until };
 }
 

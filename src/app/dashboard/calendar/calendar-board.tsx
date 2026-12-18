@@ -461,7 +461,11 @@ export function CalendarBoard({
   }
 
   /** Copy a personal event to the same time; repeats are not copied. */
+  const duplicatingIds = useRef(new Set<string>());
   async function duplicateEvent(ev: EventView) {
+    // A second tap before the answer would create a second copy.
+    if (duplicatingIds.current.has(ev.id)) return;
+    duplicatingIds.current.add(ev.id);
     try {
       const res = await fetch("/api/events", {
         method: "POST",
@@ -488,6 +492,8 @@ export function CalendarBoard({
       refreshCalendar();
     } catch (error) {
       setSaveNotice(error instanceof Error ? error.message : "일정을 복제하지 못했어요.");
+    } finally {
+      duplicatingIds.current.delete(ev.id);
     }
   }
 
@@ -733,14 +739,9 @@ export function CalendarBoard({
         target.closest("input,textarea,select,[role='tablist'],[role='radiogroup'],[role='menu']"))
     )
       return;
-    // Single-key shortcuts work only while focus is on the page itself or inside the calendar,
-    // never on a link or button elsewhere (WCAG 2.1.4).
-    if (
-      target instanceof HTMLElement &&
-      target !== document.body &&
-      !target.closest("[data-calendar-shortcuts]")
-    )
-      return;
+    // Single-key shortcuts work only while focus is inside the calendar (WCAG 2.1.4); clicking
+    // anywhere in it focuses the root, so nothing fires from stray keys elsewhere on the page.
+    if (!(target instanceof HTMLElement) || !target.closest("[data-calendar-shortcuts]")) return;
     if (
       creating ||
       searchOpen ||
@@ -765,8 +766,8 @@ export function CalendarBoard({
       a: "agenda",
     };
     if (key === "ArrowLeft" || key === "ArrowRight") {
-      // Arrows belong to buttons and lists that use them; only the page itself pages the calendar.
-      if (target instanceof HTMLElement && target !== document.body) return;
+      // Arrows belong to buttons and lists that use them; only the calendar root pages it.
+      if (!target.hasAttribute("data-calendar-shortcuts")) return;
       navigate(key === "ArrowLeft" ? -1 : 1);
     } else if (key === "t") jumpToDate(kstDateKey(new Date()));
     else if (key === "n") openTextEntry();
@@ -864,7 +865,7 @@ export function CalendarBoard({
   ) : null;
 
   return (
-    <div data-calendar-shortcuts>
+    <div data-calendar-shortcuts tabIndex={-1} className="outline-none">
       <section aria-busy={rangeLoading} className="fade-up fade-up-1 px-1 pb-3 pt-4 sm:p-0">
         <div className="flex items-center gap-0.5 sm:flex-wrap sm:gap-x-2 sm:gap-y-1.5">
           <h1
@@ -1357,6 +1358,7 @@ export function CalendarBoard({
                 initialEditing={editFromMenu}
                 event={selected}
                 kindLabel={kindLabel}
+                quickActions={isQuickMovable(selected) ? quickActionsFor(selected) : undefined}
                 onClose={() => {
                   setSelected(null);
                   setSelectedAnchor(null);
@@ -1416,7 +1418,7 @@ export function CalendarBoard({
               initialEditing={editFromMenu}
               event={selected}
               kindLabel={kindLabel}
-              // Touch screens have no context menu, so the moves and copy live in the panel.
+              // Views without a context menu (touch, day/week lists) reach the moves here too.
               quickActions={isQuickMovable(selected) ? quickActionsFor(selected) : undefined}
               onClose={() => setSelected(null)}
               onRequestDelete={() => setPendingDeletion({ event: selected, scope: "this" })}

@@ -9,6 +9,7 @@ import {
   passedRepeatShiftDays,
   repeatSummary,
   tidyEventTitle,
+  weekDayPick,
 } from "./event-parse";
 
 describe("tidyEventTitle", () => {
@@ -67,11 +68,22 @@ describe("normalizeRepeat", () => {
     });
   });
 
-  it("keeps a valid end date and replaces one out of range", () => {
+  it("keeps a valid end date and pulls a too-late one back to the limit", () => {
     expect(normalizeRepeat({ frequency: "weekly", until: "2027-01-20" }, "2026-12-23")?.until).toBe(
       "2027-01-20",
     );
-    expect(normalizeRepeat({ frequency: "weekly", until: "2026-12-24" }, "2026-12-23")?.until).toBe(
+    expect(normalizeRepeat({ frequency: "weekly", until: "2028-06-01" }, "2026-12-23")?.until).toBe(
+      "2027-12-23",
+    );
+  });
+
+  it("treats an end before the second occurrence as a single event", () => {
+    expect(normalizeRepeat({ frequency: "weekly", until: "2026-12-24" }, "2026-12-23")).toBeNull();
+    expect(normalizeRepeat({ frequency: "weekly", until: "2026-12-23" }, "2026-12-23")).toBeNull();
+  });
+
+  it("replaces an impossible end date with the suggested one", () => {
+    expect(normalizeRepeat({ frequency: "weekly", until: "2027-02-30" }, "2026-12-23")?.until).toBe(
       "2027-02-17",
     );
   });
@@ -148,5 +160,19 @@ describe("passedRepeatShiftDays", () => {
     expect(passedRepeatShiftDays("2026-12-17T17:00:00+09:00", false, "weekly", now)).toBe(0);
     expect(passedRepeatShiftDays("2026-12-18T17:00:00+09:00", false, "monthly", now)).toBe(0);
     expect(passedRepeatShiftDays("2026-12-18T17:00:00+09:00", false, undefined, now)).toBe(0);
+  });
+});
+
+describe("weekDayPick", () => {
+  it("applies the named time range to the picked day", () => {
+    expect(weekDayPick("2026-12-23", "19:00", "21:00")).toEqual({
+      starts_at: "2026-12-23T10:00:00.000Z",
+      ends_at: "2026-12-23T12:00:00.000Z",
+      all_day: false,
+      week_only: false,
+    });
+  });
+  it("makes the day all-day when no time was named", () => {
+    expect(weekDayPick("2026-12-23", null, null)).toMatchObject({ all_day: true, ends_at: null });
   });
 });

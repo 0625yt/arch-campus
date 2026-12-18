@@ -19,6 +19,7 @@ import {
   normalizeRepeat,
   REMINDER_LABELS,
   repeatSummary,
+  weekDayPick,
 } from "@/lib/event-parse";
 import { useSpeechInput } from "@/lib/hooks/use-speech-input";
 import {
@@ -49,6 +50,7 @@ interface Draft {
   week_only: boolean;
   /** HH:MM named with a week-only draft, applied once the day is picked. */
   week_time: string | null;
+  week_end_time: string | null;
   confidence: number;
   course_id: string | null;
   selected: boolean;
@@ -168,6 +170,7 @@ export function EventAIDraftPanel({
           reminder_minutes: d.reminder_minutes ?? null,
           week_only: d.week_only ?? false,
           week_time: d.week_time ?? null,
+          week_end_time: d.week_end_time ?? null,
           confidence: d.confidence ?? 0.5,
           editorId: crypto.randomUUID(),
           course_id: guessCourseId(d.title ?? "", courses),
@@ -268,7 +271,11 @@ export function EventAIDraftPanel({
         const next = { ...draft, ...patch };
         // A new first date moves the valid range of the repeat's end date with it.
         if (patch.starts_at && next.repeat && Number.isFinite(Date.parse(next.starts_at))) {
-          next.repeat = normalizeRepeat(next.repeat, kstDateKey(next.starts_at)) ?? next.repeat;
+          const startKey = kstDateKey(next.starts_at);
+          next.repeat =
+            normalizeRepeat(next.repeat, startKey) ??
+            normalizeRepeat({ frequency: next.repeat.frequency, until: null }, startKey) ??
+            next.repeat;
         }
         return next;
       }),
@@ -674,14 +681,7 @@ function DraftCard({
       {draft.week_only && (
         <WeekdayPicker
           weekStart={kstDateKey(draft.starts_at)}
-          onPick={(dateKey) =>
-            onChange({
-              starts_at: kstDateKeyToIso(dateKey, draft.week_time ?? "09:00"),
-              all_day: !draft.week_time,
-              ends_at: null,
-              week_only: false,
-            })
-          }
+          onPick={(dateKey) => onChange(weekDayPick(dateKey, draft.week_time, draft.week_end_time))}
         />
       )}
 
@@ -704,9 +704,15 @@ function DraftCard({
               <input
                 type={draft.all_day ? "date" : "datetime-local"}
                 value={eventTimeInputValue(draft.starts_at, draft.all_day)}
-                onChange={(e) =>
-                  onChange({ starts_at: kstInputToIso(e.target.value, "09:00"), week_only: false })
-                }
+                onChange={(e) => {
+                  const value = e.target.value;
+                  // Typing a date for a week-only draft is the same as picking that day.
+                  if (draft.week_only && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+                    onChange(weekDayPick(value, draft.week_time, draft.week_end_time));
+                    return;
+                  }
+                  onChange({ starts_at: kstInputToIso(value, "09:00"), week_only: false });
+                }}
                 className="w-full rounded-[6px] border border-[var(--color-apple-hairline)] bg-white px-2.5 py-1.5 text-base tabular-nums text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)]"
               />
             </FieldRow>

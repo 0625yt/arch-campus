@@ -62,6 +62,8 @@ interface DraftEvent
   week_only: boolean;
   /** For a week-only draft that named a time ("다음 주 저녁 7시"): HH:MM to keep once a day is picked. */
   week_time: string | null;
+  /** End HH:MM on the same day as week_time, when the sentence gave a range. */
+  week_end_time: string | null;
 }
 
 const LOCATION_MAX = 200;
@@ -82,6 +84,14 @@ function normalizeEvent(event: ModelEvent, sourceText: string, now: Date): Draft
     ? kstDateKeyToIso(mondayOfDateKey(kstDateKey(event.starts_at)), "09:00")
     : shiftIso(event.starts_at, passedShift);
   const startKey = kstDateKey(startsAt);
+  const weekTime = weekOnly && !event.all_day ? kstTimeLabel(event.starts_at) : null;
+  const weekEndTime =
+    weekTime &&
+    event.ends_at &&
+    kstDateKey(event.ends_at) === kstDateKey(event.starts_at) &&
+    Date.parse(event.ends_at) > Date.parse(event.starts_at)
+      ? kstTimeLabel(event.ends_at)
+      : null;
   const location = event.location?.trim() || null;
   const locationFits = !location || location.length <= LOCATION_MAX;
   const notes = locationFits
@@ -100,7 +110,8 @@ function normalizeEvent(event: ModelEvent, sourceText: string, now: Date): Draft
     repeat: weekOnly ? null : normalizeRepeat(event.repeat, startKey),
     reminder_minutes: normalizeReminder(event.reminder_minutes),
     week_only: weekOnly,
-    week_time: weekOnly && !event.all_day ? kstTimeLabel(event.starts_at) : null,
+    week_time: weekTime,
+    week_end_time: weekEndTime,
   };
 }
 
