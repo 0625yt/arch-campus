@@ -193,7 +193,8 @@ export function LectureRecorder({
       autoStopped.current = false;
       return;
     }
-    if (recorder.elapsed >= LECTURE_TRANSCRIBE_MAX_SECONDS && !autoStopped.current) {
+    // A few seconds early so timer lag can never produce a file just over the cap.
+    if (recorder.elapsed >= LECTURE_TRANSCRIBE_MAX_SECONDS - 5 && !autoStopped.current) {
       autoStopped.current = true;
       void stopRef.current();
     }

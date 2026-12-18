@@ -62,6 +62,42 @@ describe("parseTranscriptionResponse", () => {
     expect(parsed.text).toBe("그냥 글");
   });
 
+  it("keeps text from parts that came back without word timings", () => {
+    const parsed = parseTranscriptionResponse({
+      candidates: [
+        {
+          content: {
+            parts: [
+              {
+                text: "첫 문장.",
+                audioTranscription: {
+                  words: [
+                    { word: "첫", startOffset: "5s" },
+                    { word: "문장.", startOffset: "5.5s" },
+                  ],
+                },
+              },
+              { text: "시각 없는 문장.", audioTranscription: { text: "시각 없는 문장." } },
+              {
+                text: "끝.",
+                audioTranscription: { words: [{ word: "끝.", startOffset: "20s" }] },
+              },
+            ],
+          },
+        },
+      ],
+    });
+    expect(parsed.words.map((w) => w.text)).toEqual(["첫", "문장.", "시각 없는 문장.", "끝."]);
+    expect(parsed.words[2].start).toBe(5.5);
+  });
+
+  it("never turns odd usage fields into NaN", () => {
+    const parsed = parseTranscriptionResponse({
+      usageMetadata: { promptTokenCount: "abc", candidatesTokenCount: -3 },
+    });
+    expect(parsed.usage).toMatchObject({ inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 });
+  });
+
   it("survives an empty or malformed body", () => {
     expect(parseTranscriptionResponse(null).text).toBe("");
     expect(parseTranscriptionResponse({ candidates: [{}] }).words).toEqual([]);

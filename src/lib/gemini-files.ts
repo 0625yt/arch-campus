@@ -118,8 +118,11 @@ export async function deleteGeminiFile(name: string): Promise<void> {
   }
 }
 
-/** Gemini counts audio at about 25 tokens per second (measured 2026-12-18: 1,135 for 45.3 s). */
-export const GEMINI_AUDIO_TOKENS_PER_SECOND = 25;
+/**
+ * countTokens reports 32 audio tokens per second on every model (live check 2026-12-18:
+ * 19,203 for 600 s), while generateContent bills about 25. Only the former measures length.
+ */
+export const GEMINI_COUNT_TOKENS_AUDIO_PER_SECOND = 32;
 
 /**
  * Measures an uploaded file's real audio length with the free countTokens call, so a client
@@ -152,7 +155,9 @@ export async function measureGeminiAudioSeconds(opts: {
     };
     const audio = json.promptTokensDetails?.find((d) => d.modality === "AUDIO")?.tokenCount;
     const tokens = Number(audio ?? json.totalTokens);
-    return Number.isFinite(tokens) && tokens > 0 ? tokens / GEMINI_AUDIO_TOKENS_PER_SECOND : null;
+    return Number.isFinite(tokens) && tokens > 0
+      ? tokens / GEMINI_COUNT_TOKENS_AUDIO_PER_SECOND
+      : null;
   } catch (error) {
     if (opts.signal?.aborted) throw error;
     return null;

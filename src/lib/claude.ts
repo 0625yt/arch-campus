@@ -990,12 +990,15 @@ export function parseTranscriptionResponse(json: unknown): {
   const parts = candidate?.content?.parts ?? [];
   const texts: string[] = [];
   const words: { text: string; start: number }[] = [];
+  const untimed: (string | null)[] = [];
+  const timedCounts: number[] = [];
   for (const part of parts) {
     if (part.thought === true) continue;
-    if (typeof part.text === "string" && part.text.trim()) texts.push(part.text.trim());
+    const partText = typeof part.text === "string" ? part.text.trim() : "";
+    if (partText) texts.push(partText);
     const at = part.audioTranscription;
-    if (!at) continue;
-    const list = Array.isArray(at.words) ? at.words : [at];
+    const list = at ? (Array.isArray(at.words) ? at.words : [at]) : [];
+    const before = words.length;
     for (const item of list) {
       const raw = typeof item.word === "string" ? item.word : item.text;
       const start = sttSeconds(item.startOffset ?? item.startTime);
@@ -1003,22 +1006,38 @@ export function parseTranscriptionResponse(json: unknown): {
         words.push({ text: raw.trim(), start });
       }
     }
+    untimed.push(words.length === before && partText ? partText : null);
+    timedCounts.push(words.length - before);
+  }
+  // Some parts timed, others not: keep untimed text at the previous timed word's moment.
+  if (words.length && untimed.some(Boolean)) {
+    const merged: { text: string; start: number }[] = [];
+    let cursor = 0;
+    let last = 0;
+    untimed.forEach((text, i) => {
+      if (text) merged.push({ text, start: last });
+      for (let k = 0; k < timedCounts[i]; k += 1) {
+        const word = words[cursor++];
+        merged.push(word);
+        last = word.start;
+      }
+    });
+    words.splice(0, words.length, ...merged);
   }
   const meta = body.usageMetadata ?? {};
-  const inputTokens = Math.max(0, Number(meta.promptTokenCount ?? 0));
+  const count = (value: unknown) => {
+    const n = Number(value ?? 0);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  };
+  const inputTokens = count(meta.promptTokenCount);
   return {
     text: texts.join("\n").trim() || words.map((w) => w.text).join(" "),
     words,
     finishReason: String(candidate?.finishReason ?? "UNKNOWN"),
     usage: {
       inputTokens,
-      outputTokens:
-        Math.max(0, Number(meta.candidatesTokenCount ?? 0)) +
-        Math.max(0, Number(meta.thoughtsTokenCount ?? 0)),
-      cacheReadTokens: Math.min(
-        inputTokens,
-        Math.max(0, Number(meta.cachedContentTokenCount ?? 0)),
-      ),
+      outputTokens: count(meta.candidatesTokenCount) + count(meta.thoughtsTokenCount),
+      cacheReadTokens: Math.min(inputTokens, count(meta.cachedContentTokenCount)),
       cacheCreationTokens: 0,
     },
   };
@@ -1063,7 +1082,14 @@ export async function transcribeAudioFile({
     // Never echo the provider body: it can contain request details.
     throw new Error(`받아쓰기 요청이 실패했어요 (HTTP ${res.status}).`);
   }
-  const parsed = parseTranscriptionResponse(await res.json());
+  let json: unknown;
+  try {
+    json = await res.json();
+  } catch (error) {
+    if (abortSignal?.aborted) throw error;
+    throw new Error("받아쓰기 응답을 읽지 못했어요. 다시 시도해 주세요.");
+  }
+  const parsed = parseTranscriptionResponse(json);
   logLlmStats("lecture-transcribe", modelId, parsed.usage);
   return { ...parsed, modelId };
 }

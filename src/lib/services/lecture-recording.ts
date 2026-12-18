@@ -122,13 +122,19 @@ async function transcribeWithGemini(opts: {
       mimeType: mediaType,
       signal: opts.signal,
     });
-    if (measured !== null && measured > LECTURE_TRANSCRIBE_MAX_SECONDS + 60) {
+    // Fail closed: without a measured length nothing paid runs.
+    if (measured === null) {
+      throw new Error("녹음 길이를 확인하지 못해 받아쓰기를 멈췄어요. 잠시 뒤 다시 시도해 주세요.");
+    }
+    if (measured > LECTURE_TRANSCRIBE_MAX_SECONDS + 5) {
       throw new Error(
         "녹음이 1시간을 넘어서 받아쓰기를 멈췄어요. 1시간 이하로 나눠서 올려 주세요.",
       );
     }
-    if (measured === null)
-      console.warn("[lecture] audio length not measured; using declared length");
+    // The monthly minutes were reserved from the declared length; a longer real file is refused.
+    if (measured > opts.durationSeconds + 5) {
+      throw new Error("녹음 길이가 올릴 때 확인한 길이와 달라요. 파일을 다시 올려 주세요.");
+    }
     if (isSpeechToTextModel(getAudioModelIdFor("lecture-transcribe"))) {
       return await transcribeWithSttModel({ ...opts, fileUri: file.uri, mediaType });
     }
