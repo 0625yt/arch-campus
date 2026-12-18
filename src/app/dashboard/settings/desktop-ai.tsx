@@ -70,6 +70,20 @@ const PROVIDERS: Record<
   },
 };
 
+/**
+ * Who pays for a run, from the CLI's own sign-in method. An API key (or a Console
+ * login) is billed per use by the vendor, not by the student's plan, so say so.
+ */
+export function billingSource(provider: DesktopAiProvider, authMethod: string): string {
+  if (provider === "gemini") return PROVIDERS.gemini.plan;
+  if (/api|console/i.test(authMethod)) {
+    return provider === "codex"
+      ? "내 OpenAI API 키(쓴 만큼 요금)"
+      : "내 Anthropic API 키(쓴 만큼 요금)";
+  }
+  return PROVIDERS[provider].plan;
+}
+
 const PROVIDER_KEY = "arch.desktop-ai.provider";
 
 function savedProvider(offered: DesktopAiProvider[]): DesktopAiProvider {
@@ -560,10 +574,7 @@ function StudyBox({
         <p role="status" className="text-[13px] wght-620 text-[var(--color-apple-ink)]">
           {PROVIDERS[provider].account} 연결됨
           <span className="ml-1.5 wght-450 text-[var(--color-apple-muted)]">
-            사용량은{" "}
-            {provider === "codex" && authMethod === "api_key"
-              ? "내 OpenAI API 키"
-              : PROVIDERS[provider].plan}
+            사용량은 {billingSource(provider, authMethod)}
             에서 차감돼요
           </span>
         </p>
