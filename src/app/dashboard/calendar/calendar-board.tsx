@@ -468,7 +468,8 @@ export function CalendarBoard({
           starts_at: ev.startsAt,
           ends_at: ev.endsAt,
           all_day: ev.allDay,
-          weight_percent: ev.weightPercent,
+          // The copy must not count toward the grade a second time.
+          weight_percent: null,
           location: ev.location,
           reminder_minutes: ev.reminderMinutes,
           ...(ev.color ? { color: ev.color } : {}),
@@ -491,7 +492,12 @@ export function CalendarBoard({
         const recurring = ctxEvent.kind === "class" && !!ctxEvent.courseId;
         const target = ctxEvent;
         // Quick moves only for one-off personal events; series and classes go through the editor.
-        const movable = target.kind !== "class" && !target.academicSource && !target.repeatGroupId;
+        // Assignment deadlines stay in step with the assignment tool, so they are left out too.
+        const movable =
+          target.kind !== "class" &&
+          !target.academicSource &&
+          !target.repeatGroupId &&
+          !target.assignmentProjectId;
         const items: ContextMenuItem[] = [
           {
             label: "수정",
@@ -724,9 +730,20 @@ export function CalendarBoard({
         target.closest("input,textarea,select,[role='tablist'],[role='radiogroup'],[role='menu']"))
     )
       return;
-    if (creating || searchOpen || linksOpen || document.querySelector('[aria-modal="true"]'))
+    if (
+      creating ||
+      searchOpen ||
+      linksOpen ||
+      datePickerOpen ||
+      selected ||
+      selectedDate ||
+      ctx.state.open ||
+      document.querySelector('[aria-modal="true"]')
+    )
       return;
-    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    // event.code, not event.key: with the Korean layout on, T arrives as "ㅅ".
+    const codeKey = /^Key([A-Z])$/.exec(event.code)?.[1]?.toLowerCase();
+    const key = codeKey ?? event.key;
     const scales: Record<string, CalendarScale> = {
       d: "day",
       w: "week",

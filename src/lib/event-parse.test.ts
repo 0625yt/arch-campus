@@ -96,3 +96,16 @@ describe("inferEventKind", () => {
     expect(inferEventKind("컴공 술약속")).toBe("etc");
   });
 });
+
+describe("review fixes", () => {
+  it("keeps jamo words and dashes that are part of the title", () => {
+    expect(tidyEventTitle("ㅇㅇ 동아리 모임")).toBe("ㅇㅇ 동아리 모임");
+    expect(tidyEventTitle("발표-리허설")).toBe("발표-리허설");
+  });
+
+  it("does not turn study sessions or loose words into exams", () => {
+    expect(inferEventKind("시험 공부")).toBe("etc");
+    expect(inferEventKind("final project 회의")).toBe("etc");
+    expect(inferEventKind("성능 테스트 스터디")).toBe("etc");
+  });
+});

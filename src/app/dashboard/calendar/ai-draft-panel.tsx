@@ -10,6 +10,7 @@ import {
 } from "react";
 import { validateEventRange } from "@/lib/calendar-event-time";
 import { type CalendarRepeatFrequency, calendarRepeatLabels } from "@/lib/calendar-repetition";
+import { normalizeRepeat } from "@/lib/event-parse";
 import { useSpeechInput } from "@/lib/hooks/use-speech-input";
 import {
   addDaysToDateKey,
@@ -258,7 +259,15 @@ export function EventAIDraftPanel({
 
   function updateDraft(id: string, patch: Partial<Draft>) {
     setDrafts((previous) =>
-      previous.map((draft) => (draft.editorId === id ? { ...draft, ...patch } : draft)),
+      previous.map((draft) => {
+        if (draft.editorId !== id) return draft;
+        const next = { ...draft, ...patch };
+        // A new first date moves the valid range of the repeat's end date with it.
+        if (patch.starts_at && next.repeat && Number.isFinite(Date.parse(next.starts_at))) {
+          next.repeat = normalizeRepeat(next.repeat, kstDateKey(next.starts_at));
+        }
+        return next;
+      }),
     );
   }
 

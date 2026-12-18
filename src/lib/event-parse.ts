@@ -35,16 +35,19 @@ export function buildEventParseContext(now: Date = new Date()): string {
   ].join("\n");
 }
 
-// Hangul compatibility jamo (ㄱ-ㅎ, ㅏ-ㅣ) never belong in a title: they are stray keys
-// from a slip on a phone keyboard ("컴공ㅇ 술약속") or laughter ("ㅋㅋ").
-const STRAY_JAMO = /[\u3131-\u318E]+/g;
-const KIND_PREFIX = /^\s*[[(（【]?\s*(시험|과제|발표|기타)\s*[\])）】:：-]\s*/;
+// Jamo glued to the end of a syllable is a phone keyboard slip ("컴공ㅇ 술약속"), and a
+// standalone run of ㅋ/ㅎ/ㅠ/ㅜ is laughter or crying. Other jamo words ("ㅇㅇ 동아리") stay.
+const GLUED_JAMO = /([\uAC00-\uD7A3])[\u3131-\u318E]+/g;
+const EMOTE_JAMO = /(^|\s)[ㅋㅎㅠㅜ]+(?=\s|$)/g;
+const KIND_PREFIX =
+  /^\s*(?:[[(（【]\s*(?:시험|과제|발표|기타)\s*[\])）】]|(?:시험|과제|발표|기타)\s*[:：])\s*/;
 
 /** Deterministic last pass over a model title: drops stray jamo, kind tags and trailing noise. */
 export function tidyEventTitle(raw: string): string {
   const tidy = raw
     .normalize("NFC")
-    .replace(STRAY_JAMO, "")
+    .replace(GLUED_JAMO, "$1")
+    .replace(EMOTE_JAMO, "$1")
     .replace(KIND_PREFIX, "")
     .replace(/[~!?.,·…\s]+$/u, "")
     .replace(/^[~!?.,·…\s]+/u, "")
@@ -90,14 +93,14 @@ export type DraftEventKind = "exam" | "assignment" | "presentation" | "etc";
 /** Same keywords the parser prompt uses, so a typed title gets a kind without a forced choice. */
 export function inferEventKind(title: string): DraftEventKind {
   const text = title.toLowerCase();
+  // "시험 공부", "발표 준비" are study sessions, not the exam or talk itself.
+  if (/공부|준비|스터디|연습/.test(text)) return "etc";
   if (
-    /시험|중간고사|기말고사|중간\s*평가|기말\s*평가|퀴즈|쪽지|테스트|quiz|exam|midterm|final/.test(
-      text,
-    )
+    /시험|중간고사|기말고사|중간\s*평가|기말\s*평가|퀴즈|\bquiz\b|\bexam\b|\bmidterm\b/.test(text)
   )
     return "exam";
   if (/발표|프레젠테이션|ppt|presentation/.test(text)) return "presentation";
-  if (/과제|숙제|리포트|레포트|보고서|제출|워크북|에세이|\bhw\b|homework|assignment/.test(text))
+  if (/과제|숙제|리포트|레포트|보고서|워크북|에세이|\bhw\b|homework|assignment/.test(text))
     return "assignment";
   return "etc";
 }
