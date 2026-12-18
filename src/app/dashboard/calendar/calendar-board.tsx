@@ -2145,8 +2145,8 @@ function EventChip({
       <span
         aria-hidden
         title={title}
-        // Two wrapped lines instead of a clipped one: users asked for titles they can read.
-        className={`line-clamp-2 break-keep rounded-[3px] px-[3px] text-[10px] leading-[13px] [overflow-wrap:anywhere] ${
+        // Up to three wrapped lines instead of a clipped one: users asked for titles they can read.
+        className={`line-clamp-3 break-keep rounded-[3px] px-[3px] text-[10px] leading-[13px] [overflow-wrap:anywhere] ${
           studyTag ? "wght-600" : "wght-500"
         }`}
         style={{
