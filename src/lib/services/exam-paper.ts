@@ -114,7 +114,9 @@ export type ExamPaperGenerateResult =
  */
 export const PAPER_MAX_BLANKS = 30;
 // Live runs at effort medium spent the whole 14.5K cap thinking and returned no JSON.
-const PAPER_THINKING_HEADROOM = { low: 8_000, medium: 16_000, high: 24_000 } as const;
+// Live runs at low later spent 15K+ of a 17K cap thinking on a 13-blank draft, so low gets
+// as much room as medium first had. Output is billed as used, so the cap costs nothing idle.
+const PAPER_THINKING_HEADROOM = { low: 14_000, medium: 20_000, high: 28_000 } as const;
 const PAPER_SPARE_BLANKS = 4;
 
 /**
@@ -240,7 +242,7 @@ export async function generateExamPaper(
       // thinking: Haiku's thinking at effort low counts against the same output cap, and the
       // first live run spent 5K of a 6.5K cap thinking and cut the paper off mid-group.
       maxTokens:
-        Math.min(20_000, 2_000 + draftBlankCount(input.requestedCount) * 550) +
+        Math.min(24_000, 2_000 + draftBlankCount(input.requestedCount) * 550) +
         PAPER_THINKING_HEADROOM[input.effort ?? "low"],
       effort: input.effort ?? "low",
       temperature: 0.4,
@@ -269,6 +271,16 @@ export async function generateExamPaper(
     draft = draftFromWire(parseDraftText(result.text));
   } catch (error) {
     if (error instanceof ProviderBillingError) throw error;
+    // An empty body is still billed; keep its usage so the failure logs what it cost.
+    const billed = (error as { billedUsage?: GenerateUsage; billedModelId?: string } | null)
+      ?.billedUsage;
+    const billedModel = (error as { billedModelId?: string } | null)?.billedModelId;
+    if (billed && billedModel && !generation.modelId)
+      generation = {
+        modelId: billedModel,
+        usage: billed,
+        costUsd: estimateCost(billed, billedModel),
+      };
     // Never echo the provider error: it may quote the private source text.
     return {
       ok: false,
@@ -318,7 +330,10 @@ export async function generateExamPaper(
   const candidates: QuizQuestionT[] = [];
   const limit = Math.min(input.requestedCount, PAPER_MAX_BLANKS);
   for (const q of evidence.kept) {
-    if (answerShownInQuestion(q))
+    const siblings = evidence.kept
+      .filter((other) => other !== q && other.paper?.group.no === q.paper?.group.no)
+      .map((other) => other.paper!.prompt);
+    if (answerShownInQuestion(q, siblings))
       dropped.push({
         group: q.paper!.group.no,
         label: q.paper!.label ?? null,
@@ -509,7 +524,9 @@ const normalizeText = (text: string) =>
     .normalize("NFKC")
     .replace(/\\(?:left|right|ce)\b|\\[()[\],;!]|[${}`]/gu, "")
     .replace(/\s+/gu, "")
-    .toLowerCase();
+    .toLowerCase()
+    // The notation pass writes 1e15 as 1 \times 10^{15}; read it back as the key would be.
+    .replace(/(\d(?:\.\d+)?)(?:\\times|×)10\^(-?\d+)/gu, "$1e$2");
 
 /** Lowercased, spaces kept single, so words can be told apart ("are" is not in "area"). */
 const wordText = (text: string) =>
@@ -571,11 +588,12 @@ function filledBlankShown(prompt: string, key: string, fields: string[]): boolea
  * select key written out with no rival option beside it, or the blank's sentence filled in
  * elsewhere counts.
  */
-export function answerShownInQuestion(q: QuizQuestionT): boolean {
+export function answerShownInQuestion(q: QuizQuestionT, siblingPrompts: string[] = []): boolean {
   const paper = q.paper!;
   const key = normalizeText(q.answer);
   if (key.length < 1) return false;
-  const visible = visibleFields(paper);
+  // Other blanks of the same group are on the page too: "(2) 7×6=42이다. …" answers (1).
+  const visible = [...visibleFields(paper), ...siblingPrompts];
   // Each field on its own: joined, "\(x^2 = 9\)" at the end of the intro runs into the prompt.
   // Intro and prompt joined too, for a marker in one and the value in the next.
   const fields = [...visible, `${visible[0]}${visible[1]}`].map(normalizeText);
@@ -597,6 +615,13 @@ export function answerShownInQuestion(q: QuizQuestionT): boolean {
         .map((o) => wordText(o).trim())
         .filter((o) => o && o !== wordKey && !hasWord(wordKey, o));
       if (hasWord(words[1], wordKey) && !rivals.some((o) => hasWord(words[1], o))) return true;
+      // A blank prompt whose answer stands in the intro with no rival there either.
+      if (
+        BLANK.test(words[1]) &&
+        hasWord(words[0], wordKey) &&
+        !rivals.some((o) => hasWord(words[0], o))
+      )
+        return true;
     }
   }
   return fields.some((text) =>

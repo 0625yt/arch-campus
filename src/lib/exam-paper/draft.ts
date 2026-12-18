@@ -448,6 +448,11 @@ export function draftToQuestions(
       // New papers must name the endpoints a walk depends on: without them the solver would
       // start from the first node and grade a different question. Checked here, not in the
       // stored schema, so papers saved before this rule still open and grade.
+      // Two options is a coin toss, not an exam question; O/X has its own format.
+      if (item.format === "select" && item.options.length < 3) {
+        reject("고르는 보기가 3개보다 적음");
+        continue;
+      }
       if (item.compute && NEEDS_SOURCE.has(item.compute.algo) && !item.compute.source.trim()) {
         reject("출발 정점이 빠짐");
         continue;

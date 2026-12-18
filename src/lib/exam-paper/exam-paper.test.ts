@@ -70,6 +70,8 @@ describe("format graders", () => {
     expect(gradeFormat({ format: "text" }, "제곱 법칙", "제곱법칙").correct).toBe(true);
     expect(gradeFormat({ format: "text" }, "everyday", "every day").correct).toBe(false);
     expect(gradeFormat({ format: "text" }, "have  met.", "have met").correct).toBe(true);
+    expect(gradeFormat({ format: "text" }, "[1, 2]", "[1,2]").correct).toBe(true);
+    expect(gradeFormat({ format: "text" }, "1, 2", "[1, 2]").correct).toBe(false);
     expect(gradeFormat({ format: "sequence" }, "a-c-b-d", "A c B d").correct).toBe(true);
     expect(gradeFormat({ format: "sequence" }, "a-c-b-d", "a-b-c-d").correct).toBe(false);
   });

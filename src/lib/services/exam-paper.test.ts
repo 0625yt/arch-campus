@@ -390,6 +390,12 @@ describe("exam paper checks", () => {
       caption: "최단 거리 정답은 3이다.",
     };
     expect(answerShownInQuestion(captioned)).toBe(true);
+    // A sibling blank of the same group states the key.
+    expect(answerShownInQuestion(blank("", "7×6의 값", "42"), ["7×6=42이다. 6×7은?"])).toBe(true);
+    // The notation pass rewrites 1e15; the key is still shown.
+    expect(answerShownInQuestion(blank("\\(N_D = 1 \\times 10^{15}\\)", "N_D의 값", "1e15"))).toBe(
+      true,
+    );
   });
 
   it("requires the start and end nodes in the question text", () => {

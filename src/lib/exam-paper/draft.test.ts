@@ -202,12 +202,16 @@ describe("draftToQuestions", () => {
       prompt: "이 그래프의 종류",
       stem: "그림의 그래프가 어떤 그래프인지 고르시오.",
       format: "select",
-      options: ["트리", "완전 그래프"],
+      options: ["트리", "완전 그래프", "평면 그래프"],
       compute: null,
       answer: "이분 그래프",
     });
     expect(draftToQuestions(paper([group({ items: [select] })])).dropped[0].reason).toBe(
       "정답이 보기 안에 없음",
+    );
+    const coin = { ...select, options: ["for", "since"], answer: "since" };
+    expect(draftToQuestions(paper([group({ items: [coin] })])).dropped[0].reason).toBe(
+      "고르는 보기가 3개보다 적음",
     );
     const broken: DraftFigureT = {
       ...graph,
