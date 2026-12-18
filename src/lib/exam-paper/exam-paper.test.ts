@@ -4,7 +4,7 @@ import { gradeQuiz } from "@/lib/services/grade-quiz";
 import { formatEdge, gradeFormat, splitEdges, splitTokens } from "./answer-grade";
 import { expressionsEquivalent } from "./expression";
 import { DISCRETE_MATH_R3 } from "./fixtures/discrete-math-r3";
-import { itemFigure, PaperItem } from "./schema";
+import { ExamFigure, itemFigure, PaperItem } from "./schema";
 import {
   checkPaperAnswer,
   closedFormMatchesRecurrence,
@@ -24,6 +24,8 @@ describe("expression equivalence", () => {
     ["(x+4)/3", "f^(-1)(x) = (x+4)/3"],
     // Defined only for x >= 3: compared where both sides exist.
     ["sqrt(x-3)", "sqrt(x - 3)"],
+    // Only x > 10 is defined, so extra points are drawn until enough land there.
+    ["sqrt(x-10)", "sqrt(x-10)"],
   ])("%s equals %s", (a, b) => {
     const variable = /x/u.test(a) ? "x" : "n";
     expect(expressionsEquivalent(a, b, variable)).toBe(true);
@@ -43,6 +45,11 @@ describe("expression equivalence", () => {
     ["x+1", "2x = x+1"],
     ["2", "2..3"],
     ["6", "2 3"],
+    ["x+1", "x = x+1"],
+    // Agrees at n = 0..9 only; fresh random points beyond catch it.
+    ["0", "n(n-1)(n-2)(n-3)(n-4)(n-5)(n-6)(n-7)(n-8)(n-9)"],
+    // A function's domain must match on the reals, in both directions.
+    ["sqrt(x)^2", "x"],
   ])("%s differs from %s", (a, b) => {
     const variable = /x/u.test(a) ? "x" : "n";
     expect(expressionsEquivalent(a, b, variable)).toBe(false);
@@ -77,6 +84,11 @@ describe("format graders", () => {
     expect(gradeFormat({ format: "edges" }, "a-bc", "ab-c").correct).toBe(false);
     expect(gradeFormat({ format: "edges" }, "v1-v2, v2-v3", "v2-v1 v3-v2").correct).toBe(true);
     expect(gradeFormat({ format: "edges" }, "v1-v2", "v1v2").correct).toBe(false);
+    // A run of letters is one name when names are longer than one letter.
+    expect(gradeFormat({ format: "sequence", letters: false }, "ab", "a-b").correct).toBe(false);
+    expect(gradeFormat({ format: "sequence", letters: false }, "ab", "ab").correct).toBe(true);
+    expect(formatEdge("1|2")).toBe("1-2");
+    expect(gradeFormat({ format: "edges" }, "1-2", "2-1").correct).toBe(true);
   });
 
   it("reads numbers, infinity and repeated roots", () => {
@@ -91,6 +103,10 @@ describe("format graders", () => {
     // Digits split by a space are two numbers, never 36.
     expect(gradeFormat({ format: "number" }, "36", "3 6").correct).toBe(false);
     expect(gradeFormat({ format: "number" }, "2", "2..3").correct).toBe(false);
+    // One submitted value cannot answer two expected values.
+    expect(
+      gradeFormat({ format: "number-set" }, "0, 0.0000000015", "0.00000000075, 1").correct,
+    ).toBe(false);
   });
 
   it("grades O/X and selects", () => {
@@ -199,6 +215,76 @@ describe("graph solver ties", () => {
     ).toBe("a-b-d");
   });
 
+  it("flags a tie only between nodes that share the smallest distance", () => {
+    const figure = {
+      kind: "graph" as const,
+      directed: true,
+      nodes: ["s", "a", "b", "c"].map((id) => ({ id })),
+      edges: [
+        { from: "s", to: "a", weight: 5 },
+        { from: "s", to: "b", weight: 5 },
+        { from: "s", to: "c", weight: 1 },
+        { from: "c", to: "a", weight: 1 },
+      ],
+    };
+    expect(solveCompute(figure, { algo: "dijkstra-order", source: "s" })).toBe("s-c-a-b");
+  });
+
+  it("sees an equal route through a zero-weight edge into a settled node", () => {
+    const figure = {
+      kind: "graph" as const,
+      directed: true,
+      nodes: ["a", "b", "c", "d"].map((id) => ({ id })),
+      edges: [
+        { from: "a", to: "b", weight: 1 },
+        { from: "a", to: "c", weight: 1 },
+        { from: "c", to: "b", weight: 0 },
+        { from: "b", to: "d", weight: 1 },
+      ],
+    };
+    expect(solveCompute(figure, { algo: "dijkstra-path", source: "a", target: "d" })).toBeNull();
+  });
+
+  it("ignores equal weights that never compete", () => {
+    // Two weight-3 edges, but the second closes a cycle by the time it is reached.
+    const figure = {
+      kind: "graph" as const,
+      directed: false,
+      nodes: ["a", "b", "c"].map((id) => ({ id })),
+      edges: [
+        { from: "a", to: "b", weight: 1 },
+        { from: "b", to: "c", weight: 3 },
+        { from: "a", to: "c", weight: 2 },
+      ],
+    };
+    expect(solveCompute(figure, { algo: "kruskal-order" })).toBe("ab, ac");
+    expect(solveCompute(figure, { algo: "prim-order", source: "c" })).toBe("ac, ab");
+    // A chain leaves DFS no choice, so no tie rule is needed.
+    const chain = {
+      kind: "graph" as const,
+      directed: false,
+      nodes: ["a", "b", "c"].map((id) => ({ id })),
+      edges: [
+        { from: "a", to: "b" },
+        { from: "b", to: "c" },
+      ],
+    };
+    expect(solveCompute(chain, { algo: "dfs-order", source: "a" })).toBe("a-b-c");
+  });
+
+  it("computes keys that read back in their own format", () => {
+    const figure = {
+      kind: "graph" as const,
+      directed: false,
+      nodes: ["1", "2"].map((id) => ({ id })),
+      edges: [{ from: "1", to: "2", weight: 0.05 }],
+    };
+    const key = solveCompute(figure, { algo: "kruskal-order" })!;
+    expect(key).toBe("1-2");
+    expect(gradeFormat({ format: "edge-sequence" }, key, "1-2").correct).toBe(true);
+    expect(solveCompute(figure, { algo: "mst-weight" })).toBe("0.05");
+  });
+
   it("treats float sums as ties", () => {
     const figure = square([0.1, 0.3, 0.2, 5]);
     // a-b-d = 0.1 + 0.2 ties with a-c = 0.3 under floating point.
@@ -265,11 +351,80 @@ describe("QuizQuestion paper rules", () => {
     expect(parsed.success).toBe(false);
   });
 
-  it("rejects a rubric on an exactly graded blank", () => {
+  it("rejects course-exam metadata on a paper blank", () => {
     const parsed = QuizQuestion.safeParse({
       ...base,
-      exam: { points: 2, rubric: [{ point: "O/X", score: 2 }] },
+      exam: {
+        number: 1,
+        points: 2,
+        label: "1",
+        answerFormat: "O/X",
+        sources: [],
+        focus: ["개념"],
+        checks: ["판별"],
+        arithmeticChecks: [{ expression: "1+1", result: "2" }],
+      },
     });
     expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues.map((i) => i.message)).toEqual(["paper items carry no exam meta"]);
+  });
+});
+
+describe("figure and item rules", () => {
+  const ok = (value: unknown) => ExamFigure.safeParse(value).success;
+
+  it("keeps weights to two decimals and names distinct regardless of case", () => {
+    const base = { kind: "graph", nodes: [{ id: "a" }, { id: "b" }] };
+    expect(ok({ ...base, edges: [{ from: "a", to: "b", weight: 0.25 }] })).toBe(true);
+    expect(ok({ ...base, edges: [{ from: "a", to: "b", weight: 0.001 }] })).toBe(false);
+    expect(
+      ok({ kind: "graph", nodes: [{ id: "a" }, { id: "A" }], edges: [{ from: "a", to: "A" }] }),
+    ).toBe(false);
+  });
+
+  it("matches each computed answer to its format and figure", () => {
+    const tree = { kind: "tree", root: "r", children: { r: ["a", "b", "c"] }, binary: false };
+    const item = (format: string, algo: string) =>
+      PaperItem.safeParse({
+        group: { no: 1, points: 5, figure: tree },
+        prompt: "트리 문제",
+        format,
+        compute: { algo },
+      }).success;
+    expect(item("sequence", "preorder")).toBe(true);
+    expect(item("number", "preorder")).toBe(false);
+    expect(item("text", "leaf-count")).toBe(false);
+    expect(item("sequence", "inorder")).toBe(false);
+    expect(item("sequence", "dijkstra-order")).toBe(false);
+  });
+
+  it("rejects select options that grade alike", () => {
+    const select = (options: string[]) =>
+      PaperItem.safeParse({
+        group: { no: 1, points: 5 },
+        prompt: "고르기",
+        format: "select",
+        options,
+      }).success;
+    expect(select(["x y", "XY"])).toBe(false);
+    expect(select(["O", "O"])).toBe(false);
+    expect(select(["전사", "단사"])).toBe(true);
+  });
+});
+
+describe("recurrence blanks", () => {
+  const blank = DISCRETE_MATH_R3.find((q) => q.answer === "3^n+(-2)^n")!;
+
+  it("grade against the recurrence, not the stored key", () => {
+    const corrupted = { ...blank, answer: "0" };
+    const wrong = gradeQuiz([corrupted], [{ questionId: blank.id, response: "0" }]);
+    expect(wrong.results[0].correct).toBe(false);
+    const right = gradeQuiz([corrupted], [{ questionId: blank.id, response: "(-2)^n + 3^n" }]);
+    expect(right.results[0].correct).toBe(true);
+  });
+
+  it("reject a closed form padded to match the first terms", () => {
+    const padded = `3^n+(-2)^n + ${Array.from({ length: 15 }, (_, i) => `(n-${i})`).join("*")}`;
+    expect(closedFormMatchesRecurrence(blank.paper!.recurrence!, padded)).toBe(false);
   });
 });

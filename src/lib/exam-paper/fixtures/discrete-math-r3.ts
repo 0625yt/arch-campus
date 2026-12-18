@@ -413,7 +413,7 @@ const items = [
       },
       {
         label: "(4)",
-        prompt: "그 거리",
+        prompt: "정점 a에서 e까지의 최단 거리",
         format: "number" as const,
         compute: { algo: "dijkstra-distance" as const, source: "a", target: "e" },
         answer: "13",

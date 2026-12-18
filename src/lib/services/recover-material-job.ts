@@ -204,6 +204,7 @@ export async function runRecoveredMaterialJob(job: JobView): Promise<void> {
       kindCounts: persisted ?? (composition?.ok ? composition.counts : undefined),
       scope: typeof job.inputParams.scope === "string" ? job.inputParams.scope : "",
       intentNote: typeof job.inputParams.intentNote === "string" ? job.inputParams.intentNote : "",
+      style: job.inputParams.style === "paper" ? "paper" : "classic",
       examInstruction:
         typeof job.inputParams.examInstruction === "string"
           ? job.inputParams.examInstruction

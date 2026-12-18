@@ -1,0 +1,206 @@
+import { describe, expect, it } from "vitest";
+import { type DraftGroupT, draftToQuestions, type PaperDraftT, toFigure } from "./draft";
+
+const graph = {
+  kind: "graph" as const,
+  directed: false,
+  binary: false,
+  nodes: ["a", "b", "c", "d"],
+  edges: [
+    { from: "a", to: "b", weight: 1, side: null },
+    { from: "a", to: "c", weight: 4, side: null },
+    { from: "b", to: "c", weight: 2, side: null },
+    { from: "c", to: "d", weight: 1, side: null },
+  ],
+  caption: null,
+};
+
+type DraftItemT = DraftGroupT["items"][number];
+
+const item = (overrides: Partial<DraftItemT>): DraftItemT => ({
+  label: "(1)",
+  prompt: "a에서 d까지의 최단 거리",
+  stem: "그림의 그래프에서 a에서 d까지의 최단 거리를 구하시오.",
+  format: "number",
+  options: null,
+  variable: null,
+  compute: { algo: "dijkstra-distance", source: "a", target: "d", lexicographic: false },
+  recurrence: null,
+  steps: ["a-b 1, b-c 2로 c까지 3", "c-d 1을 더해 4"],
+  answer: "4",
+  explanation: "a-b-c-d가 1+2+1 = 4로 가장 짧다. a-c 직행은 4라 더 길다.",
+  trap: "a-c 직행 4에 1을 더해 5로 적는 실수",
+  ...overrides,
+});
+
+const group = (overrides: Partial<DraftGroupT>): DraftGroupT => ({
+  no: 1,
+  points: 20,
+  part: null,
+  topic: "다익스트라",
+  difficulty: "보통",
+  evidence: "다익스트라 알고리즘은 시작 정점에서 가장 가까운 정점부터 확정한다.",
+  evidencePage: null,
+  intro: "다음 그래프에 대하여 물음에 답하시오.",
+  figure: graph,
+  items: [item({})],
+  ...overrides,
+});
+
+const paper = (groups: DraftGroupT[]): PaperDraftT => ({
+  rejected: false,
+  reason: null,
+  title: "그래프 연습 시험지",
+  groups,
+});
+
+describe("toFigure", () => {
+  it("builds a binary tree from parent links and sides", () => {
+    const tree = toFigure({
+      kind: "tree",
+      directed: false,
+      binary: true,
+      nodes: ["A", "B", "C", "D"],
+      edges: [
+        { from: "A", to: "B", weight: null, side: "left" },
+        { from: "A", to: "C", weight: null, side: "right" },
+        { from: "B", to: "D", weight: null, side: "right" },
+      ],
+      caption: null,
+    });
+    expect(tree).toEqual({
+      kind: "tree",
+      root: "A",
+      binary: true,
+      children: { A: ["B", "C"], B: [null, "D"] },
+    });
+  });
+
+  it("rejects a tree without a single root or with a stray node", () => {
+    const base = {
+      kind: "tree" as const,
+      directed: false,
+      binary: false,
+      caption: null,
+    };
+    expect(
+      toFigure({
+        ...base,
+        nodes: ["A", "B", "C"],
+        edges: [{ from: "A", to: "B", weight: null, side: null }],
+      }),
+    ).toBeNull();
+    expect(
+      toFigure({
+        ...base,
+        nodes: ["A", "B"],
+        edges: [
+          { from: "A", to: "B", weight: null, side: null },
+          { from: "B", to: "A", weight: null, side: null },
+        ],
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("draftToQuestions", () => {
+  it("keeps a blank the server can confirm and builds the header", () => {
+    const { questions, dropped } = draftToQuestions(paper([group({})]));
+    expect(dropped).toEqual([]);
+    expect(questions).toHaveLength(1);
+    expect(questions[0].paper?.header).toMatchObject({
+      title: "그래프 연습 시험지",
+      totalPoints: 20,
+    });
+    expect(questions[0].paper?.steps).toHaveLength(2);
+    expect(questions[0].trapAnalysis).toContain("직행");
+  });
+
+  it("drops a blank whose answer disagrees with the server", () => {
+    const { questions, dropped } = draftToQuestions(
+      paper([group({ items: [item({ answer: "5" })] })]),
+    );
+    expect(questions).toHaveLength(0);
+    expect(dropped[0].reason).toBe("서버 계산과 정답이 다름");
+  });
+
+  it("drops a tie-rule claim the question text never states when the tie matters", () => {
+    const square = {
+      ...graph,
+      edges: [
+        { from: "a", to: "b", weight: 1, side: null },
+        { from: "a", to: "c", weight: 1, side: null },
+        { from: "b", to: "d", weight: 1, side: null },
+        { from: "c", to: "d", weight: 1, side: null },
+      ],
+    };
+    const order = item({
+      prompt: "점이 확정되는 순서",
+      stem: "그림의 그래프에서 a부터 다익스트라로 점이 확정되는 순서를 구하시오.",
+      format: "sequence",
+      compute: { algo: "dijkstra-order", source: "a", target: null, lexicographic: true },
+      answer: "a-b-c-d",
+    });
+    const unstated = draftToQuestions(paper([group({ figure: square, items: [order] })]));
+    expect(unstated.questions).toHaveLength(0);
+    expect(unstated.dropped[0].reason).toBe("그림으로 답이 하나로 정해지지 않음");
+
+    const stated = draftToQuestions(
+      paper([
+        group({
+          figure: square,
+          intro: "다음 그래프에서 거리가 같으면 사전적 순서로 정점을 고른다.",
+          items: [order],
+        }),
+      ]),
+    );
+    expect(stated.questions).toHaveLength(1);
+  });
+
+  it("drops a select answer outside its options and an unreadable figure", () => {
+    const select = item({
+      prompt: "이 그래프의 종류",
+      stem: "그림의 그래프가 어떤 그래프인지 고르시오.",
+      format: "select",
+      options: ["트리", "완전 그래프"],
+      compute: null,
+      answer: "이분 그래프",
+    });
+    expect(draftToQuestions(paper([group({ items: [select] })])).dropped[0].reason).toBe(
+      "정답이 보기 안에 없음",
+    );
+    const broken = { ...graph, edges: [{ from: "a", to: "z", weight: 1, side: null }] };
+    expect(draftToQuestions(paper([group({ figure: broken })])).dropped[0].reason).toBe(
+      "그림 데이터가 올바르지 않음",
+    );
+  });
+
+  it("checks recurrence answers and rejects equations as keys", () => {
+    const recurrence = (answer: string) =>
+      group({
+        figure: null,
+        topic: "점화식",
+        items: [
+          item({
+            prompt: "일반항 aₙ",
+            stem: "aₙ = 5aₙ₋₁ − 6aₙ₋₂, a₀ = 2, a₁ = 5의 일반항을 구하시오.",
+            format: "expression",
+            variable: "n",
+            compute: null,
+            recurrence: {
+              coefficients: [5, -6],
+              initial: [
+                { n: 0, value: 2 },
+                { n: 1, value: 5 },
+              ],
+            },
+            answer,
+          }),
+        ],
+      });
+    expect(draftToQuestions(paper([recurrence("2^n + 3^n")])).questions).toHaveLength(1);
+    expect(draftToQuestions(paper([recurrence("2^n + 2*3^n")])).dropped[0].reason).toBe(
+      "닫힌 식이 점화식과 맞지 않음",
+    );
+  });
+});

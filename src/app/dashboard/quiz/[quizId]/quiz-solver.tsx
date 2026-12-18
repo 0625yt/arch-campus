@@ -14,7 +14,11 @@ import {
   useSyncExternalStore,
 } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { PaperAnswerInput, PaperQuestionHead } from "@/components/exam-paper-question";
+import {
+  PaperAnswerInput,
+  PaperQuestionHead,
+  PaperSolution,
+} from "@/components/exam-paper-question";
 import { ExamRubricFeedback } from "@/components/exam-rubric-feedback";
 import { FeedbackTriggerButton } from "@/components/feedback-trigger-button";
 import { QuizQuestionPrompt } from "@/components/quiz-passage";
@@ -36,6 +40,9 @@ interface PartialGrade {
 }
 
 interface SubmitResult {
+  /** Exam-paper worked solution and the usual mistake. */
+  steps?: string[];
+  trap?: string;
   questionId: number;
   kind: "multiple-choice" | "short-answer" | "essay";
   correct: boolean;
@@ -78,6 +85,8 @@ interface StepGradeResult {
   selfAssessment?: import("@/lib/services/grade-quiz").GradedResult["selfAssessment"];
   partial?: PartialGrade;
   whyWrong?: string;
+  steps?: string[];
+  trap?: string;
 }
 
 interface SubmitOk {
@@ -1152,6 +1161,7 @@ function GradeFeedback({ graded }: { graded: StepGradeResult }) {
       {graded.explanation && (
         <div className="mt-3">
           <p className="text-[11px] wght-560 text-[var(--color-apple-muted)]">풀이</p>
+          <PaperSolution steps={graded.steps} trap={graded.trap} />
           <p
             className="mt-1.5 text-[13.5px] leading-[1.6] wght-450 text-[var(--color-apple-ink)]"
             style={{ letterSpacing: "-0.012em" }}
@@ -1454,6 +1464,8 @@ function ResultSection({
         passage: question.passage,
         visual: question.visual,
         figure: question.paper ? itemFigure(question.paper) : undefined,
+        steps: graded.steps,
+        trap: graded.trap,
         choices: question.kind === "multiple-choice" ? question.choices : null,
         answer: graded.answer,
         submitted: graded.submitted,

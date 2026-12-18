@@ -15,6 +15,7 @@ import {
   ExamPracticeReport,
   type ExamQuestionMeta,
   QuizQuestion,
+  type QuizQuestionT,
 } from "@/lib/schemas";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
@@ -25,12 +26,22 @@ import { getAdminSupabase } from "@/lib/supabase/admin";
 
 const QuestionsArray = z.array(QuizQuestion);
 
-/** Paper layout for the solver. Server-only checking specs stay on the server. */
-export type PaperView = Omit<PaperItemT, "compute" | "recurrence">;
+/**
+ * Paper layout for the solver. Checking specs and the worked solution stay on the server:
+ * the steps arrive with the graded result.
+ */
+export type PaperView = Omit<PaperItemT, "compute" | "recurrence" | "steps">;
+
+/** Course-exam metadata minus its worked arithmetic, which spells out the answer. */
+function toExamView(exam: QuizQuestionT["exam"]): QuizQuestionT["exam"] {
+  if (!exam) return undefined;
+  const { arithmeticChecks: _checks, ...view } = exam;
+  return view;
+}
 
 function toPaperView(paper: PaperItemT | undefined): PaperView | undefined {
   if (!paper) return undefined;
-  const { compute: _compute, recurrence: _recurrence, ...view } = paper;
+  const { compute: _compute, recurrence: _recurrence, steps: _steps, ...view } = paper;
   return view;
 }
 const GenerationQuality = z.object({
@@ -151,7 +162,7 @@ export async function getQuizForSolving(opts: {
       (q.kind ?? "multiple-choice") === "multiple-choice"
         ? {
             id: q.id,
-            exam: q.exam,
+            exam: toExamView(q.exam),
             paper: toPaperView(q.paper),
             kind: "multiple-choice" as const,
             difficulty: q.difficulty,
@@ -164,7 +175,7 @@ export async function getQuizForSolving(opts: {
           }
         : {
             id: q.id,
-            exam: q.exam,
+            exam: toExamView(q.exam),
             paper: toPaperView(q.paper),
             kind: q.kind === "essay" ? "essay" : "short-answer",
             difficulty: q.difficulty,

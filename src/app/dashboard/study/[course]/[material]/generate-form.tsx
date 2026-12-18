@@ -115,6 +115,8 @@ export function GenerateForm({
   const [kinds, setKinds] = useState<Set<Kind>>(new Set(["multiple-choice"]));
   const [scope, setScope] = useState("");
   const [intentNote, setIntentNote] = useState("");
+  // "paper": exam-paper format (groups, figures, worked steps, server-checked keys).
+  const [style, setStyle] = useState<"classic" | "paper">("classic");
   const [defaultRequest, setDefaultRequest] = useState("");
   const [defaultFailed, setDefaultFailed] = useState(false);
   const [composition, setComposition] = useState<QuizCompositionT | null>(null);
@@ -278,6 +280,7 @@ export function GenerateForm({
               kinds: Array.from(kinds),
               scope: scope.trim(),
               intentNote: intentNote.trim(),
+              style,
               extraMaterialIds:
                 examScopeRevision === undefined
                   ? Array.from(extraMaterialIds)
@@ -341,6 +344,51 @@ export function GenerateForm({
   return (
     <div>
       {!isExamMaterial && (
+        <FieldGroup
+          label="출제 형식"
+          hint={style === "paper" ? "풀이를 먼저 쓰고 정답을 두 번 확인해요" : undefined}
+          className="mb-7"
+        >
+          <ul className="-mx-1 flex flex-wrap gap-x-1 gap-y-2">
+            {(
+              [
+                ["classic", "일반 문제", "객관식·단답·서술"],
+                ["paper", "시험지 형식", "큰 문제·소문항·배점·그림"],
+              ] as const
+            ).map(([value, label, subtitle]) => {
+              const active = style === value;
+              return (
+                <li key={value}>
+                  <button
+                    type="button"
+                    disabled={defaultsLoading || busy}
+                    onClick={() => setStyle(value)}
+                    aria-pressed={active}
+                    className={cn(
+                      "inline-flex items-baseline gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] transition-colors",
+                      active
+                        ? "wght-560 bg-[var(--color-apple-ink)] text-white"
+                        : "wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]",
+                    )}
+                  >
+                    {label}
+                    <span
+                      className={cn(
+                        "text-[10.5px] wght-450",
+                        active ? "text-white/65" : "text-[var(--color-apple-muted)]",
+                      )}
+                    >
+                      {subtitle}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </FieldGroup>
+      )}
+
+      {!isExamMaterial && style === "classic" && (
         <FieldGroup label="빠른 설정" hint="나중에 아래에서 바꿀 수 있어요">
           <ul className="-mx-1 flex flex-wrap gap-x-1 gap-y-2">
             {QUICK_PRESETS.map((preset) => {
@@ -446,7 +494,7 @@ export function GenerateForm({
         </FieldGroup>
       )}
 
-      {(!composition || isExamMaterial) && (
+      {(!composition || isExamMaterial) && style === "classic" && (
         <FieldGroup
           label="문제 종류"
           hint={isExamMaterial ? "기출 자료 — 추출만 가능" : `${kinds.size}/3 선택`}

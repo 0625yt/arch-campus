@@ -230,9 +230,9 @@ export const QuizQuestion = z
       ctx.addIssue({ code: "custom", message: `paper ${paper.format} needs kind short-answer` });
     if (question.choices)
       ctx.addIssue({ code: "custom", message: "paper items carry options, not choices" });
-    // Exactly graded formats have no partial credit, so a rubric would only hold points back.
-    if (paper.format !== "text" && question.exam?.rubric?.length)
-      ctx.addIssue({ code: "custom", message: "rubric applies to text answers only" });
+    // Paper blanks carry their own points and grading; course-exam metadata (rubrics,
+    // worked arithmetic) belongs to the classic exam flow.
+    if (question.exam) ctx.addIssue({ code: "custom", message: "paper items carry no exam meta" });
   });
 export type QuizQuestionT = z.infer<typeof QuizQuestion>;
 

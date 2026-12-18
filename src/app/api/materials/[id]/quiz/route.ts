@@ -32,6 +32,8 @@ const RequestBody = z.object({
   // 묶음 출제 — primary 자료 외 추가 자료 UUID들. UI에서 같은 강의 안 자료 다중 선택.
   // 합쳐서 60,000자까지. owner 검증은 라우트에서 한 번 더.
   extraMaterialIds: z.array(z.string().uuid()).max(5).default([]),
+  // "paper": exam-paper format with figures, worked steps and server-checked keys.
+  style: z.enum(["classic", "paper"]).default("classic"),
 });
 
 /**
@@ -210,6 +212,7 @@ export async function POST(
       intentNote: body.intentNote,
       examInstruction: courseDefaultRequest,
       extraMaterialIds: extras.map((m) => m.id),
+      style: body.style,
     },
   });
 
@@ -225,6 +228,7 @@ export async function POST(
       ) !== JSON.stringify([...kinds].sort()) ||
       job.inputParams.scope !== body.scope ||
       job.inputParams.intentNote !== body.intentNote ||
+      (job.inputParams.style ?? "classic") !== body.style ||
       job.inputParams.examInstruction !== courseDefaultRequest ||
       JSON.stringify(
         [
@@ -279,6 +283,7 @@ export async function POST(
         scope: body.scope,
         intentNote: body.intentNote,
         examInstruction: courseDefaultRequest,
+        style: body.style,
       });
 
       if (!result.ok) {

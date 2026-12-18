@@ -1,5 +1,5 @@
 import { expressionsEquivalent } from "./expression";
-import type { AnswerFormat, PaperItemT } from "./schema";
+import { type AnswerFormat, itemFigure, type PaperItemT } from "./schema";
 
 /**
  * Deterministic graders for exam-paper answer formats. Pure functions shared by the
@@ -44,14 +44,18 @@ function sameNumber(a: number, b: number): boolean {
   return Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
 }
 
-/** Splits "a-c-b-d", "a, c, b, d", "a c b d" or "acbd" (single-letter nodes) into tokens. */
-export function splitTokens(raw: string): string[] {
+/**
+ * Splits "a-c-b-d", "a, c, b, d" or "a c b d" into tokens. "acbd" splits into letters only
+ * when every node name is one letter (`letters`); with names such as "ab" or "v1" a run of
+ * letters is one name.
+ */
+export function splitTokens(raw: string, letters = true): string[] {
   const text = clean(raw)
     .replace(/[{}()[\]<>]/gu, " ")
     .trim();
   if (!text) return [];
   const parts = text.split(/[\s,，、;-]+/u).filter(Boolean);
-  if (parts.length === 1 && /^[A-Za-z]{2,}$/u.test(parts[0]) && parts[0].length <= 12)
+  if (letters && parts.length === 1 && /^[A-Za-z]{2,}$/u.test(parts[0]) && parts[0].length <= 12)
     return [...parts[0]];
   return parts;
 }
@@ -98,10 +102,10 @@ export function edgeKey(a: string, b: string, directed: boolean): string {
   return directed || compareIds(x, y) <= 0 ? `${x}|${y}` : `${y}|${x}`;
 }
 
-/** Shows an edge key the way students write it: "ab", or "a1-b2" for longer names. */
+/** Shows an edge key the way students write it: "ab" for two letters, else "v1-v2" or "1-2". */
 export function formatEdge(key: string): string {
   const [x, y] = key.split("|");
-  return x.length === 1 && y.length === 1 ? `${x}${y}` : `${x}-${y}`;
+  return /^[A-Za-z]$/u.test(x) && /^[A-Za-z]$/u.test(y) ? `${x}${y}` : `${x}-${y}`;
 }
 
 function ox(raw: string): "O" | "X" | null {
@@ -121,7 +125,11 @@ const sameSet = (a: string[], b: string[]) => {
 };
 
 export function gradeFormat(
-  item: Pick<PaperItemT, "format" | "options" | "variable"> & { directed?: boolean },
+  item: Pick<PaperItemT, "format" | "options" | "variable"> & {
+    directed?: boolean;
+    /** Every node name in the figure is one letter, so "acbd" may be read as a-c-b-d. */
+    letters?: boolean;
+  },
   expected: string,
   submitted: string,
 ): FormatGrade {
@@ -159,10 +167,17 @@ export function gradeFormat(
       const uniq = (values: (number | null)[]) =>
         values.filter((v, i) => values.findIndex((w) => sameNumber(w!, v!)) === i) as number[];
       const x = uniq(a);
-      const y = uniq(b);
-      return {
-        correct: x.length === y.length && x.every((v) => y.some((w) => sameNumber(v, w))),
-      };
+      const left = uniq(b);
+      // One submitted value answers one expected value: no reuse across near neighbours.
+      const correct =
+        x.length === left.length &&
+        x.every((v) => {
+          const at = left.findIndex((w) => sameNumber(v, w));
+          if (at < 0) return false;
+          left.splice(at, 1);
+          return true;
+        });
+      return { correct };
     }
     case "expression": {
       const variable = item.variable ?? "n";
@@ -177,9 +192,12 @@ export function gradeFormat(
           };
     }
     case "sequence":
-      return { correct: sameList(lower(splitTokens(expected)), lower(splitTokens(submitted))) };
-    case "set":
-      return { correct: sameSet(lower(splitTokens(expected)), lower(splitTokens(submitted))) };
+    case "set": {
+      const letters = item.letters ?? true;
+      const a = lower(splitTokens(expected, letters));
+      const b = lower(splitTokens(submitted, letters));
+      return { correct: format === "sequence" ? sameList(a, b) : sameSet(a, b) };
+    }
     case "edges":
     case "edge-sequence": {
       const directed = item.directed ?? false;
@@ -191,4 +209,30 @@ export function gradeFormat(
     case "text":
       return { correct: clean(expected).toLowerCase() === clean(submitted).toLowerCase() };
   }
+}
+
+/** Grades a paper blank with the reading rules its figure implies (direction, name length). */
+export function gradePaperAnswer(
+  item: PaperItemT,
+  expected: string,
+  submitted: string,
+): FormatGrade {
+  const figure = itemFigure(item);
+  const ids =
+    figure?.kind === "graph"
+      ? figure.nodes.map((n) => n.id)
+      : figure?.kind === "tree"
+        ? [figure.root, ...Object.values(figure.children).flat()].filter((id): id is string =>
+            Boolean(id),
+          )
+        : [];
+  return gradeFormat(
+    {
+      ...item,
+      directed: figure?.kind === "graph" && figure.directed,
+      letters: ids.every((id) => /^[A-Za-z]$/u.test(id)),
+    },
+    expected,
+    submitted,
+  );
 }

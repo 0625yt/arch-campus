@@ -51,6 +51,8 @@ export default async function AttemptReviewPage({
     passage: q.passage,
     visual: q.visual,
     figure: q.figure,
+    steps: q.steps,
+    trap: q.trap,
     choices: q.choices,
     answer: q.answer,
     submitted: q.submitted,

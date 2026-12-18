@@ -1,0 +1,213 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { generateMock } = vi.hoisted(() => ({ generateMock: vi.fn() }));
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/claude", async (original) => ({
+  ...(await original<typeof import("@/lib/claude")>()),
+  generate: generateMock,
+}));
+
+import type { PaperDraftT } from "@/lib/exam-paper/draft";
+import { generateExamPaper, targetGroupCount } from "./exam-paper";
+
+const SOURCE =
+  "함수 f: A→B가 단사이면 서로 다른 원소는 서로 다른 값으로 간다. 전사이면 공역의 모든 원소가 치역에 있다. " +
+  "다익스트라 알고리즘은 시작 정점에서 가장 가까운 정점부터 확정한다. 이항 계수 C(5,2)는 10이다.";
+
+const usage = { inputTokens: 1000, outputTokens: 500, cacheReadTokens: 0, cacheCreationTokens: 0 };
+
+const draft: PaperDraftT = {
+  rejected: false,
+  reason: null,
+  title: "이산수학 연습 시험지",
+  groups: [
+    {
+      no: 1,
+      points: 40,
+      part: "Ⅰ. 함수",
+      topic: "단사·전사",
+      difficulty: "보통",
+      evidence: "전사이면 공역의 모든 원소가 치역에 있다.",
+      evidencePage: null,
+      intro: "각 함수가 어떤 함수인지 고르시오.",
+      figure: null,
+      items: [
+        {
+          label: "(1)",
+          prompt: "f: Z→Z, f(x) = x + 1",
+          stem: "정수에서 정수로 가는 함수 f(x) = x + 1은 어떤 함수인지 고르시오.",
+          format: "select",
+          options: ["단사 함수만", "전사 함수만", "전단사 함수", "둘 다 아님"],
+          variable: null,
+          compute: null,
+          recurrence: null,
+          steps: ["x+1=y+1이면 x=y라 단사", "모든 y는 x=y-1에서 나와 전사"],
+          answer: "전단사 함수",
+          explanation: "단사이면서 전사라 전단사다. 정수 전체에서 1을 빼도 정수다.",
+          trap: null,
+        },
+        {
+          label: "(2)",
+          prompt: "C(5,2)",
+          stem: "이항 계수 C(5,2)의 값을 구하시오.",
+          format: "number",
+          options: null,
+          variable: null,
+          compute: null,
+          recurrence: null,
+          steps: ["5·4/2 = 10"],
+          answer: "10",
+          explanation: "5개 중 2개를 고르는 경우의 수는 5·4/2 = 10이다.",
+          trap: "순서를 세서 20으로 적는 실수",
+        },
+      ],
+    },
+    {
+      no: 2,
+      points: 60,
+      part: "Ⅱ. 그래프",
+      topic: "다익스트라",
+      difficulty: "보통",
+      evidence: "다익스트라 알고리즘은 시작 정점에서 가장 가까운 정점부터 확정한다.",
+      evidencePage: null,
+      intro: "다음 그래프에서 a부터 다익스트라 알고리즘을 적용하시오.",
+      figure: {
+        kind: "graph",
+        directed: false,
+        binary: false,
+        nodes: ["a", "b", "c"],
+        edges: [
+          { from: "a", to: "b", weight: 1, side: null },
+          { from: "b", to: "c", weight: 2, side: null },
+          { from: "a", to: "c", weight: 5, side: null },
+        ],
+        caption: null,
+      },
+      items: [
+        {
+          label: "(1)",
+          prompt: "a에서 c까지의 최단 거리",
+          stem: "그림의 그래프에서 a에서 c까지의 최단 거리를 구하시오.",
+          format: "number",
+          options: null,
+          variable: null,
+          compute: { algo: "dijkstra-distance", source: "a", target: "c", lexicographic: false },
+          recurrence: null,
+          steps: ["a-b 1", "b-c 2를 더해 3, 직행 5보다 짧다"],
+          answer: "3",
+          explanation: "a-b-c가 1+2 = 3으로 직행 5보다 짧다.",
+          trap: null,
+        },
+      ],
+    },
+  ],
+};
+
+function resolveReply(answers: { id: number; answer: string | null }[]) {
+  return {
+    text: JSON.stringify({ answers: answers.map((a) => ({ ...a, reason: null })) }),
+    usage,
+    modelId: "gemini-3.5-flash-lite",
+  };
+}
+
+describe("generateExamPaper", () => {
+  beforeEach(() => generateMock.mockReset());
+
+  it("asks for about 2.5 blanks per group", () => {
+    expect(targetGroupCount(10)).toBe(4);
+    expect(targetGroupCount(2)).toBe(2);
+    expect(targetGroupCount(50)).toBe(10);
+  });
+
+  it("re-solves only unchecked blanks and keeps the ones that agree", async () => {
+    generateMock
+      .mockResolvedValueOnce({ text: JSON.stringify(draft), usage, modelId: "claude-haiku-5-5" })
+      .mockImplementationOnce(async (input: { userInput: string; tool: string }) => {
+        expect(input.tool).toBe("quiz-resolve");
+        const { items } = JSON.parse(input.userInput) as { items: { id: number }[] };
+        // The computed Dijkstra blank is not sent; the keys never are.
+        expect(items.map((i) => i.id)).toEqual([1, 2]);
+        expect(input.userInput).not.toContain('전단사 함수","explanation');
+        return resolveReply([
+          { id: 1, answer: "전단사 함수" },
+          { id: 2, answer: "20" },
+        ]);
+      });
+
+    const result = await generateExamPaper({
+      materialText: SOURCE,
+      title: "이산수학",
+      difficulty: "보통",
+      requestedCount: 3,
+    });
+    if (!result.ok) throw new Error(result.error);
+    expect(result.questions.map((q) => q.paper?.prompt)).toEqual([
+      "f: Z→Z, f(x) = x + 1",
+      "a에서 c까지의 최단 거리",
+    ]);
+    expect(result.questions.map((q) => q.id)).toEqual([1, 2]);
+    expect(result.questions[1].paper?.group.no).toBe(2);
+    expect(result.questions[0].paper?.header?.totalPoints).toBe(100);
+    expect(result.dropped).toEqual([
+      { group: 1, label: "(2)", reason: "다시 풀어 본 답과 정답이 다름" },
+    ]);
+    expect(result.serverChecked).toBe(1);
+    expect(result.resolve).toMatchObject({ checked: 2, disagreed: 1, technicalFailure: false });
+    expect(result.costUsd).toBeGreaterThan(0);
+  });
+
+  it("drops every unconfirmed blank when the re-solve call fails", async () => {
+    generateMock
+      .mockResolvedValueOnce({ text: JSON.stringify(draft), usage, modelId: "claude-haiku-5-5" })
+      .mockRejectedValueOnce(new Error("provider down"));
+    const result = await generateExamPaper({
+      materialText: SOURCE,
+      title: "이산수학",
+      difficulty: "보통",
+      requestedCount: 3,
+    });
+    if (!result.ok) throw new Error(result.error);
+    expect(result.questions).toHaveLength(1);
+    expect(result.questions[0].paper?.compute?.algo).toBe("dijkstra-distance");
+    expect(result.resolve.technicalFailure).toBe(true);
+  });
+
+  it("drops a group whose evidence is not in the source", async () => {
+    const invented = structuredClone(draft);
+    invented.groups[1].evidence = "벨만-포드 알고리즘은 음수 가중치를 처리한다고 자료에 적혀 있다.";
+    generateMock
+      .mockResolvedValueOnce({ text: JSON.stringify(invented), usage, modelId: "claude-haiku-5-5" })
+      .mockResolvedValueOnce(
+        resolveReply([
+          { id: 1, answer: "전단사 함수" },
+          { id: 2, answer: "10" },
+        ]),
+      );
+    const result = await generateExamPaper({
+      materialText: SOURCE,
+      title: "이산수학",
+      difficulty: "보통",
+      requestedCount: 3,
+    });
+    if (!result.ok) throw new Error(result.error);
+    expect(result.questions).toHaveLength(2);
+    expect(result.dropped.map((d) => d.reason)).toEqual(["근거 인용이 자료에 없음"]);
+    expect(result.questions[0].paper?.header?.totalPoints).toBe(40);
+  });
+
+  it("returns 422 when the model rejects the source", async () => {
+    generateMock.mockResolvedValueOnce({
+      text: JSON.stringify({ rejected: true, reason: "본문 부족", title: "없음", groups: [] }),
+      usage,
+      modelId: "claude-haiku-5-5",
+    });
+    const result = await generateExamPaper({
+      materialText: SOURCE,
+      title: "이산수학",
+      difficulty: "보통",
+      requestedCount: 3,
+    });
+    expect(result).toMatchObject({ ok: false, status: 422 });
+  });
+});

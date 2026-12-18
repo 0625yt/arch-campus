@@ -24,8 +24,25 @@ const GraphNode = z.object({
 const GraphEdge = z.object({
   from: NODE_ID,
   to: NODE_ID,
-  weight: z.number().finite().min(-999).max(999).optional(),
+  /** At most two decimal places, so solvers add exact hundredths (0.1 + 0.2 = 0.3). */
+  weight: z
+    .number()
+    .finite()
+    .min(-999)
+    .max(999)
+    .refine((w) => Math.abs(w * 100 - Math.round(w * 100)) < 1e-6, "two decimal places at most")
+    .optional(),
 });
+
+/** Graders read names case-insensitively, so "a" and "A" cannot both be nodes. */
+function checkDistinctNames(ids: string[], ctx: z.RefinementCtx) {
+  const seen = new Set<string>();
+  for (const id of ids) {
+    const key = id.toLowerCase();
+    if (seen.has(key)) ctx.addIssue({ code: "custom", message: `duplicate node ${id}` });
+    seen.add(key);
+  }
+}
 
 export const GraphFigure = z
   .object({
@@ -36,11 +53,11 @@ export const GraphFigure = z
     caption: z.string().max(40).optional(),
   })
   .superRefine((graph, ctx) => {
-    const ids = new Set<string>();
-    for (const node of graph.nodes) {
-      if (ids.has(node.id)) ctx.addIssue({ code: "custom", message: `duplicate node ${node.id}` });
-      ids.add(node.id);
-    }
+    checkDistinctNames(
+      graph.nodes.map((n) => n.id),
+      ctx,
+    );
+    const ids = new Set(graph.nodes.map((n) => n.id));
     const pairs = new Set<string>();
     for (const edge of graph.edges) {
       if (!ids.has(edge.from) || !ids.has(edge.to))
@@ -87,6 +104,7 @@ export const TreeFigure = z
       }
     }
     if (seen.size > 20) ctx.addIssue({ code: "custom", message: "tree is too large" });
+    checkDistinctNames([...seen], ctx);
     for (const key of Object.keys(tree.children)) {
       if (!seen.has(key))
         ctx.addIssue({ code: "custom", message: `${key} is not reachable from the root` });
@@ -135,6 +153,32 @@ export const COMPUTE_ALGOS = [
   "hamilton-circuit",
 ] as const;
 export type ComputeAlgo = (typeof COMPUTE_ALGOS)[number];
+
+/** The answer format and figure each computed answer comes in. */
+export const COMPUTE_SHAPE: Record<
+  ComputeAlgo,
+  { format: AnswerFormat; figure: "graph" | "tree" }
+> = {
+  "dijkstra-order": { format: "sequence", figure: "graph" },
+  "dijkstra-path": { format: "sequence", figure: "graph" },
+  "dijkstra-distance": { format: "number", figure: "graph" },
+  "kruskal-order": { format: "edge-sequence", figure: "graph" },
+  "prim-order": { format: "edge-sequence", figure: "graph" },
+  "mst-weight": { format: "number", figure: "graph" },
+  "dfs-order": { format: "sequence", figure: "graph" },
+  "dfs-edges": { format: "edges", figure: "graph" },
+  "bfs-order": { format: "sequence", figure: "graph" },
+  "bfs-edges": { format: "edges", figure: "graph" },
+  inorder: { format: "sequence", figure: "tree" },
+  preorder: { format: "sequence", figure: "tree" },
+  postorder: { format: "sequence", figure: "tree" },
+  "tree-height": { format: "number", figure: "tree" },
+  "leaf-count": { format: "number", figure: "tree" },
+  "edge-count": { format: "number", figure: "graph" },
+  "euler-path": { format: "ox", figure: "graph" },
+  "euler-circuit": { format: "ox", figure: "graph" },
+  "hamilton-circuit": { format: "ox", figure: "graph" },
+};
 
 export const ComputeSpec = z.object({
   algo: z.enum(COMPUTE_ALGOS),
@@ -191,14 +235,39 @@ export const PaperItem = z
     compute: ComputeSpec.optional(),
     /** Lets the server check an expression answer against the recurrence it solves. */
     recurrence: RecurrenceSpec.optional(),
+    /** Worked solution steps, shown after grading. Never sent to the solving view. */
+    steps: z.array(z.string().min(1).max(200)).max(8).optional(),
   })
   .superRefine((item, ctx) => {
     if (item.format === "select" && !item.options)
       ctx.addIssue({ code: "custom", message: "select needs options" });
     if (item.format === "expression" && !item.variable)
       ctx.addIssue({ code: "custom", message: "expression needs a variable" });
-    if (item.compute && !item.figure && !item.group.figure)
-      ctx.addIssue({ code: "custom", message: "compute needs a figure" });
+    if (item.options) {
+      const seen = new Set<string>();
+      for (const option of item.options) {
+        // The select grader ignores spacing and case, so "x y" and "XY" would grade alike.
+        const key = option.normalize("NFKC").replace(/\s+/gu, "").toLowerCase();
+        if (seen.has(key)) ctx.addIssue({ code: "custom", message: `duplicate option ${option}` });
+        seen.add(key);
+      }
+    }
+    const figure = item.figure ?? item.group.figure;
+    if (item.compute) {
+      const shape = COMPUTE_SHAPE[item.compute.algo];
+      if (!figure) ctx.addIssue({ code: "custom", message: "compute needs a figure" });
+      else if (figure.kind !== shape.figure)
+        ctx.addIssue({ code: "custom", message: `${item.compute.algo} needs a ${shape.figure}` });
+      else if (item.compute.algo === "inorder" && figure.kind === "tree" && !figure.binary)
+        ctx.addIssue({ code: "custom", message: "inorder needs a binary tree" });
+      if (item.format !== shape.format)
+        ctx.addIssue({
+          code: "custom",
+          message: `${item.compute.algo} answers in ${shape.format}, not ${item.format}`,
+        });
+    }
+    if (item.recurrence && item.format !== "expression")
+      ctx.addIssue({ code: "custom", message: "recurrence answers are expressions" });
   });
 export type PaperItemT = z.infer<typeof PaperItem>;
 

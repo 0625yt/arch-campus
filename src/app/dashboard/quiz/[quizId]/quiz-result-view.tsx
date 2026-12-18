@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ExamFigure } from "@/components/exam-figure";
+import { PaperSolution } from "@/components/exam-paper-question";
 import { ExamRubricFeedback } from "@/components/exam-rubric-feedback";
 import { QuizQuestionPrompt } from "@/components/quiz-passage";
 import { SelfAssessmentControl } from "@/components/self-assessment-control";
@@ -22,6 +23,9 @@ export interface ResultQuestion {
   visual?: QuizVisual | null;
   /** Graph or tree an exam-paper question is answered from. */
   figure?: ExamFigureT;
+  /** Exam-paper worked solution and the usual mistake. */
+  steps?: string[];
+  trap?: string;
   choices: { key: string; text: string; sourceLabel?: string }[] | null;
   answer: string;
   submitted: string | null;
@@ -395,6 +399,7 @@ function ResultCard({ q, idx }: { q: ResultQuestion; idx: number }) {
 
       <div className="mt-4 rounded-[18px] bg-[var(--color-apple-pearl)] p-4">
         <p className="text-[12px] wght-560 text-[var(--color-apple-muted)]">풀이</p>
+        <PaperSolution steps={q.steps} trap={q.trap} />
         <p className="mt-2 text-[13px] leading-[1.6] text-[var(--color-apple-ink)]">
           {q.explanation}
         </p>

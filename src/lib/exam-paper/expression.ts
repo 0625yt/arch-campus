@@ -46,7 +46,7 @@ const SUPERSCRIPT: Record<string, string> = {
 };
 
 /** Normalizes look-alike characters and strips a leading "a_n =" or "f^-1(x) =". */
-export function normalizeExpression(raw: string): string {
+export function normalizeExpression(raw: string, variable?: "n" | "x"): string {
   let text = raw
     // Superscripts must become exponents before NFKC turns 3ⁿ into 3n.
     .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹ⁿˣ⁺⁻⁽⁾]+/gu, (run) => `^(${[...run].map((c) => SUPERSCRIPT[c]).join("")})`)
@@ -61,12 +61,12 @@ export function normalizeExpression(raw: string): string {
     .replace(/\\left|\\right|\\,|\$/gu, "")
     .trim();
   // Only a name may stand left of "=" ("a_n =", "f(x) =", "f^-1(x) ="), and only once:
-  // "2x = x + 1" is an equation, not an answer.
+  // "2x = x + 1" and "x = x + 1" are equations, not answers.
   const parts = text.split("=");
   if (parts.length > 2) throw new ExpressionError("more than one =");
   if (parts.length === 2) {
     const left = parts[0].replace(/\s+/gu, "").replace(/[ₙ]/gu, "n");
-    if (!/^[A-Za-z](?:_?\(?[nx]\)?|\^\(?-1\)?\([nx]\)|\([nx]\))?$/u.test(left))
+    if (!/^[A-Za-z](?:_?\(?[nx]\)?|\^\(?-1\)?\([nx]\)|\([nx]\))?$/u.test(left) || left === variable)
       throw new ExpressionError("left side is not a name");
     text = parts[1];
   }
@@ -230,17 +230,29 @@ function evaluate(node: Node, value: number): number {
 export type CompiledExpression = (value: number) => number;
 
 export function compileExpression(raw: string, variable: "n" | "x"): CompiledExpression {
-  const text = normalizeExpression(raw);
+  const text = normalizeExpression(raw, variable);
   if (!text) throw new ExpressionError("empty");
   if (text.length > 200) throw new ExpressionError("too long");
   const tree = parse(tokenize(text, variable));
   return (value: number) => evaluate(tree, value);
 }
 
-const SAMPLE_POINTS: Record<"n" | "x", number[]> = {
+const FIXED_POINTS: Record<"n" | "x", number[]> = {
   n: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
   x: [-9.3, -4.1, -2.5, -1, -0.3, 0.5, 1.7, 2, 3.2, 4.5, 6.1, 9.4, 12.7],
 };
+
+/**
+ * Fixed points catch the usual slips; fresh random points on every call keep a crafted
+ * answer (say, a polynomial with a root at every fixed point) from passing.
+ */
+function samplePoints(variable: "n" | "x", random: () => number): number[] {
+  const extra =
+    variable === "n"
+      ? Array.from({ length: 8 }, () => 10 + Math.floor(random() * 31))
+      : Array.from({ length: 10 }, () => Math.round((random() * 200 - 100) * 1000) / 1000);
+  return [...FIXED_POINTS[variable], ...extra];
+}
 
 function close(a: number, b: number): boolean {
   if (a === b) return true;
@@ -248,15 +260,19 @@ function close(a: number, b: number): boolean {
   return Math.abs(a - b) <= 1e-9 * scale;
 }
 
+const MIN_COMPARED = 5;
+
 /**
- * True when the submitted expression agrees with the key wherever the key is defined, on at
- * least three sample points. Being undefined where the key is defined is a mismatch, so
- * sqrt(x)*sqrt(x) is not x on the reals.
+ * True when the two expressions agree on every sample point where they are compared.
+ * Being undefined where the key is defined is a mismatch, so sqrt(x)*sqrt(x) is not x on
+ * the reals; for x the reverse holds too, so a function's domain must match. A narrow
+ * domain such as sqrt(x-10) gets extra points until enough of them fall inside it.
  */
 export function expressionsEquivalent(
   expected: string,
   submitted: string,
   variable: "n" | "x",
+  random: () => number = Math.random,
 ): boolean {
   let f: CompiledExpression;
   let g: CompiledExpression;
@@ -267,12 +283,21 @@ export function expressionsEquivalent(
     return false;
   }
   let compared = 0;
-  for (const point of SAMPLE_POINTS[variable]) {
+  const check = (point: number): boolean => {
     const a = f(point);
-    if (!Number.isFinite(a)) continue;
     const b = g(point);
+    if (!Number.isFinite(a)) return variable === "n" || !Number.isFinite(b);
     if (!Number.isFinite(b) || !close(a, b)) return false;
     compared++;
+    return true;
+  };
+  for (const point of samplePoints(variable, random)) if (!check(point)) return false;
+  for (let tries = 0; compared < MIN_COMPARED && tries < 60; tries++) {
+    const point =
+      variable === "n"
+        ? Math.floor(random() * 60)
+        : Math.round((random() * 2000 - 1000) * 1000) / 1000;
+    if (!check(point)) return false;
   }
-  return compared >= 3;
+  return compared >= MIN_COMPARED;
 }

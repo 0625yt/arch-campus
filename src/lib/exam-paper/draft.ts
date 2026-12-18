@@ -1,0 +1,311 @@
+import { z } from "zod";
+import type { QuizQuestionT } from "@/lib/schemas";
+import { QuizQuestion } from "@/lib/schemas";
+import { gradePaperAnswer } from "./answer-grade";
+import {
+  ANSWER_FORMATS,
+  COMPUTE_ALGOS,
+  ExamFigure,
+  type ExamFigureT,
+  FORMAT_HINT,
+  type PaperHeaderT,
+  PaperItem,
+  type PaperItemT,
+} from "./schema";
+import { checkPaperAnswer } from "./solve";
+
+/**
+ * What the model writes for an exam paper, and how it becomes stored QuizQuestions.
+ *
+ * Field order is deliberate: evidence → intro → figure → per item (prompt → steps → answer).
+ * The model works the solution out before it commits to an answer, and the server then
+ * replaces nothing silently: a computed or recurrence answer that disagrees drops the item.
+ * Provider JSON schemas stay simple: no unions, records or defaults; absent values are null.
+ */
+
+const DraftEdge = z.object({
+  from: z.string().min(1).max(3),
+  to: z.string().min(1).max(3),
+  weight: z.number().nullable(),
+  side: z
+    .enum(["left", "right"])
+    .nullable()
+    .describe("Binary trees only: which child slot `to` takes under `from`. Otherwise null."),
+});
+
+const DraftFigure = z.object({
+  kind: z.enum(["graph", "tree"]),
+  directed: z.boolean().describe("Graphs only. Trees: false."),
+  binary: z.boolean().describe("Trees only: true for a binary tree. Graphs: false."),
+  nodes: z
+    .array(z.string().min(1).max(3))
+    .min(2)
+    .max(12)
+    .describe("Node ids, 1-3 letters or digits. A tree lists its root first."),
+  edges: z
+    .array(DraftEdge)
+    .min(1)
+    .max(30)
+    .describe("Graph edges, or tree parent→child links in left-to-right order."),
+  caption: z.string().max(40).nullable(),
+});
+
+const DraftCompute = z.object({
+  algo: z.enum(COMPUTE_ALGOS),
+  source: z.string().max(3).nullable(),
+  target: z.string().max(3).nullable(),
+  lexicographic: z
+    .boolean()
+    .describe("True only when the question text states the 사전적 순서 tie rule."),
+});
+
+const DraftRecurrence = z.object({
+  coefficients: z
+    .array(z.number())
+    .min(1)
+    .max(3)
+    .describe("a_n = c1·a_{n-1} + c2·a_{n-2} (+ c3·a_{n-3})"),
+  initial: z
+    .array(z.object({ n: z.number().int(), value: z.number() }))
+    .min(1)
+    .max(3),
+});
+
+const DraftItem = z.object({
+  label: z.string().max(12).nullable().describe('Sub-question label such as "(1)", or null.'),
+  prompt: z.string().min(1).max(300).describe("Short line shown under the group."),
+  stem: z
+    .string()
+    .min(15)
+    .max(400)
+    .describe("The same sub-question as one self-contained sentence, for wrong-answer notes."),
+  format: z.enum(ANSWER_FORMATS),
+  options: z.array(z.string().min(1).max(80)).max(8).nullable(),
+  variable: z.enum(["n", "x"]).nullable(),
+  compute: DraftCompute.nullable(),
+  recurrence: DraftRecurrence.nullable(),
+  steps: z
+    .array(z.string().min(2).max(200))
+    .min(1)
+    .max(6)
+    .describe("Worked solution, one step per line, written before the answer."),
+  answer: z.string().min(1).max(200),
+  explanation: z.string().min(20).max(500).describe("Why the answer holds, in 1-3 sentences."),
+  trap: z.string().max(300).nullable().describe("The mistake students most often make here."),
+});
+
+const DraftGroup = z.object({
+  no: z.number().int().min(1).max(20),
+  points: z.number().min(1).max(100),
+  part: z.string().max(60).nullable(),
+  topic: z.string().min(1).max(60),
+  difficulty: z.enum(["쉬움", "보통", "어려움"]),
+  evidence: z
+    .string()
+    .min(10)
+    .max(2000)
+    .describe("A contiguous verbatim source excerpt the group is built on."),
+  evidencePage: z.number().int().positive().nullable(),
+  intro: z.string().min(5).max(1200).describe("Instruction or problem statement for the group."),
+  figure: DraftFigure.nullable(),
+  items: z.array(DraftItem).min(1).max(6),
+});
+
+export const PaperDraftSchema = z.object({
+  rejected: z.boolean(),
+  reason: z.string().nullable(),
+  title: z.string().min(2).max(80),
+  groups: z.array(DraftGroup).max(12),
+});
+export type PaperDraftT = z.infer<typeof PaperDraftSchema>;
+export type DraftGroupT = z.infer<typeof DraftGroup>;
+export type DraftFigureT = z.infer<typeof DraftFigure>;
+
+export interface DroppedDraftItem {
+  group: number;
+  label: string | null;
+  reason: string;
+}
+
+/** Converts the model's figure to the stored figure; null when it is not a valid drawing. */
+export function toFigure(draft: DraftFigureT): ExamFigureT | null {
+  const nodes = [...new Set(draft.nodes.map((id) => id.trim()))];
+  if (draft.kind === "graph") {
+    const parsed = ExamFigure.safeParse({
+      kind: "graph",
+      directed: draft.directed,
+      nodes: nodes.map((id) => ({ id })),
+      edges: draft.edges.map((e) => ({
+        from: e.from.trim(),
+        to: e.to.trim(),
+        ...(e.weight === null ? {} : { weight: e.weight }),
+      })),
+      ...(draft.caption ? { caption: draft.caption } : {}),
+    });
+    return parsed.success ? parsed.data : null;
+  }
+
+  // Tree: the root is the one node nobody points to.
+  const childIds = new Set(draft.edges.map((e) => e.to.trim()));
+  const roots = nodes.filter((id) => !childIds.has(id));
+  if (roots.length !== 1) return null;
+  const children: Record<string, (string | null)[]> = {};
+  for (const edge of draft.edges) {
+    const from = edge.from.trim();
+    const to = edge.to.trim();
+    children[from] ??= [];
+    const kids = children[from];
+    if (draft.binary && edge.side) {
+      const slot = edge.side === "left" ? 0 : 1;
+      while (kids.length <= slot) kids.push(null);
+      if (kids[slot] !== null) return null;
+      kids[slot] = to;
+    } else {
+      kids.push(to);
+    }
+  }
+  // A binary node with only a left child keeps a one-slot list; trailing nulls carry nothing.
+  for (const [id, kids] of Object.entries(children)) {
+    while (kids.length && kids[kids.length - 1] === null) kids.pop();
+    if (!kids.length) delete children[id];
+  }
+  const parsed = ExamFigure.safeParse({
+    kind: "tree",
+    root: roots[0],
+    children,
+    binary: draft.binary,
+    ...(draft.caption ? { caption: draft.caption } : {}),
+  });
+  if (!parsed.success) return null;
+  // Every listed node must hang off the root.
+  const reached = new Set([roots[0], ...draft.edges.map((e) => e.to.trim())]);
+  return nodes.every((id) => reached.has(id)) ? parsed.data : null;
+}
+
+/**
+ * Flattens a draft into QuizQuestions, keeping only blanks whose answer the server could
+ * confirm or at least parse in its own format. Ids start at `firstId`.
+ */
+export function draftToQuestions(
+  draft: PaperDraftT,
+  options: { firstId?: number; minutes?: number; scope?: string } = {},
+): { questions: QuizQuestionT[]; dropped: DroppedDraftItem[] } {
+  const questions: QuizQuestionT[] = [];
+  const dropped: DroppedDraftItem[] = [];
+  let id = options.firstId ?? 1;
+  const groups = [...draft.groups].sort((a, b) => a.no - b.no);
+
+  groups.forEach((group, groupIndex) => {
+    const no = groupIndex + 1;
+    const figure = group.figure ? toFigure(group.figure) : undefined;
+    if (figure === null) {
+      for (const item of group.items)
+        dropped.push({ group: no, label: item.label, reason: "그림 데이터가 올바르지 않음" });
+      return;
+    }
+    const itemPoints = Math.round((group.points / group.items.length) * 100) / 100;
+    for (const item of group.items) {
+      const reject = (reason: string) => dropped.push({ group: no, label: item.label, reason });
+      const parsedItem = PaperItem.safeParse({
+        group: {
+          no,
+          points: group.points,
+          ...(group.part ? { part: group.part } : {}),
+          intro: group.intro,
+          ...(figure ? { figure } : {}),
+        },
+        ...(item.label ? { label: item.label } : {}),
+        prompt: item.prompt,
+        format: item.format,
+        ...(item.options?.length ? { options: item.options } : {}),
+        ...(item.variable ? { variable: item.variable } : {}),
+        ...(FORMAT_HINT[item.format] ? { inputHint: FORMAT_HINT[item.format] } : {}),
+        points: itemPoints,
+        ...(item.compute
+          ? {
+              compute: {
+                algo: item.compute.algo,
+                ...(item.compute.source ? { source: item.compute.source } : {}),
+                ...(item.compute.target ? { target: item.compute.target } : {}),
+                ...(item.compute.lexicographic ? { ties: "lexicographic" as const } : {}),
+              },
+            }
+          : {}),
+        ...(item.recurrence ? { recurrence: item.recurrence } : {}),
+        steps: item.steps,
+      });
+      if (!parsedItem.success) {
+        reject("문항 형식 정보가 올바르지 않음");
+        continue;
+      }
+      let paper: PaperItemT = parsedItem.data;
+      // A tie rule the student never reads cannot decide the answer.
+      if (paper.compute?.ties && !statesTieRule(`${group.intro} ${item.prompt} ${item.stem}`))
+        paper = { ...paper, compute: { ...paper.compute, ties: undefined } };
+      const verdict = checkItemAnswer(paper, item.answer);
+      if (verdict) {
+        reject(verdict);
+        continue;
+      }
+      const question = QuizQuestion.safeParse({
+        id,
+        kind: "short-answer",
+        difficulty: group.difficulty,
+        topic: group.topic,
+        stem: item.stem,
+        choices: null,
+        answer: item.answer.trim(),
+        explanation: item.explanation,
+        evidence: group.evidence,
+        evidencePage: group.evidencePage,
+        trapAnalysis: item.trap,
+        paper,
+      });
+      if (!question.success) {
+        reject("문항 저장 형식에 맞지 않음");
+        continue;
+      }
+      questions.push(question.data);
+      id++;
+    }
+  });
+
+  if (questions.length) {
+    const groupsKept = new Map(questions.map((q) => [q.paper!.group.no, q.paper!.group.points]));
+    const header: PaperHeaderT = {
+      title: draft.title,
+      ...(options.scope ? { scope: options.scope.slice(0, 200) } : {}),
+      ...(options.minutes ? { minutes: options.minutes } : {}),
+      totalPoints: [...groupsKept.values()].reduce((sum, p) => sum + p, 0),
+    };
+    questions[0] = { ...questions[0], paper: { ...questions[0].paper!, header } };
+  }
+  return { questions, dropped };
+}
+
+/**
+ * Server-side answer check for a freshly generated blank. Returns why the blank is dropped,
+ * or null when the answer stands.
+ */
+export function checkItemAnswer(paper: PaperItemT, answer: string): string | null {
+  // The key must be readable in its own answer format, or no student answer can match it.
+  if (!gradePaperAnswer(paper, answer, answer).correct) return "정답이 답 형식으로 읽히지 않음";
+  if (paper.format === "select" && !paper.options?.some((o) => sameOption(o, answer)))
+    return "정답이 보기 안에 없음";
+  if (paper.format === "expression" && !paper.recurrence && /[=]/u.test(answer))
+    return "식 정답에 등호가 들어감";
+  const check = checkPaperAnswer(paper, answer);
+  if (check.status === "failed")
+    return check.reason === "figure cannot answer this"
+      ? "그림으로 답이 하나로 정해지지 않음"
+      : "닫힌 식이 점화식과 맞지 않음";
+  if (check.status === "computed" && !check.agreed) return "서버 계산과 정답이 다름";
+  return null;
+}
+
+const sameOption = (a: string, b: string) =>
+  a.normalize("NFKC").replace(/\s+/gu, "") === b.normalize("NFKC").replace(/\s+/gu, "");
+
+/** The question text tells the student how ties are broken (사전적 순서, 알파벳 순서, ...). */
+export const statesTieRule = (text: string) =>
+  /사전\s*(?:식|적)|알파벳\s*순|번호가?\s*(?:작은|낮은)|이름\s*순/u.test(text);

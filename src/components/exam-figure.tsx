@@ -1,4 +1,6 @@
-import type { ReactElement } from "react";
+"use client";
+
+import { type ReactElement, useId } from "react";
 import type { ExamFigureT, GraphFigureT, TreeFigureT } from "@/lib/exam-paper/schema";
 
 /**
@@ -121,7 +123,8 @@ export function ExamFigure({ figure, className }: { figure: ExamFigureT; classNa
     lines = figure.edges;
   }
   const directed = figure.kind === "graph" && figure.directed;
-  const markerId = `arrow-${Math.abs(hash(label))}`;
+  // One id per drawing: the same figure on two result cards must not share a marker.
+  const markerId = `arrow-${useId().replace(/[^A-Za-z0-9_-]/gu, "")}`;
 
   return (
     <figure className={["my-3", className].filter(Boolean).join(" ")}>
@@ -170,9 +173,12 @@ export function ExamFigure({ figure, className }: { figure: ExamFigureT; classNa
           );
           const bend = throughNode ? 44 : twoWay ? 26 : 0;
           const blocked = bend > 0;
-          const weightAt = blocked
-            ? { x: mx + nx * (bend / 2 + 14), y: my + ny * (bend / 2 + 14) }
-            : { x: mx + nx * 10, y: my + ny * 10 };
+          const offset = blocked ? bend / 2 + 14 : 10;
+          // Keep the label inside the drawing even for an edge along its border.
+          const weightAt = {
+            x: clamp(mx + nx * offset, 10, W - 10),
+            y: clamp(my + ny * offset, 9, layout.height - 9),
+          };
           const marker = directed ? `url(#${markerId})` : undefined;
           let shape: ReactElement;
           if (blocked) {
@@ -266,8 +272,4 @@ function segmentDistance(point: Point, a: Point, b: Point): number {
   return Math.hypot(point.x - (a.x + t * dx), point.y - (a.y + t * dy));
 }
 
-function hash(text: string): number {
-  let h = 0;
-  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) | 0;
-  return h;
-}
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));

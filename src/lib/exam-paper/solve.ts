@@ -1,4 +1,4 @@
-import { compareIds, edgeKey, formatEdge, gradeFormat } from "./answer-grade";
+import { compareIds, edgeKey, formatEdge, gradePaperAnswer } from "./answer-grade";
 import { compileExpression } from "./expression";
 import {
   type ComputeSpecT,
@@ -20,22 +20,18 @@ import {
 
 interface Adjacent {
   to: string;
+  /** Weight in hundredths: the schema allows two decimal places, so sums stay exact. */
   weight: number;
 }
 
-/** Weights are compared with a tolerance, so 0.1 + 0.2 ties with 0.3. */
-const EPS = 1e-9;
-const same = (a: number, b: number) =>
-  Number.isFinite(a) && Number.isFinite(b)
-    ? Math.abs(a - b) <= EPS * Math.max(1, Math.abs(a), Math.abs(b))
-    : a === b;
-const less = (a: number, b: number) => a < b && !same(a, b);
+/** Weights are compared as whole hundredths, so 0.1 + 0.2 is exactly 0.3. */
+const hundredths = (weight: number | undefined) => Math.round((weight ?? 1) * 100);
 
 function adjacency(graph: GraphFigureT): Map<string, Adjacent[]> {
   const map = new Map<string, Adjacent[]>();
   for (const node of graph.nodes) map.set(node.id, []);
   for (const edge of graph.edges) {
-    const weight = edge.weight ?? 1;
+    const weight = hundredths(edge.weight);
     map.get(edge.from)!.push({ to: edge.to, weight });
     if (!graph.directed) map.get(edge.to)!.push({ to: edge.from, weight });
   }
@@ -47,12 +43,10 @@ const sortedIds = (graph: GraphFigureT) => graph.nodes.map((n) => n.id).sort(com
 
 export interface DijkstraRun {
   order: string[];
+  /** Distances in hundredths. */
   dist: Map<string, number>;
-  prev: Map<string, string>;
-  /** A pick had an equal-distance rival: the order depends on a tie rule. */
+  /** Two nodes shared the smallest tentative distance at a pick: the order needs a rule. */
   orderTied: boolean;
-  /** Nodes reached by more than one shortest path. */
-  multiPath: Set<string>;
 }
 
 export function dijkstra(graph: GraphFigureT, source: string): DijkstraRun | null {
@@ -62,47 +56,76 @@ export function dijkstra(graph: GraphFigureT, source: string): DijkstraRun | nul
   const dist = new Map<string, number>(
     sortedIds(graph).map((id) => [id, Number.POSITIVE_INFINITY]),
   );
-  const prev = new Map<string, string>();
-  const multiPath = new Set<string>();
   const done = new Set<string>();
   const order: string[] = [];
   let orderTied = false;
   dist.set(source, 0);
   while (done.size < dist.size) {
-    let pick: string | null = null;
-    for (const [id, d] of dist) {
-      if (done.has(id) || !Number.isFinite(d)) continue;
-      if (pick === null || less(d, dist.get(pick)!)) pick = id;
-      else if (same(d, dist.get(pick)!)) {
-        orderTied = true;
-        if (compareIds(id, pick) < 0) pick = id;
-      }
-    }
-    if (pick === null) break;
+    // Find the minimum first, then count who shares it: a larger value seen earlier in the
+    // scan is not a rival.
+    let min = Number.POSITIVE_INFINITY;
+    for (const [id, d] of dist) if (!done.has(id) && d < min) min = d;
+    if (!Number.isFinite(min)) break;
+    const candidates = [...dist].filter(([id, d]) => !done.has(id) && d === min);
+    if (candidates.length > 1) orderTied = true;
+    const pick = candidates.map(([id]) => id).sort(compareIds)[0];
     done.add(pick);
     order.push(pick);
     for (const { to, weight } of adj.get(pick)!) {
-      if (done.has(to)) continue;
-      const candidate = dist.get(pick)! + weight;
-      if (less(candidate, dist.get(to)!)) {
-        dist.set(to, candidate);
-        prev.set(to, pick);
-        if (multiPath.has(pick)) multiPath.add(to);
-        else multiPath.delete(to);
-      } else if (same(candidate, dist.get(to)!)) {
-        multiPath.add(to);
-      }
+      const candidate = min + weight;
+      if (candidate < dist.get(to)!) dist.set(to, candidate);
     }
   }
-  return { order, dist, prev, orderTied, multiPath };
+  return { order, dist, orderTied };
+}
+
+/**
+ * The shortest path to `target` when it is the only one: walking back from the target,
+ * every node must have exactly one tight incoming edge (dist[u] + w = dist[v]). Zero-weight
+ * edges into an already settled node count, so a later equal route is never missed.
+ */
+function uniqueShortestPath(
+  graph: GraphFigureT,
+  run: DijkstraRun,
+  source: string,
+  target: string,
+): string[] | null {
+  const incoming = new Map<string, { from: string; weight: number }[]>();
+  for (const edge of graph.edges) {
+    const weight = hundredths(edge.weight);
+    const add = (from: string, to: string) => {
+      if (!incoming.has(to)) incoming.set(to, []);
+      incoming.get(to)!.push({ from, weight });
+    };
+    add(edge.from, edge.to);
+    if (!graph.directed) add(edge.to, edge.from);
+  }
+  const path = [target];
+  const onPath = new Set([target]);
+  let node = target;
+  while (node !== source) {
+    const d = run.dist.get(node)!;
+    const tight = (incoming.get(node) ?? []).filter(
+      ({ from, weight }) => run.dist.get(from)! + weight === d,
+    );
+    if (tight.length !== 1 || onPath.has(tight[0].from)) return null;
+    node = tight[0].from;
+    onPath.add(node);
+    path.unshift(node);
+  }
+  return path;
 }
 
 interface PickedEdge {
   key: string;
+  /** Weight in hundredths. */
   weight: number;
 }
 
-/** Kruskal's picks in order; `tied` when equal weights made the order a matter of rule. */
+/**
+ * Kruskal's picks in order. `tied` when, within one weight, two or more edges could still
+ * join different components: then the order (or even the set) depends on a rule.
+ */
 function kruskal(graph: GraphFigureT): { picked: PickedEdge[]; tied: boolean } | null {
   if (graph.directed) return null;
   const parent = new Map(graph.nodes.map((n) => [n.id, n.id]));
@@ -111,61 +134,69 @@ function kruskal(graph: GraphFigureT): { picked: PickedEdge[]; tied: boolean } |
     return x;
   };
   const edges = graph.edges
-    .map((e) => ({ key: edgeKey(e.from, e.to, false), weight: e.weight ?? 1, e }))
-    .sort((a, b) => (same(a.weight, b.weight) ? compareIds(a.key, b.key) : a.weight - b.weight));
-  const tied = edges.some((edge, i) => i > 0 && same(edge.weight, edges[i - 1].weight));
+    .map((e) => ({ key: edgeKey(e.from, e.to, false), weight: hundredths(e.weight), e }))
+    .sort((a, b) => a.weight - b.weight || compareIds(a.key, b.key));
   const picked: PickedEdge[] = [];
-  for (const { key, weight, e } of edges) {
-    const x = find(e.from);
-    const y = find(e.to);
-    if (x === y) continue;
-    parent.set(x, y);
-    picked.push({ key, weight });
+  let tied = false;
+  for (let i = 0; i < edges.length; ) {
+    let j = i;
+    while (j < edges.length && edges[j].weight === edges[i].weight) j++;
+    const open = edges.slice(i, j).filter(({ e }) => find(e.from) !== find(e.to));
+    if (open.length > 1) tied = true;
+    for (const { key, weight, e } of open) {
+      const x = find(e.from);
+      const y = find(e.to);
+      if (x === y) continue;
+      parent.set(x, y);
+      picked.push({ key, weight });
+    }
+    i = j;
   }
   return picked.length === graph.nodes.length - 1 ? { picked, tied } : null;
 }
 
+/** Prim's picks in order; `tied` when two crossing edges share the smallest weight. */
 function prim(graph: GraphFigureT, source: string): { picked: PickedEdge[]; tied: boolean } | null {
-  if (graph.directed) return null;
+  if (graph.directed || !graph.nodes.some((n) => n.id === source)) return null;
   const inTree = new Set([source]);
   const picked: PickedEdge[] = [];
   let tied = false;
   while (inTree.size < graph.nodes.length) {
-    let best: (PickedEdge & { node: string }) | null = null;
-    for (const edge of graph.edges) {
-      const a = inTree.has(edge.from);
-      const b = inTree.has(edge.to);
-      if (a === b) continue;
-      const weight = edge.weight ?? 1;
-      const key = edgeKey(edge.from, edge.to, false);
-      const node = a ? edge.to : edge.from;
-      if (!best || less(weight, best.weight)) best = { key, weight, node };
-      else if (same(weight, best.weight)) {
-        tied = true;
-        if (compareIds(key, best.key) < 0) best = { key, weight, node };
-      }
-    }
-    if (!best) return null;
-    inTree.add(best.node);
-    picked.push(best);
+    const crossing = graph.edges
+      .filter((edge) => inTree.has(edge.from) !== inTree.has(edge.to))
+      .map((edge) => ({
+        key: edgeKey(edge.from, edge.to, false),
+        weight: hundredths(edge.weight),
+        node: inTree.has(edge.from) ? edge.to : edge.from,
+      }));
+    if (!crossing.length) return null;
+    const min = Math.min(...crossing.map((c) => c.weight));
+    const best = crossing.filter((c) => c.weight === min).sort((a, b) => compareIds(a.key, b.key));
+    if (best.length > 1) tied = true;
+    inTree.add(best[0].node);
+    picked.push({ key: best[0].key, weight: best[0].weight });
   }
   return { picked, tied };
 }
 
+/** DFS or BFS in name order; `tied` when a step had two unvisited neighbours to choose from. */
 function traverse(graph: GraphFigureT, source: string, kind: "dfs" | "bfs") {
   const adj = adjacency(graph);
   if (!adj.has(source)) return null;
   const order: string[] = [];
   const edges: string[] = [];
   const seen = new Set<string>();
+  let tied = false;
   if (kind === "dfs") {
     const visit = (node: string) => {
       seen.add(node);
       order.push(node);
-      for (const { to } of adj.get(node)!) {
-        if (seen.has(to)) continue;
-        edges.push(edgeKey(node, to, graph.directed));
-        visit(to);
+      for (;;) {
+        const next = adj.get(node)!.filter(({ to }) => !seen.has(to));
+        if (!next.length) return;
+        if (next.length > 1) tied = true;
+        edges.push(edgeKey(node, next[0].to, graph.directed));
+        visit(next[0].to);
       }
     };
     visit(source);
@@ -175,15 +206,16 @@ function traverse(graph: GraphFigureT, source: string, kind: "dfs" | "bfs") {
     while (queue.length) {
       const node = queue.shift()!;
       order.push(node);
-      for (const { to } of adj.get(node)!) {
-        if (seen.has(to)) continue;
+      const next = adj.get(node)!.filter(({ to }) => !seen.has(to));
+      if (next.length > 1) tied = true;
+      for (const { to } of next) {
         seen.add(to);
         edges.push(edgeKey(node, to, graph.directed));
         queue.push(to);
       }
     }
   }
-  return { order, edges };
+  return { order, edges, tied };
 }
 
 /** Connected over every node, isolated ones included (weakly, for directed graphs). */
@@ -287,7 +319,7 @@ function leaves(tree: TreeFigureT): number {
 
 const dash = (ids: string[]) => ids.join("-");
 const comma = (keys: string[]) => keys.map(formatEdge).join(", ");
-const formatNumber = (value: number) => String(Math.round(value * 1e9) / 1e9);
+const formatHundredths = (value: number) => String(value / 100);
 const ox = (value: boolean) => (value ? "O" : "X");
 
 export function solveCompute(figure: ExamFigureT, spec: ComputeSpecT): string | null {
@@ -314,12 +346,10 @@ export function solveCompute(figure: ExamFigureT, spec: ComputeSpecT): string | 
       const run = dijkstra(graph, source);
       const distance = run?.dist.get(spec.target);
       if (!run || distance === undefined || !Number.isFinite(distance)) return null;
-      if (spec.algo === "dijkstra-distance") return formatNumber(distance);
+      if (spec.algo === "dijkstra-distance") return formatHundredths(distance);
       // Two equally short paths make "the shortest path" ill posed: no tie rule fixes it.
-      if (run.multiPath.has(spec.target)) return null;
-      const path = [spec.target];
-      while (path[0] !== source) path.unshift(run.prev.get(path[0])!);
-      return dash(path);
+      const path = uniqueShortestPath(graph, run, source, spec.target);
+      return path ? dash(path) : null;
     }
     case "kruskal-order": {
       const run = kruskal(graph);
@@ -332,18 +362,17 @@ export function solveCompute(figure: ExamFigureT, spec: ComputeSpecT): string | 
       return comma(run.picked.map((p) => p.key));
     }
     case "mst-weight": {
+      // The total is the same for every minimum spanning tree, ties or not.
       const run = kruskal(graph);
       if (!run) return null;
-      return formatNumber(run.picked.reduce((sum, p) => sum + p.weight, 0));
+      return formatHundredths(run.picked.reduce((sum, p) => sum + p.weight, 0));
     }
     case "dfs-order":
     case "dfs-edges":
     case "bfs-order":
     case "bfs-edges": {
-      // Visiting order always depends on which neighbour goes first.
-      if (!lexicographic) return null;
       const run = traverse(graph, source, spec.algo.startsWith("dfs") ? "dfs" : "bfs");
-      if (!run) return null;
+      if (!run || (run.tied && !lexicographic)) return null;
       return spec.algo.endsWith("order") ? dash(run.order) : comma(run.edges);
     }
     case "edge-count":
@@ -382,10 +411,20 @@ export function recurrenceTerms(
   return terms;
 }
 
-export function closedFormMatchesRecurrence(spec: RecurrenceSpecT, closedForm: string): boolean {
+export function closedFormMatchesRecurrence(
+  spec: RecurrenceSpecT,
+  closedForm: string,
+  random: () => number = Math.random,
+): boolean {
   const start = Math.min(...spec.initial.map((t) => t.n));
-  const terms = recurrenceTerms(spec.coefficients, spec.initial, start + 14);
+  const terms = recurrenceTerms(spec.coefficients, spec.initial, start + 40);
   if (!terms) return false;
+  // The first 15 terms plus a few later ones picked afresh each time, so a closed form
+  // padded with (n)(n-1)…(n-14) cannot pass.
+  for (const [n] of terms) {
+    if (n <= start + 14) continue;
+    if (random() > 0.2) terms.delete(n);
+  }
   let f: (n: number) => number;
   try {
     f = compileExpression(closedForm, "n");
@@ -415,8 +454,10 @@ export function checkPaperAnswer(item: PaperItemT, modelAnswer: string): PaperAn
   if (item.compute && figure) {
     const answer = solveCompute(figure, item.compute);
     if (answer === null) return { status: "failed", reason: "figure cannot answer this" };
-    const directed = figure.kind === "graph" && figure.directed;
-    const agreed = gradeFormat({ ...item, directed }, answer, modelAnswer).correct;
+    // The computed key must read back in its own format, or no student answer could match.
+    if (!gradePaperAnswer(item, answer, answer).correct)
+      return { status: "failed", reason: "figure cannot answer this" };
+    const agreed = gradePaperAnswer(item, answer, modelAnswer).correct;
     return { status: "computed", answer, agreed };
   }
   if (item.recurrence && item.format === "expression") {
@@ -430,9 +471,36 @@ export function checkPaperAnswer(item: PaperItemT, modelAnswer: string): PaperAn
 /**
  * The key a paper item is graded against: the server-computed answer when the item has a
  * compute spec, so a wrong stored key can never fail a right student answer.
+ *
+ * When the solver declines (a tie the question does not settle), the stored key stands.
+ * Generation never stores such an item (draftToQuestions drops it), so this only covers a
+ * stored quiz whose figure a later, stricter solver reads as ill posed: its key was the
+ * solver's own answer when it was saved, and failing every student would be worse.
  */
 export function paperAnswerKey(item: PaperItemT, storedAnswer: string): string {
   const figure = itemFigure(item);
   if (!item.compute || !figure) return storedAnswer;
   return solveCompute(figure, item.compute) ?? storedAnswer;
+}
+
+/**
+ * Grades one paper blank. Computed items use the computed key; a recurrence item is right
+ * when the student's closed form reproduces the recurrence itself, whatever the stored key.
+ */
+export function gradePaperItem(
+  item: PaperItemT,
+  storedAnswer: string,
+  submitted: string,
+): { key: string; correct: boolean; note?: string } {
+  const key = paperAnswerKey(item, storedAnswer);
+  if (item.recurrence && item.format === "expression") {
+    const shaped = gradePaperAnswer(item, key, submitted);
+    return {
+      key,
+      correct: closedFormMatchesRecurrence(item.recurrence, submitted),
+      note: shaped.correct ? undefined : shaped.note,
+    };
+  }
+  const graded = gradePaperAnswer(item, key, submitted);
+  return { key, correct: graded.correct, note: graded.correct ? undefined : graded.note };
 }

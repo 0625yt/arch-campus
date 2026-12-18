@@ -195,6 +195,9 @@ export async function POST(
       whyWrong: r.whyWrong,
       llmPromoted: r.llmPromoted,
       llmGraded: r.llmGraded,
+      // Exam-paper solution, read from the quiz rather than stored again with the attempt.
+      steps: target.paper?.steps,
+      trap: target.paper ? (target.trapAnalysis ?? undefined) : undefined,
     },
   });
 }

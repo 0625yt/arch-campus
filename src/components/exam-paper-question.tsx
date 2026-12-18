@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { ExamFigure } from "@/components/exam-figure";
 import type { PaperView } from "@/lib/data/quizzes";
 import { FORMAT_HINT } from "@/lib/exam-paper/schema";
@@ -87,6 +88,7 @@ export function PaperAnswerInput({
   correctAnswer?: string;
   enterKeyHint: "done" | "go";
 }) {
+  const id = useId();
   if (paper.format === "select" || paper.format === "ox") {
     const options = paper.format === "ox" ? ["O", "X"] : (paper.options ?? []);
     // Native radios: one Tab stop for the group and arrow keys between options.
@@ -119,7 +121,7 @@ export function PaperAnswerInput({
               <input
                 type="radio"
                 className="sr-only"
-                name={`paper-${paper.group.no}-${paper.label ?? paper.prompt}`}
+                name={`paper-${id}`}
                 value={option}
                 checked={selected}
                 disabled={disabled}
@@ -141,6 +143,7 @@ export function PaperAnswerInput({
         value={value}
         disabled={disabled}
         aria-label={paper.prompt}
+        aria-describedby={hint ? `${id}-hint` : undefined}
         // A text keyboard: answers need minus signs, fractions and "inf", which some
         // decimal keypads do not have.
         inputMode="text"
@@ -158,7 +161,44 @@ export function PaperAnswerInput({
         className="h-[52px] w-full rounded-[14px] border border-[var(--color-apple-hairline)] bg-[var(--color-bg)] px-4 font-mono text-[15px] text-[var(--color-apple-ink)] outline-none transition-colors placeholder:font-sans placeholder:text-[var(--color-apple-muted)]/60 focus:border-[var(--color-apple-action)] disabled:bg-[var(--color-apple-pearl)]"
       />
       {hint && (
-        <p className="mt-2 text-[12px] text-[var(--color-apple-muted)]">입력 형식: {hint}</p>
+        <p id={`${id}-hint`} className="mt-2 text-[12px] text-[var(--color-apple-muted)]">
+          입력 형식: {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Worked steps and the usual mistake, shown with a graded exam-paper answer. */
+export function PaperSolution({ steps, trap }: { steps?: string[]; trap?: string }) {
+  if (!steps?.length && !trap) return null;
+  return (
+    <div className="mt-2 space-y-2.5">
+      {steps?.length ? (
+        <ol className="space-y-1.5">
+          {steps.map((step, index) => (
+            <li
+              // Steps are fixed once generated, so their position is a stable key.
+              // biome-ignore lint/suspicious/noArrayIndexKey: steps never reorder
+              key={index}
+              className="flex gap-2.5 text-[13.5px] leading-[1.6] text-[var(--color-apple-ink)]"
+            >
+              <span
+                aria-hidden="true"
+                className="mt-[3px] flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-[var(--color-apple-action)]/12 text-[11px] wght-620 tabular-nums text-[var(--color-apple-action)]"
+              >
+                {index + 1}
+              </span>
+              <span className="min-w-0 break-words">{step}</span>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      {trap && (
+        <p className="rounded-[12px] bg-[var(--color-urgent-soft)] px-3 py-2.5 text-[12.5px] leading-[1.55] text-[var(--color-apple-ink)]">
+          <span className="wght-620 text-[var(--color-urgent-strong)]">자주 하는 실수 </span>
+          {trap}
+        </p>
       )}
     </div>
   );

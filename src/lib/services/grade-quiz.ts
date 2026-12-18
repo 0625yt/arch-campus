@@ -10,9 +10,7 @@
 
 import type { z } from "zod";
 import type { RubricFeedbackT } from "@/lib/exam-feedback";
-import { gradeFormat } from "@/lib/exam-paper/answer-grade";
-import { itemFigure } from "@/lib/exam-paper/schema";
-import { paperAnswerKey } from "@/lib/exam-paper/solve";
+import { gradePaperItem, paperAnswerKey } from "@/lib/exam-paper/solve";
 import type { QuizQuestion } from "@/lib/schemas";
 
 export type Choice = "A" | "B" | "C" | "D";
@@ -143,19 +141,14 @@ function gradeQuestion(
   const rawSubmitted = submitted?.response?.trim() ?? "";
   const paper = question.paper;
   if (paper && paper.format !== "text") {
-    const figure = itemFigure(paper);
-    const key = paperAnswerKey(paper, question.answer);
-    if (!rawSubmitted) return { correct: false, answer: key, submitted: null };
-    const graded = gradeFormat(
-      { ...paper, directed: figure?.kind === "graph" && figure.directed },
-      key,
-      rawSubmitted,
-    );
+    if (!rawSubmitted)
+      return { correct: false, answer: paperAnswerKey(paper, question.answer), submitted: null };
+    const graded = gradePaperItem(paper, question.answer, rawSubmitted);
     return {
       correct: graded.correct,
-      answer: key,
+      answer: graded.key,
       submitted: rawSubmitted,
-      whyWrong: graded.correct ? undefined : graded.note,
+      whyWrong: graded.note,
     };
   }
 
