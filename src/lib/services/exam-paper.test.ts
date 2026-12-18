@@ -322,8 +322,9 @@ describe("generateExamPaper", () => {
     });
     if (!result.ok) throw new Error(result.error);
     expect(result.questions).toHaveLength(1);
+    // Spares go through the second solver too, and the cap applies to what survives it.
     expect(result.dropped.map((d) => d.reason)).toEqual([
-      "요청한 개수를 넘음",
+      "다시 풀기 응답에서 빠짐",
       "요청한 개수를 넘음",
     ]);
     expect(result.questions[0].paper?.points).toBe(40);
@@ -351,6 +352,9 @@ describe("exam paper checks", () => {
     expect(answerShownInQuestion(blank("답은 12이다.", "합", "12"))).toBe(true);
     expect(answerShownInQuestion(blank("x = 2일 때 f(x)를 구하시오.", "f(2)", "2"))).toBe(false);
     expect(answerShownInQuestion(blank("x = 2이면 y = 5", "y", "5", "select"))).toBe(false);
+    expect(answerShownInQuestion(blank("x = 1.5일 때", "x의 정수 부분", "1"))).toBe(false);
+    expect(answerShownInQuestion(blank("\\(x^2 = 9\\)이다.", "x²의 값", "9"))).toBe(true);
+    expect(answerShownInQuestion(blank("정답은 O이다.", "참인가", "O", "ox"))).toBe(true);
   });
 
   it("requires the start and end nodes in the question text", () => {
@@ -362,6 +366,18 @@ describe("exam paper checks", () => {
       }) as typeof q;
     expect(computeEndpointsShown(withCompute("a", "e"))).toBe(true);
     expect(computeEndpointsShown(withCompute("b", "e"))).toBe(false);
+    // Both named, but in swapped roles: the key would answer e→a, not a→e.
+    expect(computeEndpointsShown(withCompute("e", "a"))).toBe(false);
+    const english = blank("Graph G.", "shortest distance from vertex a to e", "10");
+    expect(
+      computeEndpointsShown({
+        ...english,
+        paper: {
+          ...english.paper!,
+          compute: { algo: "dijkstra-distance", source: "a", target: "e" },
+        },
+      } as typeof english),
+    ).toBe(true);
   });
 
   it("splits group points over the blanks that survived", () => {

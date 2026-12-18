@@ -55,7 +55,12 @@ function parseInline(text: string): RichSegment[] {
     else if (dollars !== undefined) segment = { kind: "math", tex: dollars.trim(), display: true };
     else if (inline !== undefined) segment = { kind: "math", tex: inline.trim(), display: false };
     else if (chem !== undefined) segment = { kind: "math", tex: chem, display: false };
-    else if (single !== undefined && looksLikeTex(single))
+    // As in Pandoc, a $ right before a digit opens a price, not closes a formula: "$10 (plan_A),$20".
+    else if (
+      single !== undefined &&
+      looksLikeTex(single) &&
+      !/\d/u.test(text.charAt(match.index + whole.length))
+    )
       segment = { kind: "math", tex: single, display: false };
     else if (code !== undefined) segment = { kind: "code", code };
     if (!segment) {

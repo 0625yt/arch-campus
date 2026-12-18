@@ -128,7 +128,8 @@ export function GenerateForm({
   const [defaultsLoading, setDefaultsLoading] = useState(Boolean(courseId && !isExamMaterial));
   const compositionResult = composition ? resolveQuizComposition(composition) : null;
   const compositionInvalid =
-    compositionPending || (compositionResult !== null && !compositionResult.ok);
+    style === "classic" &&
+    (compositionPending || (compositionResult !== null && !compositionResult.ok));
   const changeComposition = useCallback((next: QuizCompositionT | null) => {
     setComposition(next);
     if (next) {
@@ -601,7 +602,8 @@ export function GenerateForm({
           )}
         </FieldGroup>
       )}
-      {!isExamMaterial && (
+      {/* A paper sets its own groups and formats, so the classic composition has no say. */}
+      {!isExamMaterial && style === "classic" && (
         <div className="mt-7">
           <QuizCompositionEditor
             value={composition}

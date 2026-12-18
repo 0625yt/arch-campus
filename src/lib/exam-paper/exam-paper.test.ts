@@ -402,6 +402,30 @@ describe("figure and item rules", () => {
     expect(item("sequence", "dijkstra-order")).toBe(false);
   });
 
+  it("requires the start and end nodes a walk depends on", () => {
+    const graph = {
+      kind: "graph",
+      nodes: [{ id: "a" }, { id: "b" }, { id: "c" }],
+      edges: [
+        { from: "a", to: "b", weight: 1 },
+        { from: "b", to: "c", weight: 2 },
+      ],
+    };
+    const item = (compute: Record<string, string>, format = "number") =>
+      PaperItem.safeParse({
+        group: { no: 1, points: 5, figure: graph },
+        prompt: "최단 거리",
+        format,
+        compute,
+      }).success;
+    expect(item({ algo: "dijkstra-distance", source: "a", target: "c" })).toBe(true);
+    expect(item({ algo: "dijkstra-distance", target: "c" })).toBe(false);
+    expect(item({ algo: "dijkstra-distance", source: "a" })).toBe(false);
+    expect(item({ algo: "dijkstra-distance", source: "z", target: "c" })).toBe(false);
+    expect(item({ algo: "bfs-order" }, "sequence")).toBe(false);
+    expect(item({ algo: "mst-weight" })).toBe(true);
+  });
+
   it("rejects select options that grade alike", () => {
     const select = (options: string[]) =>
       PaperItem.safeParse({

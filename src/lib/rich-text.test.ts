@@ -13,6 +13,12 @@ describe("parseRichText", () => {
     ]);
   });
 
+  it("reads a $ before a digit as a price, not a closing delimiter", () => {
+    expect(parseRichText("$5, $10 (plan_A),$20")).toEqual([
+      { kind: "text", text: "$5, $10 (plan_A),$20" },
+    ]);
+  });
+
   it("leaves plain text alone, currency included", () => {
     expect(parseRichText("가격은 $5와 $10이다.")).toEqual([
       { kind: "text", text: "가격은 $5와 $10이다." },

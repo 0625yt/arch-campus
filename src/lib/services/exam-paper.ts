@@ -110,11 +110,18 @@ export type ExamPaperGenerateResult =
  */
 export const PAPER_MAX_BLANKS = 30;
 const PAPER_THINKING_HEADROOM = 8_000;
+const PAPER_SPARE_BLANKS = 4;
 
 /**
  * Parses the draft; a reply cut off by the output cap keeps its complete groups. The wire
  * object ends with the groups array, so closing it after the last whole group is valid.
  */
+const PLAIN_JSON_SHAPE = [
+  "응답은 아래 JSON Schema를 따르는 JSON 객체 하나만 쓴다. 코드 블록·설명 문장 없이.",
+  `<output_schema>${JSON.stringify(z.toJSONSchema(PaperDraftWire))}</output_schema>`,
+  '출제할 수 없으면: {"rejected":true,"reason":"이유","title":"","groups":[]}',
+].join("\n");
+
 export function parseDraftText(text: string): z.infer<typeof PaperDraftWire> {
   try {
     return parseModelJson(PaperDraftWire, text);
@@ -234,7 +241,10 @@ export async function generateExamPaper(
       // plain JSON and let the same Zod schema check it.
       if (!isSchemaRefusal(error)) throw error;
       console.warn("[exam-paper] response schema refused; retrying as plain JSON");
-      result = await generate(request);
+      result = await generate({
+        ...request,
+        dynamicContext: `${request.dynamicContext}\n\n${PLAIN_JSON_SHAPE}`,
+      });
     }
     generation = {
       modelId: result.modelId,
@@ -288,7 +298,8 @@ export async function generateExamPaper(
     const drop = (reason: string) =>
       dropped.push({ group: q.paper!.group.no, label: q.paper!.label ?? null, reason });
     if (answerShownInQuestion(q)) drop("문제 글에 정답이 드러남");
-    else if (candidates.length >= limit) drop("요청한 개수를 넘음");
+    // A little slack, so blanks the second solver rejects can be replaced from the spares.
+    else if (candidates.length >= limit + PAPER_SPARE_BLANKS) drop("요청한 개수를 넘음");
     else candidates.push(q);
   }
 
@@ -305,7 +316,17 @@ export async function generateExamPaper(
     const reason = resolve.rejected.get(q.id);
     if (reason) dropped.push({ group: q.paper!.group.no, label: q.paper!.label ?? null, reason });
   }
-  const kept = candidates.filter((q) => !resolve.rejected.has(q.id));
+  const kept: QuizQuestionT[] = [];
+  for (const q of candidates) {
+    if (resolve.rejected.has(q.id)) continue;
+    if (kept.length < limit) kept.push(q);
+    else
+      dropped.push({
+        group: q.paper!.group.no,
+        label: q.paper!.label ?? null,
+        reason: "요청한 개수를 넘음",
+      });
+  }
   const resolveCost: ExamPaperStageCost = {
     modelId: resolve.modelId,
     usage: resolve.usage,
@@ -354,9 +375,10 @@ function renumber(questions: QuizQuestionT[], title: string, scope?: string): Qu
     const no = q.paper!.group.no;
     if (!groupNo.has(no)) groupNo.set(no, groupNo.size + 1);
   }
-  const totalPoints = [...new Set(questions.map((q) => q.paper!.group.no))]
-    .map((no) => questions.find((q) => q.paper!.group.no === no)!.paper!.group.points)
-    .reduce((a, b) => a + b, 0);
+  const totalPoints =
+    [...new Set(questions.map((q) => q.paper!.group.no))]
+      .map((no) => questions.find((q) => q.paper!.group.no === no)!.paper!.group.points)
+      .reduce((a, b) => a + Math.round(b * 100), 0) / 100;
   const header = questions.find((q) => q.paper?.header)?.paper?.header ?? { title };
   const itemPoints = groupItemPoints(questions);
   return questions.map((q, index) => {
@@ -367,7 +389,11 @@ function renumber(questions: QuizQuestionT[], title: string, scope?: string): Qu
       paper: {
         ...paper,
         points: itemPoints[index],
-        group: { ...paper.group, no: groupNo.get(paper.group.no)! },
+        group: {
+          ...paper.group,
+          no: groupNo.get(paper.group.no)!,
+          points: Math.round(paper.group.points * 100) / 100,
+        },
         ...(index === 0
           ? {
               header: {
@@ -404,25 +430,42 @@ export function groupItemPoints(questions: QuizQuestionT[]): number[] {
   return points;
 }
 
-const normalizeText = (text: string) => text.normalize("NFKC").replace(/\s+/gu, "").toLowerCase();
+// LaTeX delimiters and braces are layout, not content: "\(x^2 = 9\)" states 9 as plainly as
+// "x² = 9" does.
+const normalizeText = (text: string) =>
+  text
+    .normalize("NFKC")
+    .replace(/\\(?:left|right)\b|\\[()[\],;!]|[${}]/gu, "")
+    .replace(/\s+/gu, "")
+    .toLowerCase();
 
 /**
  * The public text already states the key: "x=3을 대입하면 9", "답은 9이다". Select and O/X
- * keys are words the question naturally contains, so only typed answers are checked.
+ * keys are words the question naturally contains, so for those only an explicit "답은 O"
+ * counts.
  */
 export function answerShownInQuestion(q: QuizQuestionT): boolean {
   const paper = q.paper!;
-  if (paper.format === "select" || paper.format === "ox") return false;
   const key = normalizeText(q.answer);
   if (key.length < 1) return false;
   const text = normalizeText(`${paper.group.intro ?? ""} ${paper.prompt}`);
+  const declared = ["답은", "답:", "정답은", "정답:", "answeris", "answer:"];
   // "= 9", "답은 9이다", "답: 9", "gives 9" right before the end or a sentence break.
-  const markers = ["=", "답은", "답:", "정답은", "정답:", "gives", "equals"];
-  const endings = ["", ".", ",", "。", "이다", "입니다"];
+  const markers =
+    paper.format === "select" || paper.format === "ox"
+      ? declared
+      : [...declared, "=", "gives", "equals"];
+  const endings = ["", ".", ",", "。", "이다", "입니다", "이고", "이며"];
   return markers.some((marker) => {
     for (let at = text.indexOf(marker + key); at >= 0; at = text.indexOf(marker + key, at + 1)) {
       const rest = text.slice(at + marker.length + key.length);
-      if (endings.some((ending) => (ending ? rest.startsWith(ending) : rest === ""))) return true;
+      const ends = endings.some((ending) => {
+        if (!ending) return rest === "";
+        if (!rest.startsWith(ending)) return false;
+        // "x=1.5" with a key of 1 and "=1,000" with a key of 1 continue the number.
+        return !((ending === "." || ending === ",") && /^\d/u.test(rest.slice(ending.length)));
+      });
+      if (ends) return true;
     }
     return false;
   });
@@ -433,11 +476,35 @@ export function computeEndpointsShown(q: QuizQuestionT): boolean {
   const paper = q.paper!;
   const compute = paper.compute;
   if (!compute) return false;
-  const text = `${paper.group.intro ?? ""} ${paper.label ?? ""} ${paper.prompt}`;
-  const tokens = new Set(text.split(/[^A-Za-z0-9]+/u).filter(Boolean));
-  return [compute.source, compute.target]
-    .filter((node): node is string => Boolean(node))
-    .every((node) => tokens.has(node));
+  const text = `${paper.group.intro ?? ""} ${paper.label ?? ""} ${paper.prompt}`.normalize("NFKC");
+  // The node must be named in its role ("a에서", "b까지"), not merely somewhere in the text:
+  // "b에서 c까지" with a source of a would otherwise skip the re-solve and grade a wrong key.
+  if (compute.source && !playsRole(text, compute.source, "source")) return false;
+  if (compute.target && !playsRole(text, compute.target, "target")) return false;
+  return true;
+}
+
+const NODE_WORD = String.raw`(?:정점|노드|꼭짓점|점|node|vertex)?\s*`;
+const ROLE_PATTERNS: Record<"source" | "target", (node: string) => string[]> = {
+  source: (n) => [
+    String.raw`${n}\s*(?:에서|부터|로부터|으로부터)`,
+    String.raw`${n}\s*(?:을|를|이|가)?\s*(?:시작|출발)`,
+    String.raw`(?:시작|출발)\s*${NODE_WORD}(?:은|는|:|=|이)?\s*${n}`,
+    String.raw`(?:from|start(?:ing)?\s+(?:at|from)|begin(?:ning)?\s+at)\s+${NODE_WORD}${n}`,
+  ],
+  target: (n) => [
+    String.raw`${n}\s*(?:까지|에\s*이르|에\s*도달|(?:으로|로)\s*가는)`,
+    String.raw`(?:도착|목적지|끝)\s*${NODE_WORD}(?:은|는|:|=|이)?\s*${n}`,
+    String.raw`\bto\s+${NODE_WORD}${n}`,
+  ],
+};
+
+function playsRole(text: string, node: string, role: "source" | "target"): boolean {
+  const id = node.replace(/[^A-Za-z0-9]/gu, "");
+  if (!id || id !== node) return false;
+  return ROLE_PATTERNS[role](`(?<![A-Za-z0-9])${id}(?![A-Za-z0-9])`).some((p) =>
+    new RegExp(p, "iu").test(text),
+  );
 }
 
 /** The provider rejected the response schema, not the request content. */

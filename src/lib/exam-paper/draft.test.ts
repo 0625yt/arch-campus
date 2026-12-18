@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   type DraftFigureT,
   type DraftGroupT,
+  draftFromWire,
   draftToQuestions,
+  draftToWire,
   type PaperDraftT,
   toFigure,
 } from "./draft";
@@ -112,6 +114,18 @@ describe("toFigure", () => {
         ],
       }),
     ).toBeNull();
+  });
+});
+
+describe("draftFromWire", () => {
+  it("passes half a table or recurrence on, so the item is rejected rather than shown bare", () => {
+    const wire = draftToWire(paper([group({})]));
+    wire.groups[0].tableRows = [["1", "2"]];
+    wire.groups[0].items[0].recurrenceCoefficients = [1, 2];
+    const nested = draftFromWire(wire);
+    expect(nested.groups[0].table).toMatchObject({ header: [], rows: [["1", "2"]] });
+    expect(nested.groups[0].items[0].recurrence).toMatchObject({ initial: [] });
+    expect(draftToQuestions(nested).questions).toHaveLength(0);
   });
 });
 

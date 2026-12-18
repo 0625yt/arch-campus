@@ -71,7 +71,7 @@
 
 ## 서버 계산(computeAlgo)과 점화식(recurrence)
 
-- 그림에서 표준 알고리즘으로 나오는 답이면 computeAlgo에 알고리즘을 적는다(아니면 "none"). computeSource·computeTarget은 정점 이름, 없으면 "". 시작·끝 정점은 문제 글에도 꼭 적는다. 서버가 같은 그림으로 다시 계산해 answer와 다르면 그 소문항을 버린다.
+- 그림에서 표준 알고리즘으로 나오는 답이면 computeAlgo에 알고리즘을 적는다(아니면 "none"). computeSource·computeTarget은 정점 이름, 없으면 "". 다익스트라·프림·DFS·BFS는 computeSource가, 최단 경로·거리는 computeTarget도 꼭 있어야 한다. 문제 글에는 "a에서 시작", "a에서 f까지"처럼 역할이 드러나게 적는다. 서버가 같은 그림으로 다시 계산해 answer와 다르면 그 소문항을 버린다.
   - dijkstra-order(점이 확정되는 순서), dijkstra-path, dijkstra-distance, kruskal-order, prim-order, mst-weight, dfs-order, dfs-edges, bfs-order, bfs-edges, inorder, preorder, postorder, tree-height, leaf-count, edge-count, euler-path, euler-circuit, hamilton-circuit(O/X)
 - 선형 동차 점화식의 일반항을 묻는 expression이면 recurrenceCoefficients와 recurrenceInitial에 계수와 초기조건을 적는다(아니면 둘 다 []). aₙ = 5aₙ₋₁ − 6aₙ₋₂, a₀ = 2, a₁ = 5 → [5, -6], [{n:0,value:2},{n:1,value:5}]. 문제 글의 점화식·초기조건과 같은 값이어야 한다. 서버가 일반항이 점화식을 만족하는지 확인하고, 다른 AI가 문제 글만 보고 다시 푼다.
 - 그 밖의 답은 다른 AI가 따로 풀어 대조한다. 답이 하나로 정해지지 않으면 버려지므로 조건을 빠짐없이 적는다.

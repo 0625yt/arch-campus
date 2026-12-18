@@ -261,9 +261,12 @@ export function draftFromWire(wire: PaperDraftWireT): PaperDraftT {
               caption: g.figureCaption,
             },
       code: g.codeSource.trim() ? { language: g.codeLanguage, source: g.codeSource } : null,
-      table: g.tableHeader.length
-        ? { caption: g.tableCaption, header: g.tableHeader, rows: g.tableRows }
-        : null,
+      // Half a table or half a recurrence is passed on as is, so the item schema rejects it
+      // instead of the student reading "아래 표에서" with no table under it.
+      table:
+        g.tableHeader.length || g.tableRows.length
+          ? { caption: g.tableCaption, header: g.tableHeader, rows: g.tableRows }
+          : null,
       items: g.items.map((i) => ({
         label: i.label,
         prompt: i.prompt,
@@ -281,7 +284,7 @@ export function draftFromWire(wire: PaperDraftWireT): PaperDraftT {
                 lexicographic: i.computeLexicographic,
               },
         recurrence:
-          i.recurrenceCoefficients.length && i.recurrenceInitial.length
+          i.recurrenceCoefficients.length || i.recurrenceInitial.length
             ? { coefficients: i.recurrenceCoefficients, initial: i.recurrenceInitial }
             : null,
         steps: i.steps,
