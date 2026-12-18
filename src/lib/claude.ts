@@ -521,7 +521,7 @@ function systemProviderOptions(vendor: ModelVendor): ProviderOptions | undefined
  */
 function supportsTemperature(modelId: string): boolean {
   if (modelId === MODELS.haiku55) return false;
-  if (modelId === "claude-sonnet-5" || modelId.includes("opus")) return false;
+  if (modelId.startsWith("claude-sonnet-5") || modelId.includes("opus")) return false;
   if (modelId.includes("fable") || modelId.includes("mythos")) return false;
   // Gemini 3.x 세대는 thinking 모델 — temperature 미지원. 2.5는 지원.
   if (modelId.includes("gemini") && !modelId.includes("2.5")) return false;
@@ -550,10 +550,22 @@ function callProviderOptions(
   // Anthropic — adaptive-thinking 모델(Sonnet 5·Opus 4.8)에서 effort로 thinking 깊이를 조절.
   //   기본 high는 퀴즈처럼 실시간 UX 작업엔 느림 → low로 내려 속도 확보.
   //   1h 캐시와 함께 붙인다(순서 무관, 별도 키).
-  if (effort || modelId === MODELS.haiku55) {
+  // Sonnet 5.5 (rollback tier) would otherwise run at its default high effort.
+  if (effort || modelId === MODELS.haiku55 || modelId === MODELS.sonnet55) {
     return { anthropic: { ...ANTHROPIC_CACHE_1H.anthropic, effort: effort ?? "medium" } };
   }
   return undefined;
+}
+
+/**
+ * Hydrogen's thinking tokens count against maxOutputTokens, and its thinking cannot be turned
+ * off. Callers size maxTokens for the answer alone, so add room for medium thinking.
+ */
+const HYDROGEN_THINKING_HEADROOM = 6144;
+function outputTokensFor(modelId: string, requested: number): number {
+  return modelTier(modelId) === "hydrogen"
+    ? limitOutputTokens(requested + HYDROGEN_THINKING_HEADROOM)
+    : requested;
 }
 
 async function callModel(opts: {
@@ -577,7 +589,7 @@ async function callModel(opts: {
   return withProviderCooldown(opts.vendor, () =>
     generateText({
       model: modelInstance(opts.modelId),
-      maxOutputTokens: opts.maxTokens,
+      maxOutputTokens: outputTokensFor(opts.modelId, opts.maxTokens),
       // adaptive-thinking 모델(Sonnet 5·Opus 4.8·Gemini 3세대 등)은 temperature를 거부한다.
       // supportsTemperature=false면 생략(SDK가 파라미터를 안 붙임).
       temperature: supportsTemperature(opts.modelId) ? opts.temperature : undefined,
@@ -819,7 +831,7 @@ export async function generateWithFile({
       model: modelInstance(modelId),
       abortSignal,
       maxRetries: LLM_MAX_RETRIES,
-      maxOutputTokens: maxTokens,
+      maxOutputTokens: outputTokensFor(modelId, maxTokens),
       temperature: supportsTemperature(modelId) ? temperature : undefined,
       system,
       messages,

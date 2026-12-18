@@ -152,7 +152,20 @@ describe("native structured generation", () => {
     await generate({ ...input, responseSchema: z.object({ ok: z.boolean() }) });
     expect(generateTextMock.mock.lastCall?.[0]).toMatchObject({
       temperature: undefined,
+      maxOutputTokens: 4096 + 6144,
       providerOptions: { google: { thinkingConfig: { thinkingLevel: "medium" } } },
+    });
+  });
+
+  it("omits temperature and sets effort on the Sonnet 5.5 rollback tier", async () => {
+    vi.stubEnv("QUIZ_MODEL_VENDOR", "anthropic");
+    vi.stubEnv("QUIZ_MODEL", "sonnet");
+    generateTextMock.mockResolvedValue({ text: '{"ok":true}', usage, finishReason: "stop" });
+    await generate({ ...input, responseSchema: z.object({ ok: z.boolean() }) });
+    expect(generateTextMock.mock.lastCall?.[0]).toMatchObject({
+      model: { modelId: MODELS.sonnet55 },
+      temperature: undefined,
+      providerOptions: { anthropic: { effort: "medium" } },
     });
   });
 
