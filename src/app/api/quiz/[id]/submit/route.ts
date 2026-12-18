@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { getAttemptResults, upsertAttemptResults } from "@/lib/data/attempts";
 import { ensureReviewCards } from "@/lib/data/reviews";
+import { applyWrongLoop } from "@/lib/data/wrong-loop";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { QuizQuestion } from "@/lib/schemas";
@@ -229,6 +230,17 @@ export async function POST(
       ownerId,
       quizId,
       questionIds: saved.results.map((result) => result.questionId),
+    });
+    // Only answers graded now: the ones reused from grade-one already moved the loop.
+    const topicById = new Map(questions.map((question) => [question.id, question.topic]));
+    await applyWrongLoop({
+      ownerId,
+      quizId,
+      grades: graded.results.map((result) => ({
+        questionId: result.questionId,
+        correct: result.correct,
+        topic: topicById.get(result.questionId),
+      })),
     });
   }
 

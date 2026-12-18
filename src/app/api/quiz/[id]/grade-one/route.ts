@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { upsertAttemptResults } from "@/lib/data/attempts";
 import { ensureReviewCards } from "@/lib/data/reviews";
+import { applyWrongLoop } from "@/lib/data/wrong-loop";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { QuizQuestion } from "@/lib/schemas";
@@ -175,6 +176,12 @@ export async function POST(
   // 채점된 문제는 모두 복습 카드 후보가 된다. 사용자가 체감 난이도를 누르면
   // FSRS 일정이 확정되고, 누르지 않아도 복습 큐에서 다시 만날 수 있다.
   await ensureReviewCards({ ownerId, quizId, questionIds: [r.questionId] });
+  // Wrong-answer loop: a miss opens it, a later right answer moves it toward graduation.
+  await applyWrongLoop({
+    ownerId,
+    quizId,
+    grades: [{ questionId: r.questionId, correct: r.correct, topic: target.topic }],
+  });
 
   return NextResponse.json({
     ok: true,

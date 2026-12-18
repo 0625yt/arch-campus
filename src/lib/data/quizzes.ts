@@ -203,7 +203,7 @@ export async function getQuizForSolving(opts: {
  * 원문 기출도 목록에서 찾을 수 있으며 전용 풀이 화면으로 연결한다.
  */
 export interface QuizListItem {
-  mode?: "generated" | "extracted";
+  mode?: "generated" | "extracted" | "twin";
   id: string;
   title: string;
   materialId: string | null;

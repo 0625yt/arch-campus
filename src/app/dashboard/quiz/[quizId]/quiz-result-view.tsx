@@ -67,6 +67,8 @@ export interface ResultViewProps {
   /** 화면에 들어왔을 때 스크롤 헤더 */
   showHero?: boolean;
   durationLabel?: string;
+  /** Today's wrong-answer session: go on with the rest instead of retrying these now. */
+  continueHref?: string;
 }
 
 /**
@@ -89,6 +91,7 @@ export function QuizResultView({
   attemptId,
   showHero = true,
   durationLabel,
+  continueHref,
 }: ResultViewProps) {
   const [questions, setQuestions] = useState(initialQuestions);
   const score = questions.length ? questions.filter((q) => q.correct).length : initialScore;
@@ -236,7 +239,16 @@ export function QuizResultView({
         className="mt-6 flex flex-col gap-2 sm:sticky sm:bottom-4 sm:flex-row"
         style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px))" }}
       >
-        {missedCount > 0 && (
+        {continueHref && (
+          <Link
+            href={continueHref}
+            className="inline-flex h-[44px] flex-1 items-center justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-on-accent transition-all hover:bg-[var(--color-apple-action-hover)]"
+          >
+            오늘 남은 문제 이어서
+          </Link>
+        )}
+        {/* In today's session a miss comes back tomorrow: an instant retry only tests memory. */}
+        {missedCount > 0 && !continueHref && (
           <Link
             href={`/dashboard/quiz/${quizId}/wrong`}
             className="inline-flex h-[44px] flex-1 items-center justify-center rounded-full bg-[var(--color-urgent)] px-6 text-[14px] wght-560 text-white transition-all hover:opacity-90"
@@ -329,7 +341,7 @@ function ResultCard({ q, idx }: { q: ResultQuestion; idx: number }) {
                       : "bg-[var(--color-apple-pearl)] text-[var(--color-apple-muted)]"
                 }`}
               >
-                <span className="wght-620">{c.key}.</span>
+                <span className="wght-620">{choiceLabel(q.choices ?? [], c.key)}.</span>
                 <RichText text={c.text} className="flex-1" />
                 {isAnswer && (
                   <span className="text-[11px] wght-560 text-[var(--color-apple-success)]">
@@ -465,4 +477,10 @@ function AnswerBox({
       </p>
     </div>
   );
+}
+
+/** A–D by position on screen. Retry sessions shuffle the order while keys stay the answers. */
+export function choiceLabel(choices: Array<{ key: string }>, key: string): string {
+  const index = choices.findIndex((choice) => choice.key === key);
+  return index >= 0 && index < 4 ? "ABCD"[index] : key;
 }
