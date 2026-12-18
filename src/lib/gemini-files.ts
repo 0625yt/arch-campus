@@ -117,3 +117,44 @@ export async function deleteGeminiFile(name: string): Promise<void> {
     console.warn("[gemini-files] delete failed");
   }
 }
+
+/** Gemini counts audio at about 25 tokens per second (measured 2026-12-18: 1,135 for 45.3 s). */
+export const GEMINI_AUDIO_TOKENS_PER_SECOND = 25;
+
+/**
+ * Measures an uploaded file's real audio length with the free countTokens call, so a client
+ * that under-declares the length cannot buy past the per-file cap. Returns null when Google
+ * does not report audio tokens; callers then fall back to the declared length.
+ */
+export async function measureGeminiAudioSeconds(opts: {
+  fileUri: string;
+  mimeType: string;
+  signal?: AbortSignal;
+}): Promise<number | null> {
+  try {
+    const res = await fetch(`${API_BASE}/v1beta/models/gemini-3.5-flash-lite:countTokens`, {
+      method: "POST",
+      signal: opts.signal ?? AbortSignal.timeout(20_000),
+      headers: { "x-goog-api-key": apiKey(), "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [
+          {
+            role: "user",
+            parts: [{ fileData: { fileUri: opts.fileUri, mimeType: opts.mimeType } }],
+          },
+        ],
+      }),
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      totalTokens?: number;
+      promptTokensDetails?: { modality?: string; tokenCount?: number }[];
+    };
+    const audio = json.promptTokensDetails?.find((d) => d.modality === "AUDIO")?.tokenCount;
+    const tokens = Number(audio ?? json.totalTokens);
+    return Number.isFinite(tokens) && tokens > 0 ? tokens / GEMINI_AUDIO_TOKENS_PER_SECOND : null;
+  } catch (error) {
+    if (opts.signal?.aborted) throw error;
+    return null;
+  }
+}

@@ -5,7 +5,10 @@ import {
   type GenerateUsage,
   generate,
   generateWithAudio,
+  getAudioModelIdFor,
   getModelVendor,
+  isSpeechToTextModel,
+  transcribeAudioFile,
 } from "@/lib/claude";
 import {
   getLectureRow,
@@ -14,7 +17,12 @@ import {
   removeLectureAudio,
   updateLectureRow,
 } from "@/lib/data/lecture-recordings";
-import { deleteGeminiFile, type GeminiFile, uploadGeminiFile } from "@/lib/gemini-files";
+import {
+  deleteGeminiFile,
+  type GeminiFile,
+  measureGeminiAudioSeconds,
+  uploadGeminiFile,
+} from "@/lib/gemini-files";
 import {
   audioInputTokens,
   fallbackLectureNotes,
@@ -22,6 +30,7 @@ import {
   formatClock,
   geminiAudioMime,
   groundLectureNotes,
+  LECTURE_TRANSCRIBE_MAX_SECONDS,
   LectureBookmarks,
   type LectureBookmarkT,
   type LectureNotes,
@@ -42,6 +51,7 @@ import {
 } from "@/lib/lecture-recording";
 import { loadStandalonePrompt } from "@/lib/prompts";
 import { parseModelJson } from "@/lib/schemas";
+import { textToEvenSegments, wordsToSegments } from "@/lib/stt-segments";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 type Logged = { costUsd: number };
@@ -106,6 +116,22 @@ async function transcribeWithGemini(opts: {
       displayName: `lecture-${opts.recordingId}`,
       signal: opts.signal,
     });
+    // Hard stop before any paid call: the real length must fit the per-file cap.
+    const measured = await measureGeminiAudioSeconds({
+      fileUri: file.uri,
+      mimeType: mediaType,
+      signal: opts.signal,
+    });
+    if (measured !== null && measured > LECTURE_TRANSCRIBE_MAX_SECONDS + 60) {
+      throw new Error(
+        "녹음이 1시간을 넘어서 받아쓰기를 멈췄어요. 1시간 이하로 나눠서 올려 주세요.",
+      );
+    }
+    if (measured === null)
+      console.warn("[lecture] audio length not measured; using declared length");
+    if (isSpeechToTextModel(getAudioModelIdFor("lecture-transcribe"))) {
+      return await transcribeWithSttModel({ ...opts, fileUri: file.uri, mediaType });
+    }
     const rulePrompt = loadStandalonePrompt("lecture-transcribe");
     const windows = transcribeWindows(opts.durationSeconds);
     const parts: TranscriptSegmentT[][] = [];
@@ -168,6 +194,52 @@ async function transcribeWithGemini(opts: {
   } finally {
     if (file) await deleteGeminiFile(file.name);
   }
+}
+
+/** Gemini Transcribe 1 returns timed words for the whole file in one request (≤8 hours). */
+async function transcribeWithSttModel(opts: {
+  ownerId: string;
+  recordingId: string;
+  durationSeconds: number;
+  fileUri: string;
+  mediaType: string;
+  signal: AbortSignal;
+}): Promise<{ segments: TranscriptSegmentT[]; costUsd: number }> {
+  const result = await transcribeAudioFile({
+    fileUri: opts.fileUri,
+    mediaType: opts.mediaType,
+    abortSignal: opts.signal,
+  });
+  // Bill what Google counted (about 25 audio tokens per second), never less than declared.
+  const audioTokens = Math.max(
+    result.usage.inputTokens - result.usage.cacheReadTokens,
+    Math.ceil(opts.durationSeconds) * 25,
+  );
+  const costUsd = estimateAudioCost(result.usage, result.modelId, audioTokens);
+  const limit = Math.min(opts.durationSeconds, LECTURE_TRANSCRIBE_MAX_SECONDS);
+  const all = result.words.length
+    ? wordsToSegments(result.words, opts.durationSeconds)
+    : textToEvenSegments(result.text, opts.durationSeconds);
+  // The cap is a hard stop: speech past it is never kept, even if a client under-declared.
+  const segments = all.filter((segment) => segment.start <= limit);
+  await logGeneration({
+    ownerId: opts.ownerId,
+    tool: "lecture-transcribe",
+    modelId: result.modelId,
+    usage: result.usage,
+    costUsd,
+    status: segments.length ? "ok" : "error",
+    payload: {
+      recordingId: opts.recordingId,
+      engine: "stt",
+      billedSeconds: Math.ceil(audioTokens / 25),
+      segments: segments.length,
+      droppedPastCap: all.length - segments.length,
+      timedWords: result.words.length,
+      finishReason: result.finishReason,
+    },
+  });
+  return { segments, costUsd };
 }
 
 export async function organizeLectureNotes(opts: {

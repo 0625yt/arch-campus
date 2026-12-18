@@ -13,9 +13,9 @@ import {
   formatClock,
   isTranscriptFile,
   LECTURE_MAX_BYTES,
+  LECTURE_TRANSCRIBE_MAX_SECONDS,
   normalizeAudioMime,
   parseTranscriptFile,
-  TRANSCRIBE_WINDOW_SECONDS,
   TRANSCRIPT_FILE_MAX_BYTES,
   type TranscriptSegmentT,
   validateLectureUpload,
@@ -140,7 +140,7 @@ export function LectureRecorder({
     setTitle(defaultTitle(courseName, next.startedAt));
     const minutes = Math.ceil(next.durationSeconds / 60);
     const tooLong =
-      minutes > usage.remainingMinutes || next.durationSeconds > TRANSCRIBE_WINDOW_SECONDS;
+      minutes > usage.remainingMinutes || next.durationSeconds > LECTURE_TRANSCRIBE_MAX_SECONDS;
     setMode(tooLong && next.live.length ? "live" : "gemini");
   }
 
@@ -183,6 +183,21 @@ export function LectureRecorder({
     if (!finished) return;
     review({ ...finished, filename: "recording", source: "record" });
   }
+
+  // Hard stop at the paid transcription cap so a forgotten recorder never runs past it.
+  const stopRef = useRef(stopRecording);
+  stopRef.current = stopRecording;
+  const autoStopped = useRef(false);
+  useEffect(() => {
+    if (recorder.state !== "recording" && recorder.state !== "paused") {
+      autoStopped.current = false;
+      return;
+    }
+    if (recorder.elapsed >= LECTURE_TRANSCRIBE_MAX_SECONDS && !autoStopped.current) {
+      autoStopped.current = true;
+      void stopRef.current();
+    }
+  }, [recorder.elapsed, recorder.state]);
 
   async function onTranscriptFile(file: File | undefined) {
     if (!file) return;
@@ -351,7 +366,7 @@ export function LectureRecorder({
     const minutes = Math.ceil(pending.durationSeconds / 60);
     // Paid transcription takes one window per file; longer drafts use their live transcript.
     const overLimit =
-      minutes > usage.remainingMinutes || pending.durationSeconds > TRANSCRIBE_WINDOW_SECONDS;
+      minutes > usage.remainingMinutes || pending.durationSeconds > LECTURE_TRANSCRIBE_MAX_SECONDS;
     return (
       <section
         className="rounded-xl border border-line bg-bg p-5 sm:p-6"
@@ -401,8 +416,8 @@ export function LectureRecorder({
                   <strong className="block font-semibold text-fg">정확한 받아쓰기</strong>
                   <span className="text-fg-muted">
                     이번 달 {usage.remainingMinutes}분 남음 · 이 녹음 {minutes}분
-                    {pending.durationSeconds > TRANSCRIBE_WINDOW_SECONDS
-                      ? " · 90분이 넘어 쓸 수 없어요"
+                    {pending.durationSeconds > LECTURE_TRANSCRIBE_MAX_SECONDS
+                      ? " · 1시간이 넘어 쓸 수 없어요"
                       : overLimit
                         ? " · 남은 시간이 부족해요"
                         : ""}
@@ -601,11 +616,14 @@ export function LectureRecorder({
             {formatClock(recorder.elapsed)}
           </p>
           <p className="mt-1 break-keep text-sm text-fg-muted">
-            {recorder.state === "recording"
-              ? "녹음 중 · 화면이 꺼지지 않게 유지해요"
-              : recorder.state === "paused"
-                ? "일시정지"
-                : "수업이 시작되면 녹음을 눌러 주세요"}
+            {recorder.state === "recording" &&
+            recorder.elapsed >= LECTURE_TRANSCRIBE_MAX_SECONDS - 5 * 60
+              ? `${Math.max(1, Math.ceil((LECTURE_TRANSCRIBE_MAX_SECONDS - recorder.elapsed) / 60))}분 뒤 1시간이 되면 녹음이 자동으로 멈춰요`
+              : recorder.state === "recording"
+                ? "녹음 중 · 화면이 꺼지지 않게 유지해요"
+                : recorder.state === "paused"
+                  ? "일시정지"
+                  : "수업이 시작되면 녹음을 눌러 주세요"}
           </p>
           <div
             className="mt-3 h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-surface-strong"
