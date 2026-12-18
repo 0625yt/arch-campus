@@ -9,6 +9,8 @@ import {
   ExamFigure,
   type ExamFigureT,
   FORMAT_HINT,
+  NEEDS_SOURCE,
+  NEEDS_TARGET,
   type PaperHeaderT,
   PaperItem,
   type PaperItemT,
@@ -265,7 +267,7 @@ export function draftFromWire(wire: PaperDraftWireT): PaperDraftT {
       // Half a table or half a recurrence is passed on as is, so the item schema rejects it
       // instead of the student reading "아래 표에서" with no table under it.
       table:
-        g.tableHeader.length || g.tableRows.length
+        g.tableHeader.length || g.tableRows.length || g.tableCaption.trim()
           ? { caption: g.tableCaption, header: g.tableHeader, rows: g.tableRows }
           : null,
       items: g.items.map((i) => ({
@@ -443,6 +445,27 @@ export function draftToQuestions(
     for (const item of group.items) {
       const reject = (reason: string) =>
         dropped.push({ group: no, label: item.label || null, reason });
+      // New papers must name the endpoints a walk depends on: without them the solver would
+      // start from the first node and grade a different question. Checked here, not in the
+      // stored schema, so papers saved before this rule still open and grade.
+      if (item.compute && NEEDS_SOURCE.has(item.compute.algo) && !item.compute.source.trim()) {
+        reject("출발 정점이 빠짐");
+        continue;
+      }
+      if (item.compute && NEEDS_TARGET.has(item.compute.algo) && !item.compute.target.trim()) {
+        reject("도착 정점이 빠짐");
+        continue;
+      }
+      if (
+        item.compute &&
+        group.figure?.kind === "graph" &&
+        [item.compute.source, item.compute.target].some(
+          (node) => node.trim() && !group.figure!.nodes.includes(node.trim()),
+        )
+      ) {
+        reject("출발·도착 정점이 그림에 없음");
+        continue;
+      }
       const parsedItem = PaperItem.safeParse({
         group: {
           no,

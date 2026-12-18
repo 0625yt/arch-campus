@@ -120,7 +120,8 @@ const PAPER_SPARE_BLANKS = 4;
 const PLAIN_JSON_SHAPE = [
   "응답은 아래 JSON Schema를 따르는 JSON 객체 하나만 쓴다. 코드 블록·설명 문장 없이.",
   `<output_schema>${JSON.stringify(z.toJSONSchema(PaperDraftWire))}</output_schema>`,
-  '출제할 수 없으면: {"rejected":true,"reason":"이유","title":"","groups":[]}',
+  '출제할 수 없으면: {"rejected":true,"reason":"이유","title":"출제 불가","groups":[]}',
+  "출제하면 groups에 큰 문제를 하나 이상 넣는다.",
 ].join("\n");
 
 export function parseDraftText(text: string): z.infer<typeof PaperDraftWire> {
@@ -296,11 +297,12 @@ export async function generateExamPaper(
   const candidates: QuizQuestionT[] = [];
   const limit = Math.min(input.requestedCount, PAPER_MAX_BLANKS);
   for (const q of evidence.kept) {
-    const drop = (reason: string) =>
-      dropped.push({ group: q.paper!.group.no, label: q.paper!.label ?? null, reason });
-    if (answerShownInQuestion(q)) drop("문제 글에 정답이 드러남");
-    // A little slack, so blanks the second solver rejects can be replaced from the spares.
-    else if (candidates.length >= limit + PAPER_SPARE_BLANKS) drop("요청한 개수를 넘음");
+    if (answerShownInQuestion(q))
+      dropped.push({
+        group: q.paper!.group.no,
+        label: q.paper!.label ?? null,
+        reason: "문제 글에 정답이 드러남",
+      });
     else candidates.push(q);
   }
 
@@ -308,26 +310,54 @@ export async function generateExamPaper(
   // solver, and only when the start and end nodes it used are written in the question.
   // A recurrence check proves the key solves the hidden coefficients, not the displayed
   // question, so those blanks are re-solved like any other.
-  const serverChecked = candidates.filter(
-    (q) => checkPaperAnswer(q.paper!, q.answer).status === "computed" && computeEndpointsShown(q),
-  );
-  const needsResolve = candidates.filter((q) => !serverChecked.includes(q));
-  const resolve = await resolveIndependently(needsResolve, input.abortSignal, generation.modelId);
-  for (const q of needsResolve) {
-    const reason = resolve.rejected.get(q.id);
-    if (reason) dropped.push({ group: q.paper!.group.no, label: q.paper!.label ?? null, reason });
-  }
+  // Candidates are checked in rounds, a few spares over what is still missing, until the
+  // paper is full or the candidates run out: a rejected blank is replaced by the next one.
   const kept: QuizQuestionT[] = [];
-  for (const q of candidates) {
-    if (resolve.rejected.has(q.id)) continue;
-    if (kept.length < limit) kept.push(q);
-    else
-      dropped.push({
-        group: q.paper!.group.no,
-        label: q.paper!.label ?? null,
-        reason: "요청한 개수를 넘음",
-      });
+  const resolve = {
+    usage: ZERO,
+    costUsd: 0,
+    modelId: null as string | null,
+    checked: 0,
+    disagreed: 0,
+    technicalFailure: false,
+  };
+  let serverCheckedCount = 0;
+  let next = 0;
+  while (kept.length < limit && next < candidates.length) {
+    const round = candidates.slice(next, next + limit - kept.length + PAPER_SPARE_BLANKS);
+    next += round.length;
+    const serverChecked = round.filter(
+      (q) => checkPaperAnswer(q.paper!, q.answer).status === "computed" && computeEndpointsShown(q),
+    );
+    const needsResolve = round.filter((q) => !serverChecked.includes(q));
+    const solved = await resolveIndependently(needsResolve, input.abortSignal, generation.modelId);
+    resolve.usage = addUsage(resolve.usage, solved.usage);
+    resolve.costUsd += solved.costUsd;
+    resolve.modelId = solved.modelId ?? resolve.modelId;
+    resolve.checked += needsResolve.length;
+    resolve.disagreed += solved.rejected.size;
+    resolve.technicalFailure ||= solved.technicalFailure;
+    serverCheckedCount += serverChecked.length;
+    for (const q of round) {
+      const reason = solved.rejected.get(q.id);
+      if (reason) dropped.push({ group: q.paper!.group.no, label: q.paper!.label ?? null, reason });
+      else if (kept.length < limit) kept.push(q);
+      else
+        dropped.push({
+          group: q.paper!.group.no,
+          label: q.paper!.label ?? null,
+          reason: "요청한 개수를 넘음",
+        });
+    }
+    // A solver that cannot run (same model, outage) will not do better on the next round.
+    if (solved.technicalFailure) break;
   }
+  for (const q of candidates.slice(next))
+    dropped.push({
+      group: q.paper!.group.no,
+      label: q.paper!.label ?? null,
+      reason: "요청한 개수를 넘음",
+    });
   const resolveCost: ExamPaperStageCost = {
     modelId: resolve.modelId,
     usage: resolve.usage,
@@ -353,11 +383,11 @@ export async function generateExamPaper(
     generation,
     resolve: {
       ...resolveCost,
-      checked: needsResolve.length,
-      disagreed: resolve.rejected.size,
+      checked: resolve.checked,
+      disagreed: resolve.disagreed,
       technicalFailure: resolve.technicalFailure,
     },
-    serverChecked: serverChecked.length,
+    serverChecked: serverCheckedCount,
     costUsd: generation.costUsd + resolve.costUsd,
   };
 }
@@ -379,7 +409,7 @@ function renumber(questions: QuizQuestionT[], title: string, scope?: string): Qu
   const totalPoints =
     [...new Set(questions.map((q) => q.paper!.group.no))]
       .map((no) => questions.find((q) => q.paper!.group.no === no)!.paper!.group.points)
-      .reduce((a, b) => a + Math.round(b * 100), 0) / 100;
+      .reduce((a, b) => a + toCents(b), 0) / 100;
   const header = questions.find((q) => q.paper?.header)?.paper?.header ?? { title };
   const itemPoints = groupItemPoints(questions);
   // Dropped blanks leave gaps: "(2), (3)" under a group reads as if "(1)" went missing.
@@ -399,7 +429,7 @@ function renumber(questions: QuizQuestionT[], title: string, scope?: string): Qu
         group: {
           ...paper.group,
           no: groupNo.get(paper.group.no)!,
-          points: Math.round(paper.group.points * 100) / 100,
+          points: toCents(paper.group.points) / 100,
         },
         ...(index === 0
           ? {
@@ -419,6 +449,9 @@ function renumber(questions: QuizQuestionT[], title: string, scope?: string): Qu
  * Splits each group's points over the blanks that survived, in hundredths, so the blanks of
  * a group always add up to the group and the groups to the header total.
  */
+/** Points in hundredths, rounding half up as people do: 10.075 is 1008, not 1007. */
+const toCents = (points: number) => Math.round(Number((points * 100).toFixed(6)));
+
 export function groupItemPoints(questions: QuizQuestionT[]): number[] {
   const members = new Map<number, number[]>();
   questions.forEach((q, index) => {
@@ -427,7 +460,7 @@ export function groupItemPoints(questions: QuizQuestionT[]): number[] {
   });
   const points = new Array<number>(questions.length).fill(0);
   for (const indexes of members.values()) {
-    const total = Math.round(questions[indexes[0]].paper!.group.points * 100);
+    const total = toCents(questions[indexes[0]].paper!.group.points);
     const base = Math.floor(total / indexes.length);
     indexes.forEach((index, i) => {
       // The first blanks take the leftover hundredths.
@@ -455,7 +488,8 @@ export function answerShownInQuestion(q: QuizQuestionT): boolean {
   const paper = q.paper!;
   const key = normalizeText(q.answer);
   if (key.length < 1) return false;
-  const text = normalizeText(`${paper.group.intro ?? ""} ${paper.prompt}`);
+  // Each field on its own: joined, "\(x^2 = 9\)" at the end of the intro runs into the prompt.
+  const fields = [paper.group.intro ?? "", paper.prompt].map(normalizeText);
   const declared = ["답은", "답:", "정답은", "정답:", "answeris", "answer:"];
   // "= 9", "답은 9이다", "답: 9", "gives 9" right before the end or a sentence break.
   const markers =
@@ -463,19 +497,21 @@ export function answerShownInQuestion(q: QuizQuestionT): boolean {
       ? declared
       : [...declared, "=", "gives", "equals"];
   const endings = ["", ".", ",", "。", "이다", "입니다", "이고", "이며"];
-  return markers.some((marker) => {
-    for (let at = text.indexOf(marker + key); at >= 0; at = text.indexOf(marker + key, at + 1)) {
-      const rest = text.slice(at + marker.length + key.length);
-      const ends = endings.some((ending) => {
-        if (!ending) return rest === "";
-        if (!rest.startsWith(ending)) return false;
-        // "x=1.5" with a key of 1 and "=1,000" with a key of 1 continue the number.
-        return !((ending === "." || ending === ",") && /^\d/u.test(rest.slice(ending.length)));
-      });
-      if (ends) return true;
-    }
-    return false;
-  });
+  return fields.some((text) =>
+    markers.some((marker) => {
+      for (let at = text.indexOf(marker + key); at >= 0; at = text.indexOf(marker + key, at + 1)) {
+        const rest = text.slice(at + marker.length + key.length);
+        const ends = endings.some((ending) => {
+          if (!ending) return rest === "";
+          if (!rest.startsWith(ending)) return false;
+          // "x=1.5" with a key of 1 and "=1,000" with a key of 1 continue the number.
+          return !((ending === "." || ending === ",") && /^\d/u.test(rest.slice(ending.length)));
+        });
+        if (ends) return true;
+      }
+      return false;
+    }),
+  );
 }
 
 /** The start and end nodes a computed key used appear in the question the student reads. */
@@ -483,12 +519,21 @@ export function computeEndpointsShown(q: QuizQuestionT): boolean {
   const paper = q.paper!;
   const compute = paper.compute;
   if (!compute) return false;
-  const text = `${paper.group.intro ?? ""} ${paper.label ?? ""} ${paper.prompt}`.normalize("NFKC");
+  const prompt = `${paper.label ?? ""} ${paper.prompt}`.normalize("NFKC");
+  const intro = (paper.group.intro ?? "").normalize("NFKC");
   // The node must be named in its role ("a에서", "b까지"), not merely somewhere in the text:
   // "b에서 c까지" with a source of a would otherwise skip the re-solve and grade a wrong key.
-  if (compute.source && !playsRole(text, compute.source, "source")) return false;
-  if (compute.target && !playsRole(text, compute.target, "target")) return false;
-  return true;
+  // The sub-question's own endpoints win; the shared intro counts only when the sub-question
+  // names none, and only when it names exactly this one ("예시로 a에서 c까지" next to a
+  // sub-question about b is a conflict, so it goes to the second solver).
+  const fits = (node: string | undefined, role: "source" | "target") => {
+    if (!node) return true;
+    const own = nodesInRole(prompt, role);
+    if (own.size) return own.size === 1 && own.has(node.toLowerCase());
+    const shared = nodesInRole(intro, role);
+    return shared.size === 1 && shared.has(node.toLowerCase());
+  };
+  return fits(compute.source, "source") && fits(compute.target, "target");
 }
 
 // Fixed patterns around each occurrence of the node, so no regex is built from model output.
@@ -508,19 +553,22 @@ const ROLE_BEFORE = {
 } as const;
 const NODE_TOKEN = /(?<![A-Za-z0-9])[A-Za-z0-9]+(?![A-Za-z0-9])/gu;
 
-function playsRole(text: string, node: string, role: "source" | "target"): boolean {
-  const id = node.toLowerCase();
+// "from vertex a": the word before the node name is not a node.
+const NODE_WORDS = new Set(["node", "vertex", "the", "start", "end"]);
+
+function nodesInRole(text: string, role: "source" | "target"): Set<string> {
+  const found = new Set<string>();
   for (const match of text.matchAll(NODE_TOKEN)) {
-    if (match[0].toLowerCase() !== id) continue;
+    if (NODE_WORDS.has(match[0].toLowerCase())) continue;
     const before = text.slice(Math.max(0, match.index - 40), match.index);
     const after = text.slice(match.index + match[0].length, match.index + match[0].length + 20);
     if (
       ROLE_AFTER[role].some((p) => p.test(after)) ||
       ROLE_BEFORE[role].some((p) => p.test(before))
     )
-      return true;
+      found.add(match[0].toLowerCase());
   }
-  return false;
+  return found;
 }
 
 /** The provider rejected the response schema, not the request content. */

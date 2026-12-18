@@ -402,7 +402,14 @@ describe("figure and item rules", () => {
     expect(item("sequence", "dijkstra-order")).toBe(false);
   });
 
-  it("requires the start and end nodes a walk depends on", () => {
+  it("tells zero from a tiny nonzero value", () => {
+    expect(expressionsEquivalent("0", "0.000000001", "n")).toBe(false);
+    const spec = { coefficients: [1], initial: [{ n: 0, value: 0.000000001 }] };
+    expect(closedFormMatchesRecurrence(spec, "0")).toBe(false);
+    expect(closedFormMatchesRecurrence(spec, "0.000000001")).toBe(true);
+  });
+
+  it("still reads stored walks saved without an endpoint", () => {
     const graph = {
       kind: "graph",
       nodes: [{ id: "a" }, { id: "b" }, { id: "c" }],
@@ -411,19 +418,13 @@ describe("figure and item rules", () => {
         { from: "b", to: "c", weight: 2 },
       ],
     };
-    const item = (compute: Record<string, string>, format = "number") =>
-      PaperItem.safeParse({
-        group: { no: 1, points: 5, figure: graph },
-        prompt: "최단 거리",
-        format,
-        compute,
-      }).success;
-    expect(item({ algo: "dijkstra-distance", source: "a", target: "c" })).toBe(true);
-    expect(item({ algo: "dijkstra-distance", target: "c" })).toBe(false);
-    expect(item({ algo: "dijkstra-distance", source: "a" })).toBe(false);
-    expect(item({ algo: "dijkstra-distance", source: "z", target: "c" })).toBe(false);
-    expect(item({ algo: "bfs-order" }, "sequence")).toBe(false);
-    expect(item({ algo: "mst-weight" })).toBe(true);
+    const stored = PaperItem.safeParse({
+      group: { no: 1, points: 5, figure: graph },
+      prompt: "최단 거리",
+      format: "number",
+      compute: { algo: "dijkstra-distance", target: "c" },
+    });
+    expect(stored.success).toBe(true);
   });
 
   it("rejects select options that grade alike", () => {

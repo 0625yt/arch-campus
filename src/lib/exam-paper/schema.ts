@@ -300,18 +300,6 @@ export const PaperItem = z
         ctx.addIssue({ code: "custom", message: `${item.compute.algo} needs a ${shape.figure}` });
       else if (item.compute.algo === "inorder" && figure.kind === "tree" && !figure.binary)
         ctx.addIssue({ code: "custom", message: "inorder needs a binary tree" });
-      const algo = item.compute.algo;
-      // A missing start would silently default to the first node and grade a different question.
-      if (NEEDS_SOURCE.has(algo) && !item.compute.source)
-        ctx.addIssue({ code: "custom", message: `${algo} needs a source node` });
-      if (NEEDS_TARGET.has(algo) && !item.compute.target)
-        ctx.addIssue({ code: "custom", message: `${algo} needs a target node` });
-      if (figure?.kind === "graph") {
-        const ids = new Set(figure.nodes.map((n) => n.id));
-        for (const node of [item.compute.source, item.compute.target])
-          if (node && !ids.has(node))
-            ctx.addIssue({ code: "custom", message: `${node} is not a node of the figure` });
-      }
       if (item.format !== shape.format)
         ctx.addIssue({
           code: "custom",

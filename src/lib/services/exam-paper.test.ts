@@ -356,6 +356,7 @@ describe("exam paper checks", () => {
     expect(answerShownInQuestion(blank("x = 1.5일 때", "x의 정수 부분", "1"))).toBe(false);
     expect(answerShownInQuestion(blank("\\(x^2 = 9\\)이다.", "x²의 값", "9"))).toBe(true);
     expect(answerShownInQuestion(blank("정답은 O이다.", "참인가", "O", "ox"))).toBe(true);
+    expect(answerShownInQuestion(blank("\\(x^2 = 9\\)", "x²의 값을 구하시오.", "9"))).toBe(true);
   });
 
   it("requires the start and end nodes in the question text", () => {
@@ -369,6 +370,27 @@ describe("exam paper checks", () => {
     expect(computeEndpointsShown(withCompute("b", "e"))).toBe(false);
     // Both named, but in swapped roles: the key would answer e→a, not a→e.
     expect(computeEndpointsShown(withCompute("e", "a"))).toBe(false);
+    // An example in the shared intro must not stand in for the sub-question's own endpoints.
+    const example = blank(
+      "예시로 a에서 c까지의 경로를 살펴보았다.",
+      "b에서 c까지의 최단 거리",
+      "9",
+    );
+    const exampleAC = {
+      ...example,
+      paper: {
+        ...example.paper!,
+        compute: { algo: "dijkstra-distance", source: "a", target: "c" },
+      },
+    } as typeof example;
+    expect(computeEndpointsShown(exampleAC)).toBe(false);
+    const shared = blank("정점 a에서 출발한다.", "정점이 확정되는 순서", "a-b-c");
+    expect(
+      computeEndpointsShown({
+        ...shared,
+        paper: { ...shared.paper!, compute: { algo: "dijkstra-order", source: "a" } },
+      } as typeof shared),
+    ).toBe(true);
     const english = blank("Graph G.", "shortest distance from vertex a to e", "10");
     expect(
       computeEndpointsShown({

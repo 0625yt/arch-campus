@@ -117,6 +117,20 @@ describe("toFigure", () => {
   });
 });
 
+describe("walk endpoints", () => {
+  it("drops new walks that miss an endpoint or name a node not in the figure", () => {
+    const reasons = (compute: DraftItemT["compute"]) =>
+      draftToQuestions(paper([group({ items: [item({ compute })] })])).dropped.map((d) => d.reason);
+    const base = { algo: "dijkstra-distance" as const, lexicographic: false };
+    expect(reasons({ ...base, source: "", target: "d" })).toEqual(["출발 정점이 빠짐"]);
+    expect(reasons({ ...base, source: "a", target: "" })).toEqual(["도착 정점이 빠짐"]);
+    expect(reasons({ ...base, source: "z", target: "d" })).toEqual([
+      "출발·도착 정점이 그림에 없음",
+    ]);
+    expect(reasons({ ...base, source: "a", target: "d" })).toEqual([]);
+  });
+});
+
 describe("draftFromWire", () => {
   it("passes half a table or recurrence on, so the item is rejected rather than shown bare", () => {
     const wire = draftToWire(paper([group({})]));

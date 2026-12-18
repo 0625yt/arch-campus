@@ -249,7 +249,8 @@ describe.runIf(shouldRun)("exam paper quality — real models, several subjects"
           effort,
         });
         const seconds = (Date.now() - started) / 1000;
-        const quizReply = captured.find((c) => c.tool === "quiz");
+        // The reply actually parsed is the last one with a body (after a schema-refusal retry).
+        const quizReply = [...captured].reverse().find((c) => c.tool === "quiz" && c.text);
         const row: RunRow = {
           source: source.key,
           subject: source.subject,

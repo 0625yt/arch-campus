@@ -59,13 +59,14 @@ function parseInline(text: string): RichSegment[] {
     else if (
       single !== undefined &&
       looksLikeTex(single) &&
-      !/\d/u.test(text.charAt(match.index + whole.length))
+      !/\p{Nd}/u.test(text.charAt(match.index + whole.length))
     )
       segment = { kind: "math", tex: single, display: false };
     else if (code !== undefined) segment = { kind: "code", code };
     if (!segment) {
       // "$5; solve $x^2$": the rejected pair's closing $ may open the next formula.
-      if (single !== undefined) MATH.lastIndex = match.index + whole.length - 1;
+      // Rescan from just after the opening $, so a formula inside the rejected span survives.
+      if (single !== undefined) MATH.lastIndex = match.index + 1;
       continue;
     }
     if (match.index > last) out.push({ kind: "text", text: text.slice(last, match.index) });

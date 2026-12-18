@@ -256,8 +256,8 @@ function samplePoints(variable: "n" | "x", random: () => number): number[] {
 
 function close(a: number, b: number): boolean {
   if (a === b) return true;
-  const scale = Math.max(1, Math.abs(a), Math.abs(b));
-  return Math.abs(a - b) <= 1e-9 * scale;
+  // Relative, with only a float-noise floor: 0 and 1e-9 are different values.
+  return Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b)) + 1e-12;
 }
 
 const MIN_COMPARED = 5;

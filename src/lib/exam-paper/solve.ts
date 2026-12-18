@@ -434,7 +434,9 @@ export function closedFormMatchesRecurrence(
   for (const [n, value] of terms) {
     const got = f(n);
     if (!Number.isFinite(got)) return false;
-    if (Math.abs(got - value) > 1e-6 * Math.max(1, Math.abs(value))) return false;
+    // Relative, with only a float-noise floor: 0 and 1e-9 are different keys.
+    if (Math.abs(got - value) > 1e-6 * Math.max(Math.abs(got), Math.abs(value)) + 1e-12)
+      return false;
   }
   return true;
 }
