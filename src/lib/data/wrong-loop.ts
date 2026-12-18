@@ -263,8 +263,10 @@ export async function linkTwin(opts: {
   progressId: string;
   twinQuizId: string;
   twinQuestionId: number;
+  /** The round the twin was made for: a reset and a new twin step since then is another round. */
+  dueAt: string;
 }): Promise<boolean> {
-  const { error } = await getAdminSupabase()
+  const { data, error } = await getAdminSupabase()
     .from("wrong_answer_progress")
     .update({
       twin_quiz_id: opts.twinQuizId,
@@ -275,8 +277,10 @@ export async function linkTwin(opts: {
     .eq("owner_id", opts.ownerId)
     // Answered wrong again while the twin was being made: that round needs a new twin.
     .eq("stage", "twin")
-    .is("twin_quiz_id", null);
-  return !error;
+    .eq("due_at", opts.dueAt)
+    .is("twin_quiz_id", null)
+    .select("id");
+  return !error && (data?.length ?? 0) > 0;
 }
 
 export const EXAM_FOCUS_DAYS = 7;

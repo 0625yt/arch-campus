@@ -17,6 +17,7 @@ begin
     where c.conrelid = 'public.quizzes'::regclass
       and c.contype = 'c'
       and pg_get_constraintdef(c.oid) ~ '\mmode\M'
+      and pg_get_constraintdef(c.oid) ~ 'extracted'
   loop
     execute format('alter table public.quizzes drop constraint %I', constraint_name);
   end loop;

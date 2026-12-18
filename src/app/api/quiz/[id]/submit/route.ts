@@ -118,7 +118,7 @@ export async function POST(
   // owner 가드를 쿼리 단계에 — 다른 사용자 quiz 존재 정보 누출 방지.
   const { data: quiz, error: quizErr } = await admin
     .from("quizzes")
-    .select("id, owner_id, questions, watermark")
+    .select("id, owner_id, questions, watermark, mode")
     .eq("id", quizId)
     .eq("owner_id", ownerId)
     .maybeSingle();
@@ -170,11 +170,12 @@ export async function POST(
     ? await getAttemptResults({ ownerId, quizId, attemptId: body.submissionId })
     : null;
   if (previouslySubmitted && body.submissionId) {
-    await ensureReviewCards({
-      ownerId,
-      quizId,
-      questionIds: previouslySubmitted.map((result) => result.questionId),
-    });
+    if (quiz.mode !== "twin")
+      await ensureReviewCards({
+        ownerId,
+        quizId,
+        questionIds: previouslySubmitted.map((result) => result.questionId),
+      });
     return submitResponse(
       {
         attemptId: body.submissionId,
@@ -226,11 +227,12 @@ export async function POST(
     durationMs: body.durationMs ?? null,
   });
   if (saved) {
-    await ensureReviewCards({
-      ownerId,
-      quizId,
-      questionIds: saved.results.map((result) => result.questionId),
-    });
+    if (quiz.mode !== "twin")
+      await ensureReviewCards({
+        ownerId,
+        quizId,
+        questionIds: saved.results.map((result) => result.questionId),
+      });
     // Only answers graded now: the ones reused from grade-one already moved the loop.
     const topicById = new Map(questions.map((question) => [question.id, question.topic]));
     await applyWrongLoop({

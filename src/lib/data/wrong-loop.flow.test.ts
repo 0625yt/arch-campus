@@ -218,6 +218,45 @@ describe("wrong-answer graduation flow", () => {
     expect(db.rows("generations")[0]).toMatchObject({ status: "rejected" });
   });
 
+  it("does not attach a twin to a round that started while it was being made", async () => {
+    at("2026-12-18T13:00:00Z");
+    await answer(QUIZ, "A");
+    at("2026-12-19T01:00:00Z");
+    await answer(QUIZ, "B");
+    at("2026-12-23T01:00:00Z");
+    // While the model runs, the student misses the original and gets it right the next day.
+    generate.mockImplementationOnce(async () => {
+      await answer(QUIZ, "A");
+      at("2026-12-24T01:00:00Z");
+      await answer(QUIZ, "B");
+      return {
+        text: twinJson("13명이 모였을 때 태어난 달에 대해 반드시 성립하는 것은?"),
+        modelId: "claude-haiku-5-5",
+        usage: { inputTokens: 10, outputTokens: 10, cacheReadTokens: 0, cacheCreationTokens: 0 },
+      };
+    });
+    expect(await (await makeTwins()).json()).toMatchObject({ ok: true, made: 0 });
+    expect(progress()[0]).toMatchObject({ stage: "twin", twin_quiz_id: null, misses: 2 });
+    // The unused twin quiz is removed, but the billed call is still recorded.
+    expect(db.rows("quizzes").some((quiz) => quiz.mode === "twin")).toBe(false);
+    expect(db.rows("generations")).toHaveLength(1);
+  });
+
+  it("keeps a missed twin out of the wrong-answer list and review cards", async () => {
+    at("2026-12-18T13:00:00Z");
+    await answer(QUIZ, "A");
+    at("2026-12-19T01:00:00Z");
+    await answer(QUIZ, "B");
+    at("2026-12-23T01:00:00Z");
+    await makeTwins();
+    const twinId = db.rows("quizzes").find((quiz) => quiz.mode === "twin")?.id as string;
+    await answer(twinId, "A");
+    expect(db.rows("review_cards").filter((card) => card.quiz_id === twinId)).toHaveLength(0);
+    const { listWrongItems } = await import("./attempts");
+    const wrong = await listWrongItems({ ownerId: OWNER, sinceDays: null });
+    expect(wrong.some((item) => item.quizId === twinId)).toBe(false);
+  });
+
   it("keeps questions copied from an uploaded past exam out of the loop", async () => {
     db.rows("quizzes")[0].mode = "extracted";
     at("2026-12-18T13:00:00Z");

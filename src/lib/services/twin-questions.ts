@@ -104,22 +104,22 @@ export async function generateTwinQuestions(opts: {
   ownerId: string;
   items: LoopItem[];
 }): Promise<TwinResult> {
-  const items = opts.items
-    .filter((item) => item.stage === "twin" && !item.twinQuizId)
-    .slice(0, TWIN_BATCH);
-  if (!items.length) return { ok: true, made: 0, skipped: 0, quizIds: [] };
+  const candidates = opts.items.filter((item) => item.stage === "twin" && !item.twinQuizId);
+  if (!candidates.length) return { ok: true, made: 0, skipped: 0, quizIds: [] };
   const admin = getAdminSupabase();
 
   const { data: quizRows, error: quizError } = await admin
     .from("quizzes")
     .select("id, title, course_id, material_id, mode, questions")
     .eq("owner_id", opts.ownerId)
-    .in("id", [...new Set(items.map((item) => item.quizId))]);
+    .in("id", [...new Set(candidates.map((item) => item.quizId))]);
   if (quizError) return { ok: false, status: 503, error: "원래 문제를 불러오지 못했어요." };
   const quizById = new Map((quizRows ?? []).map((row) => [row.id, row]));
 
+  // Skip what cannot be made before taking the batch, so an unmakeable item never holds a slot.
   const originals: Original[] = [];
-  for (const item of items) {
+  for (const item of candidates) {
+    if (originals.length >= TWIN_BATCH) break;
     const quiz = quizById.get(item.quizId);
     if (quiz?.mode !== "generated") continue;
     const parsed = z.array(QuizQuestion).safeParse(quiz.questions);
@@ -132,7 +132,8 @@ export async function generateTwinQuestions(opts: {
         difficulty: question.difficulty,
       });
   }
-  if (!originals.length) return { ok: true, made: 0, skipped: items.length, quizIds: [] };
+  const items = originals.map((original) => original.item);
+  if (!originals.length) return { ok: true, made: 0, skipped: 0, quizIds: [] };
 
   const materialIds = [...new Set(originals.flatMap((o) => (o.materialId ? [o.materialId] : [])))];
   const { data: materials, error: materialError } = materialIds.length
@@ -239,13 +240,18 @@ async function makeTwinQuiz(
       sourceText,
     });
   } catch (error) {
-    // The generation call was billed: record it before reporting the failure.
+    // The generation call was billed, and so may the verifier be: record both before failing.
+    const billed = error as { billedUsage?: GenerateUsage; billedModelId?: string } | null;
+    const verifyCost =
+      billed?.billedUsage && billed.billedModelId
+        ? estimateCost(billed.billedUsage, billed.billedModelId)
+        : 0;
     await logGeneration({
       ownerId,
       materialId: group.find((o) => o.materialId)?.materialId ?? null,
       modelId: generated.modelId,
-      usage: generated.usage,
-      cost: estimateCost(generated.usage, generated.modelId),
+      usage: billed?.billedUsage ? sumUsage(generated.usage, billed.billedUsage) : generated.usage,
+      cost: estimateCost(generated.usage, generated.modelId) + verifyCost,
       status: "error",
       errorMessage: "쌍둥이 문제 검수 실패",
       payload: { style: "twin", requested: group.length },
@@ -306,7 +312,19 @@ async function makeTwinQuiz(
     })
     .select("id")
     .single();
-  if (error || !quiz) return { ok: false, status: 500, error: "만든 문제를 저장하지 못했어요." };
+  if (error || !quiz) {
+    await logGeneration({
+      ownerId,
+      materialId: logMaterialId,
+      modelId: generated.modelId,
+      usage,
+      cost: costUsd,
+      status: "error",
+      errorMessage: "쌍둥이 문제 저장 실패",
+      payload: { style: "twin", requested: group.length },
+    });
+    return { ok: false, status: 500, error: "만든 문제를 저장하지 못했어요." };
+  }
 
   const linked = await Promise.all(
     shipped.map(({ sourceId, twin }) =>
@@ -315,9 +333,15 @@ async function makeTwinQuiz(
         progressId: group[sourceId - 1].item.id,
         twinQuizId: quiz.id,
         twinQuestionId: twin.id,
+        dueAt: group[sourceId - 1].item.dueAt,
       }),
     ),
   );
+  const madeCount = linked.filter(Boolean).length;
+  // Every item moved on while the twins were made (another tap, or a new miss): drop the
+  // unused quiz so it does not linger in the quiz list. The call is still logged below.
+  if (madeCount === 0)
+    await admin.from("quizzes").delete().eq("id", quiz.id).eq("owner_id", ownerId);
   const generationId = await logGeneration({
     ownerId,
     materialId: logMaterialId,
@@ -333,11 +357,11 @@ async function makeTwinQuiz(
       dropped: verification.dropped.slice(0, 10),
     },
   });
-  if (generationId)
+  if (generationId && madeCount > 0)
     await admin
       .from("quizzes")
       .update({ generation_id: generationId })
       .eq("id", quiz.id)
       .eq("owner_id", ownerId);
-  return { ok: true, made: linked.filter(Boolean).length, quizId: quiz.id };
+  return { ok: true, made: madeCount, quizId: madeCount > 0 ? quiz.id : null };
 }
