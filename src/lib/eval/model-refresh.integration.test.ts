@@ -100,7 +100,9 @@ describe.skipIf(process.env.RUN_MODEL_REFRESH_EVAL !== "1")("2026-12 model refre
       ms: Date.now() - started,
       audit: JSON.parse(JSON.stringify(audit)),
     });
-    expect(JSON.stringify(audit)).toContain(getModelIdFor("summary-verify"));
+    expect(audit.modelId).toBe(getModelIdFor("summary-verify"));
+    // auditSummary keeps its default error text on success; a null summary is the failure.
+    expect(audit.summary, audit.error).not.toBeNull();
   }, 240_000);
 
   it("timetable image keeps every course, weekday and time", async () => {
@@ -180,13 +182,15 @@ describe.skipIf(process.env.RUN_MODEL_REFRESH_EVAL !== "1")("2026-12 model refre
     expect(JSON.stringify(result.notes)).toMatch(/표준오차/);
   }, 180_000);
 
-  it("reports estimated cost", () => {
+  it("prices a 50K-token chat turn below Flash-Lite", () => {
     const usage = {
-      inputTokens: 1_000_000,
-      outputTokens: 0,
+      inputTokens: 50_000,
+      outputTokens: 1_000,
       cacheReadTokens: 0,
       cacheCreationTokens: 0,
     };
-    expect(estimateCost(usage, getModelIdFor("chat"))).toBeLessThan(0.3);
+    expect(estimateCost(usage, getModelIdFor("chat"))).toBeLessThan(
+      estimateCost(usage, "gemini-3.5-flash-lite"),
+    );
   });
 });
