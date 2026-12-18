@@ -226,7 +226,7 @@ function lastJsonLine(stdout) {
 }
 
 /**
- * @returns {Promise<{installed: false} | {installed: true, loggedIn: boolean, authMethod: string}>}
+ * @returns {Promise<{installed: false} | {installed: true, loggedIn: boolean, authMethod: string, apiKeySource?: string}>}
  */
 async function getStatus(options = {}) {
   const bin = options.bin ?? (await findClaude(options));
@@ -242,6 +242,8 @@ async function getStatus(options = {}) {
     installed: true,
     loggedIn: status?.loggedIn === true,
     authMethod: typeof status?.authMethod === "string" ? status.authMethod : "none",
+    // Our runs ignore settings files, so a key from a settings apiKeyHelper is not the one billed.
+    ...(typeof status?.apiKeySource === "string" ? { apiKeySource: status.apiKeySource } : {}),
   };
 }
 

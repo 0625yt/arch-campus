@@ -23,8 +23,9 @@ begin
   delete from public.quiz_attempts where owner_id = dev_uid;
   delete from public.quizzes where owner_id = dev_uid;
   delete from public.events where owner_id = dev_uid;
-  delete from public.generations where owner_id = dev_uid;
+  -- 자료를 먼저 지운다: 자료 챗 답변 비용이 0063 트리거로 generations에 옮겨지므로 그 뒤에 비운다.
   delete from public.materials where owner_id = dev_uid;
+  delete from public.generations where owner_id = dev_uid;
   delete from public.courses where owner_id = dev_uid;
 end $$;
 
