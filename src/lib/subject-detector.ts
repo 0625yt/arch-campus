@@ -49,6 +49,7 @@ const TOKEN_MAP: Array<{ area: SubjectArea; tokens: string[] }> = [
     tokens: [
       "영문학",
       "국문학",
+      "국어",
       "문학",
       "literature",
       "역사",
@@ -153,6 +154,15 @@ const TOKEN_MAP: Array<{ area: SubjectArea; tokens: string[] }> = [
       "relativity",
       "열역학",
       "thermodynamics",
+      // Semiconductors, circuits and space science lean on the same formula-and-unit work.
+      "반도체",
+      "semiconductor",
+      "전자회로",
+      "회로이론",
+      "천문",
+      "astronomy",
+      "우주",
+      "지구과학",
     ],
   },
   {

@@ -2,12 +2,16 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { ExamFigure } from "@/components/exam-figure";
+import { PaperSolution } from "@/components/exam-paper-question";
 import { ExamRubricFeedback } from "@/components/exam-rubric-feedback";
 import { QuizQuestionPrompt } from "@/components/quiz-passage";
+import { RichText } from "@/components/rich-text";
 import { SelfAssessmentControl } from "@/components/self-assessment-control";
 import { StudyTaskCompletion } from "@/components/study-task-completion";
 import { WizardWatermark } from "@/components/wizard-shell";
 import { examPracticePoints } from "@/lib/exam-feedback";
+import type { ExamFigureT } from "@/lib/exam-paper/schema";
 import { pastExamAnswerKeys } from "@/lib/past-exam";
 import type { QuizVisual } from "@/lib/quiz-passage";
 
@@ -18,6 +22,11 @@ export interface ResultQuestion {
   stem: string;
   passage?: string | null;
   visual?: QuizVisual | null;
+  /** Graph or tree an exam-paper question is answered from. */
+  figure?: ExamFigureT;
+  /** Exam-paper worked solution and the usual mistake. */
+  steps?: string[];
+  trap?: string;
   choices: { key: string; text: string; sourceLabel?: string }[] | null;
   answer: string;
   submitted: string | null;
@@ -302,6 +311,7 @@ function ResultCard({ q, idx }: { q: ResultQuestion; idx: number }) {
         visual={q.visual}
         className="mt-3 text-[15px] leading-[1.55] wght-560 text-[var(--color-apple-ink)] wrap-anywhere"
       />
+      {q.figure && <ExamFigure figure={q.figure} />}
       {q.kind === "multiple-choice" && q.choices ? (
         <div className="mt-4 flex flex-col gap-2">
           {q.choices.map((c) => {
@@ -320,7 +330,7 @@ function ResultCard({ q, idx }: { q: ResultQuestion; idx: number }) {
                 }`}
               >
                 <span className="wght-620">{c.key}.</span>
-                <span className="flex-1">{c.text}</span>
+                <RichText text={c.text} className="flex-1" />
                 {isAnswer && (
                   <span className="text-[11px] wght-560 text-[var(--color-apple-success)]">
                     정답
@@ -390,9 +400,10 @@ function ResultCard({ q, idx }: { q: ResultQuestion; idx: number }) {
 
       <div className="mt-4 rounded-[18px] bg-[var(--color-apple-pearl)] p-4">
         <p className="text-[12px] wght-560 text-[var(--color-apple-muted)]">풀이</p>
-        <p className="mt-2 text-[13px] leading-[1.6] text-[var(--color-apple-ink)]">
-          {q.explanation}
-        </p>
+        <PaperSolution steps={q.steps} trap={q.trap} />
+        <div className="mt-2 text-[13px] leading-[1.6] text-[var(--color-apple-ink)]">
+          <RichText text={q.explanation} />
+        </div>
         {q.gradingNote && (
           <p className="mt-3 rounded-[14px] bg-white/80 px-3.5 py-3 text-[12.5px] leading-[1.55] text-[var(--color-apple-muted)]">
             {q.gradingNote}

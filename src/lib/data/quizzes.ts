@@ -1,3 +1,4 @@
+import type { PaperItemT } from "@/lib/exam-paper/schema";
 import "server-only";
 import { z } from "zod";
 import type { SemesterTerm } from "@/lib/academic";
@@ -14,6 +15,7 @@ import {
   ExamPracticeReport,
   type ExamQuestionMeta,
   QuizQuestion,
+  type QuizQuestionT,
 } from "@/lib/schemas";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
@@ -23,6 +25,25 @@ import { getAdminSupabase } from "@/lib/supabase/admin";
  */
 
 const QuestionsArray = z.array(QuizQuestion);
+
+/**
+ * Paper layout for the solver. Checking specs and the worked solution stay on the server:
+ * the steps arrive with the graded result.
+ */
+export type PaperView = Omit<PaperItemT, "compute" | "recurrence" | "steps">;
+
+/** Course-exam metadata minus its worked arithmetic, which spells out the answer. */
+function toExamView(exam: QuizQuestionT["exam"]): QuizQuestionT["exam"] {
+  if (!exam) return undefined;
+  const { arithmeticChecks: _checks, ...view } = exam;
+  return view;
+}
+
+function toPaperView(paper: PaperItemT | undefined): PaperView | undefined {
+  if (!paper) return undefined;
+  const { compute: _compute, recurrence: _recurrence, steps: _steps, ...view } = paper;
+  return view;
+}
 const GenerationQuality = z.object({
   requested: z.number().int().positive(),
   generated: z.number().int().positive(),
@@ -42,7 +63,11 @@ export interface QuizSolveView {
   watermark: string;
   // 풀이 단계에선 정답·해설·증거 빠짐 — 서버에서 안 내려감.
   questions: Array<
-    { exam?: z.infer<typeof ExamQuestionMeta>; visual?: QuizVisual | null } & (
+    {
+      exam?: z.infer<typeof ExamQuestionMeta>;
+      visual?: QuizVisual | null;
+      paper?: PaperView;
+    } & (
       | {
           id: number;
           kind: "multiple-choice";
@@ -137,7 +162,8 @@ export async function getQuizForSolving(opts: {
       (q.kind ?? "multiple-choice") === "multiple-choice"
         ? {
             id: q.id,
-            exam: q.exam,
+            exam: toExamView(q.exam),
+            paper: toPaperView(q.paper),
             kind: "multiple-choice" as const,
             difficulty: q.difficulty,
             topic: q.topic,
@@ -149,7 +175,8 @@ export async function getQuizForSolving(opts: {
           }
         : {
             id: q.id,
-            exam: q.exam,
+            exam: toExamView(q.exam),
+            paper: toPaperView(q.paper),
             kind: q.kind === "essay" ? "essay" : "short-answer",
             difficulty: q.difficulty,
             topic: q.topic,

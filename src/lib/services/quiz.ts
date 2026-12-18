@@ -8,6 +8,7 @@ import {
 import { estimateCost, generate, getModelIdFor, getModelVendor } from "@/lib/claude";
 import { commitMaterialJobResult, type MaterialJobExecution } from "@/lib/data/material-job-result";
 import { listPreviousQuizStems } from "@/lib/data/quizzes";
+import { listWeakSpots } from "@/lib/data/weak-spots";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { sanitizePromptField } from "@/lib/prompt-safety";
 import { loadPrompt } from "@/lib/prompts";
@@ -23,6 +24,12 @@ import {
 } from "@/lib/quiz-composition";
 import { QuizGenerationSchema } from "@/lib/quiz-generation-schema";
 import { parseQuizModelJson, type QuizOutputT, type QuizQuestionT } from "@/lib/schemas";
+import {
+  buildExamPaperContext,
+  type ExamPaperMode,
+  effectiveMode,
+  generateExamPaper,
+} from "@/lib/services/exam-paper";
 import { verifyQuizQuestions } from "@/lib/services/quiz-verifier";
 import { dedupeBySemanticsCached } from "@/lib/services/semantic-dedup";
 import { detectSubject, SUBJECT_LABEL } from "@/lib/subject-detector";
@@ -105,6 +112,13 @@ export interface QuizGenerateInput {
    * 자료 안에서의 강조 조정만 허용, 자료 밖 사실 생성은 프롬프트 가드가 거부. 120자 제한.
    */
   intentNote?: string;
+  /**
+   * "paper": exam-paper format (groups, sub-questions, figures, worked steps). Kinds and
+   * kind counts do not apply; requestedCount is the number of blanks.
+   */
+  style?: "classic" | "paper";
+  /** Paper only: aim at the student's weak spots, new types, or a mix (default). */
+  paperMode?: ExamPaperMode;
 }
 
 export type QuizGenerateResult =
@@ -213,6 +227,21 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
     classificationDomain: classification?.domain ?? null,
     materialTitle: primary.title,
   });
+  // Exam orchestration drafts stay on the classic path: they feed a different pipeline.
+  if (input.style === "paper" && !input.draftOnly)
+    return runExamPaperGeneration({
+      input,
+      primaryMaterialId: primary.materialId,
+      materialIds: usableMaterials.map((m) => m.materialId),
+      titleForRow:
+        usableMaterials.length > 1
+          ? `${primary.title} 외 ${usableMaterials.length - 1}개 묶음`
+          : primary.title,
+      sourceText: compactForQuiz(sanitizedText, 120_000),
+      subject,
+      previousStems,
+      allowOcrFuzzyEvidence: usableMaterials.some(isOcrLikeMaterial),
+    });
   // 청크 분할 — 큰 요청은 병렬 호출로 속도 단축.
   //   ≤5    : 1청크 (병렬 의미 없음)
   //   6~15  : 2청크
@@ -1082,6 +1111,165 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
   };
 }
 
+const PAPER_WATERMARK =
+  "이 시험지는 학습 보조용 연습 문제예요. 직접 풀고 풀이와 원문을 확인하세요.";
+
+/** Exam-paper path: generate, check, then store and bill exactly like a classic quiz. */
+async function runExamPaperGeneration(ctx: {
+  input: QuizGenerateInput;
+  primaryMaterialId: string;
+  materialIds: string[];
+  titleForRow: string;
+  sourceText: string;
+  subject: ReturnType<typeof detectSubject>;
+  previousStems: string[];
+  allowOcrFuzzyEvidence: boolean;
+}): Promise<QuizGenerateResult> {
+  const { input } = ctx;
+  const paperInput = {
+    materialText: ctx.sourceText,
+    title: ctx.titleForRow,
+    difficulty: input.difficulty,
+    requestedCount: input.requestedCount,
+    subject: ctx.subject,
+    scope: input.scope,
+    intentNote: input.intentNote,
+    previousStems: ctx.previousStems,
+    allowOcrFuzzyEvidence: ctx.allowOcrFuzzyEvidence,
+    mode: input.paperMode ?? "mix",
+    // Only the student's own attempts on these materials; empty means "new" types.
+    weakSpots:
+      input.paperMode === "new"
+        ? []
+        : await listWeakSpots({ ownerId: input.ownerId, materialIds: ctx.materialIds }),
+  };
+  const modeApplied = effectiveMode(paperInput);
+  const generated = await generateExamPaper(paperInput);
+  const modelId = generated.generation?.modelId ?? getModelIdFor("quiz");
+  if (!generated.ok) {
+    await logGeneration({
+      ownerId: input.ownerId,
+      materialId: ctx.primaryMaterialId,
+      modelId,
+      usage:
+        generated.generation && generated.resolve
+          ? sumUsage(generated.generation.usage, generated.resolve.usage)
+          : (generated.generation?.usage ?? generated.resolve?.usage),
+      // Re-solve calls are billed even when the paper is then rejected.
+      cost: generated.costUsd,
+      status: generated.status === 422 ? "rejected" : "error",
+      errorMessage: generated.error,
+      payload: { style: "paper", mode: modeApplied },
+    });
+    if (generated.billingError) throw generated.billingError;
+    return { ok: false, status: generated.status, error: generated.error };
+  }
+
+  const usage = sumUsage(generated.generation.usage, generated.resolve.usage);
+  const quality = {
+    requested: input.requestedCount,
+    generated: generated.questions.length,
+    dropped: generated.dropped.length,
+    limitedBySource: false,
+    reason:
+      generated.questions.length >= input.requestedCount
+        ? ("complete" as const)
+        : ("generation-limited" as const),
+  };
+  const quizInsert = {
+    owner_id: input.ownerId,
+    material_id: ctx.primaryMaterialId,
+    course_id: input.courseId,
+    title: ctx.titleForRow,
+    difficulty: input.difficulty,
+    question_count: generated.questions.length,
+    questions: generated.questions,
+    watermark: PAPER_WATERMARK,
+    model_id: modelId,
+  };
+  const admin = getAdminSupabase();
+  let quizRow: { id: string };
+  if (input.jobExecution) {
+    quizRow = { id: randomUUID() };
+  } else {
+    const { data, error } = await admin.from("quizzes").insert(quizInsert).select("id").single();
+    if (error || !data)
+      return { ok: false, status: 500, error: `quizzes 저장 실패: ${error?.message ?? "unknown"}` };
+    quizRow = data;
+  }
+  const generationId = await logGeneration({
+    ownerId: input.ownerId,
+    materialId: ctx.primaryMaterialId,
+    modelId,
+    usage,
+    cost: generated.costUsd,
+    status: "ok",
+    payload: {
+      style: "paper",
+      mode: modeApplied,
+      weakSpotCount: paperInput.weakSpots.length,
+      quizId: quizRow.id,
+      questionCount: generated.questions.length,
+      droppedCount: generated.dropped.length,
+      dropped: generated.dropped.slice(0, 30),
+      serverChecked: generated.serverChecked,
+      resolveChecked: generated.resolve.checked,
+      resolveDisagreed: generated.resolve.disagreed,
+      resolveModelId: generated.resolve.modelId,
+      resolveTechnicalFailure: generated.resolve.technicalFailure,
+      resolveUsage: generated.resolve.usage,
+      materialIds: ctx.materialIds,
+      quality,
+    },
+  });
+  if (input.jobExecution) {
+    try {
+      const stored = await commitMaterialJobResult({
+        execution: input.jobExecution,
+        ownerId: input.ownerId,
+        materialId: ctx.primaryMaterialId,
+        modelId,
+        usage,
+        costUsd: generated.costUsd,
+        generationId,
+        result: { quality },
+        quiz: { ...quizInsert, id: quizRow.id },
+      });
+      if (!stored || typeof stored.quizId !== "string")
+        return { ok: false, status: 500, error: "이전 실행의 문제는 저장하지 않았어요." };
+      quizRow = { id: stored.quizId };
+    } catch (error) {
+      return {
+        ok: false,
+        status: 500,
+        error: error instanceof Error ? error.message : "문제를 저장하지 못했어요.",
+      };
+    }
+  } else if (generationId) {
+    const { error: linkError } = await admin
+      .from("quizzes")
+      .update({ generation_id: generationId })
+      .eq("id", quizRow.id)
+      .eq("owner_id", input.ownerId);
+    if (linkError) console.error("quiz generation 연결 실패");
+  }
+
+  return {
+    ok: true,
+    quizId: quizRow.id,
+    quiz: { questions: generated.questions, watermark: PAPER_WATERMARK, rejected: false as const },
+    modelId,
+    usage,
+    costUsd: generated.costUsd,
+    tokenBudget: breakdown({
+      rule: loadPrompt("exam-paper"),
+      dynamic: buildExamPaperContext(paperInput),
+      user: ctx.sourceText,
+    }),
+    quality,
+  };
+}
+
 /**
  * 본문이 maxChars를 초과하면 머리·중간·꼬리를 균등 비율로 샘플링.
  * 자료 끝부분만 잘리던 종전 동작(slice) → 학기 후반 단원도 출제 후보로 진입.
@@ -1090,7 +1278,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
  * - 초과면 5등분 → 각 구간 머리에서 maxChars/5씩 추출, 구간 사이에 "[...중략...]" 표시.
  *   evidence는 substring 검증을 통과해야 하므로 잘라낸 부분만 인용 가능 — 환각 차단 유지.
  */
-function compactForQuiz(text: string, maxChars: number): string {
+export function compactForQuiz(text: string, maxChars: number): string {
   if (text.length <= maxChars) return text;
   const segments = 5;
   const sliceSize = Math.floor(maxChars / segments);
@@ -1111,7 +1299,7 @@ function compactForQuiz(text: string, maxChars: number): string {
  * 묶음 자료 본문 합치기 — 자료별 헤더 박아서 evidence 추적 가능.
  * 단일 자료는 헤더 없이 그대로 (cache hit·기존 evidence 매칭 유지).
  */
-function mergeMaterials(materials: QuizMaterialInput[]): { text: string } {
+export function mergeMaterials(materials: QuizMaterialInput[]): { text: string } {
   if (materials.length === 1) {
     return { text: materials[0].fullText ?? "" };
   }
@@ -1411,7 +1599,7 @@ function detectForeignLanguage(text: string): "영어" | "중국어" | "일본�
   return null;
 }
 
-async function logGeneration(opts: {
+export async function logGeneration(opts: {
   ownerId: string;
   materialId: string;
   modelId: string;
@@ -1454,7 +1642,7 @@ async function logGeneration(opts: {
   return data.id;
 }
 
-function sumUsage<
+export function sumUsage<
   T extends {
     inputTokens: number;
     outputTokens: number;

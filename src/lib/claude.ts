@@ -690,7 +690,13 @@ export async function generate({
   } catch (error) {
     // Preserve billed usage and let the existing per-item parser salvage valid
     // items. An invalid native response never bypasses the semantic verifier.
-    if (!NoObjectGeneratedError.isInstance(error) || !error.text) throw error;
+    if (!NoObjectGeneratedError.isInstance(error)) throw error;
+    // An empty body was still billed: carry the usage on the error for callers that log cost.
+    if (!error.text)
+      throw Object.assign(error, {
+        billedUsage: extractUsage({ usage: error.usage }, vendor),
+        billedModelId: modelId,
+      });
     return {
       text: error.text,
       modelId,

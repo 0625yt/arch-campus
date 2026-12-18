@@ -135,7 +135,15 @@ export async function POST(
   // gradeWithLlmAssist는 단답형 오답(복수답 아님)만 후보라, 객관식·정답·복수답은 즉시 통과(무비용).
   const graded = await gradeWithLlmAssist(
     base,
-    [{ id: target.id, kind: target.kind, stem: target.stem, exam: target.exam }],
+    [
+      {
+        id: target.id,
+        kind: target.kind,
+        stem: target.stem,
+        exam: target.exam,
+        paper: target.paper,
+      },
+    ],
     { ownerId, quizId },
   ).catch((error: unknown) => {
     if (error instanceof ProviderBillingError) return error;
@@ -187,6 +195,9 @@ export async function POST(
       whyWrong: r.whyWrong,
       llmPromoted: r.llmPromoted,
       llmGraded: r.llmGraded,
+      // Exam-paper solution, read from the quiz rather than stored again with the attempt.
+      steps: target.paper?.steps,
+      trap: target.paper ? (target.trapAnalysis ?? undefined) : undefined,
     },
   });
 }
