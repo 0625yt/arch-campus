@@ -13,6 +13,7 @@ import type { Database } from "@/lib/supabase/types";
 import { listWrongItems } from "./attempts";
 import { type EventView, listUpcomingEvents } from "./events";
 import { listReviewQueue } from "./reviews";
+import { countLoopDue } from "./wrong-loop";
 
 type MaterialType = Database["public"]["Tables"]["materials"]["Row"]["type"];
 
@@ -32,15 +33,16 @@ export interface SafetySignal {
 
 export async function getTodayOverview(ownerId: string) {
   const now = new Date();
-  const [upcoming, reviewQueue, material] = await Promise.all([
+  const [upcoming, reviewQueue, material, loopDue] = await Promise.all([
     listUpcomingEvents({ ownerId, limit: 80 }),
     listReviewQueue(ownerId),
     latestMaterialWithoutSummary(ownerId),
+    countLoopDue(ownerId, now).catch(() => 0),
   ]);
   const dueReview = reviewQueue.filter((item) => Date.parse(item.dueAt) <= now.getTime());
   return {
     events: upcoming.slice(0, 6),
-    signals: buildSignals({ upcoming, material, dueReview, now }),
+    signals: buildSignals({ upcoming, material, dueReview, loopDue, now }),
     now,
   };
 }
@@ -123,11 +125,14 @@ function buildSignals({
   upcoming,
   material,
   dueReview,
+  loopDue = 0,
   now,
 }: {
   upcoming: EventView[];
   material: Awaited<ReturnType<typeof latestMaterialWithoutSummary>>;
   dueReview: Awaited<ReturnType<typeof listReviewQueue>>;
+  /** Wrong-answer loop questions due today (same question again or its similar twin). */
+  loopDue?: number;
   now: Date;
 }): SafetySignal[] {
   const signals: SafetySignal[] = [];
@@ -188,6 +193,19 @@ function buildSignals({
         ? `/dashboard/study/${material.course_id}/${material.id}`
         : `/dashboard/study/unassigned/${material.id}`,
       cta: "자료 정리",
+    });
+  }
+
+  if (loopDue > 0) {
+    signals.push({
+      id: "wrong-loop",
+      tone: "warn",
+      label: "오답 졸업",
+      title: `오늘 다시 풀 문제 ${loopDue}개`,
+      reason: "틀린 문제를 같은 문제와 비슷한 새 문제로 다시 확인해요",
+      evidence: "",
+      href: "/dashboard/review/today",
+      cta: "다시 풀기",
     });
   }
 

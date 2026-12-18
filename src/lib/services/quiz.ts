@@ -1601,7 +1601,7 @@ function detectForeignLanguage(text: string): "영어" | "중국어" | "일본�
 
 export async function logGeneration(opts: {
   ownerId: string;
-  materialId: string;
+  materialId: string | null;
   modelId: string;
   usage?: {
     inputTokens: number;

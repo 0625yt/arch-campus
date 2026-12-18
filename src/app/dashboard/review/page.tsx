@@ -13,8 +13,10 @@ import {
 import { tryGetOwnerId } from "@/lib/auth";
 import { listWrongItems, type WrongItem } from "@/lib/data/attempts";
 import { listReviewQueue, type ReviewQueueItem } from "@/lib/data/reviews";
+import { getExamFocus, listLoopItems } from "@/lib/data/wrong-loop";
 import { kstDateKey } from "@/lib/kst";
 import { getAdminSupabase } from "@/lib/supabase/admin";
+import { buildTodaySession, groupLoopByTopic, type LoopTopic } from "@/lib/wrong-loop";
 
 export const dynamic = "force-dynamic";
 
@@ -81,6 +83,11 @@ export default async function ReviewPage({
   const params = await searchParams;
   let allItems: WrongItem[];
   let allQueue: ReviewQueueItem[];
+  // The graduation loop is an addition here: if it cannot load, the review lists still show.
+  const loopLoad = Promise.all([
+    listLoopItems(ownerId).catch(() => []),
+    getExamFocus(ownerId).catch(() => new Map<string, { scopeMaterialIds: string[] }>()),
+  ]);
   try {
     [allItems, allQueue] = await Promise.all([
       listWrongItems({ ownerId, sinceDays: null, limit: 5000, strict: true }),
@@ -92,9 +99,12 @@ export default async function ReviewPage({
     console.error("[review] load failed", error);
     return <ReviewLoadError retryHref={reviewHrefFrom(params)} />;
   }
+  const [loopItems, examFocus] = await loopLoad;
   const courseIds = [
     ...new Set(
-      [...allItems, ...allQueue].flatMap((item) => (item.courseId ? [item.courseId] : [])),
+      [...allItems, ...allQueue, ...loopItems].flatMap((item) =>
+        item.courseId ? [item.courseId] : [],
+      ),
     ),
   ];
   const { data: courses } = courseIds.length
@@ -161,11 +171,15 @@ export default async function ReviewPage({
   const dueGroups = groupQueue(dueItems);
   const upcomingGroups = groupQueue(upcomingItems, true);
   const wrongGroups = groupWrongItems(items);
-  const topics = selected ? weakTopics(items) : [];
+  const loopInFolder = loopItems.filter(inFolder);
+  const today = buildTodaySession(loopInFolder, examFocus, now);
+  const loopTopics = groupLoopByTopic(loopInFolder, examFocus, now).filter(
+    (topic) => topic.remaining > 0 || topic.graduated > 0,
+  );
   const nextDue = dueGroups[0];
   const nextWrong = wrongGroups[0];
   const nextUpcoming = upcomingGroups[0];
-  const hasItems = items.length > 0 || reviewQueue.length > 0;
+  const hasItems = items.length > 0 || reviewQueue.length > 0 || loopInFolder.length > 0;
   const termFolders = new Map<string, { courses: number; ready: number; upcoming: number }>();
   for (const [id, stats] of courseFolders) {
     const key = termOf(id);
@@ -228,6 +242,25 @@ export default async function ReviewPage({
           <ReviewStat label="복습 예정" value={upcomingItems.length} />
           <ReviewStat label="남은 오답" value={items.length} />
         </dl>
+      )}
+
+      {today.total > 0 && (
+        <section
+          aria-labelledby="loop-today-title"
+          className="glass-card home-glass mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[28px] px-5 py-5 sm:px-7"
+        >
+          <div className="min-w-0">
+            <h2 id="loop-today-title" className="text-[14px] wght-600 text-accent">
+              오답 졸업
+            </h2>
+            <p className="mt-1 text-[15px] text-fg-muted">
+              어제 틀린 문제와 며칠 전 다시 맞힌 문제의 비슷한 새 문제예요.
+            </p>
+          </div>
+          <Link href="/dashboard/review/today" className={primaryAction}>
+            오늘 다시 풀 문제 {today.total}개 <ArrowRight aria-hidden size={15} />
+          </Link>
+        </section>
       )}
 
       {hasItems && !selected && (
@@ -369,26 +402,8 @@ export default async function ReviewPage({
       {selected && upcomingGroups.length > 0 && (
         <QueueSection title="예정된 복습" groups={upcomingGroups} upcoming />
       )}
-      {topics.length >= 3 && (
-        <section className="mt-7" aria-labelledby="weak-topics">
-          <h2 id="weak-topics" className="px-1 text-[18px] wght-600 text-fg">
-            자주 틀린 단원
-          </h2>
-          <ul className="mt-3 grid gap-x-5 gap-y-1 border-t border-line sm:grid-cols-2">
-            {topics.slice(0, 6).map((topic) => (
-              <li key={topic.name} className="border-b border-line">
-                <Link
-                  href={`/dashboard/quiz/${topic.quizId}/wrong`}
-                  className="flex min-h-12 items-center gap-2 px-2 text-sm hover:bg-surface-strong"
-                >
-                  <span className="min-w-0 flex-1 break-words wght-560 text-fg">{topic.name}</span>
-                  <span className="shrink-0 text-xs text-fg-muted">{topic.keys.size}문제</span>
-                  <ArrowRight className="shrink-0 text-fg-muted" aria-hidden size={14} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {loopTopics.length > 0 && (
+        <TopicNote topics={loopTopics} courseName={selected ? null : courseName} />
       )}
       {!hasItems && (
         <section className="glass-card home-glass mt-6 rounded-[28px] px-5 py-9 sm:px-7">
@@ -514,25 +529,59 @@ function groupWrongItems(items: WrongItem[]) {
   return [...groups.values()].sort((a, b) => b.count - a.count);
 }
 
-function weakTopics(items: WrongItem[]) {
-  const topics = new Map<string, { name: string; quizId: string; at: string; keys: Set<string> }>();
-  for (const item of items) {
-    const name = item.topic?.trim();
-    if (!name) continue;
-    const current = topics.get(name) ?? {
-      name,
-      quizId: item.quizId,
-      at: item.attemptedAt,
-      keys: new Set<string>(),
-    };
-    current.keys.add(`${item.quizId}:${item.questionId}`);
-    if (item.attemptedAt > current.at) {
-      current.quizId = item.quizId;
-      current.at = item.attemptedAt;
-    }
-    topics.set(name, current);
-  }
-  return [...topics.values()]
-    .filter((topic) => topic.keys.size >= 2)
-    .sort((a, b) => b.keys.size - a.keys.size || b.at.localeCompare(a.at));
+function TopicNote({
+  topics,
+  courseName,
+}: {
+  topics: LoopTopic[];
+  /** Set when several courses are listed together, to name each topic's course. */
+  courseName: ((id: string) => string) | null;
+}) {
+  return (
+    <section className="mt-7" aria-labelledby="topic-note">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-1">
+        <h2 id="topic-note" className="text-[18px] wght-600 text-fg">
+          유형별 오답 노트
+        </h2>
+        <span className="text-[13px] text-fg-muted">
+          같은 문제와 비슷한 새 문제를 연달아 맞히면 졸업해요
+        </span>
+      </div>
+      <ul className="glass-card home-glass mt-3 divide-y divide-line overflow-hidden rounded-[22px]">
+        {topics.slice(0, 12).map((topic) => (
+          <li
+            key={`${topic.courseId ?? ""}:${topic.topic}`}
+            className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3"
+          >
+            <div className="min-w-0 flex-1 basis-48">
+              <h3 className="flex flex-wrap items-center gap-2 break-words text-[15px] wght-600 text-fg">
+                {topic.topic}
+                {topic.inExam && (
+                  <span className="rounded-full bg-[var(--color-urgent-soft)] px-2 py-0.5 text-[11px] wght-560 text-[var(--color-urgent-strong)]">
+                    시험 범위
+                  </span>
+                )}
+              </h3>
+              <p className="mt-1 text-xs text-fg-muted">
+                {[
+                  courseName && topic.courseId ? courseName(topic.courseId) : null,
+                  topic.remaining > 0 ? `남은 ${topic.remaining}문제` : "모두 졸업",
+                  topic.twin > 0 ? `비슷한 문제 단계 ${topic.twin}` : null,
+                  topic.graduated > 0 ? `졸업 ${topic.graduated}` : null,
+                  `틀린 횟수 ${topic.misses}`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            </div>
+            {topic.dueNow > 0 && (
+              <Link href="/dashboard/review/today" className={textAction}>
+                오늘 {topic.dueNow}문제 <ArrowRight aria-hidden size={14} />
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }

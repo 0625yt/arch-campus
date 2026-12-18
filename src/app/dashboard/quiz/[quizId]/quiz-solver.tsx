@@ -28,7 +28,7 @@ import { clientErrorMessage } from "@/lib/client-error";
 import type { QuizSolveView } from "@/lib/data/quizzes";
 import { itemFigure } from "@/lib/exam-paper/schema";
 import { isImeComposing } from "@/lib/ime";
-import { QuizResultView, type ResultQuestion } from "./quiz-result-view";
+import { choiceLabel, QuizResultView, type ResultQuestion } from "./quiz-result-view";
 
 type SolveMode = "practice" | "exam";
 
@@ -103,15 +103,17 @@ type ApiErr = { ok: false; error: string };
 
 type SolverProps = {
   quiz: QuizSolveView;
-  scope?: "quiz" | "wrong" | "review";
+  scope?: "quiz" | "wrong" | "review" | "loop";
   practiceNotes?: ReactNode;
+  /** Shown first on the result screen, e.g. back to the rest of today's questions. */
+  continueHref?: string;
 };
 
 const subscribeToHydration = () => () => {};
 const clientIsReady = () => true;
 const serverIsReady = () => false;
 
-export function QuizSolver({ quiz, scope = "quiz", practiceNotes }: SolverProps) {
+export function QuizSolver({ quiz, scope = "quiz", practiceNotes, continueHref }: SolverProps) {
   const ready = useSyncExternalStore(subscribeToHydration, clientIsReady, serverIsReady);
   if (!ready) return <Header quiz={quiz} answeredCount={0} flaggedCount={0} elapsedLabel="0분" />;
 
@@ -125,11 +127,18 @@ export function QuizSolver({ quiz, scope = "quiz", practiceNotes }: SolverProps)
       scope={scope}
       practiceNotes={practiceNotes}
       draftKey={scopeKey}
+      continueHref={continueHref}
     />
   );
 }
 
-function QuizSession({ quiz, scope, practiceNotes, draftKey }: SolverProps & { draftKey: string }) {
+function QuizSession({
+  quiz,
+  scope,
+  practiceNotes,
+  draftKey,
+  continueHref,
+}: SolverProps & { draftKey: string }) {
   const router = useRouter();
   const [draft] = useState(() => readDraft(draftKey));
   const [mode, setMode] = useState<SolveMode>(
@@ -371,7 +380,12 @@ function QuizSession({ quiz, scope, practiceNotes, draftKey }: SolverProps & { d
 
       {phase === "result" && result && (
         <div ref={resultRef} tabIndex={-1} className="scroll-mt-6 outline-none">
-          <ResultSection quiz={quiz} result={result} durationLabel={elapsedLabel} />
+          <ResultSection
+            quiz={quiz}
+            result={result}
+            durationLabel={elapsedLabel}
+            continueHref={continueHref}
+          />
         </div>
       )}
       <ConfirmDialog
@@ -808,7 +822,10 @@ function SolveSection({
                       }
                       className="mt-1"
                     />
-                    <span className="wght-620 text-[var(--color-apple-ink)]">{choice.key}.</span>
+                    {/* Positional label: retry sessions shuffle the order, the key stays the answer. */}
+                    <span className="wght-620 text-[var(--color-apple-ink)]">
+                      {choiceLabel(currentQuestion.choices, choice.key)}.
+                    </span>
                     <RichText
                       text={choice.text}
                       className="min-w-0 flex-1 break-keep wrap-anywhere text-[var(--color-apple-ink)]"
@@ -913,7 +930,12 @@ function SolveSection({
                 id={`grade-feedback-${currentQuestion.id}`}
                 className="scroll-mb-[96px] md:scroll-mb-6"
               >
-                <GradeFeedback graded={currentGraded} />
+                <GradeFeedback
+                  graded={currentGraded}
+                  choices={
+                    currentQuestion.kind === "multiple-choice" ? currentQuestion.choices : undefined
+                  }
+                />
               </div>
               {attemptId && currentGraded.submitted && (
                 <SelfAssessmentControl
@@ -1036,7 +1058,13 @@ function SolveSection({
 /**
  * 채점 후 정답·근거 카드. 객관식·단답형·서술형 모두 같은 컨테이너로 통일.
  */
-function GradeFeedback({ graded }: { graded: StepGradeResult }) {
+function GradeFeedback({
+  graded,
+  choices,
+}: {
+  graded: StepGradeResult;
+  choices?: Array<{ key: string }>;
+}) {
   return (
     <div
       role="status"
@@ -1155,7 +1183,10 @@ function GradeFeedback({ graded }: { graded: StepGradeResult }) {
 
       {graded.kind === "multiple-choice" && !graded.correct && (
         <p className="mt-2 text-[12.5px] wght-450 text-[var(--color-apple-muted)]">
-          정답은 <span className="wght-620 text-[var(--color-apple-ink)]">{graded.answer}</span>{" "}
+          정답은{" "}
+          <span className="wght-620 text-[var(--color-apple-ink)]">
+            {choices ? choiceLabel(choices, graded.answer) : graded.answer}
+          </span>{" "}
           였어요.
         </p>
       )}
@@ -1449,10 +1480,12 @@ function ResultSection({
   quiz,
   result,
   durationLabel,
+  continueHref,
 }: {
   quiz: QuizSolveView;
   result: SubmitOk;
   durationLabel: string;
+  continueHref?: string;
 }) {
   const merged: ResultQuestion[] = quiz.questions.flatMap((question) => {
     const graded = result.results.find((item) => item.questionId === question.id);
@@ -1498,6 +1531,7 @@ function ResultSection({
       quizId={quiz.id}
       attemptId={result.attemptId}
       durationLabel={durationLabel}
+      continueHref={continueHref}
     />
   );
 }
