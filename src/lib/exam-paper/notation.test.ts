@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+import { wrapNotation } from "./notation";
+
+describe("wrapNotation", () => {
+  it("wraps plain chemical formulas", () => {
+    expect(wrapNotation("2 H2 + O2 → 2 H2O")).toBe("2 \\ce{H2} + \\ce{O2} → 2 \\ce{H2O}");
+    expect(wrapNotation("NH3를 만든다. (NH4)2SO4")).toBe("\\ce{NH3}를 만든다. \\ce{(NH4)2SO4}");
+    expect(wrapNotation("Fe2O3")).toBe("\\ce{Fe2O3}");
+  });
+
+  it("wraps plain powers and subscripts", () => {
+    expect(wrapNotation("n_i^2 = 10^20, T^2 ∝ a^3")).toBe(
+      "\\(n_i^2\\) = \\(10^{20}\\), \\(T^2\\) ∝ \\(a^3\\)",
+    );
+    expect(wrapNotation("I = I_S(e^{V/V_T}-1)")).toBe("I = \\(I_S\\)(\\(e^{V/V_T}\\)-1)");
+  });
+
+  it("leaves rendered spans, plain words and node names alone", () => {
+    const done = "\\(x^2\\) and \\ce{H2O} and `a[1]^2` and $y_1$";
+    expect(wrapNotation(done)).toBe(done);
+    expect(wrapNotation("NaCl, CO, A4 용지, IPv4, MP3, v1에서")).toBe(
+      "NaCl, CO, A4 용지, IPv4, MP3, v1에서",
+    );
+    expect(wrapNotation("C1에서 C2까지", new Set(["C1", "C2"]))).toBe("C1에서 C2까지");
+    expect(wrapNotation("Fe3+ 이온")).toBe("Fe3+ 이온");
+  });
+});

@@ -109,7 +109,8 @@ export type ExamPaperGenerateResult =
  * 450 output tokens per blank keeps 30 under the 16K output cap; submit accepts 50.
  */
 export const PAPER_MAX_BLANKS = 30;
-const PAPER_THINKING_HEADROOM = 8_000;
+// Live runs at effort medium spent the whole 14.5K cap thinking and returned no JSON.
+const PAPER_THINKING_HEADROOM = { low: 8_000, medium: 16_000, high: 24_000 } as const;
 const PAPER_SPARE_BLANKS = 4;
 
 /**
@@ -226,7 +227,7 @@ export async function generateExamPaper(
       // first live run spent 5K of a 6.5K cap thinking and cut the paper off mid-group.
       maxTokens:
         Math.min(16_000, 2_000 + Math.min(input.requestedCount, PAPER_MAX_BLANKS) * 450) +
-        PAPER_THINKING_HEADROOM,
+        PAPER_THINKING_HEADROOM[input.effort ?? "low"],
       effort: input.effort ?? "low",
       temperature: 0.4,
       cacheUserInput: true,
@@ -381,13 +382,19 @@ function renumber(questions: QuizQuestionT[], title: string, scope?: string): Qu
       .reduce((a, b) => a + Math.round(b * 100), 0) / 100;
   const header = questions.find((q) => q.paper?.header)?.paper?.header ?? { title };
   const itemPoints = groupItemPoints(questions);
+  // Dropped blanks leave gaps: "(2), (3)" under a group reads as if "(1)" went missing.
+  const seen = new Map<number, number>();
   return questions.map((q, index) => {
     const { header: _drop, ...paper } = q.paper!;
+    const position = (seen.get(paper.group.no) ?? 0) + 1;
+    seen.set(paper.group.no, position);
+    const label = paper.label && /^\(\d+\)$/u.test(paper.label) ? `(${position})` : paper.label;
     return {
       ...q,
       id: index + 1,
       paper: {
         ...paper,
+        ...(label ? { label } : {}),
         points: itemPoints[index],
         group: {
           ...paper.group,
@@ -435,7 +442,7 @@ export function groupItemPoints(questions: QuizQuestionT[]): number[] {
 const normalizeText = (text: string) =>
   text
     .normalize("NFKC")
-    .replace(/\\(?:left|right)\b|\\[()[\],;!]|[${}]/gu, "")
+    .replace(/\\(?:left|right|ce)\b|\\[()[\],;!]|[${}]/gu, "")
     .replace(/\s+/gu, "")
     .toLowerCase();
 
@@ -586,6 +593,9 @@ export async function resolveIndependently(
           format: paper.format,
           options: paper.options ?? null,
           variable: paper.variable ?? null,
+          // The excerpt the student studied: terms and definitions follow the lecture, and
+          // without it the solver marks every lecture-specific question as undetermined.
+          material: q.evidence ?? "",
         };
       });
       try {

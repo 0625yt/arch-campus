@@ -327,6 +327,7 @@ describe("generateExamPaper", () => {
       "다시 풀기 응답에서 빠짐",
       "요청한 개수를 넘음",
     ]);
+    expect(result.questions[0].paper?.label).toBe("(1)");
     expect(result.questions[0].paper?.points).toBe(40);
     expect(result.questions[0].paper?.header?.totalPoints).toBe(40);
   });

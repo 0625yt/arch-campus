@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { QuizQuestionT } from "@/lib/schemas";
 import { QuizQuestion } from "@/lib/schemas";
 import { gradePaperAnswer } from "./answer-grade";
+import { wrapNotation } from "./notation";
 import {
   ANSWER_FORMATS,
   COMPUTE_ALGOS,
@@ -424,7 +425,7 @@ export function draftToQuestions(
   const questions: QuizQuestionT[] = [];
   const dropped: DroppedDraftItem[] = [];
   let id = options.firstId ?? 1;
-  const groups = [...draft.groups].sort((a, b) => a.no - b.no);
+  const groups = [...draft.groups].sort((a, b) => a.no - b.no).map(withNotation);
 
   groups.forEach((group, groupIndex) => {
     const no = groupIndex + 1;
@@ -556,3 +557,24 @@ const sameOption = (a: string, b: string) =>
 /** The question text tells the student how ties are broken (사전적 순서, 알파벳 순서, ...). */
 export const statesTieRule = (text: string) =>
   /사전\s*(?:식|적)|알파벳\s*순|번호가?\s*(?:작은|낮은)|이름\s*순/u.test(text);
+
+/**
+ * Renders plain "H2O" and "10^16" in the text students read. Options and answers stay as typed
+ * because graders compare them, and evidence stays a verbatim excerpt.
+ */
+function withNotation(group: DraftGroupT): DraftGroupT {
+  const keep = new Set(group.figure?.nodes ?? []);
+  const wrap = (text: string) => wrapNotation(text, keep);
+  return {
+    ...group,
+    intro: wrap(group.intro),
+    items: group.items.map((item) => ({
+      ...item,
+      prompt: wrap(item.prompt),
+      stem: wrap(item.stem),
+      steps: item.steps.map(wrap),
+      explanation: wrap(item.explanation),
+      trap: wrap(item.trap),
+    })),
+  };
+}
