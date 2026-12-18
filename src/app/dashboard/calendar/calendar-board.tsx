@@ -427,12 +427,14 @@ export function CalendarBoard({
   }
 
   /** Push a one-off personal event by whole days, keeping its time and length. */
+  const movingIds = useRef(new Set<string>());
   async function moveEventByDays(ev: EventView, days: number) {
+    // One move at a time per event, so a second tap never starts from the old date.
+    if (movingIds.current.has(ev.id)) return;
+    movingIds.current.add(ev.id);
     const shift = days * 86_400_000;
     const startsAt = new Date(Date.parse(ev.startsAt) + shift).toISOString();
     const endsAt = ev.endsAt ? new Date(Date.parse(ev.endsAt) + shift).toISOString() : null;
-    const snapshotMonth = monthState;
-    const snapshotUpcoming = upcomingState;
     patchInState(ev, { startsAt, endsAt });
     if (selected?.id === ev.id) setSelected({ ...ev, startsAt, endsAt });
     try {
@@ -447,9 +449,11 @@ export function CalendarBoard({
       setSaveNotice(`"${ev.title}"을 ${month}월 ${day}일로 옮겼어요.`);
       refreshCalendar();
     } catch (error) {
-      setMonthState(snapshotMonth);
-      setUpcomingState(snapshotUpcoming);
+      // Undo only this event; other changes made meanwhile stay.
+      patchInState(ev, { startsAt: ev.startsAt, endsAt: ev.endsAt });
       setSaveNotice(error instanceof Error ? error.message : "일정을 옮기지 못했어요.");
+    } finally {
+      movingIds.current.delete(ev.id);
     }
   }
 
@@ -722,7 +726,7 @@ export function CalendarBoard({
   const shortcutRef = useRef<(event: KeyboardEvent) => void>(() => {});
   shortcutRef.current = (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.isComposing || event.repeat) return;
-    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     const target = event.target;
     if (
       target instanceof HTMLElement &&
@@ -741,9 +745,11 @@ export function CalendarBoard({
       document.querySelector('[aria-modal="true"]')
     )
       return;
-    // event.code, not event.key: with the Korean layout on, T arrives as "ㅅ".
-    const codeKey = /^Key([A-Z])$/.exec(event.code)?.[1]?.toLowerCase();
-    const key = codeKey ?? event.key;
+    // The typed Latin letter wins (Dvorak, Colemak); with the Korean layout on, T arrives as
+    // "ㅅ", so fall back to the physical key.
+    const typed = /^[a-zA-Z]$/.test(event.key) ? event.key.toLowerCase() : null;
+    const physical = /^Key([A-Z])$/.exec(event.code)?.[1]?.toLowerCase();
+    const key = typed ?? physical ?? event.key;
     const scales: Record<string, CalendarScale> = {
       d: "day",
       w: "week",

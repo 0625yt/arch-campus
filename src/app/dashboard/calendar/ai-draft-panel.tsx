@@ -218,7 +218,8 @@ export function EventAIDraftPanel({
               starts_at: new Date(draft.starts_at).toISOString(),
               ends_at: draft.ends_at ? new Date(draft.ends_at).toISOString() : null,
               all_day: draft.all_day,
-              weight_percent: draft.weight_percent,
+              // A grade weight belongs to one event, not to every repeat.
+              weight_percent: draft.repeat ? null : draft.weight_percent,
               location: draft.location?.trim() || null,
               reminder_minutes: draft.reminder_minutes,
               ...(draft.repeat ? { repeat: draft.repeat } : {}),
@@ -264,7 +265,7 @@ export function EventAIDraftPanel({
         const next = { ...draft, ...patch };
         // A new first date moves the valid range of the repeat's end date with it.
         if (patch.starts_at && next.repeat && Number.isFinite(Date.parse(next.starts_at))) {
-          next.repeat = normalizeRepeat(next.repeat, kstDateKey(next.starts_at));
+          next.repeat = normalizeRepeat(next.repeat, kstDateKey(next.starts_at)) ?? next.repeat;
         }
         return next;
       }),

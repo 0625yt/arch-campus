@@ -177,7 +177,7 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
             starts_at: new Date(draft.starts_at).toISOString(),
             ends_at: draft.ends_at ? new Date(draft.ends_at).toISOString() : null,
             all_day: draft.all_day,
-            weight_percent: draft.weight_percent,
+            weight_percent: draft.repeat ? null : draft.weight_percent,
             location: draft.location?.trim() || null,
             reminder_minutes: draft.reminder_minutes,
             ...(draft.repeat ? { repeat: draft.repeat } : {}),
