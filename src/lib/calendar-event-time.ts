@@ -148,3 +148,13 @@ function replaceKstClock(occurrenceIso: string, desiredIso: string): string | nu
       KST_OFFSET_MS,
   ).toISOString();
 }
+
+/** New end for a moved start: same length as before; empty or broken values are left alone. */
+export function shiftEndWithStart(previousStart: string, nextStart: string, end: string): string {
+  if (!end || !nextStart) return end;
+  const before = Date.parse(`${previousStart}:00Z`);
+  const after = Date.parse(`${nextStart}:00Z`);
+  const endAt = Date.parse(`${end}:00Z`);
+  if (![before, after, endAt].every(Number.isFinite) || endAt < before) return end;
+  return new Date(endAt + (after - before)).toISOString().slice(0, 16);
+}

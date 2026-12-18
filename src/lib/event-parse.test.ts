@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildEventParseContext,
+  inferEventKind,
+  mondayOfDateKey,
+  normalizeReminder,
+  normalizeRepeat,
+  tidyEventTitle,
+} from "./event-parse";
+
+describe("tidyEventTitle", () => {
+  it("drops stray jamo left by a phone keyboard slip", () => {
+    expect(tidyEventTitle("컴공ㅇ 술약속")).toBe("컴공 술약속");
+    expect(tidyEventTitle("운영체제 중간고사 ㅠㅠ")).toBe("운영체제 중간고사");
+    expect(tidyEventTitle("ㅋㅋ 동아리 회식!!")).toBe("동아리 회식");
+  });
+
+  it("removes kind tags the UI adds by itself", () => {
+    expect(tidyEventTitle("[과제] 영어 에세이")).toBe("영어 에세이");
+    expect(tidyEventTitle("시험: 자료구조 중간")).toBe("자료구조 중간");
+  });
+
+  it("keeps a title that is only noise rather than emptying it", () => {
+    expect(tidyEventTitle("ㅋㅋㅋ")).toBe("ㅋㅋㅋ");
+  });
+
+  it("keeps proper nouns and inner punctuation", () => {
+    expect(tidyEventTitle("자료구조 · 스택 실습")).toBe("자료구조 · 스택 실습");
+    expect(tidyEventTitle("C++ 과제")).toBe("C++ 과제");
+  });
+});
+
+describe("mondayOfDateKey", () => {
+  it("counts weeks from Monday", () => {
+    expect(mondayOfDateKey("2026-12-18")).toBe("2026-12-14"); // Friday
+    expect(mondayOfDateKey("2026-12-20")).toBe("2026-12-14"); // Sunday
+    expect(mondayOfDateKey("2026-12-21")).toBe("2026-12-21"); // Monday
+  });
+});
+
+describe("buildEventParseContext", () => {
+  it("spells out this week and next week so the model does not do date math", () => {
+    const context = buildEventParseContext(new Date("2026-12-18T03:00:00Z"));
+    expect(context).toContain("오늘은 2026-12-18(금)");
+    expect(context).toContain("내일 2026-12-19");
+    expect(context).toMatch(/- 이번 주: 2026-12-14\(월\) .* 2026-12-20\(일\)/);
+    expect(context).toMatch(/- 다음 주: 2026-12-21\(월\) .* 2026-12-27\(일\)/);
+  });
+
+  it("uses the KST date near midnight", () => {
+    // 2026-12-20 23:30 KST is still Sunday in Korea.
+    const context = buildEventParseContext(new Date("2026-12-20T14:30:00Z"));
+    expect(context).toContain("오늘은 2026-12-20(일)");
+    expect(context).toMatch(/- 다음 주: 2026-12-21\(월\)/);
+  });
+});
+
+describe("normalizeRepeat", () => {
+  it("fills a missing end date with the suggested one", () => {
+    expect(normalizeRepeat({ frequency: "weekly", until: null }, "2026-12-23")).toEqual({
+      frequency: "weekly",
+      until: "2027-02-17",
+    });
+  });
+
+  it("keeps a valid end date and replaces one out of range", () => {
+    expect(normalizeRepeat({ frequency: "weekly", until: "2027-01-20" }, "2026-12-23")?.until).toBe(
+      "2027-01-20",
+    );
+    expect(normalizeRepeat({ frequency: "weekly", until: "2026-12-24" }, "2026-12-23")?.until).toBe(
+      "2027-02-17",
+    );
+  });
+
+  it("drops unknown frequencies", () => {
+    expect(normalizeRepeat({ frequency: "hourly", until: null }, "2026-12-23")).toBeNull();
+    expect(normalizeRepeat(null, "2026-12-23")).toBeNull();
+  });
+});
+
+describe("normalizeReminder", () => {
+  it("keeps only reminders the form can show", () => {
+    expect(normalizeReminder(30)).toBe(30);
+    expect(normalizeReminder(1440)).toBe(1440);
+    expect(normalizeReminder(45)).toBeNull();
+    expect(normalizeReminder(null)).toBeNull();
+  });
+});
+
+describe("inferEventKind", () => {
+  it("reads the kind from common title words", () => {
+    expect(inferEventKind("운영체제 중간고사")).toBe("exam");
+    expect(inferEventKind("영어 퀴즈")).toBe("exam");
+    expect(inferEventKind("DB 설계 발표")).toBe("presentation");
+    expect(inferEventKind("스택 실습 보고서 제출")).toBe("assignment");
+    expect(inferEventKind("컴공 술약속")).toBe("etc");
+  });
+});

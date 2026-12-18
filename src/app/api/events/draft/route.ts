@@ -2,8 +2,16 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { tryGetOwnerId } from "@/lib/auth";
 import { estimateCost, generate, getModelVendor } from "@/lib/claude";
+import {
+  buildEventParseContext,
+  mondayOfDateKey,
+  normalizeReminder,
+  normalizeRepeat,
+  type ParsedRepeat,
+  tidyEventTitle,
+} from "@/lib/event-parse";
 import { supportedEventWeight } from "@/lib/event-weight";
-import { kstDateKey } from "@/lib/kst";
+import { kstDateKey, kstDateKeyToIso } from "@/lib/kst";
 import { loadPrompt } from "@/lib/prompts";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -28,13 +36,51 @@ const DraftSchema = z.object({
         all_day: z.boolean(),
         weight_percent: z.number().min(0).max(100).nullable(),
         notes: z.string().max(2000).nullable(),
+        // Optional so an older-style answer without them still parses.
+        location: z.string().max(200).nullable().optional(),
+        repeat: z
+          .object({ frequency: z.string(), until: z.string().nullable().optional() })
+          .nullable()
+          .optional(),
+        reminder_minutes: z.number().nullable().optional(),
+        week_only: z.boolean().optional(),
         confidence: z.number().min(0).max(1),
       }),
     )
     .max(20),
 });
 
-type DraftEvent = z.infer<typeof DraftSchema>["events"][number];
+type ModelEvent = z.infer<typeof DraftSchema>["events"][number];
+
+interface DraftEvent
+  extends Omit<ModelEvent, "location" | "repeat" | "reminder_minutes" | "week_only"> {
+  location: string | null;
+  repeat: ParsedRepeat | null;
+  reminder_minutes: number | null;
+  week_only: boolean;
+}
+
+function normalizeEvent(event: ModelEvent, sourceText: string): DraftEvent {
+  const weekOnly = event.week_only === true;
+  // A week without a day is a placeholder on that week's Monday, all day, for the user to pick.
+  const startsAt = weekOnly
+    ? kstDateKeyToIso(mondayOfDateKey(kstDateKey(event.starts_at)), "09:00")
+    : event.starts_at;
+  const startKey = kstDateKey(startsAt);
+  return {
+    ...event,
+    title: tidyEventTitle(event.title).slice(0, 80),
+    starts_at: startsAt,
+    ends_at: weekOnly ? null : event.ends_at,
+    all_day: weekOnly ? true : event.all_day,
+    confidence: weekOnly ? Math.min(event.confidence, 0.5) : event.confidence,
+    weight_percent: supportedEventWeight(event.weight_percent, sourceText),
+    location: event.location?.trim() || null,
+    repeat: weekOnly ? null : normalizeRepeat(event.repeat, startKey),
+    reminder_minutes: normalizeReminder(event.reminder_minutes),
+    week_only: weekOnly,
+  };
+}
 
 interface OkResponse {
   ok: true;
@@ -68,19 +114,12 @@ export async function POST(
     );
   }
 
-  // today를 모델에 명시. "내일·다음 주" 같은 상대 표현 절대화에 필요.
-  const today = new Date();
-  const weekdayKst = new Intl.DateTimeFormat("ko-KR", {
-    timeZone: "Asia/Seoul",
-    weekday: "long",
-  }).format(today);
-
   let result: Awaited<ReturnType<typeof generate>>;
   try {
     result = await generate({
       tool: "event-parse",
       rulePrompt: loadPrompt("event-parse"),
-      dynamicContext: `오늘은 ${kstDateKey(today)} ${weekdayKst} (KST, UTC+09:00).`,
+      dynamicContext: buildEventParseContext(new Date()),
       userInput: body.text,
       maxTokens: 4096,
       temperature: 0.2,
@@ -102,14 +141,11 @@ export async function POST(
     .replace(/\s*```\s*$/i, "")
     .trim();
 
-  let parsed: z.infer<typeof DraftSchema> | null = null;
+  let parsed: { events: DraftEvent[] } | null = null;
   try {
     const json = JSON.parse(cleaned);
-    parsed = DraftSchema.parse(json);
-    parsed.events = parsed.events.map((event) => ({
-      ...event,
-      weight_percent: supportedEventWeight(event.weight_percent, body.text),
-    }));
+    const events = DraftSchema.parse(json).events.map((event) => normalizeEvent(event, body.text));
+    parsed = { events };
   } catch {
     parsed = null;
   }

@@ -24,7 +24,11 @@ import {
   eventColor,
   KIND_FALLBACK_COLOR,
 } from "@/lib/calendar-event-style";
-import { resolveSingleEventTimes, validateEventRange } from "@/lib/calendar-event-time";
+import {
+  resolveSingleEventTimes,
+  shiftEndWithStart,
+  validateEventRange,
+} from "@/lib/calendar-event-time";
 import {
   CALENDAR_LAYERS,
   type CalendarLayer,
@@ -39,6 +43,7 @@ import {
   type EventChangeScope,
 } from "@/lib/calendar-repetition";
 import type { EventView } from "@/lib/data/events";
+import { inferEventKind } from "@/lib/event-parse";
 import { formatEventCompact, formatEventLabel } from "@/lib/format-event";
 import {
   addDaysToDateKey,
@@ -421,20 +426,87 @@ export function CalendarBoard({
     }
   }
 
+  /** Push a one-off personal event by whole days, keeping its time and length. */
+  async function moveEventByDays(ev: EventView, days: number) {
+    const shift = days * 86_400_000;
+    const startsAt = new Date(Date.parse(ev.startsAt) + shift).toISOString();
+    const endsAt = ev.endsAt ? new Date(Date.parse(ev.endsAt) + shift).toISOString() : null;
+    const snapshotMonth = monthState;
+    const snapshotUpcoming = upcomingState;
+    patchInState(ev, { startsAt, endsAt });
+    if (selected?.id === ev.id) setSelected({ ...ev, startsAt, endsAt });
+    try {
+      const res = await fetch(`/api/events/${ev.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ starts_at: startsAt, ends_at: endsAt }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error ?? "일정을 옮기지 못했어요.");
+      const { month, day } = kstParts(startsAt);
+      setSaveNotice(`"${ev.title}"을 ${month}월 ${day}일로 옮겼어요.`);
+      refreshCalendar();
+    } catch (error) {
+      setMonthState(snapshotMonth);
+      setUpcomingState(snapshotUpcoming);
+      setSaveNotice(error instanceof Error ? error.message : "일정을 옮기지 못했어요.");
+    }
+  }
+
+  /** Copy a personal event to the same time; repeats are not copied. */
+  async function duplicateEvent(ev: EventView) {
+    try {
+      const res = await fetch("/api/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          request_id: crypto.randomUUID(),
+          course_id: ev.courseId,
+          kind: ev.kind,
+          title: ev.title,
+          notes: ev.notes,
+          starts_at: ev.startsAt,
+          ends_at: ev.endsAt,
+          all_day: ev.allDay,
+          weight_percent: ev.weightPercent,
+          location: ev.location,
+          reminder_minutes: ev.reminderMinutes,
+          ...(ev.color ? { color: ev.color } : {}),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error ?? "일정을 복제하지 못했어요.");
+      setSaveNotice(`"${ev.title}"을 복제했어요.`);
+      refreshCalendar();
+    } catch (error) {
+      setSaveNotice(error instanceof Error ? error.message : "일정을 복제하지 못했어요.");
+    }
+  }
+
   // 우클릭 대상이 일정인지(ctxEvent), 빈 셀인지(ctxDateIso)에 따라 메뉴 항목 달라짐
   const [ctxDateIso, setCtxDateIso] = useState<string | null>(null);
 
   const ctxItems: ContextMenuItem[] = ctxEvent
     ? (() => {
         const recurring = ctxEvent.kind === "class" && !!ctxEvent.courseId;
+        const target = ctxEvent;
+        // Quick moves only for one-off personal events; series and classes go through the editor.
+        const movable = target.kind !== "class" && !target.academicSource && !target.repeatGroupId;
         const items: ContextMenuItem[] = [
           {
             label: "수정",
             onClick: () => {
-              openEventDetails(ctxEvent, new DOMRect(ctx.state.pos.x, ctx.state.pos.y, 1, 1));
+              openEventDetails(target, new DOMRect(ctx.state.pos.x, ctx.state.pos.y, 1, 1));
               setEditFromMenu(true);
             },
           },
+          ...(movable
+            ? [
+                { label: "하루 뒤로", onClick: () => void moveEventByDays(target, 1) },
+                { label: "일주일 뒤로", onClick: () => void moveEventByDays(target, 7) },
+                { label: "복제", onClick: () => void duplicateEvent(target) },
+              ]
+            : []),
           {
             label: "삭제",
             destructive: true,
@@ -639,6 +711,47 @@ export function CalendarBoard({
     setFocusDate(addDaysToDateKey(focusDate, step));
   }
 
+  // Keyboard shortcuts (desktop): T today, ←/→ previous/next, N new event, D/W/M/Y/A views.
+  // Read through a ref so the single listener always sees the latest state.
+  const shortcutRef = useRef<(event: KeyboardEvent) => void>(() => {});
+  shortcutRef.current = (event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.isComposing || event.repeat) return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const target = event.target;
+    if (
+      target instanceof HTMLElement &&
+      (target.isContentEditable ||
+        target.closest("input,textarea,select,[role='tablist'],[role='radiogroup'],[role='menu']"))
+    )
+      return;
+    if (creating || searchOpen || linksOpen || document.querySelector('[aria-modal="true"]'))
+      return;
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    const scales: Record<string, CalendarScale> = {
+      d: "day",
+      w: "week",
+      m: "month",
+      y: "year",
+      a: "agenda",
+    };
+    if (key === "ArrowLeft" || key === "ArrowRight") {
+      // Arrows belong to buttons and lists that use them; only the page itself pages the calendar.
+      if (target instanceof HTMLElement && target !== document.body) return;
+      navigate(key === "ArrowLeft" ? -1 : 1);
+    } else if (key === "t") jumpToDate(kstDateKey(new Date()));
+    else if (key === "n") openTextEntry();
+    else if (scales[key]) {
+      if (scales[key] === "year" && window.matchMedia("(max-width: 639px)").matches) return;
+      setScale(scales[key]);
+    } else return;
+    event.preventDefault();
+  };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => shortcutRef.current(event);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   function jumpToDate(date: string) {
     if (!Number.isFinite(dateKeyToDayNumber(date))) return;
     const [year, month] = date.split("-").map(Number);
@@ -749,6 +862,7 @@ export function CalendarBoard({
             <button
               type="button"
               onClick={() => jumpToDate(kstDateKey(new Date()))}
+              title="오늘 (T)"
               className="order-first inline-flex h-11 items-center rounded-full px-2.5 text-sm wght-500 text-[var(--color-apple-action)] hover:bg-[var(--color-apple-pearl)] sm:order-none sm:px-3"
             >
               오늘
@@ -1947,7 +2061,7 @@ function EventChip({
   const studyTag = isStudyEvent(event) ? STUDY_TAG[event.kind] : null;
   const weight = selected || studyTag ? "wght-600" : "wght-450";
   const tag = studyTag ? (
-    <span className={`mr-1 shrink-0 text-[10px] wght-600 sm:text-[11px] ${studyTag.className}`}>
+    <span className={`mr-1 text-[10px] wght-600 sm:text-[11px] ${studyTag.className}`}>
       {studyTag.label}
     </span>
   ) : null;
@@ -1994,7 +2108,8 @@ function EventChip({
       <span
         aria-hidden
         title={title}
-        className={`block h-[15px] overflow-hidden whitespace-nowrap rounded-[3px] px-[3px] text-[10px] leading-[15px] ${
+        // Two wrapped lines instead of a clipped one: users asked for titles they can read.
+        className={`line-clamp-2 break-keep rounded-[3px] px-[3px] text-[10px] leading-[13px] [overflow-wrap:anywhere] ${
           studyTag ? "wght-600" : "wght-500"
         }`}
         style={{
@@ -2020,7 +2135,7 @@ function EventChip({
       onTouchCancel={handleTouchEnd}
       onTouchMove={handleTouchEnd}
       title={title}
-      className={`group relative flex w-full items-center rounded-[3px] px-1 py-0 text-left text-[11px] leading-[1.4] transition-all duration-150 hover:bg-[var(--color-apple-pearl)] active:scale-[0.98] sm:rounded-[4px] sm:text-[12px] sm:leading-[1.55] ${
+      className={`group relative block w-full rounded-[3px] px-1 py-px text-left text-[11px] leading-[1.35] transition-all duration-150 hover:bg-[var(--color-apple-pearl)] active:scale-[0.98] sm:rounded-[4px] sm:text-[12px] sm:leading-[1.4] ${
         weight
       }`}
       style={{
@@ -2029,14 +2144,15 @@ function EventChip({
         letterSpacing: "-0.03em",
       }}
     >
-      {/* 한 줄 유지 + "…" 없이 글자 최대한 — 넘치면 끝에서 그냥 잘림(ellipsis 안 붙임).
-          whitespace-nowrap + overflow-hidden만, text-ellipsis는 빼서 점 세 개 제거. */}
-      {/* Laptops: the start time leads, Google Calendar style; tablets keep the width for the title. */}
-      <span className="mr-1 hidden shrink-0 tabular-nums wght-400 opacity-70 lg:inline">
-        {kstTimeLabel(event.startsAt)}
+      {/* Titles wrap (up to three lines) instead of being clipped: users asked to read them whole.
+          Laptops: the start time leads, Google Calendar style; tablets keep the width for the title. */}
+      <span className="line-clamp-3 break-keep [overflow-wrap:anywhere]">
+        <span className="mr-1 hidden tabular-nums wght-400 opacity-70 lg:inline">
+          {kstTimeLabel(event.startsAt)}
+        </span>
+        {tag}
+        {label}
       </span>
-      {tag}
-      <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-clip">{label}</span>
     </button>
   );
 }
@@ -3327,7 +3443,7 @@ function EventCreateForm({
   const [manualEntry, setManualEntry] = useState(false);
   const manualMode = Boolean(prefillDateIso) || manualEntry;
 
-  // 기본값 강요 X — 사용자가 명시적으로 선택. 그래야 "왜 시험이지?" 같은 어색함이 없음.
+  // No forced choice: the kind follows the title ("중간고사" → 시험) until the user taps one.
   const [kind, setKind] = useState<"exam" | "assignment" | "presentation" | "etc" | "">("");
   const [frequency, setFrequency] = useState<CalendarRepeatFrequency | "">("");
   const [customRepeatUntil, setCustomRepeatUntil] = useState<string | null>(null);
@@ -3344,6 +3460,7 @@ function EventCreateForm({
   const [reminderMinutes, setReminderMinutes] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const effectiveKind = kind || inferEventKind(title);
   const repeatDates = frequency ? calendarRepeatEndDates(startsAt.slice(0, 10), frequency) : null;
   const repeatUntil = repeatDates ? (customRepeatUntil ?? repeatDates.suggested) : "";
 
@@ -3383,10 +3500,6 @@ function EventCreateForm({
       setError("제목을 적어주세요");
       return;
     }
-    if (!kind) {
-      setError("어떤 일정인지 골라주세요");
-      return;
-    }
     setBusy(true);
     try {
       // 종일이면 시각 부분을 그 날 KST 00:00 / 23:59로 정규화 — 백엔드는 timestamptz라
@@ -3423,7 +3536,7 @@ function EventCreateForm({
       requestId.current ??= crypto.randomUUID();
       const body: Record<string, unknown> = {
         request_id: requestId.current,
-        kind,
+        kind: effectiveKind,
         title: trimmed,
         starts_at: startsIso,
         notes: notes.trim() || null,
@@ -3522,7 +3635,7 @@ function EventCreateForm({
               ] as const
             ).map(([k, label]) => {
               const c = KIND_FALLBACK_COLOR[k];
-              const isActive = kind === k;
+              const isActive = effectiveKind === k;
               return (
                 <button
                   key={k}
@@ -3553,8 +3666,10 @@ function EventCreateForm({
                 value={allDay ? startsAt.slice(0, 10) : startsAt}
                 onChange={(e) => {
                   const v = e.target.value;
-                  if (allDay) setStartsAt(`${v}T00:00`);
-                  else setStartsAt(v);
+                  const next = allDay ? `${v}T00:00` : v;
+                  // Moving the start carries the end along, so the length stays as it was.
+                  setEndsAt((end) => shiftEndWithStart(startsAt, next, end));
+                  setStartsAt(next);
                 }}
                 required
                 aria-label={allDay ? "시작 날짜" : "시작 시간"}
@@ -3596,7 +3711,7 @@ function EventCreateForm({
             </div>
             <EventColorField
               value={color}
-              effectiveColor={KIND_FALLBACK_COLOR[kind || "etc"]}
+              effectiveColor={KIND_FALLBACK_COLOR[effectiveKind]}
               course={course}
               onChange={setColor}
             />
@@ -3677,7 +3792,7 @@ function EventCreateForm({
             </button>
             <button
               type="submit"
-              disabled={busy || !kind || !title.trim()}
+              disabled={busy || !title.trim()}
               className="min-h-11 rounded-full bg-accent px-4 py-1.5 text-[13px] wght-620 text-on-accent transition-opacity hover:opacity-90 disabled:opacity-40"
               style={{ letterSpacing: "-0.012em" }}
             >

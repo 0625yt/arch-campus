@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { generate } from "@/lib/claude";
+import { buildEventParseContext, tidyEventTitle } from "@/lib/event-parse";
 import { loadPrompt } from "@/lib/prompts";
 import {
   ChecklistOutput,
@@ -82,6 +83,36 @@ describe.skipIf(process.env.RUN_PROMPT_EVAL !== "1")("other prompt regressions l
     expect(output.events[0].title).toContain("과제");
     expect(new Date(output.events[0].starts_at).toISOString()).toBe("2026-10-08T09:00:00.000Z");
     expect(output.events[0].weight_percent).toBeNull();
+  }, 120_000);
+
+  it("일정 제목에서 동행 표현·오타를 빼고 요일 없는 주는 week_only로 둔다", async () => {
+    const result = await generate({
+      tool: "event-parse",
+      rulePrompt: loadPrompt("event-parse"),
+      dynamicContext: buildEventParseContext(new Date("2026-12-18T03:00:00Z")),
+      userInput: "다음주 컴공 애들이랑 술약속\n12월 23일 저녁 7시 컴공ㅇ 술약숙",
+      maxTokens: 1500,
+    });
+    const output = parseModelJson(
+      z.object({
+        events: z.array(
+          z.object({
+            title: z.string(),
+            starts_at: z.string().datetime({ offset: true }),
+            week_only: z.boolean().optional(),
+          }),
+        ),
+      }),
+      result.text,
+    );
+    expect(output.events).toHaveLength(2);
+    expect(output.events.map((event) => tidyEventTitle(event.title))).toEqual([
+      "컴공 술약속",
+      "컴공 술약속",
+    ]);
+    expect(output.events[0].week_only).toBe(true);
+    expect(output.events[0].starts_at.slice(0, 10)).toBe("2026-12-21");
+    expect(new Date(output.events[1].starts_at).toISOString()).toBe("2026-12-23T10:00:00.000Z");
   }, 120_000);
 });
 
