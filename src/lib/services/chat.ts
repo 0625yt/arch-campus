@@ -284,7 +284,8 @@ async function persistAssistantMessage(input: PersistAssistantInput): Promise<vo
     model_id: input.modelId,
   });
   if (!error) return;
-  console.error("[chat] assistant message insert failed", error);
+  // Log only the Postgres code: the message can echo row values (ids, text).
+  console.error("[chat] assistant message insert failed", { code: error.code });
   // 실패해도 stream 응답은 이미 전송됨 — 사용자 차단 X.
   // 답변 중 스레드가 지워지면(FK 실패) 비용이 사라지므로 비용만 원장(generations)에 남긴다.
   const { error: ledgerError } = await admin.from("generations").insert({
@@ -300,5 +301,7 @@ async function persistAssistantMessage(input: PersistAssistantInput): Promise<vo
     cost_usd: input.costUsd,
     payload: { usage_only: true, chat_message_lost: true },
   });
-  if (ledgerError) console.error("[chat] usage fallback insert failed", ledgerError);
+  if (ledgerError) {
+    console.error("[chat] usage fallback insert failed", { code: ledgerError.code });
+  }
 }
