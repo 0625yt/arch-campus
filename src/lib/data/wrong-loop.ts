@@ -157,8 +157,9 @@ export async function applyWrongLoop(opts: {
     ];
     const results = await Promise.all(writes);
     if (results.some((result) => result.error)) console.error("[wrong-loop] write failed");
-  } catch (error) {
-    console.error("[wrong-loop] failed", error instanceof Error ? error.message : error);
+  } catch {
+    // Error details can carry row data: log only that it failed.
+    console.error("[wrong-loop] failed");
   }
 }
 
@@ -306,8 +307,8 @@ export async function getExamFocus(
         if (profile) value.scopeMaterialIds = profile.scopeMaterialIds;
       }),
     );
-  } catch (error) {
-    console.error("[wrong-loop] exam focus failed", error instanceof Error ? error.message : error);
+  } catch {
+    console.error("[wrong-loop] exam focus failed");
   }
   return focus;
 }

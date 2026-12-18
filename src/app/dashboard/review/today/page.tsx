@@ -29,8 +29,8 @@ export default async function ReviewTodayPage({
   let items: LoopItem[];
   try {
     items = await listLoopItems(ownerId, { strict: true });
-  } catch (error) {
-    console.error("[review/today] load failed", error);
+  } catch {
+    console.error("[review/today] load failed");
     return (
       <AppleShell pb="tall">
         <section role="alert" className="mt-6 glass-card rounded-[18px] p-5 sm:p-6">
