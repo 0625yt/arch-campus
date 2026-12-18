@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { QUIZ_VISUAL_TYPES } from "@/lib/quiz-passage";
 import { SUMMARY_SCOPES } from "@/lib/summary-scope";
+import { PaperItem } from "./exam-paper/schema";
 
 /**
  * 요약 블록 — 모든 type에서 sourcePage·sourceQuote 선택 가능.
@@ -183,6 +184,8 @@ export const ExamPracticeReport = z.object({
 
 export const QuizQuestion = z.object({
   exam: ExamQuestionMeta.optional(),
+  /** Exam-paper layout and answer format (src/lib/exam-paper). Absent on classic quizzes. */
+  paper: PaperItem.optional(),
   id: z.number().int().positive(),
   kind: QuizKind,
   difficulty: QuizDifficulty,

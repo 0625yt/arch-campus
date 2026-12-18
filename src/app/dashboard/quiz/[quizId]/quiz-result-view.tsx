@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { ExamFigure } from "@/components/exam-figure";
 import { ExamRubricFeedback } from "@/components/exam-rubric-feedback";
 import { QuizQuestionPrompt } from "@/components/quiz-passage";
 import { SelfAssessmentControl } from "@/components/self-assessment-control";
 import { StudyTaskCompletion } from "@/components/study-task-completion";
 import { WizardWatermark } from "@/components/wizard-shell";
 import { examPracticePoints } from "@/lib/exam-feedback";
+import type { ExamFigureT } from "@/lib/exam-paper/schema";
 import { pastExamAnswerKeys } from "@/lib/past-exam";
 import type { QuizVisual } from "@/lib/quiz-passage";
 
@@ -18,6 +20,8 @@ export interface ResultQuestion {
   stem: string;
   passage?: string | null;
   visual?: QuizVisual | null;
+  /** Graph or tree an exam-paper question is answered from. */
+  figure?: ExamFigureT;
   choices: { key: string; text: string; sourceLabel?: string }[] | null;
   answer: string;
   submitted: string | null;
@@ -302,6 +306,7 @@ function ResultCard({ q, idx }: { q: ResultQuestion; idx: number }) {
         visual={q.visual}
         className="mt-3 text-[15px] leading-[1.55] wght-560 text-[var(--color-apple-ink)] wrap-anywhere"
       />
+      {q.figure && <ExamFigure figure={q.figure} />}
       {q.kind === "multiple-choice" && q.choices ? (
         <div className="mt-4 flex flex-col gap-2">
           {q.choices.map((c) => {

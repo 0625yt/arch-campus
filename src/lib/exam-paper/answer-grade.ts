@@ -1,0 +1,172 @@
+import { expressionsEquivalent } from "./expression";
+import type { AnswerFormat, PaperItemT } from "./schema";
+
+/**
+ * Deterministic graders for exam-paper answer formats. Pure functions shared by the
+ * grade routes and tests. Lenient on spacing, case and separators, strict on content,
+ * following the reference paper's input guide ("쉼표나 띄어쓰기도 됨").
+ */
+
+export interface FormatGrade {
+  correct: boolean;
+  /** Short Korean note shown under a wrong answer when the shape of the answer was off. */
+  note?: string;
+}
+
+const clean = (value: string) =>
+  value
+    .normalize("NFKC")
+    .replace(/[−–—]/gu, "-")
+    .replace(/→|->|⇒/gu, "-")
+    .trim();
+
+function parseNumber(raw: string): number | null {
+  const text = clean(raw)
+    .replace(/\s+/gu, "")
+    .replace(/,(?=\d{3}\b)/gu, "")
+    .toLowerCase();
+  if (/^[+]?(?:inf|infinity|∞|무한대?)$/u.test(text)) return Number.POSITIVE_INFINITY;
+  if (/^-(?:inf|infinity|∞|무한대?)$/u.test(text)) return Number.NEGATIVE_INFINITY;
+  const fraction = /^([+-]?\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/u.exec(text);
+  if (fraction) {
+    const denominator = Number(fraction[2]);
+    return denominator === 0 ? null : Number(fraction[1]) / denominator;
+  }
+  if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/u.test(text)) return null;
+  return Number(text);
+}
+
+function sameNumber(a: number, b: number): boolean {
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return a === b;
+  return Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
+}
+
+/** Splits "a-c-b-d", "a, c, b, d", "a c b d" or "acbd" (single-letter nodes) into tokens. */
+export function splitTokens(raw: string): string[] {
+  const text = clean(raw)
+    .replace(/[{}()[\]<>]/gu, " ")
+    .trim();
+  if (!text) return [];
+  const parts = text.split(/[\s,，、;-]+/u).filter(Boolean);
+  if (parts.length === 1 && /^[A-Za-z]{2,}$/u.test(parts[0]) && parts[0].length <= 12)
+    return [...parts[0]];
+  return parts;
+}
+
+/** Splits "ab, ac, bd" or "(a,b), (a,c)" or "a-b, a-c" into normalized edge keys. */
+export function splitEdges(raw: string, directed: boolean): string[] | null {
+  const text = clean(raw);
+  if (!text) return [];
+  const pairs: string[] = [];
+  const flat = text.replace(
+    /\(\s*([A-Za-z0-9]{1,3})\s*,\s*([A-Za-z0-9]{1,3})\s*\)/gu,
+    (_, a: string, b: string) => ` ${a}-${b} `,
+  );
+  for (const chunk of flat.split(/[\s,，、;]+/u).filter(Boolean)) {
+    const dashed = /^([A-Za-z0-9]{1,3})-([A-Za-z0-9]{1,3})$/u.exec(chunk);
+    if (dashed) {
+      pairs.push(edgeKey(dashed[1], dashed[2], directed));
+      continue;
+    }
+    if (/^[A-Za-z]{2}$/u.test(chunk)) {
+      pairs.push(edgeKey(chunk[0], chunk[1], directed));
+      continue;
+    }
+    return null;
+  }
+  return pairs;
+}
+
+export function edgeKey(a: string, b: string, directed: boolean): string {
+  const x = a.toLowerCase();
+  const y = b.toLowerCase();
+  return directed || x <= y ? `${x}${y}` : `${y}${x}`;
+}
+
+function ox(raw: string): "O" | "X" | null {
+  const text = clean(raw).toUpperCase();
+  if (["O", "○", "◯", "0", "TRUE", "T", "예", "참"].includes(text)) return "O";
+  if (["X", "×", "✕", "FALSE", "F", "아니오", "거짓"].includes(text)) return "X";
+  return null;
+}
+
+const lower = (tokens: string[]) => tokens.map((t) => t.toLowerCase());
+const sameList = (a: string[], b: string[]) =>
+  a.length === b.length && a.every((v, i) => v === b[i]);
+const sameSet = (a: string[], b: string[]) => {
+  const x = new Set(a);
+  const y = new Set(b);
+  return x.size === y.size && [...x].every((v) => y.has(v));
+};
+
+export function gradeFormat(
+  item: Pick<PaperItemT, "format" | "options" | "variable"> & { directed?: boolean },
+  expected: string,
+  submitted: string,
+): FormatGrade {
+  const format: AnswerFormat = item.format;
+  if (!submitted.trim()) return { correct: false };
+
+  switch (format) {
+    case "select": {
+      const norm = (v: string) => clean(v).replace(/\s+/gu, "").toLowerCase();
+      return { correct: norm(expected) === norm(submitted) };
+    }
+    case "ox": {
+      const mark = ox(submitted);
+      if (!mark) return { correct: false, note: "O 또는 X로 답해요." };
+      return { correct: mark === ox(expected) };
+    }
+    case "number": {
+      const a = parseNumber(expected);
+      const b = parseNumber(submitted);
+      if (b === null) return { correct: false, note: "숫자로 적어요. 무한대는 inf." };
+      return { correct: a !== null && sameNumber(a, b) };
+    }
+    case "number-set": {
+      const parse = (v: string) =>
+        clean(v)
+          .split(/[\s,，;]+/u)
+          .filter(Boolean)
+          .map(parseNumber);
+      const a = parse(expected);
+      const b = parse(submitted);
+      if (b.some((v) => v === null))
+        return { correct: false, note: "숫자를 쉼표로 나눠 적어요. 예: 1, -5" };
+      // A repeated root may be written once or twice ("-3" or "-3, -3").
+      const uniq = (values: (number | null)[]) =>
+        values.filter((v, i) => values.findIndex((w) => sameNumber(w!, v!)) === i) as number[];
+      const x = uniq(a);
+      const y = uniq(b);
+      return {
+        correct: x.length === y.length && x.every((v) => y.some((w) => sameNumber(v, w))),
+      };
+    }
+    case "expression": {
+      const variable = item.variable ?? "n";
+      const correct = expressionsEquivalent(expected, submitted, variable);
+      return correct
+        ? { correct }
+        : {
+            correct,
+            note: /[A-Za-z]/u.test(submitted.replace(new RegExp(variable, "gu"), ""))
+              ? `${variable}에 대한 식으로 적어요. 예: 2*3^${variable}`
+              : undefined,
+          };
+    }
+    case "sequence":
+      return { correct: sameList(lower(splitTokens(expected)), lower(splitTokens(submitted))) };
+    case "set":
+      return { correct: sameSet(lower(splitTokens(expected)), lower(splitTokens(submitted))) };
+    case "edges":
+    case "edge-sequence": {
+      const directed = item.directed ?? false;
+      const a = splitEdges(expected, directed) ?? [];
+      const b = splitEdges(submitted, directed);
+      if (!b) return { correct: false, note: "연결선은 ab, ac처럼 두 글자씩 적어요." };
+      return { correct: format === "edges" ? sameSet(a, b) : sameList(a, b) };
+    }
+    case "text":
+      return { correct: clean(expected).toLowerCase() === clean(submitted).toLowerCase() };
+  }
+}

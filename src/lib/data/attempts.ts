@@ -1,3 +1,4 @@
+import { type ExamFigureT, itemFigure } from "@/lib/exam-paper/schema";
 import type { QuizVisual } from "@/lib/quiz-passage";
 import "server-only";
 import { z } from "zod";
@@ -187,6 +188,8 @@ export interface AttemptSummary {
     stem: string;
     passage?: string | null;
     visual?: QuizVisual | null;
+    /** Graph or tree an exam-paper question is answered from. */
+    figure?: ExamFigureT;
     choices: { key: string; text: string; sourceLabel?: string }[] | null;
     answer: string;
     explanation: string;
@@ -264,6 +267,7 @@ export async function getAttemptSummary(opts: {
           stem: q.stem,
           passage: q.passage,
           visual: "visual" in q ? q.visual : undefined,
+          figure: "paper" in q && q.paper ? itemFigure(q.paper) : undefined,
           choices: q.choices ?? null,
           answer: r?.answer ?? q.answer,
           explanation: q.explanation,

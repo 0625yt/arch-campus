@@ -5,6 +5,8 @@ import { MenuSky } from "@/components/menu-sky";
 import { MobileTabBar, MobileTopbar } from "@/components/mobile-nav";
 import type { EventView } from "@/lib/data/events";
 import type { CourseListItem } from "@/lib/data/materials";
+import type { QuizSolveView } from "@/lib/data/quizzes";
+import { DISCRETE_MATH_R3 } from "@/lib/exam-paper/fixtures/discrete-math-r3";
 import { kstDateKey } from "@/lib/kst";
 import { CalendarBoard } from "../../dashboard/calendar/calendar-board";
 import styles from "../../dashboard/campus.module.css";
@@ -249,11 +251,42 @@ const homeDemoMemory = {
   ],
 };
 
+/** `?view=paper&step=N`: the owner's reference paper, answers stripped, starting at blank N. */
+function paperQuiz(step?: string): QuizSolveView {
+  const start = Math.max(0, Number(step ?? 1) - 1) || 0;
+  const header = DISCRETE_MATH_R3[0].paper!.header;
+  const questions = DISCRETE_MATH_R3.slice(start).map((q, index) => {
+    const { compute: _c, recurrence: _r, ...paper } = q.paper!;
+    return {
+      id: q.id,
+      kind: "short-answer" as const,
+      difficulty: q.difficulty,
+      topic: q.topic,
+      stem: q.stem,
+      placeholder: "",
+      paper: index === 0 ? { ...paper, header } : paper,
+    };
+  });
+  return {
+    id: "preview-paper",
+    materialId: null,
+    courseId: null,
+    courseName: "이산수학",
+    title: "이산수학 기말 핵심 10문제 · 3회차",
+    difficulty: "보통",
+    watermark: "",
+    questions,
+    total: questions.length,
+    generationQuality: null,
+    examReport: null,
+  };
+}
+
 /** UI fixtures with fictional IDs. Never served in production. */
 export default async function CampusPreviewPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; chrome?: string; demo?: string }>;
+  searchParams: Promise<{ view?: string; chrome?: string; demo?: string; step?: string }>;
 }) {
   if (process.env.NODE_ENV === "production") notFound();
   const params = await searchParams;
@@ -456,6 +489,21 @@ export default async function CampusPreviewPage({
         <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
           <MenuSky scene="tools" />
           {await ToolsPage({ searchParams: Promise.resolve({}) })}
+        </main>
+        <MobileTabBar />
+      </div>
+    );
+  }
+  if (view === "paper") {
+    return (
+      <div className="flex h-screen-safe flex-col overflow-hidden">
+        <GlobalTopbar />
+        <MobileTopbar />
+        <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
+          <MenuSky quiet />
+          <AppleShell pb="tall">
+            <QuizSolver quiz={paperQuiz(params.step)} />
+          </AppleShell>
         </main>
         <MobileTabBar />
       </div>

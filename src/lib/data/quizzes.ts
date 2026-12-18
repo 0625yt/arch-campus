@@ -1,3 +1,4 @@
+import type { PaperItemT } from "@/lib/exam-paper/schema";
 import "server-only";
 import { z } from "zod";
 import type { SemesterTerm } from "@/lib/academic";
@@ -23,6 +24,15 @@ import { getAdminSupabase } from "@/lib/supabase/admin";
  */
 
 const QuestionsArray = z.array(QuizQuestion);
+
+/** Paper layout for the solver. Server-only checking specs stay on the server. */
+export type PaperView = Omit<PaperItemT, "compute" | "recurrence">;
+
+function toPaperView(paper: PaperItemT | undefined): PaperView | undefined {
+  if (!paper) return undefined;
+  const { compute: _compute, recurrence: _recurrence, ...view } = paper;
+  return view;
+}
 const GenerationQuality = z.object({
   requested: z.number().int().positive(),
   generated: z.number().int().positive(),
@@ -42,7 +52,11 @@ export interface QuizSolveView {
   watermark: string;
   // 풀이 단계에선 정답·해설·증거 빠짐 — 서버에서 안 내려감.
   questions: Array<
-    { exam?: z.infer<typeof ExamQuestionMeta>; visual?: QuizVisual | null } & (
+    {
+      exam?: z.infer<typeof ExamQuestionMeta>;
+      visual?: QuizVisual | null;
+      paper?: PaperView;
+    } & (
       | {
           id: number;
           kind: "multiple-choice";
@@ -138,6 +152,7 @@ export async function getQuizForSolving(opts: {
         ? {
             id: q.id,
             exam: q.exam,
+            paper: toPaperView(q.paper),
             kind: "multiple-choice" as const,
             difficulty: q.difficulty,
             topic: q.topic,
@@ -150,6 +165,7 @@ export async function getQuizForSolving(opts: {
         : {
             id: q.id,
             exam: q.exam,
+            paper: toPaperView(q.paper),
             kind: q.kind === "essay" ? "essay" : "short-answer",
             difficulty: q.difficulty,
             topic: q.topic,

@@ -14,12 +14,14 @@ import {
   useSyncExternalStore,
 } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { PaperAnswerInput, PaperQuestionHead } from "@/components/exam-paper-question";
 import { ExamRubricFeedback } from "@/components/exam-rubric-feedback";
 import { FeedbackTriggerButton } from "@/components/feedback-trigger-button";
 import { QuizQuestionPrompt } from "@/components/quiz-passage";
 import { SelfAssessmentControl } from "@/components/self-assessment-control";
 import { clientErrorMessage } from "@/lib/client-error";
 import type { QuizSolveView } from "@/lib/data/quizzes";
+import { itemFigure } from "@/lib/exam-paper/schema";
 import { isImeComposing } from "@/lib/ime";
 import { QuizResultView, type ResultQuestion } from "./quiz-result-view";
 
@@ -734,12 +736,20 @@ function SolveSection({
               {flagged[currentQuestion.id] ? "헷갈림 표시됨" : "헷갈리면 표시"}
             </button>
           </div>
-          <QuizQuestionPrompt
-            stem={currentQuestion.stem}
-            passage={currentQuestion.passage}
-            visual={currentQuestion.visual}
-            className="mt-3 text-[16px] leading-[1.6] wght-560 text-[var(--color-apple-ink)] break-keep wrap-anywhere sm:text-[17px]"
-          />
+          {currentQuestion.paper ? (
+            <PaperQuestionHead
+              paper={currentQuestion.paper}
+              showHeader={Boolean(currentQuestion.paper.header)}
+              showGroup
+            />
+          ) : (
+            <QuizQuestionPrompt
+              stem={currentQuestion.stem}
+              passage={currentQuestion.passage}
+              visual={currentQuestion.visual}
+              className="mt-3 text-[16px] leading-[1.6] wght-560 text-[var(--color-apple-ink)] break-keep wrap-anywhere sm:text-[17px]"
+            />
+          )}
           {currentQuestion.exam && (
             <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--color-apple-muted)]">
               {currentQuestion.exam.sources.map((source) => (
@@ -798,7 +808,22 @@ function SolveSection({
             </div>
           ) : (
             <div className="mt-5">
-              {currentQuestion.kind === "essay" ? (
+              {currentQuestion.paper && currentQuestion.paper.format !== "text" ? (
+                <PaperAnswerInput
+                  paper={currentQuestion.paper}
+                  value={value ?? ""}
+                  disabled={isReviewing || loading || confirming}
+                  correctAnswer={isReviewing ? currentGraded?.answer : undefined}
+                  enterKeyHint={examMode ? "done" : "go"}
+                  onEnter={(input) => {
+                    if (examMode) input.blur();
+                    else void onConfirm();
+                  }}
+                  onChange={(next) =>
+                    setAnswers((prev) => ({ ...prev, [currentQuestion.id]: next }))
+                  }
+                />
+              ) : currentQuestion.kind === "essay" ? (
                 <textarea
                   value={value ?? ""}
                   disabled={isReviewing || loading || confirming}
@@ -839,7 +864,7 @@ function SolveSection({
                 />
               )}
 
-              {!examMode && !isReviewing && (
+              {!examMode && !isReviewing && !currentQuestion.paper && (
                 <div className="mt-3 rounded-[16px] bg-[var(--color-apple-pearl)] px-4 py-3 text-[12.5px] leading-[1.55] text-[var(--color-apple-muted)]">
                   {currentQuestion.kind === "essay"
                     ? "완벽한 문장보다 핵심 포인트를 직접 정리하는 게 중요해요. 확인 누르면 빠진 포인트를 바로 보여줍니다."
@@ -1428,6 +1453,7 @@ function ResultSection({
         stem: question.stem,
         passage: question.passage,
         visual: question.visual,
+        figure: question.paper ? itemFigure(question.paper) : undefined,
         choices: question.kind === "multiple-choice" ? question.choices : null,
         answer: graded.answer,
         submitted: graded.submitted,

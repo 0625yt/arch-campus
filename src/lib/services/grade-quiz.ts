@@ -10,6 +10,8 @@
 
 import type { z } from "zod";
 import type { RubricFeedbackT } from "@/lib/exam-feedback";
+import { gradeFormat } from "@/lib/exam-paper/answer-grade";
+import { itemFigure } from "@/lib/exam-paper/schema";
 import type { QuizQuestion } from "@/lib/schemas";
 
 export type Choice = "A" | "B" | "C" | "D";
@@ -105,7 +107,7 @@ export function gradeQuiz(questions: Question[], answers: SubmittedAnswer[]): Gr
     if (graded.correct) score++;
     return {
       questionId: q.id,
-      examPoints: q.exam?.points,
+      examPoints: q.exam?.points ?? q.paper?.points,
       kind,
       correct: graded.correct,
       answer: graded.answer,
@@ -148,6 +150,22 @@ function gradeQuestion(
         kind === "essay"
           ? "핵심 포인트를 직접 적어보면 더 정확하게 점검할 수 있어요."
           : "짧게라도 직접 적어보면 헷갈리는 부분을 더 빨리 잡을 수 있어요.",
+    };
+  }
+
+  const paper = question.paper;
+  if (paper && paper.format !== "text") {
+    const figure = itemFigure(paper);
+    const graded = gradeFormat(
+      { ...paper, directed: figure?.kind === "graph" && figure.directed },
+      question.answer,
+      rawSubmitted,
+    );
+    return {
+      correct: graded.correct,
+      answer: question.answer,
+      submitted: rawSubmitted,
+      whyWrong: graded.correct ? undefined : graded.note,
     };
   }
 
