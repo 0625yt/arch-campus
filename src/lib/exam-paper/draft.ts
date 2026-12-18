@@ -105,9 +105,7 @@ const DraftGroup = z.object({
   points: z.number().min(1).max(100),
   part: z.string().max(60).describe("Part heading when the unit changes, or empty."),
   topic: z.string().min(1).max(60),
-  focus: z
-    .enum(["weak", "new"])
-    .describe("weak: targets a listed weak spot. new: anything else."),
+  focus: z.enum(["weak", "new"]).describe("weak: targets a listed weak spot. new: anything else."),
   difficulty: z.enum(["쉬움", "보통", "어려움"]),
   evidence: z
     .string()
