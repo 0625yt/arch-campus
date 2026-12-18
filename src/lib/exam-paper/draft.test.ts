@@ -45,6 +45,7 @@ const group = (overrides: Partial<DraftGroupT>): DraftGroupT => ({
   points: 20,
   part: "",
   topic: "다익스트라",
+  focus: "new",
   difficulty: "보통",
   evidence: "다익스트라 알고리즘은 시작 정점에서 가장 가까운 정점부터 확정한다.",
   evidencePage: 0,
@@ -194,6 +195,7 @@ describe("draftToQuestions", () => {
       group({
         figure: null,
         topic: "점화식",
+        focus: "new",
         items: [
           item({
             prompt: "일반항 aₙ",

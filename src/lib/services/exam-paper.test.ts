@@ -14,6 +14,7 @@ import {
   generateExamPaper,
   groupItemPoints,
   isSchemaRefusal,
+  parseDraftText,
   targetGroupCount,
 } from "./exam-paper";
 
@@ -33,6 +34,7 @@ const draft: PaperDraftT = {
       points: 40,
       part: "Ⅰ. 함수",
       topic: "단사·전사",
+      focus: "new",
       difficulty: "보통",
       evidence: "전사이면 공역의 모든 원소가 치역에 있다.",
       evidencePage: 0,
@@ -76,6 +78,7 @@ const draft: PaperDraftT = {
       points: 60,
       part: "Ⅱ. 그래프",
       topic: "다익스트라",
+      focus: "new",
       difficulty: "보통",
       evidence: "다익스트라 알고리즘은 시작 정점에서 가장 가까운 정점부터 확정한다.",
       evidencePage: 0,
@@ -334,6 +337,7 @@ describe("exam paper checks", () => {
       kind: "short-answer",
       difficulty: "보통",
       topic: "t",
+      focus: "new",
       stem: "x",
       choices: null,
       answer,
@@ -364,5 +368,16 @@ describe("exam paper checks", () => {
       (no) => ({ paper: { group: { no, points: no === 1 ? 100 : 7 } } }) as never,
     );
     expect(groupItemPoints(qs)).toEqual([33.34, 33.33, 33.33, 7]);
+  });
+});
+
+describe("parseDraftText", () => {
+  it("keeps the complete groups of a reply cut off by the output cap", () => {
+    const text = JSON.stringify(draftToWire(draft));
+    const cut = text.slice(0, text.lastIndexOf('"intro"') + 20);
+    const parsed = parseDraftText(cut);
+    expect(parsed.groups).toHaveLength(1);
+    expect(parsed.groups[0].no).toBe(1);
+    expect(() => parseDraftText(text.slice(0, 200))).toThrow();
   });
 });

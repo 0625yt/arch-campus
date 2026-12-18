@@ -225,6 +225,8 @@ export const PaperGroup = z.object({
   part: z.string().max(60).optional(),
   /** Shared instruction or passage for every sub-question of this group. */
   intro: z.string().max(2500).optional(),
+  /** Why the group is on the paper: a concept the student keeps missing, or a new type. */
+  focus: z.enum(["weak", "new"]).optional(),
   figure: ExamFigure.optional(),
   code: PaperCode.optional(),
   table: PaperTable.optional(),

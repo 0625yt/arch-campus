@@ -8,6 +8,7 @@ import {
 import { estimateCost, generate, getModelIdFor, getModelVendor } from "@/lib/claude";
 import { commitMaterialJobResult, type MaterialJobExecution } from "@/lib/data/material-job-result";
 import { listPreviousQuizStems } from "@/lib/data/quizzes";
+import { listWeakSpots } from "@/lib/data/weak-spots";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { sanitizePromptField } from "@/lib/prompt-safety";
 import { loadPrompt } from "@/lib/prompts";
@@ -23,7 +24,12 @@ import {
 } from "@/lib/quiz-composition";
 import { QuizGenerationSchema } from "@/lib/quiz-generation-schema";
 import { parseQuizModelJson, type QuizOutputT, type QuizQuestionT } from "@/lib/schemas";
-import { buildExamPaperContext, generateExamPaper } from "@/lib/services/exam-paper";
+import {
+  buildExamPaperContext,
+  type ExamPaperMode,
+  effectiveMode,
+  generateExamPaper,
+} from "@/lib/services/exam-paper";
 import { verifyQuizQuestions } from "@/lib/services/quiz-verifier";
 import { dedupeBySemanticsCached } from "@/lib/services/semantic-dedup";
 import { detectSubject, SUBJECT_LABEL } from "@/lib/subject-detector";
@@ -111,6 +117,8 @@ export interface QuizGenerateInput {
    * kind counts do not apply; requestedCount is the number of blanks.
    */
   style?: "classic" | "paper";
+  /** Paper only: aim at the student's weak spots, new types, or a mix (default). */
+  paperMode?: ExamPaperMode;
 }
 
 export type QuizGenerateResult =
@@ -1128,7 +1136,14 @@ async function runExamPaperGeneration(ctx: {
     intentNote: input.intentNote,
     previousStems: ctx.previousStems,
     allowOcrFuzzyEvidence: ctx.allowOcrFuzzyEvidence,
+    mode: input.paperMode ?? "mix",
+    // Only the student's own attempts on these materials; empty means "new" types.
+    weakSpots:
+      input.paperMode === "new"
+        ? []
+        : await listWeakSpots({ ownerId: input.ownerId, materialIds: ctx.materialIds }),
   };
+  const modeApplied = effectiveMode(paperInput);
   const generated = await generateExamPaper(paperInput);
   const modelId = generated.generation?.modelId ?? getModelIdFor("quiz");
   if (!generated.ok) {
@@ -1144,7 +1159,7 @@ async function runExamPaperGeneration(ctx: {
       cost: generated.costUsd,
       status: generated.status === 422 ? "rejected" : "error",
       errorMessage: generated.error,
-      payload: { style: "paper" },
+      payload: { style: "paper", mode: modeApplied },
     });
     return { ok: false, status: generated.status, error: generated.error };
   }
@@ -1190,6 +1205,8 @@ async function runExamPaperGeneration(ctx: {
     status: "ok",
     payload: {
       style: "paper",
+      mode: modeApplied,
+      weakSpotCount: paperInput.weakSpots.length,
       quizId: quizRow.id,
       questionCount: generated.questions.length,
       droppedCount: generated.dropped.length,

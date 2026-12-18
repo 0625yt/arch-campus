@@ -26,7 +26,14 @@ const shouldRun = process.env.RUN_EXAM_PAPER_EVAL === "1";
 
 // Capture every raw model reply so a failed or empty paper can be diagnosed afterwards.
 const { captured } = vi.hoisted(() => ({
-  captured: [] as Array<{ tool: string; text?: string; error?: string; ms: number }>,
+  captured: [] as Array<{
+    tool: string;
+    text?: string;
+    error?: string;
+    finishReason?: string;
+    outputTokens?: number;
+    ms: number;
+  }>,
 }));
 vi.mock("@/lib/claude", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/claude")>();
@@ -36,7 +43,13 @@ vi.mock("@/lib/claude", async (importOriginal) => {
       const started = Date.now();
       try {
         const result = await actual.generate(args);
-        captured.push({ tool: args.tool, text: result.text, ms: Date.now() - started });
+        captured.push({
+          tool: args.tool,
+          text: result.text,
+          finishReason: result.finishReason,
+          outputTokens: result.usage.outputTokens,
+          ms: Date.now() - started,
+        });
         return result;
       } catch (error) {
         captured.push({

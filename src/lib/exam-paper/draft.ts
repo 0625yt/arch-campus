@@ -105,6 +105,9 @@ const DraftGroup = z.object({
   points: z.number().min(1).max(100),
   part: z.string().max(60).describe("Part heading when the unit changes, or empty."),
   topic: z.string().min(1).max(60),
+  focus: z
+    .enum(["weak", "new"])
+    .describe("weak: targets a listed weak spot. new: anything else."),
   difficulty: z.enum(["쉬움", "보통", "어려움"]),
   evidence: z
     .string()
@@ -191,6 +194,7 @@ const WireGroup = z.object({
   points: DraftGroup.shape.points,
   part: DraftGroup.shape.part,
   topic: DraftGroup.shape.topic,
+  focus: DraftGroup.shape.focus,
   difficulty: DraftGroup.shape.difficulty,
   evidence: DraftGroup.shape.evidence,
   evidencePage: DraftGroup.shape.evidencePage,
@@ -241,6 +245,7 @@ export function draftFromWire(wire: PaperDraftWireT): PaperDraftT {
       points: g.points,
       part: g.part,
       topic: g.topic,
+      focus: g.focus,
       difficulty: g.difficulty,
       evidence: g.evidence,
       evidencePage: g.evidencePage,
@@ -301,6 +306,7 @@ export function draftToWire(draft: PaperDraftT): PaperDraftWireT {
       points: g.points,
       part: g.part,
       topic: g.topic,
+      focus: g.focus,
       difficulty: g.difficulty,
       evidence: g.evidence,
       evidencePage: g.evidencePage,
@@ -406,7 +412,13 @@ export function toFigure(draft: DraftFigureT): ExamFigureT | null {
  */
 export function draftToQuestions(
   draft: PaperDraftT,
-  options: { firstId?: number; minutes?: number; scope?: string } = {},
+  options: {
+    firstId?: number;
+    minutes?: number;
+    scope?: string;
+    /** Keep each group's weak/new tag; only meaningful when weak spots were given. */
+    focus?: boolean;
+  } = {},
 ): { questions: QuizQuestionT[]; dropped: DroppedDraftItem[] } {
   const questions: QuizQuestionT[] = [];
   const dropped: DroppedDraftItem[] = [];
@@ -435,6 +447,7 @@ export function draftToQuestions(
           points: group.points,
           ...(group.part ? { part: group.part } : {}),
           intro: group.intro,
+          ...(options.focus ? { focus: group.focus } : {}),
           ...(figure ? { figure } : {}),
           ...(group.code ? { code: group.code } : {}),
           ...(group.table
