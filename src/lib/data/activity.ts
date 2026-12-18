@@ -81,6 +81,8 @@ export async function getRecentActivities(opts: {
       )
       .eq("owner_id", opts.ownerId)
       .eq("status", "ok")
+      // Cost-only rows (deleted chat answers, 0063) are not something to reopen.
+      .is("payload->>usage_only", null)
       .order("created_at", { ascending: false })
       .limit(limit),
     listRecentAttempts({ ownerId: opts.ownerId, limit }),

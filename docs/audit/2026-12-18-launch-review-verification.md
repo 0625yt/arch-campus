@@ -30,8 +30,13 @@ Codex 점검 보고서(2026-12-06, 브랜치 `claude/project-thread-dx8ul6` · `
 ## 이번 PR에서 고친 것
 
 1. `0063_keep_chat_cost_on_delete.sql`: 자료 챗 답변 행이 지워지기 직전에 비용·토큰만 `generations`(tool `chat`, 원래 시각)로 옮긴다. 본문·인용·파일명은 옮기지 않는다. 옮긴 행은 활성 예약을 두 번 차감하지 않는다. 계정 탈퇴로 지워질 때는 옮기지 않는다.
-   - 로컬 Postgres 16에서 확인: 자료 삭제 전후 월 사용액 $0.04 → $0.04, 관리자 합계 동일, 예약 잔액 그대로, 예산 검사 RPC가 옮긴 비용을 계속 셈, 계정 삭제가 실패하지 않고 남는 행 0개.
-2. 설정 화면의 PC 앱 AI 연결 표시: Claude·Codex가 API 키나 Console 로그인이면 "내 … API 키(쓴 만큼 요금)"로 표시.
+   - 로컬 Postgres 16에서 확인: 자료 삭제 전후 월 사용액 $0.04 → $0.04, 호출 수 유지(비용 0 답변 포함), 활동 목록에 보이는 행 0개, 관리자 합계 동일, 예약 잔액 그대로, 예산 검사 RPC가 옮긴 비용을 계속 셈, 계정 삭제가 실패하지 않고 남는 행 0개.
+2. 설정 화면의 PC 앱 AI 연결 표시: 구독 로그인(`claude.ai`, `chatgpt`)만 "내 … 요금제", 환경변수 API 키는 "내 … API 키(쓴 만큼 요금)", 그 밖(OAuth 토큰·Console·Bedrock·설정 파일의 apiKeyHelper)은 "내 … 계정(요금제 또는 API 사용료)"로 단정하지 않는다. 설치형 앱이 `apiKeySource`를 넘기도록 바꿨다(새 Desktop release 전에는 값 없음).
+
+## Codex 적대적 검토 2회 반영
+
+- 고침: 보관된 채팅 비용 행이 학습 활동 목록·빠른 검색에 "자료 챗"으로 뜨던 문제(`usage_only` 표시 후 `activity.ts`에서 제외), Claude OAuth 토큰·third_party·apiKeyHelper를 "내 Claude 요금제"로 단정하던 문제, 답변 생성 중 스레드를 지우면 답변 INSERT가 실패해 비용이 사라지던 기존 문제(비용만 `generations`에 남김), 비용 0인 답변은 보관하지 않아 호출 수가 줄던 문제, `reset-dev-data.sql` 삭제 순서.
+- 남김(낮음): 같은 순간 채팅 삭제와 `auth.users` 직접 삭제가 겹칠 때의 교착 가능성. 탈퇴 API는 자료를 먼저 지워서 평소엔 생기지 않는다. 개발용 cache-stats에는 보관 행도 비용으로 잡힌다(의도대로).
 
 ## 운영 적용
 

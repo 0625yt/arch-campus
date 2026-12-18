@@ -8,7 +8,8 @@
 -- Fix: before an assistant row with usage is deleted, copy only its accounting
 -- fields (no message text, citations or file names) into generations, which is the
 -- immutable usage ledger those RPCs already read. The chat row itself is gone after
--- the delete, so nothing is counted twice.
+-- the delete, so nothing is counted twice. The copy is marked usage_only so the
+-- study activity feed does not list it as something the student can reopen.
 --
 -- Account deletion: when auth.users is deleted the cascade removes the user row
 -- first, so the copy is skipped (there is no account left to bill, and generations
@@ -21,8 +22,8 @@ security definer
 set search_path = public
 as $$
 begin
-  if old.role <> 'assistant'
-    or (old.cost_usd <= 0 and old.input_tokens <= 0 and old.output_tokens <= 0) then
+  -- Every assistant row is one AI call, even at zero cost, so call counts stay too.
+  if old.role <> 'assistant' then
     return old;
   end if;
   if not exists (select 1 from auth.users u where u.id = old.owner_id) then
@@ -45,7 +46,8 @@ begin
     'ok',
     old.input_tokens, old.output_tokens, old.cache_read_tokens, old.cache_creation_tokens,
     old.cost_usd,
-    jsonb_build_object('archived_chat_message', true),
+    -- usage_only keeps the row out of the study activity feed (src/lib/data/activity.ts).
+    jsonb_build_object('archived_chat_message', true, 'usage_only', true),
     -- Keep the original time so the cost stays in the month it was spent.
     old.created_at
   );
