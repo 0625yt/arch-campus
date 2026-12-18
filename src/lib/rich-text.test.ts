@@ -5,6 +5,14 @@ import { parseRichText, tokenizeCode } from "./rich-text";
 import { QuizQuestion } from "./schemas";
 
 describe("parseRichText", () => {
+  it("lets a rejected dollar pair close into the next formula", () => {
+    expect(parseRichText("Price $5; solve $x^2$.")).toEqual([
+      { kind: "text", text: "Price $5; solve " },
+      { kind: "math", tex: "x^2", display: false },
+      { kind: "text", text: "." },
+    ]);
+  });
+
   it("leaves plain text alone, currency included", () => {
     expect(parseRichText("가격은 $5와 $10이다.")).toEqual([
       { kind: "text", text: "가격은 $5와 $10이다." },

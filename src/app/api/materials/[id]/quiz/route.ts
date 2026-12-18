@@ -7,6 +7,7 @@ import { enqueueJob, markJobError, markJobRunning, recordJobCheckpoint } from "@
 import { hasUnreadablePdfPages } from "@/lib/parsers/content";
 import { type KindCounts, QuizComposition, resolveQuizComposition } from "@/lib/quiz-composition";
 import { guardRateLimit } from "@/lib/ratelimit";
+import { PAPER_MAX_BLANKS } from "@/lib/services/exam-paper";
 import { hasUsableMaterialText, runQuizGeneration } from "@/lib/services/quiz";
 import { runRecoveredMaterialJob } from "@/lib/services/recover-material-job";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -189,12 +190,23 @@ export async function POST(
       { ok: false, error: "시험 설정이 연결된 과목의 자료를 선택해주세요." },
       { status: 400 },
     );
-  const composition = body.composition === undefined ? savedComposition : body.composition;
+  // A paper counts blanks and picks its own answer formats: a classic composition or
+  // question kinds would only distort the count.
+  const composition =
+    body.style === "paper"
+      ? null
+      : body.composition === undefined
+        ? savedComposition
+        : body.composition;
   const resolved = composition ? resolveQuizComposition(composition) : null;
   if (resolved && !resolved.ok)
     return NextResponse.json({ ok: false, error: resolved.error }, { status: 400 });
-  const count = resolved?.ok ? resolved.total : body.count;
-  const kinds = resolved?.ok ? resolved.kinds : body.kinds;
+  const count = resolved?.ok
+    ? resolved.total
+    : body.style === "paper"
+      ? Math.min(body.count, PAPER_MAX_BLANKS)
+      : body.count;
+  const kinds = body.style === "paper" ? [] : resolved?.ok ? resolved.kinds : body.kinds;
   const kindCounts: KindCounts | undefined = resolved?.ok ? resolved.counts : undefined;
   // 작업 큐 등록 (난이도·개수·kinds·scope·extraIds 다른 요청도 primary 자료면 1개만)
   const { job, isNew } = await enqueueJob({

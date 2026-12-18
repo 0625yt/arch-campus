@@ -7,6 +7,7 @@ import { Fragment, useMemo } from "react";
 import { keyedItems } from "@/lib/keyed-items";
 import {
   type CodeTokenKind,
+  KATEX_OPTIONS,
   languageLabel,
   parseRichText,
   type RichSegment,
@@ -81,15 +82,7 @@ function renderInline(segments: RichSegment[]) {
 
 function renderTex(tex: string, displayMode: boolean): string | null {
   try {
-    return katex.renderToString(tex, {
-      displayMode,
-      throwOnError: true,
-      trust: false,
-      strict: "ignore",
-      output: "htmlAndMathml",
-      maxSize: 20,
-      maxExpand: 500,
-    });
+    return katex.renderToString(tex, { ...KATEX_OPTIONS, displayMode });
   } catch {
     return null;
   }

@@ -44,7 +44,8 @@ function parseNumber(raw: string): number | null {
 
 function sameNumber(a: number, b: number): boolean {
   if (!Number.isFinite(a) || !Number.isFinite(b)) return a === b;
-  return Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
+  // Relative only: 1.602e-19 and 0 differ, though they are close in absolute terms.
+  return Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b));
 }
 
 /**

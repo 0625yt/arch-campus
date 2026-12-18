@@ -5,7 +5,7 @@ vi.mock("server-only", () => ({}));
 
 import { QuizGenerationSchema } from "@/lib/quiz-generation-schema";
 import { ResolveOutput } from "@/lib/services/exam-paper";
-import { PaperDraftSchema } from "./draft";
+import { PaperDraftWire } from "./draft";
 
 /**
  * Anthropic structured output refuses a schema with more than 16 union-typed parameters
@@ -25,9 +25,9 @@ function countUnionParameters(node: unknown): number {
 const unions = (schema: z.ZodType) => countUnionParameters(z.toJSONSchema(schema));
 
 describe("provider response schemas", () => {
-  it("keeps the exam paper draft well under the union limit", () => {
-    // Only the five optional objects (figure, code, table, compute, recurrence) are nullable.
-    expect(unions(PaperDraftSchema)).toBe(5);
+  it("sends the exam paper draft with no union at all", () => {
+    // Nested nullable objects inside arrays made Anthropic refuse the grammar as too large.
+    expect(unions(PaperDraftWire)).toBe(0);
   });
 
   it("keeps the other quiz schemas under the union limit", () => {

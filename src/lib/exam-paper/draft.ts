@@ -150,6 +150,195 @@ export type PaperDraftT = z.infer<typeof PaperDraftSchema>;
 export type DraftGroupT = z.infer<typeof DraftGroup>;
 export type DraftFigureT = z.infer<typeof DraftFigure>;
 
+/**
+ * What the model is asked to return. Anthropic compiles a strict response schema into a
+ * grammar and refuses one that grows too large ("compiled grammar is too large"): every
+ * nullable object nested inside the group and item arrays multiplies it. So the wire
+ * format has no union at all. Optional parts are flattened into plain fields with "none",
+ * "" or [] for absent, and draftFromWire rebuilds the nested draft the rest of the code uses.
+ */
+const WireItem = z.object({
+  label: DraftItem.shape.label,
+  prompt: DraftItem.shape.prompt,
+  stem: DraftItem.shape.stem,
+  format: DraftItem.shape.format,
+  options: DraftItem.shape.options,
+  variable: DraftItem.shape.variable,
+  computeAlgo: z
+    .enum([...COMPUTE_ALGOS, "none"])
+    .describe('Standard algorithm the figure answers, or "none".'),
+  computeSource: z.string().max(3).describe("Start node id, or empty."),
+  computeTarget: z.string().max(3).describe("End node id, or empty."),
+  computeLexicographic: z
+    .boolean()
+    .describe("True only when the question text states the 사전적 순서 tie rule."),
+  recurrenceCoefficients: z
+    .array(z.number())
+    .max(3)
+    .describe("a_n = c1·a_{n-1} + c2·a_{n-2} (+ c3·a_{n-3}); empty when not a recurrence."),
+  recurrenceInitial: z
+    .array(z.object({ n: z.number().int(), value: z.number() }))
+    .max(3)
+    .describe("Initial terms; empty when not a recurrence."),
+  steps: DraftItem.shape.steps,
+  answer: DraftItem.shape.answer,
+  explanation: DraftItem.shape.explanation,
+  trap: DraftItem.shape.trap,
+});
+
+const WireGroup = z.object({
+  no: DraftGroup.shape.no,
+  points: DraftGroup.shape.points,
+  part: DraftGroup.shape.part,
+  topic: DraftGroup.shape.topic,
+  difficulty: DraftGroup.shape.difficulty,
+  evidence: DraftGroup.shape.evidence,
+  evidencePage: DraftGroup.shape.evidencePage,
+  intro: DraftGroup.shape.intro,
+  figureKind: z.enum(["none", "graph", "tree"]).describe('"none" when the group has no figure.'),
+  figureDirected: DraftFigure.shape.directed,
+  figureBinary: DraftFigure.shape.binary,
+  figureWeighted: DraftFigure.shape.weighted,
+  figureNodes: z
+    .array(z.string().min(1).max(3))
+    .max(12)
+    .describe("Node ids, 1-3 letters or digits; a tree lists its root first. Empty: no figure."),
+  figureEdges: z
+    .array(DraftEdge)
+    .max(30)
+    .describe("Graph edges, or tree parent→child links in left-to-right order."),
+  figureCaption: DraftFigure.shape.caption,
+  codeLanguage: z.string().max(20).describe("Language of codeSource, or empty."),
+  codeSource: z
+    .string()
+    .max(4000)
+    .describe("Code the group asks about, shown with line numbers. Empty when none."),
+  tableCaption: z.string().max(60).describe("Short caption, or empty."),
+  tableHeader: z.array(z.string().max(60)).max(8).describe("Column titles; empty: no table."),
+  tableRows: z
+    .array(z.array(z.string().max(120)).max(8))
+    .max(16)
+    .describe("Rows with as many cells as the header."),
+  items: z.array(WireItem).min(1).max(6),
+});
+
+export const PaperDraftWire = z.object({
+  rejected: PaperDraftSchema.shape.rejected,
+  reason: PaperDraftSchema.shape.reason,
+  title: PaperDraftSchema.shape.title,
+  groups: z.array(WireGroup).max(12),
+});
+export type PaperDraftWireT = z.infer<typeof PaperDraftWire>;
+
+/** Rebuilds the nested draft from the flat wire format. */
+export function draftFromWire(wire: PaperDraftWireT): PaperDraftT {
+  return {
+    rejected: wire.rejected,
+    reason: wire.reason,
+    title: wire.title,
+    groups: wire.groups.map((g) => ({
+      no: g.no,
+      points: g.points,
+      part: g.part,
+      topic: g.topic,
+      difficulty: g.difficulty,
+      evidence: g.evidence,
+      evidencePage: g.evidencePage,
+      intro: g.intro,
+      figure:
+        g.figureKind === "none"
+          ? null
+          : {
+              kind: g.figureKind,
+              directed: g.figureDirected,
+              binary: g.figureBinary,
+              weighted: g.figureWeighted,
+              nodes: g.figureNodes,
+              edges: g.figureEdges,
+              caption: g.figureCaption,
+            },
+      code: g.codeSource.trim() ? { language: g.codeLanguage, source: g.codeSource } : null,
+      table: g.tableHeader.length
+        ? { caption: g.tableCaption, header: g.tableHeader, rows: g.tableRows }
+        : null,
+      items: g.items.map((i) => ({
+        label: i.label,
+        prompt: i.prompt,
+        stem: i.stem,
+        format: i.format,
+        options: i.options,
+        variable: i.variable,
+        compute:
+          i.computeAlgo === "none"
+            ? null
+            : {
+                algo: i.computeAlgo,
+                source: i.computeSource,
+                target: i.computeTarget,
+                lexicographic: i.computeLexicographic,
+              },
+        recurrence:
+          i.recurrenceCoefficients.length && i.recurrenceInitial.length
+            ? { coefficients: i.recurrenceCoefficients, initial: i.recurrenceInitial }
+            : null,
+        steps: i.steps,
+        answer: i.answer,
+        explanation: i.explanation,
+        trap: i.trap,
+      })),
+    })),
+  };
+}
+
+/** The wire form of a nested draft, for tests and fixtures. */
+export function draftToWire(draft: PaperDraftT): PaperDraftWireT {
+  return {
+    rejected: draft.rejected,
+    reason: draft.reason,
+    title: draft.title,
+    groups: draft.groups.map((g) => ({
+      no: g.no,
+      points: g.points,
+      part: g.part,
+      topic: g.topic,
+      difficulty: g.difficulty,
+      evidence: g.evidence,
+      evidencePage: g.evidencePage,
+      intro: g.intro,
+      figureKind: g.figure?.kind ?? "none",
+      figureDirected: g.figure?.directed ?? false,
+      figureBinary: g.figure?.binary ?? false,
+      figureWeighted: g.figure?.weighted ?? false,
+      figureNodes: g.figure?.nodes ?? [],
+      figureEdges: g.figure?.edges ?? [],
+      figureCaption: g.figure?.caption ?? "",
+      codeLanguage: g.code?.language ?? "",
+      codeSource: g.code?.source ?? "",
+      tableCaption: g.table?.caption ?? "",
+      tableHeader: g.table?.header ?? [],
+      tableRows: g.table?.rows ?? [],
+      items: g.items.map((i) => ({
+        label: i.label,
+        prompt: i.prompt,
+        stem: i.stem,
+        format: i.format,
+        options: i.options,
+        variable: i.variable,
+        computeAlgo: i.compute?.algo ?? "none",
+        computeSource: i.compute?.source ?? "",
+        computeTarget: i.compute?.target ?? "",
+        computeLexicographic: i.compute?.lexicographic ?? false,
+        recurrenceCoefficients: i.recurrence?.coefficients ?? [],
+        recurrenceInitial: i.recurrence?.initial ?? [],
+        steps: i.steps,
+        answer: i.answer,
+        explanation: i.explanation,
+        trap: i.trap,
+      })),
+    })),
+  };
+}
+
 export interface DroppedDraftItem {
   group: number;
   label: string | null;

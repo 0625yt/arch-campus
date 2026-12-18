@@ -23,6 +23,8 @@ type Kind = "multiple-choice" | "short-answer" | "essay";
 // 자유 입력칸으로 1~50 사이 임의 값도 허용. (50개는 청크 분할·보충 호출로 생성 2~4분 소요)
 const COUNT_OPTIONS = [1, 3, 5, 10, 20, 30, 50];
 const COUNT_MAX = 50;
+/** Blanks one exam paper may hold (PAPER_MAX_BLANKS on the server). */
+const PAPER_COUNT_MAX = 30;
 
 const KIND_OPTIONS: Array<{ value: Kind; label: string; subtitle: string }> = [
   { value: "multiple-choice", label: "객관식", subtitle: "4지선다" },
@@ -117,6 +119,7 @@ export function GenerateForm({
   const [intentNote, setIntentNote] = useState("");
   // "paper": exam-paper format (groups, figures, worked steps, server-checked keys).
   const [style, setStyle] = useState<"classic" | "paper">("classic");
+  const maxCount = style === "paper" ? PAPER_COUNT_MAX : COUNT_MAX;
   const [defaultRequest, setDefaultRequest] = useState("");
   const [defaultFailed, setDefaultFailed] = useState(false);
   const [composition, setComposition] = useState<QuizCompositionT | null>(null);
@@ -273,7 +276,7 @@ export function GenerateForm({
         body: isExamMaterial
           ? undefined
           : JSON.stringify({
-              composition,
+              composition: style === "paper" ? null : composition,
               examId,
               difficulty,
               count,
@@ -362,7 +365,10 @@ export function GenerateForm({
                   <button
                     type="button"
                     disabled={defaultsLoading || busy}
-                    onClick={() => setStyle(value)}
+                    onClick={() => {
+                      setStyle(value);
+                      if (value === "paper") setCount((c) => Math.min(c, PAPER_COUNT_MAX));
+                    }}
                     aria-pressed={active}
                     className={cn(
                       "inline-flex items-baseline gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] transition-colors",
@@ -447,10 +453,10 @@ export function GenerateForm({
         </FieldGroup>
       )}
 
-      {!isExamMaterial && !composition && (
+      {!isExamMaterial && (style === "paper" || !composition) && (
         <FieldGroup label="문제 수" hint={`${expectedGenerationTime(count)} 예상`} className="mt-7">
           <ul className="-mx-1 flex flex-wrap gap-x-1 gap-y-2">
-            {COUNT_OPTIONS.map((n) => {
+            {COUNT_OPTIONS.filter((n) => n <= maxCount).map((n) => {
               const active = count === n;
               return (
                 <li key={n}>
@@ -476,15 +482,15 @@ export function GenerateForm({
               <input
                 type="number"
                 min={1}
-                max={COUNT_MAX}
+                max={maxCount}
                 value={count}
                 onChange={(e) => {
                   const raw = parseInt(e.target.value, 10);
                   if (!Number.isFinite(raw)) return;
-                  setCount(Math.min(Math.max(raw, 1), COUNT_MAX));
+                  setCount(Math.min(Math.max(raw, 1), maxCount));
                 }}
                 disabled={defaultsLoading || busy}
-                aria-label={`문제 수 직접 입력 (1~${COUNT_MAX})`}
+                aria-label={`문제 수 직접 입력 (1~${maxCount})`}
                 className="w-14 rounded-full border border-[var(--color-apple-hairline)] bg-white px-2.5 py-1 text-center text-[12.5px] tabular-nums wght-560 text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)]"
                 style={{ letterSpacing: "-0.012em" }}
               />

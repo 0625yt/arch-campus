@@ -7,8 +7,15 @@ vi.mock("@/lib/claude", async (original) => ({
   generate: generateMock,
 }));
 
-import type { PaperDraftT } from "@/lib/exam-paper/draft";
-import { generateExamPaper, targetGroupCount } from "./exam-paper";
+import { draftToWire, type PaperDraftT } from "@/lib/exam-paper/draft";
+import {
+  answerShownInQuestion,
+  computeEndpointsShown,
+  generateExamPaper,
+  groupItemPoints,
+  isSchemaRefusal,
+  targetGroupCount,
+} from "./exam-paper";
 
 const SOURCE =
   "함수 f: A→B가 단사이면 서로 다른 원소는 서로 다른 값으로 간다. 전사이면 공역의 모든 원소가 치역에 있다. " +
@@ -127,7 +134,11 @@ describe("generateExamPaper", () => {
 
   it("re-solves only unchecked blanks and keeps the ones that agree", async () => {
     generateMock
-      .mockResolvedValueOnce({ text: JSON.stringify(draft), usage, modelId: "claude-haiku-5-5" })
+      .mockResolvedValueOnce({
+        text: JSON.stringify(draftToWire(draft)),
+        usage,
+        modelId: "claude-haiku-5-5",
+      })
       .mockImplementationOnce(async (input: { userInput: string; tool: string }) => {
         expect(input.tool).toBe("quiz-resolve");
         const { items } = JSON.parse(input.userInput) as { items: { id: number }[] };
@@ -164,7 +175,11 @@ describe("generateExamPaper", () => {
 
   it("drops every unconfirmed blank when the re-solve call fails", async () => {
     generateMock
-      .mockResolvedValueOnce({ text: JSON.stringify(draft), usage, modelId: "claude-haiku-5-5" })
+      .mockResolvedValueOnce({
+        text: JSON.stringify(draftToWire(draft)),
+        usage,
+        modelId: "claude-haiku-5-5",
+      })
       .mockRejectedValueOnce(new Error("provider down"));
     const result = await generateExamPaper({
       materialText: SOURCE,
@@ -182,7 +197,11 @@ describe("generateExamPaper", () => {
     const invented = structuredClone(draft);
     invented.groups[1].evidence = "벨만-포드 알고리즘은 음수 가중치를 처리한다고 자료에 적혀 있다.";
     generateMock
-      .mockResolvedValueOnce({ text: JSON.stringify(invented), usage, modelId: "claude-haiku-5-5" })
+      .mockResolvedValueOnce({
+        text: JSON.stringify(draftToWire(invented)),
+        usage,
+        modelId: "claude-haiku-5-5",
+      })
       .mockResolvedValueOnce(
         resolveReply([
           { id: 1, answer: "전단사 함수" },
@@ -214,5 +233,136 @@ describe("generateExamPaper", () => {
       requestedCount: 3,
     });
     expect(result).toMatchObject({ ok: false, status: 422 });
+  });
+
+  it("retries as plain JSON when the provider refuses the schema itself", async () => {
+    const refusal = new Error(
+      "The compiled grammar is too large, which would cause performance issues.",
+    );
+    expect(isSchemaRefusal(refusal)).toBe(true);
+    expect(isSchemaRefusal(new Error("provider down"))).toBe(false);
+    generateMock
+      .mockRejectedValueOnce(refusal)
+      .mockImplementationOnce(async (input: { responseSchema?: unknown }) => {
+        expect(input.responseSchema).toBeUndefined();
+        return { text: JSON.stringify(draftToWire(draft)), usage, modelId: "claude-haiku-5-5" };
+      })
+      .mockResolvedValueOnce(
+        resolveReply([
+          { id: 1, answer: "전단사 함수" },
+          { id: 2, answer: "10" },
+        ]),
+      );
+    const result = await generateExamPaper({
+      materialText: SOURCE,
+      title: "이산수학",
+      difficulty: "보통",
+      requestedCount: 3,
+    });
+    expect(result.ok && result.questions).toHaveLength(3);
+  });
+
+  it("re-solves a recurrence blank against the displayed question", async () => {
+    const recurrence = structuredClone(draft);
+    recurrence.groups = [
+      {
+        ...recurrence.groups[0],
+        items: [
+          {
+            ...recurrence.groups[0].items[1],
+            prompt: "a₀ = 1이고 매 항이 두 배가 되는 수열의 일반항",
+            stem: "a₀ = 1이고 매 항이 앞 항의 두 배인 수열의 일반항을 구하시오.",
+            format: "expression",
+            variable: "n",
+            recurrence: { coefficients: [3], initial: [{ n: 0, value: 1 }] },
+            answer: "3^n",
+          },
+        ],
+      },
+    ];
+    generateMock
+      .mockResolvedValueOnce({
+        text: JSON.stringify(draftToWire(recurrence)),
+        usage,
+        modelId: "claude-haiku-5-5",
+      })
+      .mockImplementationOnce(async (input: { userInput: string }) => {
+        const { items } = JSON.parse(input.userInput) as { items: { id: number }[] };
+        expect(items.map((i) => i.id)).toEqual([1]);
+        return resolveReply([{ id: 1, answer: "2^n" }]);
+      });
+    const result = await generateExamPaper({
+      materialText: SOURCE,
+      title: "이산수학",
+      difficulty: "보통",
+      requestedCount: 3,
+    });
+    // The hidden coefficients agree with the key; the question the student reads does not.
+    expect(result).toMatchObject({ ok: false, status: 422 });
+    if (!result.ok) expect(result.costUsd).toBeGreaterThan(result.generation?.costUsd ?? 0);
+  });
+
+  it("keeps no more blanks than asked for", async () => {
+    generateMock
+      .mockResolvedValueOnce({
+        text: JSON.stringify(draftToWire(draft)),
+        usage,
+        modelId: "claude-haiku-5-5",
+      })
+      .mockResolvedValueOnce(resolveReply([{ id: 1, answer: "전단사 함수" }]));
+    const result = await generateExamPaper({
+      materialText: SOURCE,
+      title: "이산수학",
+      difficulty: "보통",
+      requestedCount: 1,
+    });
+    if (!result.ok) throw new Error(result.error);
+    expect(result.questions).toHaveLength(1);
+    expect(result.dropped.map((d) => d.reason)).toEqual([
+      "요청한 개수를 넘음",
+      "요청한 개수를 넘음",
+    ]);
+    expect(result.questions[0].paper?.points).toBe(40);
+    expect(result.questions[0].paper?.header?.totalPoints).toBe(40);
+  });
+});
+
+describe("exam paper checks", () => {
+  const blank = (intro: string, prompt: string, answer: string, format = "number") =>
+    ({
+      id: 1,
+      kind: "short-answer",
+      difficulty: "보통",
+      topic: "t",
+      stem: "x",
+      choices: null,
+      answer,
+      explanation: "",
+      paper: { group: { no: 1, points: 10, intro }, prompt, format },
+    }) as unknown as Parameters<typeof answerShownInQuestion>[0];
+
+  it("finds a key the question text already states", () => {
+    expect(answerShownInQuestion(blank("x=3을 대입하면 x² = 9.", "x²의 값", "9"))).toBe(true);
+    expect(answerShownInQuestion(blank("답은 12이다.", "합", "12"))).toBe(true);
+    expect(answerShownInQuestion(blank("x = 2일 때 f(x)를 구하시오.", "f(2)", "2"))).toBe(false);
+    expect(answerShownInQuestion(blank("x = 2이면 y = 5", "y", "5", "select"))).toBe(false);
+  });
+
+  it("requires the start and end nodes in the question text", () => {
+    const q = blank("다음 그래프에서", "정점 a에서 e까지의 최단 거리", "10");
+    const withCompute = (source: string, target: string) =>
+      ({
+        ...q,
+        paper: { ...q.paper!, compute: { algo: "dijkstra-distance", source, target } },
+      }) as typeof q;
+    expect(computeEndpointsShown(withCompute("a", "e"))).toBe(true);
+    expect(computeEndpointsShown(withCompute("b", "e"))).toBe(false);
+  });
+
+  it("splits group points over the blanks that survived", () => {
+    const qs = [1, 1, 1, 2].map(
+      (no) => ({ paper: { group: { no, points: no === 1 ? 100 : 7 } } }) as never,
+    );
+    expect(groupItemPoints(qs)).toEqual([33.34, 33.33, 33.33, 7]);
   });
 });

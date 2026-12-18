@@ -62,6 +62,10 @@ describe("format graders", () => {
     expect(splitTokens("a, c, b, d")).toEqual(["a", "c", "b", "d"]);
     expect(splitTokens("a → c → b → d")).toEqual(["a", "c", "b", "d"]);
     expect(splitTokens("acbd")).toEqual(["a", "c", "b", "d"]);
+    // Relative tolerance: a tiny constant is not zero.
+    expect(gradeFormat({ format: "number" }, "1.602e-19", "0").correct).toBe(false);
+    expect(gradeFormat({ format: "number" }, "1.602e-19", "1.602×10^-19").correct).toBe(true);
+    expect(gradeFormat({ format: "number" }, "0", "0").correct).toBe(true);
     expect(gradeFormat({ format: "sequence" }, "a-c-b-d", "A c B d").correct).toBe(true);
     expect(gradeFormat({ format: "sequence" }, "a-c-b-d", "a-b-c-d").correct).toBe(false);
   });

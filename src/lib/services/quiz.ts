@@ -1136,8 +1136,12 @@ async function runExamPaperGeneration(ctx: {
       ownerId: input.ownerId,
       materialId: ctx.primaryMaterialId,
       modelId,
-      usage: generated.generation?.usage,
-      cost: generated.generation?.costUsd ?? 0,
+      usage:
+        generated.generation && generated.resolve
+          ? sumUsage(generated.generation.usage, generated.resolve.usage)
+          : (generated.generation?.usage ?? generated.resolve?.usage),
+      // Re-solve calls are billed even when the paper is then rejected.
+      cost: generated.costUsd,
       status: generated.status === 422 ? "rejected" : "error",
       errorMessage: generated.error,
       payload: { style: "paper" },

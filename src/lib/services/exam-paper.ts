@@ -1,8 +1,14 @@
 import "server-only";
 import { z } from "zod";
-import { estimateCost, type GenerateUsage, generate } from "@/lib/claude";
+import { estimateCost, type GenerateUsage, generate, getModelIdFor } from "@/lib/claude";
 import { gradePaperAnswer } from "@/lib/exam-paper/answer-grade";
-import { type DroppedDraftItem, draftToQuestions, PaperDraftSchema } from "@/lib/exam-paper/draft";
+import {
+  type DroppedDraftItem,
+  draftFromWire,
+  draftToQuestions,
+  type PaperDraftT,
+  PaperDraftWire,
+} from "@/lib/exam-paper/draft";
 import { itemFigure } from "@/lib/exam-paper/schema";
 import { checkPaperAnswer } from "@/lib/exam-paper/solve";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
@@ -73,7 +79,21 @@ export type ExamPaperGenerateResult =
       serverChecked: number;
       costUsd: number;
     }
-  | { ok: false; status: 422 | 502; error: string; generation?: ExamPaperStageCost };
+  | {
+      ok: false;
+      status: 422 | 502;
+      error: string;
+      generation?: ExamPaperStageCost;
+      /** Paid re-solve calls of a paper that was then rejected; billed all the same. */
+      resolve?: ExamPaperStageCost;
+      costUsd: number;
+    };
+
+/**
+ * Most blanks one paper may hold. One generation call writes the whole paper, and about
+ * 450 output tokens per blank keeps 30 under the 16K output cap; submit accepts 50.
+ */
+export const PAPER_MAX_BLANKS = 30;
 
 const ZERO: GenerateUsage = {
   inputTokens: 0,
@@ -127,31 +147,47 @@ export async function generateExamPaper(
   input: ExamPaperGenerateInput,
 ): Promise<ExamPaperGenerateResult> {
   let generation: ExamPaperStageCost = { modelId: null, usage: ZERO, costUsd: 0 };
-  let draft: z.infer<typeof PaperDraftSchema>;
+  let draft: PaperDraftT;
   try {
-    const result = await generate({
-      tool: "quiz",
+    const request = {
+      tool: "quiz" as const,
       rulePrompt: loadPrompt("exam-paper"),
-      responseSchema: PaperDraftSchema,
       dynamicContext: buildExamPaperContext(input),
       userInput: input.materialText,
       // About 350 output tokens per blank with its steps, plus the figures.
-      maxTokens: Math.min(16_000, 2_000 + input.requestedCount * 450),
+      maxTokens: Math.min(16_000, 2_000 + Math.min(input.requestedCount, PAPER_MAX_BLANKS) * 450),
       effort: input.effort ?? "low",
       temperature: 0.4,
       cacheUserInput: true,
       abortSignal: input.abortSignal,
-    });
+    };
+    let result: Awaited<ReturnType<typeof generate>>;
+    try {
+      result = await generate({ ...request, responseSchema: PaperDraftWire });
+    } catch (error) {
+      // A provider that refuses the response schema itself (grammar too large, too many
+      // unions) refuses it before generating anything, so nothing was billed: ask again for
+      // plain JSON and let the same Zod schema check it.
+      if (!isSchemaRefusal(error)) throw error;
+      console.warn("[exam-paper] response schema refused; retrying as plain JSON");
+      result = await generate(request);
+    }
     generation = {
       modelId: result.modelId,
       usage: result.usage,
       costUsd: estimateCost(result.usage, result.modelId),
     };
-    draft = parseModelJson(PaperDraftSchema, result.text);
+    draft = draftFromWire(parseModelJson(PaperDraftWire, result.text));
   } catch (error) {
     if (error instanceof ProviderBillingError) throw error;
     // Never echo the provider error: it may quote the private source text.
-    return { ok: false, status: 502, error: "시험지를 만들지 못했어요.", generation };
+    return {
+      ok: false,
+      status: 502,
+      error: "시험지를 만들지 못했어요.",
+      generation,
+      costUsd: generation.costUsd,
+    };
   }
   if (draft.rejected)
     return {
@@ -159,6 +195,7 @@ export async function generateExamPaper(
       status: 422,
       error: "자료에서 시험 문제를 만들 만한 내용을 찾지 못했어요.",
       generation,
+      costUsd: generation.costUsd,
     };
 
   const flattened = draftToQuestions(draft, { scope: input.scope });
@@ -178,17 +215,35 @@ export async function generateExamPaper(
     });
   }
 
-  const serverChecked = evidence.kept.filter((q) => {
-    const status = checkPaperAnswer(q.paper!, q.answer).status;
-    return status === "computed" || status === "verified";
-  });
-  const needsResolve = evidence.kept.filter((q) => !serverChecked.includes(q));
-  const resolve = await resolveIndependently(needsResolve, input.abortSignal);
+  const candidates: QuizQuestionT[] = [];
+  const limit = Math.min(input.requestedCount, PAPER_MAX_BLANKS);
+  for (const q of evidence.kept) {
+    const drop = (reason: string) =>
+      dropped.push({ group: q.paper!.group.no, label: q.paper!.label ?? null, reason });
+    if (answerShownInQuestion(q)) drop("문제 글에 정답이 드러남");
+    else if (candidates.length >= limit) drop("요청한 개수를 넘음");
+    else candidates.push(q);
+  }
+
+  // Only a key the server computed from the very figure the student sees skips the second
+  // solver, and only when the start and end nodes it used are written in the question.
+  // A recurrence check proves the key solves the hidden coefficients, not the displayed
+  // question, so those blanks are re-solved like any other.
+  const serverChecked = candidates.filter(
+    (q) => checkPaperAnswer(q.paper!, q.answer).status === "computed" && computeEndpointsShown(q),
+  );
+  const needsResolve = candidates.filter((q) => !serverChecked.includes(q));
+  const resolve = await resolveIndependently(needsResolve, input.abortSignal, generation.modelId);
   for (const q of needsResolve) {
     const reason = resolve.rejected.get(q.id);
     if (reason) dropped.push({ group: q.paper!.group.no, label: q.paper!.label ?? null, reason });
   }
-  const kept = evidence.kept.filter((q) => !resolve.rejected.has(q.id));
+  const kept = candidates.filter((q) => !resolve.rejected.has(q.id));
+  const resolveCost: ExamPaperStageCost = {
+    modelId: resolve.modelId,
+    usage: resolve.usage,
+    costUsd: resolve.costUsd,
+  };
 
   if (!kept.length)
     return {
@@ -196,6 +251,8 @@ export async function generateExamPaper(
       status: 422,
       error: "정답을 확실히 확인할 수 있는 문제가 없었어요. 범위를 넓혀 다시 만들어 주세요.",
       generation,
+      resolve: resolveCost,
+      costUsd: generation.costUsd + resolve.costUsd,
     };
 
   const questions = renumber(kept, draft.title, input.scope);
@@ -206,9 +263,7 @@ export async function generateExamPaper(
     dropped,
     generation,
     resolve: {
-      modelId: resolve.modelId,
-      usage: resolve.usage,
-      costUsd: resolve.costUsd,
+      ...resolveCost,
       checked: needsResolve.length,
       disagreed: resolve.rejected.size,
       technicalFailure: resolve.technicalFailure,
@@ -236,6 +291,7 @@ function renumber(questions: QuizQuestionT[], title: string, scope?: string): Qu
     .map((no) => questions.find((q) => q.paper!.group.no === no)!.paper!.group.points)
     .reduce((a, b) => a + b, 0);
   const header = questions.find((q) => q.paper?.header)?.paper?.header ?? { title };
+  const itemPoints = groupItemPoints(questions);
   return questions.map((q, index) => {
     const { header: _drop, ...paper } = q.paper!;
     return {
@@ -243,6 +299,7 @@ function renumber(questions: QuizQuestionT[], title: string, scope?: string): Qu
       id: index + 1,
       paper: {
         ...paper,
+        points: itemPoints[index],
         group: { ...paper.group, no: groupNo.get(paper.group.no)! },
         ...(index === 0
           ? {
@@ -256,6 +313,73 @@ function renumber(questions: QuizQuestionT[], title: string, scope?: string): Qu
       },
     };
   });
+}
+
+/**
+ * Splits each group's points over the blanks that survived, in hundredths, so the blanks of
+ * a group always add up to the group and the groups to the header total.
+ */
+export function groupItemPoints(questions: QuizQuestionT[]): number[] {
+  const members = new Map<number, number[]>();
+  questions.forEach((q, index) => {
+    const no = q.paper!.group.no;
+    members.set(no, [...(members.get(no) ?? []), index]);
+  });
+  const points = new Array<number>(questions.length).fill(0);
+  for (const indexes of members.values()) {
+    const total = Math.round(questions[indexes[0]].paper!.group.points * 100);
+    const base = Math.floor(total / indexes.length);
+    indexes.forEach((index, i) => {
+      // The first blanks take the leftover hundredths.
+      points[index] = (base + (i < total - base * indexes.length ? 1 : 0)) / 100;
+    });
+  }
+  return points;
+}
+
+const normalizeText = (text: string) => text.normalize("NFKC").replace(/\s+/gu, "").toLowerCase();
+
+/**
+ * The public text already states the key: "x=3을 대입하면 9", "답은 9이다". Select and O/X
+ * keys are words the question naturally contains, so only typed answers are checked.
+ */
+export function answerShownInQuestion(q: QuizQuestionT): boolean {
+  const paper = q.paper!;
+  if (paper.format === "select" || paper.format === "ox") return false;
+  const key = normalizeText(q.answer);
+  if (key.length < 1) return false;
+  const text = normalizeText(`${paper.group.intro ?? ""} ${paper.prompt}`);
+  // "= 9", "답은 9이다", "답: 9", "gives 9" right before the end or a sentence break.
+  const markers = ["=", "답은", "답:", "정답은", "정답:", "gives", "equals"];
+  const endings = ["", ".", ",", "。", "이다", "입니다"];
+  return markers.some((marker) => {
+    for (let at = text.indexOf(marker + key); at >= 0; at = text.indexOf(marker + key, at + 1)) {
+      const rest = text.slice(at + marker.length + key.length);
+      if (endings.some((ending) => (ending ? rest.startsWith(ending) : rest === ""))) return true;
+    }
+    return false;
+  });
+}
+
+/** The start and end nodes a computed key used appear in the question the student reads. */
+export function computeEndpointsShown(q: QuizQuestionT): boolean {
+  const paper = q.paper!;
+  const compute = paper.compute;
+  if (!compute) return false;
+  const text = `${paper.group.intro ?? ""} ${paper.label ?? ""} ${paper.prompt}`;
+  const tokens = new Set(text.split(/[^A-Za-z0-9]+/u).filter(Boolean));
+  return [compute.source, compute.target]
+    .filter((node): node is string => Boolean(node))
+    .every((node) => tokens.has(node));
+}
+
+/** The provider rejected the response schema, not the request content. */
+export function isSchemaRefusal(error: unknown): boolean {
+  const data = (error as { data?: { error?: { message?: string } } } | null)?.data;
+  const message = `${error instanceof Error ? error.message : String(error)} ${data?.error?.message ?? ""}`;
+  return /grammar is too large|schema is too complex|too many (?:parameters|optional)|union types/iu.test(
+    message,
+  );
 }
 
 export const ResolveOutput = z.object({
@@ -278,6 +402,7 @@ const RESOLVE_BATCH = 8;
 export async function resolveIndependently(
   questions: QuizQuestionT[],
   abortSignal?: AbortSignal,
+  generationModelId?: string | null,
 ): Promise<{
   rejected: Map<number, string>;
   usage: GenerateUsage;
@@ -290,6 +415,16 @@ export async function resolveIndependently(
   let costUsd = 0;
   let modelId: string | null = null;
   let technicalFailure = false;
+  // A model re-solving its own paper repeats its own mistakes: that is no check at all.
+  if (
+    questions.length &&
+    generationModelId &&
+    getModelIdFor("quiz-resolve") === generationModelId
+  ) {
+    console.error("[exam-paper] quiz-resolve uses the generation model; re-solve skipped");
+    for (const q of questions) rejected.set(q.id, "검증 모델이 출제 모델과 같음");
+    return { rejected, usage, costUsd, modelId, technicalFailure: true };
+  }
   const batches: QuizQuestionT[][] = [];
   for (let i = 0; i < questions.length; i += RESOLVE_BATCH)
     batches.push(questions.slice(i, i + RESOLVE_BATCH));

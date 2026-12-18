@@ -7,6 +7,16 @@
  * read as math only when it looks like TeX, so "$5 and $10" stays text.
  */
 
+/** KaTeX options shared by the paper and the quality harness. */
+export const KATEX_OPTIONS = {
+  throwOnError: true,
+  trust: false,
+  strict: "ignore",
+  output: "htmlAndMathml",
+  maxSize: 20,
+  maxExpand: 500,
+} as const;
+
 export type RichSegment =
   | { kind: "text"; text: string }
   | { kind: "math"; tex: string; display: boolean }
@@ -37,7 +47,8 @@ export function parseRichText(raw: string): RichSegment[] {
 function parseInline(text: string): RichSegment[] {
   const out: RichSegment[] = [];
   let last = 0;
-  for (const match of text.matchAll(MATH)) {
+  MATH.lastIndex = 0;
+  for (let match = MATH.exec(text); match; match = MATH.exec(text)) {
     const [whole, display, dollars, inline, chem, single, code] = match;
     let segment: RichSegment | null = null;
     if (display !== undefined) segment = { kind: "math", tex: display.trim(), display: true };
@@ -47,7 +58,11 @@ function parseInline(text: string): RichSegment[] {
     else if (single !== undefined && looksLikeTex(single))
       segment = { kind: "math", tex: single, display: false };
     else if (code !== undefined) segment = { kind: "code", code };
-    if (!segment) continue;
+    if (!segment) {
+      // "$5; solve $x^2$": the rejected pair's closing $ may open the next formula.
+      if (single !== undefined) MATH.lastIndex = match.index + whole.length - 1;
+      continue;
+    }
     if (match.index > last) out.push({ kind: "text", text: text.slice(last, match.index) });
     out.push(segment);
     last = match.index + whole.length;

@@ -50,9 +50,9 @@ vi.mock("@/lib/claude", async (importOriginal) => {
   };
 });
 
-import { draftToQuestions, PaperDraftSchema } from "@/lib/exam-paper/draft";
+import { draftFromWire, draftToQuestions, PaperDraftWire } from "@/lib/exam-paper/draft";
 import { gradePaperItem } from "@/lib/exam-paper/solve";
-import { parseRichText } from "@/lib/rich-text";
+import { KATEX_OPTIONS, parseRichText } from "@/lib/rich-text";
 import { parseModelJson, type QuizQuestionT } from "@/lib/schemas";
 import { generateExamPaper } from "@/lib/services/exam-paper";
 import { compactForQuiz } from "@/lib/services/quiz";
@@ -163,7 +163,7 @@ function mathCheck(q: QuizQuestionT): { segments: number; failures: string[] } {
       if (segment.kind !== "math") continue;
       segments++;
       try {
-        katex.renderToString(segment.tex, { throwOnError: true, trust: false, strict: "ignore" });
+        katex.renderToString(segment.tex, { ...KATEX_OPTIONS, displayMode: segment.display });
       } catch (error) {
         const reason = error instanceof Error ? error.message.split("\n")[0].slice(0, 80) : "?";
         failures.push(`${q.id}: ${segment.tex.slice(0, 60)} (${reason})`);
@@ -177,7 +177,7 @@ function mathCheck(q: QuizQuestionT): { segments: number; failures: string[] } {
 function diagnoseRaw(text: string | undefined, requested: number) {
   if (!text) return { parse: "no reply" };
   try {
-    const draft = parseModelJson(PaperDraftSchema, text);
+    const draft = draftFromWire(parseModelJson(PaperDraftWire, text));
     if (draft.rejected) return { parse: "rejected", reason: draft.reason };
     const flat = draftToQuestions(draft, {});
     return {
@@ -271,7 +271,7 @@ describe.runIf(shouldRun)("exam paper quality — real models, several subjects"
 
         if (!result.ok) {
           row.error = `${result.status} ${result.error}`;
-          row.costUsd = result.generation?.costUsd ?? 0;
+          row.costUsd = result.costUsd;
           row.inputTokens = result.generation?.usage.inputTokens ?? 0;
           row.outputTokens = result.generation?.usage.outputTokens ?? 0;
           writeFileSync(
@@ -354,7 +354,8 @@ describe.runIf(shouldRun)("exam paper quality — real models, several subjects"
         (kept /
           Math.max(
             1,
-            sum((r) => r.requested),
+            // Failed runs count their requested blanks too.
+            rows.reduce((n, r) => n + r.requested, 0),
           )) *
           100,
       ),
