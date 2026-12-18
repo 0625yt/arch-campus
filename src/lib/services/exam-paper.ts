@@ -484,27 +484,36 @@ export function computeEndpointsShown(q: QuizQuestionT): boolean {
   return true;
 }
 
-const NODE_WORD = String.raw`(?:정점|노드|꼭짓점|점|node|vertex)?\s*`;
-const ROLE_PATTERNS: Record<"source" | "target", (node: string) => string[]> = {
-  source: (n) => [
-    String.raw`${n}\s*(?:에서|부터|로부터|으로부터)`,
-    String.raw`${n}\s*(?:을|를|이|가)?\s*(?:시작|출발)`,
-    String.raw`(?:시작|출발)\s*${NODE_WORD}(?:은|는|:|=|이)?\s*${n}`,
-    String.raw`(?:from|start(?:ing)?\s+(?:at|from)|begin(?:ning)?\s+at)\s+${NODE_WORD}${n}`,
+// Fixed patterns around each occurrence of the node, so no regex is built from model output.
+const ROLE_AFTER = {
+  source: [/^\s*(?:에서|부터|로부터|으로부터)/u, /^\s*(?:을|를|이|가)?\s*(?:시작|출발)/u],
+  target: [/^\s*(?:까지|에\s*이르|에\s*도달|(?:으로|로)\s*가는)/u],
+} as const;
+const ROLE_BEFORE = {
+  source: [
+    /(?:시작|출발)\s*(?:정점|노드|꼭짓점|점)?\s*(?:은|는|:|=|이)?\s*$/u,
+    /(?:from|start(?:ing)?\s+(?:at|from)|begin(?:ning)?\s+at)\s+(?:node\s+|vertex\s+)?$/iu,
   ],
-  target: (n) => [
-    String.raw`${n}\s*(?:까지|에\s*이르|에\s*도달|(?:으로|로)\s*가는)`,
-    String.raw`(?:도착|목적지|끝)\s*${NODE_WORD}(?:은|는|:|=|이)?\s*${n}`,
-    String.raw`\bto\s+${NODE_WORD}${n}`,
+  target: [
+    /(?:도착|목적지|끝)\s*(?:정점|노드|꼭짓점|점)?\s*(?:은|는|:|=|이)?\s*$/u,
+    /\bto\s+(?:node\s+|vertex\s+)?$/iu,
   ],
-};
+} as const;
+const NODE_TOKEN = /(?<![A-Za-z0-9])[A-Za-z0-9]+(?![A-Za-z0-9])/gu;
 
 function playsRole(text: string, node: string, role: "source" | "target"): boolean {
-  const id = node.replace(/[^A-Za-z0-9]/gu, "");
-  if (!id || id !== node) return false;
-  return ROLE_PATTERNS[role](`(?<![A-Za-z0-9])${id}(?![A-Za-z0-9])`).some((p) =>
-    new RegExp(p, "iu").test(text),
-  );
+  const id = node.toLowerCase();
+  for (const match of text.matchAll(NODE_TOKEN)) {
+    if (match[0].toLowerCase() !== id) continue;
+    const before = text.slice(Math.max(0, match.index - 40), match.index);
+    const after = text.slice(match.index + match[0].length, match.index + match[0].length + 20);
+    if (
+      ROLE_AFTER[role].some((p) => p.test(after)) ||
+      ROLE_BEFORE[role].some((p) => p.test(before))
+    )
+      return true;
+  }
+  return false;
 }
 
 /** The provider rejected the response schema, not the request content. */
