@@ -18,9 +18,9 @@ export interface Plan {
   /** Price for one semester (4 months) in KRW with arch's AI. */
   semester: number;
   /**
-   * Prices once the PC app has confirmed the student's own AI works.
-   * Same features and limits; work done with the own AI on the PC does not count against them,
-   * so arch pays for less AI. Connecting itself is free on every plan.
+   * Own-AI plan (owner decision 12/13 19:12): the PC app runs summaries, questions and quizzes on
+   * the student's own AI without arch limits; arch's AI on phone/iPad/web gets half the limits.
+   * Connecting itself is free on every plan.
    */
   byoMonth: number;
   byoSemester: number;
@@ -32,7 +32,7 @@ export interface Plan {
   features: readonly string[];
   /** arch's AI limits. The same with or without a subscription, on every device. */
   archAi: readonly string[];
-  /** Added when the student's own AI is connected. */
+  /** Replaces archAi on the own-AI price: own AI on the PC plus half of arch's limits elsewhere. */
   ownAi: readonly string[];
 }
 
@@ -43,7 +43,7 @@ export const BETA_FREE = true;
 
 /** Own AI runs only in the Mac/Windows PC app (it drives the student's own CLI or key). */
 export const OWN_AI_WHERE =
-  "AI 구독이 있어도 없어도 기능과 한도는 같아요. 휴대폰·아이패드·웹에서는 arch의 AI로, PC 앱에서는 내 AI로도 만들 수 있어요(내 AI로 만든 건 한도에서 빠지지 않아요).";
+  "AI 구독이 있으면 PC 앱(Mac·Windows)에서는 내 AI로 한도 없이 만들고, 휴대폰·아이패드·웹에서는 arch의 AI를 절반 한도로 써요. 그래서 더 싸요.";
 
 /*
  * Limits per month. Costs and margins: docs/research/2026-12-13-pricing (plans v3).
@@ -73,18 +73,21 @@ export const PLANS: readonly Plan[] = [
     where: "웹 · 휴대폰 · 아이패드 · PC",
     month: 9_900,
     semester: 36_900,
-    byoMonth: 8_900,
-    byoSemester: 33_900,
+    byoMonth: 6_900,
+    byoSemester: 25_900,
     forWho: "강의자료로 요약하고 문제 풀며 복습하는 학생. 대부분 학생에게 맞아요",
     includes: "무료의 모든 기능에 더해",
-    features: [
-      "월 자료 50개 올리기·보관",
-      "녹음 파일 받아쓰기 월 5시간, 받아쓴 글 정리 월 20개",
+    features: ["월 자료 50개 올리기·보관", "녹음 파일 받아쓰기 월 5시간, 받아쓴 글 정리 월 20개"],
+    archAi: [
+      "arch의 AI로 요약 월 24개, 문제 20세트, 질문 월 200회 (하루 40회)",
       "과제·발표 도우미 월 5회 (과제 조건표, 보고서 구조, 발표 대본)",
       "시험 범위 총정리 월 6회 (과목마다 한 번씩)",
     ],
-    archAi: ["arch의 AI로 요약 월 24개, 문제 20세트, 질문 월 200회 (하루 40회)"],
-    ownAi: ["PC 앱에서 내 AI로 만든 요약·질문·문제는 위 한도에서 빠지지 않아요"],
+    ownAi: [
+      "PC 앱에서는 내 AI로 요약·질문·문제 (arch 한도에서 빠지지 않아요)",
+      "휴대폰·아이패드·웹의 arch AI는 절반: 요약 12개, 문제 10세트, 질문 월 100회 (하루 20회)",
+      "과제·발표 도우미 월 3회, 시험 범위 총정리 월 3회",
+    ],
   },
   {
     id: "max",
@@ -93,18 +96,21 @@ export const PLANS: readonly Plan[] = [
     month: 19_900,
     /** Monthly only at launch: the 4-month pass waits for real exam-season usage (GPT review 12/13). */
     semester: 0,
-    byoMonth: 17_900,
+    byoMonth: 13_900,
     byoSemester: 0,
     forWho: "매 수업을 녹음하거나, 과제·발표가 많은 학과, 시험 기간에 몰아서 공부하는 학생",
     includes: "플러스의 모든 기능에 더해",
-    features: [
-      "월 자료 90개 올리기·보관",
-      "녹음 파일 받아쓰기 월 15시간, 받아쓴 글 정리 월 36개",
+    features: ["월 자료 90개 올리기·보관", "녹음 파일 받아쓰기 월 15시간, 받아쓴 글 정리 월 36개"],
+    archAi: [
+      "arch의 AI로 요약 월 36개, 문제 36세트, 질문 월 350회 (하루 60회)",
       "과제·발표 도우미 월 10회 (독후감·초안 검토까지)",
       "시험 범위 총정리 월 10회",
     ],
-    archAi: ["arch의 AI로 요약 월 36개, 문제 36세트, 질문 월 350회 (하루 60회)"],
-    ownAi: ["PC 앱에서 내 AI로 만든 요약·질문·문제는 위 한도에서 빠지지 않아요"],
+    ownAi: [
+      "PC 앱에서는 내 AI로 요약·질문·문제 (arch 한도에서 빠지지 않아요)",
+      "휴대폰·아이패드·웹의 arch AI는 절반: 요약 18개, 문제 18세트, 질문 월 175회 (하루 30회)",
+      "과제·발표 도우미 월 5회, 시험 범위 총정리 월 5회",
+    ],
   },
 ] as const;
 
@@ -114,13 +120,19 @@ export const COMPARE_ROWS = [
   { label: "월 자료 올리기", values: ["2개", "50개", "90개"] },
   { label: "녹음 파일 받아쓰기", values: ["—", "월 5시간", "월 15시간"] },
   { label: "받아쓴 강의 글 정리", values: ["월 2개", "월 20개", "월 36개"] },
-  { label: "과제·발표 도우미", values: ["—", "월 5회", "월 10회"] },
-  { label: "시험 범위 총정리", values: ["—", "월 6회", "월 10회"] },
-  { label: "arch의 AI로 요약", values: ["2개", "월 24개", "월 36개"] },
-  { label: "arch의 AI로 질문", values: ["월 15회", "월 200회", "월 350회"] },
-  { label: "arch의 AI로 문제", values: ["월 1회", "20세트", "36세트"] },
-  { label: "PC 앱에서 내 AI 연결", values: ["O", "O", "O"] },
-  { label: "AI 구독 있으면", values: ["—", "월 1,000원 할인", "월 2,000원 할인"] },
+  { label: "과제·발표 도우미 (구독 있으면)", values: ["—", "월 5회 (3회)", "월 10회 (5회)"] },
+  { label: "시험 범위 총정리 (구독 있으면)", values: ["—", "월 6회 (3회)", "월 10회 (5회)"] },
+  { label: "arch의 AI로 요약 (구독 있으면)", values: ["2개", "월 24개 (12개)", "월 36개 (18개)"] },
+  {
+    label: "arch의 AI로 질문 (구독 있으면)",
+    values: ["월 15회", "월 200회 (100회)", "월 350회 (175회)"],
+  },
+  {
+    label: "arch의 AI로 문제 (구독 있으면)",
+    values: ["월 1회", "20세트 (10세트)", "36세트 (18세트)"],
+  },
+  { label: "PC 앱에서 내 AI로 만들기", values: ["O", "한도 없음", "한도 없음"] },
+  { label: "AI 구독 있으면", values: ["—", "월 3,000원 할인", "월 6,000원 할인"] },
 ] as const;
 
 /**
