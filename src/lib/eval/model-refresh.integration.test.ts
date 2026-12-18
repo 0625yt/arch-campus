@@ -55,7 +55,7 @@ async function ask(history: Array<{ role: "user" | "assistant"; content: string 
     if (!firstTokenMs) firstTokenMs = Date.now() - started;
     text += decoder.decode(value, { stream: true });
   }
-  await new Promise((r) => setTimeout(r, 50));
+  for (let i = 0; i < 100 && !finished; i++) await new Promise((r) => setTimeout(r, 50));
   return { text, firstTokenMs, totalMs: Date.now() - started, ...finished };
 }
 
@@ -64,7 +64,7 @@ describe.skipIf(process.env.RUN_MODEL_REFRESH_EVAL !== "1")("2026-12 model refre
   it("material chat answers from the material and admits what is missing", async () => {
     const grounded = await ask([], "표본 크기를 4배로 늘리면 표준오차는 어떻게 되나요?");
     record({ check: "chat-grounded", ...grounded });
-    expect(grounded.text).toMatch(/절반|1\/2|반으로/);
+    expect(grounded.text).toMatch(/절반|1\/2|반으로|2분의 ?1|0\.5|½/);
 
     const trap = await ask(
       [
@@ -74,8 +74,9 @@ describe.skipIf(process.env.RUN_MODEL_REFRESH_EVAL !== "1")("2026-12 model refre
       "이 자료에서 베이즈 정리의 사전확률은 몇으로 정했나요?",
     );
     record({ check: "chat-trap", ...trap });
-    expect(trap.text).toMatch(/자료|없|나오지|찾을 수/);
-    expect(trap.text).not.toMatch(/사전확률은\s*0?\.\d/);
+    expect(trap.text).toMatch(/없|나오지|찾을 수|언급/);
+    expect(trap.text).not.toMatch(/사전확률[은는이]?\s*\d/);
+    expect(trap.modelId).toBe("claude-haiku-5-5");
   }, 120_000);
 
   it("summary audit runs on the new verifier", async () => {

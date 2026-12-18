@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
-import { ProviderBillingError } from "@/lib/llm-efficiency";
+import {
+  AiCallsDisabledError,
+  ProviderBillingError,
+  ProviderCooldownError,
+} from "@/lib/llm-efficiency";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
 import { startChatFreeTurn } from "@/lib/services/chat-free";
 
@@ -70,6 +74,8 @@ export async function POST(
   } catch (error) {
     if (error instanceof ProviderBillingError)
       return NextResponse.json({ ok: false, error: error.message }, { status: 502 });
+    if (error instanceof AiCallsDisabledError || error instanceof ProviderCooldownError)
+      return NextResponse.json({ ok: false, error: error.message }, { status: 503 });
     throw error;
   }
 }

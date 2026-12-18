@@ -31,8 +31,10 @@
 | 강의 받아쓰기 | 3.1 Flash-Lite | 3.5 Flash-Lite | 3.1 종료 예정, 오디오 입력이 더 쌈 |
 | AI 회고 슬롯 | Haiku 4.5 | Haiku 5.5 | 10배 싸고 은퇴 위험 없음 |
 | 문제 검수·채점·분류·일정·OCR·기출 | 3.5 Flash-Lite | 유지 | 채점은 Haiku 서술형 오판 이력, 검수는 다른 회사 유지 |
-| 새 `quiz-resolve`(문제 다시 풀기) | – | 3.5 Flash-Lite | 문제 생성 개편용. 생성(Claude)과 다른 회사 |
+| 새 `quiz-resolve`(문제 다시 풀기) | – | 3.5 Flash-Lite | 문제 생성 개편 스레드가 쓸 자리만 만듦(아직 호출 없음). 생성(Claude)과 다른 회사 |
 | 설치형 앱 본인 Gemini 키 요약·문제 | 3.6 Flash | Gemini 4 Hydrogen (medium, 출력 16K) | 같은 단가, 무료 등급 있음. 앱 새 버전 필요 |
+
+장애 대응: 채팅은 이제 Anthropic 장애 때 멈춘다(학생에게 503 안내). 자동으로 다른 회사로 넘기지 않는 기존 원칙을 유지했고, 길어지면 `CHAT_MODEL_ID=gemini-3.5-flash-lite`(·`CHAT_FREE_MODEL_ID`)로 바꿔 재배포한다.
 
 안전장치: Haiku 5.5는 프롬프트 100K 토큰을 넘으면 요청 전체가 5배라 Flash-Lite보다 비싸진다. 채팅·강의 정리는 입력이 9만 자(한국어는 글자 수가 토큰 수의 상한)를 넘으면 Flash-Lite로 자동 전환한다. `*_MODEL_ID`로 고정한 경우는 전환하지 않는다.
 

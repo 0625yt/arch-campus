@@ -970,7 +970,8 @@ const MATERIAL_ACK = "내용을 확인했어요. 질문해 주세요.";
 export function streamChatReply(input: StreamChatInput): StreamChatResult {
   assertAiCallsEnabled();
   // The fixed assistant reply after the material must be followed by a user turn.
-  const recent = recentChatHistory(input.history);
+  // Anthropic rejects empty text blocks; Gemini used to tolerate an empty stored reply.
+  const recent = recentChatHistory(input.history.filter((m) => m.content.trim()));
   const firstUser = recent.findIndex((m) => m.role === "user");
   const history = firstUser < 0 ? [] : recent.slice(firstUser);
   assertInputTokenBudget([
