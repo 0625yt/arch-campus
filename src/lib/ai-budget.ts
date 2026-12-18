@@ -57,6 +57,7 @@ const TOOL_LABELS: Record<string, string> = {
   "exam-instructions": "시험 안내 분석",
   "quiz-grade": "문제 채점",
   "quiz-verify": "문제 검수",
+  "quiz-resolve": "문제 다시 풀기",
   "summary-verify": "요약 검수",
   "lecture-transcribe": "강의 받아쓰기",
   "lecture-notes": "강의 정리",

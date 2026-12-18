@@ -21,12 +21,21 @@ const CHECK_TIMEOUT_MS = 15_000;
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const KEY_PATTERN = /^AIza[0-9A-Za-z_-]{35}$/;
 
-/** Light model for one question, a stronger Flash for summaries and quizzes. */
+/**
+ * Light model for one question, Gemini 4 Hydrogen for summaries and quizzes: from 2027-01-01
+ * it costs the same as 3.6 Flash, scores higher and has a free tier for students' own keys.
+ */
 const TASK_MODEL = Object.freeze({
   ask: "gemini-3.5-flash-lite",
-  summarize: "gemini-3.6-flash",
-  quiz: "gemini-3.6-flash",
+  summarize: "gemini-4-hydrogen",
+  quiz: "gemini-4-hydrogen",
 });
+/** Hydrogen defaults to high thinking, billed to the student as output; medium is enough here. */
+function generationConfigFor(model) {
+  return model.startsWith("gemini-4-")
+    ? { maxOutputTokens: 16384, thinkingConfig: { thinkingLevel: "medium" } }
+    : { maxOutputTokens: 8192 };
+}
 /** Google's moving alias, used once if a pinned model is not offered to this key. */
 const FALLBACK_MODEL = "gemini-flash-latest";
 
@@ -229,7 +238,7 @@ async function generate(key, model, prompt, { signal, fetchImpl = fetch, timeout
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
           contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: { maxOutputTokens: 8192 },
+          generationConfig: generationConfigFor(model),
         }),
         // Never follow a redirect: it would carry the key and the material elsewhere.
         redirect: "error",

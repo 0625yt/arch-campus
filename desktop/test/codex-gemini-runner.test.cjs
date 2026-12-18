@@ -197,14 +197,22 @@ test("gemini: sends the key as a header, never in the URL, and returns the answe
 
 test("gemini: falls back once when the pinned model is not offered", async () => {
   const urls = [];
-  const fetchImpl = async (url) => {
+  const bodies = [];
+  const fetchImpl = async (url, init) => {
     urls.push(url);
+    bodies.push(JSON.parse(init.body));
     return urls.length === 1
       ? jsonResponse(404, { error: { status: "NOT_FOUND" } })
       : jsonResponse(200, { candidates: [{ content: { parts: [{ text: "ok" }] } }] });
   };
   await gemini.runStudyTask({ task: "quiz", material }, { store: memoryStore(KEY), fetchImpl });
+  assert.match(urls[0], /gemini-4-hydrogen:generateContent$/);
+  assert.deepEqual(bodies[0].generationConfig, {
+    maxOutputTokens: 16384,
+    thinkingConfig: { thinkingLevel: "medium" },
+  });
   assert.match(urls[1], /gemini-flash-latest/);
+  assert.deepEqual(bodies[1].generationConfig, { maxOutputTokens: 8192 });
 });
 
 test("gemini: maps 429 and bad keys", async () => {

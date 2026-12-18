@@ -170,7 +170,7 @@ async function transcribeWithGemini(opts: {
   }
 }
 
-async function organize(opts: {
+export async function organizeLectureNotes(opts: {
   ownerId: string;
   recordingId: string;
   courseId: string | null;
@@ -329,7 +329,7 @@ export async function processLectureRecording(opts: {
       claimedAt,
     );
 
-    const organized = await organize({
+    const organized = await organizeLectureNotes({
       ownerId,
       recordingId,
       courseId: row.course_id,

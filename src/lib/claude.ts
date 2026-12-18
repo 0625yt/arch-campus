@@ -25,6 +25,7 @@ import { neutralizePromptBoundaryTags } from "@/lib/prompt-safety";
 export const MODELS = {
   sonnet: "claude-sonnet-4-6",
   sonnet5: "claude-sonnet-5",
+  sonnet55: "claude-sonnet-5-5",
   haiku: "claude-haiku-4-5",
   haiku55: "claude-haiku-5-5",
   geminiFlash: "gemini-2.5-flash",
@@ -34,6 +35,7 @@ export const MODELS = {
   geminiFlashLite31: "gemini-3.1-flash-lite",
   geminiPro: "gemini-2.5-pro",
   gemini31Pro: "gemini-3.1-pro-preview",
+  gemini4Hydrogen: "gemini-4-hydrogen",
 } as const;
 
 export type ToolKind =
@@ -43,6 +45,7 @@ export type ToolKind =
   | "quiz"
   | "quiz-grade"
   | "quiz-verify"
+  | "quiz-resolve"
   | "presentation"
   | "wizard-assignment"
   | "wizard-exam"
@@ -63,29 +66,37 @@ export type ToolKind =
 /** Actual defaults, before environment overrides. See docs/AI-MODELS.md. */
 export const TOOL_MODEL: Record<ToolKind, string> = {
   summarize: MODELS.haiku55,
-  "summary-verify": MODELS.gemini38Flash,
+  // Gemini 4 Hydrogen (GA 2026-11-12) costs the same as 3.6/3.8 Flash from 2027-01-01 and
+  // scores higher with fewer tokens. Google stays the independent checker of Haiku output.
+  "summary-verify": MODELS.gemini4Hydrogen,
   "classify-material": MODELS.geminiFlashLite,
   quiz: MODELS.haiku55,
   "quiz-grade": MODELS.geminiFlashLite,
   "quiz-verify": MODELS.geminiFlashLite,
-  presentation: MODELS.gemini38Flash,
-  "wizard-assignment": MODELS.gemini38Flash,
-  "wizard-exam": MODELS.gemini36Flash,
-  "wizard-cram": MODELS.gemini36Flash,
+  // Independent re-solver for generated questions: another vendor than the Haiku generator.
+  "quiz-resolve": MODELS.geminiFlashLite,
+  presentation: MODELS.gemini4Hydrogen,
+  "wizard-assignment": MODELS.gemini4Hydrogen,
+  "wizard-exam": MODELS.gemini4Hydrogen,
+  "wizard-cram": MODELS.gemini4Hydrogen,
   "report-structure": MODELS.geminiFlashLite,
-  "syllabus-extract": MODELS.gemini31Pro,
-  "timetable-extract": MODELS.gemini31Pro,
-  "post-mortem": MODELS.haiku,
+  // GA Hydrogen replaces the 3.1 Pro preview: lower price and no preview shutdown risk.
+  "syllabus-extract": MODELS.gemini4Hydrogen,
+  "timetable-extract": MODELS.gemini4Hydrogen,
+  "post-mortem": MODELS.haiku55,
   "event-parse": MODELS.geminiFlashLite,
   "exam-extract": MODELS.geminiFlashLite,
   "exam-solve": MODELS.geminiFlashLite,
-  chat: MODELS.geminiFlashLite,
-  "chat-free": MODELS.geminiFlashLite,
+  // Haiku 5.5 is a third of Flash-Lite's input price and a fifth of its output price.
+  // Inputs past its 100K price step fall back to Flash-Lite (LONG_INPUT_FALLBACK).
+  chat: MODELS.haiku55,
+  "chat-free": MODELS.haiku55,
   "pdf-ocr": MODELS.geminiFlashLite,
-  // Audio input is billed at the audio rate; 3.1 Flash-Lite has the lowest published one.
-  "lecture-transcribe": MODELS.geminiFlashLite31,
+  // 3.1 Flash-Lite shuts down 2027-05-07 with 3.5 Flash-Lite as Google's replacement, whose
+  // audio input ($0.30) is cheaper than 3.1's ($0.50).
+  "lecture-transcribe": MODELS.geminiFlashLite,
   // Text-only step, kept separate so it can move to a user-linked provider later.
-  "lecture-notes": MODELS.geminiFlashLite,
+  "lecture-notes": MODELS.haiku55,
 };
 
 export const TOOL_ENV_KEY: Record<ToolKind, string> = {
@@ -95,6 +106,7 @@ export const TOOL_ENV_KEY: Record<ToolKind, string> = {
   quiz: "QUIZ",
   "quiz-grade": "QUIZ_GRADE",
   "quiz-verify": "QUIZ_VERIFY",
+  "quiz-resolve": "QUIZ_RESOLVE",
   presentation: "PRESENTATION",
   "wizard-assignment": "WIZARD_ASSIGNMENT",
   "wizard-exam": "WIZARD_EXAM",
@@ -167,22 +179,48 @@ function resolveModel(tool: ToolKind): string {
   const legacy = process.env[legacyKey]?.trim().toLowerCase();
   // QUIZ_MODEL historically selects an Anthropic tier only with its vendor switch enabled.
   if (vendor === "anthropic" || tool !== "quiz") {
-    if (legacy === "haiku") return MODELS.haiku;
-    if (legacy === "sonnet") return MODELS.sonnet;
+    if (legacy === "haiku") return MODELS.haiku55;
+    if (legacy === "sonnet") return MODELS.sonnet55;
   }
   if (vendor === "anthropic") {
     return ["quiz", "presentation", "wizard-assignment", "wizard-exam", "wizard-cram"].includes(
       tool,
     )
-      ? MODELS.sonnet
-      : MODELS.haiku;
+      ? MODELS.sonnet55
+      : MODELS.haiku55;
   }
   return TOOL_MODEL[tool];
+}
+
+/**
+ * Haiku 5.5 bills a whole request at 5x once the prompt passes 100K tokens, which makes it
+ * dearer than Flash-Lite. These tools switch to Flash-Lite for such inputs, unless an explicit
+ * *_MODEL_ID pins the model. Characters count as tokens: an upper bound for Korean text.
+ */
+const LONG_INPUT_FALLBACK: Partial<Record<ToolKind, string>> = {
+  chat: MODELS.geminiFlashLite,
+  "chat-free": MODELS.geminiFlashLite,
+  "lecture-notes": MODELS.geminiFlashLite,
+};
+export const HAIKU55_LONG_INPUT_CHARS = 90_000;
+
+function resolveModelForInput(tool: ToolKind, parts: string[]): string {
+  const modelId = resolveModel(tool);
+  const fallback = LONG_INPUT_FALLBACK[tool];
+  if (!fallback || modelId !== MODELS.haiku55) return modelId;
+  if (process.env[`${TOOL_ENV_KEY[tool]}_MODEL_ID`]?.trim()) return modelId;
+  const chars = parts.reduce((sum, part) => sum + part.length, 0);
+  return chars > HAIKU55_LONG_INPUT_CHARS ? fallback : modelId;
 }
 
 /** Resolves the same model used by generation, vision and streaming calls. */
 export function getModelIdFor(tool: ToolKind): string {
   return resolveModel(tool);
+}
+
+/** The model a text call with these prompt parts will use, after the long-input fallback. */
+export function getModelIdForInput(tool: ToolKind, parts: string[]): string {
+  return resolveModelForInput(tool, parts);
 }
 
 /** Only Gemini accepts audio input among our providers; vendor switches never apply. */
@@ -234,6 +272,15 @@ const GOOGLE_PRO_THINKING: ProviderOptions = {
  */
 const GOOGLE_31_PRO_THINKING_LOW: ProviderOptions = {
   google: { thinkingConfig: { thinkingBudget: 512 } },
+};
+
+/**
+ * Gemini 4 Hydrogen defaults to high thinking and rejects "minimal". Medium keeps most of the
+ * quality (Artificial Analysis index 41 at medium vs 51 at high, 3.8 Flash 31) at about half
+ * the thinking tokens of high, which are billed as output.
+ */
+const GOOGLE_HYDROGEN_THINKING_MEDIUM: ProviderOptions = {
+  google: { thinkingConfig: { thinkingLevel: "medium" } },
 };
 
 /**
@@ -303,7 +350,9 @@ type ModelTier =
   | "flashLite"
   | "flashLite31"
   | "geminiPro"
-  | "gemini31Pro";
+  | "gemini31Pro"
+  | "sonnet55"
+  | "hydrogen";
 
 /**
  * 알려진 모델 id → tier 명시 lookup.
@@ -325,6 +374,8 @@ const MODEL_TIER: Record<string, ModelTier> = {
   [MODELS.geminiFlashLite31]: "flashLite31",
   [MODELS.geminiPro]: "geminiPro",
   [MODELS.gemini31Pro]: "gemini31Pro",
+  [MODELS.sonnet55]: "sonnet55",
+  [MODELS.gemini4Hydrogen]: "hydrogen",
 };
 
 /**
@@ -338,6 +389,7 @@ function modelTier(modelId: string): ModelTier {
   if (known) return known;
   // --- unknown id 폴백 (레거시·raw override 전용) ---
   if (modelId.includes("haiku")) return "haiku";
+  if (modelId.includes("gemini-4-hydrogen")) return "hydrogen";
   if (modelId.includes("opus")) return "opus";
   if (modelId.includes("gemini") && modelId.includes("pro")) {
     return modelId.includes("3.1") ? "gemini31Pro" : "geminiPro";
@@ -469,7 +521,7 @@ function systemProviderOptions(vendor: ModelVendor): ProviderOptions | undefined
  */
 function supportsTemperature(modelId: string): boolean {
   if (modelId === MODELS.haiku55) return false;
-  if (modelId === "claude-sonnet-5" || modelId.includes("opus")) return false;
+  if (modelId.startsWith("claude-sonnet-5") || modelId.includes("opus")) return false;
   if (modelId.includes("fable") || modelId.includes("mythos")) return false;
   // Gemini 3.x 세대는 thinking 모델 — temperature 미지원. 2.5는 지원.
   if (modelId.includes("gemini") && !modelId.includes("2.5")) return false;
@@ -488,7 +540,9 @@ function callProviderOptions(
     if (!modelId.includes("2.5")) {
       // ★ 3.x Pro의 tier는 "gemini31Pro"다. "geminiPro"(2.5)와 헷갈리면 thinking이 안 걸려
       //   자동(느림)으로 돌아간다 (2026-07-24 리뷰서 발견한 버그). 정확히 gemini31Pro와 비교.
-      return modelTier(modelId) === "gemini31Pro" ? GOOGLE_31_PRO_THINKING_LOW : undefined;
+      const tier = modelTier(modelId);
+      if (tier === "hydrogen") return GOOGLE_HYDROGEN_THINKING_MEDIUM;
+      return tier === "gemini31Pro" ? GOOGLE_31_PRO_THINKING_LOW : undefined;
     }
     // 2.5 계열: Pro는 thinking 필수(budget 0 거부) → Pro면 thinking on, Flash면 0(속도·비용).
     return modelTier(modelId) === "geminiPro" ? GOOGLE_PRO_THINKING : GOOGLE_FLASH_NO_THINKING;
@@ -496,10 +550,22 @@ function callProviderOptions(
   // Anthropic — adaptive-thinking 모델(Sonnet 5·Opus 4.8)에서 effort로 thinking 깊이를 조절.
   //   기본 high는 퀴즈처럼 실시간 UX 작업엔 느림 → low로 내려 속도 확보.
   //   1h 캐시와 함께 붙인다(순서 무관, 별도 키).
-  if (effort || modelId === MODELS.haiku55) {
+  // Sonnet 5.5 (rollback tier) would otherwise run at its default high effort.
+  if (effort || modelId === MODELS.haiku55 || modelId === MODELS.sonnet55) {
     return { anthropic: { ...ANTHROPIC_CACHE_1H.anthropic, effort: effort ?? "medium" } };
   }
   return undefined;
+}
+
+/**
+ * Hydrogen's thinking tokens count against maxOutputTokens, and its thinking cannot be turned
+ * off. Callers size maxTokens for the answer alone, so add room for medium thinking.
+ */
+const HYDROGEN_THINKING_HEADROOM = 6144;
+function outputTokensFor(modelId: string, requested: number): number {
+  return modelTier(modelId) === "hydrogen"
+    ? limitOutputTokens(requested + HYDROGEN_THINKING_HEADROOM)
+    : requested;
 }
 
 async function callModel(opts: {
@@ -523,7 +589,7 @@ async function callModel(opts: {
   return withProviderCooldown(opts.vendor, () =>
     generateText({
       model: modelInstance(opts.modelId),
-      maxOutputTokens: opts.maxTokens,
+      maxOutputTokens: outputTokensFor(opts.modelId, opts.maxTokens),
       // adaptive-thinking 모델(Sonnet 5·Opus 4.8·Gemini 3세대 등)은 temperature를 거부한다.
       // supportsTemperature=false면 생략(SDK가 파라미터를 안 붙임).
       temperature: supportsTemperature(opts.modelId) ? opts.temperature : undefined,
@@ -558,7 +624,9 @@ export async function generate({
 
   // A/B 평가 전용 override. prod에서는 무시(라우팅 우회 사고 방지).
   const modelId =
-    modelIdOverride && process.env.NODE_ENV !== "production" ? modelIdOverride : resolveModel(tool);
+    modelIdOverride && process.env.NODE_ENV !== "production"
+      ? modelIdOverride
+      : resolveModelForInput(tool, [rulePrompt, dynamicContext, userInput]);
   const vendor = getModelVendor(modelId);
   warnIfBelowCacheMin(tool, modelId, rulePrompt);
   const wrappedUserInput = `<user_input>\n${neutralizePromptBoundaryTags(userInput)}\n</user_input>`;
@@ -763,7 +831,7 @@ export async function generateWithFile({
       model: modelInstance(modelId),
       abortSignal,
       maxRetries: LLM_MAX_RETRIES,
-      maxOutputTokens: maxTokens,
+      maxOutputTokens: outputTokensFor(modelId, maxTokens),
       temperature: supportsTemperature(modelId) ? temperature : undefined,
       system,
       messages,
@@ -894,13 +962,16 @@ export interface StreamChatResult {
   toTextStreamResponse: () => Response;
 }
 
+const CHAT_EFFORT: AnthropicEffort = "low";
+
 /** Constant so the cached prefix stays byte-identical across turns. */
 const MATERIAL_ACK = "내용을 확인했어요. 질문해 주세요.";
 
 export function streamChatReply(input: StreamChatInput): StreamChatResult {
   assertAiCallsEnabled();
   // The fixed assistant reply after the material must be followed by a user turn.
-  const recent = recentChatHistory(input.history);
+  // Anthropic rejects empty text blocks; Gemini used to tolerate an empty stored reply.
+  const recent = recentChatHistory(input.history.filter((m) => m.content.trim()));
   const firstUser = recent.findIndex((m) => m.role === "user");
   const history = firstUser < 0 ? [] : recent.slice(firstUser);
   assertInputTokenBudget([
@@ -912,7 +983,13 @@ export function streamChatReply(input: StreamChatInput): StreamChatResult {
     ...history.map((m) => m.content),
   ]);
   const tool = input.tool ?? "chat";
-  const modelId = resolveModel(tool);
+  const modelId = resolveModelForInput(tool, [
+    input.rulePrompt,
+    input.materialBlock,
+    input.dynamicContext,
+    input.userMessage,
+    ...history.map((m) => m.content),
+  ]);
   const vendor = getModelVendor(modelId);
   warnIfBelowCacheMin(tool, modelId, input.rulePrompt);
 
@@ -973,7 +1050,8 @@ export function streamChatReply(input: StreamChatInput): StreamChatResult {
     system,
     messages,
     allowSystemInMessages: false,
-    providerOptions: callProviderOptions(vendor, modelId),
+    // Chat waits on the first token, so Haiku 5.5 answers with low thinking effort.
+    providerOptions: callProviderOptions(vendor, modelId, CHAT_EFFORT),
     async onFinish(event) {
       // AI SDK v6 onFinish: { text, usage } — usage는 inputTokenDetails로 캐시 분리
       const inputTokens = event.usage?.inputTokens ?? 0;
@@ -1023,6 +1101,8 @@ export function streamChatReply(input: StreamChatInput): StreamChatResult {
  */
 const PRICING = {
   sonnet: { input: 3, cacheWrite1h: 6, cacheRead: 0.3, output: 15 },
+  // Sonnet 5.5 ($2 / $10, platform.claude.com models overview, 2026-12-18).
+  sonnet55: { input: 2, cacheWrite1h: 4, cacheRead: 0.2, output: 10 },
   haiku55: { input: 0.1, cacheWrite1h: 0.2, cacheRead: 0.01, output: 0.5 },
   haiku: { input: 1, cacheWrite1h: 2, cacheRead: 0.1, output: 5 },
   // Gemini cacheRead = published cached input rate (ai.google.dev pricing, 2026-12-13).
@@ -1040,6 +1120,8 @@ const PRICING = {
   geminiPro: { input: 1.25, cacheWrite1h: 0, cacheRead: 0.125, output: 10 },
   // Gemini 3.1 Pro ($2 입력 / $12 출력, ≤200k). Vision(시간표·강계) 담당. 명시 캐시 안 쓰면 0.
   gemini31Pro: { input: 2, cacheWrite1h: 0, cacheRead: 0.2, output: 12 },
+  // Gemini 4 Hydrogen ($1.50 / $7.50 flat to 1M, cached $0.075; thinking billed as output).
+  hydrogen: { input: 1.5, cacheWrite1h: 0, cacheRead: 0.075, output: 7.5 },
 } as const;
 
 /**
@@ -1087,7 +1169,11 @@ export function estimateCost(usage: GenerateUsage, modelId: string): number {
                   ? PRICING.geminiPro
                   : tier === "gemini31Pro"
                     ? PRICING.gemini31Pro
-                    : PRICING.sonnet; // opus는 단가가 sonnet과 같거나 더 비싸지만 우리 라우팅에 없음
+                    : tier === "hydrogen"
+                      ? PRICING.hydrogen
+                      : tier === "sonnet55"
+                        ? PRICING.sonnet55
+                        : PRICING.sonnet; // opus는 단가가 sonnet과 같거나 더 비싸지만 우리 라우팅에 없음
   const M = 1_000_000;
   // AI SDK v6 inputTokens includes cache reads/writes. Do not bill them twice.
   const uncached = Math.max(

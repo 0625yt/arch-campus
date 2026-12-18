@@ -106,7 +106,7 @@ describe.skipIf(process.env.RUN_WIZARD_UPGRADE_EVAL !== "1")(
         }),
       ).toMatchObject({
         ok: true,
-        modelId: MODELS.gemini36Flash,
+        modelId: MODELS.gemini4Hydrogen,
       });
       if (result.ok) expect(result.output.rejected).not.toBe(true);
     }, 120_000);
@@ -124,7 +124,7 @@ describe.skipIf(process.env.RUN_WIZARD_UPGRADE_EVAL !== "1")(
       });
       expect(result, JSON.stringify(result)).toMatchObject({
         ok: true,
-        modelId: MODELS.gemini38Flash,
+        modelId: MODELS.gemini4Hydrogen,
       });
     }, 120_000);
   },
