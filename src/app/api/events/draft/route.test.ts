@@ -70,9 +70,37 @@ it("cleans the title and pins a week-only event to that week's Monday", async ()
     ends_at: null,
     all_day: true,
     week_only: true,
+    week_time: "19:00",
     repeat: null,
   });
   expect(json.events[0].confidence).toBeLessThanOrEqual(0.5);
+});
+
+it("leaves week_time empty when a week-only event named no time", async () => {
+  modelAnswer([
+    {
+      ...base,
+      title: "술약속",
+      all_day: true,
+      starts_at: "2026-12-21T09:00:00+09:00",
+      week_only: true,
+    },
+  ]);
+  const json = await (await POST(request("다음주 술약속"))).json();
+  expect(json.events[0]).toMatchObject({ week_only: true, week_time: null, all_day: true });
+});
+
+it("moves a location too long for the field into notes instead of rejecting the batch", async () => {
+  const link = `https://teams.microsoft.com/l/meetup-join/${"a".repeat(240)}`;
+  modelAnswer([
+    { ...base, title: "팀 회의", starts_at: "2026-12-21T19:00:00+09:00", location: link },
+    { ...base, title: "스터디", starts_at: "2026-12-22T19:00:00+09:00", location: "도서관" },
+  ]);
+  const response = await POST(request("회의와 스터디"));
+  const json = await response.json();
+  expect(response.status).toBe(200);
+  expect(json.events[0]).toMatchObject({ location: null, notes: link });
+  expect(json.events[1]).toMatchObject({ location: "도서관" });
 });
 
 it("passes location, repeat and reminder through with safe values", async () => {

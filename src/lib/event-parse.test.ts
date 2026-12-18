@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   buildEventParseContext,
+  draftStartsAtForSave,
   inferEventKind,
   mondayOfDateKey,
   normalizeReminder,
   normalizeRepeat,
+  passedRepeatShiftDays,
+  repeatSummary,
   tidyEventTitle,
 } from "./event-parse";
 
@@ -42,6 +45,7 @@ describe("buildEventParseContext", () => {
   it("spells out this week and next week so the model does not do date math", () => {
     const context = buildEventParseContext(new Date("2026-12-18T03:00:00Z"));
     expect(context).toContain("오늘은 2026-12-18(금)");
+    expect(context).toContain("지금은 12:00");
     expect(context).toContain("내일 2026-12-19");
     expect(context).toMatch(/- 이번 주: 2026-12-14\(월\) .* 2026-12-20\(일\)/);
     expect(context).toMatch(/- 다음 주: 2026-12-21\(월\) .* 2026-12-27\(일\)/);
@@ -107,5 +111,42 @@ describe("review fixes", () => {
     expect(inferEventKind("시험 공부")).toBe("etc");
     expect(inferEventKind("final project 회의")).toBe("etc");
     expect(inferEventKind("성능 테스트 스터디")).toBe("etc");
+  });
+});
+
+describe("draftStartsAtForSave", () => {
+  it("saves an all-day draft at 00:00 KST so reminders count from midnight", () => {
+    expect(draftStartsAtForSave("2026-12-19T09:00:00+09:00", true)).toBe(
+      "2026-12-18T15:00:00.000Z",
+    );
+  });
+
+  it("keeps a timed draft's instant", () => {
+    expect(draftStartsAtForSave("2026-12-19T19:00:00+09:00", false)).toBe(
+      "2026-12-19T10:00:00.000Z",
+    );
+  });
+});
+
+describe("repeatSummary", () => {
+  it("shows the end date next to the frequency", () => {
+    expect(repeatSummary({ frequency: "weekly", until: "2027-02-17" })).toBe(
+      "매주 반복 · 2월 17일까지",
+    );
+  });
+});
+
+describe("passedRepeatShiftDays", () => {
+  const now = new Date("2026-12-18T09:15:00Z"); // Fri 18:15 KST
+  it("moves a weekly slot that already passed today to next week", () => {
+    expect(passedRepeatShiftDays("2026-12-18T17:00:00+09:00", false, "weekly", now)).toBe(7);
+    expect(passedRepeatShiftDays("2026-12-18T17:00:00+09:00", false, "daily", now)).toBe(1);
+  });
+  it("keeps a later slot today, all-day events, other days and monthly repeats", () => {
+    expect(passedRepeatShiftDays("2026-12-18T21:00:00+09:00", false, "weekly", now)).toBe(0);
+    expect(passedRepeatShiftDays("2026-12-18T09:00:00+09:00", true, "weekly", now)).toBe(0);
+    expect(passedRepeatShiftDays("2026-12-17T17:00:00+09:00", false, "weekly", now)).toBe(0);
+    expect(passedRepeatShiftDays("2026-12-18T17:00:00+09:00", false, "monthly", now)).toBe(0);
+    expect(passedRepeatShiftDays("2026-12-18T17:00:00+09:00", false, undefined, now)).toBe(0);
   });
 });

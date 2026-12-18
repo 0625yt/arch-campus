@@ -2,8 +2,16 @@ import {
   type CalendarRepeatFrequency,
   calendarRepeatEndDates,
   calendarRepeatFrequencies,
+  calendarRepeatLabels,
 } from "./calendar-repetition";
-import { addDaysToDateKey, dateKeyToDayNumber, kstDateKey, weekdayOfDateKey } from "./kst";
+import {
+  addDaysToDateKey,
+  dateKeyToDayNumber,
+  kstDateKey,
+  kstDateKeyToIso,
+  kstTimeLabel,
+  weekdayOfDateKey,
+} from "./kst";
 
 const WEEKDAY_KO = ["일", "월", "화", "수", "목", "금", "토"];
 
@@ -28,9 +36,9 @@ export function buildEventParseContext(now: Date = new Date()): string {
     return `- ${name}: ${days.join(" ")}`;
   });
   return [
-    `오늘은 ${today}(${WEEKDAY_KO[weekdayOfDateKey(today)]}) (KST, UTC+09:00).`,
+    `오늘은 ${today}(${WEEKDAY_KO[weekdayOfDateKey(today)]}), 지금은 ${kstTimeLabel(now)} (KST, UTC+09:00).`,
     `내일 ${addDaysToDateKey(today, 1)}, 모레 ${addDaysToDateKey(today, 2)}.`,
-    "주는 월요일에 시작한다. 날짜는 아래 달력에서 골라 쓴다.",
+    "주는 월요일에 시작한다. 상대 표현(다음 주 화요일 등)의 날짜는 아래 달력에서 골라 쓴다.",
     ...lines,
   ].join("\n");
 }
@@ -54,6 +62,37 @@ export function tidyEventTitle(raw: string): string {
     .replace(/\s+/g, " ")
     .trim();
   return tidy || raw.trim();
+}
+
+/**
+ * The instant an all-day draft is saved at. Drafts keep 09:00 as a sort placeholder, but the
+ * event form and reminders count an all-day event from 00:00 KST of its date.
+ */
+export function draftStartsAtForSave(startsAt: string, allDay: boolean): string {
+  return allDay ? kstDateKeyToIso(kstDateKey(startsAt)) : new Date(startsAt).toISOString();
+}
+
+const SHIFT_DAYS: Partial<Record<CalendarRepeatFrequency, number>> = {
+  daily: 1,
+  weekly: 7,
+  biweekly: 14,
+};
+
+/**
+ * Days to push a repeat's first date when the model picked today's slot after it already passed
+ * ("매주 금요일 오후 5시" typed on Friday at 18:00). The prompt asks for this, but small models
+ * skip it, so the server makes sure.
+ */
+export function passedRepeatShiftDays(
+  startsAt: string,
+  allDay: boolean,
+  frequency: string | undefined,
+  now: Date,
+): number {
+  const days = SHIFT_DAYS[frequency as CalendarRepeatFrequency];
+  const start = Date.parse(startsAt);
+  if (!days || allDay || !Number.isFinite(start) || start >= now.getTime()) return 0;
+  return kstDateKey(start) === kstDateKey(now) ? days : 0;
 }
 
 export interface ParsedRepeat {
@@ -81,6 +120,22 @@ export function normalizeRepeat(
 
 // Same choices as the event form's reminder field.
 const REMINDER_CHOICES = [0, 10, 30, 60, 1440, 4320, 10080];
+
+export const REMINDER_LABELS: Record<number, string> = {
+  0: "시작 시각 알림",
+  10: "10분 전 알림",
+  30: "30분 전 알림",
+  60: "1시간 전 알림",
+  1440: "1일 전 알림",
+  4320: "3일 전 알림",
+  10080: "7일 전 알림",
+};
+
+/** "매주 반복 · 2월 12일까지": the end date is shown so a clamped one is never a surprise. */
+export function repeatSummary(repeat: ParsedRepeat): string {
+  const [, month, day] = repeat.until.split("-").map(Number);
+  return `${calendarRepeatLabels[repeat.frequency]} 반복 · ${month}월 ${day}일까지`;
+}
 
 /** Reminder minutes the event form can show; anything else is dropped rather than guessed. */
 export function normalizeReminder(value: number | null | undefined): number | null {

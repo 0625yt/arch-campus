@@ -9,8 +9,17 @@ import {
   useState,
 } from "react";
 import { validateEventRange } from "@/lib/calendar-event-time";
-import { type CalendarRepeatFrequency, calendarRepeatLabels } from "@/lib/calendar-repetition";
-import { normalizeRepeat } from "@/lib/event-parse";
+import {
+  type CalendarRepeatFrequency,
+  calendarRepeatEndDates,
+  calendarRepeatLabels,
+} from "@/lib/calendar-repetition";
+import {
+  draftStartsAtForSave,
+  normalizeRepeat,
+  REMINDER_LABELS,
+  repeatSummary,
+} from "@/lib/event-parse";
 import { useSpeechInput } from "@/lib/hooks/use-speech-input";
 import {
   addDaysToDateKey,
@@ -38,6 +47,8 @@ interface Draft {
   reminder_minutes: number | null;
   /** Only the week was given ("다음 주 술약속"): the user still has to pick the day. */
   week_only: boolean;
+  /** HH:MM named with a week-only draft, applied once the day is picked. */
+  week_time: string | null;
   confidence: number;
   course_id: string | null;
   selected: boolean;
@@ -52,15 +63,6 @@ const KIND_CAPTION: Record<Kind, string> = {
 };
 
 const WEEKDAY_SHORT = ["일", "월", "화", "수", "목", "금", "토"];
-const REMINDER_LABEL: Record<number, string> = {
-  0: "시작 시각 알림",
-  10: "10분 전 알림",
-  30: "30분 전 알림",
-  60: "1시간 전 알림",
-  1440: "1일 전 알림",
-  4320: "3일 전 알림",
-  10080: "7일 전 알림",
-};
 
 export interface DraftSaveResult {
   startsAt: string;
@@ -165,6 +167,7 @@ export function EventAIDraftPanel({
           repeat: d.repeat ?? null,
           reminder_minutes: d.reminder_minutes ?? null,
           week_only: d.week_only ?? false,
+          week_time: d.week_time ?? null,
           confidence: d.confidence ?? 0.5,
           editorId: crypto.randomUUID(),
           course_id: guessCourseId(d.title ?? "", courses),
@@ -215,7 +218,7 @@ export function EventAIDraftPanel({
               kind: draft.kind,
               title: draft.title.trim(),
               notes: draft.notes,
-              starts_at: new Date(draft.starts_at).toISOString(),
+              starts_at: draftStartsAtForSave(draft.starts_at, draft.all_day),
               ends_at: draft.ends_at ? new Date(draft.ends_at).toISOString() : null,
               all_day: draft.all_day,
               // A grade weight belongs to one event, not to every repeat.
@@ -587,12 +590,12 @@ function DraftCard({
         : "var(--color-apple-muted)";
 
   const meta = draft.week_only
-    ? formatWeekLine(draft.starts_at)
+    ? `${formatWeekLine(draft.starts_at)}${draft.week_time ? ` · ${draft.week_time}` : ""}`
     : formatMetaLine(draft.starts_at, draft.ends_at, draft.all_day);
   const extras = [
     draft.location,
-    draft.repeat ? `${calendarRepeatLabels[draft.repeat.frequency]} 반복` : null,
-    draft.reminder_minutes != null ? (REMINDER_LABEL[draft.reminder_minutes] ?? null) : null,
+    draft.repeat ? repeatSummary(draft.repeat) : null,
+    draft.reminder_minutes != null ? (REMINDER_LABELS[draft.reminder_minutes] ?? null) : null,
   ].filter(Boolean);
 
   return (
@@ -673,8 +676,8 @@ function DraftCard({
           weekStart={kstDateKey(draft.starts_at)}
           onPick={(dateKey) =>
             onChange({
-              starts_at: kstDateKeyToIso(dateKey, "09:00"),
-              all_day: true,
+              starts_at: kstDateKeyToIso(dateKey, draft.week_time ?? "09:00"),
+              all_day: !draft.week_time,
               ends_at: null,
               week_only: false,
             })
@@ -726,6 +729,48 @@ function DraftCard({
                 className="w-full rounded-[6px] border border-[var(--color-apple-hairline)] bg-white px-2.5 py-1.5 text-base wght-450 text-[var(--color-apple-ink)] outline-none transition-colors focus:border-[var(--color-apple-action)]"
               />
             </FieldRow>
+            <FieldRow label="알림">
+              <select
+                value={draft.reminder_minutes ?? ""}
+                onChange={(e) =>
+                  onChange({
+                    reminder_minutes: e.target.value === "" ? null : Number(e.target.value),
+                  })
+                }
+                className="w-full rounded-[6px] border border-[var(--color-apple-hairline)] bg-white px-2.5 py-1.5 text-base wght-450 text-[var(--color-apple-ink)] outline-none transition-colors focus:border-[var(--color-apple-action)]"
+              >
+                <option value="">알림 없음</option>
+                {Object.entries(REMINDER_LABELS).map(([minutes, label]) => (
+                  <option key={minutes} value={minutes}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </FieldRow>
+            {draft.repeat && (
+              <FieldRow label={`${calendarRepeatLabels[draft.repeat.frequency]} 반복 끝나는 날`}>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="date"
+                    value={draft.repeat.until}
+                    {...repeatUntilBounds(draft)}
+                    onChange={(e) => {
+                      const repeat = draft.repeat;
+                      if (repeat && e.target.value)
+                        onChange({ repeat: { ...repeat, until: e.target.value } });
+                    }}
+                    className="min-w-0 flex-1 rounded-[6px] border border-[var(--color-apple-hairline)] bg-white px-2.5 py-1.5 text-base tabular-nums text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => onChange({ repeat: null })}
+                    className="min-h-11 shrink-0 rounded-[6px] px-2.5 text-[14px] wght-560 text-[var(--color-apple-action)]"
+                  >
+                    반복 빼기
+                  </button>
+                </div>
+              </FieldRow>
+            )}
             {courses.length > 0 && (
               <FieldRow label="강의">
                 <select
@@ -748,6 +793,12 @@ function DraftCard({
       )}
     </li>
   );
+}
+
+function repeatUntilBounds(draft: Draft): { min?: string; max?: string } {
+  if (!draft.repeat || !Number.isFinite(Date.parse(draft.starts_at))) return {};
+  const { min, max } = calendarRepeatEndDates(kstDateKey(draft.starts_at), draft.repeat.frequency);
+  return { min, max };
 }
 
 /** Day chips for a draft that only named a week; one tap fixes the date. */

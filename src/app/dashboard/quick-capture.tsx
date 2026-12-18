@@ -1,11 +1,12 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { validateEventRange } from "@/lib/calendar-event-time";
-import { type CalendarRepeatFrequency, calendarRepeatLabels } from "@/lib/calendar-repetition";
+import type { CalendarRepeatFrequency } from "@/lib/calendar-repetition";
 import type { CourseListItem } from "@/lib/data/materials";
+import { draftStartsAtForSave, REMINDER_LABELS, repeatSummary } from "@/lib/event-parse";
 import { addDaysToDateKey, kstDateKey, kstDateKeyToIso, kstParts, kstTimeLabel } from "@/lib/kst";
 
 type Kind = "exam" | "assignment" | "presentation" | "etc";
@@ -24,6 +25,8 @@ interface Draft {
   reminder_minutes: number | null;
   /** Only the week was named; the user picks the day before saving. */
   week_only: boolean;
+  /** HH:MM named with a week-only draft, applied once the day is picked. */
+  week_time: string | null;
   course_id: string | null;
 }
 
@@ -72,6 +75,8 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
   const [text, setText] = useState("");
   const [phase, setPhase] = useState<"idle" | "parsing" | "review" | "saving">("idle");
   const [drafts, setDrafts] = useState<Draft[]>([]);
+  const patchDraft = (editorId: string, patch: Partial<Draft>) =>
+    setDrafts((prev) => prev.map((d) => (d.editorId === editorId ? { ...d, ...patch } : d)));
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -130,6 +135,7 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
           repeat: d.repeat ?? null,
           reminder_minutes: d.reminder_minutes ?? null,
           week_only: d.week_only ?? false,
+          week_time: d.week_time ?? null,
           editorId: crypto.randomUUID(),
           course_id: guessCourseId(d.title ?? "", courses),
         })),
@@ -174,7 +180,7 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
             kind: draft.kind,
             title: draft.title,
             notes: draft.notes,
-            starts_at: new Date(draft.starts_at).toISOString(),
+            starts_at: draftStartsAtForSave(draft.starts_at, draft.all_day),
             ends_at: draft.ends_at ? new Date(draft.ends_at).toISOString() : null,
             all_day: draft.all_day,
             weight_percent: draft.repeat ? null : draft.weight_percent,
@@ -269,9 +275,17 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
                   </p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {d.week_only ? (
-                      <span className={`${TOKEN} bg-accent-soft text-accent`}>
-                        {weekToken(d.starts_at)}
-                      </span>
+                      <>
+                        <span className={`${TOKEN} bg-accent-soft text-accent`}>
+                          {weekToken(d.starts_at)}
+                        </span>
+                        {d.week_time && (
+                          <span className={`${TOKEN} bg-accent-soft text-accent tabular-nums`}>
+                            <span className="sr-only">시간 </span>
+                            {d.week_time}
+                          </span>
+                        )}
+                      </>
                     ) : (
                       <>
                         <span className={`${TOKEN} bg-accent-soft text-accent`}>
@@ -291,9 +305,20 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
                       </span>
                     )}
                     {d.repeat && (
-                      <span className={`${TOKEN} bg-surface-strong text-fg-muted`}>
-                        {calendarRepeatLabels[d.repeat.frequency]} 반복
-                      </span>
+                      <RemovableToken
+                        label={repeatSummary(d.repeat)}
+                        removeLabel="반복 빼기"
+                        disabled={phase === "saving"}
+                        onRemove={() => patchDraft(d.editorId, { repeat: null })}
+                      />
+                    )}
+                    {d.reminder_minutes != null && (
+                      <RemovableToken
+                        label={REMINDER_LABELS[d.reminder_minutes] ?? "알림"}
+                        removeLabel="알림 빼기"
+                        disabled={phase === "saving"}
+                        onRemove={() => patchDraft(d.editorId, { reminder_minutes: null })}
+                      />
                     )}
                     <span
                       className={`${TOKEN} ${d.kind === "exam" ? "home-warn-soft" : "bg-surface-strong text-fg-muted"}`}
@@ -317,8 +342,8 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
                                   item.editorId === d.editorId
                                     ? {
                                         ...item,
-                                        starts_at: kstDateKeyToIso(key, "09:00"),
-                                        all_day: true,
+                                        starts_at: kstDateKeyToIso(key, item.week_time ?? "09:00"),
+                                        all_day: !item.week_time,
                                         ends_at: null,
                                         week_only: false,
                                       }
@@ -375,5 +400,33 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
         {toast ? "넣었어요" : ""}
       </div>
     </section>
+  );
+}
+
+/** A parsed extra (repeat, reminder) shown before saving, with a way to drop it. */
+function RemovableToken({
+  label,
+  removeLabel,
+  disabled,
+  onRemove,
+}: {
+  label: string;
+  removeLabel: string;
+  disabled: boolean;
+  onRemove: () => void;
+}) {
+  return (
+    <span className={`${TOKEN} gap-1 bg-surface-strong pr-1 text-fg-muted`}>
+      {label}
+      <button
+        type="button"
+        onClick={onRemove}
+        disabled={disabled}
+        aria-label={removeLabel}
+        className="-my-1 inline-flex size-7 items-center justify-center rounded-full text-fg-muted disabled:opacity-35"
+      >
+        <X aria-hidden className="size-3.5" />
+      </button>
+    </span>
   );
 }

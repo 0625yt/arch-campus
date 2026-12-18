@@ -451,6 +451,9 @@ export function CalendarBoard({
     } catch (error) {
       // Undo only this event; other changes made meanwhile stay.
       patchInState(ev, { startsAt: ev.startsAt, endsAt: ev.endsAt });
+      setSelected((current) =>
+        current?.id === ev.id ? { ...current, startsAt: ev.startsAt, endsAt: ev.endsAt } : current,
+      );
       setSaveNotice(error instanceof Error ? error.message : "일정을 옮기지 못했어요.");
     } finally {
       movingIds.current.delete(ev.id);
@@ -488,6 +491,14 @@ export function CalendarBoard({
     }
   }
 
+  function quickActionsFor(target: EventView): ContextMenuItem[] {
+    return [
+      { label: "하루 뒤로", onClick: () => void moveEventByDays(target, 1) },
+      { label: "일주일 뒤로", onClick: () => void moveEventByDays(target, 7) },
+      { label: "복제", onClick: () => void duplicateEvent(target) },
+    ];
+  }
+
   // 우클릭 대상이 일정인지(ctxEvent), 빈 셀인지(ctxDateIso)에 따라 메뉴 항목 달라짐
   const [ctxDateIso, setCtxDateIso] = useState<string | null>(null);
 
@@ -495,13 +506,7 @@ export function CalendarBoard({
     ? (() => {
         const recurring = ctxEvent.kind === "class" && !!ctxEvent.courseId;
         const target = ctxEvent;
-        // Quick moves only for one-off personal events; series and classes go through the editor.
-        // Assignment deadlines stay in step with the assignment tool, so they are left out too.
-        const movable =
-          target.kind !== "class" &&
-          !target.academicSource &&
-          !target.repeatGroupId &&
-          !target.assignmentProjectId;
+        const movable = isQuickMovable(target);
         const items: ContextMenuItem[] = [
           {
             label: "수정",
@@ -510,13 +515,7 @@ export function CalendarBoard({
               setEditFromMenu(true);
             },
           },
-          ...(movable
-            ? [
-                { label: "하루 뒤로", onClick: () => void moveEventByDays(target, 1) },
-                { label: "일주일 뒤로", onClick: () => void moveEventByDays(target, 7) },
-                { label: "복제", onClick: () => void duplicateEvent(target) },
-              ]
-            : []),
+          ...(movable ? quickActionsFor(target) : []),
           {
             label: "삭제",
             destructive: true,
@@ -734,6 +733,14 @@ export function CalendarBoard({
         target.closest("input,textarea,select,[role='tablist'],[role='radiogroup'],[role='menu']"))
     )
       return;
+    // Single-key shortcuts work only while focus is on the page itself or inside the calendar,
+    // never on a link or button elsewhere (WCAG 2.1.4).
+    if (
+      target instanceof HTMLElement &&
+      target !== document.body &&
+      !target.closest("[data-calendar-shortcuts]")
+    )
+      return;
     if (
       creating ||
       searchOpen ||
@@ -825,8 +832,11 @@ export function CalendarBoard({
     setCreatePrefillMinute(null);
   }
 
+  // Async callbacks finish after the user may have paged away; reload the range shown then.
+  const loadVisibleRangeRef = useRef(loadVisibleRange);
+  loadVisibleRangeRef.current = loadVisibleRange;
   function refreshCalendar() {
-    void loadVisibleRange();
+    void loadVisibleRangeRef.current();
     router.refresh();
   }
 
@@ -854,7 +864,7 @@ export function CalendarBoard({
   ) : null;
 
   return (
-    <div>
+    <div data-calendar-shortcuts>
       <section aria-busy={rangeLoading} className="fade-up fade-up-1 px-1 pb-3 pt-4 sm:p-0">
         <div className="flex items-center gap-0.5 sm:flex-wrap sm:gap-x-2 sm:gap-y-1.5">
           <h1
@@ -1406,6 +1416,8 @@ export function CalendarBoard({
               initialEditing={editFromMenu}
               event={selected}
               kindLabel={kindLabel}
+              // Touch screens have no context menu, so the moves and copy live in the panel.
+              quickActions={isQuickMovable(selected) ? quickActionsFor(selected) : undefined}
               onClose={() => setSelected(null)}
               onRequestDelete={() => setPendingDeletion({ event: selected, scope: "this" })}
               onPatched={(patch) => {
@@ -2372,9 +2384,11 @@ function EventDetailPanel({
   onClose,
   onRequestDelete,
   onPatched,
+  quickActions,
 }: {
   event: EventView;
   initialEditing?: boolean;
+  quickActions?: ContextMenuItem[];
   kindLabel: Record<EventView["kind"], string>;
   onClose: () => void;
   onRequestDelete: () => void;
@@ -2532,6 +2546,21 @@ function EventDetailPanel({
             )}
           </p>
         </div>
+
+        {quickActions && quickActions.length > 0 && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {quickActions.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                onClick={item.onClick}
+                className="min-h-11 rounded-lg border border-[var(--color-apple-hairline)] bg-white px-3 text-[13px] wght-560 text-[var(--color-apple-ink)]"
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* 비중·코스 링크 — 라벨 없이. 코스명은 헤드라인에 이미 나왔으니 비중만 (course 링크는 inline action). */}
         {(event.weightPercent != null || event.courseName) && (
@@ -3691,7 +3720,9 @@ function EventCreateForm({
                   const v = e.target.value;
                   const next = allDay ? `${v}T00:00` : v;
                   // Moving the start carries the end along, so the length stays as it was.
-                  setEndsAt((end) => shiftEndWithStart(startsAt, next, end));
+                  // All-day compares dates only; a hidden clock time must not pull the end back.
+                  const previous = allDay ? `${startsAt.slice(0, 10)}T00:00` : startsAt;
+                  setEndsAt((end) => shiftEndWithStart(previous, next, end));
                   setStartsAt(next);
                 }}
                 required
@@ -3825,5 +3856,18 @@ function EventCreateForm({
         </form>
       )}
     </Modal>
+  );
+}
+
+/**
+ * Quick moves and copies only for one-off personal events; series and classes go through the
+ * editor, and assignment deadlines stay in step with the assignment tool.
+ */
+function isQuickMovable(event: EventView): boolean {
+  return (
+    event.kind !== "class" &&
+    !event.academicSource &&
+    !event.repeatGroupId &&
+    !event.assignmentProjectId
   );
 }

@@ -8,10 +8,11 @@ import {
   normalizeReminder,
   normalizeRepeat,
   type ParsedRepeat,
+  passedRepeatShiftDays,
   tidyEventTitle,
 } from "@/lib/event-parse";
 import { supportedEventWeight } from "@/lib/event-weight";
-import { kstDateKey, kstDateKeyToIso } from "@/lib/kst";
+import { kstDateKey, kstDateKeyToIso, kstTimeLabel } from "@/lib/kst";
 import { loadPrompt } from "@/lib/prompts";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -37,7 +38,8 @@ const DraftSchema = z.object({
         weight_percent: z.number().min(0).max(100).nullable(),
         notes: z.string().max(2000).nullable(),
         // Optional so an older-style answer without them still parses.
-        location: z.string().max(200).nullable().optional(),
+        // No length cap here: a long meeting link moves to notes instead of failing every event.
+        location: z.string().nullable().optional(),
         repeat: z
           .object({ frequency: z.string(), until: z.string().nullable().optional() })
           .nullable()
@@ -58,27 +60,47 @@ interface DraftEvent
   repeat: ParsedRepeat | null;
   reminder_minutes: number | null;
   week_only: boolean;
+  /** For a week-only draft that named a time ("다음 주 저녁 7시"): HH:MM to keep once a day is picked. */
+  week_time: string | null;
 }
 
-function normalizeEvent(event: ModelEvent, sourceText: string): DraftEvent {
+const LOCATION_MAX = 200;
+const NOTES_MAX = 2000;
+
+function shiftIso(value: string, days: number): string {
+  return days ? new Date(Date.parse(value) + days * 86_400_000).toISOString() : value;
+}
+
+function normalizeEvent(event: ModelEvent, sourceText: string, now: Date): DraftEvent {
   const weekOnly = event.week_only === true;
-  // A week without a day is a placeholder on that week's Monday, all day, for the user to pick.
+  const passedShift = weekOnly
+    ? 0
+    : passedRepeatShiftDays(event.starts_at, event.all_day, event.repeat?.frequency, now);
+  // A week without a day is a placeholder on that week's Monday, all day, for the user to pick;
+  // a named time is kept in week_time and applied once the day is picked.
   const startsAt = weekOnly
     ? kstDateKeyToIso(mondayOfDateKey(kstDateKey(event.starts_at)), "09:00")
-    : event.starts_at;
+    : shiftIso(event.starts_at, passedShift);
   const startKey = kstDateKey(startsAt);
+  const location = event.location?.trim() || null;
+  const locationFits = !location || location.length <= LOCATION_MAX;
+  const notes = locationFits
+    ? event.notes
+    : [location, event.notes?.trim()].filter(Boolean).join("\n").slice(0, NOTES_MAX);
   return {
     ...event,
     title: tidyEventTitle(event.title).slice(0, 80),
     starts_at: startsAt,
-    ends_at: weekOnly ? null : event.ends_at,
+    ends_at: weekOnly ? null : event.ends_at && shiftIso(event.ends_at, passedShift),
     all_day: weekOnly ? true : event.all_day,
     confidence: weekOnly ? Math.min(event.confidence, 0.5) : event.confidence,
     weight_percent: supportedEventWeight(event.weight_percent, sourceText),
-    location: event.location?.trim() || null,
+    notes,
+    location: locationFits ? location : null,
     repeat: weekOnly ? null : normalizeRepeat(event.repeat, startKey),
     reminder_minutes: normalizeReminder(event.reminder_minutes),
     week_only: weekOnly,
+    week_time: weekOnly && !event.all_day ? kstTimeLabel(event.starts_at) : null,
   };
 }
 
@@ -114,12 +136,13 @@ export async function POST(
     );
   }
 
+  const now = new Date();
   let result: Awaited<ReturnType<typeof generate>>;
   try {
     result = await generate({
       tool: "event-parse",
       rulePrompt: loadPrompt("event-parse"),
-      dynamicContext: buildEventParseContext(new Date()),
+      dynamicContext: buildEventParseContext(now),
       userInput: body.text,
       maxTokens: 4096,
       temperature: 0.2,
@@ -144,7 +167,9 @@ export async function POST(
   let parsed: { events: DraftEvent[] } | null = null;
   try {
     const json = JSON.parse(cleaned);
-    const events = DraftSchema.parse(json).events.map((event) => normalizeEvent(event, body.text));
+    const events = DraftSchema.parse(json).events.map((event) =>
+      normalizeEvent(event, body.text, now),
+    );
     parsed = { events };
   } catch {
     parsed = null;
