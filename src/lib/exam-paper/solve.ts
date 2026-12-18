@@ -433,9 +433,12 @@ export function closedFormMatchesRecurrence(
   } catch {
     return false;
   }
-  // Noise scales with the sequence itself, so a sequence of 1e-13s still tells 0 apart.
-  const magnitude = Math.max(...[...terms.values()].map(Math.abs));
-  for (const [n, value] of terms) {
+  // Float noise grows with the terms computed so far, so each term's floor scales with the
+  // largest term up to it, not with the whole sequence: a later 10^27 must not excuse a
+  // wrong a₀ = 1e-13.
+  let magnitude = 0;
+  for (const [n, value] of [...terms].sort((a, b) => a[0] - b[0])) {
+    magnitude = Math.max(magnitude, Math.abs(value));
     const got = f(n);
     if (!Number.isFinite(got)) return false;
     if (Math.abs(got - value) > 1e-6 * Math.max(Math.abs(got), Math.abs(value)) + 1e-12 * magnitude)

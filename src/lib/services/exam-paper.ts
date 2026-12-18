@@ -104,6 +104,8 @@ export type ExamPaperGenerateResult =
       costUsd: number;
       /** Rethrow after logging: the provider account, not the paper, failed. */
       billingError?: ProviderBillingError;
+      /** Why each blank fell out, when the paper failed for having none left. */
+      dropped?: ExamPaperDropped[];
     };
 
 /**
@@ -150,16 +152,25 @@ const ZERO: GenerateUsage = {
 };
 
 /** Groups to ask for: about 2.5 blanks per group, as in the reference paper (45 / 10). */
+/**
+ * Blanks to ask the model for: a few over the request, since the checks drop some and the
+ * cap applies to the survivors. Live runs at exactly the request came back 30-70% short.
+ */
+export function draftBlankCount(requestedCount: number): number {
+  return Math.min(PAPER_MAX_BLANKS, Math.ceil(requestedCount * 1.3));
+}
+
 export function targetGroupCount(requestedCount: number): number {
   return Math.min(10, Math.max(2, Math.round(requestedCount / 2.5)));
 }
 
 export function buildExamPaperContext(input: ExamPaperGenerateInput): string {
-  const groups = targetGroupCount(input.requestedCount);
+  const blanks = draftBlankCount(input.requestedCount);
+  const groups = targetGroupCount(blanks);
   const lines = [
     `- 자료 제목: <user_metadata>${sanitizePromptField(input.title, 180)}</user_metadata>`,
     `- 난이도: ${input.difficulty}`,
-    `- 채점 칸(소문항) 목표: 약 ${input.requestedCount}개, 큰 문제 ${groups}개 안팎. 자료가 부족하면 적게.`,
+    `- 채점 칸(소문항) 수: ${blanks}개를 채운다(큰 문제 ${groups}개 안팎). 검증에서 일부가 빠지므로 개수를 줄이지 않는다. 자료가 한두 쪽뿐이라 정말 낼 것이 없을 때만 적게.`,
   ];
   if (input.subject) {
     const section = buildPlaybookSection(input.subject, "quiz");
@@ -229,7 +240,7 @@ export async function generateExamPaper(
       // thinking: Haiku's thinking at effort low counts against the same output cap, and the
       // first live run spent 5K of a 6.5K cap thinking and cut the paper off mid-group.
       maxTokens:
-        Math.min(20_000, 2_000 + Math.min(input.requestedCount, PAPER_MAX_BLANKS) * 550) +
+        Math.min(20_000, 2_000 + draftBlankCount(input.requestedCount) * 550) +
         PAPER_THINKING_HEADROOM[input.effort ?? "low"],
       effort: input.effort ?? "low",
       temperature: 0.4,
@@ -396,6 +407,7 @@ export async function generateExamPaper(
       generation,
       resolve: resolveCost,
       costUsd: generation.costUsd + resolve.costUsd,
+      dropped,
     };
 
   const questions = renumber(kept, draft.title, input.scope);
@@ -495,26 +507,78 @@ export function groupItemPoints(questions: QuizQuestionT[]): number[] {
 const normalizeText = (text: string) =>
   text
     .normalize("NFKC")
-    .replace(/\\(?:left|right|ce)\b|\\[()[\],;!]|[${}]/gu, "")
+    .replace(/\\(?:left|right|ce)\b|\\[()[\],;!]|[${}`]/gu, "")
     .replace(/\s+/gu, "")
     .toLowerCase();
 
+/** Lowercased, spaces kept single, so words can be told apart ("are" is not in "area"). */
+const wordText = (text: string) =>
+  text
+    .normalize("NFKC")
+    .replace(/\\(?:left|right|ce)\b|\\[()[\],;!]|[${}`]/gu, "")
+    .replace(/\s+/gu, " ")
+    .toLowerCase();
+
+const isWordChar = (ch: string) => /[\p{L}\p{N}]/u.test(ch);
+
+/** `word` occurs in `text` as a whole word (Latin) or anywhere (Hangul, which attaches 조사). */
+function hasWord(text: string, word: string): boolean {
+  if (!word) return false;
+  const hangul = /\p{Script=Hangul}/u.test(word);
+  for (let at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + 1)) {
+    if (hangul) return true;
+    const before = at > 0 ? text.charAt(at - 1) : "";
+    const after = text.charAt(at + word.length);
+    if (!(before && isWordChar(before)) && !(after && isWordChar(after))) return true;
+  }
+  return false;
+}
+
+/** Everything about one blank that the student sees: intro, prompt, figure and table text. */
+function visibleFields(paper: NonNullable<QuizQuestionT["paper"]>): string[] {
+  const figure = paper.figure ?? paper.group.figure;
+  const table = paper.group.table;
+  return [
+    paper.group.intro ?? "",
+    paper.prompt,
+    figure?.caption ?? "",
+    table ? [table.caption ?? "", ...table.header, ...table.rows.flat()].join(" ") : "",
+  ];
+}
+
+const BLANK = /_{2,}|\(\s*\)|□/u;
+
+/** "I ___ Busan" with the key "visited" written out as "I visited Busan" elsewhere. */
+function filledBlankShown(prompt: string, key: string, fields: string[]): boolean {
+  const match = BLANK.exec(prompt);
+  if (!match) return false;
+  const before = prompt.slice(0, match.index).trim().split(" ").slice(-3).join(" ");
+  const after = prompt
+    .slice(match.index + match[0].length)
+    .trim()
+    .split(" ")
+    .slice(0, 3)
+    .join(" ")
+    .replace(/[.,!?]+$/u, "");
+  if (!before && !after) return false;
+  const filled = `${before} ${key} ${after}`.trim();
+  return fields.some((field) => field.includes(filled));
+}
+
 /**
  * The public text already states the key: "x=3을 대입하면 9", "답은 9이다". Select and O/X
- * keys are words the question naturally contains, so for those only an explicit "답은 O"
- * counts.
+ * keys are words the question naturally contains, so for those only an explicit "답은 O", a
+ * select key written out with no rival option beside it, or the blank's sentence filled in
+ * elsewhere counts.
  */
 export function answerShownInQuestion(q: QuizQuestionT): boolean {
   const paper = q.paper!;
   const key = normalizeText(q.answer);
   if (key.length < 1) return false;
+  const visible = visibleFields(paper);
   // Each field on its own: joined, "\(x^2 = 9\)" at the end of the intro runs into the prompt.
-  // Joined too, for a marker in one field and the value in the next ("정답은" | "9이다").
-  const fields = [
-    paper.group.intro ?? "",
-    paper.prompt,
-    `${paper.group.intro ?? ""}${paper.prompt}`,
-  ].map(normalizeText);
+  // Intro and prompt joined too, for a marker in one and the value in the next.
+  const fields = [...visible, `${visible[0]}${visible[1]}`].map(normalizeText);
   const declared = ["답은", "답:", "정답은", "정답:", "answeris", "answer:"];
   // "= 9", "답은 9이다", "답: 9", "gives 9" right before the end or a sentence break.
   const markers =
@@ -522,14 +586,18 @@ export function answerShownInQuestion(q: QuizQuestionT): boolean {
       ? declared
       : [...declared, "=", "gives", "equals"];
   const endings = ["", ".", ",", "。", "이다", "입니다", "이고", "이며"];
-  // A select key written out in the question, with no rival option beside it: "I visited
-  // Busan last summer. … 고르시오" with the key "visited".
-  if (paper.format === "select" && key.length >= 2 && paper.options?.length) {
-    // A rival inside the key ("visit" in "visited") is no rival on the page.
-    const others = paper.options.map(normalizeText).filter((o) => o && !key.includes(o));
-    const plain = fields.slice(0, 2);
-    if (plain.some((t) => t.includes(key)) && !plain.some((t) => others.some((o) => t.includes(o))))
-      return true;
+  if (paper.format === "select" && paper.options?.length) {
+    const words = visible.map(wordText);
+    const wordKey = wordText(q.answer).trim();
+    if (wordKey.length >= 2) {
+      if (filledBlankShown(words[1], wordKey, words)) return true;
+      // The key in the prompt itself with no rival option there: "I visited Busan last
+      // summer. … 고르시오". A rival inside the key ("visit" in "visited") is no rival.
+      const rivals = paper.options
+        .map((o) => wordText(o).trim())
+        .filter((o) => o && o !== wordKey && !hasWord(wordKey, o));
+      if (hasWord(words[1], wordKey) && !rivals.some((o) => hasWord(words[1], o))) return true;
+    }
   }
   return fields.some((text) =>
     markers.some((marker) => {
@@ -714,6 +782,16 @@ export async function resolveIndependently(
       } catch (error) {
         // Let the other batches finish so their billed usage is counted, then report it.
         if (error instanceof ProviderBillingError) billingError ??= error;
+        const billed = (error as { billedUsage?: GenerateUsage; billedModelId?: string } | null)
+          ?.billedUsage;
+        if (billed) {
+          const billedModel = (error as { billedModelId?: string }).billedModelId ?? null;
+          usage = addUsage(usage, billed);
+          if (billedModel) {
+            costUsd += estimateCost(billed, billedModel);
+            modelId = billedModel;
+          }
+        }
         technicalFailure = true;
         for (const q of batch) rejected.set(q.id, "다시 풀기를 끝내지 못함");
       }

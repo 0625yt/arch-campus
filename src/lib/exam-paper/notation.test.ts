@@ -22,6 +22,12 @@ describe("wrapNotation", () => {
       "\\(a_n = 5a_{n-1} - 6a_{n-2}\\)",
     );
     expect(wrapNotation("\\(10^-7\\)")).toBe("\\(10^{-7}\\)");
+    expect(wrapNotation("\\(N_D = 2\\)×\\(10^{15}\\)")).toBe("\\(N_D = 2×10^{15}\\)");
+    expect(wrapNotation("\\(N_D = 1e15\\)")).toBe("\\(N_D = 1 \\times 10^{15}\\)");
+    expect(wrapNotation("μ_n = 1350")).toBe("\\(μ_n = 1350\\)");
+    // A colour would spill over, and code is code.
+    expect(wrapNotation("\\(\\color{red}x\\) + \\(y\\)")).toBe("\\(\\color{red}x\\) + \\(y\\)");
+    expect(wrapNotation("`\\(x\\) + \\(y\\)`")).toBe("`\\(x\\) + \\(y\\)`");
   });
 
   it("leaves code names and variables alone", () => {

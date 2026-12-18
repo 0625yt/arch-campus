@@ -288,6 +288,8 @@ describe.runIf(shouldRun)("exam paper quality — real models, several subjects"
           row.costUsd = result.costUsd;
           row.inputTokens = result.generation?.usage.inputTokens ?? 0;
           row.outputTokens = result.generation?.usage.outputTokens ?? 0;
+          row.dropped = result.dropped?.length ?? 0;
+          row.dropReasons = tally((result.dropped ?? []).map((d) => d.reason));
           writeFileSync(
             `${OUT_DIR}/${source.key}-${effort}.json`,
             `${JSON.stringify(

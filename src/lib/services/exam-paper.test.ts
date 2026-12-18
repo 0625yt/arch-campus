@@ -372,6 +372,24 @@ describe("exam paper checks", () => {
     expect(answerShownInQuestion(select("I ___ Busan last summer. 알맞은 형태를 고르시오."))).toBe(
       false,
     );
+    // A rival in another field does not excuse the example sentence in the prompt.
+    const rivalInIntro = select("I visited Busan last summer. Last summer I ___ Busan.");
+    (rivalInIntro.paper!.group as { intro?: string }).intro = "have visited는 현재완료 형태다.";
+    expect(answerShownInQuestion(rivalInIntro)).toBe(true);
+    const words = blank("", "The area and perimeter ___ equal.", "are", "select");
+    words.paper = { ...words.paper!, options: ["are", "is", "am", "be"] };
+    expect(answerShownInQuestion(words)).toBe(false);
+    expect(answerShownInQuestion(blank("최단 거리의 정답은", "`9`이다. 구하시오.", "9"))).toBe(
+      true,
+    );
+    const captioned = blank("다음 그래프에서", "a에서 c까지의 최단 거리", "3");
+    (captioned.paper as { figure?: unknown }).figure = {
+      kind: "graph",
+      nodes: [{ id: "a" }, { id: "c" }],
+      edges: [{ from: "a", to: "c", weight: 3 }],
+      caption: "최단 거리 정답은 3이다.",
+    };
+    expect(answerShownInQuestion(captioned)).toBe(true);
   });
 
   it("requires the start and end nodes in the question text", () => {

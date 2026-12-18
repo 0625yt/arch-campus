@@ -66,6 +66,10 @@ describe("format graders", () => {
     expect(gradeFormat({ format: "number" }, "1.602e-19", "0").correct).toBe(false);
     expect(gradeFormat({ format: "number" }, "1.602e-19", "1.602×10^-19").correct).toBe(true);
     expect(gradeFormat({ format: "number" }, "0", "0").correct).toBe(true);
+    expect(gradeFormat({ format: "text" }, "[궁물]", "궁물").correct).toBe(true);
+    expect(gradeFormat({ format: "text" }, "제곱 법칙", "제곱법칙").correct).toBe(true);
+    expect(gradeFormat({ format: "text" }, "everyday", "every day").correct).toBe(false);
+    expect(gradeFormat({ format: "text" }, "have  met.", "have met").correct).toBe(true);
     expect(gradeFormat({ format: "sequence" }, "a-c-b-d", "A c B d").correct).toBe(true);
     expect(gradeFormat({ format: "sequence" }, "a-c-b-d", "a-b-c-d").correct).toBe(false);
   });
@@ -409,6 +413,9 @@ describe("figure and item rules", () => {
     expect(closedFormMatchesRecurrence(spec, "0.000000001")).toBe(true);
     const tiny = { coefficients: [1], initial: [{ n: 0, value: 1e-13 }] };
     expect(closedFormMatchesRecurrence(tiny, "0")).toBe(false);
+    const growing = { coefficients: [10], initial: [{ n: 0, value: 1e-13 }] };
+    expect(closedFormMatchesRecurrence(growing, "10^(n-13)-10^(-13)")).toBe(false);
+    expect(closedFormMatchesRecurrence(growing, "10^(n-13)")).toBe(true);
   });
 
   it("still reads stored walks saved without an endpoint", () => {

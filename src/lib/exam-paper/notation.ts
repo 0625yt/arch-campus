@@ -23,7 +23,7 @@ const FORMULA =
 // "10^16", "n_i^2", "e^{V/V_T}", and whole runs such as "r^2 - 5r + 6 = 0", so one formula
 // renders as one formula and not as "\(r^2\) - 5r + 6".
 const RUN =
-  /(?<![A-Za-z0-9\\{_])[A-Za-z0-9.]+(?:[_^](?:\{[^{}\n]*\}|-?[A-Za-z0-9.]+))*(?:\s*[=+\-−*/<>≤≥]\s*[A-Za-z0-9.]+(?:[_^](?:\{[^{}\n]*\}|-?[A-Za-z0-9.]+))*)*(?![A-Za-z0-9{_])/gu;
+  /(?<![A-Za-z0-9\u0370-\u03FF\\{_])[A-Za-z0-9.\u0370-\u03FF]+(?:[_^](?:\{[^{}\n]*\}|-?[A-Za-z0-9.\u0370-\u03FF]+))*(?:\s*[=+\-−*/<>≤≥]\s*[A-Za-z0-9.\u0370-\u03FF]+(?:[_^](?:\{[^{}\n]*\}|-?[A-Za-z0-9.\u0370-\u03FF]+))*)*(?![A-Za-z0-9\u0370-\u03FF{_])/gu;
 
 // snake_case names are code, not subscripts: "read_int", "append_item".
 const IDENTIFIER = /[A-Za-z]{2,}_[A-Za-z]{2,}/u;
@@ -31,10 +31,15 @@ const IDENTIFIER = /[A-Za-z]{2,}_[A-Za-z]{2,}/u;
 /** TeX raises one character: "10^20" and "cm^-3" need braces, or they read 10²0 and cm⁻3. */
 const braceScripts = (tex: string) =>
   tex.replace(/([_^])(-[A-Za-z0-9.]+|[A-Za-z0-9.]{2,})/gu, "$1{$2}");
-const braceNumericScripts = (tex: string) =>
-  tex.replace(/([_^])(-?\d+(?:\.\d+)?)(?![\d.}])/gu, (whole, mark: string, value: string) =>
-    value.length > 1 ? `${mark}{${value}}` : whole,
-  );
+/** Inside written math: brace multi-digit scripts and spell 1e15 as 1 \times 10^{15}. */
+const tidyMath = (tex: string) =>
+  /\\verb|\\text/u.test(tex)
+    ? tex
+    : tex
+        .replace(/([_^])(-?\d+(?:\.\d+)?)(?![\d.}])/gu, (whole, mark: string, value: string) =>
+          value.length > 1 ? `${mark}{${value}}` : whole,
+        )
+        .replace(/(?<![A-Za-z\d.])(\d+(?:\.\d+)?)e(-?\d+)(?![\w.])/gu, "$1 \\times 10^{$2}");
 
 const ELEMENTAL = new Set(["H2", "N2", "O2", "O3", "F2", "Cl2", "Br2", "I2", "P4", "S8"]);
 
@@ -69,16 +74,52 @@ function wrapPlain(text: string, keep: ReadonlySet<string>): string {
 /** Wraps plain formulas in `text`; `keep` names tokens to leave alone, such as node ids. */
 export function wrapNotation(text: string, keep: ReadonlySet<string> = new Set()): string {
   if (!text) return text;
-  let out = "";
+  type Piece = { kind: "math" | "other" | "plain"; text: string };
+  const pieces: Piece[] = [];
   let last = 0;
   for (const match of text.matchAll(PROTECTED)) {
     const span = match[0];
-    const math = span.startsWith("\\(") || span.startsWith("\\[") || span.startsWith("$");
-    out +=
-      wrapPlain(text.slice(last, match.index), keep) + (math ? braceNumericScripts(span) : span);
+    if (match.index > last) pieces.push({ kind: "plain", text: text.slice(last, match.index) });
+    const inline = span.startsWith("\\(") && span.endsWith("\\)");
+    pieces.push(inline ? { kind: "math", text: tidyMath(span) } : { kind: "other", text: span });
     last = match.index + span.length;
   }
-  out += wrapPlain(text.slice(last), keep);
-  // "\(a_n\) = \(5a_{n-1}\)" is one equation split in two.
-  return out.replace(/\\\)(\s*[=+\-−*/<>≤≥]\s*)\\\(/gu, "$1");
+  if (last < text.length) pieces.push({ kind: "plain", text: text.slice(last) });
+  // Wrapping plain text may produce new inline math; split it back out so it can join too.
+  const expanded: Piece[] = [];
+  for (const piece of pieces) {
+    if (piece.kind !== "plain") {
+      expanded.push(piece);
+      continue;
+    }
+    const wrapped = wrapPlain(piece.text, keep);
+    let at = 0;
+    for (const m of wrapped.matchAll(/\\\([\s\S]+?\\\)/gu)) {
+      if (m.index > at) expanded.push({ kind: "plain", text: wrapped.slice(at, m.index) });
+      expanded.push({ kind: "math", text: m[0] });
+      at = m.index + m[0].length;
+    }
+    if (at < wrapped.length) expanded.push({ kind: "plain", text: wrapped.slice(at) });
+  }
+  // "\(a_n\) = \(5a_{n-1}\)" is one equation split in two. A \color would spill into the
+  // next piece, so those stay apart; code spans never join.
+  const joinable = (p: Piece | undefined) => p?.kind === "math" && !/\\color/u.test(p.text);
+  const out: Piece[] = [];
+  for (const piece of expanded) {
+    const prev = out[out.length - 1];
+    const gap = out[out.length - 2];
+    if (
+      joinable(piece) &&
+      prev?.kind === "plain" &&
+      /^\s*[=+\-−*/<>≤≥×·]\s*$/u.test(prev.text) &&
+      joinable(gap)
+    ) {
+      out.splice(-2, 2);
+      gap!.text = `${gap!.text.slice(0, -2)}${prev.text}${piece.text.slice(2)}`;
+      out.push(gap!);
+      continue;
+    }
+    out.push(piece);
+  }
+  return out.map((p) => p.text).join("");
 }

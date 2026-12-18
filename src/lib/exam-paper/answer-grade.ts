@@ -13,10 +13,17 @@ export interface FormatGrade {
   note?: string;
 }
 
-const textKey = (value: string) =>
-  clean(value)
+// "[궁물]", "/kæt/" and "궁물" are one pronunciation; the brackets are notation. Korean
+// spacing is a matter of 띄어쓰기 ("제곱 법칙" = "제곱법칙"), but in other languages a space
+// separates words: "every day" is not "everyday".
+const textKey = (value: string) => {
+  const bare = clean(value)
     .toLowerCase()
-    .replace(/[\s.。]+/gu, "");
+    .replace(/^\s*[[/]\s*(.*?)\s*[\]/]\s*$/u, "$1")
+    .replace(/[.。]+$/u, "")
+    .trim();
+  return /\p{Script=Hangul}/u.test(bare) ? bare.replace(/\s+/gu, "") : bare.replace(/\s+/gu, " ");
+};
 
 const clean = (value: string) =>
   value
