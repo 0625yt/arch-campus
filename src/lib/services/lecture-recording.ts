@@ -211,23 +211,53 @@ async function transcribeWithSttModel(opts: {
   mediaType: string;
   signal: AbortSignal;
 }): Promise<{ segments: TranscriptSegmentT[]; costUsd: number }> {
-  const result = await transcribeAudioFile({
-    fileUri: opts.fileUri,
-    mediaType: opts.mediaType,
-    abortSignal: opts.signal,
-  });
+  let result: Awaited<ReturnType<typeof transcribeAudioFile>>;
+  try {
+    result = await transcribeAudioFile({
+      fileUri: opts.fileUri,
+      mediaType: opts.mediaType,
+      abortSignal: opts.signal,
+    });
+  } catch (error) {
+    // A 4xx means Google rejected the request before processing the audio.
+    if (error instanceof Error && /HTTP 4\d\d/.test(error.message)) throw error;
+    // Google may already have billed a request that timed out or failed afterwards, so the
+    // attempt still counts against the monthly minutes; retries cannot run up free cost.
+    const modelId = getAudioModelIdFor("lecture-transcribe");
+    const audioTokens = Math.ceil(opts.durationSeconds) * 25;
+    const usage = {
+      inputTokens: audioTokens,
+      outputTokens: 0,
+      cacheReadTokens: 0,
+      cacheCreationTokens: 0,
+    };
+    await logGeneration({
+      ownerId: opts.ownerId,
+      tool: "lecture-transcribe",
+      modelId,
+      usage,
+      costUsd: estimateAudioCost(usage, modelId, audioTokens),
+      status: "error",
+      payload: {
+        recordingId: opts.recordingId,
+        engine: "stt",
+        billedSeconds: Math.ceil(opts.durationSeconds),
+        assumedBilled: true,
+      },
+      errorMessage: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
+  }
   // Bill what Google counted (about 25 audio tokens per second), never less than declared.
   const audioTokens = Math.max(
     result.usage.inputTokens - result.usage.cacheReadTokens,
     Math.ceil(opts.durationSeconds) * 25,
   );
   const costUsd = estimateAudioCost(result.usage, result.modelId, audioTokens);
-  const limit = Math.min(opts.durationSeconds, LECTURE_TRANSCRIBE_MAX_SECONDS);
-  const all = result.words.length
+  // The real length was measured against the cap before this call, so no trimming here.
+  const segments = result.words.length
     ? wordsToSegments(result.words, opts.durationSeconds)
     : textToEvenSegments(result.text, opts.durationSeconds);
-  // The cap is a hard stop: speech past it is never kept, even if a client under-declared.
-  const segments = all.filter((segment) => segment.start <= limit);
   await logGeneration({
     ownerId: opts.ownerId,
     tool: "lecture-transcribe",
@@ -240,7 +270,6 @@ async function transcribeWithSttModel(opts: {
       engine: "stt",
       billedSeconds: Math.ceil(audioTokens / 25),
       segments: segments.length,
-      droppedPastCap: all.length - segments.length,
       timedWords: result.words.length,
       finishReason: result.finishReason,
     },

@@ -186,7 +186,9 @@ export function LectureRecorder({
 
   // Hard stop at the paid transcription cap so a forgotten recorder never runs past it.
   const stopRef = useRef(stopRecording);
-  stopRef.current = stopRecording;
+  useEffect(() => {
+    stopRef.current = stopRecording;
+  });
   const autoStopped = useRef(false);
   useEffect(() => {
     if (recorder.state !== "recording" && recorder.state !== "paused") {
@@ -196,7 +198,11 @@ export function LectureRecorder({
     // A few seconds early so timer lag can never produce a file just over the cap.
     if (recorder.elapsed >= LECTURE_TRANSCRIBE_MAX_SECONDS - 5 && !autoStopped.current) {
       autoStopped.current = true;
-      void stopRef.current();
+      stopRef.current().catch(() => {
+        // Let the next tick try again and tell the student to stop by hand.
+        autoStopped.current = false;
+        setError("1시간이 되어 녹음을 멈추려 했지만 실패했어요. 정지 버튼을 눌러 주세요.");
+      });
     }
   }, [recorder.elapsed, recorder.state]);
 

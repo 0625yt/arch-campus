@@ -1065,7 +1065,7 @@ export async function transcribeAudioFile({
   const signals = [AbortSignal.timeout(timeoutMs)];
   if (abortSignal) signals.push(abortSignal);
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent`,
     {
       method: "POST",
       signal: AbortSignal.any(signals),
