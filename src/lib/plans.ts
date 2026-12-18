@@ -46,7 +46,9 @@ export const OWN_AI_WHERE =
   "AI 구독이 있으면 PC 앱(Mac·Windows)에서는 내 AI로 한도 없이 만들고, 휴대폰·아이패드·웹에서는 arch의 AI를 절반 한도로 써요. 그래서 더 싸요.";
 
 /*
- * Limits per month. Costs and margins: docs/research/2026-12-13-pricing (plans v3).
+ * Limits per month. Costs and margins: docs/research/2026-12-18-heavy-limits (heavy users, 12/18)
+ * on top of docs/research/2026-12-13-pricing (plans v3). Re-practising saved questions uses no AI,
+ * so it is unlimited on every plan.
  * Assignment helpers and exam prep run on arch's server in both prices.
  */
 export const PLANS: readonly Plan[] = [
@@ -62,9 +64,10 @@ export const PLANS: readonly Plan[] = [
     features: [
       "시간표·일정·마감·복습 카드·알림 무제한",
       "월 자료 2개 올리기·요약",
+      "만든 문제 다시 풀기·오답 반복 무제한",
       "받아쓴 강의 글(txt) 올려 정리 월 2개",
     ],
-    archAi: ["arch의 AI: 질문 월 15회, 문제 만들기 월 1회"],
+    archAi: ["arch의 AI: 질문 월 15회, 새 문제 월 10개"],
     ownAi: ["PC 앱에서 내 AI 연결 가능 (자료 한도는 같아요)"],
   },
   {
@@ -77,15 +80,19 @@ export const PLANS: readonly Plan[] = [
     byoSemester: 25_900,
     forWho: "강의자료로 요약하고 문제 풀며 복습하는 학생. 대부분 학생에게 맞아요",
     includes: "무료의 모든 기능에 더해",
-    features: ["월 자료 50개 올리기·보관", "녹음 파일 받아쓰기 월 5시간, 받아쓴 글 정리 월 20개"],
+    features: [
+      "월 자료 50개 올리기·요약, 올린 자료는 계속 보관",
+      "만든 문제 다시 풀기·오답 반복 무제한",
+      "녹음 파일 받아쓰기 월 5시간, 받아쓴 글 정리 월 20개",
+    ],
     archAi: [
-      "arch의 AI로 요약 월 24개, 문제 20세트, 질문 월 200회 (하루 40회)",
+      "arch의 AI로 요약 월 50개, 새 문제 월 300개, 질문 월 300회 (하루 50회)",
       "과제·발표 도우미 월 5회 (과제 조건표, 보고서 구조, 발표 대본)",
       "시험 범위 총정리 월 6회 (과목마다 한 번씩)",
     ],
     ownAi: [
       "PC 앱에서는 내 AI로 요약·질문·문제 (arch 한도에서 빠지지 않아요)",
-      "휴대폰·아이패드·웹의 arch AI는 절반: 요약 12개, 문제 10세트, 질문 월 100회 (하루 20회)",
+      "휴대폰·아이패드·웹의 arch AI는 절반: 요약 25개, 새 문제 150개, 질문 월 150회 (하루 25회)",
       "과제·발표 도우미 월 3회, 시험 범위 총정리 월 3회",
     ],
   },
@@ -98,17 +105,21 @@ export const PLANS: readonly Plan[] = [
     semester: 0,
     byoMonth: 13_900,
     byoSemester: 0,
-    forWho: "매 수업을 녹음하거나, 과제·발표가 많은 학과, 시험 기간에 몰아서 공부하는 학생",
+    forWho:
+      "자료를 많이 올리고 문제를 수백 개씩 푸는 학생, 매 수업을 녹음하거나 시험 기간에 몰아서 공부하는 학생",
     includes: "플러스의 모든 기능에 더해",
-    features: ["월 자료 90개 올리기·보관", "녹음 파일 받아쓰기 월 15시간, 받아쓴 글 정리 월 36개"],
+    features: [
+      "월 자료 100개 올리기·요약, 올린 자료는 계속 보관",
+      "녹음 파일 받아쓰기 월 15시간, 받아쓴 글 정리 월 36개",
+    ],
     archAi: [
-      "arch의 AI로 요약 월 36개, 문제 36세트, 질문 월 350회 (하루 60회)",
+      "arch의 AI로 요약 월 100개, 새 문제 월 800개, 질문 월 700회 (하루 100회)",
       "과제·발표 도우미 월 10회 (독후감·초안 검토까지)",
       "시험 범위 총정리 월 10회",
     ],
     ownAi: [
       "PC 앱에서는 내 AI로 요약·질문·문제 (arch 한도에서 빠지지 않아요)",
-      "휴대폰·아이패드·웹의 arch AI는 절반: 요약 18개, 문제 18세트, 질문 월 175회 (하루 30회)",
+      "휴대폰·아이패드·웹의 arch AI는 절반: 요약 50개, 새 문제 400개, 질문 월 350회 (하루 50회)",
       "과제·발표 도우미 월 5회, 시험 범위 총정리 월 5회",
     ],
   },
@@ -117,19 +128,20 @@ export const PLANS: readonly Plan[] = [
 /** Rows for the side-by-side comparison. Order matches PLANS. */
 export const COMPARE_ROWS = [
   { label: "일정·시간표·복습 카드", values: ["O", "O", "O"] },
-  { label: "월 자료 올리기", values: ["2개", "50개", "90개"] },
+  { label: "월 자료 올리기·요약", values: ["2개", "50개", "100개"] },
+  { label: "만든 문제 다시 풀기·오답 반복", values: ["무제한", "무제한", "무제한"] },
   { label: "녹음 파일 받아쓰기", values: ["—", "월 5시간", "월 15시간"] },
   { label: "받아쓴 강의 글 정리", values: ["월 2개", "월 20개", "월 36개"] },
   { label: "과제·발표 도우미 (구독 있으면)", values: ["—", "월 5회 (3회)", "월 10회 (5회)"] },
   { label: "시험 범위 총정리 (구독 있으면)", values: ["—", "월 6회 (3회)", "월 10회 (5회)"] },
-  { label: "arch의 AI로 요약 (구독 있으면)", values: ["2개", "월 24개 (12개)", "월 36개 (18개)"] },
+  { label: "arch의 AI로 요약 (구독 있으면)", values: ["2개", "월 50개 (25개)", "월 100개 (50개)"] },
   {
     label: "arch의 AI로 질문 (구독 있으면)",
-    values: ["월 15회", "월 200회 (100회)", "월 350회 (175회)"],
+    values: ["월 15회", "월 300회 (150회)", "월 700회 (350회)"],
   },
   {
-    label: "arch의 AI로 문제 (구독 있으면)",
-    values: ["월 1회", "20세트 (10세트)", "36세트 (18세트)"],
+    label: "arch의 AI로 새 문제 (구독 있으면)",
+    values: ["월 10개", "월 300개 (150개)", "월 800개 (400개)"],
   },
   { label: "PC 앱에서 내 AI로 만들기", values: ["O", "한도 없음", "한도 없음"] },
   { label: "AI 구독 있으면", values: ["—", "월 3,000원 할인", "월 6,000원 할인"] },
