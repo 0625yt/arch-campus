@@ -27,9 +27,10 @@ export function LectureHighlightsCard({
   const { reelIndex, endReel } = player;
   const playing = reelIndex !== null;
   const ranges = useMemo(() => highlights.map(({ start, end }) => ({ start, end })), [highlights]);
+  const rangesKey = ranges.map((range) => `${range.start}-${range.end}`).join();
   // Reorganized notes change the list, so the old stretches must not keep playing.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the list is replaced.
-  useEffect(() => endReel, [ranges, endReel]);
+  useEffect(() => endReel, [rangesKey, endReel]);
   const [showAll, setShowAll] = useState(false);
   const all = showAll || highlights.length <= SHOWN_FIRST + 1 || (reelIndex ?? 0) >= SHOWN_FIRST;
   return (

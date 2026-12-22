@@ -458,6 +458,7 @@ export function LectureRecorder({
             onClick={async () => {
               const wasRecording = pending.source === "record";
               setPending(null);
+              setError(null);
               // Resetting the recorder clears the saved draft; an uploaded file is not it.
               if (wasRecording) await recorder.reset();
             }}
