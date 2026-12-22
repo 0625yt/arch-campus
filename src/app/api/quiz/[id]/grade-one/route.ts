@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { upsertAttemptResults } from "@/lib/data/attempts";
 import { ensureReviewCards } from "@/lib/data/reviews";
+import { applyWrongLoop } from "@/lib/data/wrong-loop";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { QuizQuestion } from "@/lib/schemas";
@@ -102,7 +103,7 @@ export async function POST(
   // owner 가드를 쿼리 단계에 넣어 다른 사용자 quiz 존재 정보 누출 방지.
   const { data: quiz, error: quizErr } = await admin
     .from("quizzes")
-    .select("id, owner_id, questions")
+    .select("id, owner_id, questions, mode")
     .eq("id", quizId)
     .eq("owner_id", ownerId)
     .maybeSingle();
@@ -174,7 +175,15 @@ export async function POST(
 
   // 채점된 문제는 모두 복습 카드 후보가 된다. 사용자가 체감 난이도를 누르면
   // FSRS 일정이 확정되고, 누르지 않아도 복습 큐에서 다시 만날 수 있다.
-  await ensureReviewCards({ ownerId, quizId, questionIds: [r.questionId] });
+  // A twin is checked once by the loop; its original already carries the review card.
+  if (quiz.mode !== "twin")
+    await ensureReviewCards({ ownerId, quizId, questionIds: [r.questionId] });
+  // Wrong-answer loop: a miss opens it, a later right answer moves it toward graduation.
+  await applyWrongLoop({
+    ownerId,
+    quizId,
+    grades: [{ questionId: r.questionId, correct: r.correct, topic: target.topic }],
+  });
 
   return NextResponse.json({
     ok: true,

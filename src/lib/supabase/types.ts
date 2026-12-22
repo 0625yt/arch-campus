@@ -1053,7 +1053,7 @@ export interface Database {
           model_id: string;
           generation_id: string | null;
           /** 0013: 'generated'=AI 새 생성 / 'extracted'=PDF 본문에서 그대로 추출 */
-          mode: "generated" | "extracted";
+          mode: "generated" | "extracted" | "twin";
           created_at: string;
         };
         Insert: {
@@ -1068,7 +1068,7 @@ export interface Database {
           watermark: string;
           model_id: string;
           generation_id?: string | null;
-          mode?: "generated" | "extracted";
+          mode?: "generated" | "extracted" | "twin";
         };
         Update: Partial<Database["public"]["Tables"]["quizzes"]["Insert"]>;
         Relationships: [];
@@ -1166,6 +1166,43 @@ export interface Database {
           updated_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["review_cards"]["Insert"]>;
+        Relationships: [];
+      };
+      /** 0064: 오답 졸업 루프. retry → twin → graduated, 틀리면 retry로. */
+      wrong_answer_progress: {
+        Row: {
+          id: string;
+          owner_id: string;
+          quiz_id: string;
+          question_id: number;
+          topic: string | null;
+          stage: "retry" | "twin" | "graduated";
+          due_at: string;
+          misses: number;
+          twin_quiz_id: string | null;
+          twin_question_id: number | null;
+          last_graded_at: string | null;
+          graduated_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          owner_id: string;
+          quiz_id: string;
+          question_id: number;
+          topic?: string | null;
+          stage?: "retry" | "twin" | "graduated";
+          due_at?: string;
+          misses?: number;
+          twin_quiz_id?: string | null;
+          twin_question_id?: number | null;
+          last_graded_at?: string | null;
+          graduated_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["wrong_answer_progress"]["Insert"]>;
         Relationships: [];
       };
       review_logs: {
