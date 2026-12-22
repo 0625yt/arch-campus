@@ -7,6 +7,7 @@ import { enqueueJob, markJobError, markJobRunning, recordJobCheckpoint } from "@
 import { hasUnreadablePdfPages } from "@/lib/parsers/content";
 import { type KindCounts, QuizComposition, resolveQuizComposition } from "@/lib/quiz-composition";
 import { guardRateLimit } from "@/lib/ratelimit";
+import { PAPER_MAX_BLANKS } from "@/lib/services/exam-paper";
 import { hasUsableMaterialText, runQuizGeneration } from "@/lib/services/quiz";
 import { runRecoveredMaterialJob } from "@/lib/services/recover-material-job";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -32,6 +33,10 @@ const RequestBody = z.object({
   // 묶음 출제 — primary 자료 외 추가 자료 UUID들. UI에서 같은 강의 안 자료 다중 선택.
   // 합쳐서 60,000자까지. owner 검증은 라우트에서 한 번 더.
   extraMaterialIds: z.array(z.string().uuid()).max(5).default([]),
+  // "paper": exam-paper format with figures, worked steps and server-checked keys.
+  style: z.enum(["classic", "paper"]).default("classic"),
+  // Paper only: weak spots, new types, or a mix of both (about 6 to 4).
+  paperMode: z.enum(["mix", "weak", "new"]).default("mix"),
 });
 
 /**
@@ -187,12 +192,23 @@ export async function POST(
       { ok: false, error: "시험 설정이 연결된 과목의 자료를 선택해주세요." },
       { status: 400 },
     );
-  const composition = body.composition === undefined ? savedComposition : body.composition;
+  // A paper counts blanks and picks its own answer formats: a classic composition or
+  // question kinds would only distort the count.
+  const composition =
+    body.style === "paper"
+      ? null
+      : body.composition === undefined
+        ? savedComposition
+        : body.composition;
   const resolved = composition ? resolveQuizComposition(composition) : null;
   if (resolved && !resolved.ok)
     return NextResponse.json({ ok: false, error: resolved.error }, { status: 400 });
-  const count = resolved?.ok ? resolved.total : body.count;
-  const kinds = resolved?.ok ? resolved.kinds : body.kinds;
+  const count = resolved?.ok
+    ? resolved.total
+    : body.style === "paper"
+      ? Math.min(body.count, PAPER_MAX_BLANKS)
+      : body.count;
+  const kinds = body.style === "paper" ? [] : resolved?.ok ? resolved.kinds : body.kinds;
   const kindCounts: KindCounts | undefined = resolved?.ok ? resolved.counts : undefined;
   // 작업 큐 등록 (난이도·개수·kinds·scope·extraIds 다른 요청도 primary 자료면 1개만)
   const { job, isNew } = await enqueueJob({
@@ -210,6 +226,8 @@ export async function POST(
       intentNote: body.intentNote,
       examInstruction: courseDefaultRequest,
       extraMaterialIds: extras.map((m) => m.id),
+      style: body.style,
+      paperMode: body.paperMode,
     },
   });
 
@@ -225,6 +243,8 @@ export async function POST(
       ) !== JSON.stringify([...kinds].sort()) ||
       job.inputParams.scope !== body.scope ||
       job.inputParams.intentNote !== body.intentNote ||
+      (job.inputParams.style ?? "classic") !== body.style ||
+      (body.style === "paper" && (job.inputParams.paperMode ?? "mix") !== body.paperMode) ||
       job.inputParams.examInstruction !== courseDefaultRequest ||
       JSON.stringify(
         [
@@ -279,6 +299,8 @@ export async function POST(
         scope: body.scope,
         intentNote: body.intentNote,
         examInstruction: courseDefaultRequest,
+        style: body.style,
+        paperMode: body.paperMode,
       });
 
       if (!result.ok) {

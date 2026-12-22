@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   resolveSeriesOccurrenceTimes,
   resolveSingleEventTimes,
+  shiftEndWithStart,
   validateEventRange,
   validateEventTimestamp,
 } from "./calendar-event-time";
@@ -68,6 +69,21 @@ describe("calendar event time safety", () => {
     if (!result.ok) return;
     expect(new Date(result.endsAt as string).getTime() - new Date(result.startsAt).getTime()).toBe(
       3 * 60 * 60 * 1000,
+    );
+  });
+});
+
+describe("shiftEndWithStart", () => {
+  it("keeps the length when the start moves", () => {
+    expect(shiftEndWithStart("2026-12-21T19:00", "2026-12-22T20:30", "2026-12-21T21:00")).toBe(
+      "2026-12-22T22:30",
+    );
+  });
+
+  it("leaves an empty or earlier end alone", () => {
+    expect(shiftEndWithStart("2026-12-21T19:00", "2026-12-22T19:00", "")).toBe("");
+    expect(shiftEndWithStart("2026-12-21T19:00", "2026-12-22T19:00", "2026-12-21T18:00")).toBe(
+      "2026-12-21T18:00",
     );
   });
 });

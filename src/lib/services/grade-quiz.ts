@@ -10,6 +10,7 @@
 
 import type { z } from "zod";
 import type { RubricFeedbackT } from "@/lib/exam-feedback";
+import { gradePaperItem, paperAnswerKey } from "@/lib/exam-paper/solve";
 import type { QuizQuestion } from "@/lib/schemas";
 
 export type Choice = "A" | "B" | "C" | "D";
@@ -105,7 +106,7 @@ export function gradeQuiz(questions: Question[], answers: SubmittedAnswer[]): Gr
     if (graded.correct) score++;
     return {
       questionId: q.id,
-      examPoints: q.exam?.points,
+      examPoints: q.exam?.points ?? q.paper?.points,
       kind,
       correct: graded.correct,
       answer: graded.answer,
@@ -138,6 +139,19 @@ function gradeQuestion(
   }
 
   const rawSubmitted = submitted?.response?.trim() ?? "";
+  const paper = question.paper;
+  if (paper && paper.format !== "text") {
+    if (!rawSubmitted)
+      return { correct: false, answer: paperAnswerKey(paper, question.answer), submitted: null };
+    const graded = gradePaperItem(paper, question.answer, rawSubmitted);
+    return {
+      correct: graded.correct,
+      answer: graded.key,
+      submitted: rawSubmitted,
+      whyWrong: graded.note,
+    };
+  }
+
   const submittedText = normalizeText(submitted?.response ?? "");
   if (!submittedText) {
     return {

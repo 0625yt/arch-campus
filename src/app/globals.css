@@ -1264,6 +1264,11 @@ textarea:focus-visible,
 select:focus-visible {
   outline: none;
 }
+/* The calendar root takes focus only so its single-key shortcuts stay scoped to it
+   (tabIndex -1, never in the tab order); ringing the whole calendar after a click is noise. */
+[data-calendar-shortcuts]:focus-visible {
+  outline: none;
+}
 
 /* iOS Safari zooms the whole page in when a text field under 16px gets focus, and the page
    stays zoomed (cut-off tab bar, sideways scrolling) until the student pinches out. Touch

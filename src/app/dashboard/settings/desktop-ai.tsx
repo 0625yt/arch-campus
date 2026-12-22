@@ -70,6 +70,29 @@ const PROVIDERS: Record<
   },
 };
 
+/**
+ * Who pays for a run, from the CLI's own sign-in report. Only a subscription login
+ * ("claude.ai", "chatgpt") is billed to the student's plan; an environment API key is
+ * billed per use. Anything else (OAuth token, Console profile, Bedrock, a settings
+ * apiKeyHelper that our runs ignore) can be either, so we do not claim one.
+ */
+export function billingSource(
+  provider: DesktopAiProvider,
+  authMethod: string,
+  apiKeySource?: string,
+): string {
+  if (provider === "gemini") return PROVIDERS.gemini.plan;
+  if (authMethod === (provider === "claude" ? "claude.ai" : "chatgpt")) {
+    return PROVIDERS[provider].plan;
+  }
+  const vendor = provider === "claude" ? "Anthropic" : "OpenAI";
+  const envKey = provider === "claude" ? "ANTHROPIC_API_KEY" : "OPENAI_API_KEY";
+  if (authMethod === "api_key" && (!apiKeySource || apiKeySource === envKey)) {
+    return `내 ${vendor} API 키(쓴 만큼 요금)`;
+  }
+  return `내 ${PROVIDERS[provider].account} 계정(요금제 또는 API 사용료)`;
+}
+
 const PROVIDER_KEY = "arch.desktop-ai.provider";
 
 function savedProvider(offered: DesktopAiProvider[]): DesktopAiProvider {
@@ -300,6 +323,7 @@ export function DesktopAi() {
               bridge={view.bridge}
               provider={provider}
               authMethod={view.status.authMethod}
+              apiKeySource={view.status.apiKeySource}
               onLoginRequired={() => void refresh()}
             />
           )}
@@ -517,11 +541,13 @@ function StudyBox({
   bridge,
   provider,
   authMethod,
+  apiKeySource,
   onLoginRequired,
 }: {
   bridge: DesktopBridge;
   provider: DesktopAiProvider;
   authMethod: string;
+  apiKeySource?: string;
   onLoginRequired: () => void;
 }) {
   const [material, setMaterial] = useState("");
@@ -560,10 +586,7 @@ function StudyBox({
         <p role="status" className="text-[13px] wght-620 text-[var(--color-apple-ink)]">
           {PROVIDERS[provider].account} 연결됨
           <span className="ml-1.5 wght-450 text-[var(--color-apple-muted)]">
-            사용량은{" "}
-            {provider === "codex" && authMethod === "api_key"
-              ? "내 OpenAI API 키"
-              : PROVIDERS[provider].plan}
+            사용량은 {billingSource(provider, authMethod, apiKeySource)}
             에서 차감돼요
           </span>
         </p>

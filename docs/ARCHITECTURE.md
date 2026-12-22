@@ -1,4 +1,4 @@
-# 실제 아키텍처 — 2026-12-06
+# 실제 아키텍처 — 2026-12-19
 
 이 문서는 구현을 설명한다. 예정 기능은 [NEXT-STEPS.md](NEXT-STEPS.md), 제품 의도는 [PRODUCT.md](PRODUCT.md), 검증 범위는 [점검 보고서](audit/2026-12-05-workspace-refresh.md)를 따른다.
 
@@ -30,7 +30,7 @@ Next.js App Router에서 서버 페이지가 데이터를 조회하고 클라이
 
 `src/lib/claude.ts`는 파일명과 달리 Anthropic과 Google SDK 모두를 사용한다. `getModelIdFor()`가 `resolveModel()`의 환경 분기를 포함한다. 모델 ID·vendor·tier·가격 표를 같이 검토한다.
 
-- 주요 기본 경로: Haiku 5.5(요약·문제), Gemini 3.5 Flash-Lite(챗·시험 공지 등), 3.8 Flash(요약 검수·발표·과제·독후감), 3.6 Flash(벼락치기), 3.1 Pro Preview(Vision).
+- 주요 기본 경로(2026-12-18): Haiku 5.5(요약·문제·채팅·강의 정리), Gemini 4 Hydrogen(요약 검수·발표·과제·독후감·벼락치기·Vision), Gemini 3.5 Flash-Lite(받아쓰기·채점·검수·일정·OCR·시험 공지 등). 채팅 입력이 9만 자를 넘으면 Flash-Lite로 자동 전환한다.
 - `*_MODEL_ID`는 허용된 모델을 명시적으로 선택한다. 도구별 vendor → 전역 Google → 기존 tier → 기본값 순서가 뒤따른다. [현재 라우팅과 복귀 설정](AI-MODELS.md)을 따른다.
 - Anthropic prompt caching 옵션을 Google 요청에도 그대로 적용하지 않는다.
 - 실제 요약·문제·도구 요청은 서버 키 기반 SDK 경로로 실행한다. ChatGPT 로그인과 모델 선택의 로컬 실험은 `ARCH_LOCAL_CHATGPT=1`에서 개발 전용이며, 사용자 구독을 통한 운영 실행은 승인 전이다.

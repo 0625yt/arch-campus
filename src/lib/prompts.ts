@@ -19,6 +19,8 @@ export type PromptName =
   | "summarize"
   | "summary-verify"
   | "quiz"
+  | "exam-paper"
+  | "quiz-resolve"
   | "quiz-verify"
   | "quiz-grade"
   | "presentation"

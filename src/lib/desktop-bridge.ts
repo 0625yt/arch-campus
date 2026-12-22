@@ -10,7 +10,13 @@ export type DesktopAiProvider = "claude" | "codex" | "gemini";
 
 export type DesktopAiStatus =
   | { installed: false }
-  | { installed: true; loggedIn: boolean; authMethod: string };
+  | {
+      installed: true;
+      loggedIn: boolean;
+      authMethod: string;
+      /** Claude Code only: where an API key came from, e.g. "ANTHROPIC_API_KEY" or "apiKeyHelper". */
+      apiKeySource?: string;
+    };
 
 export type DesktopResult<T> = { ok: true; data: T } | { ok: false; code: string; message: string };
 
