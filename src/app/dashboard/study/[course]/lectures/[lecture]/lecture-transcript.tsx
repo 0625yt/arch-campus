@@ -42,15 +42,13 @@ const Row = memo(function Row({
         <span className="min-w-0 break-keep [overflow-wrap:anywhere]">
           <span
             className={
-              marked
-                ? "box-decoration-clone rounded-[4px] bg-warn-soft px-0.5 text-[#1d1d1f] dark:text-fg"
-                : ""
+              marked ? "box-decoration-clone rounded-[4px] bg-warn-soft px-0.5 text-fg" : ""
             }
           >
             {segment.text}
           </span>
           {memo ? (
-            <span className="mt-1 block text-[14px] wght-600 text-accent">내 메모: {memo}</span>
+            <span className="mt-1 block text-[14px] wght-600 text-accent">{memo}</span>
           ) : null}
         </span>
       </button>
@@ -104,7 +102,8 @@ export function LectureTranscript({
     for (const mark of bookmarks) {
       if (!mark.note) continue;
       const index = Math.max(0, activeSegmentIndex(transcript, mark.at));
-      byRow.set(index, [byRow.get(index), mark.note].filter(Boolean).join(", "));
+      const text = `${mark.kind === "memo" ? "내 메모" : "내 표시"}: ${mark.note}`;
+      byRow.set(index, [byRow.get(index), text].filter(Boolean).join(", "));
     }
     return byRow;
   }, [bookmarks, transcript]);

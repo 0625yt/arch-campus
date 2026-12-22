@@ -36,6 +36,7 @@ export interface LecturePlayerApi {
   nextRate: () => void;
   /** Plays only the given stretches, one after another; any other seek ends it. */
   playReel: (ranges: PlayRange[], index: number) => void;
+  endReel: () => void;
   /** Which stretch is playing, or null during normal playback. */
   reelIndex: number | null;
   attach: (file: File) => Promise<void>;
@@ -78,6 +79,10 @@ export function useLecturePlayer(recordingId: string, durationSeconds: number): 
     let url: string | null = null;
     let frame = 0;
     const setStatus = (next: AudioStatus) => {
+      if (next === "missing" || next === "error") {
+        reel.current = null;
+        setReelIndex(null);
+      }
       statusRef.current = next;
       setStatusState(next);
     };
@@ -117,6 +122,8 @@ export function useLecturePlayer(recordingId: string, durationSeconds: number): 
       applySeek();
     });
     for (const name of ["canplay", "playing", "seeked"]) audio.addEventListener(name, applySeek);
+    // Frames stop with the screen off; this keeps the highlights on track then.
+    audio.addEventListener("timeupdate", emit);
     audio.addEventListener("play", () => {
       setPlaying(true);
       cancelAnimationFrame(frame);
@@ -301,6 +308,7 @@ export function useLecturePlayer(recordingId: string, durationSeconds: number): 
       toggle,
       nextRate,
       playReel,
+      endReel,
       reelIndex,
       attach,
     }),
@@ -318,6 +326,7 @@ export function useLecturePlayer(recordingId: string, durationSeconds: number): 
       toggle,
       nextRate,
       playReel,
+      endReel,
       reelIndex,
       attach,
     ],

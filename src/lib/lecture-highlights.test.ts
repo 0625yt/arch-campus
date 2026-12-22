@@ -8,23 +8,37 @@ const base = { transcript, durationSeconds: 600, emphasis: [], bookmarks: [] };
 describe("buildHighlights", () => {
   it("starts at the sentence and lasts at least 20 seconds", () => {
     const [item] = buildHighlights({ ...base, emphasis: [point(104)] });
-    expect(item).toMatchObject({ start: 100, end: 120, point: "p104" });
+    expect(item).toMatchObject({ start: 100, end: 120, points: [{ point: "p104" }] });
   });
   it("steps back for a mark pressed after the sentence", () => {
     const [item] = buildHighlights({
       ...base,
       bookmarks: [{ at: 205, kind: "important", note: "" }],
     });
-    expect(item).toMatchObject({ start: 190, point: "문장 20", quote: null, reason: "bookmark" });
+    expect(item).toMatchObject({
+      start: 190,
+      points: [{ point: "문장 20", quote: null, reason: "bookmark" }],
+    });
   });
-  it("joins overlapping stretches and keeps the professor's point", () => {
+  it("ends a stretch where the next begins and keeps every point", () => {
+    const items = buildHighlights({ ...base, emphasis: [point(100), point(105), point(110)] });
+    expect(items.map(({ start, end }) => [start, end])).toEqual([
+      [100, 110],
+      [110, 130],
+    ]);
+    expect(items.flatMap((item) => item.points.map((p) => p.point))).toEqual([
+      "p100",
+      "p105",
+      "p110",
+    ]);
+  });
+  it("shows a mark once when the notes already explain it", () => {
     const items = buildHighlights({
       ...base,
-      emphasis: [point(110)],
-      bookmarks: [{ at: 115, kind: "important", note: "" }],
+      emphasis: [{ ...point(112), reason: "bookmark" }],
+      bookmarks: [{ at: 112, kind: "important", note: "" }],
     });
-    expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({ start: 100, end: 130, point: "p110", reason: "exam" });
+    expect(items.flatMap((item) => item.points)).toHaveLength(1);
   });
   it("never runs past the recording and handles an empty lecture", () => {
     expect(buildHighlights({ ...base, emphasis: [point(595)] })[0].end).toBe(600);

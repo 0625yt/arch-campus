@@ -198,6 +198,7 @@ test("녹음하면서 표시한 곳이 끝낸 뒤에도 남는다", async ({ pag
       const out = ctx.createMediaStreamDestination();
       tone.connect(out);
       tone.start();
+      Object.assign(window, { fakeMic: out.stream });
       return out.stream;
     };
   });
@@ -213,6 +214,12 @@ test("녹음하면서 표시한 곳이 끝낸 뒤에도 남는다", async ({ pag
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     width,
   );
-  await stage.getByRole("button", { name: "녹음 끝내기" }).click();
-  await expect(page.getByText(/중요 표시 2개/)).toBeVisible();
+  // The microphone goes away for good: what was captured must survive with its length.
+  await expect(stage.getByText("00:03", { exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    const { fakeMic } = window as unknown as { fakeMic: MediaStream };
+    for (const track of fakeMic.getTracks()) track.stop();
+  });
+  await expect(page.getByText(/마이크 연결이 끊겨서/)).toBeVisible();
+  await expect(page.getByText(/00:0[34] · 중요 표시 2개/)).toBeVisible();
 });

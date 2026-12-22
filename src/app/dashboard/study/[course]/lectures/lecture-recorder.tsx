@@ -177,6 +177,18 @@ export function LectureRecorder({
     review({ ...finished, filename: "recording", source: "record" });
   }
 
+  // The microphone went away mid-class: go straight to what was captured so far.
+  const cutOff = recorder.cutOff;
+  const reviewRef = useRef(review);
+  useEffect(() => {
+    reviewRef.current = review;
+  });
+  useEffect(() => {
+    if (!cutOff) return;
+    reviewRef.current({ ...cutOff, filename: "recording", source: "record" });
+    setError("마이크 연결이 끊겨서 녹음이 끝났어요. 여기까지 담은 건 그대로 있어요.");
+  }, [cutOff]);
+
   // Hard stop at the paid transcription cap so a forgotten recorder never runs past it.
   const stopRef = useRef(stopRecording);
   useEffect(() => {
@@ -583,7 +595,7 @@ export function LectureRecorder({
         </button>
         {!inApp ? (
           <p className="max-w-[420px] break-keep text-center text-[13px] leading-relaxed text-fg-muted">
-            m4a, mp3 같은 녹음 파일이나 클로바노트에서 내보낸 txt를 올릴 수 있어요. 한 번에{" "}
+            m4a, mp3 같은 녹음 파일이나 클로바노트에서 내보낸 txt를 올릴 수 있어요. 녹음 파일은{" "}
             {LECTURE_MAX_BYTES / 1024 / 1024}MB, 1시간까지예요.
           </p>
         ) : null}
