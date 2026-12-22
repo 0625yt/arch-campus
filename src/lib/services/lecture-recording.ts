@@ -91,7 +91,7 @@ async function logGeneration(opts: {
   if (error) {
     // This row is what the monthly minutes count; try once more before giving up.
     const retry = await getAdminSupabase().from("generations").insert(row);
-    if (retry.error) console.error("[lecture] generation log failed", retry.error.message);
+    if (retry.error) console.error("[lecture] generation log failed");
   }
   return { costUsd: opts.costUsd };
 }
