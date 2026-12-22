@@ -83,8 +83,21 @@ vi.mock("@/lib/claude", async (importOriginal) => ({
 
 const { POST: gradeOne } = await import("@/app/api/quiz/[id]/grade-one/route");
 const { POST: makeTwins } = await import("@/app/api/review/twins/route");
+const { POST: selfAssess } = await import("@/app/api/quiz/[id]/self-assess/route");
 const { listLoopItems } = await import("./wrong-loop");
 const { buildTodaySession } = await import("@/lib/wrong-loop");
+
+let lastAttemptId = "";
+async function accept(quizId: string, accepted: boolean) {
+  const response = await selfAssess(
+    new Request(`http://test/api/quiz/${quizId}/self-assess`, {
+      method: "POST",
+      body: JSON.stringify({ attemptId: lastAttemptId, questionId: 1, accepted }),
+    }),
+    { params: Promise.resolve({ id: quizId }) },
+  );
+  expect(response.status).toBe(200);
+}
 
 async function answer(quizId: string, choice: string) {
   const response = await gradeOne(
@@ -96,6 +109,7 @@ async function answer(quizId: string, choice: string) {
   );
   const json = await response.json();
   expect(json.ok).toBe(true);
+  lastAttemptId = json.attemptId;
   return json.result.correct as boolean;
 }
 
@@ -178,7 +192,7 @@ describe("wrong-answer graduation flow", () => {
     // Missing the twin sends the original back to the start, without a loop of its own.
     expect(await answer(twinQuiz?.id as string, "A")).toBe(false);
     expect(progress()).toHaveLength(1);
-    expect(progress()[0]).toMatchObject({ stage: "retry", misses: 2, twin_quiz_id: null });
+    expect(progress()[0]).toMatchObject({ stage: "retry", misses: 2 });
 
     // Day 7: original right → twin again (a new twin with other numbers).
     at("2026-12-24T01:00:00Z");
@@ -255,6 +269,16 @@ describe("wrong-answer graduation flow", () => {
     const { listWrongItems } = await import("./attempts");
     const wrong = await listWrongItems({ ownerId: OWNER, sinceDays: null });
     expect(wrong.some((item) => item.quizId === twinId)).toBe(false);
+  });
+
+  it("follows the student's own acceptance of an answer graded wrong, and its undo", async () => {
+    at("2026-12-18T13:00:00Z");
+    await answer(QUIZ, "A");
+    expect(progress()).toHaveLength(1);
+    await accept(QUIZ, true);
+    expect(progress()).toHaveLength(0);
+    await accept(QUIZ, false);
+    expect(progress()[0]).toMatchObject({ stage: "retry", misses: 1 });
   });
 
   it("keeps questions copied from an uploaded past exam out of the loop", async () => {

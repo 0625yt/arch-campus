@@ -375,6 +375,7 @@ function QuizSession({
           onSubmit={onSubmit}
           onRequestExamSubmit={() => setSubmitDialogOpen(true)}
           questionRefs={questionRefs}
+          refreshOnSelfAssess={scope !== "loop"}
         />
       )}
 
@@ -498,7 +499,9 @@ function SolveSection({
   onSubmit,
   onRequestExamSubmit,
   questionRefs,
+  refreshOnSelfAssess = true,
 }: {
+  refreshOnSelfAssess?: boolean;
   quiz: QuizSolveView;
   mode: SolveMode;
   completedCount: number;
@@ -939,6 +942,7 @@ function SolveSection({
               </div>
               {attemptId && currentGraded.submitted && (
                 <SelfAssessmentControl
+                  refreshOnChange={refreshOnSelfAssess}
                   quizId={quiz.id}
                   attemptId={attemptId}
                   questionId={currentQuestion.id}

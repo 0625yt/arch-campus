@@ -45,9 +45,10 @@ export function nextLoopState(current: LoopState | null, event: LoopEvent): Loop
       stage: "retry",
       dueAt: kstDayStart(event.at, 1),
       misses: (current?.misses ?? 0) + 1,
-      // A fresh twin (other numbers again) is made for the next round.
-      twinQuizId: null,
-      twinQuestionId: null,
+      // The last twin stays linked while in "retry" (a self-accepted twin can still find its
+      // original); moving on to "twin" again clears it, so the next round gets a fresh twin.
+      twinQuizId: current?.twinQuizId ?? null,
+      twinQuestionId: current?.twinQuestionId ?? null,
       graduatedAt: null,
       lastGradedAt: at,
     };
@@ -65,6 +66,31 @@ export function nextLoopState(current: LoopState | null, event: LoopEvent): Loop
   if (event.via === "twin" && current.stage === "twin" && reached)
     return { ...current, stage: "graduated", graduatedAt: at, lastGradedAt: at };
   return null;
+}
+
+/**
+ * The student accepted their own answer as right (self-assessment) after it was graded wrong.
+ * Returns the new state, "delete" when that miss was the only one (the loop never should
+ * have opened), or null for no change. Undoing the acceptance is just a miss again.
+ */
+export function acceptedLoopState(
+  current: LoopState,
+  at: Date,
+  via: "original" | "twin",
+): LoopState | "delete" | null {
+  if (current.stage !== "retry") return null;
+  const misses = Math.max(current.misses - 1, 0);
+  if (via === "twin")
+    return { ...current, stage: "graduated", misses, graduatedAt: at.toISOString() };
+  if (misses === 0) return "delete";
+  return {
+    ...current,
+    stage: "twin",
+    misses,
+    dueAt: kstDayStart(at, TWIN_DELAY_DAYS),
+    twinQuizId: null,
+    twinQuestionId: null,
+  };
 }
 
 /** Stable per-day order, so a reload shows the same order but tomorrow's retry differs. */

@@ -4,7 +4,7 @@ import { listUpcomingEvents } from "@/lib/data/events";
 import { dateKeyToDayNumber, kstDateKey } from "@/lib/kst";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
-import { type LoopStage, type LoopState, nextLoopState } from "@/lib/wrong-loop";
+import { acceptedLoopState, type LoopStage, type LoopState, nextLoopState } from "@/lib/wrong-loop";
 
 /**
  * Storage for the wrong-answer graduation loop (supabase/migrations/0064). Every query is
@@ -160,6 +160,65 @@ export async function applyWrongLoop(opts: {
   } catch {
     // Error details can carry row data: log only that it failed.
     console.error("[wrong-loop] failed");
+  }
+}
+
+/**
+ * Self-assessment on one answer. Accepting undoes the miss the grader recorded; undoing the
+ * acceptance records the miss again. Failures are logged and swallowed like applyWrongLoop.
+ */
+export async function applySelfAssessedLoop(opts: {
+  ownerId: string;
+  quizId: string;
+  questionId: number;
+  accepted: boolean;
+  topic?: string | null;
+}): Promise<void> {
+  if (!opts.accepted) {
+    await applyWrongLoop({
+      ownerId: opts.ownerId,
+      quizId: opts.quizId,
+      grades: [{ questionId: opts.questionId, correct: false, topic: opts.topic }],
+    });
+    return;
+  }
+  try {
+    const admin = getAdminSupabase();
+    const [twins, originals] = await Promise.all([
+      admin
+        .from("wrong_answer_progress")
+        .select(PROGRESS_COLUMNS)
+        .eq("owner_id", opts.ownerId)
+        .eq("twin_quiz_id", opts.quizId)
+        .eq("twin_question_id", opts.questionId),
+      admin
+        .from("wrong_answer_progress")
+        .select(PROGRESS_COLUMNS)
+        .eq("owner_id", opts.ownerId)
+        .eq("quiz_id", opts.quizId)
+        .eq("question_id", opts.questionId),
+    ]);
+    if (twins.error || originals.error) {
+      console.error("[wrong-loop] self-assess read failed");
+      return;
+    }
+    const twinOf = (twins.data as ProgressRow[] | null)?.[0];
+    const row = twinOf ?? (originals.data as ProgressRow[] | null)?.[0];
+    if (!row) return;
+    const at = new Date();
+    const next = acceptedLoopState(toState(row), at, twinOf ? "twin" : "original");
+    if (!next) return;
+    const query = admin.from("wrong_answer_progress");
+    const { error } =
+      next === "delete"
+        ? await query.delete().eq("id", row.id).eq("owner_id", opts.ownerId)
+        : await query
+            .update(toColumns(next, at.toISOString()))
+            .eq("id", row.id)
+            .eq("owner_id", opts.ownerId);
+    if (error) console.error("[wrong-loop] self-assess write failed");
+  } catch {
+    console.error("[wrong-loop] self-assess failed");
   }
 }
 

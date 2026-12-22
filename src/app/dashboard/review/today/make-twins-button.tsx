@@ -6,7 +6,14 @@ import { useState } from "react";
 import { clientErrorMessage } from "@/lib/client-error";
 
 /** Makes today's similar new questions on tap: the only AI cost in the retry loop. */
-export function MakeTwinsButton({ count }: { count: number }) {
+export function MakeTwinsButton({
+  count,
+  refreshAfter = true,
+}: {
+  count: number;
+  /** Off while a block is open: a refresh would rebuild it and drop the answers in progress. */
+  refreshAfter?: boolean;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +40,9 @@ export function MakeTwinsButton({ count }: { count: number }) {
         setNote(
           `${json.made}문제를 만들었어요. 남은 ${json.skipped}문제는 다시 눌러 만들어 주세요.`,
         );
-      router.refresh();
+      if (refreshAfter) router.refresh();
+      else if (json.made > 0 && json.skipped === 0)
+        setNote(`${json.made}문제를 만들었어요. 지금 묶음을 마친 뒤 이어서 풀 수 있어요.`);
     } catch (cause) {
       setError(clientErrorMessage(cause, "연결을 확인하고 다시 눌러 주세요."));
     } finally {

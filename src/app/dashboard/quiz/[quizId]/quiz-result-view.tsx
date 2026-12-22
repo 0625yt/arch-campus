@@ -203,6 +203,7 @@ export function QuizResultView({
             <ResultCard q={q} idx={idx + 1} />
             {attemptId && q.submitted && (
               <SelfAssessmentControl
+                refreshOnChange={!continueHref}
                 quizId={quizId}
                 attemptId={attemptId}
                 questionId={q.id}

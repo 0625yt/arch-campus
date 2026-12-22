@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  acceptedLoopState,
   buildTodaySession,
   groupLoopByTopic,
   kstDayStart,
@@ -44,7 +45,13 @@ describe("nextLoopState", () => {
 
     const linked = { ...state, twinQuizId: "twin-quiz", twinQuestionId: 1 };
     const missed = nextLoopState(linked, { correct: false, at: day6, via: "twin" }) as LoopState;
-    expect(missed).toMatchObject({ stage: "retry", misses: 2, twinQuizId: null });
+    expect(missed).toMatchObject({ stage: "retry", misses: 2, twinQuizId: "twin-quiz" });
+    // Back to "twin" later clears the old link, so the next round gets a fresh twin.
+    const later = new Date(Date.parse(missed.dueAt) + 3600_000);
+    expect(nextLoopState(missed, { correct: true, at: later, via: "original" })).toMatchObject({
+      stage: "twin",
+      twinQuizId: null,
+    });
 
     const graduated = nextLoopState(linked, { correct: true, at: day6, via: "twin" });
     expect(graduated).toMatchObject({ stage: "graduated", graduatedAt: day6.toISOString() });
@@ -55,6 +62,24 @@ describe("nextLoopState", () => {
       graduatedAt: null,
       misses: 2,
     });
+  });
+});
+
+describe("acceptedLoopState", () => {
+  const retry = nextLoopState(null, { correct: false, at, via: "original" }) as LoopState;
+  it("closes a loop opened by a single miss the student accepted as right", () => {
+    expect(acceptedLoopState(retry, at, "original")).toBe("delete");
+  });
+  it("moves an earlier-missed question on to its twin", () => {
+    const again = { ...retry, misses: 2 };
+    expect(acceptedLoopState(again, at, "original")).toMatchObject({ stage: "twin", misses: 1 });
+  });
+  it("graduates when the accepted answer was on the twin", () => {
+    const reset = { ...retry, misses: 2, twinQuizId: "tq", twinQuestionId: 1 };
+    expect(acceptedLoopState(reset, at, "twin")).toMatchObject({ stage: "graduated", misses: 1 });
+  });
+  it("leaves other stages alone", () => {
+    expect(acceptedLoopState({ ...retry, stage: "twin" }, at, "original")).toBeNull();
   });
 });
 

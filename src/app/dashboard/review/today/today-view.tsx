@@ -61,7 +61,7 @@ export function TodaySessionView({
             며칠 전 다시 맞힌 {session.waitingTwins}문제를 숫자·조건만 바꿔 새로 내요. 정답만 외운
             건지 확인하는 단계예요.
           </p>
-          <MakeTwinsButton count={session.waitingTwins} />
+          <MakeTwinsButton count={session.waitingTwins} refreshAfter={!current} />
         </section>
       )}
 
