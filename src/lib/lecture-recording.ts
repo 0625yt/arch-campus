@@ -189,6 +189,21 @@ export function parseTranscriptLines(raw: string, window: TranscribeWindow): Tra
   return segments;
 }
 
+/**
+ * The sentence being spoken at `time`; -1 before the first one. The small lead keeps the
+ * tapped sentence lit when a seek lands a fraction of a second early.
+ */
+export function activeSegmentIndex(segments: TranscriptSegmentT[], time: number): number {
+  let low = 0;
+  let high = segments.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (segments[middle].start <= time + 0.3) low = middle + 1;
+    else high = middle;
+  }
+  return low - 1;
+}
+
 export function mergeTranscripts(parts: TranscriptSegmentT[][]): TranscriptSegmentT[] {
   return parts
     .flat()
