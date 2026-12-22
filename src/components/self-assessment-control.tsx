@@ -9,6 +9,7 @@ export function SelfAssessmentControl({
   correct,
   selfAssessed,
   onChange,
+  refreshOnChange = true,
 }: {
   quizId: string;
   attemptId: string;
@@ -16,6 +17,8 @@ export function SelfAssessmentControl({
   correct: boolean;
   selfAssessed?: boolean;
   onChange?: (result: GradedResult) => void;
+  /** Off in today's loop session: a refresh rebuilds the block and would drop the open answers. */
+  refreshOnChange?: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -33,7 +36,7 @@ export function SelfAssessmentControl({
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "저장하지 못했어요");
       onChange?.(data.result);
-      router.refresh();
+      if (refreshOnChange) router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "저장하지 못했어요");
     } finally {

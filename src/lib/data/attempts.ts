@@ -355,7 +355,9 @@ export async function listWrongItems(opts: {
 
   return latestWrong.flatMap((activity): WrongItem[] => {
     const quiz = quizMap.get(activity.quizId);
-    if (!quiz) return [];
+    // A missed twin already sent its original back to "retry": listing it too would count
+    // the same mistake twice.
+    if (!quiz || quiz.mode === "twin") return [];
     const question = quiz.questions.find((item) => item.id === activity.result.questionId);
     return [
       {
@@ -543,6 +545,8 @@ interface QuizAttemptMetadata {
   materialId: string | null;
   courseId: string | null;
   title: string;
+  /** "twin": similar questions of the wrong-answer loop. */
+  mode: string;
   questions: Array<{ id: number; topic: string }>;
 }
 
@@ -558,7 +562,7 @@ async function loadQuizMetadata(
     const ids = quizIds.slice(offset, offset + 200);
     const { data, error } = await admin
       .from("quizzes")
-      .select("id, material_id, course_id, title, questions")
+      .select("id, material_id, course_id, title, mode, questions")
       .eq("owner_id", ownerId)
       .in("id", ids);
     if (error || !data) continue;
@@ -568,6 +572,7 @@ async function loadQuizMetadata(
         materialId: row.material_id,
         courseId: row.course_id,
         title: row.title,
+        mode: row.mode,
         questions: parsed.success
           ? parsed.data
           : (z.array(ExamExtractedQuestion).safeParse(row.questions).data ?? []).map(
