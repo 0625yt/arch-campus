@@ -34,7 +34,7 @@ export function lectureSteps(now: "upload" | "transcribe" | "organize", audio = 
 const mb = (bytes: number) => (bytes / 1024 / 1024).toFixed(1);
 
 function percentOf(upload: LectureUploadState): number {
-  if (upload.phase === "starting" || upload.phase === "done") return 100;
+  if (upload.uploaded || upload.phase === "done") return 100;
   return upload.total ? Math.min(100, Math.floor((upload.loaded / upload.total) * 100)) : 0;
 }
 
@@ -42,6 +42,21 @@ function etaText(seconds: number): string {
   return seconds < 60
     ? `약 ${Math.max(5, seconds)}초 남음`
     : `약 ${Math.ceil(seconds / 60)}분 남음`;
+}
+
+function headlineOf(upload: LectureUploadState): string {
+  switch (upload.phase) {
+    case "failed":
+      return upload.uploaded ? "정리를 시작하지 못했어요" : "녹음을 올리지 못했어요";
+    case "done":
+      return "녹음을 다 올렸어요";
+    case "saving":
+      return "올릴 준비를 하는 중이에요";
+    case "starting":
+      return "정리를 시작하는 중이에요";
+    default:
+      return percentOf(upload) >= 100 ? "거의 다 됐어요" : "녹음을 올리는 중이에요";
+  }
 }
 
 function Bar({ percent, failed }: { percent: number; failed: boolean }) {
@@ -59,15 +74,6 @@ function Bar({ percent, failed }: { percent: number; failed: boolean }) {
 export function LectureUploadCard({ upload }: { upload: LectureUploadState }) {
   const percent = percentOf(upload);
   const failed = upload.phase === "failed";
-  const headline = failed
-    ? "올리지 못했어요"
-    : upload.phase === "saving"
-      ? "올릴 준비를 하는 중이에요"
-      : upload.phase === "uploading"
-        ? percent >= 100
-          ? "거의 다 됐어요"
-          : "녹음을 올리는 중이에요"
-        : "정리를 시작하는 중이에요";
   return (
     <section
       className="rounded-xl border border-line bg-bg p-5 sm:p-6"
@@ -79,9 +85,7 @@ export function LectureUploadCard({ upload }: { upload: LectureUploadState }) {
         className="mx-auto max-w-md"
       />
       <div className="mt-6 flex items-baseline gap-3">
-        <h2 className="min-w-0 flex-1 text-base font-semibold text-fg" role="status">
-          {headline}
-        </h2>
+        <h2 className="min-w-0 flex-1 text-base font-semibold text-fg">{headlineOf(upload)}</h2>
         {upload.uploadAudio && !failed ? (
           <span className="shrink-0 text-2xl font-semibold tabular-nums text-fg">{percent}%</span>
         ) : null}
@@ -119,7 +123,7 @@ export function LectureUploadCard({ upload }: { upload: LectureUploadState }) {
               onClick={retryLectureUpload}
               className="inline-flex min-h-11 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent"
             >
-              다시 올리기
+              {upload.uploaded || !upload.uploadAudio ? "다시 시도" : "다시 올리기"}
             </button>
           ) : null}
           <button
@@ -138,8 +142,21 @@ export function LectureUploadCard({ upload }: { upload: LectureUploadState }) {
 /** Thin strip under the top bar on every other dashboard page. */
 export function LectureUploadStrip() {
   const upload = useLectureUpload();
+  return (
+    <>
+      <p className="sr-only" role="status">
+        {upload ? headlineOf(upload) : ""}
+      </p>
+      <StripBody upload={upload} />
+    </>
+  );
+}
+
+function StripBody({ upload }: { upload: LectureUploadState | null }) {
   const pathname = usePathname();
-  if (!upload || pathname.endsWith("/lectures")) return null;
+  if (!upload) return null;
+  // The course's own lectures page shows the full card instead.
+  if (pathname === `/dashboard/study/${upload.courseId}/lectures`) return null;
   // The finished lecture's own page already shows what happens next.
   if (upload.phase === "done" && upload.href?.split("?")[0] === pathname) return null;
   const percent = percentOf(upload);
@@ -157,13 +174,13 @@ export function LectureUploadStrip() {
           <span
             className={failed ? "shrink-0 font-semibold text-urgent" : "shrink-0 font-semibold"}
           >
-            {failed ? "녹음을 올리지 못했어요" : done ? "녹음을 다 올렸어요" : "녹음 올리는 중"}
+            {headlineOf(upload)}
           </span>
           <span className="hidden min-w-0 flex-1 truncate text-fg-muted sm:block">
             {upload.title}
           </span>
           <span className="ml-auto shrink-0 tabular-nums text-accent">
-            {failed ? "다시 올리기" : done ? "정리 보기" : upload.uploadAudio ? `${percent}%` : ""}
+            {failed ? "다시 시도" : done ? "정리 보기" : upload.uploadAudio ? `${percent}%` : ""}
           </span>
         </Link>
         {done ? (

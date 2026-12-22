@@ -36,6 +36,8 @@ export interface LectureUploadState {
   title: string;
   phase: LectureUploadPhase;
   uploadAudio: boolean;
+  /** The audio is on the server; only starting the notes is left. */
+  uploaded: boolean;
   loaded: number;
   total: number;
   /** Seconds left, once the speed is known. */
@@ -184,9 +186,10 @@ async function run(current: Job) {
   set({
     courseId: input.courseId,
     title: input.title,
-    phase: current.created ? "uploading" : "saving",
+    phase: "saving",
     uploadAudio: input.uploadAudio,
-    loaded: 0,
+    uploaded: current.uploaded,
+    loaded: current.uploaded ? input.blob.size : 0,
     total: input.blob.size,
     etaSeconds: null,
     stalled: false,
@@ -226,12 +229,13 @@ async function run(current: Job) {
     const { id, upload } = current.created;
 
     // A transcript file has no audio to keep on the device.
-    const savedLocally = input.transcriptFile
-      ? true
-      : await saveLectureAudio(id, input.blob)
-          .then(() => true)
-          .catch(() => false);
-    if (!input.transcriptFile) await saveLecturePeaks(id, input.peaks).catch(() => undefined);
+    let savedLocally = true;
+    if (!input.transcriptFile) {
+      savedLocally = await saveLectureAudio(id, input.blob)
+        .then(() => true)
+        .catch(() => false);
+      await saveLecturePeaks(id, input.peaks).catch(() => undefined);
+    }
     if (!live()) return void discard(current);
 
     if (input.uploadAudio && upload && !current.uploaded) {
@@ -242,6 +246,7 @@ async function run(current: Job) {
         normalizeAudioMime(input.mimeType, input.filename) ?? "audio/webm",
       );
       current.uploaded = true;
+      patch({ uploaded: true });
     }
     if (!live()) return void discard(current);
 
@@ -250,16 +255,17 @@ async function run(current: Job) {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: "{}",
-    }).catch(() => ({ ok: false }));
-    // The draft is the only copy until the device save or the server run succeeds.
-    // Only a recording (live or recovered) is the draft; uploaded files leave it alone.
-    if (input.source === "record" && (savedLocally || started.ok)) {
+    });
+    // The list hides a lecture until processing starts, so stay here and offer a retry.
+    // The server answers ok when an earlier try already started it.
+    if (!started.ok)
+      throw new Error(started.error ?? "정리를 시작하지 못했어요. 다시 시도해 주세요.");
+    // The draft is the only copy until it is saved here and the run starts. Only a recording (live or
+    // recovered) is the draft; uploaded files leave it alone.
+    if (input.source === "record" && savedLocally)
       await clearDraft(input.courseId).catch(() => undefined);
-    }
     if (job !== current) return;
-    const href = `/dashboard/study/${input.courseId}/lectures/${id}`;
-    // The recording is saved either way; the detail page lets the student retry the notes.
-    patch({ phase: "done", href: started.ok ? href : `${href}?notice=retry` });
+    patch({ phase: "done", href: `/dashboard/study/${input.courseId}/lectures/${id}` });
     job = null;
   } catch (e) {
     if (!live()) return void discard(current);
@@ -282,9 +288,9 @@ async function discard(current: Job) {
   await deleteLectureAudio(id).catch(() => undefined);
 }
 
+/** false while another lecture is going up or waiting for a retry; it is never dropped silently. */
 export function startLectureUpload(input: LectureUploadInput): boolean {
-  if (isLectureUploadActive(state)) return false;
-  if (job) void discard(job);
+  if (job) return false;
   job = { input, created: null, uploaded: false, cancelled: false, xhr: null };
   void run(job);
   return true;

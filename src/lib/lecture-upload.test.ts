@@ -1,6 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { activeSegmentIndex } from "./lecture-recording";
-import { estimateEta, isAlreadyUploaded } from "./lecture-upload";
+import {
+  cancelLectureUpload,
+  estimateEta,
+  getLectureUpload,
+  isAlreadyUploaded,
+  type LectureUploadInput,
+  startLectureUpload,
+} from "./lecture-upload";
 
 describe("activeSegmentIndex", () => {
   const segments = [
@@ -32,5 +39,48 @@ describe("lecture upload helpers", () => {
     expect(isAlreadyUploaded(400, '{"statusCode":"409","error":"Duplicate"}')).toBe(true);
     expect(isAlreadyUploaded(400, '{"error":"InvalidJWT"}')).toBe(false);
     expect(isAlreadyUploaded(500, "")).toBe(false);
+  });
+});
+
+describe("cancelling an upload", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("removes the server row, frees the slot and never starts processing", async () => {
+    const calls: string[] = [];
+    let answerCreate: (value: unknown) => void = () => undefined;
+    vi.stubGlobal("window", { addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    vi.stubGlobal("document", { addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    vi.stubGlobal("navigator", {});
+    vi.stubGlobal("fetch", (url: string, init: { method: string }) => {
+      calls.push(`${init.method} ${url}`);
+      if (url === "/api/lectures") {
+        return new Promise((resolve) => {
+          answerCreate = () => resolve({ json: async () => ({ ok: true, id: "a", upload: null }) });
+        });
+      }
+      return Promise.resolve({ json: async () => ({ ok: true }) });
+    });
+    const input: LectureUploadInput = {
+      courseId: "c",
+      title: "t",
+      source: "upload",
+      filename: "a.txt",
+      mimeType: "text/plain",
+      blob: new Blob(["x"]),
+      durationSeconds: 1,
+      recordedAt: new Date(0).toISOString(),
+      bookmarks: [],
+      live: [],
+      peaks: [],
+      uploadAudio: false,
+      transcriptFile: true,
+    };
+    expect(startLectureUpload(input)).toBe(true);
+    expect(startLectureUpload(input)).toBe(false);
+    cancelLectureUpload();
+    expect(getLectureUpload()).toBeNull();
+    answerCreate(null);
+    await vi.waitFor(() => expect(calls).toContain("DELETE /api/lectures/a"));
+    expect(calls.some((call) => call.includes("process"))).toBe(false);
   });
 });

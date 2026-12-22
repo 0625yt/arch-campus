@@ -118,8 +118,16 @@ test("녹음을 올리는 동안 진행 상황을 보여주고 실패하면 다�
     }
     return route.fulfill({ status: 200, body: "{}" });
   });
-  await page.route("**/api/lectures/lec-1/process", (route) =>
-    route.fulfill({ json: { ok: true } }),
+  let starts = 0;
+  await page.route("**/api/lectures/lec-1/process", (route) => {
+    starts += 1;
+    return starts === 1
+      ? route.fulfill({ status: 429, json: { ok: false, error: "잠시 뒤에 다시 시도해 주세요." } })
+      : route.fulfill({ json: { ok: true } });
+  });
+  // The lecture page itself needs a signed-in session; only the address matters here.
+  await page.route(/\/lectures\/lec-1(\?|$)/, (route) =>
+    route.fulfill({ contentType: "text/html", body: "lecture" }),
   );
   await page.addInitScript(() => localStorage.setItem("arch:lecture-recording-consent:v1", "yes"));
   await page.goto("/dev/campus-preview?view=lectures");
@@ -146,9 +154,14 @@ test("녹음을 올리는 동안 진행 상황을 보여주고 실패하면 다�
   await expect(card.getByRole("list", { name: "녹음 정리 단계" })).toBeVisible();
   await expect(card.getByText(/%$/)).toBeVisible();
   release();
-  await expect(card.getByText("올리지 못했어요", { exact: true })).toBeVisible();
+  await expect(card.getByRole("heading", { name: "녹음을 올리지 못했어요" })).toBeVisible();
   await card.getByRole("button", { name: "다시 올리기" }).click();
-  await page.waitForURL(/\/lectures\/lec-1|\/login/);
+  // The audio is up but the notes did not start: the retry must not send the file again.
+  await expect(card.getByRole("heading", { name: "정리를 시작하지 못했어요" })).toBeVisible();
+  await expect(card.getByText("잠시 뒤에 다시 시도해 주세요.")).toBeVisible();
+  await card.getByRole("button", { name: "다시 시도" }).click();
+  await page.waitForURL("**/dashboard/study/preview-structures/lectures/lec-1");
   expect(creates).toBe(1);
   expect(puts).toBe(2);
+  expect(starts).toBe(2);
 });

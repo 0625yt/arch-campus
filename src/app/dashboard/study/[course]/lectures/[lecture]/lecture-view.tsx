@@ -57,13 +57,15 @@ export function LectureView({
   const [linked, setLinked] = useState<string[]>(initial.linkedMaterialIds);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(
-    notice === "retry"
+    notice === "retry" || initial.status === "uploading"
       ? "녹음은 저장됐지만 정리를 시작하지 못했어요. 아래에서 다시 시도해 주세요."
       : null,
   );
   const player = useLecturePlayer(recording.id, recording.durationSeconds);
 
-  const processing = recording.status === "processing" || recording.status === "uploading";
+  const processing = recording.status === "processing";
+  // Saved, but nothing is running yet: offer the retry instead of a progress message.
+  const notStarted = recording.status === "uploading";
 
   useEffect(() => {
     if (!processing) return;
@@ -183,12 +185,14 @@ export function LectureView({
           </p>
         </div>
       ) : null}
-      {recording.errorMessage || message ? (
+      {recording.errorMessage || message || notStarted ? (
         <div
           className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-urgent-soft px-4 py-3 text-sm text-fg"
           role="alert"
         >
-          <span className="mr-auto">{message ?? recording.errorMessage}</span>
+          <span className="mr-auto">
+            {message ?? recording.errorMessage ?? "아직 정리를 시작하지 않았어요."}
+          </span>
           {!processing ? (
             <button
               type="button"
@@ -233,9 +237,7 @@ export function LectureView({
                 </h2>
                 <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-fg">
                   {notes.summary.map((line) => (
-                    <li key={line}>
-                      {line}
-                    </li>
+                    <li key={line}>{line}</li>
                   ))}
                 </ul>
               </section>

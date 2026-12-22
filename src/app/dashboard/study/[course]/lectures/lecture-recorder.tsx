@@ -115,7 +115,9 @@ export function LectureRecorder({
   const [title, setTitle] = useState("");
   const [mode, setMode] = useState<"gemini" | "live">("gemini");
   const [opening, setOpening] = useState(false);
-  const upload = useLectureUpload();
+  const anyUpload = useLectureUpload();
+  // Another course's upload stays in the strip on top; this page keeps working.
+  const upload = anyUpload?.courseId === courseId ? anyUpload : null;
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLInputElement>(null);
@@ -261,7 +263,7 @@ export function LectureRecorder({
     if (!pending) return;
     setError(null);
     const transcriptFile = Boolean(pending.transcript);
-    startLectureUpload({
+    const started = startLectureUpload({
       courseId,
       title: title.trim() || defaultTitle(courseName, pending.startedAt),
       source: pending.source,
@@ -276,6 +278,9 @@ export function LectureRecorder({
       uploadAudio: !transcriptFile && mode === "gemini",
       transcriptFile,
     });
+    if (!started) {
+      setError("다른 강의를 올리는 중이에요. 그 강의를 마친 뒤에 다시 눌러 주세요.");
+    }
   }
 
   // Open the lecture only when this page watched the upload finish.
