@@ -52,6 +52,8 @@ interface Pending {
   live: TranscriptSegmentT[];
   peaks: number[];
   mutedSeconds?: number;
+  /** Audio our own recorder made; a picked file is never played back here. */
+  recorded?: Blob;
   /** Set for an uploaded transcript file (txt·srt·vtt): no audio, nothing to transcribe. */
   transcript?: { timed: boolean };
 }
@@ -87,14 +89,13 @@ function readAudioDuration(file: Blob): Promise<number> {
 }
 
 /** Lets the student hear the recording before it is transcribed, and says if sound is missing. */
-function RecordingCheck({ pending }: { pending: Pending }) {
+function RecordingCheck({ recorded, muted }: { recorded: Blob; muted: number }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
-    const next = URL.createObjectURL(pending.blob);
+    const next = URL.createObjectURL(recorded);
     setUrl(next);
     return () => URL.revokeObjectURL(next);
-  }, [pending.blob]);
-  const muted = pending.mutedSeconds ?? 0;
+  }, [recorded]);
   return (
     <div className="mt-4">
       {url ? (
@@ -169,6 +170,7 @@ export function LectureRecorder({
     setDraftInfo(null);
     review({
       blob,
+      recorded: blob,
       mimeType: draft.mimeType,
       filename: "recording",
       durationSeconds: Math.max(1, draft.elapsedSeconds),
@@ -199,7 +201,7 @@ export function LectureRecorder({
   async function stopRecording() {
     const finished = await recorder.stop();
     if (!finished) return;
-    review({ ...finished, filename: "recording", source: "record" });
+    review({ ...finished, recorded: finished.blob, filename: "recording", source: "record" });
   }
 
   // The microphone went away mid-class: go straight to what was captured so far.
@@ -210,7 +212,12 @@ export function LectureRecorder({
   });
   useEffect(() => {
     if (!cutOff) return;
-    reviewRef.current({ ...cutOff, filename: "recording", source: "record" });
+    reviewRef.current({
+      ...cutOff,
+      recorded: cutOff.blob,
+      filename: "recording",
+      source: "record",
+    });
     setError("마이크 연결이 끊겨서 녹음이 끝났어요. 여기까지 담은 건 그대로 있어요.");
   }, [cutOff]);
 
@@ -394,7 +401,9 @@ export function LectureRecorder({
           {formatClock(pending.durationSeconds)}
           {pending.bookmarks.length ? ` · 중요 표시 ${pending.bookmarks.length}개` : ""}
         </p>
-        {pending.source === "record" ? <RecordingCheck pending={pending} /> : null}
+        {pending.recorded ? (
+          <RecordingCheck recorded={pending.recorded} muted={pending.mutedSeconds ?? 0} />
+        ) : null}
         <label htmlFor={titleId} className="mt-4 block text-sm font-medium text-fg">
           제목
         </label>
