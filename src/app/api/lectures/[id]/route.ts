@@ -4,6 +4,7 @@ import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import {
   getLectureRecording,
   getLectureRow,
+  isLectureProcessing,
   removeLectureAudio,
   updateLectureRow,
 } from "@/lib/data/lecture-recordings";
@@ -86,6 +87,17 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
     return NextResponse.json({ ok: false, error: "잘못된 주소예요." }, { status: 400 });
   const row = await getLectureRow(ownerId, id.data);
   if (!row) return NextResponse.json({ ok: true });
+  // A live run holds this month's reserved minutes and is already paying the AI provider;
+  // deleting it would free those minutes for another recording before the bill is logged.
+  if (isLectureProcessing(row)) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "정리 중인 녹음은 끝난 뒤에 지울 수 있어요. 잠시 후 다시 시도해 주세요.",
+      },
+      { status: 409 },
+    );
+  }
   if (row.storage_path && !row.audio_deleted_at) {
     // Keep the row if the audio could not be removed, so it is not orphaned in storage.
     if (!(await removeLectureAudio(row.storage_path, ownerId))) {

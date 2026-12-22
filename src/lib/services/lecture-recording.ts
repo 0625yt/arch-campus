@@ -11,6 +11,7 @@ import {
   transcribeAudioFile,
 } from "@/lib/claude";
 import {
+  getLectureMinutesUsage,
   getLectureRow,
   LECTURE_AUDIO_BUCKET,
   listCourseMaterialsForLecture,
@@ -66,23 +67,26 @@ async function logGeneration(opts: {
   payload: Record<string, unknown>;
   errorMessage?: string;
 }): Promise<Logged> {
-  const { error } = await getAdminSupabase()
-    .from("generations")
-    .insert({
-      owner_id: opts.ownerId,
-      tool: opts.tool,
-      model_id: opts.modelId,
-      model_provider: getModelVendor(opts.modelId),
-      status: opts.status,
-      input_tokens: opts.usage.inputTokens,
-      output_tokens: opts.usage.outputTokens,
-      cache_read_tokens: opts.usage.cacheReadTokens,
-      cache_creation_tokens: opts.usage.cacheCreationTokens,
-      cost_usd: opts.costUsd,
-      error_message: opts.errorMessage?.slice(0, 500) ?? null,
-      payload: opts.payload,
-    });
-  if (error) console.error("[lecture] generation log failed", error.message);
+  const row = {
+    owner_id: opts.ownerId,
+    tool: opts.tool,
+    model_id: opts.modelId,
+    model_provider: getModelVendor(opts.modelId),
+    status: opts.status,
+    input_tokens: opts.usage.inputTokens,
+    output_tokens: opts.usage.outputTokens,
+    cache_read_tokens: opts.usage.cacheReadTokens,
+    cache_creation_tokens: opts.usage.cacheCreationTokens,
+    cost_usd: opts.costUsd,
+    error_message: opts.errorMessage?.slice(0, 500) ?? null,
+    payload: opts.payload,
+  };
+  const { error } = await getAdminSupabase().from("generations").insert(row);
+  if (error) {
+    // This row is what the monthly minutes count; try once more before giving up.
+    const retry = await getAdminSupabase().from("generations").insert(row);
+    if (retry.error) console.error("[lecture] generation log failed", retry.error.message);
+  }
   return { costUsd: opts.costUsd };
 }
 
@@ -150,16 +154,48 @@ async function transcribeWithGemini(opts: {
       const range = whole
         ? "녹음 전체를 받아쓰세요."
         : `녹음 중 ${formatClock(window.start)}부터 ${formatClock(window.end)}까지만 받아쓰세요. 시각은 녹음 맨 처음 기준 절대 시각으로 적으세요.`;
-      const result = await generateWithAudio({
-        tool: "lecture-transcribe",
-        rulePrompt,
-        fileUri: file.uri,
-        mediaType,
-        userText: range,
-        maxTokens: 32_000,
-        timeoutMs: 200_000,
-        abortSignal: opts.signal,
-      });
+      let result: Awaited<ReturnType<typeof generateWithAudio>>;
+      try {
+        result = await generateWithAudio({
+          tool: "lecture-transcribe",
+          rulePrompt,
+          fileUri: file.uri,
+          mediaType,
+          userText: range,
+          maxTokens: 32_000,
+          timeoutMs: 200_000,
+          abortSignal: opts.signal,
+        });
+      } catch (error) {
+        // As on the STT path: a timeout or late failure may already be billed, so the
+        // attempt counts against the month and a retry cannot run up free cost.
+        if (!(error instanceof Error && /HTTP 4\d\d|status code 4\d\d/.test(error.message))) {
+          const modelId = getAudioModelIdFor("lecture-transcribe");
+          const audioTokens = audioInputTokens(opts.durationSeconds);
+          const usage = {
+            inputTokens: audioTokens,
+            outputTokens: 0,
+            cacheReadTokens: 0,
+            cacheCreationTokens: 0,
+          };
+          await logGeneration({
+            ownerId: opts.ownerId,
+            tool: "lecture-transcribe",
+            modelId,
+            usage,
+            costUsd: estimateAudioCost(usage, modelId, audioTokens),
+            status: "error",
+            payload: {
+              recordingId: opts.recordingId,
+              window,
+              billedSeconds: Math.ceil(audioTokens / 32),
+              assumedBilled: true,
+            },
+            errorMessage: error instanceof Error ? error.message : String(error),
+          });
+        }
+        throw error;
+      }
       // Bill from what Gemini actually counted, not the length the client declared.
       const audioTokens = Math.max(
         result.usage.inputTokens,
@@ -190,7 +226,9 @@ async function transcribeWithGemini(opts: {
         result.finishReason === "length" &&
         continuations < 2 &&
         last > window.start &&
-        last < window.end - 60
+        last < window.end - 60 &&
+        // Each pass resends the whole file, but only one pass was reserved at the claim.
+        (await canAffordAnotherPass(opts.ownerId, opts.recordingId, opts.durationSeconds))
       ) {
         continuations += 1;
         windows.splice(w + 1, 0, { start: last + 1, end: window.end });
@@ -199,6 +237,23 @@ async function transcribeWithGemini(opts: {
     return { segments: mergeTranscripts(parts), costUsd };
   } finally {
     if (file) await deleteGeminiFile(file.name);
+  }
+}
+
+/**
+ * Another full-file pass fits this month's minutes. Counts billed rows (this recording's
+ * finished passes included) and other recordings in flight, not this one's reservation.
+ */
+async function canAffordAnotherPass(
+  ownerId: string,
+  recordingId: string,
+  durationSeconds: number,
+): Promise<boolean> {
+  try {
+    const usage = await getLectureMinutesUsage(ownerId, new Date(), recordingId);
+    return Math.ceil(durationSeconds / 60) <= usage.remainingMinutes;
+  } catch {
+    return false;
   }
 }
 

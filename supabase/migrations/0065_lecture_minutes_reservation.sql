@@ -8,8 +8,10 @@
 -- Now: one service_role function takes a per-user lock, sums billed seconds
 -- (generations, tool lecture-transcribe, payload.billedSeconds) plus recordings that
 -- are being transcribed right now, and claims the recording only if it fits. The
--- in-flight recording counts as reserved until its billed row is written (the worker
--- writes generations before it moves the stage away from 'transcribing').
+-- in-flight recording counts as reserved while it is transcribing: the worker writes
+-- its generations row (also for timeouts and late failures) before it moves the stage
+-- away from 'transcribing', and a live run cannot be deleted (API returns 409).
+-- Remaining gap: a function killed mid-call stops counting after the stale cutoff.
 
 create or replace function public.lecture_seconds_used(
   p_owner_id uuid,

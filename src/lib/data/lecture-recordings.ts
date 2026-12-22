@@ -42,6 +42,11 @@ export interface LectureRecordingView extends LectureRecordingSummary {
 const SUMMARY_COLUMNS =
   "id, course_id, title, source, recorded_at, duration_seconds, status, stage, error_message, storage_path, audio_deleted_at, processing_started_at, notes";
 
+/** A run that is still alive (not stale). Its reserved minutes must not be released. */
+export function isLectureProcessing(row: Pick<Row, "status" | "processing_started_at">): boolean {
+  return row.status === "processing" && !isStaleProcessing(row);
+}
+
 function isStaleProcessing(row: Pick<Row, "status" | "processing_started_at">): boolean {
   if (row.status !== "processing" || !row.processing_started_at) return false;
   return Date.now() - new Date(row.processing_started_at).getTime() > LECTURE_STALE_MS;
@@ -163,8 +168,10 @@ export async function updateLectureRow(
 }
 
 /**
- * Claims a recording for processing. The status filter makes concurrent clicks and
- * retries safe: only one request flips uploading/error (or a stale run) to processing.
+ * Claims a recording that already has a transcript for the text step only. The status
+ * filter makes concurrent clicks and retries safe: only one request flips
+ * uploading/error (or a stale run) to processing. Recordings that need transcription
+ * use claimLectureTranscription instead, which also reserves the monthly minutes.
  */
 export async function claimLectureForProcessing(
   ownerId: string,
@@ -178,7 +185,8 @@ export async function claimLectureForProcessing(
     .from("lecture_recordings")
     .update({
       status: "processing",
-      stage: "transcribing",
+      // Text step only: "transcribing" would count the recording as reserved minutes.
+      stage: "organizing",
       error_message: null,
       processing_started_at: now.toISOString(),
       updated_at: now.toISOString(),
@@ -207,12 +215,15 @@ export interface LectureMinutesUsage {
 export async function getLectureMinutesUsage(
   ownerId: string,
   now = new Date(),
+  /** Leave this recording's own in-flight reservation out (its billed rows still count). */
+  excludeRecordingId?: string,
 ): Promise<LectureMinutesUsage> {
   const limitMinutes = readLectureMonthlyMinutes();
   const { data, error } = await getAdminSupabase().rpc("lecture_seconds_used", {
     p_owner_id: ownerId,
     p_month_start: kstMonthStartIso(now),
     p_stale_before: new Date(now.getTime() - LECTURE_STALE_MS).toISOString(),
+    ...(excludeRecordingId ? { p_exclude_recording: excludeRecordingId } : {}),
   });
   if (error) throw new Error("이번 달 받아쓰기 사용량을 확인하지 못했어요.");
   const usedMinutes = Math.ceil((Number(data) || 0) / 60);
