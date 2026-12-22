@@ -1,3 +1,4 @@
+import { FileText, FileUp, PencilLine, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import styles from "./step-rail.module.css";
 
@@ -7,7 +8,19 @@ export type StepTone = "add" | "summary" | "quiz" | "review";
 export type RailStep = { label: string; state: StepState; sub?: string; tone?: StepTone };
 
 const toneStyle = (tone?: StepTone) =>
-  tone ? ({ "--tone": `var(--color-step-${tone})` } as React.CSSProperties) : undefined;
+  tone
+    ? ({
+        "--tone": `var(--color-step-${tone})`,
+        "--tone-ink": `var(--color-step-${tone}-ink)`,
+      } as React.CSSProperties)
+    : undefined;
+
+const TONE_ICONS = { add: FileUp, summary: FileText, quiz: PencilLine, review: RotateCcw };
+
+function ToneIcon({ tone }: { tone: StepTone }) {
+  const Icon = TONE_ICONS[tone];
+  return <Icon size={16} strokeWidth={2.2} aria-hidden />;
+}
 
 const Check = () => (
   <svg
@@ -56,6 +69,8 @@ export function StepRail({
           <span className={styles.dot}>
             {step.state === "done" ? (
               <Check />
+            ) : step.tone ? (
+              <ToneIcon tone={step.tone} />
             ) : step.state === "now" ? (
               <span className={styles.pulse} />
             ) : null}
@@ -94,7 +109,7 @@ export function StepBars({ steps, className }: { steps: RailStep[]; className?: 
           style={toneStyle(step.tone)}
         >
           <span className={styles.miniBar} />
-          {step.label}
+          <span className={styles.miniLabel}>{step.label}</span>
         </li>
       ))}
     </ol>

@@ -38,11 +38,15 @@
   --color-warn-soft: #fef3c7;
   --color-success: #047857;
 
-  /* 공부 4단계(넣기·요약·문제·복습) 구분색 — components/step-rail */
-  --color-step-add: #1d4ed8;
-  --color-step-summary: #0f766e;
-  --color-step-quiz: #b45309;
-  --color-step-review: #a21c7a;
+  /* 공부 4단계(하늘·라벤더·살구·민트) — components/step-rail. -ink는 글자색. */
+  --color-step-add: #3395ff;
+  --color-step-add-ink: #0a66c2;
+  --color-step-summary: #8272f2;
+  --color-step-summary-ink: #5a48c8;
+  --color-step-quiz: #ff9533;
+  --color-step-quiz-ink: #b25800;
+  --color-step-review: #20bd8f;
+  --color-step-review-ink: #067856;
 
   /* 다급함용 — 트렌디 코랄 (형광 빨강 X) */
   --color-urgent: #e0445e;
@@ -227,10 +231,14 @@ html[data-theme="dark"] {
   --color-urgent-strong: #ff8897;
   --color-urgent-soft: rgba(255, 90, 110, 0.18);
   --color-apple-warn-ink: #ffb866;
-  --color-step-add: #79b3ff;
-  --color-step-summary: #4fd1c0;
-  --color-step-quiz: #ffb866;
-  --color-step-review: #f08ccf;
+  --color-step-add: #4ea5ff;
+  --color-step-add-ink: #92c8ff;
+  --color-step-summary: #9a8bff;
+  --color-step-summary-ink: #c0b6ff;
+  --color-step-quiz: #ffa352;
+  --color-step-quiz-ink: #ffc592;
+  --color-step-review: #35d0a2;
+  --color-step-review-ink: #7fe6c4;
   --color-warn: #ffb866;
   --color-warn-soft: rgba(255, 184, 102, 0.16);
 
