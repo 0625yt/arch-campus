@@ -5,6 +5,9 @@ import { MenuSky } from "@/components/menu-sky";
 import { MobileTabBar, MobileTopbar } from "@/components/mobile-nav";
 import type { EventView } from "@/lib/data/events";
 import type { CourseListItem } from "@/lib/data/materials";
+import type { QuizSolveView } from "@/lib/data/quizzes";
+import { DISCRETE_MATH_R3 } from "@/lib/exam-paper/fixtures/discrete-math-r3";
+import { MULTI_SUBJECT_SAMPLE } from "@/lib/exam-paper/fixtures/multi-subject-sample";
 import { kstDateKey } from "@/lib/kst";
 import { CalendarBoard } from "../../dashboard/calendar/calendar-board";
 import styles from "../../dashboard/campus.module.css";
@@ -249,11 +252,52 @@ const homeDemoMemory = {
   ],
 };
 
+/**
+ * `?view=paper&step=N`: the owner's reference paper, answers stripped, starting at blank N.
+ * `&sample=multi`: the multi-subject sample (formulas, chemistry, code, tables, passage).
+ */
+function paperQuiz(step?: string, sample?: string): QuizSolveView {
+  const source = sample === "multi" ? MULTI_SUBJECT_SAMPLE : DISCRETE_MATH_R3;
+  const start = Math.max(0, Number(step ?? 1) - 1) || 0;
+  const header = source[0].paper!.header;
+  const questions = source.slice(start).map((q, index) => {
+    const { compute: _c, recurrence: _r, steps: _s, ...paper } = q.paper!;
+    return {
+      id: q.id,
+      kind: "short-answer" as const,
+      difficulty: q.difficulty,
+      topic: q.topic,
+      stem: q.stem,
+      placeholder: "",
+      paper: index === 0 ? { ...paper, header } : paper,
+    };
+  });
+  return {
+    id: "preview-paper",
+    materialId: null,
+    courseId: null,
+    courseName: sample === "multi" ? "여러 과목" : "이산수학",
+    title: header?.title ?? "연습 시험지",
+    difficulty: "보통",
+    watermark: "",
+    questions,
+    total: questions.length,
+    generationQuality: null,
+    examReport: null,
+  };
+}
+
 /** UI fixtures with fictional IDs. Never served in production. */
 export default async function CampusPreviewPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; chrome?: string; demo?: string }>;
+  searchParams: Promise<{
+    view?: string;
+    chrome?: string;
+    demo?: string;
+    step?: string;
+    sample?: string;
+  }>;
 }) {
   if (process.env.NODE_ENV === "production") notFound();
   const params = await searchParams;
@@ -456,6 +500,21 @@ export default async function CampusPreviewPage({
         <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
           <MenuSky scene="tools" />
           {await ToolsPage({ searchParams: Promise.resolve({}) })}
+        </main>
+        <MobileTabBar />
+      </div>
+    );
+  }
+  if (view === "paper") {
+    return (
+      <div className="flex h-screen-safe flex-col overflow-hidden">
+        <GlobalTopbar />
+        <MobileTopbar />
+        <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
+          <MenuSky quiet />
+          <AppleShell pb="tall">
+            <QuizSolver quiz={paperQuiz(params.step, params.sample)} />
+          </AppleShell>
         </main>
         <MobileTabBar />
       </div>

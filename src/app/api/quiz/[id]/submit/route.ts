@@ -182,6 +182,7 @@ export async function POST(
         results: previouslySubmitted,
       },
       quiz.watermark,
+      questions,
     );
   }
 
@@ -238,13 +239,16 @@ export async function POST(
     );
   }
 
-  return submitResponse(saved, quiz.watermark);
+  return submitResponse(saved, quiz.watermark, questions);
 }
 
 function submitResponse(
   saved: NonNullable<Awaited<ReturnType<typeof upsertAttemptResults>>>,
   watermark: string,
+  questions: z.infer<typeof QuizQuestion>[],
 ) {
+  // Exam-paper solutions come from the quiz, so attempts never store them twice.
+  const byId = new Map(questions.map((q) => [q.id, q]));
   return NextResponse.json({
     ok: true as const,
     attemptId: saved.attemptId,
@@ -266,6 +270,7 @@ function submitResponse(
       llmGraded: r.llmGraded,
       partial: r.partial,
       whyWrong: r.whyWrong,
+      ...paperSolution(byId.get(r.questionId)),
     })),
     watermark,
   });
@@ -273,4 +278,9 @@ function submitResponse(
 
 function submittedValue(answer: SubmittedAnswer): string {
   return typeof answer.choice === "string" ? answer.choice : answer.response.trim();
+}
+
+function paperSolution(question: z.infer<typeof QuizQuestion> | undefined) {
+  if (!question?.paper) return {};
+  return { steps: question.paper.steps, trap: question.trapAnalysis ?? undefined };
 }

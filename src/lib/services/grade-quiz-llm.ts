@@ -75,8 +75,10 @@ type JudgeVerdict = z.infer<typeof JudgeResponse>["verdicts"][number];
 
 function shouldJudge(
   result: GradedResult,
-  question: { stem: string; exam?: QuizQuestionT["exam"] },
+  question: { stem: string; exam?: QuizQuestionT["exam"]; paper?: QuizQuestionT["paper"] },
 ): result is GradedResult & { submitted: string; kind: "short-answer" | "essay" } {
+  // Exam-paper formats are graded exactly; a language model must not overrule them.
+  if (question.paper && question.paper.format !== "text") return false;
   if (
     result.kind === "multiple-choice" ||
     !result.submitted?.trim() ||
@@ -90,7 +92,12 @@ function shouldJudge(
 
 export function needsLlmGrading(
   graded: GradedQuiz,
-  questions: Array<{ id: number; stem: string; exam?: QuizQuestionT["exam"] }>,
+  questions: Array<{
+    id: number;
+    stem: string;
+    exam?: QuizQuestionT["exam"];
+    paper?: QuizQuestionT["paper"];
+  }>,
 ) {
   return graded.results.some((result) => {
     const question = questions.find((q) => q.id === result.questionId);
@@ -100,7 +107,13 @@ export function needsLlmGrading(
 
 export async function gradeWithLlmAssist(
   graded: GradedQuiz,
-  questions: Array<{ id: number; kind?: string; stem: string; exam?: QuizQuestionT["exam"] }>,
+  questions: Array<{
+    id: number;
+    kind?: string;
+    stem: string;
+    exam?: QuizQuestionT["exam"];
+    paper?: QuizQuestionT["paper"];
+  }>,
   billing?: { ownerId: string; quizId: string },
 ): Promise<LlmAssistedGraded> {
   const candidates: JudgeItem[] = [];
