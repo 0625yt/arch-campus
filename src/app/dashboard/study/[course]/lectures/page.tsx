@@ -11,6 +11,7 @@ import {
 import { getCourseByRouteKey } from "@/lib/data/materials";
 import { formatClock } from "@/lib/lecture-recording";
 import { LectureRecorder } from "./lecture-recorder";
+import { RefreshWhile } from "./refresh-while";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +70,7 @@ export default async function LectureListPage({ params }: { params: Promise<{ co
         이번 달 정확한 받아쓰기 {usage.usedMinutes}분 / {usage.limitMinutes}분 사용
       </p>
 
+      <RefreshWhile active={recordings.some((rec) => rec.status === "processing")} />
       <section aria-labelledby="lecture-list-title" className="mt-8">
         <h2 id="lecture-list-title" className="text-base font-semibold text-fg">
           지난 녹음 <span className="text-fg-muted">{recordings.length}</span>

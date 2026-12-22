@@ -1,0 +1,154 @@
+import { expect, type Page, test } from "@playwright/test";
+
+test.use({ serviceWorkers: "block" });
+
+/** Puts a quiet two-minute WAV where the app keeps recordings on this device. */
+async function seedAudio(page: Page) {
+  await page.evaluate(async () => {
+    const rate = 8000;
+    const samples = rate * 120;
+    const view = new DataView(new ArrayBuffer(44 + samples));
+    const text = (at: number, value: string) => {
+      for (let i = 0; i < value.length; i += 1) view.setUint8(at + i, value.charCodeAt(i));
+    };
+    text(0, "RIFF");
+    view.setUint32(4, 36 + samples, true);
+    text(8, "WAVEfmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, rate, true);
+    view.setUint32(28, rate, true);
+    view.setUint16(32, 1, true);
+    view.setUint16(34, 8, true);
+    text(36, "data");
+    view.setUint32(40, samples, true);
+    new Uint8Array(view.buffer).fill(128, 44);
+    const blob = new Blob([view.buffer], { type: "audio/wav" });
+    await new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open("arch-lectures");
+      open.onupgradeneeded = () => open.result.createObjectStore("audio");
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const tx = open.result.transaction("audio", "readwrite");
+        tx.objectStore("audio").put(blob, "audio:preview-lecture");
+        tx.oncomplete = () => {
+          open.result.close();
+          resolve();
+        };
+        tx.onerror = () => reject(tx.error);
+      };
+    });
+  });
+}
+
+const position = async (page: Page) =>
+  Number(await page.getByRole("slider", { name: "재생 위치" }).getAttribute("aria-valuenow"));
+
+test("문장이나 시각을 누르면 그 위치로 옮겨 재생하고 지금 문장을 표시한다", async ({ page }) => {
+  await page.goto("/dev/campus-preview?view=lecture");
+  await expect(page.getByRole("button", { name: "녹음 파일 연결" })).toBeVisible();
+  await seedAudio(page);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "재생", exact: true })).toBeEnabled();
+
+  await page.getByRole("button", { name: "01:15부터 듣기" }).click();
+  await expect(page.getByRole("button", { name: "일시정지" })).toBeVisible();
+  await expect.poll(() => position(page)).toBeGreaterThanOrEqual(75);
+  expect(await position(page)).toBeLessThan(80);
+
+  const tab = page.getByRole("tab", { name: /받아쓰기/ });
+  if (await tab.isVisible()) await tab.click();
+  const line = page.locator('li[data-index="20"] button');
+  const scroller = page.locator("[data-dashboard-scroll]");
+  await line.scrollIntoViewIfNeeded();
+  const before = await scroller.evaluate((el) => el.scrollTop);
+  await line.click();
+  await expect(line).toHaveAttribute("aria-current", "true");
+  await expect.poll(() => position(page)).toBeGreaterThanOrEqual(100);
+  // Following playback moves only the list, never the page.
+  await page.waitForTimeout(600);
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBe(before);
+});
+
+test("재생 막대를 끌면 놓은 자리로 간다", async ({ page }) => {
+  await page.goto("/dev/campus-preview?view=lecture");
+  await expect(page.getByRole("button", { name: "녹음 파일 연결" })).toBeVisible();
+  await seedAudio(page);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "재생", exact: true })).toBeEnabled();
+  const bar = page.getByRole("slider", { name: "재생 위치" });
+  const box = await bar.boundingBox();
+  if (!box) throw new Error("no seek bar");
+  await page.mouse.move(box.x + 5, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2, { steps: 8 });
+  await expect.poll(() => position(page)).toBe(60);
+  await page.mouse.up();
+  await expect.poll(() => position(page)).toBe(60);
+  await bar.press("ArrowRight");
+  await expect.poll(() => position(page)).toBe(65);
+});
+
+test("이 기기에 녹음이 없으면 누른 자리에서 파일 연결을 안내한다", async ({ page }) => {
+  await page.goto("/dev/campus-preview?view=lecture");
+  await expect(page.getByText("글만 볼 수 있어요")).toBeVisible();
+  await page.getByRole("button", { name: "01:15부터 듣기" }).click();
+  await expect(page.getByText("그 부분을 들으려면 녹음 파일이 필요해요")).toBeVisible();
+});
+
+test("녹음을 올리는 동안 진행 상황을 보여주고 실패하면 다시 올릴 수 있다", async ({ page }) => {
+  let puts = 0;
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let creates = 0;
+  await page.route("**/api/lectures", (route) => {
+    creates += 1;
+    return route.fulfill({
+      json: { ok: true, id: "lec-1", upload: { signedUrl: "/fake-upload" } },
+    });
+  });
+  await page.route("**/fake-upload", async (route) => {
+    puts += 1;
+    if (puts === 1) {
+      await held;
+      return route.abort("connectionreset");
+    }
+    return route.fulfill({ status: 200, body: "{}" });
+  });
+  await page.route("**/api/lectures/lec-1/process", (route) =>
+    route.fulfill({ json: { ok: true } }),
+  );
+  await page.addInitScript(() => localStorage.setItem("arch:lecture-recording-consent:v1", "yes"));
+  await page.goto("/dev/campus-preview?view=lectures");
+
+  const wav = Buffer.alloc(44 + 8000 * 10, 128);
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(36 + 80_000, 4);
+  wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8000, 24);
+  wav.writeUInt32LE(8000, 28);
+  wav.writeUInt16LE(1, 32);
+  wav.writeUInt16LE(8, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(80_000, 40);
+  await page
+    .locator('input[type="file"][accept^="audio"]')
+    .setInputFiles({ name: "큐 강의.wav", mimeType: "audio/wav", buffer: wav });
+  await page.getByRole("button", { name: "받아쓰고 정리하기" }).click();
+
+  const card = page.getByRole("region", { name: "녹음 올리기 진행" });
+  await expect(card.getByRole("list", { name: "녹음 정리 단계" })).toBeVisible();
+  await expect(card.getByText(/%$/)).toBeVisible();
+  release();
+  await expect(card.getByText("올리지 못했어요", { exact: true })).toBeVisible();
+  await card.getByRole("button", { name: "다시 올리기" }).click();
+  await page.waitForURL(/\/lectures\/lec-1|\/login/);
+  expect(creates).toBe(1);
+  expect(puts).toBe(2);
+});

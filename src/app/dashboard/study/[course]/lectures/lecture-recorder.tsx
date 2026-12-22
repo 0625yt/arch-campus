@@ -1,8 +1,19 @@
 "use client";
 
-import { Bookmark, FileAudio, FileText, Mic, Pause, Play, Square, Upload } from "lucide-react";
+import {
+  Bookmark,
+  FileAudio,
+  FileText,
+  Loader2,
+  Mic,
+  Pause,
+  Play,
+  Square,
+  Upload,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import { LectureUploadCard, useLectureUpload } from "@/components/lecture-upload-status";
 import {
   type FinishedRecording,
   liveTranscriptSupported,
@@ -25,9 +36,13 @@ import {
   LECTURE_CONSENT_KEY,
   loadDraft,
   requestPersistentStorage,
-  saveLectureAudio,
-  saveLecturePeaks,
 } from "@/lib/lecture-store";
+import {
+  dismissLectureUpload,
+  isLectureUploadActive,
+  type LectureUploadState,
+  startLectureUpload,
+} from "@/lib/lecture-upload";
 
 interface Usage {
   usedMinutes: number;
@@ -64,34 +79,18 @@ function readAudioDuration(file: Blob): Promise<number> {
   return new Promise((resolve) => {
     const url = URL.createObjectURL(file);
     const audio = new Audio();
+    const finish = (seconds: number) => {
+      clearTimeout(timeout);
+      URL.revokeObjectURL(url);
+      resolve(seconds);
+    };
+    // Some phones never report a file they cannot open.
+    const timeout = setTimeout(() => finish(0), 20_000);
     audio.preload = "metadata";
-    audio.onloadedmetadata = () => {
-      URL.revokeObjectURL(url);
-      resolve(Number.isFinite(audio.duration) ? audio.duration : 0);
-    };
-    audio.onerror = () => {
-      URL.revokeObjectURL(url);
-      resolve(0);
-    };
+    audio.onloadedmetadata = () => finish(Number.isFinite(audio.duration) ? audio.duration : 0);
+    audio.onerror = () => finish(0);
     audio.src = url;
-  });
-}
-
-function putWithProgress(url: string, blob: Blob, type: string, onProgress: (p: number) => void) {
-  return new Promise<void>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("PUT", url);
-    xhr.setRequestHeader("content-type", type);
-    xhr.setRequestHeader("x-upsert", "false");
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) onProgress(e.loaded / e.total);
-    };
-    xhr.onload = () =>
-      xhr.status >= 200 && xhr.status < 300
-        ? resolve()
-        : reject(new Error(`녹음 파일을 올리지 못했어요 (HTTP ${xhr.status}).`));
-    xhr.onerror = () => reject(new Error("네트워크가 끊겨 녹음 파일을 올리지 못했어요."));
-    xhr.send(blob);
+    audio.load();
   });
 }
 
@@ -115,7 +114,8 @@ export function LectureRecorder({
   const [draftInfo, setDraftInfo] = useState<{ seconds: number } | null>(null);
   const [title, setTitle] = useState("");
   const [mode, setMode] = useState<"gemini" | "live">("gemini");
-  const [busy, setBusy] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
+  const upload = useLectureUpload();
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLInputElement>(null);
@@ -238,7 +238,9 @@ export function LectureRecorder({
     if (isTranscriptFile(file.name, file.type)) return onTranscriptFile(file);
     setError(null);
     const mime = normalizeAudioMime(file.type, file.name);
+    setOpening(true);
     const durationSeconds = await readAudioDuration(file);
+    setOpening(false);
     const invalid = validateLectureUpload({ mime, sizeBytes: file.size, durationSeconds });
     if (invalid || !mime) return setError(invalid);
     review({
@@ -255,71 +257,40 @@ export function LectureRecorder({
     setTitle(file.name.replace(/\.[^.]+$/, "").slice(0, 120));
   }
 
-  async function submit() {
+  function submit() {
     if (!pending) return;
     setError(null);
     const transcriptFile = Boolean(pending.transcript);
-    const uploadAudio = !transcriptFile && mode === "gemini";
-    try {
-      setBusy("녹음 정보를 저장하는 중");
-      const created = await fetch("/api/lectures", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          courseId,
-          title: title.trim() || defaultTitle(courseName, pending.startedAt),
-          source: pending.source,
-          filename: pending.filename,
-          mimeType: pending.mimeType,
-          sizeBytes: pending.blob.size,
-          durationSeconds: pending.durationSeconds,
-          recordedAt: pending.startedAt,
-          bookmarks: pending.bookmarks,
-          uploadAudio,
-          ...(uploadAudio ? {} : { liveTranscript: pending.live }),
-          transcriptFile,
-          consent: true,
-        }),
-      }).then((r) => r.json());
-      if (!created.ok) throw new Error(created.error ?? "녹음 정보를 저장하지 못했어요.");
-
-      // A transcript file has no audio to keep on the device.
-      const savedLocally = transcriptFile
-        ? true
-        : await saveLectureAudio(created.id, pending.blob)
-            .then(() => true)
-            .catch(() => false);
-      if (!transcriptFile) await saveLecturePeaks(created.id, pending.peaks).catch(() => undefined);
-      if (uploadAudio && created.upload) {
-        await putWithProgress(
-          created.upload.signedUrl,
-          pending.blob,
-          normalizeAudioMime(pending.mimeType, pending.filename) ?? "audio/webm",
-          (p) => setBusy(`녹음 파일 올리는 중 ${Math.round(p * 100)}%`),
-        );
-      }
-      setBusy("정리를 시작하는 중");
-      const started = await fetch(`/api/lectures/${created.id}/process`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: "{}",
-      }).then((r) => r.json());
-      // The draft is the only copy until the device save or the server run succeeds.
-      // Only a recording (live or recovered) is the draft; uploaded files leave it alone.
-      if (pending.source === "record" && (savedLocally || started.ok)) {
-        await clearDraft(courseId).catch(() => undefined);
-      }
-      if (!started.ok) {
-        // The recording is saved; the detail page lets the user retry.
-        router.push(`/dashboard/study/${courseId}/lectures/${created.id}?notice=retry`);
-        return;
-      }
-      router.push(`/dashboard/study/${courseId}/lectures/${created.id}`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "정리를 시작하지 못했어요.");
-      setBusy(null);
-    }
+    startLectureUpload({
+      courseId,
+      title: title.trim() || defaultTitle(courseName, pending.startedAt),
+      source: pending.source,
+      filename: pending.filename,
+      mimeType: pending.mimeType,
+      blob: pending.blob,
+      durationSeconds: pending.durationSeconds,
+      recordedAt: pending.startedAt,
+      bookmarks: pending.bookmarks,
+      live: pending.live,
+      peaks: pending.peaks,
+      uploadAudio: !transcriptFile && mode === "gemini",
+      transcriptFile,
+    });
   }
+
+  // Open the lecture only when this page watched the upload finish.
+  const watched = useRef(false);
+  const [leaving, setLeaving] = useState<LectureUploadState | null>(null);
+  useEffect(() => {
+    if (isLectureUploadActive(upload)) watched.current = true;
+    else if (upload?.phase === "done" && upload.href && watched.current) {
+      watched.current = false;
+      // Keep the finished card up while the next page loads instead of flashing the form.
+      setLeaving(upload);
+      router.push(upload.href);
+      dismissLectureUpload();
+    }
+  }, [router, upload]);
 
   const recording = recorder.state === "recording" || recorder.state === "paused";
 
@@ -368,6 +339,9 @@ export function LectureRecorder({
       </section>
     );
   }
+
+  if (leaving) return <LectureUploadCard upload={leaving} />;
+  if (upload && upload.phase !== "done") return <LectureUploadCard upload={upload} />;
 
   if (pending) {
     const minutes = Math.ceil(pending.durationSeconds / 60);
@@ -468,14 +442,13 @@ export function LectureRecorder({
           <button
             type="button"
             onClick={submit}
-            disabled={Boolean(busy) || (!pending.transcript && mode === "gemini" && overLimit)}
+            disabled={!pending.transcript && mode === "gemini" && overLimit}
             className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent disabled:cursor-not-allowed disabled:bg-fg-disabled"
           >
-            {busy ?? (pending.transcript ? "정리하기" : "받아쓰고 정리하기")}
+            {pending.transcript ? "정리하기" : "받아쓰고 정리하기"}
           </button>
           <button
             type="button"
-            disabled={Boolean(busy)}
             onClick={async () => {
               const wasRecording = pending.source === "record";
               setPending(null);
@@ -563,6 +536,7 @@ export function LectureRecorder({
           </button>
           <button
             type="button"
+            disabled={opening}
             onClick={() => fileRef.current?.click()}
             className="flex min-h-11 items-start gap-3 rounded-lg border border-line-strong p-3 text-left hover:bg-surface"
           >
@@ -581,6 +555,12 @@ export function LectureRecorder({
           허락받은 수업만, 나만 복습용으로 써 주세요.
         </p>
         {fileInputs}
+        {opening ? (
+          <p role="status" className="mt-3 flex items-center gap-2 text-sm text-fg">
+            <Loader2 size={16} className="animate-spin text-accent" aria-hidden />
+            녹음 파일을 여는 중이에요. 길면 몇 초 걸려요.
+          </p>
+        ) : null}
         {error ? (
           <p role="alert" className="mt-3 text-sm text-urgent">
             {error}

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { AppleShell } from "@/components/apple-shell";
 import { GlobalTopbar } from "@/components/global-topbar";
+import { LectureUploadStrip } from "@/components/lecture-upload-status";
 import { MenuSky } from "@/components/menu-sky";
 import { MobileTabBar, MobileTopbar } from "@/components/mobile-nav";
 import type { EventView } from "@/lib/data/events";
@@ -18,12 +19,14 @@ import { GenerateButton } from "../../dashboard/study/[course]/[material]/genera
 import { ReplaceFailedMaterial } from "../../dashboard/study/[course]/[material]/replace-failed-material";
 import { CourseSpace } from "../../dashboard/study/[course]/course-space";
 import { ExamEditor } from "../../dashboard/study/[course]/exam/exam-editor";
+import { LectureView } from "../../dashboard/study/[course]/lectures/[lecture]/lecture-view";
 import { LectureRecorder } from "../../dashboard/study/[course]/lectures/lecture-recorder";
 import { UploadZone } from "../../dashboard/study/[course]/upload-zone";
 import { StudyWorkspace } from "../../dashboard/study/study-workspace";
 import { TodayOverview } from "../../dashboard/today/today-overview";
 import ToolsPage from "../../dashboard/tools/page";
 import { ToolWorkbench } from "../../dashboard/tools/tool-workbench";
+import { demoLecture } from "../lecture-fixture";
 import { demoQuiz } from "../material-fixtures";
 
 export const dynamic = "force-dynamic";
@@ -537,6 +540,30 @@ export default async function CampusPreviewPage({
                 usage={{ usedMinutes: 42, limitMinutes: 300, remainingMinutes: 258 }}
               />
             )}
+          </AppleShell>
+        </main>
+        <MobileTabBar />
+      </div>
+    );
+  }
+  if (view === "lecture") {
+    return (
+      <div className="flex h-screen-safe flex-col overflow-hidden">
+        <GlobalTopbar />
+        <MobileTopbar />
+        <LectureUploadStrip />
+        <main
+          data-dashboard-scroll
+          className="dashboard-canvas flex-1 overflow-y-auto pb-24 md:pb-0"
+        >
+          <MenuSky quiet />
+          <AppleShell width="wide">
+            <LectureView
+              courseId="preview-structures"
+              initial={demoLecture(params.step === "processing")}
+              materials={[]}
+              notice={null}
+            />
           </AppleShell>
         </main>
         <MobileTabBar />

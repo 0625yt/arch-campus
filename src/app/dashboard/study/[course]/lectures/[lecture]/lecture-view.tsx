@@ -1,22 +1,18 @@
 "use client";
 
-import { FileAudio, Pause, Play, RotateCcw, Search, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { lectureSteps } from "@/components/lecture-upload-status";
+import { StepRail } from "@/components/step-rail";
 import type { LectureRecordingView } from "@/lib/data/lecture-recordings";
 import { formatClock, type LectureNotes, MAX_LINKED_MATERIALS } from "@/lib/lecture-recording";
-import {
-  deleteLectureAudio,
-  loadLectureAudio,
-  loadLecturePeaks,
-  saveLectureAudio,
-} from "@/lib/lecture-store";
-
-type WaveSurferT = import("wavesurfer.js").default;
+import { deleteLectureAudio } from "@/lib/lecture-store";
+import { LecturePlayer, useLecturePlayer } from "./lecture-player";
+import { LectureTranscript } from "./lecture-transcript";
 
 const POLL_MS = 4000;
-const DECODE_LIMIT_SECONDS = 40 * 60;
 
 const REASON_LABEL: Record<LectureNotes["emphasis"][number]["reason"], string> = {
   exam: "시험 언급",
@@ -44,115 +40,6 @@ function TimeChip({ at, onSeek }: { at: number; onSeek: (t: number) => void }) {
   );
 }
 
-function usePlayer(recording: LectureRecordingView) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const wsRef = useRef<WaveSurferT | null>(null);
-  const [hasAudio, setHasAudio] = useState<boolean | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const [time, setTime] = useState(0);
-  const [rate, setRate] = useState(1);
-  const [reloadKey, setReloadKey] = useState(0);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reloadKey re-runs the loader after a file is attached.
-  useEffect(() => {
-    let cancelled = false;
-    let url: string | null = null;
-    let ws: WaveSurferT | null = null;
-    (async () => {
-      const blob = await loadLectureAudio(recording.id).catch(() => null);
-      if (cancelled) return;
-      setHasAudio(Boolean(blob));
-      if (!blob || !containerRef.current) return;
-      const [{ default: WaveSurfer }, { default: Regions }, savedPeaks] = await Promise.all([
-        import("wavesurfer.js"),
-        import("wavesurfer.js/dist/plugins/regions.esm.js"),
-        loadLecturePeaks(recording.id).catch(() => null),
-      ]);
-      if (cancelled || !containerRef.current) return;
-      url = URL.createObjectURL(blob);
-      const media = new Audio();
-      media.preload = "metadata";
-      media.src = url;
-      const duration = recording.durationSeconds;
-      // Decoding a long lecture costs hundreds of MB on phones; use recorded loudness instead.
-      const peaks = savedPeaks?.length
-        ? [savedPeaks]
-        : duration > DECODE_LIMIT_SECONDS
-          ? [Array.from({ length: 600 }, () => 0.25)]
-          : undefined;
-      const styles = getComputedStyle(document.documentElement);
-      ws = WaveSurfer.create({
-        container: containerRef.current,
-        media,
-        height: 56,
-        barWidth: 2,
-        barGap: 1,
-        barRadius: 1,
-        cursorWidth: 2,
-        waveColor: styles.getPropertyValue("--color-line-strong").trim() || "#d8d6d2",
-        progressColor: styles.getPropertyValue("--color-accent").trim() || "#1d4ed8",
-        cursorColor: styles.getPropertyValue("--color-accent-strong").trim() || "#1e40af",
-        ...(peaks ? { peaks, duration } : {}),
-      });
-      const regions = ws.registerPlugin(Regions.create());
-      ws.on("ready", () => {
-        for (const mark of recording.bookmarks) {
-          regions.addRegion({
-            start: mark.at,
-            color: "rgba(29, 78, 216, 0.55)",
-            drag: false,
-            resize: false,
-          });
-        }
-        for (const item of recording.notes?.emphasis ?? []) {
-          regions.addRegion({
-            start: item.at,
-            color: "rgba(180, 83, 9, 0.6)",
-            drag: false,
-            resize: false,
-          });
-        }
-      });
-      ws.on("timeupdate", (t) => setTime(t));
-      ws.on("play", () => setPlaying(true));
-      ws.on("pause", () => setPlaying(false));
-      wsRef.current = ws;
-    })();
-    return () => {
-      cancelled = true;
-      ws?.destroy();
-      wsRef.current = null;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [recording.id, recording.durationSeconds, recording.bookmarks, recording.notes, reloadKey]);
-
-  const seek = useCallback((t: number) => {
-    const ws = wsRef.current;
-    if (!ws) return;
-    ws.setTime(Math.max(0, t - 1));
-    void ws.play();
-  }, []);
-  const toggle = useCallback(() => void wsRef.current?.playPause(), []);
-  const skip = useCallback((delta: number) => {
-    const ws = wsRef.current;
-    if (ws) ws.setTime(Math.max(0, ws.getCurrentTime() + delta));
-  }, []);
-  const changeRate = useCallback(() => {
-    const next = rate >= 2 ? 1 : rate + 0.25;
-    setRate(next);
-    wsRef.current?.setPlaybackRate(next, true);
-  }, [rate]);
-  const attach = useCallback(
-    async (file: File) => {
-      await saveLectureAudio(recording.id, file);
-      setReloadKey((k) => k + 1);
-    },
-    [recording.id],
-  );
-
-  return { containerRef, hasAudio, playing, time, rate, seek, toggle, skip, changeRate, attach };
-}
-
 export function LectureView({
   courseId,
   initial,
@@ -167,8 +54,6 @@ export function LectureView({
   const router = useRouter();
   const [recording, setRecording] = useState(initial);
   const [tab, setTab] = useState<"notes" | "transcript">("notes");
-  const [query, setQuery] = useState("");
-  const [follow, setFollow] = useState(true);
   const [linked, setLinked] = useState<string[]>(initial.linkedMaterialIds);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(
@@ -176,9 +61,7 @@ export function LectureView({
       ? "녹음은 저장됐지만 정리를 시작하지 못했어요. 아래에서 다시 시도해 주세요."
       : null,
   );
-  const player = usePlayer(recording);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const activeRef = useRef<HTMLLIElement>(null);
+  const player = useLecturePlayer(recording.id, recording.durationSeconds);
 
   const processing = recording.status === "processing" || recording.status === "uploading";
 
@@ -195,29 +78,6 @@ export function LectureView({
     }, POLL_MS);
     return () => clearInterval(timer);
   }, [processing, recording.id]);
-
-  const activeIndex = useMemo(() => {
-    let index = -1;
-    for (const [i, seg] of recording.transcript.entries()) {
-      if (seg.start <= player.time + 0.5) index = i;
-      else break;
-    }
-    return index;
-  }, [player.time, recording.transcript]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll whenever the active line changes.
-  useEffect(() => {
-    if (follow && player.playing && !query) {
-      activeRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    }
-  }, [activeIndex, follow, player.playing, query]);
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return recording.transcript
-      .map((seg, i) => ({ seg, i }))
-      .filter(({ seg }) => !q || seg.text.toLowerCase().includes(q));
-  }, [query, recording.transcript]);
 
   async function rerun(withLinks: boolean) {
     setBusy(true);
@@ -297,87 +157,30 @@ export function LectureView({
         </button>
       </header>
 
-      <section
-        aria-label="녹음 재생"
-        className="sticky top-0 z-10 mt-4 rounded-xl border border-line bg-bg p-3 sm:p-4"
-      >
-        {player.hasAudio === false ? (
-          <div className="flex flex-wrap items-center gap-3 text-sm text-fg-muted">
-            <FileAudio size={18} aria-hidden />
-            <span className="mr-auto">
-              이 기기에는 녹음 파일이 없어요. 받아쓰기와 정리는 그대로 볼 수 있어요.
-            </span>
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="min-h-11 rounded-lg border border-line-strong px-3 font-medium text-fg hover:bg-surface"
-            >
-              녹음 파일 연결
-            </button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg,.aac,.flac"
-              className="sr-only"
-              tabIndex={-1}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) void player.attach(file);
-                e.target.value = "";
-              }}
-            />
-          </div>
-        ) : (
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={player.toggle}
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent"
-              aria-label={player.playing ? "일시정지" : "재생"}
-            >
-              {player.playing ? <Pause size={18} aria-hidden /> : <Play size={18} aria-hidden />}
-            </button>
-            <div className="min-w-0 flex-1">
-              <div ref={player.containerRef} className="w-full" />
-              <div className="mt-1 flex items-center justify-between text-xs text-fg-muted">
-                <span className="font-mono tabular-nums">
-                  {formatClock(player.time)} / {formatClock(recording.durationSeconds)}
-                </span>
-                <span className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => player.skip(-10)}
-                    className="min-h-8 rounded px-2 hover:bg-surface"
-                    aria-label="10초 뒤로"
-                  >
-                    <RotateCcw size={14} aria-hidden />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => player.skip(10)}
-                    className="min-h-8 rounded px-2 hover:bg-surface"
-                  >
-                    +10초
-                  </button>
-                  <button
-                    type="button"
-                    onClick={player.changeRate}
-                    className="min-h-8 rounded px-2 font-mono hover:bg-surface"
-                  >
-                    {player.rate.toFixed(2).replace(/0$/, "")}x
-                  </button>
-                </span>
-              </div>
-            </div>
-          </div>
-        )}
-      </section>
+      <LecturePlayer
+        player={player}
+        bookmarks={recording.bookmarks}
+        emphasis={recording.notes?.emphasis}
+      />
 
       {processing ? (
-        <div className="mt-4 rounded-2xl bg-accent-soft px-4 py-3 text-sm text-fg" role="status">
-          {recording.stage === "organizing"
-            ? "받아쓰기 완료. 요약과 강의자료 연결을 정리하는 중이에요."
-            : "받아쓰는 중이에요. 75분 강의는 보통 2~3분 걸려요. 이 화면을 나가도 계속 진행돼요."}
+        <div className="mt-4 rounded-xl border border-line bg-bg px-4 pt-5 pb-4" role="status">
+          <StepRail
+            steps={lectureSteps(
+              recording.stage === "organizing" ? "organize" : "transcribe",
+              recording.mimeType !== "text/plain",
+            )}
+            label="녹음 정리 단계"
+            className="mx-auto max-w-md"
+          />
+          <p className="mt-4 break-keep text-center text-sm text-fg">
+            {recording.stage === "organizing"
+              ? "받아쓰기를 마쳤어요. 요약과 강의자료 연결을 정리하는 중이에요."
+              : "받아쓰는 중이에요. 강의가 길면 몇 분 걸려요."}
+          </p>
+          <p className="mt-1 text-center text-xs text-fg-muted">
+            이제 이 화면을 나가도 계속 진행돼요.
+          </p>
         </div>
       ) : null}
       {recording.errorMessage || message ? (
@@ -430,7 +233,7 @@ export function LectureView({
                 </h2>
                 <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-fg">
                   {notes.summary.map((line) => (
-                    <li key={line} className="border-l-2 border-line-strong pl-3">
+                    <li key={line}>
                       {line}
                     </li>
                   ))}
@@ -446,7 +249,7 @@ export function LectureView({
                   <ul className="mt-2 divide-y divide-line rounded-xl border border-line bg-bg">
                     {notes.emphasis.map((item) => (
                       <li key={`${item.at}-${item.point}`} className="flex gap-3 px-3 py-3">
-                        <TimeChip at={item.at} onSeek={player.seek} />
+                        <TimeChip at={item.at} onSeek={player.playFrom} />
                         <div className="min-w-0 text-sm">
                           <p className="font-medium text-fg">{item.point}</p>
                           <p className="mt-1 text-fg-muted">“{item.quote}”</p>
@@ -474,7 +277,7 @@ export function LectureView({
                         key={`${item.at}-${item.point}`}
                         className="flex gap-3 rounded-xl border border-line bg-bg px-3 py-3 text-sm"
                       >
-                        <TimeChip at={item.at} onSeek={player.seek} />
+                        <TimeChip at={item.at} onSeek={player.playFrom} />
                         <div className="min-w-0">
                           <p className="text-fg">{item.point}</p>
                           <p className="mt-1 text-fg-muted">“{item.quote}”</p>
@@ -497,7 +300,7 @@ export function LectureView({
                         className="rounded-xl border border-line bg-bg p-3"
                       >
                         <div className="flex items-center gap-2">
-                          <TimeChip at={section.start} onSeek={player.seek} />
+                          <TimeChip at={section.start} onSeek={player.playFrom} />
                           <h3 className="min-w-0 flex-1 text-sm font-semibold text-fg">
                             {section.title}
                           </h3>
@@ -541,7 +344,7 @@ export function LectureView({
                   <dl className="mt-2 divide-y divide-line rounded-xl border border-line bg-bg">
                     {notes.keyConcepts.map((concept) => (
                       <div key={concept.term} className="flex gap-3 px-3 py-2.5 text-sm">
-                        <TimeChip at={concept.at} onSeek={player.seek} />
+                        <TimeChip at={concept.at} onSeek={player.playFrom} />
                         <div className="min-w-0">
                           <dt className="font-semibold text-fg">{concept.term}</dt>
                           <dd className="mt-0.5 text-fg-muted">{concept.explanation}</dd>
@@ -560,7 +363,7 @@ export function LectureView({
                   <ul className="mt-2 space-y-1.5 text-sm text-fg">
                     {notes.reviewQuestions.map((q) => (
                       <li key={q.question} className="flex items-start gap-2">
-                        <TimeChip at={q.at} onSeek={player.seek} />
+                        <TimeChip at={q.at} onSeek={player.playFrom} />
                         <span className="pt-1">{q.question}</span>
                       </li>
                     ))}
@@ -627,64 +430,12 @@ export function LectureView({
           aria-labelledby="tr-title"
           className={tab === "transcript" ? "block" : "hidden lg:block"}
         >
-          <div className="flex items-center gap-2">
-            <h2 id="tr-title" className="text-base font-semibold text-fg">
-              받아쓰기
-            </h2>
-            <label className="ml-auto flex items-center gap-1.5 text-xs text-fg-muted">
-              <input
-                type="checkbox"
-                className="accent-[var(--color-accent)]"
-                checked={follow}
-                onChange={(e) => setFollow(e.target.checked)}
-              />
-              재생 위치 따라가기
-            </label>
-          </div>
-          <div className="relative mt-2">
-            <Search
-              size={15}
-              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg-subtle"
-              aria-hidden
-            />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="받아쓰기에서 찾기"
-              aria-label="받아쓰기에서 찾기"
-              className="min-h-11 w-full rounded-lg border border-line-strong bg-bg pr-3 pl-9 text-sm focus:border-accent focus:outline-none"
-            />
-          </div>
-          {recording.transcript.length ? (
-            <ol className="mt-2 max-h-[70vh] space-y-0.5 overflow-y-auto rounded-xl border border-line bg-bg p-2">
-              {filtered.map(({ seg, i }) => (
-                <li key={`${seg.start}-${i}`} ref={i === activeIndex ? activeRef : undefined}>
-                  <button
-                    type="button"
-                    onClick={() => player.seek(seg.start + 1)}
-                    className={
-                      i === activeIndex
-                        ? "flex w-full gap-3 rounded-lg bg-highlight px-2 py-1.5 text-left text-sm text-fg"
-                        : "flex w-full gap-3 rounded-lg px-2 py-1.5 text-left text-sm text-fg hover:bg-surface"
-                    }
-                  >
-                    <span className="w-12 shrink-0 pt-0.5 font-mono text-xs tabular-nums text-fg-subtle">
-                      {formatClock(seg.start)}
-                    </span>
-                    <span className="min-w-0 leading-relaxed">{seg.text}</span>
-                  </button>
-                </li>
-              ))}
-              {filtered.length === 0 ? (
-                <li className="px-2 py-3 text-sm text-fg-muted">찾는 말이 없어요.</li>
-              ) : null}
-            </ol>
-          ) : (
-            <p className="mt-3 text-sm text-fg-muted">
-              {processing ? "받아쓰는 중이에요." : "받아쓰기가 없어요."}
-            </p>
-          )}
+          <LectureTranscript
+            transcript={recording.transcript}
+            player={player}
+            processing={processing}
+            visible={tab === "transcript"}
+          />
         </section>
       </div>
     </div>
