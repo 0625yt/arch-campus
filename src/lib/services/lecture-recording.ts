@@ -1,4 +1,5 @@
 import "server-only";
+import { APICallError } from "ai";
 import {
   estimateAudioCost,
   estimateCost,
@@ -50,6 +51,11 @@ import {
   transcribeWindows,
   transcriptToPrompt,
 } from "@/lib/lecture-recording";
+import {
+  AiCallsDisabledError,
+  ProviderBillingError,
+  ProviderCooldownError,
+} from "@/lib/llm-efficiency";
 import { loadStandalonePrompt } from "@/lib/prompts";
 import { parseModelJson } from "@/lib/schemas";
 import { textToEvenSegments, wordsToSegments } from "@/lib/stt-segments";
@@ -97,6 +103,27 @@ function userMessage(error: unknown): string {
 }
 
 /** Transcribes with Gemini; each window bills the whole file, so windows are rare (>90 min). */
+/**
+ * The provider refused the call before processing any audio (4xx, our own cooldown or
+ * kill switch, a billing block), so nothing was billed and no minutes are used.
+ */
+export function rejectedBeforeBilling(error: unknown): boolean {
+  if (
+    error instanceof AiCallsDisabledError ||
+    error instanceof ProviderCooldownError ||
+    error instanceof ProviderBillingError
+  ) {
+    return true;
+  }
+  if (APICallError.isInstance(error)) {
+    return (
+      typeof error.statusCode === "number" && error.statusCode >= 400 && error.statusCode < 500
+    );
+  }
+  // The STT client builds its own message with the HTTP status.
+  return error instanceof Error && /HTTP 4\d\d/.test(error.message);
+}
+
 async function transcribeWithGemini(opts: {
   ownerId: string;
   recordingId: string;
@@ -104,7 +131,7 @@ async function transcribeWithGemini(opts: {
   mimeType: string;
   durationSeconds: number;
   signal: AbortSignal;
-}): Promise<{ segments: TranscriptSegmentT[]; costUsd: number }> {
+}): Promise<{ segments: TranscriptSegmentT[]; costUsd: number; cutShort?: boolean }> {
   const { data, error } = await getAdminSupabase()
     .storage.from(LECTURE_AUDIO_BUCKET)
     .download(opts.storagePath);
@@ -147,6 +174,7 @@ async function transcribeWithGemini(opts: {
     const parts: TranscriptSegmentT[][] = [];
     let costUsd = 0;
     let continuations = 0;
+    let cutShort = false;
     // Sequential: a failure stops before paying for the next full-file pass.
     for (let w = 0; w < windows.length; w += 1) {
       const window = windows[w];
@@ -169,7 +197,7 @@ async function transcribeWithGemini(opts: {
       } catch (error) {
         // As on the STT path: a timeout or late failure may already be billed, so the
         // attempt counts against the month and a retry cannot run up free cost.
-        if (!(error instanceof Error && /HTTP 4\d\d|status code 4\d\d/.test(error.message))) {
+        if (!rejectedBeforeBilling(error)) {
           const modelId = getAudioModelIdFor("lecture-transcribe");
           const audioTokens = audioInputTokens(opts.durationSeconds);
           const usage = {
@@ -232,9 +260,12 @@ async function transcribeWithGemini(opts: {
       ) {
         continuations += 1;
         windows.splice(w + 1, 0, { start: last + 1, end: window.end });
+      } else if (result.finishReason === "length" && last < window.end - 60) {
+        // The tail of this window was not transcribed (cap, or no minutes for another pass).
+        cutShort = true;
       }
     }
-    return { segments: mergeTranscripts(parts), costUsd };
+    return { segments: mergeTranscripts(parts), costUsd, cutShort };
   } finally {
     if (file) await deleteGeminiFile(file.name);
   }
@@ -274,8 +305,8 @@ async function transcribeWithSttModel(opts: {
       abortSignal: opts.signal,
     });
   } catch (error) {
-    // A 4xx means Google rejected the request before processing the audio.
-    if (error instanceof Error && /HTTP 4\d\d/.test(error.message)) throw error;
+    // A 4xx (or our own cooldown) means nothing was processed, so nothing was billed.
+    if (rejectedBeforeBilling(error)) throw error;
     // Google may already have billed a request that timed out or failed afterwards, so the
     // attempt still counts against the monthly minutes; retries cannot run up free cost.
     const modelId = getAudioModelIdFor("lecture-transcribe");
@@ -444,6 +475,7 @@ export async function processLectureRecording(opts: {
   let costUsd = 0;
   let audioExpiresAt: string | null = null;
   let audioDeleted = true;
+  let cutShort = false;
 
   try {
     const row = await getLectureRow(ownerId, recordingId);
@@ -471,6 +503,7 @@ export async function processLectureRecording(opts: {
         signal,
       });
       segments = transcribed.segments;
+      cutShort = Boolean(transcribed.cutShort);
       source = "gemini";
       costUsd += transcribed.costUsd;
       if (!segments.length) throw new Error("녹음에서 말소리를 알아듣지 못했어요.");
@@ -512,7 +545,9 @@ export async function processLectureRecording(opts: {
       cost_usd: costUsd + organized.costUsd,
       error_message: organized.failed
         ? "자동 정리를 끝내지 못해 받아쓰기와 강조 표시만 보여 드려요. 다시 정리할 수 있어요."
-        : null,
+        : cutShort
+          ? "녹음 뒷부분 일부가 받아쓰기에서 빠졌을 수 있어요. 필요하면 나눠서 다시 올려 주세요."
+          : null,
     });
   } catch (error) {
     await save({

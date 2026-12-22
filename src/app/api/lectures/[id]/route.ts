@@ -5,6 +5,7 @@ import {
   getLectureRecording,
   getLectureRow,
   isLectureProcessing,
+  LECTURE_STALE_MS,
   removeLectureAudio,
   updateLectureRow,
 } from "@/lib/data/lecture-recordings";
@@ -107,11 +108,14 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
       );
     }
   }
+  // Re-check in the delete itself: a claim that landed after the read must keep its row.
+  const staleBefore = new Date(Date.now() - LECTURE_STALE_MS).toISOString();
   const { error } = await getAdminSupabase()
     .from("lecture_recordings")
     .delete()
     .eq("owner_id", ownerId)
-    .eq("id", id.data);
+    .eq("id", id.data)
+    .or(`status.neq.processing,processing_started_at.lt."${staleBefore}"`);
   if (error)
     return NextResponse.json({ ok: false, error: "녹음을 지우지 못했어요." }, { status: 500 });
   return NextResponse.json({ ok: true });
