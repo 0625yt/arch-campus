@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import {
   claimLectureForProcessing,
-  getLectureMinutesUsage,
+  claimLectureTranscription,
   getLectureRow,
   LECTURE_AUDIO_BUCKET,
 } from "@/lib/data/lecture-recordings";
@@ -69,8 +69,22 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         { status: 409 },
       );
     }
-    const usage = await getLectureMinutesUsage(ownerId);
-    if (Math.ceil(row.duration_seconds / 60) > usage.remainingMinutes) {
+  }
+
+  const blocked = await guardRateLimit("ai", ownerId);
+  if (blocked) return blocked;
+
+  let claimedAt: string | null;
+  if (hasTranscript) {
+    // Text step only: no transcription minutes are used.
+    claimedAt = await claimLectureForProcessing(ownerId, id.data, {
+      allowReady: body.data.reorganize,
+    });
+  } else {
+    // Minutes check and claim happen under one per-user lock (0065).
+    const claim = await claimLectureTranscription(ownerId, id.data);
+    if (claim.kind === "limit") {
+      const { usage } = claim;
       return NextResponse.json(
         {
           ok: false,
@@ -81,16 +95,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         { status: 429 },
       );
     }
+    claimedAt = claim.kind === "claimed" ? claim.claimedAt : null;
   }
-
-  const blocked = await guardRateLimit("ai", ownerId);
-  if (blocked) return blocked;
-
-  const claimedAt = await claimLectureForProcessing(ownerId, id.data, {
-    allowReady: body.data.reorganize && hasTranscript,
-  });
   if (!claimedAt) return NextResponse.json({ ok: true, alreadyRunning: true });
 
-  after(() => processLectureRecording({ ownerId, recordingId: id.data, claimedAt }));
+  const runClaimedAt = claimedAt;
+  after(() => processLectureRecording({ ownerId, recordingId: id.data, claimedAt: runClaimedAt }));
   return NextResponse.json({ ok: true });
 }
