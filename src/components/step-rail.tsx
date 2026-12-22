@@ -2,7 +2,12 @@ import { cn } from "@/lib/utils";
 import styles from "./step-rail.module.css";
 
 export type StepState = "done" | "now" | "todo";
-export type RailStep = { label: string; state: StepState; sub?: string };
+/** A study step with its own color; steps without one use the accent. */
+export type StepTone = "add" | "summary" | "quiz" | "review";
+export type RailStep = { label: string; state: StepState; sub?: string; tone?: StepTone };
+
+const toneStyle = (tone?: StepTone) =>
+  tone ? ({ "--tone": `var(--color-step-${tone})` } as React.CSSProperties) : undefined;
 
 const Check = () => (
   <svg
@@ -43,7 +48,9 @@ export function StepRail({
             styles.step,
             step.state === "done" && styles.done,
             step.state === "now" && styles.now,
+            step.tone && styles.toned,
           )}
+          style={toneStyle(step.tone)}
           aria-current={step.state === "now" ? "step" : undefined}
         >
           <span className={styles.dot}>
@@ -82,7 +89,9 @@ export function StepBars({ steps, className }: { steps: RailStep[]; className?: 
             styles.miniStep,
             step.state === "done" && styles.done,
             step.state === "now" && styles.now,
+            step.tone && styles.toned,
           )}
+          style={toneStyle(step.tone)}
         >
           <span className={styles.miniBar} />
           {step.label}

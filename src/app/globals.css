@@ -38,6 +38,12 @@
   --color-warn-soft: #fef3c7;
   --color-success: #047857;
 
+  /* 공부 4단계(넣기·요약·문제·복습) 구분색 — components/step-rail */
+  --color-step-add: #1d4ed8;
+  --color-step-summary: #0f766e;
+  --color-step-quiz: #b45309;
+  --color-step-review: #a21c7a;
+
   /* 다급함용 — 트렌디 코랄 (형광 빨강 X) */
   --color-urgent: #e0445e;
   --color-urgent-strong: #c2364c;
@@ -221,6 +227,10 @@ html[data-theme="dark"] {
   --color-urgent-strong: #ff8897;
   --color-urgent-soft: rgba(255, 90, 110, 0.18);
   --color-apple-warn-ink: #ffb866;
+  --color-step-add: #79b3ff;
+  --color-step-summary: #4fd1c0;
+  --color-step-quiz: #ffb866;
+  --color-step-review: #f08ccf;
   --color-warn: #ffb866;
   --color-warn-soft: rgba(255, 184, 102, 0.16);
 
