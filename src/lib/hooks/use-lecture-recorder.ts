@@ -244,10 +244,13 @@ export function useLectureRecorder(courseId: string) {
           if (recorderRef.current?.state === "recording") {
             peakMaxRef.current = Math.max(peakMaxRef.current, value);
             if (performance.now() - lastPeakAt >= PEAK_INTERVAL_MS) {
-              // Nothing is drawn while the page is hidden; fill that gap so peaks stay on time.
+              const loudness = Math.round(peakMaxRef.current * 100) / 100;
+              // Keep peaks on time: frames run a little late (repeat the value), and nothing is
+              // measured while the page is hidden (leave that stretch flat).
+              const filler = performance.now() - lastPeakAt > 1000 ? 0 : loudness;
               const due = Math.floor((now() * 1000) / PEAK_INTERVAL_MS) - 1;
-              while (peaksRef.current.length < due) peaksRef.current.push(0);
-              peaksRef.current.push(Math.round(peakMaxRef.current * 100) / 100);
+              while (peaksRef.current.length < due) peaksRef.current.push(filler);
+              peaksRef.current.push(loudness);
               peakMaxRef.current = 0;
               lastPeakAt = performance.now();
             }
