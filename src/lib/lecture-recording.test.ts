@@ -72,7 +72,26 @@ describe("audio validation", () => {
       }),
     ).toMatch(/길이와 파일 크기/);
     expect(
-      validateLectureUpload({ mime: "audio/webm", sizeBytes: 18_000_000, durationSeconds: 4500 }),
+      validateLectureUpload({ mime: "audio/webm", sizeBytes: 18_000_000, durationSeconds: 3500 }),
+    ).toBeNull();
+  });
+
+  it("stops paid transcription at one hour per audio file", () => {
+    expect(
+      validateLectureUpload({ mime: "audio/mp4", sizeBytes: 20_000_000, durationSeconds: 3600 }),
+    ).toBeNull();
+    expect(
+      validateLectureUpload({ mime: "audio/mp4", sizeBytes: 20_000_000, durationSeconds: 3601 }),
+    ).toMatch(/1시간/);
+    // A draft organised only from its free live transcript is not sent for paid transcription.
+    expect(
+      validateLectureUpload({
+        mime: "audio/webm",
+        sizeBytes: 20_000_000,
+        durationSeconds: 5000,
+        source: "record",
+        uploadAudio: false,
+      }),
     ).toBeNull();
   });
 

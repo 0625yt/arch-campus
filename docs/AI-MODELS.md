@@ -12,7 +12,7 @@
 | 시간표·강의계획서 Vision | `gemini-4-hydrogen` (thinking medium) | 3.1 Pro 미리보기($2/$12, 종료 예고 없이 바뀔 수 있음)보다 싸고 정식 출시 모델 |
 | 자료 채팅·자유 채팅 | `claude-haiku-5-5` (effort low) | Flash-Lite보다 입력 1/3, 출력 1/5 가격에 성능 지수가 높음. 입력이 9만 자를 넘으면 Haiku 5.5의 100K 할증 구간이라 `gemini-3.5-flash-lite`로 자동 전환 |
 | 강의 녹음 정리 | `claude-haiku-5-5` | 텍스트 단계. 위와 같은 긴 입력 자동 전환 |
-| 강의 받아쓰기 | `gemini-3.5-flash-lite` | 3.1 Flash-Lite가 2027-05-07 종료 예정이고 Google이 지정한 대체 모델. 오디오 입력 $0.30으로 3.1($0.50)보다 쌈. Google 모델만 허용. [강의 녹음](LECTURE-RECORDING.md) |
+| 강의 받아쓰기 | `gemini-transcribe-1` | 2026-12-18 교체. Google 받아쓰기 전용 모델(12/10 정식). 단어별 시각, 요청당 8시간, 출력 잘림 없음. 오디오 $1.25/1M(초당 25토큰)·출력 $7.50/1M, 1시간 약 $0.19. 한국어 TTS 실측 글자 오류 0%(3.5 Flash-Lite 5.7%). REST `audioTranscriptionConfig`로 직접 호출. 비교는 [STT 비교](audit/2026-12-18-stt-comparison.md). Google 모델만 허용. [강의 녹음](LECTURE-RECORDING.md) |
 | 문제 검수·다시 풀기·보조 채점·분류·기출·일정·OCR·리포트 구조 | `gemini-3.5-flash-lite` | 채점 15개 경계 사례 통과. Haiku의 서술형 오판이 관찰돼 채점 유지. 검수·다시 풀기(`quiz-resolve`)는 생성과 다른 회사 |
 | AI 회고 예약 슬롯 | `claude-haiku-5-5` | Haiku 4.5는 공식 은퇴 예정일(2026-10-15 이후)이 지나 10배 싼 5.5로. 현재 서비스의 AI 호출 없음 |
 
@@ -38,7 +38,8 @@
 CHAT_MODEL_ID=gemini-3.5-flash-lite
 SUMMARY_VERIFY_MODEL_ID=gemini-3.8-flash
 TIMETABLE_MODEL_ID=gemini-3.1-pro-preview
-LECTURE_TRANSCRIBE_MODEL_ID=gemini-3.1-flash-lite
+# 받아쓰기를 범용 모델 경로(90분 구간·[MM:SS] 줄)로 되돌릴 때
+LECTURE_TRANSCRIBE_MODEL_ID=gemini-3.5-flash-lite
 # 요약을 이전 모델로 되돌릴 때
 SUMMARY_MODEL_ID=gemini-3.5-flash-lite
 # 발표를 이전 모델로 되돌릴 때

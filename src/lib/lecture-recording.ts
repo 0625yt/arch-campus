@@ -5,6 +5,11 @@ export const LECTURE_MAX_BYTES = 50 * 1024 * 1024;
 export const LECTURE_MAX_SECONDS = 4 * 60 * 60;
 /** One transcription call covers at most this much audio so the output fits the model limit. */
 export const TRANSCRIBE_WINDOW_SECONDS = 90 * 60;
+/**
+ * Hard stop for paid transcription of one audio file (owner decision 2026-12-18): recording
+ * stops here and longer uploads are refused before any API cost.
+ */
+export const LECTURE_TRANSCRIBE_MAX_SECONDS = 60 * 60;
 /** Recorder bitrate: speech stays clear and 75 minutes fit in about 18MB. */
 export const RECORDER_BITS_PER_SECOND = 32_000;
 export const LECTURE_TITLE_MAX = 120;
@@ -78,12 +83,12 @@ export function validateLectureUpload(input: {
   if (!Number.isFinite(input.durationSeconds) || input.durationSeconds < 1)
     return "녹음 길이를 확인하지 못했어요.";
   if (input.durationSeconds > LECTURE_MAX_SECONDS) return "4시간이 넘는 녹음은 나눠서 올려 주세요.";
-  // One transcription window per file: longer files re-send the whole audio per window.
+  // Paid transcription stops at one hour per file; longer audio must be split first.
   if (
     (input.source !== "record" || input.uploadAudio !== false) &&
-    input.durationSeconds > TRANSCRIBE_WINDOW_SECONDS
+    input.durationSeconds > LECTURE_TRANSCRIBE_MAX_SECONDS
   )
-    return "90분이 넘는 녹음 파일은 나눠서 올려 주세요. 받아쓴 글(txt)은 길어도 괜찮아요.";
+    return "1시간이 넘는 녹음 파일은 나눠서 올려 주세요. 받아쓴 글(txt)은 길어도 괜찮아요.";
   // A declared length far shorter than the file would under-count the monthly minutes.
   if (input.sizeBytes / input.durationSeconds > MAX_BYTES_PER_SECOND)
     return "녹음 길이와 파일 크기가 맞지 않아요. 파일을 다시 선택해 주세요.";
