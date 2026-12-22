@@ -36,6 +36,7 @@ export function useLecturePlayer(recordingId: string, durationSeconds: number): 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const listeners = useRef(new Set<(time: number) => void>());
   const pending = useRef<{ time: number; tries: number } | null>(null);
+  const wantPlay = useRef(false);
   const statusRef = useRef<AudioStatus>("loading");
   const rateRef = useRef(1);
   const [status, setStatusState] = useState<AudioStatus>("loading");
@@ -128,11 +129,19 @@ export function useLecturePlayer(recordingId: string, durationSeconds: number): 
         loadLecturePeaks(recordingId).catch(() => null),
       ]);
       if (cancelled) return;
-      if (!blob) return setStatus("missing");
+      if (!blob) {
+        if (pending.current) setMissed((n) => n + 1);
+        pending.current = null;
+        return setStatus("missing");
+      }
       setPeaks(savedPeaks?.length ? savedPeaks : null);
       url = URL.createObjectURL(blob);
       audio.src = url;
       audio.load();
+      // A time tapped while the file was opening. iOS may refuse this late play; the
+      // position is kept, so one tap on play continues from there.
+      if (wantPlay.current) audio.play().catch(() => undefined);
+      wantPlay.current = false;
     })();
 
     return () => {
@@ -180,6 +189,7 @@ export function useLecturePlayer(recordingId: string, durationSeconds: number): 
       moveTo(time);
       if (statusRef.current === "ready" || statusRef.current === "loading") {
         if (audioRef.current?.src) start();
+        else wantPlay.current = true;
       }
     },
     [moveTo, start],

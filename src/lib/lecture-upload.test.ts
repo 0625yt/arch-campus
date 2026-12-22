@@ -42,6 +42,22 @@ describe("lecture upload helpers", () => {
   });
 });
 
+const INPUT: LectureUploadInput = {
+  courseId: "c",
+  title: "t",
+  source: "upload",
+  filename: "a.txt",
+  mimeType: "text/plain",
+  blob: new Blob(["x"]),
+  durationSeconds: 1,
+  recordedAt: new Date(0).toISOString(),
+  bookmarks: [],
+  live: [],
+  peaks: [],
+  uploadAudio: false,
+  transcriptFile: true,
+};
+
 describe("cancelling an upload", () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -60,27 +76,31 @@ describe("cancelling an upload", () => {
       }
       return Promise.resolve({ json: async () => ({ ok: true }) });
     });
-    const input: LectureUploadInput = {
-      courseId: "c",
-      title: "t",
-      source: "upload",
-      filename: "a.txt",
-      mimeType: "text/plain",
-      blob: new Blob(["x"]),
-      durationSeconds: 1,
-      recordedAt: new Date(0).toISOString(),
-      bookmarks: [],
-      live: [],
-      peaks: [],
-      uploadAudio: false,
-      transcriptFile: true,
-    };
-    expect(startLectureUpload(input)).toBe(true);
-    expect(startLectureUpload(input)).toBe(false);
+    expect(startLectureUpload(INPUT)).toBe(true);
+    expect(startLectureUpload(INPUT)).toBe(false);
     cancelLectureUpload();
     expect(getLectureUpload()).toBeNull();
     answerCreate(null);
     await vi.waitFor(() => expect(calls).toContain("DELETE /api/lectures/a"));
     expect(calls.some((call) => call.includes("process"))).toBe(false);
+  });
+
+  it("keeps a lecture the server already started when its answer was lost", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("window", { addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    vi.stubGlobal("document", { addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    vi.stubGlobal("navigator", {});
+    vi.stubGlobal("fetch", (url: string, init: { method?: string }) => {
+      calls.push(`${init.method ?? "GET"} ${url}`);
+      if (url.endsWith("/process")) return Promise.reject(new TypeError("Load failed"));
+      const json = url.endsWith("/b")
+        ? { ok: true, recording: { status: "processing" } }
+        : { ok: true, id: "b", upload: null };
+      return Promise.resolve({ json: async () => json });
+    });
+    expect(startLectureUpload(INPUT)).toBe(true);
+    await vi.waitFor(() => expect(getLectureUpload()?.phase).toBe("done"));
+    expect(getLectureUpload()?.href).toBe("/dashboard/study/c/lectures/b");
+    expect(calls.some((call) => call.startsWith("DELETE"))).toBe(false);
   });
 });

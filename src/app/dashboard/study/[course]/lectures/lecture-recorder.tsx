@@ -346,7 +346,8 @@ export function LectureRecorder({
   }
 
   if (leaving) return <LectureUploadCard upload={leaving} />;
-  if (upload && upload.phase !== "done") return <LectureUploadCard upload={upload} />;
+  // A running recorder must keep its stop button.
+  if (upload && upload.phase !== "done" && !recording) return <LectureUploadCard upload={upload} />;
 
   if (pending) {
     const minutes = Math.ceil(pending.durationSeconds / 60);

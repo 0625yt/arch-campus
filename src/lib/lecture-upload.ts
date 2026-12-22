@@ -59,6 +59,8 @@ interface Job {
   input: LectureUploadInput;
   created: CreatedLecture | null;
   uploaded: boolean;
+  /** The start request went out, so the server may be working on it. */
+  startSent: boolean;
   cancelled: boolean;
   xhr: XMLHttpRequest | null;
 }
@@ -98,7 +100,7 @@ export function estimateEta(loaded: number, total: number, elapsedMs: number): n
 
 async function requestJson(url: string, init: RequestInit) {
   const res = await fetch(url, init).catch(() => null);
-  if (!res) throw new Error("네트워크가 끊겼어요. 연결을 확인하고 다시 올려 주세요.");
+  if (!res) throw new Error("네트워크가 끊겼어요. 연결을 확인하고 다시 시도해 주세요.");
   const data = await res.json().catch(() => null);
   return (data ?? { ok: false }) as { ok: boolean; error?: string; [key: string]: unknown };
 }
@@ -115,7 +117,8 @@ function putAudio(current: Job, url: string, type: string) {
     const startedAt = performance.now();
     let movedAt = startedAt;
     const watch = setInterval(() => {
-      if (performance.now() - movedAt > STALL_MS && !state?.stalled) patch({ stalled: true });
+      const sending = Boolean(state && state.loaded < state.total);
+      if (sending && performance.now() - movedAt > STALL_MS) patch({ stalled: true });
     }, 3000);
     const finish = (error?: Error) => {
       clearInterval(watch);
@@ -251,6 +254,7 @@ async function run(current: Job) {
     if (!live()) return void discard(current);
 
     patch({ phase: "starting", stalled: false, etaSeconds: null });
+    current.startSent = true;
     const started = await requestJson(`/api/lectures/${id}/process`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -269,6 +273,20 @@ async function run(current: Job) {
     job = null;
   } catch (e) {
     if (!live()) return void discard(current);
+    // The answer can be lost after the server started; ask before calling it a failure.
+    if (current.created && current.startSent) {
+      const { id } = current.created;
+      if ((await serverStatus(id)) === "started" && job === current) {
+        patch({
+          phase: "done",
+          stalled: false,
+          href: `/dashboard/study/${input.courseId}/lectures/${id}`,
+        });
+        job = null;
+        return;
+      }
+      if (!live()) return;
+    }
     patch({
       phase: "failed",
       stalled: false,
@@ -279,19 +297,31 @@ async function run(current: Job) {
   }
 }
 
-/** Removes the server row and device copy of an upload the student gave up on. */
+async function serverStatus(id: string): Promise<"started" | "waiting" | "unknown"> {
+  const res = await requestJson(`/api/lectures/${id}`, { cache: "no-store" }).catch(() => null);
+  const status = (res?.recording as { status?: string } | undefined)?.status;
+  if (!res?.ok || !status) return "unknown";
+  return status === "uploading" ? "waiting" : "started";
+}
+
+/**
+ * Removes the server row and device copy of an upload the student gave up on. A lecture the
+ * server already started (or cannot tell us about) is kept: its notes may be finished.
+ */
 async function discard(current: Job) {
   const id = current.created?.id;
   if (!id) return;
+  const mayHaveStarted = current.startSent;
   current.created = null;
-  await fetch(`/api/lectures/${id}`, { method: "DELETE" }).catch(() => undefined);
-  await deleteLectureAudio(id).catch(() => undefined);
+  if (mayHaveStarted && (await serverStatus(id)) !== "waiting") return;
+  const removed = await requestJson(`/api/lectures/${id}`, { method: "DELETE" }).catch(() => null);
+  if (removed?.ok) await deleteLectureAudio(id).catch(() => undefined);
 }
 
 /** false while another lecture is going up or waiting for a retry; it is never dropped silently. */
 export function startLectureUpload(input: LectureUploadInput): boolean {
   if (job) return false;
-  job = { input, created: null, uploaded: false, cancelled: false, xhr: null };
+  job = { input, created: null, uploaded: false, startSent: false, cancelled: false, xhr: null };
   void run(job);
   return true;
 }

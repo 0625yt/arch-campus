@@ -99,10 +99,25 @@ export function LectureTranscript({
 
   return (
     <>
-      <h2 id="tr-title" className="text-base font-semibold text-fg">
-        받아쓰기
-      </h2>
-      <div className="relative mt-2">
+      {/* The button sits outside the list so it can never appear under a finger mid-tap. */}
+      <div className="flex min-h-11 items-center justify-between gap-3">
+        <h2 id="tr-title" className="text-base font-semibold text-fg">
+          받아쓰기
+        </h2>
+        {!follow && playing && !query ? (
+          <button
+            type="button"
+            onClick={() => {
+              setFollow(true);
+              showActive(active, true);
+            }}
+            className="min-h-11 rounded-lg px-3 text-sm font-semibold text-accent hover:bg-accent-soft"
+          >
+            지금 듣는 곳으로
+          </button>
+        ) : null}
+      </div>
+      <div className="relative mt-1">
         <Search
           size={15}
           className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg-subtle"
@@ -123,6 +138,13 @@ export function LectureTranscript({
             ref={listRef}
             onWheel={release}
             onTouchMove={release}
+            onPointerDown={(e) => {
+              // Only the scrollbar; a tap on a sentence is handled by the sentence.
+              if (e.target === e.currentTarget) release();
+            }}
+            onKeyDown={(e) => {
+              if (/^(Tab|Arrow|Page|Home|End)/.test(e.key)) release();
+            }}
             className="relative max-h-[60dvh] space-y-0.5 overflow-y-auto rounded-xl border border-line bg-bg p-2 lg:max-h-[70dvh]"
           >
             {rows.map(({ segment, index }) => (
@@ -138,18 +160,6 @@ export function LectureTranscript({
               <li className="px-2 py-3 text-sm text-fg-muted">찾는 말이 없어요.</li>
             ) : null}
           </ol>
-          {!follow && playing && !query ? (
-            <button
-              type="button"
-              onClick={() => {
-                setFollow(true);
-                showActive(active, true);
-              }}
-              className="absolute bottom-3 left-1/2 min-h-11 -translate-x-1/2 rounded-full bg-accent px-4 text-sm font-semibold text-on-accent shadow-sm"
-            >
-              지금 듣는 곳으로
-            </button>
-          ) : null}
         </div>
       ) : (
         <p className="mt-3 text-sm text-fg-muted">
