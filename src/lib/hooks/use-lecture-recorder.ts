@@ -65,6 +65,8 @@ export interface FinishedRecording {
   live: TranscriptSegmentT[];
   /** Loudness sampled every PEAK_INTERVAL_MS; lets the player skip decoding long audio. */
   peaks: number[];
+  /** Seconds the phone kept the microphone from us (a call, a locked screen). */
+  mutedSeconds: number;
 }
 
 export const PEAK_INTERVAL_MS = 250;
@@ -101,6 +103,7 @@ export function useLectureRecorder(courseId: string) {
   const peaksRef = useRef<number[]>([]);
   const peakMaxRef = useRef(0);
   const levelRef = useRef(0);
+  const mutedRef = useRef<{ total: number; since: number | null }>({ total: 0, since: null });
   const speechRef = useRef<SpeechRecognitionLike | null>(null);
   const liveWantedRef = useRef(false);
   const wakeLockRef = useRef<{ release(): Promise<void> } | null>(null);
@@ -119,6 +122,13 @@ export function useLectureRecorder(courseId: string) {
       baseElapsedRef.current + (running ? (performance.now() - segmentStartRef.current) / 1000 : 0)
     );
   }, []);
+
+  const closeMutedGap = useCallback(() => {
+    const muted = mutedRef.current;
+    if (muted.since === null) return;
+    muted.total += Math.max(0, now() - muted.since);
+    muted.since = null;
+  }, [now]);
 
   const persist = useCallback(() => {
     if (!startedAtRef.current) return saveChainRef.current;
@@ -215,36 +225,42 @@ export function useLectureRecorder(courseId: string) {
     setInterim("");
   }, []);
 
-  const meter = useCallback((stream: MediaStream) => {
-    try {
-      const ctx = new AudioContext();
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 512;
-      ctx.createMediaStreamSource(stream).connect(analyser);
-      const data = new Uint8Array(analyser.fftSize);
-      audioCtxRef.current = ctx;
-      let lastPeakAt = performance.now();
-      const loop = () => {
-        analyser.getByteTimeDomainData(data);
-        let peak = 0;
-        for (const v of data) peak = Math.max(peak, Math.abs(v - 128));
-        const value = Math.min(1, peak / 64);
-        levelRef.current = value;
-        if (recorderRef.current?.state === "recording") {
-          peakMaxRef.current = Math.max(peakMaxRef.current, value);
-          if (performance.now() - lastPeakAt >= PEAK_INTERVAL_MS) {
-            peaksRef.current.push(Math.round(peakMaxRef.current * 100) / 100);
-            peakMaxRef.current = 0;
-            lastPeakAt = performance.now();
+  const meter = useCallback(
+    (stream: MediaStream) => {
+      try {
+        const ctx = new AudioContext();
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 512;
+        ctx.createMediaStreamSource(stream).connect(analyser);
+        const data = new Uint8Array(analyser.fftSize);
+        audioCtxRef.current = ctx;
+        let lastPeakAt = performance.now();
+        const loop = () => {
+          analyser.getByteTimeDomainData(data);
+          let peak = 0;
+          for (const v of data) peak = Math.max(peak, Math.abs(v - 128));
+          const value = Math.min(1, peak / 64);
+          levelRef.current = value;
+          if (recorderRef.current?.state === "recording") {
+            peakMaxRef.current = Math.max(peakMaxRef.current, value);
+            if (performance.now() - lastPeakAt >= PEAK_INTERVAL_MS) {
+              // Nothing is drawn while the page is hidden; fill that gap so peaks stay on time.
+              const due = Math.floor((now() * 1000) / PEAK_INTERVAL_MS) - 1;
+              while (peaksRef.current.length < due) peaksRef.current.push(0);
+              peaksRef.current.push(Math.round(peakMaxRef.current * 100) / 100);
+              peakMaxRef.current = 0;
+              lastPeakAt = performance.now();
+            }
           }
-        }
-        rafRef.current = requestAnimationFrame(loop);
-      };
-      loop();
-    } catch {
-      /* the meter is decorative */
-    }
-  }, []);
+          rafRef.current = requestAnimationFrame(loop);
+        };
+        loop();
+      } catch {
+        /* the meter is decorative */
+      }
+    },
+    [now],
+  );
 
   const cleanup = useCallback(() => {
     stopLive();
@@ -285,8 +301,14 @@ export function useLectureRecorder(courseId: string) {
         // A phone call or another app can take the microphone away mid-class.
         const track = stream.getAudioTracks()[0];
         if (track) {
-          track.onmute = () => setInterrupted(true);
-          track.onunmute = () => setInterrupted(false);
+          track.onmute = () => {
+            mutedRef.current.since ??= now();
+            setInterrupted(true);
+          };
+          track.onunmute = () => {
+            closeMutedGap();
+            setInterrupted(false);
+          };
         }
         const mimeType = pickRecorderMime();
         const recorder = new MediaRecorder(stream, {
@@ -299,6 +321,7 @@ export function useLectureRecorder(courseId: string) {
         bookmarksRef.current = [];
         liveRef.current = [];
         peaksRef.current = [];
+        mutedRef.current = { total: 0, since: null };
         setBookmarks([]);
         setLiveLines([]);
         baseElapsedRef.current = 0;
@@ -313,6 +336,7 @@ export function useLectureRecorder(courseId: string) {
           // The recorder is already inactive here, so take the last time the clock showed.
           if (unasked)
             baseElapsedRef.current = Math.max(baseElapsedRef.current, lastElapsedRef.current);
+          closeMutedGap();
           const durationSeconds = Math.max(1, Math.round(baseElapsedRef.current));
           const blob = new Blob(chunksRef.current, { type: mimeRef.current });
           const finished: FinishedRecording = {
@@ -323,6 +347,7 @@ export function useLectureRecorder(courseId: string) {
             bookmarks: bookmarksRef.current,
             live: liveRef.current,
             peaks: peaksRef.current,
+            mutedSeconds: Math.round(mutedRef.current.total),
           };
           void persist();
           resolveStopRef.current?.(finished);
@@ -361,7 +386,7 @@ export function useLectureRecorder(courseId: string) {
         );
       }
     },
-    [acquireWakeLock, cleanup, meter, now, persist, startLive],
+    [acquireWakeLock, cleanup, closeMutedGap, meter, now, persist, startLive],
   );
 
   const pause = useCallback(() => {

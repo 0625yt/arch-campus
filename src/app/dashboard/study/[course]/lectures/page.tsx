@@ -16,7 +16,13 @@ import { RefreshWhile } from "./refresh-while";
 
 export const dynamic = "force-dynamic";
 
-export default async function LectureListPage({ params }: { params: Promise<{ course: string }> }) {
+export default async function LectureListPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ course: string }>;
+  searchParams: Promise<{ record?: string }>;
+}) {
   const ownerId = await tryGetOwnerId();
   if (!ownerId) redirect("/login");
   const course = await getCourseByRouteKey({
@@ -40,7 +46,13 @@ export default async function LectureListPage({ params }: { params: Promise<{ co
       </Link>
       <PageHeader title="강의 녹음" className="mt-4 mb-5" />
 
-      <LectureRecorder courseId={course.id} courseName={course.name} usage={usage} />
+      <LectureRecorder
+        courseId={course.id}
+        courseName={course.name}
+        usage={usage}
+        // Set by /dashboard/record-check, to try in-app recording on a real phone first.
+        inApp={(await searchParams).record === "1" ? true : undefined}
+      />
       <p className="mt-3 px-1 text-[14px] text-fg-muted">
         이번 달 받아쓰기 {usage.limitMinutes}분 중 {usage.remainingMinutes}분 남았어요
       </p>

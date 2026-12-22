@@ -214,12 +214,23 @@ test("녹음하면서 표시한 곳이 끝낸 뒤에도 남는다", async ({ pag
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     width,
   );
+  // A call takes the microphone for a while: the review has to say so.
+  const fire = (type: string) =>
+    page.evaluate((name) => {
+      const { fakeMic } = window as unknown as { fakeMic: MediaStream };
+      fakeMic.getAudioTracks()[0].dispatchEvent(new Event(name));
+    }, type);
+  await fire("mute");
+  await page.waitForTimeout(1500);
+  await fire("unmute");
   // The microphone goes away for good: what was captured must survive with its length.
-  await expect(stage.getByText("00:03", { exact: true })).toBeVisible();
+  await expect(stage.getByText(/^00:0[3-9]$/)).toBeVisible();
   await page.evaluate(() => {
     const { fakeMic } = window as unknown as { fakeMic: MediaStream };
     for (const track of fakeMic.getTracks()) track.stop();
   });
   await expect(page.getByText(/마이크 연결이 끊겨서/)).toBeVisible();
-  await expect(page.getByText(/00:0[34] · 중요 표시 2개/)).toBeVisible();
+  await expect(page.getByText(/00:0[3-9] · 중요 표시 2개/)).toBeVisible();
+  await expect(page.getByText(/동안 마이크가 멈춰 있었어요/)).toBeVisible();
+  await expect(page.getByLabel("방금 녹음 들어 보기")).toBeVisible();
 });

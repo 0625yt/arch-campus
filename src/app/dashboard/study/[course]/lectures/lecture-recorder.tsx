@@ -51,6 +51,7 @@ interface Pending {
   bookmarks: FinishedRecording["bookmarks"];
   live: TranscriptSegmentT[];
   peaks: number[];
+  mutedSeconds?: number;
   /** Set for an uploaded transcript file (txt·srt·vtt): no audio, nothing to transcribe. */
   transcript?: { timed: boolean };
 }
@@ -83,6 +84,30 @@ function readAudioDuration(file: Blob): Promise<number> {
     audio.src = url;
     audio.load();
   });
+}
+
+/** Lets the student hear the recording before it is transcribed, and says if sound is missing. */
+function RecordingCheck({ pending }: { pending: Pending }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    const next = URL.createObjectURL(pending.blob);
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [pending.blob]);
+  const muted = pending.mutedSeconds ?? 0;
+  return (
+    <div className="mt-4">
+      {url ? (
+        // biome-ignore lint/a11y/useMediaCaption: the transcript does not exist yet
+        <audio controls src={url} aria-label="방금 녹음 들어 보기" className="w-full" />
+      ) : null}
+      {muted >= 1 ? (
+        <p role="status" className="mt-2 break-keep text-[14px] leading-relaxed text-urgent">
+          녹음 중 {formatClock(muted)} 동안 마이크가 멈춰 있었어요. 그 부분은 소리가 없을 수 있어요.
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 export function LectureRecorder({
@@ -369,6 +394,7 @@ export function LectureRecorder({
           {formatClock(pending.durationSeconds)}
           {pending.bookmarks.length ? ` · 중요 표시 ${pending.bookmarks.length}개` : ""}
         </p>
+        {pending.source === "record" ? <RecordingCheck pending={pending} /> : null}
         <label htmlFor={titleId} className="mt-4 block text-sm font-medium text-fg">
           제목
         </label>
