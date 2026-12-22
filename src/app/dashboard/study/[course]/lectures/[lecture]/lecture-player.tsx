@@ -12,6 +12,11 @@ const SEEK_TOLERANCE = 1;
 
 type AudioStatus = "loading" | "ready" | "missing" | "error";
 
+export interface PlayRange {
+  start: number;
+  end: number;
+}
+
 export interface LecturePlayerApi {
   status: AudioStatus;
   playing: boolean;
@@ -29,6 +34,10 @@ export interface LecturePlayerApi {
   moveTo: (time: number) => void;
   toggle: () => void;
   nextRate: () => void;
+  /** Plays only the given stretches, one after another; any other seek ends it. */
+  playReel: (ranges: PlayRange[], index: number) => void;
+  /** Which stretch is playing, or null during normal playback. */
+  reelIndex: number | null;
   attach: (file: File) => Promise<void>;
 }
 
@@ -37,6 +46,8 @@ export function useLecturePlayer(recordingId: string, durationSeconds: number): 
   const listeners = useRef(new Set<(time: number) => void>());
   const pending = useRef<{ time: number; tries: number } | null>(null);
   const wantPlay = useRef(false);
+  const reel = useRef<{ ranges: PlayRange[]; index: number } | null>(null);
+  const [reelIndex, setReelIndex] = useState<number | null>(null);
   const statusRef = useRef<AudioStatus>("loading");
   const rateRef = useRef(1);
   const [status, setStatusState] = useState<AudioStatus>("loading");
@@ -114,6 +125,8 @@ export function useLecturePlayer(recordingId: string, durationSeconds: number): 
     audio.addEventListener("pause", stopLoop);
     audio.addEventListener("ended", () => {
       pending.current = null;
+      reel.current = null;
+      setReelIndex(null);
       stopLoop();
     });
     audio.addEventListener("error", () => {
@@ -166,7 +179,7 @@ export function useLecturePlayer(recordingId: string, durationSeconds: number): 
     });
   }, []);
 
-  const moveTo = useCallback(
+  const seek = useCallback(
     (time: number) => {
       const audio = audioRef.current;
       if (statusRef.current === "missing" || statusRef.current === "error") {
@@ -184,16 +197,67 @@ export function useLecturePlayer(recordingId: string, durationSeconds: number): 
     },
     [emit],
   );
-  const playFrom = useCallback(
+  const endReel = useCallback(() => {
+    reel.current = null;
+    setReelIndex(null);
+  }, []);
+  const moveTo = useCallback(
     (time: number) => {
-      moveTo(time);
+      endReel();
+      seek(time);
+    },
+    [endReel, seek],
+  );
+  const seekAndPlay = useCallback(
+    (time: number) => {
+      seek(time);
       if (statusRef.current === "ready" || statusRef.current === "loading") {
         if (audioRef.current?.src) start();
         else wantPlay.current = true;
       }
     },
-    [moveTo, start],
+    [seek, start],
   );
+  const playFrom = useCallback(
+    (time: number) => {
+      endReel();
+      seekAndPlay(time);
+    },
+    [endReel, seekAndPlay],
+  );
+  const playReel = useCallback(
+    (ranges: PlayRange[], index: number) => {
+      const range = ranges[index];
+      if (!range) return;
+      if (statusRef.current !== "missing" && statusRef.current !== "error") {
+        reel.current = { ranges, index };
+        setReelIndex(index);
+      }
+      seekAndPlay(range.start);
+    },
+    [seekAndPlay],
+  );
+  useEffect(() => {
+    const step = (time: number) => {
+      const now = reel.current;
+      if (!now || pending.current || audioRef.current?.paused) return;
+      if (time < now.ranges[now.index].end) return;
+      const next = now.index + 1;
+      if (next >= now.ranges.length) {
+        endReel();
+        audioRef.current?.pause();
+        return;
+      }
+      reel.current = { ranges: now.ranges, index: next };
+      setReelIndex(next);
+      seek(now.ranges[next].start);
+    };
+    const current = listeners.current;
+    current.add(step);
+    return () => {
+      current.delete(step);
+    };
+  }, [endReel, seek]);
   const toggle = useCallback(() => {
     const audio = audioRef.current;
     if (!audio?.src) return;
@@ -236,6 +300,8 @@ export function useLecturePlayer(recordingId: string, durationSeconds: number): 
       moveTo,
       toggle,
       nextRate,
+      playReel,
+      reelIndex,
       attach,
     }),
     [
@@ -251,12 +317,14 @@ export function useLecturePlayer(recordingId: string, durationSeconds: number): 
       moveTo,
       toggle,
       nextRate,
+      playReel,
+      reelIndex,
       attach,
     ],
   );
 }
 
-const WAVE_BARS = 120;
+const WAVE_BARS = 56;
 
 /** Loudest sample in each of a fixed number of slots, drawn as one SVG path. */
 function wavePath(peaks: number[]): string {
@@ -353,7 +421,7 @@ function SeekBar({
         aria-valuemin={0}
         aria-valuemax={Math.floor(duration)}
         aria-valuenow={0}
-        className="relative h-12 cursor-pointer touch-pan-y select-none rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+        className="relative h-9 cursor-pointer touch-pan-y select-none rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
         onPointerDown={(e) => {
           if (e.button !== 0) return;
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -457,10 +525,10 @@ export function LecturePlayer({
   return (
     <section
       aria-label="녹음 재생"
-      className={`sticky top-0 z-10 mt-4 rounded-xl border bg-bg p-3 sm:p-4 ${unavailable && player.missed ? "border-accent" : "border-line"}`}
+      className={`rounded-[24px] border border-line bg-bg py-2.5 pr-2 pl-3 text-fg shadow-[0_12px_32px_-14px_rgb(0_0_0/0.28)] ${unavailable && player.missed ? "border-accent!" : ""}`}
     >
       {unavailable ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-1 pr-1 text-[15px]">
           <FileAudio size={18} className="shrink-0 text-fg-muted" aria-hidden />
           <p id={noticeId} role="status" className="min-w-0 flex-1 basis-52 break-keep text-fg">
             {attachError ??
@@ -475,7 +543,7 @@ export function LecturePlayer({
             disabled={attaching}
             onClick={() => fileRef.current?.click()}
             aria-describedby={noticeId}
-            className="min-h-11 rounded-lg border border-line-strong px-3 font-medium text-fg hover:bg-surface disabled:opacity-60"
+            className="min-h-11 rounded-full bg-fg/[0.07] px-4 text-[15px] wght-600 disabled:opacity-60"
           >
             {attaching ? "연결하는 중" : "녹음 파일 연결"}
           </button>
@@ -493,53 +561,52 @@ export function LecturePlayer({
           />
         </div>
       ) : (
-        <>
-          <SeekBar player={player} marks={marks} />
-          <div className="mt-1 grid grid-cols-[1fr_auto_1fr] items-center">
-            <span />
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => player.moveTo(player.getTime() - 10)}
-                className="min-h-11 min-w-14 rounded-lg px-2 text-sm font-medium text-fg hover:bg-surface"
-                aria-label="10초 뒤로"
-              >
-                -10초
-              </button>
-              <button
-                type="button"
-                onClick={player.toggle}
-                disabled={player.status === "loading"}
-                className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-accent text-on-accent"
-                aria-label={player.playing ? "일시정지" : "재생"}
-              >
-                {player.status === "loading" ? (
-                  <Loader2 size={20} className="animate-spin" aria-hidden />
-                ) : player.playing ? (
-                  <Pause size={20} aria-hidden />
-                ) : (
-                  <Play size={20} aria-hidden />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => player.moveTo(player.getTime() + 10)}
-                className="min-h-11 min-w-14 rounded-lg px-2 text-sm font-medium text-fg hover:bg-surface"
-                aria-label="10초 앞으로"
-              >
-                +10초
-              </button>
-            </div>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={player.toggle}
+            disabled={player.status === "loading"}
+            className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-accent text-on-accent transition-transform active:scale-95"
+            aria-label={player.playing ? "일시정지" : "재생"}
+          >
+            {player.status === "loading" ? (
+              <Loader2 size={20} className="animate-spin" aria-hidden />
+            ) : player.playing ? (
+              <Pause size={20} fill="currentColor" strokeWidth={0} aria-hidden />
+            ) : (
+              <Play size={20} fill="currentColor" strokeWidth={0} className="ml-0.5" aria-hidden />
+            )}
+          </button>
+          <div className="min-w-0 flex-1">
+            <SeekBar player={player} marks={marks} />
+          </div>
+          <div className="flex shrink-0 text-[14px] wght-600 tabular-nums">
+            <button
+              type="button"
+              onClick={() => player.moveTo(player.getTime() - 10)}
+              className="h-12 w-11 rounded-[12px] active:bg-fg/5"
+              aria-label="10초 뒤로"
+            >
+              -10
+            </button>
+            <button
+              type="button"
+              onClick={() => player.moveTo(player.getTime() + 10)}
+              className="hidden h-12 w-11 rounded-[12px] active:bg-fg/5 sm:block"
+              aria-label="10초 앞으로"
+            >
+              +10
+            </button>
             <button
               type="button"
               onClick={player.nextRate}
               aria-label={`재생 속도 ${player.rate}배`}
-              className="min-h-11 min-w-12 justify-self-end rounded-lg px-2 text-sm font-medium tabular-nums text-fg hover:bg-surface"
+              className="h-12 min-w-11 rounded-[12px] active:bg-fg/5"
             >
               {player.rate}배
             </button>
           </div>
-        </>
+        </div>
       )}
     </section>
   );

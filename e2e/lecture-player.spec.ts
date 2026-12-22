@@ -2,11 +2,11 @@ import { expect, type Page, test } from "@playwright/test";
 
 test.use({ serviceWorkers: "block" });
 
-/** Puts a quiet two-minute WAV where the app keeps recordings on this device. */
+/** Puts a quiet 48-minute WAV where the app keeps recordings on this device. */
 async function seedAudio(page: Page) {
   await page.evaluate(async () => {
-    const rate = 8000;
-    const samples = rate * 120;
+    const rate = 3000;
+    const samples = rate * 60 * 48;
     const view = new DataView(new ArrayBuffer(44 + samples));
     const text = (at: number, value: string) => {
       for (let i = 0; i < value.length; i += 1) view.setUint8(at + i, value.charCodeAt(i));
@@ -52,10 +52,10 @@ test("문장이나 시각을 누르면 그 위치로 옮겨 재생하고 지금 
   await page.reload();
   await expect(page.getByRole("button", { name: "재생", exact: true })).toBeEnabled();
 
-  await page.getByRole("button", { name: "01:15부터 듣기" }).click();
+  await page.getByRole("button", { name: "10:12부터 듣기" }).click();
   await expect(page.getByRole("button", { name: "일시정지" })).toBeVisible();
-  await expect.poll(() => position(page)).toBeGreaterThanOrEqual(75);
-  expect(await position(page)).toBeLessThan(80);
+  await expect.poll(() => position(page)).toBeGreaterThanOrEqual(612);
+  expect(await position(page)).toBeLessThan(617);
 
   const tab = page.getByRole("tab", { name: /받아쓰기/ });
   if (await tab.isVisible()) await tab.click();
@@ -65,7 +65,7 @@ test("문장이나 시각을 누르면 그 위치로 옮겨 재생하고 지금 
   const before = await scroller.evaluate((el) => el.scrollTop);
   await line.click();
   await expect(line).toHaveAttribute("aria-current", "true");
-  await expect.poll(() => position(page)).toBeGreaterThanOrEqual(100);
+  await expect.poll(() => position(page)).toBeGreaterThanOrEqual(240);
   // Following playback moves only the list, never the page.
   await page.waitForTimeout(600);
   expect(await scroller.evaluate((el) => el.scrollTop)).toBe(before);
@@ -83,17 +83,39 @@ test("재생 막대를 끌면 놓은 자리로 간다", async ({ page }) => {
   await page.mouse.move(box.x + 5, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2, { steps: 8 });
-  await expect.poll(() => position(page)).toBe(60);
+  await expect.poll(() => position(page)).toBe(1440);
   await page.mouse.up();
-  await expect.poll(() => position(page)).toBe(60);
+  await expect.poll(() => position(page)).toBe(1440);
   await bar.press("ArrowRight");
-  await expect.poll(() => position(page)).toBe(65);
+  await expect.poll(() => position(page)).toBe(1445);
+});
+
+test("중요한 곳만 이어 들으면 한 곳이 끝난 뒤 다음 곳으로 넘어간다", async ({ page }) => {
+  await page.goto("/dev/campus-preview?view=lecture");
+  await expect(page.getByRole("button", { name: "녹음 파일 연결" })).toBeVisible();
+  await seedAudio(page);
+  // Sixteen times faster, so a stretch of about 24 seconds ends in two seconds.
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      this.playbackRate = 16;
+      return play.call(this);
+    };
+  });
+  await page.reload();
+  await expect(page.getByRole("button", { name: "재생", exact: true })).toBeEnabled();
+  const card = page.getByRole("region", { name: "중요한 곳만 듣기" });
+  await card.getByRole("button", { name: "중요한 곳만 이어 듣기" }).click();
+  await expect.poll(() => position(page)).toBeGreaterThanOrEqual(312);
+  await expect(card.locator('[aria-current="true"]')).toContainText("가득 찬 상태와 빈 상태");
+  await expect(card.locator('[aria-current="true"]')).toContainText("앞쪽 칸이 비어도");
+  expect(await position(page)).toBeGreaterThanOrEqual(864);
 });
 
 test("이 기기에 녹음이 없으면 누른 자리에서 파일 연결을 안내한다", async ({ page }) => {
   await page.goto("/dev/campus-preview?view=lecture");
   await expect(page.getByText("글만 볼 수 있어요")).toBeVisible();
-  await page.getByRole("button", { name: "01:15부터 듣기" }).click();
+  await page.getByRole("button", { name: "10:12부터 듣기" }).click();
   await expect(page.getByText("그 부분을 들으려면 녹음 파일이 필요해요")).toBeVisible();
 });
 
@@ -164,4 +186,33 @@ test("녹음을 올리는 동안 진행 상황을 보여주고 실패하면 다�
   expect(creates).toBe(1);
   expect(puts).toBe(2);
   expect(starts).toBe(2);
+});
+
+test("녹음하면서 표시한 곳이 끝낸 뒤에도 남는다", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("arch:lecture-recording-consent:v1", "yes");
+    // A steady tone in place of the microphone.
+    navigator.mediaDevices.getUserMedia = async () => {
+      const ctx = new AudioContext();
+      const tone = ctx.createOscillator();
+      const out = ctx.createMediaStreamDestination();
+      tone.connect(out);
+      tone.start();
+      return out.stream;
+    };
+  });
+  await page.goto("/dev/campus-preview?view=lectures&step=record");
+  await page.getByRole("button", { name: "녹음 시작" }).click();
+  const stage = page.getByRole("region", { name: "녹음 중" });
+  await expect(stage.getByText("00:01", { exact: true })).toBeVisible();
+  await stage.getByRole("button", { name: "시험에 나와요" }).click();
+  await stage.getByRole("textbox", { name: "지금 부분에 메모" }).fill("원형 큐 다시 보기");
+  await stage.getByRole("button", { name: "남기기" }).click();
+  await expect(stage.getByText(/모두 2개/)).toBeVisible();
+  const width = page.viewportSize()?.width ?? 0;
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    width,
+  );
+  await stage.getByRole("button", { name: "녹음 끝내기" }).click();
+  await expect(page.getByText(/중요 표시 2개/)).toBeVisible();
 });

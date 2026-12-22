@@ -538,6 +538,7 @@ export default async function CampusPreviewPage({
                 courseId="preview-structures"
                 courseName="자료구조"
                 usage={{ usedMinutes: 42, limitMinutes: 300, remainingMinutes: 258 }}
+                inApp={params.step === "record"}
               />
             )}
           </AppleShell>

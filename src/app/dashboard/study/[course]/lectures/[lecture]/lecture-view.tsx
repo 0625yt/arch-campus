@@ -3,40 +3,68 @@
 import { Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { lectureSteps } from "@/components/lecture-upload-status";
 import { StepRail } from "@/components/step-rail";
 import type { LectureRecordingView } from "@/lib/data/lecture-recordings";
-import { formatClock, type LectureNotes, MAX_LINKED_MATERIALS } from "@/lib/lecture-recording";
+import { buildHighlights, spokenLength } from "@/lib/lecture-highlights";
+import { formatClock, MAX_LINKED_MATERIALS } from "@/lib/lecture-recording";
 import { deleteLectureAudio } from "@/lib/lecture-store";
+import { LectureHighlightsCard } from "./lecture-highlights-card";
 import { LecturePlayer, useLecturePlayer } from "./lecture-player";
+import { LectureRecall } from "./lecture-recall";
 import { LectureTranscript } from "./lecture-transcript";
 
 const POLL_MS = 4000;
 
-const REASON_LABEL: Record<LectureNotes["emphasis"][number]["reason"], string> = {
-  exam: "시험 언급",
-  explicit: "강조",
-  repeated: "반복",
-  bookmark: "내가 표시",
-};
+const WIDE = "(min-width: 1024px)";
+const isWide = () => window.matchMedia(WIDE).matches;
+function subscribeWide(onChange: () => void) {
+  const query = window.matchMedia(WIDE);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
 
-const COVERAGE_LABEL: Record<LectureNotes["sections"][number]["coverage"], string> = {
-  "in-material": "자료에 있음",
-  partly: "일부만 자료에 있음",
-  "not-in-material": "자료에 없음",
-};
+const HEADING = "text-[20px] wght-600 tracking-[-0.02em] text-fg";
+const WRAP = "break-keep [overflow-wrap:anywhere]";
 
-function TimeChip({ at, onSeek }: { at: number; onSeek: (t: number) => void }) {
+function NoteGroup({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <button
-      type="button"
-      onClick={() => onSeek(at)}
-      className="inline-flex min-h-8 shrink-0 items-center self-start rounded-md bg-surface-strong px-2 font-mono text-xs tabular-nums text-accent hover:bg-accent-soft"
-      aria-label={`${formatClock(at)}부터 듣기`}
-    >
-      {formatClock(at)}
-    </button>
+    <section aria-labelledby={id} className="glass-card home-glass overflow-hidden">
+      <h2 id={id} className={`${HEADING} px-5 pt-5 pb-3 sm:px-6 sm:pt-6`}>
+        {title}
+      </h2>
+      <ul>{children}</ul>
+    </section>
+  );
+}
+
+function NoteRow({
+  at,
+  title,
+  onPlay,
+  children,
+}: {
+  at: number;
+  title: string;
+  onPlay: (time: number) => void;
+  children: ReactNode;
+}) {
+  return (
+    <li className="flex gap-2 border-t border-fg/10 px-3 py-3 sm:px-4">
+      <button
+        type="button"
+        onClick={() => onPlay(at)}
+        aria-label={`${formatClock(at)}부터 듣기`}
+        className="h-11 min-w-14 shrink-0 rounded-[12px] px-2 text-[15px] tabular-nums text-accent active:bg-accent-soft"
+      >
+        {formatClock(at)}
+      </button>
+      <div className="min-w-0 flex-1 py-2.5 pr-2 text-[15px] leading-relaxed text-fg-muted">
+        <h3 className={`text-[16px] leading-snug wght-600 text-fg ${WRAP}`}>{title}</h3>
+        <div className="mt-1">{children}</div>
+      </div>
+    </li>
   );
 }
 
@@ -132,41 +160,51 @@ export function LectureView({
   }
 
   const notes = recording.notes;
+  const highlights = useMemo(
+    () =>
+      buildHighlights({
+        emphasis: recording.notes?.emphasis ?? [],
+        bookmarks: recording.bookmarks,
+        transcript: recording.transcript,
+        durationSeconds: recording.durationSeconds,
+      }),
+    [recording],
+  );
+  const markedAt = useMemo(() => (recording.notes?.emphasis ?? []).map((e) => e.at), [recording]);
   const materialTitle = (key: string) => notes?.materials.find((m) => m.key === key);
+
+  const wide = useSyncExternalStore(subscribeWide, isWide, () => false);
+  // Beside the notes on a computer; docked in thumb reach on phones and tablets.
+  const playerBar = (
+    <LecturePlayer
+      player={player}
+      bookmarks={recording.bookmarks}
+      emphasis={recording.notes?.emphasis}
+    />
+  );
 
   return (
     <div>
       <header className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-semibold text-fg sm:text-2xl">{recording.title}</h1>
-          <p className="mt-1 text-sm text-fg-muted">
+          <h1 className="break-keep text-[30px] leading-[1.15] wght-600 tracking-[-0.03em] text-fg [overflow-wrap:anywhere] sm:text-[40px]">
+            {recording.title}
+          </h1>
+          <p className="mt-2 text-[15px] text-fg-muted">
             {new Date(recording.recordedAt).toLocaleDateString("ko-KR", {
               month: "long",
               day: "numeric",
               weekday: "short",
               timeZone: "Asia/Seoul",
-            })}{" "}
-            · {formatClock(recording.durationSeconds)}
+            })}
+            {", "}
+            {spokenLength(recording.durationSeconds)}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={remove}
-          disabled={busy}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm text-fg-muted hover:bg-surface hover:text-urgent"
-        >
-          <Trash2 size={16} aria-hidden /> 지우기
-        </button>
       </header>
 
-      <LecturePlayer
-        player={player}
-        bookmarks={recording.bookmarks}
-        emphasis={recording.notes?.emphasis}
-      />
-
       {processing ? (
-        <div className="mt-4 rounded-xl border border-line bg-bg px-4 pt-5 pb-4" role="status">
+        <div className="glass-card home-glass mt-5 px-4 pt-6 pb-5" role="status">
           <StepRail
             steps={lectureSteps(
               recording.stage === "organizing" ? "organize" : "transcribe",
@@ -207,7 +245,7 @@ export function LectureView({
       ) : null}
 
       <div
-        className="mt-5 flex gap-1 border-b border-line lg:hidden"
+        className="glass-card home-glass mt-5 grid grid-cols-2 gap-1 rounded-full! p-1 lg:hidden"
         role="tablist"
         aria-label="보기 전환"
       >
@@ -218,180 +256,117 @@ export function LectureView({
             role="tab"
             aria-selected={tab === key}
             onClick={() => setTab(key)}
-            className="min-h-11 border-b-2 border-transparent px-3 text-sm text-fg-muted aria-selected:border-accent aria-selected:font-semibold aria-selected:text-fg"
+            className="min-h-11 rounded-full text-[16px] wght-500 text-fg-muted transition-colors aria-selected:bg-fg aria-selected:wght-600 aria-selected:text-bg"
           >
-            {key === "notes"
-              ? "정리"
-              : `받아쓰기 ${recording.transcript.length ? recording.transcript.length : ""}`}
+            {key === "notes" ? "정리" : "받아쓰기"}
           </button>
         ))}
       </div>
 
-      <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <div className={tab === "notes" ? "space-y-6" : "hidden space-y-6 lg:block"}>
+      <div className="mt-5 grid gap-6 lg:mt-7 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <div
+          className={tab === "notes" ? "min-w-0 space-y-4" : "hidden min-w-0 space-y-4 lg:block"}
+        >
           {notes ? (
             <>
-              <section aria-labelledby="sum-title">
-                <h2 id="sum-title" className="text-base font-semibold text-fg">
-                  핵심 요약
+              {highlights.length ? (
+                <LectureHighlightsCard highlights={highlights} player={player} />
+              ) : null}
+
+              <section aria-labelledby="sum-title" className="glass-card home-glass p-5 sm:p-6">
+                <h2 id="sum-title" className={HEADING}>
+                  오늘 배운 것
                 </h2>
-                <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-fg">
+                <ul className="mt-3 space-y-3 text-[17px] leading-[1.55] text-fg">
                   {notes.summary.map((line) => (
-                    <li key={line}>{line}</li>
+                    <li key={line} className={WRAP}>
+                      {line}
+                    </li>
                   ))}
                 </ul>
               </section>
 
-              {notes.emphasis.length ? (
-                <section aria-labelledby="emph-title">
-                  <h2 id="emph-title" className="text-base font-semibold text-fg">
-                    교수님 강조 포인트{" "}
-                    <span className="text-fg-muted">{notes.emphasis.length}</span>
-                  </h2>
-                  <ul className="mt-2 divide-y divide-line rounded-xl border border-line bg-bg">
-                    {notes.emphasis.map((item) => (
-                      <li key={`${item.at}-${item.point}`} className="flex gap-3 px-3 py-3">
-                        <TimeChip at={item.at} onSeek={player.playFrom} />
-                        <div className="min-w-0 text-sm">
-                          <p className="font-medium text-fg">{item.point}</p>
-                          <p className="mt-1 text-fg-muted">“{item.quote}”</p>
-                          <span className="mt-1.5 inline-block rounded bg-warn-soft px-1.5 py-0.5 text-xs text-warn">
-                            {REASON_LABEL[item.reason]}
-                          </span>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
+              <LectureRecall questions={notes.reviewQuestions} onPlay={player.playFrom} />
+
+              {notes.sections.length ? (
+                <NoteGroup id="flow-title" title="수업 흐름">
+                  {notes.sections.map((section) => (
+                    <NoteRow
+                      key={`${section.start}-${section.title}`}
+                      at={section.start}
+                      title={section.title}
+                      onPlay={player.playFrom}
+                    >
+                      <p className={WRAP}>{section.summary}</p>
+                      {section.coverage === "not-in-material" && notes.materials.length ? (
+                        <p className="mt-1.5 text-[13px] wght-600 text-warn">
+                          강의자료에 없는 내용
+                        </p>
+                      ) : null}
+                      {section.materialRefs.map((ref) => {
+                        const material = materialTitle(ref.material);
+                        if (!material) return null;
+                        return (
+                          <Link
+                            key={`${ref.material}-${ref.page}`}
+                            href={`/dashboard/study/${courseId}/${material.id}`}
+                            className={`mt-1 flex min-h-11 items-center text-[15px] wght-600 text-accent ${WRAP}`}
+                          >
+                            {material.title} {ref.page}쪽
+                          </Link>
+                        );
+                      })}
+                    </NoteRow>
+                  ))}
+                </NoteGroup>
               ) : null}
 
               {notes.beyondMaterial.length ? (
-                <section aria-labelledby="beyond-title">
-                  <h2 id="beyond-title" className="text-base font-semibold text-fg">
-                    강의자료에 없는 내용
-                  </h2>
-                  <p className="mt-0.5 text-xs text-fg-muted">
-                    수업에서만 나온 설명과 예시예요. 필기에 옮겨 두세요.
-                  </p>
-                  <ul className="mt-2 space-y-2">
-                    {notes.beyondMaterial.map((item) => (
-                      <li
-                        key={`${item.at}-${item.point}`}
-                        className="flex gap-3 rounded-xl border border-line bg-bg px-3 py-3 text-sm"
-                      >
-                        <TimeChip at={item.at} onSeek={player.playFrom} />
-                        <div className="min-w-0">
-                          <p className="text-fg">{item.point}</p>
-                          <p className="mt-1 text-fg-muted">“{item.quote}”</p>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ) : null}
-
-              {notes.sections.length ? (
-                <section aria-labelledby="flow-title">
-                  <h2 id="flow-title" className="text-base font-semibold text-fg">
-                    강의 흐름과 자료 연결
-                  </h2>
-                  <ol className="mt-2 space-y-3">
-                    {notes.sections.map((section) => (
-                      <li
-                        key={`${section.start}-${section.title}`}
-                        className="rounded-xl border border-line bg-bg p-3"
-                      >
-                        <div className="flex items-center gap-2">
-                          <TimeChip at={section.start} onSeek={player.playFrom} />
-                          <h3 className="min-w-0 flex-1 text-sm font-semibold text-fg">
-                            {section.title}
-                          </h3>
-                        </div>
-                        <p className="mt-2 text-sm leading-relaxed text-fg">{section.summary}</p>
-                        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-                          <span
-                            className={
-                              section.coverage === "not-in-material"
-                                ? "rounded bg-warn-soft px-1.5 py-0.5 text-warn"
-                                : "rounded bg-surface-strong px-1.5 py-0.5 text-fg-muted"
-                            }
-                          >
-                            {COVERAGE_LABEL[section.coverage]}
-                          </span>
-                          {section.materialRefs.map((ref) => {
-                            const material = materialTitle(ref.material);
-                            if (!material) return null;
-                            return (
-                              <Link
-                                key={`${ref.material}-${ref.page}`}
-                                href={`/dashboard/study/${courseId}/${material.id}`}
-                                className="rounded px-1.5 py-0.5 text-accent underline-offset-2 hover:underline"
-                              >
-                                {material.title} p.{ref.page}
-                              </Link>
-                            );
-                          })}
-                        </div>
-                      </li>
-                    ))}
-                  </ol>
-                </section>
+                <NoteGroup id="beyond-title" title="수업에서만 들은 이야기">
+                  {notes.beyondMaterial.map((item) => (
+                    <NoteRow
+                      key={`${item.at}-${item.point}`}
+                      at={item.at}
+                      title={item.point}
+                      onPlay={player.playFrom}
+                    >
+                      <p className={WRAP}>“{item.quote}”</p>
+                    </NoteRow>
+                  ))}
+                </NoteGroup>
               ) : null}
 
               {notes.keyConcepts.length ? (
-                <section aria-labelledby="concept-title">
-                  <h2 id="concept-title" className="text-base font-semibold text-fg">
-                    핵심 개념
-                  </h2>
-                  <dl className="mt-2 divide-y divide-line rounded-xl border border-line bg-bg">
-                    {notes.keyConcepts.map((concept) => (
-                      <div key={concept.term} className="flex gap-3 px-3 py-2.5 text-sm">
-                        <TimeChip at={concept.at} onSeek={player.playFrom} />
-                        <div className="min-w-0">
-                          <dt className="font-semibold text-fg">{concept.term}</dt>
-                          <dd className="mt-0.5 text-fg-muted">{concept.explanation}</dd>
-                        </div>
-                      </div>
-                    ))}
-                  </dl>
-                </section>
+                <NoteGroup id="concept-title" title="핵심 개념">
+                  {notes.keyConcepts.map((concept) => (
+                    <NoteRow
+                      key={concept.term}
+                      at={concept.at}
+                      title={concept.term}
+                      onPlay={player.playFrom}
+                    >
+                      <p className={WRAP}>{concept.explanation}</p>
+                    </NoteRow>
+                  ))}
+                </NoteGroup>
               ) : null}
 
-              {notes.reviewQuestions.length ? (
-                <section aria-labelledby="q-title">
-                  <h2 id="q-title" className="text-base font-semibold text-fg">
-                    복습 질문
-                  </h2>
-                  <ul className="mt-2 space-y-1.5 text-sm text-fg">
-                    {notes.reviewQuestions.map((q) => (
-                      <li key={q.question} className="flex items-start gap-2">
-                        <TimeChip at={q.at} onSeek={player.playFrom} />
-                        <span className="pt-1">{q.question}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ) : null}
-
-              <p className="text-xs text-fg-subtle">
-                AI가 받아쓰기를 바탕으로 정리했어요. 시각을 눌러 원래 강의를 확인해 주세요.
+              <p className="break-keep px-1 text-[13px] leading-relaxed text-fg-muted">
+                AI가 받아쓰기를 바탕으로 정리했어요. 시각을 눌러 원래 수업을 확인해 주세요.
                 {notes.droppedItems
                   ? ` 근거를 확인하지 못한 ${notes.droppedItems}개 항목은 뺐어요.`
                   : ""}
               </p>
             </>
           ) : !processing ? (
-            <p className="text-sm text-fg-muted">아직 정리된 내용이 없어요.</p>
+            <p className="text-[15px] text-fg-muted">아직 정리된 내용이 없어요.</p>
           ) : null}
 
           {materials.length && !processing && recording.transcript.length ? (
-            <section
-              aria-labelledby="link-title"
-              className="rounded-xl border border-line bg-surface p-3"
-            >
-              <h2 id="link-title" className="text-sm font-semibold text-fg">
-                연결할 강의자료
-              </h2>
+            <details className="glass-card home-glass p-5 text-fg sm:p-6">
+              <summary className="min-h-7 cursor-pointer text-[17px] wght-600">
+                다른 강의자료로 다시 정리
+              </summary>
               <p className="mt-0.5 text-xs text-fg-muted">
                 고르지 않으면 내용이 비슷한 자료를 자동으로 골라요. 다시 정리해도 받아쓰기 시간은
                 차감되지 않아요.
@@ -411,7 +386,7 @@ export function LectureView({
                           )
                         }
                       />
-                      <span className="truncate">{m.title}</span>
+                      <span className={WRAP}>{m.title}</span>
                     </label>
                   </li>
                 ))}
@@ -424,22 +399,38 @@ export function LectureView({
               >
                 이 자료로 다시 정리
               </button>
-            </section>
+            </details>
           ) : null}
+          <button
+            type="button"
+            onClick={remove}
+            disabled={busy || processing}
+            className="inline-flex min-h-11 items-center gap-2 px-1 text-[15px] text-fg-muted hover:text-urgent disabled:opacity-50"
+          >
+            <Trash2 size={17} aria-hidden /> 이 녹음 지우기
+          </button>
         </div>
 
         <section
           aria-labelledby="tr-title"
-          className={tab === "transcript" ? "block" : "hidden lg:block"}
+          className={`min-w-0 lg:sticky lg:top-5 lg:self-start ${tab === "transcript" ? "block" : "hidden lg:block"}`}
         >
+          {wide ? <div className="mb-4">{playerBar}</div> : null}
           <LectureTranscript
             transcript={recording.transcript}
             player={player}
             processing={processing}
             visible={tab === "transcript"}
+            markedAt={markedAt}
+            bookmarks={recording.bookmarks}
           />
         </section>
       </div>
+      {wide ? null : (
+        <div className="sticky bottom-[calc(4px+var(--jobs-dock-h,0px))] z-20 mt-6 md:bottom-5">
+          {playerBar}
+        </div>
+      )}
     </div>
   );
 }

@@ -75,10 +75,7 @@ export function LectureUploadCard({ upload }: { upload: LectureUploadState }) {
   const percent = percentOf(upload);
   const failed = upload.phase === "failed";
   return (
-    <section
-      className="rounded-xl border border-line bg-bg p-5 sm:p-6"
-      aria-label="녹음 올리기 진행"
-    >
+    <section className="glass-card home-glass p-5 text-fg sm:p-8" aria-label="녹음 올리기 진행">
       <StepRail
         steps={lectureSteps("upload", upload.uploadAudio)}
         label="녹음 정리 단계"
@@ -87,7 +84,9 @@ export function LectureUploadCard({ upload }: { upload: LectureUploadState }) {
       <div className="mt-6 flex items-baseline gap-3">
         <h2 className="min-w-0 flex-1 text-base font-semibold text-fg">{headlineOf(upload)}</h2>
         {upload.uploadAudio && !failed ? (
-          <span className="shrink-0 text-2xl font-semibold tabular-nums text-fg">{percent}%</span>
+          <span className="shrink-0 text-[34px] leading-none wght-600 tabular-nums tracking-[-0.03em]">
+            {percent}%
+          </span>
         ) : null}
       </div>
       <p className="mt-0.5 break-words text-sm text-fg-muted">{upload.title}</p>

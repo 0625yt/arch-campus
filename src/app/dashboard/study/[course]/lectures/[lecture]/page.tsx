@@ -1,3 +1,4 @@
+import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
@@ -32,19 +33,13 @@ export default async function LectureDetailPage({
 
   return (
     <AppleShell width="wide">
-      <nav aria-label="현재 위치" className="mb-4 flex flex-wrap gap-1 text-sm text-fg-muted">
-        <Link href="/dashboard/study" className="hover:text-fg">
-          공부
-        </Link>
-        <span aria-hidden>/</span>
-        <Link href={`/dashboard/study/${course.id}`} className="hover:text-fg">
-          {course.name}
-        </Link>
-        <span aria-hidden>/</span>
-        <Link href={`/dashboard/study/${course.id}/lectures`} className="hover:text-fg">
-          강의 녹음
-        </Link>
-      </nav>
+      <Link
+        href={`/dashboard/study/${course.id}/lectures`}
+        className="glass-card home-glass mb-5 inline-flex min-h-11 max-w-full items-center gap-0.5 rounded-full! py-1 pr-4 pl-2 text-[15px] wght-600 text-accent"
+      >
+        <ChevronLeft size={18} className="shrink-0" aria-hidden />
+        <span className="min-w-0 break-words">{course.name} 강의 녹음</span>
+      </Link>
       <LectureView
         courseId={course.id}
         initial={recording}

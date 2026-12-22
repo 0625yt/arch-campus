@@ -1,16 +1,6 @@
 "use client";
 
-import {
-  Bookmark,
-  FileAudio,
-  FileText,
-  Loader2,
-  Mic,
-  Pause,
-  Play,
-  Square,
-  Upload,
-} from "lucide-react";
+import { AudioLines, Loader2, Mic, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { LectureUploadCard, useLectureUpload } from "@/components/lecture-upload-status";
@@ -43,6 +33,7 @@ import {
   type LectureUploadState,
   startLectureUpload,
 } from "@/lib/lecture-upload";
+import { RecordingStage } from "./recording-stage";
 
 interface Usage {
   usedMinutes: number;
@@ -98,10 +89,13 @@ export function LectureRecorder({
   courseId,
   courseName,
   usage,
+  inApp = IN_APP_RECORDING,
 }: {
   courseId: string;
   courseName: string;
   usage: Usage;
+  /** Recording inside the app; off until it is checked on real phones. */
+  inApp?: boolean;
 }) {
   const router = useRouter();
   const recorder = useLectureRecorder(courseId);
@@ -109,7 +103,6 @@ export function LectureRecorder({
   const [agree, setAgree] = useState([false, false, false]);
   const [liveOn, setLiveOn] = useState(false);
   const [liveSupported, setLiveSupported] = useState(false);
-  const [memo, setMemo] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
   const [draftInfo, setDraftInfo] = useState<{ seconds: number } | null>(null);
   const [title, setTitle] = useState("");
@@ -120,8 +113,6 @@ export function LectureRecorder({
   const upload = anyUpload?.courseId === courseId ? anyUpload : null;
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const textRef = useRef<HTMLInputElement>(null);
-  const memoId = useId();
   const titleId = useId();
 
   useEffect(() => {
@@ -307,10 +298,10 @@ export function LectureRecorder({
     ];
     return (
       <section
-        className="rounded-xl border border-line bg-bg p-5 sm:p-6"
+        className="glass-card home-glass p-5 text-fg sm:p-8"
         aria-labelledby={`${titleId}-consent`}
       >
-        <h2 id={`${titleId}-consent`} className="text-base font-semibold text-fg">
+        <h2 id={`${titleId}-consent`} className="text-[24px] wght-600 tracking-[-0.02em]">
           녹음 전에 확인해 주세요
         </h2>
         <p className="mt-1 text-sm text-fg-muted">
@@ -319,10 +310,10 @@ export function LectureRecorder({
         <ul className="mt-4 space-y-2">
           {items.map((text, i) => (
             <li key={text}>
-              <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-line px-3 py-2.5 text-sm text-fg hover:bg-surface">
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-[18px] bg-fg/[0.04] px-4 py-3.5 text-[15px] leading-relaxed text-fg break-keep">
                 <input
                   type="checkbox"
-                  className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]"
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-accent)]"
                   checked={agree[i]}
                   onChange={(e) =>
                     setAgree((prev) => prev.map((v, j) => (j === i ? e.target.checked : v)))
@@ -337,7 +328,7 @@ export function LectureRecorder({
           type="button"
           disabled={!agree.every(Boolean)}
           onClick={acceptConsent}
-          className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent disabled:cursor-not-allowed disabled:bg-fg-disabled"
+          className="mt-5 inline-flex min-h-[50px] w-full items-center justify-center rounded-full bg-accent px-6 text-[16px] wght-600 text-on-accent disabled:cursor-not-allowed disabled:bg-fg-disabled sm:w-auto"
         >
           동의하고 계속하기
         </button>
@@ -355,10 +346,7 @@ export function LectureRecorder({
     const overLimit =
       minutes > usage.remainingMinutes || pending.durationSeconds > LECTURE_TRANSCRIBE_MAX_SECONDS;
     return (
-      <section
-        className="rounded-xl border border-line bg-bg p-5 sm:p-6"
-        aria-label="녹음 정리 준비"
-      >
+      <section className="glass-card home-glass p-5 text-fg sm:p-8" aria-label="녹음 정리 준비">
         <p className="text-sm text-fg-muted">
           {pending.transcript
             ? `받아쓴 글 ${pending.live.length}문장`
@@ -377,7 +365,7 @@ export function LectureRecorder({
           value={title}
           maxLength={120}
           onChange={(e) => setTitle(e.target.value)}
-          className="mt-1.5 min-h-11 w-full rounded-lg border border-line-strong bg-bg px-3 text-sm text-fg focus:border-accent focus:outline-none"
+          className="mt-2 min-h-[52px] w-full rounded-[16px] border border-line-strong bg-bg px-4 text-[16px] text-fg focus:border-accent focus:outline-none"
         />
         {pending.transcript ? (
           <p className="mt-5 rounded-lg bg-surface px-3 py-2.5 text-sm text-fg">
@@ -390,7 +378,7 @@ export function LectureRecorder({
           <fieldset className="mt-5">
             <legend className="text-sm font-medium text-fg">받아쓰기 방식</legend>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
-              <label className="flex cursor-pointer gap-3 rounded-lg border border-line p-3 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
+              <label className="flex cursor-pointer gap-3 rounded-[18px] border border-line bg-bg p-4 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
                 <input
                   type="radio"
                   name="mode"
@@ -411,8 +399,8 @@ export function LectureRecorder({
                   </span>
                 </span>
               </label>
-              {IN_APP_RECORDING || pending.live.length > 0 ? (
-                <label className="flex cursor-pointer gap-3 rounded-lg border border-line p-3 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
+              {inApp || pending.live.length > 0 ? (
+                <label className="flex cursor-pointer gap-3 rounded-[18px] border border-line bg-bg p-4 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
                   <input
                     type="radio"
                     name="mode"
@@ -449,7 +437,7 @@ export function LectureRecorder({
             type="button"
             onClick={submit}
             disabled={!pending.transcript && mode === "gemini" && overLimit}
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent disabled:cursor-not-allowed disabled:bg-fg-disabled"
+            className="inline-flex min-h-[50px] flex-1 items-center justify-center rounded-full bg-accent px-6 text-[16px] wght-600 text-on-accent disabled:cursor-not-allowed disabled:bg-fg-disabled"
           >
             {pending.transcript ? "정리하기" : "받아쓰고 정리하기"}
           </button>
@@ -470,309 +458,151 @@ export function LectureRecorder({
     );
   }
 
-  const fileInputs = (
-    <>
-      <input
-        ref={fileRef}
-        type="file"
-        accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg,.aac,.flac"
-        className="sr-only"
-        tabIndex={-1}
-        onChange={(e) => {
-          void onFile(e.target.files?.[0]);
-          e.target.value = "";
-        }}
-      />
-      <input
-        ref={textRef}
-        type="file"
-        accept=".txt,.srt,.vtt,text/plain"
-        className="sr-only"
-        tabIndex={-1}
-        onChange={(e) => {
-          void onTranscriptFile(e.target.files?.[0]);
-          e.target.value = "";
-        }}
-      />
-    </>
-  );
-
-  if (!IN_APP_RECORDING && !recording) {
+  if (recording) {
     return (
-      <section
-        className="rounded-xl border border-line bg-bg p-5 sm:p-6"
-        aria-label="강의 녹음 올리기"
-      >
-        {draftInfo ? (
-          <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl bg-warn-soft px-3 py-2.5 text-sm text-fg">
-            <span className="mr-auto">
-              정리하지 않은 녹음이 있어요 ({formatClock(draftInfo.seconds)})
-            </span>
-            <button
-              type="button"
-              onClick={recoverDraft}
-              className="min-h-11 rounded-md px-3 font-semibold text-accent"
-            >
-              이어서 정리
-            </button>
-            <button
-              type="button"
-              onClick={discardDraft}
-              className="min-h-11 rounded-md px-3 text-fg-muted"
-            >
-              지우기
-            </button>
-          </div>
-        ) : null}
-        <h2 className="text-base font-semibold text-fg">녹음한 강의 올리기</h2>
-        <p className="mt-1 break-keep text-sm text-fg-muted">
-          휴대폰 녹음 앱이나 클로바노트로 녹음한 걸 올리면 요약·강조 포인트·자료 연결로 정리해요.
-        </p>
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={() => textRef.current?.click()}
-            className="flex min-h-11 items-start gap-3 rounded-lg border border-line-strong p-3 text-left hover:bg-surface"
-          >
-            <FileText size={20} className="mt-0.5 shrink-0 text-accent" aria-hidden />
-            <span className="text-sm">
-              <strong className="block font-semibold text-fg">받아쓴 글 올리기</strong>
-              <span className="text-fg-muted">txt·srt·vtt 파일 · 받아쓰기 시간을 쓰지 않아요</span>
-            </span>
-          </button>
-          <button
-            type="button"
-            disabled={opening}
-            onClick={() => fileRef.current?.click()}
-            className="flex min-h-11 items-start gap-3 rounded-lg border border-line-strong p-3 text-left hover:bg-surface"
-          >
-            <FileAudio size={20} className="mt-0.5 shrink-0 text-accent" aria-hidden />
-            <span className="text-sm">
-              <strong className="block font-semibold text-fg">녹음 파일 올리기</strong>
-              <span className="text-fg-muted">
-                m4a·mp3 등 최대 {LECTURE_MAX_BYTES / 1024 / 1024}MB · 이번 달{" "}
-                {usage.remainingMinutes}분 남음
-              </span>
-            </span>
-          </button>
-        </div>
-        <p className="mt-3 break-keep text-xs text-fg-muted">
-          클로바노트는 노트 메뉴의 &apos;텍스트 내보내기&apos;로 txt를 받을 수 있어요. 교수님께
-          허락받은 수업만, 나만 복습용으로 써 주세요.
-        </p>
-        {fileInputs}
-        {opening ? (
-          <p role="status" className="mt-3 flex items-center gap-2 text-sm text-fg">
-            <Loader2 size={16} className="animate-spin text-accent" aria-hidden />
-            녹음 파일을 여는 중이에요. 길면 몇 초 걸려요.
-          </p>
-        ) : null}
-        {error ? (
-          <p role="alert" className="mt-3 text-sm text-urgent">
-            {error}
-          </p>
-        ) : null}
-      </section>
+      <RecordingStage
+        recorder={recorder}
+        courseName={courseName}
+        liveOn={liveOn}
+        error={recorder.error ?? error}
+        onStop={() => void stopRecording()}
+      />
     );
   }
 
+  const problem = recorder.error ?? error;
   return (
-    <section className="rounded-xl border border-line bg-bg p-5 sm:p-6" aria-label="강의 녹음">
+    <section
+      aria-label={inApp ? "강의 녹음" : "강의 녹음 올리기"}
+      className="glass-card home-glass p-5 text-fg sm:p-8"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        void onFile(e.dataTransfer.files?.[0]);
+      }}
+    >
       {draftInfo ? (
-        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl bg-warn-soft px-3 py-2.5 text-sm text-fg">
-          <span className="mr-auto">
-            정리하지 않은 녹음이 있어요 ({formatClock(draftInfo.seconds)})
+        <div className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[18px] bg-accent-soft px-4 py-2 text-[15px]">
+          <span className="mr-auto break-keep py-2">
+            정리하지 않은 {formatClock(draftInfo.seconds)} 녹음이 있어요
           </span>
           <button
             type="button"
-            onClick={recoverDraft}
-            className="min-h-11 rounded-md px-3 font-semibold text-accent"
+            onClick={discardDraft}
+            className="min-h-11 px-2 text-[14px] text-fg-muted"
           >
-            이어서 정리
+            지우기
           </button>
           <button
             type="button"
-            onClick={discardDraft}
-            className="min-h-11 rounded-md px-3 text-fg-muted"
+            onClick={recoverDraft}
+            className="min-h-11 px-2 text-[15px] wght-600 text-accent"
           >
-            지우기
+            이어서 정리
           </button>
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-4">
-        <div className="min-w-0 flex-1">
-          <p
-            className="font-mono text-3xl font-semibold tabular-nums text-fg sm:text-4xl"
-            aria-live="off"
+      {inApp ? (
+        <div className="flex flex-col items-center py-4 text-center sm:py-8">
+          <button
+            type="button"
+            onClick={startRecording}
+            disabled={recorder.state === "starting" || consented === null}
+            aria-label="녹음 시작"
+            className="grid h-[112px] w-[112px] place-items-center rounded-full border-4 border-fg/10 transition-transform active:scale-95 disabled:opacity-60"
           >
-            {formatClock(recorder.elapsed)}
+            <span className="grid h-[92px] w-[92px] place-items-center rounded-full bg-[#FF3B30] text-white">
+              {recorder.state === "starting" ? (
+                <Loader2 size={34} className="animate-spin" aria-hidden />
+              ) : (
+                <Mic size={36} aria-hidden />
+              )}
+            </span>
+          </button>
+          <h2 className="mt-5 text-[24px] wght-600 tracking-[-0.02em]">눌러서 녹음</h2>
+          <p className="mt-1.5 max-w-[420px] break-keep text-[15px] leading-relaxed text-fg-muted">
+            수업 중에 중요한 곳을 표시해 두면 끝나고 그 부분만 모아 들려 드려요.
           </p>
-          <p className="mt-1 break-keep text-sm text-fg-muted">
-            {recorder.state === "recording" &&
-            recorder.elapsed >= LECTURE_TRANSCRIBE_MAX_SECONDS - 5 * 60
-              ? `${Math.max(1, Math.ceil((LECTURE_TRANSCRIBE_MAX_SECONDS - recorder.elapsed) / 60))}분 뒤 1시간이 되면 녹음이 자동으로 멈춰요`
-              : recorder.state === "recording"
-                ? "녹음 중 · 화면이 꺼지지 않게 유지해요"
-                : recorder.state === "paused"
-                  ? "일시정지"
-                  : "수업이 시작되면 녹음을 눌러 주세요"}
-          </p>
-          <div
-            className="mt-3 h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-surface-strong"
-            aria-hidden
-          >
-            <div
-              className="h-full rounded-full bg-accent transition-[width] duration-100"
-              style={{ width: `${Math.round(recorder.level * 100)}%` }}
-            />
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {recording ? (
-            <>
-              <button
-                type="button"
-                onClick={recorder.state === "paused" ? recorder.resume : recorder.pause}
-                className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-line-strong text-fg hover:bg-surface"
-                aria-label={recorder.state === "paused" ? "이어서 녹음" : "일시정지"}
-              >
-                {recorder.state === "paused" ? (
-                  <Play size={20} aria-hidden />
-                ) : (
-                  <Pause size={20} aria-hidden />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={stopRecording}
-                className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-urgent text-white hover:bg-urgent-strong"
-                aria-label="녹음 끝내기"
-              >
-                <Square size={20} fill="currentColor" aria-hidden />
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={startRecording}
-              disabled={recorder.state === "starting" || consented === null}
-              className="inline-flex h-14 items-center gap-2 rounded-full bg-urgent px-6 text-base font-semibold text-white hover:bg-urgent-strong disabled:opacity-60"
-            >
-              <Mic size={20} aria-hidden /> 녹음
-            </button>
-          )}
-        </div>
-      </div>
-
-      {recording ? (
-        <div className="mt-5 space-y-3">
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => recorder.mark("important")}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-accent px-4 text-sm font-semibold text-accent hover:bg-accent-soft"
-            >
-              <Bookmark size={16} aria-hidden /> 지금 중요
-            </button>
-            <form
-              className="flex w-full min-w-0 gap-2 sm:w-auto sm:flex-1"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!memo.trim()) return;
-                recorder.mark("memo", memo.trim());
-                setMemo("");
-              }}
-            >
-              <label htmlFor={memoId} className="sr-only">
-                지금 시각 메모
-              </label>
-              <input
-                id={memoId}
-                value={memo}
-                maxLength={300}
-                onChange={(e) => setMemo(e.target.value)}
-                placeholder="지금 시각에 메모 남기기"
-                className="min-h-11 min-w-0 flex-1 rounded-lg border border-line-strong bg-bg px-3 text-sm focus:border-accent focus:outline-none"
-              />
-              <button
-                type="submit"
-                className="min-h-11 rounded-lg border border-line-strong px-3 text-sm text-fg hover:bg-surface"
-              >
-                남기기
-              </button>
-            </form>
-          </div>
-          {recorder.bookmarks.length ? (
-            <ol className="flex flex-wrap gap-1.5 text-xs text-fg-muted">
-              {recorder.bookmarks.slice(-6).map((b) => (
-                <li
-                  key={`${b.at}-${b.kind}-${b.note}`}
-                  className="rounded-md bg-surface-strong px-2 py-1"
-                >
-                  {formatClock(b.at)} {b.kind === "important" ? "중요" : b.note}
-                </li>
-              ))}
-            </ol>
-          ) : null}
-          {liveOn ? (
-            <div
-              className="max-h-40 overflow-y-auto rounded-lg bg-surface px-3 py-2 text-sm text-fg"
-              aria-live="polite"
-            >
-              {recorder.liveLines.slice(-4).map((line) => (
-                <p key={`${line.start}-${line.text}`}>
-                  <span className="mr-2 font-mono text-xs text-fg-subtle">
-                    {formatClock(line.start)}
-                  </span>
-                  {line.text}
-                </p>
-              ))}
-              {recorder.interim ? <p className="text-fg-subtle">{recorder.interim}</p> : null}
-              {!recorder.liveLines.length && !recorder.interim ? (
-                <p className="text-fg-subtle">실시간 받아쓰기가 여기에 보여요</p>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-      ) : (
-        <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-4">
           {liveSupported ? (
-            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-fg">
+            <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-[15px]">
+              녹음하면서 글로 보기
               <input
                 type="checkbox"
-                className="h-4 w-4 accent-[var(--color-accent)]"
+                role="switch"
+                aria-checked={liveOn}
+                className="peer sr-only"
                 checked={liveOn}
                 onChange={(e) => setLiveOn(e.target.checked)}
               />
-              무료 실시간 받아쓰기도 함께
+              <span
+                aria-hidden
+                className="relative h-[31px] w-[51px] rounded-full bg-fg/15 transition-colors after:absolute after:top-0.5 after:left-0.5 after:h-[27px] after:w-[27px] after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:bg-[#34C759] peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-accent"
+              />
             </label>
           ) : null}
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-accent"
-          >
-            <Upload size={16} aria-hidden /> 녹음 파일 올리기
-          </button>
-          <button
-            type="button"
-            onClick={() => textRef.current?.click()}
-            className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-accent"
-          >
-            <FileText size={16} aria-hidden /> 받아쓴 글 올리기
-          </button>
-          {fileInputs}
-          <span className="flex items-center gap-1.5 text-xs text-fg-muted">
-            <FileAudio size={14} aria-hidden /> 클로바노트·음성 메모 파일 · 최대{" "}
-            {LECTURE_MAX_BYTES / 1024 / 1024}MB
+        </div>
+      ) : (
+        <div className="flex flex-col items-center py-4 text-center sm:py-8">
+          <span className="grid h-[76px] w-[76px] place-items-center rounded-[22px] bg-accent text-on-accent">
+            <AudioLines size={36} aria-hidden />
           </span>
+          <h2 className="mt-5 break-keep text-[24px] leading-tight wght-600 tracking-[-0.02em]">
+            녹음한 수업을 올려 주세요
+          </h2>
+          <p className="mt-1.5 max-w-[420px] break-keep text-[15px] leading-relaxed text-fg-muted">
+            교수님이 강조한 곳을 찾아 그 부분만 모아 들려 드려요.
+          </p>
         </div>
       )}
 
-      {recorder.error || error ? (
-        <p role="alert" className="mt-3 text-sm text-urgent">
-          {recorder.error ?? error}
+      <div
+        className={
+          inApp
+            ? "flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-fg/10 pt-4"
+            : "flex flex-col items-center gap-3"
+        }
+      >
+        {inApp ? (
+          <p className="min-w-0 flex-1 basis-[200px] break-keep text-[14px] leading-relaxed text-fg-muted">
+            다른 앱으로 녹음했다면 파일이나 받아쓴 글을 올려 주세요.
+          </p>
+        ) : null}
+        <button
+          type="button"
+          disabled={opening}
+          onClick={() => fileRef.current?.click()}
+          className={`inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full px-6 text-[16px] wght-600 transition-transform active:scale-[0.97] disabled:opacity-60 ${inApp ? "bg-fg/[0.07] text-fg" : "w-full max-w-[340px] bg-accent text-on-accent"}`}
+        >
+          {opening ? (
+            <Loader2 size={18} className="animate-spin" aria-hidden />
+          ) : (
+            <Upload size={18} aria-hidden />
+          )}
+          {opening ? "파일 여는 중" : "파일 고르기"}
+        </button>
+        {!inApp ? (
+          <p className="max-w-[420px] break-keep text-center text-[13px] leading-relaxed text-fg-muted">
+            m4a, mp3 같은 녹음 파일이나 클로바노트에서 내보낸 txt를 올릴 수 있어요. 한 번에{" "}
+            {LECTURE_MAX_BYTES / 1024 / 1024}MB, 1시간까지예요.
+          </p>
+        ) : null}
+        <input
+          ref={fileRef}
+          type="file"
+          accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg,.aac,.flac,.txt,.srt,.vtt,text/plain"
+          className="sr-only"
+          tabIndex={-1}
+          aria-label="녹음 파일이나 받아쓴 글 고르기"
+          onChange={(e) => {
+            void onFile(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+      </div>
+      {problem ? (
+        <p role="alert" className="mt-4 break-keep text-center text-[15px] text-urgent">
+          {problem}
         </p>
       ) : null}
     </section>

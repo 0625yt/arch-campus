@@ -2,18 +2,28 @@
 
 import { Search } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { activeSegmentIndex, formatClock, type TranscriptSegmentT } from "@/lib/lecture-recording";
+import {
+  activeSegmentIndex,
+  formatClock,
+  type LectureBookmarkT,
+  type TranscriptSegmentT,
+} from "@/lib/lecture-recording";
 import type { LecturePlayerApi } from "./lecture-player";
 
 const Row = memo(function Row({
   segment,
   index,
   active,
+  marked,
+  memo,
   onPlay,
 }: {
   segment: TranscriptSegmentT;
   index: number;
   active: boolean;
+  marked: boolean;
+  /** The student's memos written during this sentence, joined; empty when none. */
+  memo: string;
   onPlay: (time: number) => void;
 }) {
   return (
@@ -22,14 +32,27 @@ const Row = memo(function Row({
         type="button"
         onClick={() => onPlay(segment.start)}
         aria-current={active ? "true" : undefined}
-        className={`flex min-h-11 w-full gap-3 rounded-lg px-2 py-2 text-left text-sm text-fg transition-colors duration-200 ${active ? "bg-highlight" : "hover:bg-surface"}`}
+        className={`flex min-h-11 w-full gap-3 rounded-[14px] px-2.5 py-2.5 text-left text-[16px] leading-[1.6] text-fg transition-colors duration-200 ${active ? "bg-highlight" : "hover:bg-surface"}`}
       >
         <span
-          className={`w-12 shrink-0 pt-0.5 text-xs tabular-nums ${active ? "font-semibold text-accent" : "text-fg-muted"}`}
+          className={`w-12 shrink-0 pt-px text-[14px] tabular-nums ${active ? "font-semibold text-accent" : "text-fg-muted"}`}
         >
           {formatClock(segment.start)}
         </span>
-        <span className="min-w-0 break-words leading-relaxed">{segment.text}</span>
+        <span className="min-w-0 break-keep [overflow-wrap:anywhere]">
+          <span
+            className={
+              marked
+                ? "box-decoration-clone rounded-[4px] bg-warn-soft px-0.5 text-[#1d1d1f] dark:text-fg"
+                : ""
+            }
+          >
+            {segment.text}
+          </span>
+          {memo ? (
+            <span className="mt-1 block text-[14px] wght-600 text-accent">내 메모: {memo}</span>
+          ) : null}
+        </span>
       </button>
     </li>
   );
@@ -40,12 +63,17 @@ export function LectureTranscript({
   player,
   processing,
   visible,
+  markedAt,
+  bookmarks,
 }: {
   transcript: TranscriptSegmentT[];
   player: LecturePlayerApi;
   processing: boolean;
   /** Which tab is open on small screens; jump to the current line when this one opens. */
   visible: boolean;
+  /** Times the professor stressed something. */
+  markedAt: number[];
+  bookmarks: LectureBookmarkT[];
 }) {
   const { onTime, getTime, playFrom, playing } = player;
   const listRef = useRef<HTMLOListElement>(null);
@@ -66,6 +94,20 @@ export function LectureTranscript({
       .map((segment, index) => ({ segment, index }))
       .filter(({ segment }) => !q || segment.text.toLowerCase().includes(q));
   }, [query, transcript]);
+
+  const marked = useMemo(
+    () => new Set(markedAt.map((at) => activeSegmentIndex(transcript, at))),
+    [markedAt, transcript],
+  );
+  const memos = useMemo(() => {
+    const byRow = new Map<number, string>();
+    for (const mark of bookmarks) {
+      if (!mark.note) continue;
+      const index = Math.max(0, activeSegmentIndex(transcript, mark.at));
+      byRow.set(index, [byRow.get(index), mark.note].filter(Boolean).join(", "));
+    }
+    return byRow;
+  }, [bookmarks, transcript]);
 
   // Scrolls only the list, never the page around it.
   const showActive = useCallback((index: number, smooth: boolean) => {
@@ -101,7 +143,7 @@ export function LectureTranscript({
     <>
       {/* The button sits outside the list so it can never appear under a finger mid-tap. */}
       <div className="flex min-h-11 items-center justify-between gap-3">
-        <h2 id="tr-title" className="text-base font-semibold text-fg">
+        <h2 id="tr-title" className="px-1 text-[20px] wght-600 tracking-[-0.02em] text-fg">
           받아쓰기
         </h2>
         {!follow && playing && !query ? (
@@ -129,7 +171,7 @@ export function LectureTranscript({
           onChange={(e) => setQuery(e.target.value)}
           placeholder="받아쓰기에서 찾기"
           aria-label="받아쓰기에서 찾기"
-          className="min-h-11 w-full rounded-lg border border-line-strong bg-bg pr-3 pl-9 text-sm focus:border-accent focus:outline-none"
+          className="min-h-12 w-full rounded-[16px] border border-line bg-bg pr-3 pl-10 text-[16px] focus:border-accent focus:outline-none"
         />
       </div>
       {transcript.length ? (
@@ -145,7 +187,7 @@ export function LectureTranscript({
             onKeyDown={(e) => {
               if (/^(Tab|Arrow|Page|Home|End)/.test(e.key)) release();
             }}
-            className="relative max-h-[60dvh] space-y-0.5 overflow-y-auto rounded-xl border border-line bg-bg p-2 lg:max-h-[70dvh]"
+            className="relative max-h-[calc(100dvh-400px)] min-h-[260px] space-y-0.5 overflow-y-auto rounded-[24px] border border-line bg-bg p-2 lg:max-h-[calc(100dvh-300px)]"
           >
             {rows.map(({ segment, index }) => (
               <Row
@@ -153,6 +195,8 @@ export function LectureTranscript({
                 segment={segment}
                 index={index}
                 active={index === active}
+                marked={marked.has(index)}
+                memo={memos.get(index) ?? ""}
                 onPlay={play}
               />
             ))}

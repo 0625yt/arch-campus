@@ -80,7 +80,7 @@ const SAVE_EVERY_MS = 10_000;
 export function useLectureRecorder(courseId: string) {
   const [state, setState] = useState<RecorderState>("idle");
   const [elapsed, setElapsed] = useState(0);
-  const [level, setLevel] = useState(0);
+  const [interrupted, setInterrupted] = useState(false);
   const [bookmarks, setBookmarks] = useState<LectureBookmarkT[]>([]);
   const [liveLines, setLiveLines] = useState<TranscriptSegmentT[]>([]);
   const [interim, setInterim] = useState("");
@@ -97,6 +97,7 @@ export function useLectureRecorder(courseId: string) {
   const liveRef = useRef<TranscriptSegmentT[]>([]);
   const peaksRef = useRef<number[]>([]);
   const peakMaxRef = useRef(0);
+  const levelRef = useRef(0);
   const speechRef = useRef<SpeechRecognitionLike | null>(null);
   const liveWantedRef = useRef(false);
   const wakeLockRef = useRef<{ release(): Promise<void> } | null>(null);
@@ -225,7 +226,7 @@ export function useLectureRecorder(courseId: string) {
         let peak = 0;
         for (const v of data) peak = Math.max(peak, Math.abs(v - 128));
         const value = Math.min(1, peak / 64);
-        setLevel(value);
+        levelRef.current = value;
         if (recorderRef.current?.state === "recording") {
           peakMaxRef.current = Math.max(peakMaxRef.current, value);
           if (performance.now() - lastPeakAt >= PEAK_INTERVAL_MS) {
@@ -256,7 +257,8 @@ export function useLectureRecorder(courseId: string) {
     streamRef.current = null;
     wakeLockRef.current?.release().catch(() => undefined);
     wakeLockRef.current = null;
-    setLevel(0);
+    levelRef.current = 0;
+    setInterrupted(false);
   }, [stopLive]);
 
   const start = useCallback(
@@ -277,6 +279,16 @@ export function useLectureRecorder(courseId: string) {
           },
         });
         streamRef.current = stream;
+        // A phone call or another app can take the microphone away mid-class.
+        const track = stream.getAudioTracks()[0];
+        if (track) {
+          track.onmute = () => setInterrupted(true);
+          track.onunmute = () => setInterrupted(false);
+          track.onended = () => {
+            setInterrupted(true);
+            void persist();
+          };
+        }
         const mimeType = pickRecorderMime();
         const recorder = new MediaRecorder(stream, {
           ...(mimeType ? { mimeType } : {}),
@@ -422,10 +434,16 @@ export function useLectureRecorder(courseId: string) {
 
   useEffect(() => cleanup, [cleanup]);
 
+  // Read by the canvas every frame, so the page does not re-render with the sound.
+  const getLevel = useCallback(() => levelRef.current, []);
+  const getPeaks = useCallback((): readonly number[] => peaksRef.current, []);
+
   return {
     state,
     elapsed,
-    level,
+    interrupted,
+    getLevel,
+    getPeaks,
     bookmarks,
     liveLines,
     interim,
