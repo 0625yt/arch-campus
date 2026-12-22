@@ -248,6 +248,29 @@ export interface Database {
           cost_usd: number;
         }>;
       };
+      lecture_seconds_used: {
+        Args: {
+          p_owner_id: string;
+          p_month_start: string;
+          p_stale_before: string;
+          p_exclude_recording?: string | null;
+        };
+        Returns: number;
+      };
+      claim_lecture_transcription: {
+        Args: {
+          p_owner_id: string;
+          p_recording_id: string;
+          p_month_start: string;
+          p_limit_minutes: number;
+          p_stale_before: string;
+        };
+        Returns: Array<{
+          result: "claimed" | "busy" | "limit";
+          claimed_at: string | null;
+          used_minutes: number | null;
+        }>;
+      };
       reserve_monthly_ai_budget: {
         Args: {
           p_owner_id: string;

@@ -392,7 +392,9 @@ export async function processLectureRecording(opts: {
 
   try {
     const row = await getLectureRow(ownerId, recordingId);
-    if (!row || row.processing_started_at !== claimedAt) return;
+    // Compare as instants: PostgREST returns "+00:00", the claim is an ISO "Z" string.
+    if (!row?.processing_started_at) return;
+    if (Date.parse(row.processing_started_at) !== Date.parse(claimedAt)) return;
     costUsd = Number(row.cost_usd) || 0;
     audioExpiresAt = row.audio_expires_at;
     audioDeleted = Boolean(row.audio_deleted_at);

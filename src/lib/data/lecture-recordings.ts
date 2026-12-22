@@ -200,44 +200,65 @@ export interface LectureMinutesUsage {
 }
 
 /**
- * Minutes billed for transcription this KST month. Counted from `generations`
- * (append-only, survives deleting a recording, includes failed and continued calls)
- * plus recordings currently being transcribed, so parallel requests cannot all pass.
+ * Minutes billed for transcription this KST month. Counted in the database
+ * (`lecture_seconds_used`, 0065) from `generations` (append-only, survives deleting a
+ * recording, includes failed and continued calls) plus recordings being transcribed.
  */
 export async function getLectureMinutesUsage(
   ownerId: string,
   now = new Date(),
 ): Promise<LectureMinutesUsage> {
   const limitMinutes = readLectureMonthlyMinutes();
-  const admin = getAdminSupabase();
-  const since = kstMonthStartIso(now);
-  const staleBefore = new Date(now.getTime() - LECTURE_STALE_MS).toISOString();
-  const [billed, inFlight] = await Promise.all([
-    admin
-      .from("generations")
-      .select("payload")
-      .eq("owner_id", ownerId)
-      .eq("tool", "lecture-transcribe")
-      .gte("created_at", since)
-      .limit(2000),
-    admin
-      .from("lecture_recordings")
-      .select("duration_seconds")
-      .eq("owner_id", ownerId)
-      .eq("status", "processing")
-      .eq("stage", "transcribing")
-      .gte("processing_started_at", staleBefore),
-  ]);
-  if (billed.error || inFlight.error) {
-    throw new Error("이번 달 받아쓰기 사용량을 확인하지 못했어요.");
-  }
-  const billedSeconds = (billed.data ?? []).reduce((sum, row) => {
-    const value = Number((row.payload as { billedSeconds?: unknown } | null)?.billedSeconds);
-    return sum + (Number.isFinite(value) && value > 0 ? value : 0);
-  }, 0);
-  const reservedSeconds = (inFlight.data ?? []).reduce((sum, row) => sum + row.duration_seconds, 0);
-  const usedMinutes = Math.ceil((billedSeconds + reservedSeconds) / 60);
+  const { data, error } = await getAdminSupabase().rpc("lecture_seconds_used", {
+    p_owner_id: ownerId,
+    p_month_start: kstMonthStartIso(now),
+    p_stale_before: new Date(now.getTime() - LECTURE_STALE_MS).toISOString(),
+  });
+  if (error) throw new Error("이번 달 받아쓰기 사용량을 확인하지 못했어요.");
+  const usedMinutes = Math.ceil((Number(data) || 0) / 60);
   return { usedMinutes, limitMinutes, remainingMinutes: Math.max(0, limitMinutes - usedMinutes) };
+}
+
+export type LectureTranscriptionClaim =
+  | { kind: "claimed"; claimedAt: string }
+  | { kind: "busy" }
+  | { kind: "limit"; usage: LectureMinutesUsage };
+
+/**
+ * Checks the monthly minutes and claims the recording in one locked database call, so
+ * two recordings started together cannot both use the same remaining minutes.
+ */
+export async function claimLectureTranscription(
+  ownerId: string,
+  id: string,
+  now = new Date(),
+): Promise<LectureTranscriptionClaim> {
+  const limitMinutes = readLectureMonthlyMinutes();
+  const { data, error } = await getAdminSupabase().rpc("claim_lecture_transcription", {
+    p_owner_id: ownerId,
+    p_recording_id: id,
+    p_month_start: kstMonthStartIso(now),
+    p_limit_minutes: limitMinutes,
+    p_stale_before: new Date(now.getTime() - LECTURE_STALE_MS).toISOString(),
+  });
+  if (error) throw new Error(`정리 작업을 시작하지 못했어요: ${error.message}`);
+  const row = data?.[0];
+  if (row?.result === "claimed" && row.claimed_at) {
+    // Normalize to the same ISO form the worker compares against.
+    return { kind: "claimed", claimedAt: new Date(row.claimed_at).toISOString() };
+  }
+  if (row?.result === "limit") {
+    const usedMinutes = row.used_minutes ?? limitMinutes;
+    return {
+      kind: "limit",
+      usage: {
+        usedMinutes,
+        limitMinutes,
+        remainingMinutes: Math.max(0, limitMinutes - usedMinutes),
+      },
+    };
+  }
+  return { kind: "busy" };
 }
 
 export async function removeLectureAudio(storagePath: string, ownerId: string): Promise<boolean> {
