@@ -25,6 +25,16 @@
 - 받아쓰기 목록은 목록 안에서만 따라 움직이고, 손으로 넘기면 멈춘 뒤 **지금 듣는 곳으로** 버튼을 띄운다.
 - 확인: `/dev/campus-preview?view=lecture`(`&step=processing`), `e2e/lecture-player.spec.ts`.
 
+### 복습에 쓰는 화면 (2026-12-22)
+
+경쟁 앱 비교와 방향은 [2026-12-22-recording-apps.md](research/2026-12-22-recording-apps.md)에 있다.
+
+- **중요한 곳만 듣기**: `buildHighlights()`(`src/lib/lecture-highlights.ts`)가 교수님 강조와 내 표시를 20~60초 구간으로 묶고, 플레이어의 `playReel()`이 그 구간만 이어서 재생한다. 이미 만든 정리만 쓰므로 AI를 더 부르지 않는다.
+- **떠올려 보기**: 복습 질문에 먼저 답해 보고, 그 부분의 설명을 들으며 확인한다(`lecture-recall.tsx`).
+- **녹음 화면**: 표시 버튼은 **중요해요·시험에 나와요·모르겠어요** 세 가지다(`recording-stage.tsx`). 녹음 중 마이크가 끊기면 그때까지의 녹음을 살려 검토 단계로 보낸다. 앱 안 녹음은 여전히 `IN_APP_RECORDING = false`로 숨겨 두었다.
+- **재생 막대**: 1024px 미만은 화면 아래에 고정, 이상은 오른쪽 받아쓰기 위에 둔다.
+- 미리보기: `/dev/campus-preview?view=lectures`(올리기), `&step=record`(앱 안 녹음), `?view=lecture`(결과).
+
 ## 처리 구조
 
 | 단계 | 모델 / 도구 | 내용 |
