@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect } from "react";
 import "./fonts/pretendard/pretendard.css";
 import "./globals.css";
 
@@ -12,11 +11,6 @@ export default function GlobalError({
   error: Error & { digest?: string };
   retry: () => void;
 }) {
-  useEffect(() => {
-    // Log only the digest; the full error can carry server details.
-    console.error("[global error]", error.digest ?? "no digest");
-  }, [error]);
-
   return (
     <html lang="ko" className="h-full antialiased">
       <body className="min-h-full">
