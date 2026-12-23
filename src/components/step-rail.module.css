@@ -121,6 +121,79 @@
     color-mix(in srgb, var(--color-accent) 25%, transparent) 45%
   );
 }
+/* Toned steps: one soft hue per step. Vivid fill for shapes, darker ink for text. */
+.toned {
+  --fill: linear-gradient(180deg, color-mix(in srgb, var(--tone) 82%, white), var(--tone));
+  --wash: color-mix(in srgb, var(--tone) 15%, transparent);
+}
+.step.toned::before {
+  top: 16px;
+  left: calc(-50% + 24px);
+  right: calc(50% + 24px);
+  height: 3px;
+  border-radius: 2px;
+}
+.step.toned.done::before,
+.step.toned.now::before {
+  background: color-mix(in srgb, var(--tone) 45%, transparent);
+}
+.toned .dot {
+  width: 36px;
+  height: 36px;
+  background: var(--wash);
+  color: var(--tone-ink);
+}
+.toned.done .dot {
+  background: var(--fill);
+  color: #fff;
+  box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--tone) 80%, transparent);
+}
+.toned.now .dot {
+  background: var(--color-surface);
+  box-shadow:
+    0 0 0 2px var(--tone) inset,
+    0 0 0 5px var(--wash);
+}
+.toned .label {
+  padding: 2px 9px;
+  border-radius: 999px;
+  color: var(--tone-ink);
+}
+.toned.now .label {
+  background: var(--wash);
+  font-weight: 700;
+}
+.miniStep.toned {
+  align-items: center;
+  gap: 6px;
+  color: var(--tone-ink);
+}
+.miniStep.toned .miniBar {
+  position: relative;
+  align-self: stretch;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--wash);
+}
+.miniStep.toned.done .miniBar {
+  background: var(--fill);
+}
+.miniStep.toned.now .miniBar::after {
+  content: "";
+  position: absolute;
+  inset: 0 45% 0 0;
+  border-radius: inherit;
+  background: var(--fill);
+}
+.miniStep.toned .miniLabel {
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+.miniStep.toned.now .miniLabel {
+  background: var(--wash);
+  font-weight: 700;
+}
 @media (prefers-reduced-motion: reduce) {
   .pulse {
     animation: none;
