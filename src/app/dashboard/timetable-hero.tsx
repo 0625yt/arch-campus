@@ -609,8 +609,8 @@ function EmptyTimetableHero({ importHref }: { importHref: string }) {
         <StartStep
           icon={<FileText size={18} />}
           title="자료에서 공부 시작"
-          description="강의자료를 요약과 문제로"
-          href="/dashboard/study"
+          description="과목 없이 올려도 바로 요약"
+          href="/dashboard/study/unassigned#upload-zone"
         />
         <StartStep
           icon={<BookOpen size={18} />}

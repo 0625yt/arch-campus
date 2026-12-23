@@ -6,7 +6,7 @@ import {
   type FeedbackTargetType,
   QUIZ_ITEM_CATEGORIES,
   SUMMARY_CATEGORIES,
-} from "@/lib/schemas/feedback";
+} from "@/lib/schemas/feedback-categories";
 
 interface Props {
   targetType: FeedbackTargetType;

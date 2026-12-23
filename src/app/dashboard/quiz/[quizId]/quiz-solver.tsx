@@ -26,7 +26,7 @@ import { RichText } from "@/components/rich-text";
 import { SelfAssessmentControl } from "@/components/self-assessment-control";
 import { clientErrorMessage } from "@/lib/client-error";
 import type { QuizSolveView } from "@/lib/data/quizzes";
-import { itemFigure } from "@/lib/exam-paper/schema";
+import { itemFigure } from "@/lib/exam-paper/view";
 import { isImeComposing } from "@/lib/ime";
 import { choiceLabel, QuizResultView, type ResultQuestion } from "./quiz-result-view";
 

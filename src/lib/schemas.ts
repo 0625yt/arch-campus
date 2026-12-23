@@ -2,6 +2,9 @@ import { z } from "zod";
 import { QUIZ_VISUAL_TYPES } from "@/lib/quiz-passage";
 import { SUMMARY_SCOPES } from "@/lib/summary-scope";
 import { PaperItem } from "./exam-paper/schema";
+import { WATERMARK } from "./watermark";
+
+export { WATERMARK } from "./watermark";
 
 /**
  * 요약 블록 — 모든 type에서 sourcePage·sourceQuote 선택 가능.
@@ -829,8 +832,6 @@ export const BookReviewOutput = z.object({
   disclaimer: z.string().min(10),
 });
 export type BookReviewOutputT = z.infer<typeof BookReviewOutput>;
-
-export const WATERMARK = "이 자료는 학습 보조용이며" as const;
 
 export function hasWatermark(output: { watermark?: string }): boolean {
   return typeof output.watermark === "string" && output.watermark.includes(WATERMARK);

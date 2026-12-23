@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { WATERMARK } from "@/lib/schemas";
+import { WATERMARK } from "@/lib/watermark";
 import { AI_DRAFT_NOTICE } from "@/lib/wizard-limits";
 
 /**
