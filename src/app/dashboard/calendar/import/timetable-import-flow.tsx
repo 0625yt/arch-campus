@@ -231,7 +231,7 @@ export function TimetableImportFlow({
     if (
       !manual &&
       !window.confirm(
-        "선택한 과목의 수업 일정을 등록할까요? 같은 이름의 강의는 새 시간으로 바뀌고, 다른 강의는 그대로 남아요.",
+        "선택한 과목으로 해당 학기 시간표를 교체할까요? 선택하지 않은 과목은 시간표에서 빠져요.",
       )
     )
       return;
@@ -257,8 +257,7 @@ export function TimetableImportFlow({
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          // Only courses in this upload are replaced; a partial screenshot must not wipe the rest.
-          mode: "add",
+          mode: manual ? "add" : "replace",
           sourceMaterialId: extracted.materialId,
           termYear: extracted.termYear,
           termLabel: extracted.termLabel,
