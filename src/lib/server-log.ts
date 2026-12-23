@@ -6,6 +6,9 @@ const MAX_MESSAGE = 500;
 function summarize(cause: unknown): string {
   if (cause === null || cause === undefined) return String(cause);
   if (typeof cause !== "object") return maskPersonalInfo(String(cause)).slice(0, MAX_MESSAGE);
+  if (Array.isArray(cause)) {
+    return `[${cause.slice(0, 10).map(summarize).join(", ")}]`.slice(0, MAX_MESSAGE * 2);
+  }
   const record = cause as { name?: unknown; code?: unknown; status?: unknown; message?: unknown };
   const parts = [
     typeof record.name === "string" ? record.name : null,

@@ -73,8 +73,11 @@ const ALLOWED_WORDS = new Set([
   "mp4",
 ]);
 /** File names are context, not causes: "lecture-notes.pdf: PDF를 합치지 못했어요." */
-const FILE_NAME =
-  /[^\s:·—]+\.(?:pdf|docx?|pptx?|xlsx?|hwpx?|txt|csv|png|jpe?g|heic|m4a|mp3|mp4|wav|webm)\b/gi;
+const FILE_EXT = "(?:pdf|docx?|pptx?|xlsx?|hwpx?|txt|csv|png|jpe?g|heic|m4a|mp3|mp4|wav|webm)";
+/** A leading "<file name with spaces>.pdf: " as merge errors write it. */
+const LEADING_FILE_NAME = new RegExp(`^[^:·—\\n]{1,80}\\.${FILE_EXT}\\s*(?::|·|—)\\s*`, "i");
+const FILE_NAME = new RegExp(`[^\\s:·—]+\\.${FILE_EXT}\\b`, "gi");
+/[^\s:·—]+\.(?:pdf|docx?|pptx?|xlsx?|hwpx?|txt|csv|png|jpe?g|heic|m4a|mp3|mp4|wav|webm)\b/gi;
 const LATIN_WORD = /[A-Za-z]*[a-z][A-Za-z]*/g;
 const RAW_MARKERS =
   /PGRST|ECONN|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|\bJWT\b|\bHTTP\b|\bSQL\b|\bNaN\b|\{"|"\s*:|https?:\/\//;
@@ -96,7 +99,7 @@ function rawText(error: unknown): string {
 export function isStudentFacing(text: string): boolean {
   if (!text || text.length > MAX_LENGTH) return false;
   if (!HANGUL.test(text)) return false;
-  const withoutFiles = text.replace(FILE_NAME, " ");
+  const withoutFiles = text.replace(LEADING_FILE_NAME, "").replace(FILE_NAME, " ");
   if (RAW_MARKERS.test(withoutFiles)) return false;
   for (const [word] of withoutFiles.matchAll(LATIN_WORD)) {
     if (word.length > 1 && !ALLOWED_WORDS.has(word.toLowerCase())) return false;

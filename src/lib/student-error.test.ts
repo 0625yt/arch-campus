@@ -46,6 +46,8 @@ describe("studentMessage", () => {
     const merge =
       "lecture-notes.pdf: PDF를 합치지 못했어요. 파일이 손상되지 않았는지 확인해 주세요.";
     expect(studentMessage(merge, FALLBACK)).toBe(merge);
+    const spaced = `lecture notes.pdf${merge.slice("lecture-notes.pdf".length)}`;
+    expect(studentMessage(spaced, FALLBACK)).toBe(spaced);
     expect(studentMessage("finance.pdf를 읽지 못했어요.", FALLBACK)).toBe(
       "finance.pdf를 읽지 못했어요.",
     );

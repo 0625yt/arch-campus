@@ -17,4 +17,13 @@ describe("logServerError", () => {
       "PostgrestError code=23505 Key (email)=([masked-email]) already exists",
     );
   });
+
+  it("summarizes each entry of an array", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    logServerError("[test]", ["Unrecognised style: kim@example.com", "Ignored image"]);
+    expect(spy).toHaveBeenCalledWith(
+      "[test]",
+      "[Unrecognised style: [masked-email], Ignored image]",
+    );
+  });
 });
