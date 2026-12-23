@@ -38,8 +38,8 @@ export interface XlsxWorkbook {
 }
 
 export class XlsxReadError extends Error {
-  constructor(message: string) {
-    super(message);
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
     this.name = "XlsxReadError";
   }
 }
@@ -55,7 +55,10 @@ const REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationsh
 export function readXlsx(bytes: ParseBytes): XlsxWorkbook {
   const files = unzipXlsx(toUint8Array(bytes));
   const workbookXml = files["xl/workbook.xml"];
-  if (!workbookXml) throw new XlsxReadError("xl/workbook.xml이 없는 파일");
+  if (!workbookXml)
+    throw new XlsxReadError(
+      "Excel 시트 정보를 찾지 못했어요. .xlsx 형식으로 다시 저장해 올려 주세요.",
+    );
 
   const workbook = parseXml(workbookXml);
   const date1904 = attr(first(workbook, "workbookPr"), "date1904") === "1";
@@ -77,7 +80,10 @@ export function readXlsx(bytes: ParseBytes): XlsxWorkbook {
     }
     const sheet = readSheet(name, sheetXml, sharedStrings, dateStyles, date1904);
     for (const row of sheet.rows.values()) cellCount += row.size;
-    if (cellCount > MAX_CELLS) throw new XlsxReadError("셀 수가 안전 한도를 넘는 Excel 파일");
+    if (cellCount > MAX_CELLS)
+      throw new XlsxReadError(
+        "Excel 파일의 셀이 너무 많아요. 필요한 시트만 남겨 다시 올려 주세요.",
+      );
     sheets.push(sheet);
   }
   return { sheets };
@@ -141,18 +147,21 @@ function unzipXlsx(bytes: Uint8Array): Unzipped {
       filter: (file) => {
         if (!/^(xl\/.*\.xml|xl\/_rels\/workbook\.xml\.rels)$/.test(file.name)) return false;
         if (file.originalSize > MAX_ENTRY_BYTES) {
-          throw new XlsxReadError("압축 해제 크기가 안전 한도를 넘는 Excel 파일");
+          throw new XlsxReadError("Excel 파일이 너무 커요. 필요한 시트만 남겨 다시 올려 주세요.");
         }
         total += file.originalSize;
         if (total > MAX_TOTAL_BYTES) {
-          throw new XlsxReadError("압축 해제 크기가 안전 한도를 넘는 Excel 파일");
+          throw new XlsxReadError("Excel 파일이 너무 커요. 필요한 시트만 남겨 다시 올려 주세요.");
         }
         return true;
       },
     });
   } catch (e) {
     if (e instanceof XlsxReadError) throw e;
-    throw new XlsxReadError(`Excel(zip) 파일을 열 수 없음: ${e instanceof Error ? e.message : e}`);
+    console.error("[parsers.xlsx] unzip failed", e);
+    throw new XlsxReadError("Excel 파일을 열지 못했어요. 파일이 손상되지 않았는지 확인해 주세요.", {
+      cause: e,
+    });
   }
 }
 
@@ -162,14 +171,22 @@ function parseXml(data: Uint8Array): Element {
   try {
     doc = new DOMParser({
       onError: (level, message) => {
-        if (level === "fatalError") throw new XlsxReadError(`XML 파싱 실패: ${message}`);
+        if (level !== "fatalError") return;
+        console.error("[parsers.xlsx] XML parse failed", message);
+        throw new XlsxReadError(
+          "Excel 파일을 열지 못했어요. 파일이 손상되지 않았는지 확인해 주세요.",
+        );
       },
     }).parseFromString(text, "text/xml");
   } catch (e) {
     if (e instanceof XlsxReadError) throw e;
-    throw new XlsxReadError(`XML 파싱 실패: ${e instanceof Error ? e.message : e}`);
+    console.error("[parsers.xlsx] XML parse failed", e);
+    throw new XlsxReadError("Excel 파일을 열지 못했어요. 파일이 손상되지 않았는지 확인해 주세요.", {
+      cause: e,
+    });
   }
-  if (!doc.documentElement) throw new XlsxReadError("비어 있는 XML");
+  if (!doc.documentElement)
+    throw new XlsxReadError("Excel 파일을 열지 못했어요. 파일이 손상되지 않았는지 확인해 주세요.");
   return doc.documentElement;
 }
 

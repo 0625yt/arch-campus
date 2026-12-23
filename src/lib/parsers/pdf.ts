@@ -127,7 +127,10 @@ async function parsePdfWithinDeadline(
   // 3) Gemini Flash OCR — 페이지 청크 분할로 잘림 회피
   const ocr = await ocrPdfChunked(ocrBytes, unpdfResult, signal, input.onUsage);
   if (!ocr.ok) {
-    return finalize(unpdfResult, input, [`[ocr-fallback] ${ocr.reason}`]);
+    console.warn("[pdf.ocr] fallback to native text:", ocr.reason);
+    return finalize(unpdfResult, input, [
+      "글자 인식(OCR)을 하지 못해 PDF에 담긴 텍스트만 읽었어요.",
+    ]);
   }
 
   // A longer OCR response can still omit a short definition or numeric condition.

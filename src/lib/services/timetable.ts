@@ -26,6 +26,7 @@ import {
   MeetingCheck,
   roomAuditTarget,
 } from "@/lib/services/timetable-image-check";
+import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import { formatScheduleString } from "@/lib/timetable-grid";
 import {
@@ -274,7 +275,7 @@ export async function runTimetableExtraction(
     return {
       ok: false,
       status: 502,
-      error: `시간표를 읽지 못했어요 (${path}): ${detail.slice(0, 240)}`,
+      error: studentMessage(e, "시간표를 읽지 못했어요. 잠시 후 다시 시도해 주세요."),
     };
   }
 
@@ -468,7 +469,14 @@ export async function confirmTimetable(input: {
       .eq("id", input.sourceMaterialId)
       .eq("owner_id", input.ownerId)
       .maybeSingle();
-    if (error) return { ok: false, error: `자료 확인 실패: ${error.message}`, status: 500 };
+    if (error) {
+      console.error("[timetable] material lookup failed", error.message);
+      return {
+        ok: false,
+        error: "자료를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
+        status: 500,
+      };
+    }
     if (!material) return { ok: false, error: "자료를 찾을 수 없어요.", status: 404 };
   }
 
@@ -505,7 +513,8 @@ export async function confirmTimetable(input: {
     .eq("category", "semester")
     .eq("term_start", semester.termStart);
   if (termCoursesError) {
-    return { ok: false, error: `기존 시간표 확인 실패: ${termCoursesError.message}` };
+    console.error("[timetable] term courses query failed", termCoursesError.message);
+    return { ok: false, error: "기존 시간표를 확인하지 못했어요. 잠시 후 다시 시도해 주세요." };
   }
 
   const oldEventIds = new Set<string>();
@@ -520,7 +529,13 @@ export async function confirmTimetable(input: {
       .eq("owner_id", input.ownerId)
       .eq("kind", "class")
       .in("course_id", termCourseIds);
-    if (error) return { ok: false, error: `기존 수업 일정 확인 실패: ${error.message}` };
+    if (error) {
+      console.error("[timetable] existing events query failed", error.message);
+      return {
+        ok: false,
+        error: "기존 수업 일정을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
+      };
+    }
     for (const event of data ?? []) oldEventIds.add(event.id);
   }
   if (input.sourceMaterialId) {
@@ -530,7 +545,13 @@ export async function confirmTimetable(input: {
       .eq("owner_id", input.ownerId)
       .eq("kind", "class")
       .eq("source_material_id", input.sourceMaterialId);
-    if (error) return { ok: false, error: `기존 업로드 일정 확인 실패: ${error.message}` };
+    if (error) {
+      console.error("[timetable] uploaded events query failed", error.message);
+      return {
+        ok: false,
+        error: "기존에 업로드한 일정을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
+      };
+    }
     for (const event of data ?? []) oldEventIds.add(event.id);
   }
 
@@ -565,7 +586,11 @@ export async function confirmTimetable(input: {
         credits: c.credits ?? null,
       });
     } catch (error) {
-      return { ok: false, error: error instanceof Error ? error.message : "강의 저장 실패" };
+      console.error("[timetable] course upsert failed", error);
+      return {
+        ok: false,
+        error: studentMessage(error, "강의를 저장하지 못했어요. 잠시 후 다시 시도해 주세요."),
+      };
     }
     insertedCourses += 1;
 
@@ -597,9 +622,9 @@ export async function confirmTimetable(input: {
     const chunk = eventRows.slice(i, i + CHUNK);
     const { data, error } = await admin.from("events").insert(chunk).select("id");
     if (error) {
-      console.error("events insert 실패:", error.message);
+      console.error("[timetable] events insert failed", error.message);
       await deleteEventIds(admin, input.ownerId, insertedEventIds);
-      return { ok: false, error: `events 저장 실패: ${error.message}` };
+      return { ok: false, error: "수업 일정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
     }
     insertedEventIds.push(...(data ?? []).map((event) => event.id));
     insertedEvents += chunk.length;
@@ -609,7 +634,8 @@ export async function confirmTimetable(input: {
   if (oldDeleteError) {
     // 교체 실패 시 방금 만든 일정만 되돌려 기존 시간표가 계속 보이게 한다.
     await deleteEventIds(admin, input.ownerId, insertedEventIds);
-    return { ok: false, error: `기존 시간표 교체 실패: ${oldDeleteError}` };
+    console.error("[timetable] old events delete failed", oldDeleteError);
+    return { ok: false, error: "기존 시간표를 교체하지 못했어요. 잠시 후 다시 시도해 주세요." };
   }
 
   // 이번 업로드에서 빠진 현재 학기 강의는 학습 자료를 보존하되 시간표 표시만 제거한다.
@@ -623,7 +649,11 @@ export async function confirmTimetable(input: {
       .eq("owner_id", input.ownerId)
       .in("id", removedCourseIds);
     if (error) {
-      return { ok: false, error: `이전 강의 시간표 정리 실패: ${error.message}` };
+      console.error("[timetable] removed course cleanup failed", error.message);
+      return {
+        ok: false,
+        error: "이전 강의 시간표를 정리하지 못했어요. 잠시 후 다시 시도해 주세요.",
+      };
     }
   }
 
@@ -725,7 +755,10 @@ async function upsertCourse(opts: {
       })
       .eq("id", existing.id)
       .eq("owner_id", opts.ownerId);
-    if (error) throw new Error(`강의 업데이트 실패: ${error.message}`);
+    if (error) {
+      console.error("[timetable] courses update failed", error.message);
+      throw new Error("강의를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
+    }
     return existing.id;
   }
 
@@ -747,8 +780,8 @@ async function upsertCourse(opts: {
     .select("id")
     .single();
   if (error || !created) {
-    console.error("courses insert 실패:", error?.message);
-    throw new Error(`강의 저장 실패: ${error?.message ?? "unknown"}`);
+    console.error("[timetable] courses insert failed", error?.message);
+    throw new Error("강의를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
   }
   return created.id;
 }

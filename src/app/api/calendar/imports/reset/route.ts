@@ -1,7 +1,8 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { ZodError, z } from "zod";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
+import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -37,7 +38,13 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
     body = RequestBody.parse(await req.json());
   } catch (e) {
     return NextResponse.json(
-      { ok: false, error: `요청 형식 오류: ${e instanceof Error ? e.message : "unknown"}` },
+      {
+        ok: false,
+        error: studentMessage(
+          e instanceof ZodError ? e.issues[0]?.message : e,
+          "입력한 내용을 다시 확인해 주세요.",
+        ),
+      },
       { status: 400 },
     );
   }
@@ -58,8 +65,9 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
     .not("material_id", "is", null);
 
   if (generationError) {
+    console.error("[calendar.imports.reset]", generationError);
     return NextResponse.json(
-      { ok: false, error: `자료 기록을 찾지 못했어요: ${generationError.message}` },
+      { ok: false, error: "자료 기록을 찾지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },
     );
   }
@@ -79,8 +87,9 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
     .in("source_material_id", sourceMaterialIds);
 
   if (eventSelectError) {
+    console.error("[calendar.imports.reset]", eventSelectError);
     return NextResponse.json(
-      { ok: false, error: `일정 기록을 찾지 못했어요: ${eventSelectError.message}` },
+      { ok: false, error: "일정 기록을 찾지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },
     );
   }
@@ -96,8 +105,9 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
     .in("source_material_id", sourceMaterialIds);
 
   if (deleteError) {
+    console.error("[calendar.imports.reset]", deleteError);
     return NextResponse.json(
-      { ok: false, error: `일정을 초기화하지 못했어요: ${deleteError.message}` },
+      { ok: false, error: "일정을 초기화하지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },
     );
   }
@@ -115,8 +125,9 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
       .in("id", affectedCourseIds);
 
     if (courseUpdateError) {
+      console.error("[calendar.imports.reset]", courseUpdateError);
       return NextResponse.json(
-        { ok: false, error: `과목 시간표를 비우지 못했어요: ${courseUpdateError.message}` },
+        { ok: false, error: "과목 시간표를 비우지 못했어요. 잠시 후 다시 시도해 주세요." },
         { status: 500 },
       );
     }

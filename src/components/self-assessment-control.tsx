@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { clientErrorMessage } from "@/lib/client-error";
 import type { GradedResult } from "@/lib/services/grade-quiz";
 export function SelfAssessmentControl({
   quizId,
@@ -38,7 +39,7 @@ export function SelfAssessmentControl({
       onChange?.(data.result);
       if (refreshOnChange) router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "저장하지 못했어요");
+      setError(clientErrorMessage(e, "저장하지 못했어요"));
     } finally {
       setBusy(false);
     }

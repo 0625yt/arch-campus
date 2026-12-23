@@ -2,6 +2,7 @@
 
 import { Bell } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { clientErrorMessage } from "@/lib/client-error";
 import { MorningDigestSettings } from "./morning-digest-settings";
 
 type State = "loading" | "unsupported" | "unconfigured" | "off" | "on" | "denied" | "error";
@@ -61,7 +62,7 @@ export function PushSettings() {
     } catch (e) {
       if (version !== loadVersion.current) return;
       setState("error");
-      setError(e instanceof Error ? e.message : "알림 설정을 불러오지 못했어요.");
+      setError(clientErrorMessage(e, "알림 설정을 불러오지 못했어요."));
     }
   }, []);
 
@@ -106,7 +107,7 @@ export function PushSettings() {
       if (created) await created.unsubscribe().catch(() => false);
       setSubscription(null);
       setState("off");
-      setError(e instanceof Error ? e.message : "알림을 켜지 못했어요.");
+      setError(clientErrorMessage(e, "알림을 켜지 못했어요."));
     } finally {
       setBusy(false);
     }
@@ -129,7 +130,7 @@ export function PushSettings() {
       setSubscription(null);
       setState(publicKey ? "off" : "unconfigured");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "알림을 끄지 못했어요.");
+      setError(clientErrorMessage(e, "알림을 끄지 못했어요."));
     } finally {
       setBusy(false);
     }

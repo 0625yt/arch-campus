@@ -8,6 +8,7 @@ import { inferSemester } from "@/lib/semester";
 import { runSyllabusExtraction } from "@/lib/services/syllabus";
 import { storeMaterialFile } from "@/lib/storage";
 import { StorageQuotaError } from "@/lib/storage-quota";
+import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -47,15 +48,19 @@ export async function POST(
   try {
     form = await req.formData();
   } catch (e) {
+    console.error("[upload] formData parse failed", e);
     return NextResponse.json(
-      { ok: false, error: `form-data 파싱 실패: ${e instanceof Error ? e.message : "unknown"}` },
+      { ok: false, error: "파일을 전송받지 못했어요. 파일을 다시 골라 올려 주세요." },
       { status: 400 },
     );
   }
 
   const file = form.get("file");
   if (!(file instanceof File) || file.size === 0) {
-    return NextResponse.json({ ok: false, error: "file 필드가 비어있어요" }, { status: 400 });
+    return NextResponse.json(
+      { ok: false, error: "파일이 비어 있어요. 파일을 다시 골라 주세요." },
+      { status: 400 },
+    );
   }
 
   const semesterHint = inferSemester().label;
@@ -69,8 +74,12 @@ export async function POST(
       mimeType: file.type,
     });
   } catch (e) {
+    console.error("[upload] store failed", e);
     return NextResponse.json(
-      { ok: false, error: e instanceof Error ? e.message : "업로드 실패" },
+      {
+        ok: false,
+        error: studentMessage(e, "파일을 올리지 못했어요. 잠시 후 다시 시도해 주세요."),
+      },
       { status: e instanceof StorageQuotaError ? e.status : 500 },
     );
   }
@@ -93,8 +102,9 @@ export async function POST(
     .single();
 
   if (materialErr || !material) {
+    console.error("[upload] material insert failed", materialErr);
     return NextResponse.json(
-      { ok: false, error: `materials 저장 실패: ${materialErr?.message ?? "unknown"}` },
+      { ok: false, error: "자료를 저장하지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },
     );
   }
@@ -127,7 +137,7 @@ export async function POST(
           await markJobError({
             jobId: job.id,
             ownerId,
-            errorMessage: `파일을 읽을 수 없어요: ${e.message}`,
+            errorMessage: studentMessage(e, "파일을 읽을 수 없어요. 다시 올려 주세요."),
           });
           return;
         }
@@ -164,7 +174,15 @@ export async function POST(
       });
 
       if (!result.ok) {
-        await markJobError({ jobId: job.id, ownerId, errorMessage: result.error });
+        console.error("[syllabus] job failed", result.error);
+        await markJobError({
+          jobId: job.id,
+          ownerId,
+          errorMessage: studentMessage(
+            result.error,
+            "강의계획서를 분석하지 못했어요. 다시 시도해 주세요.",
+          ),
+        });
         return;
       }
 
@@ -185,7 +203,8 @@ export async function POST(
         costUsd: result.costUsd,
       });
     } catch (e) {
-      const message = e instanceof Error ? e.message : "강의계획서 분석 실패";
+      console.error("[syllabus] job failed", e);
+      const message = studentMessage(e, "강의계획서를 분석하지 못했어요. 다시 시도해 주세요.");
       await markJobError({ jobId: job.id, ownerId, errorMessage: message });
     }
   });

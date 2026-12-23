@@ -1273,7 +1273,7 @@ function ReviewRatingControl({
       if (!json.ok) throw new Error(json.error ?? "복습 일정을 저장하지 못했어요.");
       setSelected(rating);
     } catch (error) {
-      setRatingError(error instanceof Error ? error.message : "복습 일정을 저장하지 못했어요.");
+      setRatingError(clientErrorMessage(error, "복습 일정을 저장하지 못했어요."));
     } finally {
       setSaving(null);
     }

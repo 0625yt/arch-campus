@@ -9,6 +9,7 @@ import {
   COURSE_GRADES,
   type CourseGrade,
 } from "@/lib/academic";
+import { clientErrorMessage } from "@/lib/client-error";
 import type { CourseListItem } from "@/lib/data/materials";
 import {
   formatScheduleString,
@@ -393,7 +394,7 @@ function EditForm({
       }
       onSaved();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "네트워크 오류");
+      setError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
     } finally {
       setBusy(false);
     }

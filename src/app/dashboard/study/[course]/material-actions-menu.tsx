@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Modal } from "@/components/modal";
 import { pingSidebarCourses } from "@/components/sidebar";
+import { clientErrorMessage } from "@/lib/client-error";
 
 interface CoursePick {
   id: string;
@@ -110,7 +111,7 @@ export function MaterialActionsMenu({
       router.refresh();
     } catch (e) {
       onDeleteFailed?.(materialId);
-      alert(e instanceof Error ? e.message : "네트워크 오류");
+      alert(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
     }
   }
 

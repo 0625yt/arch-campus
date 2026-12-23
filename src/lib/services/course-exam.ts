@@ -27,6 +27,7 @@ import { createExamDraftCache, type ExamDraftCache } from "@/lib/services/exam-d
 import { examPlanDigest } from "@/lib/services/exam-plan";
 import { type QuizMaterialInput, runQuizGeneration } from "@/lib/services/quiz";
 import { createSourceLocator } from "@/lib/source-grounding";
+import { studentMessage } from "@/lib/student-error";
 import { areNearDuplicateQuestions } from "@/lib/validate-quiz";
 
 const Alignment = z.object({
@@ -126,7 +127,8 @@ studyFocus는 더 깊이 공부할 원리·구별점·적용 방법이다. answe
     arithmetic = verifyArithmeticClaims(verdict.calculationChecks, answerText, question.stem);
   } catch (e) {
     verdict.answerComplete = false;
-    verdict.reason = e instanceof Error ? e.message : "수치 검산을 통과하지 못했어요.";
+    console.error("[course-exam] arithmetic check failed", e);
+    verdict.reason = studentMessage(e, "수치 검산을 통과하지 못했어요.");
   }
   // Account for verification even when the semantic verdict rejects the draft.
   return { verdict, result, located, arithmetic };
@@ -257,7 +259,8 @@ ${item.scenario ? `문제에 '가상 상황'임을 명시하고 이 조건을 st
               billingFailure ??= e;
               throw e;
             }
-            lastReason = e instanceof Error ? e.message : lastReason;
+            console.error("[course-exam] assessment failed", e);
+            lastReason = studentMessage(e, lastReason);
             continue;
           }
           const { result, verdict } = assessment;
@@ -334,10 +337,12 @@ ${item.scenario ? `문제에 '가상 상황'임을 명시하고 이 조건을 st
   );
   if (billingFailure) throw billingFailure;
   const failed = results.find((r) => r.status === "rejected");
-  if (failed?.status === "rejected")
-    throw new Error(
-      failed.reason instanceof Error ? failed.reason.message : "요구사항 검수를 완료하지 못했어요.",
-    );
+  if (failed?.status === "rejected") {
+    console.error("[course-exam] item generation failed", failed.reason);
+    throw new Error(studentMessage(failed.reason, "요구사항 검수를 완료하지 못했어요."), {
+      cause: failed.reason,
+    });
+  }
   const accepted = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
   for (let i = 0; i < accepted.length; i++)
     for (let j = 0; j < i; j++) {
@@ -504,9 +509,10 @@ export async function runCourseExamJob(job: JobView) {
     });
     if (!saved) throw new Error("이전 실행의 문제는 저장하지 않았어요.");
   } catch (e) {
+    console.error("[course-exam] job failed", e);
     await markJobError({
       ...execution,
-      errorMessage: e instanceof Error ? e.message : "시험 대비 문제를 만들지 못했어요.",
+      errorMessage: studentMessage(e, "시험 대비 문제를 만들지 못했어요. 다시 시도해 주세요."),
     });
   }
 }

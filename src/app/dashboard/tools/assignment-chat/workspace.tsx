@@ -48,6 +48,7 @@ import {
   assignmentResponse,
   uploadAssignmentPdf,
 } from "@/lib/assignment-workspace-client";
+import { clientErrorMessage } from "@/lib/client-error";
 import { copyDraftText } from "@/lib/draft-clipboard";
 import { isImeComposing } from "@/lib/ime";
 import { keyedItems } from "@/lib/keyed-items";
@@ -291,7 +292,7 @@ export function AssignmentChat({
       );
       setHistoryMore(data.more);
     } catch (cause) {
-      setHistoryError(cause instanceof Error ? cause.message : "대화 목록을 불러오지 못했어요.");
+      setHistoryError(clientErrorMessage(cause, "대화 목록을 불러오지 못했어요."));
     }
   }
 
@@ -392,7 +393,7 @@ export function AssignmentChat({
       setExtra("");
     } catch (cause) {
       if (version === navigation.current) {
-        setError(cause instanceof Error ? cause.message : "대화를 불러오지 못했어요.");
+        setError(clientErrorMessage(cause, "대화를 불러오지 못했어요."));
         setLocation(null, "replace");
       }
     } finally {
@@ -492,7 +493,7 @@ export function AssignmentChat({
       await run(isCurrent);
     } catch (cause) {
       if (isCurrent()) {
-        setError(cause instanceof Error ? cause.message : "잠시 후 다시 시도해 주세요.");
+        setError(clientErrorMessage(cause, "잠시 후 다시 시도해 주세요."));
       }
     } finally {
       if (isCurrent()) {
@@ -518,7 +519,7 @@ export function AssignmentChat({
           setFiles((current) => [...current, { ...result, role: "reading" }]);
         } catch (cause) {
           if (!isCurrent()) return;
-          errors.push(`${pdf.name} · ${cause instanceof Error ? cause.message : "읽지 못했어요."}`);
+          errors.push(`${pdf.name} · ${clientErrorMessage(cause, "읽지 못했어요.")}`);
         }
       }
       if (errors.length) setError(errors.join("\n"));

@@ -45,7 +45,11 @@ export async function DELETE(
     .eq("owner_id", ownerId);
 
   if (error) {
-    return NextResponse.json({ ok: false, error: `삭제 실패: ${error.message}` }, { status: 500 });
+    console.error("[quiz]", error);
+    return NextResponse.json(
+      { ok: false, error: "문제를 삭제하지 못했어요. 잠시 후 다시 시도해 주세요." },
+      { status: 500 },
+    );
   }
   if (count === 0) {
     // owner mismatch 거나 이미 삭제됨 — 둘 다 사용자 입장에서 같은 결과

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { clientErrorMessage } from "@/lib/client-error";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
 /**
@@ -47,7 +48,7 @@ export function AccountSection({
       await supabase.auth.signOut();
       window.location.href = "/login";
     } catch (e) {
-      setError(e instanceof Error ? e.message : "알 수 없는 오류");
+      setError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
       setBusy(false);
     }
   }

@@ -26,7 +26,10 @@ export async function POST(req: Request) {
   const parsed = FeedbackInsertBody.safeParse(json);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "입력 형식이 맞지 않아요", detail: parsed.error.flatten() },
+      {
+        error: "입력 형식이 맞지 않아요",
+        detail: { formErrors: ["입력한 내용을 다시 확인해 주세요."], fieldErrors: {} },
+      },
       { status: 400 },
     );
   }
@@ -81,8 +84,9 @@ export async function POST(req: Request) {
     .single();
 
   if (error || !data) {
+    console.error("[feedback] insert failed", error);
     return NextResponse.json(
-      { error: "저장에 실패했어요", detail: error?.message },
+      { error: "저장에 실패했어요", detail: "잠시 후 다시 시도해 주세요." },
       { status: 500 },
     );
   }

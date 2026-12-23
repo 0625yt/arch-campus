@@ -15,6 +15,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/modal";
 import { QuizCompositionEditor } from "@/components/quiz-composition-editor";
+import { clientErrorMessage } from "@/lib/client-error";
 import {
   ANSWER_FORMATS,
   CourseExamProfile,
@@ -227,7 +228,7 @@ export function ExamEditor({
       }
       setMessage("시험 설정을 저장했어요.");
     } catch (e) {
-      setSaveError(e instanceof Error ? e.message : "저장하지 못했어요.");
+      setSaveError(clientErrorMessage(e, "저장하지 못했어요."));
     } finally {
       setBusy(false);
     }
@@ -253,7 +254,7 @@ export function ExamEditor({
       if (!r.ok || !b.ok) throw new Error(b.error ?? "생성을 시작하지 못했어요.");
       setJobId(b.jobId);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "생성을 시작하지 못했어요.");
+      setError(clientErrorMessage(e, "생성을 시작하지 못했어요."));
     } finally {
       setBusy(false);
     }
@@ -618,7 +619,7 @@ export function ExamEditor({
                         setNewExamName("");
                         router.replace(`/dashboard/study/${courseId}/exam?examId=${b.examId}`);
                       } catch (e) {
-                        setExamError(e instanceof Error ? e.message : "시험을 추가하지 못했어요.");
+                        setExamError(clientErrorMessage(e, "시험을 추가하지 못했어요."));
                       } finally {
                         setBusy(false);
                       }
@@ -1021,7 +1022,7 @@ export function ExamEditor({
                   setReview({ reviewId: b.reviewId, report: b.report });
                   setSelectedNumbers([]);
                 } catch (e) {
-                  setError(e instanceof Error ? e.message : "자료 확인 실패");
+                  setError(clientErrorMessage(e, "자료를 확인하지 못했어요."));
                 } finally {
                   setBusy(false);
                 }

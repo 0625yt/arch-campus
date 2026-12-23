@@ -1,5 +1,5 @@
 import { after, NextResponse } from "next/server";
-import { z } from "zod";
+import { ZodError, z } from "zod";
 import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { effectiveExamComposition, effectiveExamRequest } from "@/lib/course-exam";
@@ -11,6 +11,7 @@ import { guardRateLimit } from "@/lib/ratelimit";
 import { PAPER_MAX_BLANKS } from "@/lib/services/exam-paper";
 import { hasUsableMaterialText, runQuizGeneration } from "@/lib/services/quiz";
 import { runRecoveredMaterialJob } from "@/lib/services/recover-material-job";
+import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -76,7 +77,13 @@ export async function POST(
     body = RequestBody.parse(json);
   } catch (e) {
     return NextResponse.json(
-      { ok: false, error: `요청 형식 오류: ${e instanceof Error ? e.message : "unknown"}` },
+      {
+        ok: false,
+        error: studentMessage(
+          e instanceof ZodError ? e.issues[0]?.message : e,
+          "입력한 내용을 다시 확인해 주세요.",
+        ),
+      },
       { status: 400 },
     );
   }
@@ -97,10 +104,7 @@ export async function POST(
   // primary가 첫 번째여야 함 (제목·course_id 박힐 자료). DB 순서 보장 X → 직접 정렬.
   const primary = materialsData.find((m) => m.id === materialId);
   if (!primary) {
-    return NextResponse.json(
-      { ok: false, error: "primary 자료를 찾을 수 없어요" },
-      { status: 404 },
-    );
+    return NextResponse.json({ ok: false, error: "선택한 자료를 찾을 수 없어요" }, { status: 404 });
   }
   const extras = materialsData.filter((m) => m.id !== materialId);
   const materialsInOrder = [primary, ...extras];
@@ -305,11 +309,17 @@ export async function POST(
       });
 
       if (!result.ok) {
-        await markJobError({ jobId: job.id, ownerId, errorMessage: result.error });
+        console.error("[materials.quiz] job failed", result.error);
+        await markJobError({
+          jobId: job.id,
+          ownerId,
+          errorMessage: studentMessage(result.error, "문제를 만들지 못했어요. 다시 시도해 주세요."),
+        });
         return;
       }
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
+      console.error("[materials.quiz] job failed", e);
+      const msg = studentMessage(e, "문제를 만들지 못했어요. 다시 시도해 주세요.");
       await markJobError({ jobId: job.id, ownerId, errorMessage: msg });
     }
   });

@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { ZodError, z } from "zod";
 import { tryGetOwnerId } from "@/lib/auth";
 import { resolveSeriesOccurrenceTimes, resolveSingleEventTimes } from "@/lib/calendar-event-time";
 import {
@@ -9,6 +9,7 @@ import {
   type EventChangeScope,
 } from "@/lib/calendar-repetition";
 import { ReminderMinutes } from "@/lib/push-schema";
+import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 
@@ -100,7 +101,10 @@ export async function PATCH(
   }
   const { id } = await ctx.params;
   if (!id) {
-    return NextResponse.json({ ok: false, error: "id 누락" }, { status: 400 });
+    return NextResponse.json(
+      { ok: false, error: "대상을 찾지 못했어요. 새로고침한 뒤 다시 시도해 주세요." },
+      { status: 400 },
+    );
   }
 
   let body: z.infer<typeof PatchBody>;
@@ -108,7 +112,13 @@ export async function PATCH(
     body = PatchBody.parse(await req.json());
   } catch (e) {
     return NextResponse.json(
-      { ok: false, error: `입력 검증 실패: ${e instanceof Error ? e.message : "unknown"}` },
+      {
+        ok: false,
+        error: studentMessage(
+          e instanceof ZodError ? e.issues[0]?.message : e,
+          "입력한 내용을 다시 확인해 주세요.",
+        ),
+      },
       { status: 400 },
     );
   }
@@ -152,8 +162,9 @@ export async function PATCH(
     .maybeSingle();
 
   if (fetchErr) {
+    console.error("[events]", fetchErr);
     return NextResponse.json(
-      { ok: false, error: `조회 실패: ${fetchErr.message}` },
+      { ok: false, error: "일정을 불러오지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },
     );
   }
@@ -229,8 +240,9 @@ export async function PATCH(
       .eq("kind", "class");
 
     if (candErr) {
+      console.error("[events]", candErr);
       return NextResponse.json(
-        { ok: false, error: `대상 조회 실패: ${candErr.message}` },
+        { ok: false, error: "반복 일정을 불러오지 못했어요. 잠시 후 다시 시도해 주세요." },
         { status: 500 },
       );
     }
@@ -303,12 +315,13 @@ export async function PATCH(
         .eq("owner_id", ownerId);
       if (upErr) {
         const rollbackError = await restoreSeriesTimes(admin, ownerId, changedOriginalTimes);
+        console.error("[events] series update failed", upErr, rollbackError);
         return NextResponse.json(
           {
             ok: false,
             error: rollbackError
-              ? `시간 변경 실패: ${upErr.message}. 일부 회차 복구도 실패했어요: ${rollbackError}`
-              : `시간 변경 실패: ${upErr.message}. 변경된 회차는 원래 시간으로 복구했어요.`,
+              ? "일정 시간을 바꾸지 못했고, 일부 회차는 원래 시간으로 되돌리지 못했어요. 일정을 확인해 주세요."
+              : "일정 시간을 바꾸지 못했어요. 변경된 회차는 원래 시간으로 되돌렸어요.",
           },
           { status: 500 },
         );
@@ -325,12 +338,13 @@ export async function PATCH(
         .eq("owner_id", ownerId);
       if (upErr) {
         const rollbackError = await restoreSeriesTimes(admin, ownerId, changedOriginalTimes);
+        console.error("[events] series update failed", upErr, rollbackError);
         return NextResponse.json(
           {
             ok: false,
             error: rollbackError
-              ? `일괄 수정 실패: ${upErr.message}. 시간 복구도 실패했어요: ${rollbackError}`
-              : `일괄 수정 실패: ${upErr.message}. 시간 변경은 원래대로 복구했어요.`,
+              ? "일정을 한꺼번에 수정하지 못했고, 일부 회차는 원래 시간으로 되돌리지 못했어요. 일정을 확인해 주세요."
+              : "일정을 한꺼번에 수정하지 못했어요. 시간 변경은 원래대로 되돌렸어요.",
           },
           { status: 500 },
         );
@@ -365,7 +379,11 @@ export async function PATCH(
     .eq("owner_id", ownerId);
 
   if (upErr) {
-    return NextResponse.json({ ok: false, error: `수정 실패: ${upErr.message}` }, { status: 500 });
+    console.error("[events]", upErr);
+    return NextResponse.json(
+      { ok: false, error: "일정을 수정하지 못했어요. 잠시 후 다시 시도해 주세요." },
+      { status: 500 },
+    );
   }
   bustCalendarCache();
   return NextResponse.json({ ok: true, affected: count ?? 0 });
@@ -397,7 +415,10 @@ export async function DELETE(
   }
   const { id } = await ctx.params;
   if (!id) {
-    return NextResponse.json({ ok: false, error: "id 누락" }, { status: 400 });
+    return NextResponse.json(
+      { ok: false, error: "대상을 찾지 못했어요. 새로고침한 뒤 다시 시도해 주세요." },
+      { status: 400 },
+    );
   }
 
   const url = new URL(req.url);
@@ -405,7 +426,10 @@ export async function DELETE(
   try {
     scope = DeleteQuery.parse(url.searchParams.get("scope") ?? "this");
   } catch {
-    return NextResponse.json({ ok: false, error: "scope 잘못됨" }, { status: 400 });
+    return NextResponse.json(
+      { ok: false, error: "삭제 범위를 다시 선택해 주세요." },
+      { status: 400 },
+    );
   }
 
   const admin = getAdminSupabase();
@@ -418,8 +442,9 @@ export async function DELETE(
     .maybeSingle();
 
   if (fetchErr) {
+    console.error("[events]", fetchErr);
     return NextResponse.json(
-      { ok: false, error: `조회 실패: ${fetchErr.message}` },
+      { ok: false, error: "일정을 불러오지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },
     );
   }
@@ -447,8 +472,9 @@ export async function DELETE(
       .eq("course_id", original.course_id as string)
       .eq("kind", "class");
     if (candErr) {
+      console.error("[events]", candErr);
       return NextResponse.json(
-        { ok: false, error: `대상 조회 실패: ${candErr.message}` },
+        { ok: false, error: "반복 일정을 불러오지 못했어요. 잠시 후 다시 시도해 주세요." },
         { status: 500 },
       );
     }
@@ -468,8 +494,9 @@ export async function DELETE(
       .in("id", ids)
       .eq("owner_id", ownerId);
     if (error) {
+      console.error("[events]", error);
       return NextResponse.json(
-        { ok: false, error: `삭제 실패: ${error.message}` },
+        { ok: false, error: "일정을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요." },
         { status: 500 },
       );
     }
@@ -483,7 +510,11 @@ export async function DELETE(
     .eq("id", id)
     .eq("owner_id", ownerId);
   if (error) {
-    return NextResponse.json({ ok: false, error: `삭제 실패: ${error.message}` }, { status: 500 });
+    console.error("[events]", error);
+    return NextResponse.json(
+      { ok: false, error: "일정을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요." },
+      { status: 500 },
+    );
   }
   if (!count) {
     return NextResponse.json({ ok: false, error: "일정을 찾을 수 없어요" }, { status: 404 });

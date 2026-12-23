@@ -22,7 +22,12 @@ export async function getMonthlyAiUsage(options: {
     p_end: window.resetsAt,
   });
 
-  if (error) throw new Error(`월간 AI 사용량을 불러오지 못했어요: ${error.message}`);
+  if (error) {
+    console.error("[ai-usage] monthly usage read failed", error.message);
+    throw new Error("월간 AI 사용량을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.", {
+      cause: error,
+    });
+  }
   return summarizeMonthlyAiUsage((data ?? []) as AiUsageAggregateRow[], {
     now,
     budgetUsd: readMonthlyBudgetUsd(),
@@ -70,7 +75,12 @@ export async function reserveMonthlyAiBudget(options: {
     p_expires_at: expiresAt,
   });
 
-  if (error) throw new Error(`월간 AI 비용을 예약하지 못했어요: ${error.message}`);
+  if (error) {
+    console.error("[ai-usage] budget reservation failed", error.message);
+    throw new Error("월간 AI 비용을 예약하지 못했어요. 잠시 후 다시 시도해 주세요.", {
+      cause: error,
+    });
+  }
   const row = data?.[0];
   if (!row) throw new Error("월간 AI 비용 예약 결과가 비어 있어요.");
   return {

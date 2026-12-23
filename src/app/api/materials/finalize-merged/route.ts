@@ -1,5 +1,5 @@
 import { after, NextResponse } from "next/server";
-import { z } from "zod";
+import { ZodError, z } from "zod";
 import { runQuizJob, runSummarizeJob, stripExt } from "@/app/api/materials/route";
 import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { pickRequestContext, recordAudit } from "@/lib/audit";
@@ -15,6 +15,7 @@ import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
 import { dispatchMaterialJob } from "@/lib/services/dispatch-material-job";
 import type { Difficulty } from "@/lib/services/quiz";
 import { downloadMaterialFile, uploadMergedPdf } from "@/lib/storage";
+import { studentMessage } from "@/lib/student-error";
 import { SUMMARY_SCOPES } from "@/lib/summary-scope";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import { isOwnedMaterialPath } from "@/lib/upload-policy";
@@ -119,7 +120,10 @@ export async function POST(
     return NextResponse.json(
       {
         ok: false,
-        error: `요청 형식 오류: ${e instanceof Error ? e.message : "unknown"}`,
+        error: studentMessage(
+          e instanceof ZodError ? e.issues[0]?.message : e,
+          "입력한 내용을 다시 확인해 주세요.",
+        ),
         reason: "validation",
       },
       { status: 400 },
@@ -373,8 +377,8 @@ export async function POST(
         })),
       );
     } catch (e) {
-      const errMsg =
-        e instanceof Error ? `원본 파일 읽기 실패 · ${e.message}` : "원본 파일을 못 찾았어요";
+      console.error("[materials.finalize] original download failed", e);
+      const errMsg = "원본 파일을 읽지 못했어요. 다시 올려 주세요.";
       await Promise.all(uploadJobs.map(({ job }) => markBgJobError(job.id, ownerId, errMsg)));
       return;
     }
@@ -386,7 +390,11 @@ export async function POST(
           ? await mergePdfs(downloaded, ownerId)
           : await mergeAsText(downloaded, ownerId);
     } catch (e) {
-      const errMsg = e instanceof Error ? `파일 병합 실패 · ${e.message}` : "파일 병합 실패";
+      console.error("[materials.finalize-merged] merge failed", e);
+      const errMsg = studentMessage(
+        e,
+        "파일을 합치지 못했어요. 각각 등록하거나 다시 시도해 주세요.",
+      );
       await Promise.all(uploadJobs.map(({ job }) => markBgJobError(job.id, ownerId, errMsg)));
       return;
     }

@@ -132,7 +132,10 @@ export async function listEventsBetween(opts: {
     .or(`starts_at.gte.${opts.fromIso},ends_at.gte.${opts.fromIso}`)
     .order("starts_at", { ascending: true });
 
-  if (error) throw new Error(`일정 범위 조회 실패: ${error.message}`);
+  if (error) {
+    console.error("[events] range query failed", error.message);
+    throw new Error("일정을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
+  }
   if (!data) return [];
   const rows = data as unknown as EventJoinRaw[];
   const sourceById = await loadSourceMaterialMap(opts.ownerId, rows);

@@ -14,6 +14,7 @@ import {
   calendarRepeatEndDates,
   calendarRepeatLabels,
 } from "@/lib/calendar-repetition";
+import { clientErrorMessage } from "@/lib/client-error";
 import {
   draftStartsAtForSave,
   normalizeRepeat,
@@ -180,7 +181,7 @@ export function EventAIDraftPanel({
       setPhase("review");
     } catch (e) {
       if (!controller.signal.aborted) {
-        setError(e instanceof Error ? e.message : "네트워크 오류");
+        setError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
       }
     } finally {
       if (!controller.signal.aborted) setParsing(false);

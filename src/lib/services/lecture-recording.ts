@@ -60,6 +60,7 @@ import {
 import { loadStandalonePrompt } from "@/lib/prompts";
 import { parseModelJson } from "@/lib/schemas";
 import { textToEvenSegments, wordsToSegments } from "@/lib/stt-segments";
+import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 type Logged = { costUsd: number };
@@ -96,7 +97,7 @@ async function logGeneration(opts: {
 function userMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   if (/abort|timeout/i.test(message)) return "처리 시간이 너무 오래 걸렸어요. 다시 시도해 주세요.";
-  return message.slice(0, 300) || "알 수 없는 오류가 났어요.";
+  return studentMessage(error, "녹음을 정리하지 못했어요. 잠시 후 다시 시도해 주세요.");
 }
 
 /** Transcribes with Gemini; each window bills the whole file, so windows are rare (>90 min). */
@@ -445,7 +446,7 @@ export async function organizeLectureNotes(opts: {
     });
     return { notes, costUsd, materialIds: materials.map((m) => m.id), failed };
   } catch (error) {
-    console.error("[lecture] organize failed", userMessage(error));
+    console.error("[lecture] organize failed", error);
     return {
       notes: { ...fallbackLectureNotes(opts.segments, opts.bookmarks), materials },
       costUsd: 0,
@@ -547,6 +548,7 @@ export async function processLectureRecording(opts: {
           : null,
     });
   } catch (error) {
+    console.error("[lecture] processing failed", error);
     await save({
       status: "error",
       stage: null,

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { createSignedReadUrl } from "@/lib/storage";
+import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import { isOwnedMaterialPath } from "@/lib/upload-policy";
 
@@ -59,8 +60,12 @@ export async function GET(
     const url = await createSignedReadUrl({ storagePath: path, ownerId });
     return NextResponse.json({ ok: true, url });
   } catch (e) {
+    console.error("[materials.original-url] failed", e);
     return NextResponse.json(
-      { ok: false, error: e instanceof Error ? e.message : "URL 발급 실패" },
+      {
+        ok: false,
+        error: studentMessage(e, "원본 파일을 열지 못했어요. 잠시 후 다시 시도해 주세요."),
+      },
       { status: 500 },
     );
   }

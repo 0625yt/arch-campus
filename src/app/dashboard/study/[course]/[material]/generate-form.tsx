@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { OperationReport } from "@/components/operation-report";
 import { Arrow } from "@/components/primitives";
 import { QuizCompositionEditor } from "@/components/quiz-composition-editor";
+import { clientErrorMessage } from "@/lib/client-error";
 import { effectiveExamComposition, effectiveExamRequest } from "@/lib/course-exam";
 import { useJob } from "@/lib/hooks/use-job";
 import {
@@ -223,7 +224,7 @@ export function GenerateForm({
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
           setPlanScopeFailed(true);
-          setSubmitError(error instanceof Error ? error.message : "시험 범위를 확인해주세요.");
+          setSubmitError(clientErrorMessage(error, "시험 범위를 확인해주세요."));
         }
       })
       .finally(() => {
@@ -321,7 +322,7 @@ export function GenerateForm({
       }
       setJobId(json.jobId);
     } catch (e) {
-      setSubmitError(e instanceof Error ? e.message : "네트워크 오류");
+      setSubmitError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
     }
   }
 

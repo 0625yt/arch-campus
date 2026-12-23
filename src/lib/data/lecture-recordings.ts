@@ -8,6 +8,7 @@ import {
   TranscriptSegment,
   type TranscriptSegmentT,
 } from "@/lib/lecture-recording";
+import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 
@@ -89,7 +90,11 @@ function toSummary(
     durationSeconds: row.duration_seconds,
     status: effectiveStatus(row),
     stage: stale ? null : row.stage,
-    errorMessage: stale ? "정리 작업이 중단됐어요. 다시 시도해 주세요." : row.error_message,
+    errorMessage: stale
+      ? "정리 작업이 중단됐어요. 다시 시도해 주세요."
+      : row.error_message
+        ? studentMessage(row.error_message, "녹음을 정리하지 못했어요. 다시 시도해 주세요.")
+        : null,
     hasServerAudio: Boolean(row.storage_path) && !row.audio_deleted_at,
     headline: headlineOf(row.notes),
   };
@@ -107,7 +112,10 @@ export async function listLectureRecordings(opts: {
     .neq("status", "uploading")
     .order("recorded_at", { ascending: false })
     .limit(200);
-  if (error) throw new Error(`녹음 목록을 불러오지 못했어요: ${error.message}`);
+  if (error) {
+    console.error("[lecture] list query failed", error.message);
+    throw new Error("녹음 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
+  }
   return (data ?? []).map(toSummary);
 }
 
@@ -121,7 +129,10 @@ export async function getLectureRecording(opts: {
     .eq("owner_id", opts.ownerId)
     .eq("id", opts.id)
     .maybeSingle();
-  if (error) throw new Error(`녹음을 불러오지 못했어요: ${error.message}`);
+  if (error) {
+    console.error("[lecture] recording query failed", error.message);
+    throw new Error("녹음을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
+  }
   if (!data) return null;
   const bookmarks = LectureBookmarks.safeParse(data.bookmarks);
   const transcript = TranscriptSegment.array().safeParse(data.transcript ?? []);
@@ -143,7 +154,10 @@ export async function getLectureRow(ownerId: string, id: string): Promise<Row | 
     .eq("owner_id", ownerId)
     .eq("id", id)
     .maybeSingle();
-  if (error) throw new Error(`녹음을 불러오지 못했어요: ${error.message}`);
+  if (error) {
+    console.error("[lecture] recording query failed", error.message);
+    throw new Error("녹음을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
+  }
   return data;
 }
 
@@ -164,7 +178,10 @@ export async function updateLectureRow(
     .eq("id", id);
   if (claimedAt) query = query.eq("processing_started_at", claimedAt);
   const { error } = await query;
-  if (error) throw new Error(`녹음 상태를 저장하지 못했어요: ${error.message}`);
+  if (error) {
+    console.error("[lecture] status update failed", error.message);
+    throw new Error("녹음 상태를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
+  }
 }
 
 /**
@@ -197,7 +214,10 @@ export async function claimLectureForProcessing(
       `status.in.(${claimable}),and(status.eq.processing,processing_started_at.lt."${staleBefore}")`,
     )
     .select("id");
-  if (error) throw new Error(`정리 작업을 시작하지 못했어요: ${error.message}`);
+  if (error) {
+    console.error("[lecture] processing claim failed", error.message);
+    throw new Error("정리 작업을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
+  }
   return (data ?? []).length === 1 ? now.toISOString() : null;
 }
 
@@ -252,7 +272,10 @@ export async function claimLectureTranscription(
     p_limit_minutes: limitMinutes,
     p_stale_before: new Date(now.getTime() - LECTURE_STALE_MS).toISOString(),
   });
-  if (error) throw new Error(`정리 작업을 시작하지 못했어요: ${error.message}`);
+  if (error) {
+    console.error("[lecture] processing claim failed", error.message);
+    throw new Error("정리 작업을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
+  }
   const row = data?.[0];
   if (row?.result === "claimed" && row.claimed_at) {
     // Normalize to the same ISO form the worker compares against.
@@ -374,6 +397,9 @@ export async function listCourseMaterialsForLecture(ownerId: string, courseId: s
     .in("type", ["lecture", "syllabus", "notice"])
     .order("uploaded_at", { ascending: false })
     .limit(40);
-  if (error) throw new Error(`강의자료를 불러오지 못했어요: ${error.message}`);
+  if (error) {
+    console.error("[lecture] materials query failed", error.message);
+    throw new Error("강의자료를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
+  }
   return data ?? [];
 }

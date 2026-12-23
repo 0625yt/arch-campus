@@ -4,6 +4,7 @@ import { CalendarPlus, Download, FileUp, Link2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Modal } from "@/components/modal";
+import { clientErrorMessage } from "@/lib/client-error";
 
 const rowClass =
   "flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-sm wght-560 text-fg hover:bg-surface-strong";
@@ -36,7 +37,7 @@ export function CalendarLinksDialog({ open, onClose }: { open: boolean; onClose:
         setReady(true);
       } catch (cause) {
         if (!controller.signal.aborted) {
-          setError(cause instanceof Error ? cause.message : "구독 정보를 불러오지 못했어요.");
+          setError(clientErrorMessage(cause, "구독 정보를 불러오지 못했어요."));
         }
       }
     })();
@@ -68,7 +69,7 @@ export function CalendarLinksDialog({ open, onClose }: { open: boolean; onClose:
         address: body.path ? new URL(body.path, window.location.origin).href : "",
       });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "구독 설정을 바꾸지 못했어요.");
+      setError(clientErrorMessage(cause, "구독 설정을 바꾸지 못했어요."));
     } finally {
       setLoading(false);
     }

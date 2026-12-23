@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { ZodError, z } from "zod";
 import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import {
@@ -9,6 +9,7 @@ import {
 } from "@/lib/llm-efficiency";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
 import { startChatFreeTurn } from "@/lib/services/chat-free";
+import { studentMessage } from "@/lib/student-error";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -57,7 +58,13 @@ export async function POST(
     body = RequestSchema.parse(json);
   } catch (e) {
     return NextResponse.json(
-      { ok: false, error: `입력 검증 실패: ${e instanceof Error ? e.message : String(e)}` },
+      {
+        ok: false,
+        error: studentMessage(
+          e instanceof ZodError ? e.issues[0]?.message : e,
+          "입력한 내용을 다시 확인해 주세요.",
+        ),
+      },
       { status: 400 },
     );
   }

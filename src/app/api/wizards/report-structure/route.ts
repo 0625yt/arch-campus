@@ -1,5 +1,5 @@
 import { after, NextResponse } from "next/server";
-import { z } from "zod";
+import { ZodError, z } from "zod";
 import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { REPORT_TYPES } from "@/lib/assignment-types";
 import { WorkspaceDraftFields } from "@/lib/assignment-workspace";
@@ -8,6 +8,7 @@ import { enqueueJob, markJobDone, markJobError, markJobRunning } from "@/lib/dat
 import { guardRateLimit } from "@/lib/ratelimit";
 import { type ReportAudience, runReportStructure } from "@/lib/services/report-structure";
 import { loadWizardMaterials, WizardMaterialIds } from "@/lib/services/wizard-sources";
+import { studentMessage } from "@/lib/student-error";
 import { WIZARD_NOTES_LIMIT, WIZARD_RUBRIC_LIMIT } from "@/lib/wizard-limits";
 
 export const runtime = "nodejs";
@@ -47,7 +48,13 @@ export async function POST(req: Request): Promise<NextResponse> {
     body = RequestSchema.parse(json);
   } catch (e) {
     return NextResponse.json(
-      { ok: false, error: `입력 검증 실패: ${e instanceof Error ? e.message : String(e)}` },
+      {
+        ok: false,
+        error: studentMessage(
+          e instanceof ZodError ? e.issues[0]?.message : e,
+          "입력한 내용을 다시 확인해 주세요.",
+        ),
+      },
       { status: 400 },
     );
   }
@@ -98,7 +105,15 @@ export async function POST(req: Request): Promise<NextResponse> {
       });
 
       if (!result.ok) {
-        await markJobError({ jobId: job.id, ownerId, errorMessage: result.error });
+        console.error("[wizards.report-structure] job failed", result.error);
+        await markJobError({
+          jobId: job.id,
+          ownerId,
+          errorMessage: studentMessage(
+            result.error,
+            "보고서 구조를 만들지 못했어요. 다시 시도해 주세요.",
+          ),
+        });
         return;
       }
 
@@ -111,7 +126,8 @@ export async function POST(req: Request): Promise<NextResponse> {
         costUsd: result.costUsd,
       });
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
+      console.error("[wizards.report-structure] job failed", e);
+      const msg = studentMessage(e, "보고서 구조를 만들지 못했어요. 다시 시도해 주세요.");
       await markJobError({ jobId: job.id, ownerId, errorMessage: msg });
     }
   });

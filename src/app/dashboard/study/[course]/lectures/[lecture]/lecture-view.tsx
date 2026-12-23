@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { lectureSteps } from "@/components/lecture-upload-status";
 import { StepRail } from "@/components/step-rail";
+import { clientErrorMessage } from "@/lib/client-error";
 import type { LectureRecordingView } from "@/lib/data/lecture-recordings";
 import { buildHighlights, spokenLength } from "@/lib/lecture-highlights";
 import { formatClock, MAX_LINKED_MATERIALS } from "@/lib/lecture-recording";
@@ -134,7 +135,7 @@ export function LectureView({
         errorMessage: null,
       }));
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "다시 정리하지 못했어요.");
+      setMessage(clientErrorMessage(e, "다시 정리하지 못했어요."));
     } finally {
       setBusy(false);
     }
