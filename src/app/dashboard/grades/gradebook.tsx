@@ -1,18 +1,11 @@
 "use client";
 
-import {
-  ArrowUpRight,
-  BarChart3,
-  BookPlus,
-  Check,
-  GraduationCap,
-  Plus,
-  Sparkles,
-} from "lucide-react";
+import { ArrowUpRight, BookPlus, Check, ChevronDown, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BackLink } from "@/components/page-header";
+import { AppleShell } from "@/components/apple-shell";
+import { BackLink, PageHeader } from "@/components/page-header";
 import {
   academicTermKey,
   academicTermLabel,
@@ -61,18 +54,13 @@ export function Gradebook({
   );
 
   return (
-    <main className={styles.page}>
-      <div className={styles.ambient} aria-hidden />
-      <header className={styles.header}>
-        <div>
-          <BackLink href={`/dashboard?term=${selectedKey}`} label="홈" />
-          <h1>내 성적</h1>
-          <p className={styles.description}>
-            학기별 수강 과목과 학점을 정리하면 4.5 만점 평점을 자동으로 계산해요.
-          </p>
-        </div>
-        <div className={styles.headerActions}>
-          <label className={styles.termSelect}>
+    <AppleShell>
+      <BackLink href={`/dashboard?term=${selectedKey}`} label="홈" />
+      <PageHeader
+        className="mt-4"
+        title="내 성적"
+        actions={
+          <label className={styles.termPicker}>
             <span className="sr-only">조회할 학기</span>
             <select
               value={selectedKey}
@@ -87,42 +75,27 @@ export function Gradebook({
                 );
               })}
             </select>
+            <ChevronDown size={16} aria-hidden />
           </label>
-          <button type="button" className={styles.addButton} onClick={() => setAdding((v) => !v)}>
-            <Plus size={16} aria-hidden /> 과목 추가
-          </button>
-        </div>
-      </header>
+        }
+      />
 
-      <section className={styles.summaryGrid} aria-label="성적 요약">
-        <SummaryCard
-          icon={<BarChart3 size={18} />}
-          label="학기 평점"
-          value={semester.gpa?.toFixed(2) ?? "—"}
-          detail={`${semester.gradedCredits}학점 반영`}
-          accent
-        />
-        <SummaryCard
-          icon={<GraduationCap size={18} />}
-          label="누적 평점"
-          value={cumulative.gpa?.toFixed(2) ?? "—"}
-          detail={`${cumulative.gradedCourseCount}개 과목 반영`}
-        />
-        <SummaryCard
-          icon={<Sparkles size={18} />}
-          label="이번 학기"
-          value={`${semester.registeredCredits}`}
-          unit="학점"
-          detail={`${semester.earnedCredits}학점 취득`}
-        />
-        <SummaryCard
-          icon={<Sparkles size={18} />}
-          label="목표 기준 예상"
-          value={projected.gpa?.toFixed(2) ?? "—"}
-          detail={
-            goal.targetGpa === null ? "학기 목표를 정해보세요" : `목표 ${goal.targetGpa.toFixed(2)}`
-          }
-        />
+      {/* One sheet for the numbers: the semester GPA leads, the rest is a quiet row under it. */}
+      <section className={`glass-card home-glass ${styles.summary}`} aria-label="성적 요약">
+        <div className={styles.lead}>
+          <p>학기 평점</p>
+          <strong>{semester.gpa?.toFixed(2) ?? "아직 없음"}</strong>
+          <span>
+            {semester.gpa === null
+              ? "성적을 고르면 4.5 만점으로 계산해요"
+              : `4.5 만점, ${semester.gradedCredits}학점 반영`}
+          </span>
+        </div>
+        <dl className={styles.stats}>
+          <Stat label="누적 평점" value={cumulative.gpa?.toFixed(2) ?? "없음"} />
+          <Stat label="신청 학점" value={`${semester.registeredCredits}`} />
+          <Stat label="목표 달성 시" value={projected.gpa?.toFixed(2) ?? "없음"} />
+        </dl>
       </section>
 
       {adding && (
@@ -137,15 +110,14 @@ export function Gradebook({
         />
       )}
 
-      <section className={styles.gradeSection}>
+      <section className={`glass-card home-glass ${styles.sheet}`}>
         <div className={styles.sectionHead}>
-          <div>
-            <p className={styles.sectionKicker}>
-              {academicTermLabel(selected.year, selected.term)}
-            </p>
-            <h2>수강 과목</h2>
-          </div>
-          <span>{termCourses.length}개</span>
+          <h2>수강 과목 {termCourses.length}개</h2>
+          {!adding && (
+            <button type="button" className={styles.softButton} onClick={() => setAdding(true)}>
+              <Plus size={16} aria-hidden /> 과목 추가
+            </button>
+          )}
         </div>
 
         {termCourses.length > 0 ? (
@@ -198,36 +170,16 @@ export function Gradebook({
         P/NP 과목은 취득학점에만 반영되고 평점 계산에서는 제외돼요. 학교의 성적 규정이 다르면 학교
         학사 시스템을 최종 기준으로 확인해주세요.
       </p>
-    </main>
+    </AppleShell>
   );
 }
 
-function SummaryCard({
-  icon,
-  label,
-  value,
-  unit,
-  detail,
-  accent = false,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-  unit?: string;
-  detail: string;
-  accent?: boolean;
-}) {
+function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <article className={`${styles.summaryCard} ${accent ? styles.summaryAccent : ""}`}>
-      <div className={styles.summaryIcon} aria-hidden>
-        {icon}
-      </div>
-      <p>{label}</p>
-      <strong>
-        {value} {unit && <small>{unit}</small>}
-      </strong>
-      <span>{detail}</span>
-    </article>
+    <div>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
   );
 }
 
@@ -339,16 +291,13 @@ function GradeRow({
     persist(next);
   }
 
+  const meta = [course.professor, course.location].filter(Boolean).join(", ");
+
   return (
     <article className={styles.courseRow}>
       <div className={styles.courseIdentity}>
-        <span style={{ backgroundColor: course.color ?? "#6f86c7" }} aria-hidden />
-        <div>
-          <strong>{course.name}</strong>
-          <p>
-            {[course.professor, course.location].filter(Boolean).join(", ") || "강의 정보 미입력"}
-          </p>
-        </div>
+        <h3>{course.name}</h3>
+        {meta && <p>{meta}</p>}
       </div>
       <label className={styles.field}>
         <span className={styles.fieldLabel}>학점</span>
@@ -363,6 +312,7 @@ function GradeRow({
             </option>
           ))}
         </select>
+        <ChevronDown size={16} aria-hidden />
       </label>
       <label className={styles.field}>
         <span className={styles.fieldLabel}>목표</span>
@@ -378,6 +328,7 @@ function GradeRow({
             </option>
           ))}
         </select>
+        <ChevronDown size={16} aria-hidden />
       </label>
       <label className={styles.field}>
         <span className={styles.fieldLabel}>성적</span>
@@ -393,6 +344,7 @@ function GradeRow({
             </option>
           ))}
         </select>
+        <ChevronDown size={16} aria-hidden />
       </label>
       <div className={styles.saveState} aria-live="polite">
         {status === "saving" && "저장 중"}
@@ -458,7 +410,7 @@ function SemesterGoalPanel({
   }
 
   return (
-    <section className={styles.goalPanel}>
+    <section className={`glass-card home-glass ${styles.sheet} ${styles.goalPanel}`}>
       <div className={styles.goalIntro}>
         <h2>이번 학기 목표</h2>
         <span>
@@ -494,7 +446,7 @@ function SemesterGoalPanel({
         />
       </label>
       <label className={styles.reflectionField}>
-        <span>학기 메모·회고</span>
+        <span>학기 메모</span>
         <textarea
           value={reflection}
           onChange={(event) => setReflection(event.target.value)}
@@ -502,7 +454,12 @@ function SemesterGoalPanel({
           placeholder="이번 학기의 목표와 다음에 바꿀 점을 남겨보세요."
         />
       </label>
-      <button type="button" onClick={save} disabled={status === "saving"}>
+      <button
+        type="button"
+        className={styles.softButton}
+        onClick={save}
+        disabled={status === "saving"}
+      >
         {status === "saving"
           ? "저장 중…"
           : status === "saved"
@@ -566,10 +523,9 @@ function AddCourseForm({
   }
 
   return (
-    <form className={styles.addForm} onSubmit={submit}>
+    <form className={`glass-card home-glass ${styles.sheet} ${styles.addForm}`} onSubmit={submit}>
       <div>
-        <p>{academicTermLabel(year, term)}</p>
-        <h2>수강 과목 추가</h2>
+        <h2>{academicTermLabel(year, term)} 과목 추가</h2>
       </div>
       <label>
         <span>과목명</span>
@@ -589,7 +545,7 @@ function AddCourseForm({
           placeholder="선택"
         />
       </label>
-      <label>
+      <label className={styles.field}>
         <span>학점</span>
         <select value={credits} onChange={(event) => setCredits(event.target.value)}>
           {COURSE_CREDIT_OPTIONS.map((value) => (
@@ -598,6 +554,7 @@ function AddCourseForm({
             </option>
           ))}
         </select>
+        <ChevronDown size={16} aria-hidden />
       </label>
       {error && (
         <p role="alert" className={styles.formError}>
