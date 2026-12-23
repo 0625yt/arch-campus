@@ -3,7 +3,7 @@
 import { ArrowUpRight, BookPlus, Check, ChevronDown, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AppleShell } from "@/components/apple-shell";
 import { BackLink, PageHeader } from "@/components/page-header";
 import {
@@ -22,6 +22,14 @@ import {
 } from "@/lib/academic";
 import type { CourseListItem } from "@/lib/data/materials";
 import type { SemesterGoal } from "@/lib/data/semester-goals";
+import {
+  type GradeValues,
+  onGradeSaveStatus,
+  pendingGradeEdits,
+  type SaveStatus,
+  saveGradeEdits,
+  type TargetGrade,
+} from "./grade-save-queue";
 import styles from "./grades.module.css";
 
 export function Gradebook({
@@ -133,9 +141,11 @@ export function Gradebook({
               <GradeRow
                 key={course.id}
                 course={course}
-                onSaved={(next) =>
+                onSaved={(saved) =>
                   setCourses((current) =>
-                    current.map((item) => (item.id === next.id ? next : item)),
+                    current.map((item) =>
+                      item.id === course.id ? applySavedGrades(item, saved) : item,
+                    ),
                   )
                 }
               />
@@ -183,112 +193,40 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-type TargetGrade = "A+" | "A" | "B+" | "B";
-type RowValues = { credits: string; grade: CourseGrade | ""; targetGrade: TargetGrade | "" };
-
-type SaveStatus = "idle" | "saving" | "saved" | "error";
-type SaveListener = {
-  status: (status: SaveStatus) => void;
-  saved: (values: RowValues) => void;
-};
-
-/**
- * Saves are serialized per course id, not per row instance, so a row that unmounts (term
- * switch) and remounts still shares one queue: an older request can never land after a newer
- * choice. Only the latest pending values are kept; the mounted row is told how it went.
- */
-const saveQueues = new Map<string, { running: boolean; next: RowValues | null }>();
-const saveListeners = new Map<string, SaveListener>();
-
-async function queueCourseSave(courseId: string, values: RowValues) {
-  const queue = saveQueues.get(courseId) ?? { running: false, next: null };
-  saveQueues.set(courseId, queue);
-  queue.next = values;
-  if (queue.running) return;
-  queue.running = true;
-  saveListeners.get(courseId)?.status("saving");
-  let failed = false;
-  while (queue.next) {
-    const sending = queue.next;
-    queue.next = null;
-    try {
-      const res = await fetch(`/api/courses/${courseId}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          credits: Number(sending.credits),
-          grade: sending.grade || null,
-          target_grade: sending.targetGrade || null,
-        }),
-      });
-      const result = (await res.json().catch(() => ({ ok: false }))) as { ok: boolean };
-      if (!res.ok || !result.ok) throw new Error("save failed");
-      failed = false;
-      saveListeners.get(courseId)?.saved(sending);
-    } catch {
-      failed = true;
-    }
-  }
-  queue.running = false;
-  saveListeners.get(courseId)?.status(failed ? "error" : "saved");
-}
-
 /**
  * One course: name on top, then credits / target / grade side by side with visible labels.
- * Every change saves on its own (no per-row save button), through the per-course queue above.
+ * Every change saves on its own (no per-row save button), through grade-save-queue.
  */
 function GradeRow({
   course,
   onSaved,
 }: {
   course: CourseListItem;
-  onSaved: (course: CourseListItem) => void;
+  onSaved: (saved: Partial<GradeValues>) => void;
 }) {
-  const [values, setValues] = useState<RowValues>({
+  // Edits still on their way (or failed) win over the course row, e.g. after a term switch.
+  const [values, setValues] = useState<GradeValues>(() => ({
     credits: String(course.credits ?? 3),
     grade: course.grade ?? "",
     targetGrade: course.targetGrade ?? "",
-  });
-  const [status, setStatus] = useState<SaveStatus>(() =>
-    saveQueues.get(course.id)?.running ? "saving" : "idle",
-  );
-  const courseRef = useRef(course);
-  courseRef.current = course;
-  const onSavedRef = useRef(onSaved);
-  onSavedRef.current = onSaved;
+    ...pendingGradeEdits(course.id).values,
+  }));
+  const [status, setStatus] = useState<SaveStatus>(() => pendingGradeEdits(course.id).status);
 
   useEffect(() => {
-    let timer: number | null = null;
-    const listener: SaveListener = {
-      status: (next) => {
-        if (timer) window.clearTimeout(timer);
-        setStatus(next);
-        if (next === "saved") timer = window.setTimeout(() => setStatus("idle"), 1800);
-      },
-      saved: (sent) =>
-        onSavedRef.current({
-          ...courseRef.current,
-          credits: Number(sent.credits),
-          grade: sent.grade || null,
-          targetGrade: sent.targetGrade || null,
-        }),
-    };
-    saveListeners.set(course.id, listener);
-    return () => {
-      if (timer) window.clearTimeout(timer);
-      if (saveListeners.get(course.id) === listener) saveListeners.delete(course.id);
-    };
+    setStatus(pendingGradeEdits(course.id).status);
+    return onGradeSaveStatus(course.id, setStatus);
   }, [course.id]);
 
-  const persist = useCallback(
-    (next: RowValues) => void queueCourseSave(course.id, next),
-    [course.id],
-  );
+  useEffect(() => {
+    if (status !== "saved") return;
+    const timer = window.setTimeout(() => setStatus("idle"), 1800);
+    return () => window.clearTimeout(timer);
+  }, [status]);
 
-  function change(patch: Partial<RowValues>) {
-    const next = { ...values, ...patch };
-    setValues(next);
-    persist(next);
+  function change(patch: Partial<GradeValues>) {
+    setValues((current) => ({ ...current, ...patch }));
+    void saveGradeEdits(course.id, patch, onSaved);
   }
 
   const meta = [course.professor, course.location].filter(Boolean).join(", ");
@@ -354,7 +292,7 @@ function GradeRow({
           </>
         )}
         {status === "error" && (
-          <button type="button" onClick={() => persist(values)}>
+          <button type="button" onClick={() => change({})}>
             저장 안 됨, 다시 시도
           </button>
         )}
@@ -470,6 +408,15 @@ function SemesterGoalPanel({
       </button>
     </section>
   );
+}
+
+function applySavedGrades(course: CourseListItem, saved: Partial<GradeValues>): CourseListItem {
+  return {
+    ...course,
+    ...(saved.credits !== undefined && { credits: Number(saved.credits) }),
+    ...(saved.grade !== undefined && { grade: saved.grade || null }),
+    ...(saved.targetGrade !== undefined && { targetGrade: saved.targetGrade || null }),
+  };
 }
 
 function targetToGrade(target: CourseListItem["targetGrade"]): CourseGrade | null {
