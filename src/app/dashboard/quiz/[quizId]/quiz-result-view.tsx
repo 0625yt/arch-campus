@@ -10,8 +10,8 @@ import { RichText } from "@/components/rich-text";
 import { SelfAssessmentControl } from "@/components/self-assessment-control";
 import { StudyTaskCompletion } from "@/components/study-task-completion";
 import { WizardWatermark } from "@/components/wizard-shell";
-import { examPracticePoints } from "@/lib/exam-feedback";
 import type { ExamFigureT } from "@/lib/exam-paper/schema";
+import { examPracticePoints } from "@/lib/exam-points";
 import { pastExamAnswerKeys } from "@/lib/past-exam";
 import type { QuizVisual } from "@/lib/quiz-passage";
 

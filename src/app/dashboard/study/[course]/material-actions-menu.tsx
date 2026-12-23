@@ -174,7 +174,7 @@ export function MaterialActionsMenu({
           />
           {canMove && (
             <MenuItem
-              label="강의 변경"
+              label={currentCourseId ? "강의 변경" : "과목으로 옮기기"}
               onClick={() => {
                 setOpen(false);
                 setTargetCourse(currentCourseId ?? "");

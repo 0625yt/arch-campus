@@ -1,8 +1,7 @@
-import { ChevronLeft } from "lucide-react";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { AppleShell } from "@/components/apple-shell";
+import { BackLink } from "@/components/page-header";
 import { tryGetOwnerId } from "@/lib/auth";
 import { getLectureRecording, listCourseMaterialsForLecture } from "@/lib/data/lecture-recordings";
 import { getCourseByRouteKey } from "@/lib/data/materials";
@@ -33,13 +32,11 @@ export default async function LectureDetailPage({
 
   return (
     <AppleShell width="wide">
-      <Link
+      <BackLink
         href={`/dashboard/study/${course.id}/lectures`}
-        className="glass-card home-glass mb-5 inline-flex min-h-11 max-w-full items-center gap-0.5 rounded-full! py-1 pr-4 pl-2 text-[15px] wght-600 text-accent"
-      >
-        <ChevronLeft size={18} className="shrink-0" aria-hidden />
-        <span className="min-w-0 break-words">{course.name} 강의 녹음</span>
-      </Link>
+        label={`${course.name} 강의 녹음`}
+        className="mb-5"
+      />
       <LectureView
         courseId={course.id}
         initial={recording}

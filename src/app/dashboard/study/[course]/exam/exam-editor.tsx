@@ -1,6 +1,5 @@
 "use client";
 import {
-  ArrowLeft,
   ArrowRight,
   CalendarDays,
   Check,
@@ -14,6 +13,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/modal";
+import { BackLink } from "@/components/page-header";
 import { QuizCompositionEditor } from "@/components/quiz-composition-editor";
 import { clientErrorMessage } from "@/lib/client-error";
 import {
@@ -261,9 +261,7 @@ export function ExamEditor({
   }
   const heading = (
     <header className={styles.hero}>
-      <Link className={styles.backLink} href={`/dashboard/study/${courseId}`}>
-        <ArrowLeft size={16} aria-hidden /> <span>{courseName}</span>
-      </Link>
+      <BackLink href={`/dashboard/study/${courseId}`} label={courseName} />
       <div className={styles.pageTitle}>
         <h1>시험 준비{examId && !loading ? <span>{profile.examName}</span> : null}</h1>
         {!loading && !loadError && (

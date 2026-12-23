@@ -1,4 +1,7 @@
 import { z } from "zod";
+
+export { audioExtension, normalizeAudioMime } from "@/lib/audio-mime";
+
 import { BETA_FREE, type PlanId } from "@/lib/plans";
 
 /** Supabase free-plan per-file ceiling; the bucket uses the same limit. */
@@ -17,45 +20,6 @@ export const LECTURE_TITLE_MAX = 120;
 export const MAX_LINKED_MATERIALS = 5;
 /** 1.6 Mbps covers 16-bit 48 kHz stereo WAV; anything denser is a mislabeled duration. */
 export const MAX_BYTES_PER_SECOND = 200_000;
-
-const AUDIO_EXTENSIONS: Record<string, string> = {
-  "audio/webm": "webm",
-  "video/webm": "webm",
-  "audio/ogg": "ogg",
-  "audio/mp4": "m4a",
-  "video/mp4": "m4a",
-  "audio/x-m4a": "m4a",
-  "audio/m4a": "m4a",
-  "audio/aac": "aac",
-  "audio/mpeg": "mp3",
-  "audio/mp3": "mp3",
-  "audio/wav": "wav",
-  "audio/x-wav": "wav",
-  "audio/flac": "flac",
-};
-
-const EXTENSION_MIME: Record<string, string> = {
-  webm: "audio/webm",
-  ogg: "audio/ogg",
-  m4a: "audio/mp4",
-  mp4: "audio/mp4",
-  aac: "audio/aac",
-  mp3: "audio/mpeg",
-  wav: "audio/wav",
-  flac: "audio/flac",
-};
-
-/** Drops codec parameters ("audio/webm;codecs=opus" → "audio/webm"). */
-export function normalizeAudioMime(mime: string | null | undefined, filename = ""): string | null {
-  const base = (mime ?? "").split(";")[0].trim().toLowerCase();
-  if (AUDIO_EXTENSIONS[base]) return base;
-  const ext = filename.toLowerCase().split(".").pop() ?? "";
-  return EXTENSION_MIME[ext] ?? null;
-}
-
-export function audioExtension(mime: string): string {
-  return AUDIO_EXTENSIONS[mime] ?? "bin";
-}
 
 /** Gemini accepts these container types; video/* recordings carry audio only. */
 export function geminiAudioMime(mime: string): string {

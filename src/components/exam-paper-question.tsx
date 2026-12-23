@@ -4,7 +4,8 @@ import { useId } from "react";
 import { ExamFigure } from "@/components/exam-figure";
 import { CodeBlock, RichText } from "@/components/rich-text";
 import type { PaperView } from "@/lib/data/quizzes";
-import { FORMAT_HINT, type PaperTableT } from "@/lib/exam-paper/schema";
+import type { PaperTableT } from "@/lib/exam-paper/schema";
+import { FORMAT_HINT } from "@/lib/exam-paper/view";
 import { isImeComposing } from "@/lib/ime";
 import { keyedItems } from "@/lib/keyed-items";
 

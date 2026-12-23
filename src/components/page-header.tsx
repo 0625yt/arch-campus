@@ -1,3 +1,4 @@
+import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -40,6 +41,33 @@ export function PageHeader({
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
+  );
+}
+
+/**
+ * The one back control for every sub page: a glass pill with a chevron and the parent's
+ * name, 44px tall. Pages used to mix five shapes (small grey arrows, "← text", pills).
+ */
+export function BackLink({
+  href,
+  label,
+  className,
+}: {
+  href: string;
+  label: ReactNode;
+  className?: string;
+}) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "glass-card home-glass inline-flex min-h-11 max-w-full items-center gap-0.5 rounded-full! py-1 pr-4 pl-2 text-[15px] wght-600 text-accent transition-opacity hover:opacity-80",
+        className,
+      )}
+    >
+      <ChevronLeft size={18} className="shrink-0" aria-hidden />
+      <span className="min-w-0 truncate">{label}</span>
+    </Link>
   );
 }
 

@@ -53,6 +53,43 @@ export async function loadToolThread(ownerId: string, tool: ConversationTool, id
   return data;
 }
 
+/**
+ * What a polling client needs to know while a reply or job runs, without the turns' replies or
+ * the thread's attached file texts: the job, and a signature that changes whenever a turn does.
+ */
+export async function loadToolThreadStatus(ownerId: string, tool: ConversationTool, id: string) {
+  const admin = getAdminSupabase();
+  const { data: thread, error } = await admin
+    .from("tool_conversations")
+    .select("id,job_id,updated_at")
+    .eq("owner_id", ownerId)
+    .eq("tool", tool)
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw error;
+  if (!thread) return null;
+  const { data: turns, error: turnError } = await admin
+    .from("tool_conversation_turns")
+    .select("id,state,updated_at")
+    .eq("owner_id", ownerId)
+    .eq("thread_id", thread.id)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(turnPageSize);
+  if (turnError) throw turnError;
+  const answering = turns.some(
+    (turn) => turn.state === "answering" && Date.now() - Date.parse(turn.updated_at) <= 180_000,
+  );
+  return {
+    job: await loadToolJob(ownerId, thread.job_id),
+    answering,
+    signature: [
+      thread.updated_at,
+      ...turns.map((turn) => `${turn.id}:${turn.state}:${turn.updated_at}`),
+    ].join("|"),
+  };
+}
+
 export async function listToolTurns(ownerId: string, threadId: string, before?: string) {
   const query = getAdminSupabase()
     .from("tool_conversation_turns")

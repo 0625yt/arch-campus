@@ -142,3 +142,32 @@ export function studyAction(event: EventView) {
 export function calendarDayHref(when: string | Date): string {
   return `/dashboard/calendar?scale=day&date=${kstDateKey(when)}`;
 }
+
+/**
+ * Narrow month cells must break a long word somewhere. Left alone the browser breaks at the
+ * last syllable that fits ("데이터베이/스"); this offers a zero-width break opportunity in the
+ * middle of every word of five or more characters, so it splits evenly ("데이터/베이스").
+ * Where the word fits, the hidden break is never used.
+ */
+export function splitBalancedWords(text: string): string {
+  return text
+    .split(" ")
+    .map((word) => {
+      const chars = graphemes(word);
+      if (chars.length < 5) return word;
+      const mid = Math.ceil(chars.length / 2);
+      return `${chars.slice(0, mid).join("")}\u200b${chars.slice(mid).join("")}`;
+    })
+    .join(" ");
+}
+
+const graphemeSegmenter =
+  typeof Intl !== "undefined" && "Segmenter" in Intl
+    ? new Intl.Segmenter("ko", { granularity: "grapheme" })
+    : null;
+
+/** User-visible characters, so a break never lands inside a joined emoji (👨‍👩‍👧‍👦). */
+function graphemes(text: string): string[] {
+  if (!graphemeSegmenter) return Array.from(text);
+  return Array.from(graphemeSegmenter.segment(text), (part) => part.segment);
+}

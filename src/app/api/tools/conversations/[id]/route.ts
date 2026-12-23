@@ -5,6 +5,7 @@ import {
   listToolTurns,
   loadToolJob,
   loadToolThread,
+  loadToolThreadStatus,
   storedToolFiles,
   storedToolPlan,
   toolThread,
@@ -24,6 +25,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!tool.success || !id.success || !before.success)
     return NextResponse.json({ error: "대화 주소를 확인해 주세요." }, { status: 400 });
   try {
+    // Polling while a reply or job runs: the job and a change signature, no replies or file texts.
+    if (query.get("view") === "status") {
+      const status = await loadToolThreadStatus(ownerId, tool.data, id.data);
+      if (!status) return NextResponse.json({ error: "대화를 찾을 수 없어요." }, { status: 404 });
+      return NextResponse.json(status);
+    }
     const thread = await loadToolThread(ownerId, tool.data, id.data);
     if (!thread) return NextResponse.json({ error: "대화를 찾을 수 없어요." }, { status: 404 });
     const turns = await listToolTurns(ownerId, thread.id, before.data);

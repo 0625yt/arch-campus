@@ -26,7 +26,7 @@ import { RichText } from "@/components/rich-text";
 import { SelfAssessmentControl } from "@/components/self-assessment-control";
 import { clientErrorMessage } from "@/lib/client-error";
 import type { QuizSolveView } from "@/lib/data/quizzes";
-import { itemFigure } from "@/lib/exam-paper/schema";
+import { itemFigure } from "@/lib/exam-paper/view";
 import { isImeComposing } from "@/lib/ime";
 import { choiceLabel, QuizResultView, type ResultQuestion } from "./quiz-result-view";
 
@@ -1042,7 +1042,7 @@ function SolveSection({
                 type="button"
                 onClick={onConfirm}
                 disabled={!canConfirm}
-                className="inline-flex h-[44px] items-center justify-center whitespace-nowrap rounded-full bg-[var(--color-apple-action)] px-5 text-[14px] wght-560 text-on-accent transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] disabled:opacity-50"
+                className="inline-flex h-[44px] items-center justify-center whitespace-nowrap rounded-full bg-[var(--color-apple-action)] px-5 text-[14px] wght-560 text-on-accent transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] disabled:bg-surface-strong disabled:text-fg-muted"
               >
                 {confirming ? "채점 중…" : "확인"}
               </button>

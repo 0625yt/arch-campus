@@ -118,8 +118,13 @@ test("로그인 후 홈과 문제 생성 진입이 세 기기에서 유지된다
   await expect(page.getByRole("heading", { name: "내 성적" })).toBeVisible();
   const courseRow = page.getByRole("article").filter({ hasText: "검증 강의" });
   await expect(courseRow).toContainText("B+");
-  await courseRow.getByRole("button", { name: "저장", exact: true }).click();
-  await expect(courseRow.getByRole("button", { name: "저장됨" })).toBeVisible();
+  // Grades save on change; put the original value back so the fixture stays the same.
+  const grade = courseRow.getByLabel("검증 강의 성적");
+  await grade.selectOption("A0");
+  await expect(courseRow.getByText("저장됨")).toBeVisible();
+  await grade.selectOption("B+");
+  await expect(courseRow.getByText("저장 중")).toBeVisible();
+  await expect(courseRow.getByText("저장됨")).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await expectNoSeriousAccessibilityViolations(page);
 

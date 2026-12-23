@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AppleEmptyState } from "@/components/apple-empty";
 import { AppleShell } from "@/components/apple-shell";
+import { BackLink } from "@/components/page-header";
 import { tryGetOwnerId } from "@/lib/auth";
 import { getQuizForSolving } from "@/lib/data/quizzes";
 import { listDueQuestionIds } from "@/lib/data/reviews";
@@ -46,12 +46,7 @@ export default async function QuizReviewPage({
   return (
     <AppleShell pb="tall">
       <header className="mb-6 flex items-baseline justify-between gap-3 fade-up">
-        <Link
-          href="/dashboard/review"
-          className="text-[12px] text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
-        >
-          ← 오늘의 복습
-        </Link>
+        <BackLink href="/dashboard/review" label="오늘의 복습" />
         <span className="text-[11px] wght-620 text-[var(--color-apple-action)]">
           지금 {quiz.questions.length}문제
         </span>

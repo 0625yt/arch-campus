@@ -407,11 +407,6 @@ function StepTwo({
           return (
             <section key={courseId ?? "none"}>
               <header className="mb-2 flex items-center gap-2">
-                <span
-                  aria-hidden
-                  className="inline-block h-2 w-2 rounded-full"
-                  style={{ backgroundColor: course?.color ?? "#a5a5a8" }}
-                />
                 <h3
                   className="text-[12px] wght-620 text-[var(--color-apple-ink)]"
                   style={{ letterSpacing: "-0.012em" }}

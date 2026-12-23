@@ -1,6 +1,7 @@
 "use client";
 
-import { normalizeAudioMime, type TranscriptSegmentT } from "@/lib/lecture-recording";
+import { normalizeAudioMime } from "@/lib/audio-mime";
+import type { TranscriptSegmentT } from "@/lib/lecture-recording";
 import {
   clearDraft,
   deleteLectureAudio,

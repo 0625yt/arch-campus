@@ -1,6 +1,7 @@
-import { ArrowUpRight, CalendarDays, Check, ChevronRight, MapPin } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Check, MapPin } from "lucide-react";
 import Link from "next/link";
 import { AppleShell } from "@/components/apple-shell";
+import { BackLink, PageHeader } from "@/components/page-header";
 import { StudyWorkspacePanel } from "@/components/study-workspace";
 import type { EventView } from "@/lib/data/events";
 import type { SafetySignal } from "@/lib/data/semester-safety";
@@ -26,15 +27,12 @@ export function TodayOverview({
 }) {
   return (
     <AppleShell width="wide">
-      <nav aria-label="페이지 경로" className={s.breadcrumb}>
-        <Link href="/dashboard">내 캠퍼스</Link>
-        <ChevronRight size={13} aria-hidden />
-        <span aria-current="page">오늘 할 일</span>
-      </nav>
-      <header className={s.heading}>
-        <time dateTime={kstDateKey(now)}>{dateLabel.format(now)}</time>
-        <h1>오늘의 우선순위</h1>
-      </header>
+      <BackLink href="/dashboard" label="홈" />
+      <PageHeader
+        className={s.heading}
+        eyebrow={<time dateTime={kstDateKey(now)}>{dateLabel.format(now)}</time>}
+        title="오늘의 우선순위"
+      />
       <div className={s.overview}>
         <section aria-labelledby="priority-title">
           <div className={s.sectionHeading}>

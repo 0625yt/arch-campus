@@ -1,8 +1,6 @@
-import { ChevronLeft } from "lucide-react";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AppleShell } from "@/components/apple-shell";
-import { PageHeader } from "@/components/page-header";
+import { BackLink, PageHeader } from "@/components/page-header";
 import { tryGetOwnerId } from "@/lib/auth";
 import {
   getLectureMinutesUsage,
@@ -37,13 +35,7 @@ export default async function LectureListPage({
   ]);
   return (
     <AppleShell>
-      <Link
-        href={`/dashboard/study/${course.id}`}
-        className="glass-card home-glass inline-flex min-h-11 max-w-full items-center gap-0.5 rounded-full! py-1 pr-4 pl-2 text-[15px] wght-600 text-accent"
-      >
-        <ChevronLeft size={18} className="shrink-0" aria-hidden />
-        <span className="min-w-0 break-words">{course.name}</span>
-      </Link>
+      <BackLink href={`/dashboard/study/${course.id}`} label={course.name} />
       <PageHeader title="강의 녹음" className="mt-4 mb-5" />
 
       <LectureRecorder

@@ -1,4 +1,7 @@
 import { z } from "zod";
+
+export { examPracticePoints } from "./exam-points";
+
 import type { QuizQuestionT } from "./schemas";
 
 export const RubricFeedback = z.object({
@@ -93,22 +96,4 @@ export function rubricFeedback(
     criteria: checked,
     note: "입력한 평가 기준에 따른 AI 연습 피드백입니다. 교수님의 공식 시험 점수가 아닙니다.",
   };
-}
-
-export function examPracticePoints(
-  results: Array<{ correct: boolean; examPoints?: number; rubricFeedback?: RubricFeedbackT }>,
-) {
-  let earned = 0,
-    maximum = 0,
-    pending = 0;
-  for (const r of results) {
-    if (r.examPoints === undefined) continue;
-    if (r.rubricFeedback?.status === "unavailable") {
-      pending += r.examPoints;
-      continue;
-    }
-    maximum += r.examPoints;
-    earned += r.rubricFeedback?.earned ?? (r.correct ? r.examPoints : 0);
-  }
-  return { earned, maximum, pending };
 }

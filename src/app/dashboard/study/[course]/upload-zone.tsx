@@ -2,6 +2,7 @@
 
 import { CloudUpload } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { type DragEvent, useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/modal";
 import { OperationReport } from "@/components/operation-report";
@@ -95,7 +96,18 @@ function guessMimeFromName(name: string): string {
  *   - optimistic job dock에 파일마다 별개 카드 (사용자가 어느게 끝났는지 인지)
  *   - 모달 취소 = 전부 취소
  */
-export function UploadZone({ courseId, period }: { courseId: string; period?: StudyPeriod }) {
+export function UploadZone({
+  courseId,
+  period,
+}: {
+  /** null: a first upload before any course exists; the material lands in 과목 미분류. */
+  courseId: string | null;
+  period?: StudyPeriod;
+}) {
+  // The finalize APIs take an optional uuid, so "no course" is sent as a missing field.
+  const courseField = courseId ?? undefined;
+  const courseRoute = courseId ?? "unassigned";
+  const router = useRouter();
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -219,9 +231,9 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
       "/api/materials/finalize",
       {
         ...source,
-        courseId,
+        courseId: courseField,
         type,
-        studyPeriod: period,
+        studyPeriod: courseId ? period : undefined,
         intentNote: note || undefined,
         summaryScope: scope,
       },
@@ -358,8 +370,8 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
             filename: s.filename,
             mimeType: s.mimeType,
           })),
-          courseId,
-          studyPeriod: period,
+          courseId: courseField,
+          studyPeriod: courseId ? period : undefined,
           type,
           intentNote: note || undefined,
           summaryScope: scope,
@@ -397,6 +409,8 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
 
       pingActiveJobs();
       pingSidebarCourses();
+      // The 과목 미분류 page lists uploads from the server; show the new ones at once.
+      if (!courseId) router.refresh();
       setUploaded([
         {
           filename: `${primary.filename} 외 ${sources.length - 1}개`,
@@ -458,6 +472,8 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
     if (okList.length > previousUploads.length) {
       pingActiveJobs();
       pingSidebarCourses();
+      // The 과목 미분류 page lists uploads from the server; show the new ones at once.
+      if (!courseId) router.refresh();
     }
     if (okList.length === 0) {
       setErrorMsg(failList[0]?.reason ?? "모두 실패했어요");
@@ -562,7 +578,7 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
         onDrop={onDrop}
         aria-busy={busy}
         className={cn(
-          "relative flex min-h-[132px] scroll-mt-24 sm:min-h-[176px] cursor-pointer flex-col items-center justify-center rounded-[22px] border-[1.5px] border-dashed px-5 py-6 text-center transition-colors focus-within:ring-2 focus-within:ring-[var(--color-accent)]",
+          "relative flex min-h-[84px] scroll-mt-24 sm:min-h-[176px] cursor-pointer flex-col items-center justify-center rounded-[22px] border-[1.5px] border-dashed px-4 py-4 sm:px-5 sm:py-6 text-center transition-colors focus-within:ring-2 focus-within:ring-[var(--color-accent)]",
           busy && "cursor-wait opacity-90",
           over
             ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]"
@@ -638,7 +654,7 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               {uploaded.length === 1 ? (
                 <Link
-                  href={`/dashboard/study/${courseId}/${uploaded[0].materialId}`}
+                  href={`/dashboard/study/${courseRoute}/${uploaded[0].materialId}`}
                   onClick={(e) => e.stopPropagation()}
                   className="rounded-[8px] border border-[var(--color-apple-hairline)] bg-white px-3 py-1.5 text-[12px] wght-560 text-[var(--color-apple-ink)] hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-action)]"
                   style={{ letterSpacing: "-0.012em" }}
@@ -647,12 +663,12 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
                 </Link>
               ) : (
                 <Link
-                  href={`/dashboard/study/${courseId}`}
+                  href={`/dashboard/study/${courseRoute}`}
                   onClick={(e) => e.stopPropagation()}
                   className="rounded-[8px] border border-[var(--color-apple-hairline)] bg-white px-3 py-1.5 text-[12px] wght-560 text-[var(--color-apple-ink)] hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-action)]"
                   style={{ letterSpacing: "-0.012em" }}
                 >
-                  강의로 돌아가기 →
+                  {courseId ? "강의로 돌아가기 →" : "자료 목록 보기 →"}
                 </Link>
               )}
               <button
@@ -696,13 +712,22 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
           </>
         ) : (
           <>
-            <span className="flex h-[52px] w-[52px] items-center justify-center rounded-[18px] bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
-              <CloudUpload size={22} strokeWidth={1.8} />
+            {/* Phones: one compact row (icon + text) instead of a tall drop target, and no
+                "drag" wording since there is nothing to drag on a touch screen. */}
+            <span className="flex w-full items-center gap-3.5 text-left sm:flex-col sm:gap-0 sm:text-center">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-[var(--color-accent-soft)] text-[var(--color-accent)] sm:h-[52px] sm:w-[52px] sm:rounded-[18px]">
+                <CloudUpload size={22} strokeWidth={1.8} />
+              </span>
+              <span className="min-w-0 sm:mt-3">
+                <span className="block text-[16px] wght-600 text-fg">
+                  <span className="sm:hidden">파일 고르기</span>
+                  <span className="hidden sm:inline">끌어다 놓거나 눌러서 고르기</span>
+                </span>
+                <span className="mt-0.5 block break-keep text-[13px] text-fg-muted sm:mt-1">
+                  PDF, PPT, Word, 엑셀, 사진. 여러 개를 한 번에 올려도 돼요
+                </span>
+              </span>
             </span>
-            <p className="mt-3 text-[16px] wght-600 text-fg">끌어다 놓거나 눌러서 고르기</p>
-            <p className="mt-1 text-[13px] text-fg-muted">
-              PDF, PPT, Word, 엑셀, 사진. 여러 개를 한 번에 올려도 돼요
-            </p>
             <p className="mt-2 hidden text-[12px] text-fg-muted sm:block">
               파일당 60MB까지, 자료는 나만 볼 수 있어요. HWP는 변환 방법을 알려 드려요
             </p>
