@@ -170,16 +170,17 @@ export async function searchSavedCalendarEvents(ownerId: string, search: string)
 export async function listUpcomingEvents(opts: {
   ownerId: string;
   limit?: number;
+  /** Drop class sessions in the query so they cannot use up the limit before deadlines. */
+  excludeClasses?: boolean;
 }): Promise<EventView[]> {
   const admin = getAdminSupabase();
   const now = new Date();
   const nowIso = now.toISOString();
   const todayIso = kstStartOfDay(now).toISOString();
   const requestedLimit = opts.limit ?? 8;
-  const { data, error } = await admin
-    .from("events")
-    .select(SELECT_COLS)
-    .eq("owner_id", opts.ownerId)
+  let query = admin.from("events").select(SELECT_COLS).eq("owner_id", opts.ownerId);
+  if (opts.excludeClasses) query = query.neq("kind", "class");
+  const { data, error } = await query
     // 오늘 종일 일정과 이미 시작했지만 아직 끝나지 않은 일정도 후보에 포함한다.
     .or(`starts_at.gte.${todayIso},ends_at.gt.${nowIso}`)
     .order("starts_at", { ascending: true })
