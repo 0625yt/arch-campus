@@ -3,17 +3,6 @@
 .page {
   color: var(--color-fg);
 }
-.back {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  min-height: 40px;
-  padding: 0 16px 0 8px;
-  border-radius: 20px;
-  color: var(--color-accent);
-  font-size: 15px;
-  font-weight: 600;
-}
 .head {
   margin-top: 14px;
 }

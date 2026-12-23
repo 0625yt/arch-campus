@@ -142,3 +142,21 @@ export function studyAction(event: EventView) {
 export function calendarDayHref(when: string | Date): string {
   return `/dashboard/calendar?scale=day&date=${kstDateKey(when)}`;
 }
+
+/**
+ * Narrow month cells must break a long word somewhere. Left alone the browser breaks at the
+ * last syllable that fits ("데이터베이/스"); this offers a zero-width break opportunity in the
+ * middle of every word of five or more characters, so it splits evenly ("데이터/베이스").
+ * Where the word fits, the hidden break is never used.
+ */
+export function splitBalancedWords(text: string): string {
+  return text
+    .split(" ")
+    .map((word) => {
+      const chars = Array.from(word);
+      if (chars.length < 5) return word;
+      const mid = Math.ceil(chars.length / 2);
+      return `${chars.slice(0, mid).join("")}\u200b${chars.slice(mid).join("")}`;
+    })
+    .join(" ");
+}
