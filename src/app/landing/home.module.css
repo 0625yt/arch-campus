@@ -1972,8 +1972,46 @@
 }
 
 @media (max-width: 639px) {
+  .hero {
+    padding-top: clamp(32px, 6vh, 56px);
+  }
+
+  .heroCopy {
+    gap: 22px;
+  }
+
+  .heroWide {
+    display: none;
+  }
+
+  /* A phone visitor sees the phone screen, large enough to read, instead of a tiny desktop. */
+  .heroDevice {
+    display: flex;
+    justify-content: center;
+    max-height: 420px;
+    margin-top: 36px;
+    overflow: hidden;
+  }
+
   .heroScreen {
-    border-radius: 12px 12px 0 0;
+    display: none;
+  }
+
+  .heroPhone {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    align-self: flex-start;
+    width: min(68vw, 280px);
+    border-width: 5px;
+    border-radius: 34px;
+    /* Keeps the black frame visible on the dark page. */
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16);
+    transform: none;
+  }
+
+  .heroPhone img {
+    border-radius: 28px;
   }
 
   .offer {

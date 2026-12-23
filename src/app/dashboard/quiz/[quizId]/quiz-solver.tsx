@@ -21,6 +21,7 @@ import {
 } from "@/components/exam-paper-question";
 import { ExamRubricFeedback } from "@/components/exam-rubric-feedback";
 import { FeedbackTriggerButton } from "@/components/feedback-trigger-button";
+import { BackLink } from "@/components/page-header";
 import { QuizQuestionPrompt } from "@/components/quiz-passage";
 import { RichText } from "@/components/rich-text";
 import { SelfAssessmentControl } from "@/components/self-assessment-control";
@@ -240,6 +241,13 @@ function QuizSession({
     !submissionId &&
     answered.length === 0 &&
     Object.keys(shownHints).length === 0;
+  // Once the student moves past the first question (or comes back to a saved attempt) the title
+  // block has done its job: fold it to one line so the question starts at the top.
+  const [started, setStarted] = useState(
+    () => Object.keys(draft?.answers ?? {}).length > 0 || (draft?.stepIndex ?? 0) > 0,
+  );
+  if (stepIndex > 0 && !started) setStarted(true);
+  const folded = started && phase === "solve";
   const flaggedCount = useMemo(() => Object.values(flagged).filter(Boolean).length, [flagged]);
 
   async function onSubmit() {
@@ -303,9 +311,13 @@ function QuizSession({
         answeredCount={completedCount}
         flaggedCount={flaggedCount}
         elapsedLabel={elapsedLabel}
+        folded={folded}
+        modeLabel={
+          scope !== "quiz" ? undefined : mode === "exam" ? "시험처럼 풀기" : "한 문제씩 확인"
+        }
       />
 
-      {quiz.generationQuality && quiz.generationQuality.reason !== "complete" && (
+      {!folded && quiz.generationQuality && quiz.generationQuality.reason !== "complete" && (
         <GenerationQualityNotice quality={quiz.generationQuality} />
       )}
 
@@ -318,7 +330,7 @@ function QuizSession({
         </div>
       )}
 
-      {phase === "solve" && scope === "quiz" && (
+      {phase === "solve" && scope === "quiz" && (canChooseMode || !folded) && (
         <div className="mb-5 flex flex-col gap-2 print:hidden">
           {canChooseMode ? (
             <fieldset className="flex flex-wrap gap-2">
@@ -438,32 +450,46 @@ function Header({
   answeredCount,
   flaggedCount,
   elapsedLabel,
+  folded = false,
+  modeLabel,
 }: {
   quiz: QuizSolveView;
   answeredCount: number;
   flaggedCount: number;
   elapsedLabel: string;
+  /** One line (way back, title, time) while solving; the counts are in the progress card. */
+  folded?: boolean;
+  modeLabel?: string;
 }) {
+  if (folded)
+    return (
+      <header className="mb-3 flex min-h-11 items-center gap-3">
+        {quiz.materialId && (
+          <BackLink href={getMaterialPath(quiz)} label="자료" className="shrink-0" />
+        )}
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-[15px] leading-snug wght-600 text-fg">{quiz.title}</h1>
+          <p className="truncate text-[13px] text-fg-muted">
+            {modeLabel ? `${modeLabel}, ` : ""}
+            <span className="tabular-nums">{elapsedLabel}</span>
+          </p>
+        </div>
+      </header>
+    );
   return (
-    <header className="mb-6 fade-up">
-      {quiz.materialId && (
-        <Link
-          href={getMaterialPath(quiz)}
-          className="-ml-2 mb-1 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-[13px] wght-560 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
-        >
-          <span aria-hidden>‹</span> 자료로
-        </Link>
-      )}
-      <p className="text-[12px] wght-450 text-[var(--color-apple-muted)]">
-        {quiz.total}문제 · {quiz.difficulty}
+    <header className="mb-4 fade-up sm:mb-6">
+      {quiz.materialId && <BackLink href={getMaterialPath(quiz)} label="자료" className="mb-4" />}
+      <p className="text-[13px] wght-450 text-[var(--color-apple-muted)]">
+        {quiz.total}문제, {quiz.difficulty}
       </p>
       <h1
-        className="mt-2 text-[28px] wght-620 text-[var(--color-apple-ink)] sm:text-[34px]"
+        className="mt-1 break-keep text-[24px] leading-tight wght-620 text-[var(--color-apple-ink)] sm:text-[34px]"
         style={{ letterSpacing: "-0.012em" }}
       >
         {quiz.title}
       </h1>
-      <dl className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-[var(--color-apple-muted)]">
+      {/* Phones already have these counts in the progress card right below. */}
+      <dl className="mt-3 hidden flex-wrap gap-x-4 gap-y-1 sm:flex text-[13px] text-[var(--color-apple-muted)]">
         <MetaStat label="푼 문제" value={`${answeredCount}/${quiz.total}`} />
         <MetaStat label="헷갈림" value={`${flaggedCount}개`} />
         <MetaStat label="걸린 시간" value={elapsedLabel} />
@@ -738,7 +764,7 @@ function SolveSection({
           ref={(node) => {
             questionRefs.current[currentQuestion.id] = node;
           }}
-          className="fade-up scroll-mt-20 rounded-[20px] border border-[var(--color-apple-hairline)] bg-white/96 p-5 shadow-[0_20px_70px_rgba(15,23,42,0.05)] backdrop-blur-xl sm:rounded-[24px] sm:p-6 md:scroll-mt-6"
+          className="fade-up scroll-mt-44 rounded-[20px] border border-[var(--color-apple-hairline)] bg-white/96 p-5 shadow-[0_20px_70px_rgba(15,23,42,0.05)] backdrop-blur-xl sm:rounded-[24px] sm:p-6 md:scroll-mt-28"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <p className="min-w-0 flex-1 break-keep text-[12px] wght-560 text-[var(--color-apple-muted)] wrap-anywhere">
@@ -815,7 +841,7 @@ function SolveSection({
                           ? "border-[color:rgba(255,59,48,0.24)] bg-[var(--color-urgent-soft)]"
                           : selected
                             ? "border-[color:rgba(59,130,246,0.14)] bg-[color:rgba(59,130,246,0.07)] shadow-[0_10px_30px_rgba(59,130,246,0.10)]"
-                            : "border-[var(--color-apple-hairline)] bg-[color:rgba(255,255,255,0.72)] hover:border-[color:rgba(15,23,42,0.10)] hover:bg-[var(--color-apple-pearl)]",
+                            : "border-[var(--color-apple-hairline)] bg-white/70 hover:border-[color:rgba(15,23,42,0.10)] hover:bg-[var(--color-apple-pearl)]",
                       isReviewing ? "cursor-default" : "",
                     ].join(" ")}
                   >
@@ -870,7 +896,7 @@ function SolveSection({
                     }))
                   }
                   placeholder={currentQuestion.placeholder}
-                  className="min-h-[180px] w-full rounded-[20px] border border-[var(--color-apple-hairline)] bg-[color:rgba(255,255,255,0.78)] px-4 py-4 text-[14px] leading-[1.65] text-[var(--color-apple-ink)] outline-none transition-colors placeholder:text-[var(--color-apple-muted)]/55 focus:border-[var(--color-apple-action)] disabled:bg-[var(--color-apple-pearl)]"
+                  className="min-h-[180px] w-full rounded-[20px] border border-[var(--color-apple-hairline)] bg-white/70 px-4 py-4 text-[14px] leading-[1.65] text-[var(--color-apple-ink)] outline-none transition-colors placeholder:text-[var(--color-apple-muted)]/55 focus:border-[var(--color-apple-action)] disabled:bg-[var(--color-apple-pearl)]"
                   style={{ letterSpacing: "-0.012em" }}
                 />
               ) : (
@@ -895,7 +921,7 @@ function SolveSection({
                     }))
                   }
                   placeholder={currentQuestion.placeholder}
-                  className="h-[52px] w-full rounded-full border border-[var(--color-apple-hairline)] bg-[color:rgba(255,255,255,0.78)] px-5 text-[14px] text-[var(--color-apple-ink)] outline-none transition-colors placeholder:text-[var(--color-apple-muted)]/55 focus:border-[var(--color-apple-action)] disabled:bg-[var(--color-apple-pearl)]"
+                  className="h-[52px] w-full rounded-full border border-[var(--color-apple-hairline)] bg-white/70 px-5 text-[14px] text-[var(--color-apple-ink)] outline-none transition-colors placeholder:text-[var(--color-apple-muted)]/55 focus:border-[var(--color-apple-action)] disabled:bg-[var(--color-apple-pearl)]"
                   style={{ letterSpacing: "-0.012em" }}
                 />
               )}

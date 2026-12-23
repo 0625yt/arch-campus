@@ -30,10 +30,13 @@ export default function Home() {
               <span className={styles.heroLine}>아직 손으로?</span>
             </h1>
             <p className={`${styles.lede} ${styles.heroFade}`}>
-              강의자료는 채팅창마다 다시 올리고, 마감은 따로 적고, 복습은 생각날 때만. arch는 한
-              학기 자료를 한 번만 받아 일정, 요약, 문제, 복습으로 알아서 이어 줘요.
+              {/* Phones get one sentence and the buttons; the rest is said again right below. */}
+              <span className={styles.heroWide}>
+                강의자료는 채팅창마다 다시 올리고, 마감은 따로 적고, 복습은 생각날 때만.{" "}
+              </span>
+              arch는 한 학기 자료를 한 번만 받아 일정, 요약, 문제, 복습으로 알아서 이어 줘요.
             </p>
-            <p className={`${styles.heroOffer} ${styles.heroFade}`}>
+            <p className={`${styles.heroOffer} ${styles.heroWide} ${styles.heroFade}`}>
               한 학기 약 <strong>{SAVED_HOURS}시간</strong>을 아낄 수 있어요 (예상). 지금은 베타라
               무료, PC 앱에서 내 AI 연결도 무료예요. 플러스는 출시 후 AI 구독이 있으면{" "}
               <strong>{PRICE_LABEL}</strong> 예정
@@ -49,7 +52,7 @@ export default function Home() {
             </div>
             <p className={`${styles.heroNote} ${styles.heroFade}`}>
               베타 기간 무료, 카드 등록 없이 시작하고 자동 결제도 없어요.{" "}
-              <a href="#why" className={styles.heroNoteLink}>
+              <a href="#why" className={`${styles.heroNoteLink} ${styles.heroWide}`}>
                 시간 계산 기준 보기
                 <ChevronRight size={14} aria-hidden />
               </a>
