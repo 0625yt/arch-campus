@@ -257,7 +257,11 @@ export function buildDayFlow(courses: SemesterCourse[], events: EventView[], now
           key: `free-${reach}`,
           type: "free",
           time: inGap ? "지금" : `${pad(Math.floor(reach / 60))}:${pad(reach % 60)}`,
-          title: `빈 ${formatSpan(gap)}`,
+          // Inside the gap the now card already counts down; say the same remaining time here
+          // instead of the gap's full length, so the screen shows one number for "now".
+          title: inGap
+            ? `빈 시간 ${formatSpan(item.startMinute - nowMin)} 남음`
+            : `빈 ${formatSpan(gap)}`,
           detail: null,
           href: null,
           past: nowMin >= item.startMinute,

@@ -1,6 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { AppleShell } from "@/components/apple-shell";
+import { BackLink } from "@/components/page-header";
 import type { DailyReview, DailyReviewBlock } from "@/lib/daily-review";
 import { dailyBlockKey } from "@/lib/daily-review";
 import type { QuizSolveView } from "@/lib/data/quizzes";
@@ -24,7 +25,7 @@ const dateFormat = new Intl.DateTimeFormat("ko-KR", {
 });
 const primaryAction =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-4 text-sm wght-620 text-on-accent hover:opacity-90";
-const textAction =
+const _textAction =
   "inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm wght-560 text-fg-muted hover:bg-surface-strong hover:text-fg";
 
 /** Today's review session without data loading, so a preview can render it with fixtures. */
@@ -41,9 +42,7 @@ export function TodaySessionView({
   return (
     <AppleShell pb="tall">
       <header className="mb-5 fade-up">
-        <Link href="/dashboard/review" className={`${textAction} -ml-2`}>
-          ← 복습
-        </Link>
+        <BackLink href="/dashboard/review" label="복습" />
         <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h1 className="text-[24px] wght-620 text-fg sm:text-[28px]">오늘 복습</h1>
           {session.total > 0 && (

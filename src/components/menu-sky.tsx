@@ -27,8 +27,7 @@ export function isFocusPath(pathname: string): boolean {
     /^\/dashboard\/tools\/[^/]+/.test(pathname) ||
     /^\/dashboard\/quiz\/[^/]+/.test(pathname) ||
     /^\/dashboard\/study\/[^/]+\/[^/]+/.test(pathname) ||
-    pathname.startsWith("/dashboard/settings") ||
-    pathname.startsWith("/dashboard/grades")
+    pathname.startsWith("/dashboard/settings")
   );
 }
 

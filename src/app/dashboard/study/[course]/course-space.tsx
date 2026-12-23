@@ -1,7 +1,8 @@
-import { ChevronLeft, ChevronRight, ClipboardList, Mic } from "lucide-react";
+import { ChevronRight, ClipboardList, Mic } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { AppleShell } from "@/components/apple-shell";
+import { BackLink } from "@/components/page-header";
 import { StepRail } from "@/components/step-rail";
 import { academicTermKey } from "@/lib/academic";
 import { type CourseStepInput, deriveCourseSteps } from "@/lib/course-steps";
@@ -43,9 +44,7 @@ export function CourseSpace({
 
   return (
     <AppleShell width="wide" className={styles.page}>
-      <Link href="/dashboard/study" className={`glass-card home-glass ${styles.back}`}>
-        <ChevronLeft size={18} aria-hidden /> 공부
-      </Link>
+      <BackLink href="/dashboard/study" label="공부" />
 
       <header className={styles.head} style={{ "--course-color": dotColor } as CSSProperties}>
         <p className={styles.kicker}>

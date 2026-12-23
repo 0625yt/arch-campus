@@ -68,7 +68,6 @@ export function CourseSheet({
     .filter((s): s is NonNullable<typeof s> => s !== null);
 
   const courseHref = `/dashboard/study/${course.id}`;
-  const dotColor = course.color ?? "#0071e3";
 
   return (
     <>
@@ -91,14 +90,7 @@ export function CourseSheet({
 
         <header className="flex items-start justify-between gap-3 px-7 pt-7 pb-5">
           <div className="min-w-0 flex-1 sheet-item-in">
-            <div className="flex items-center gap-2">
-              <span
-                aria-hidden
-                className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: dotColor }}
-              />
-              <p className="text-[11px] wght-700 text-[var(--color-apple-muted)]">강의</p>
-            </div>
+            <p className="text-[11px] wght-700 text-[var(--color-apple-muted)]">강의</p>
             <h2
               className="mt-2 text-[24px] leading-[1.18] wght-700 text-[var(--color-apple-ink)]"
               style={{ letterSpacing: "-0.022em" }}

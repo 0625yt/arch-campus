@@ -309,6 +309,10 @@ html[data-theme="dark"] .courseCard {
 .courseGo:hover {
   opacity: 0.9;
 }
+.courseGoSoft {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
 
 .libraryActions {
   display: flex;

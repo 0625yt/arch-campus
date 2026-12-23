@@ -44,7 +44,7 @@ import {
 } from "@/lib/calendar-repetition";
 import type { EventView } from "@/lib/data/events";
 import { inferEventKind } from "@/lib/event-parse";
-import { formatEventCompact, formatEventLabel } from "@/lib/format-event";
+import { formatEventCompact, formatEventLabel, splitBalancedWords } from "@/lib/format-event";
 import {
   addDaysToDateKey,
   dateKeyToDayNumber,
@@ -869,7 +869,7 @@ export function CalendarBoard({
       <section aria-busy={rangeLoading} className="fade-up fade-up-1 px-1 pb-3 pt-4 sm:p-0">
         <div className="flex items-center gap-0.5 sm:flex-wrap sm:gap-x-2 sm:gap-y-1.5">
           <h1
-            className="min-w-0 flex-1 text-[20px] leading-[1.1] wght-600 text-[var(--color-apple-ink)] sm:flex-none sm:basis-full sm:text-[44px] lg:basis-auto"
+            className="min-w-0 flex-1 text-[18px] leading-[1.1] wght-600 min-[380px]:text-[20px] text-[var(--color-apple-ink)] sm:flex-none sm:basis-full sm:text-[44px] lg:basis-auto"
             style={{ letterSpacing: "-0.03em" }}
           >
             {/* Phones: the title is the date jump, so the top stays one row. */}
@@ -880,7 +880,7 @@ export function CalendarBoard({
               onClick={() => setDatePickerOpen((open) => !open)}
               className="-ml-1 inline-flex min-h-11 max-w-full items-center gap-0.5 rounded-lg px-1 sm:hidden"
             >
-              <span className="min-w-0 wrap-anywhere">{phoneTitle}</span>
+              <span className="min-w-0 truncate tabular-nums">{phoneTitle}</span>
               <ChevronDown
                 size={16}
                 aria-hidden
@@ -2146,6 +2146,8 @@ function EventChip({
         aria-hidden
         title={title}
         // Up to three wrapped lines instead of a clipped one: users asked for titles they can read.
+        // A word wider than the cell has to break; splitBalancedWords offers a break in its
+        // middle ("데이터/베이스") instead of leaving a lone syllable ("데이터베이/스").
         className={`line-clamp-3 break-keep rounded-[3px] px-[3px] text-[10px] leading-[13px] [overflow-wrap:anywhere] ${
           studyTag ? "wght-600" : "wght-500"
         }`}
@@ -2155,7 +2157,7 @@ function EventChip({
           letterSpacing: "-0.04em",
         }}
       >
-        {event.title}
+        {splitBalancedWords(event.title)}
       </span>
     );
   }

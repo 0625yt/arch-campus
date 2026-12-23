@@ -6,10 +6,8 @@ test("학기별 성적과 학점 가중 평점을 한눈에 관리한다", async
 
   await expect(page.getByRole("heading", { name: "내 성적" })).toBeVisible();
   await expect(page.getByText("4.00", { exact: true }).first()).toBeVisible();
-  await expect(page.getByRole("article").filter({ hasText: "이번 학기" })).toContainText(
-    /8\s*학점/,
-  );
-  await expect(page.getByRole("article").filter({ hasText: "자료구조" })).toContainText("A+");
+  await expect(page.getByRole("region", { name: "성적 요약" })).toContainText(/신청 학점\s*8/);
+  await expect(page.getByRole("combobox", { name: "자료구조 성적" })).toHaveValue("A+");
 
   const termSelect = page.getByRole("combobox", { name: "조회할 학기" });
   await expect(termSelect.locator('option[value="2026-spring"]')).toHaveText("2026년 1학기");

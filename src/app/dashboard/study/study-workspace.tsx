@@ -445,7 +445,12 @@ function CourseCard({
         <StepBars steps={flow.steps} className={s.courseBars} />
         <div className={s.courseNext}>
           <span>{flow.next}</span>
-          <Link href={flow.href} className={s.courseGo}>
+          {/* Only the first card (today's class sorts first) gets the filled button; the rest
+              stay soft so the list has one clear next step instead of a column of blue. */}
+          <Link
+            href={flow.href}
+            className={index === 0 ? s.courseGo : `${s.courseGo} ${s.courseGoSoft}`}
+          >
             {flow.cta}
             <ChevronRight size={16} aria-hidden />
           </Link>

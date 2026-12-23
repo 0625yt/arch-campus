@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ExtractExamView } from "@/app/dashboard/study/[course]/[material]/extract-exam-view";
 import { AppleShell } from "@/components/apple-shell";
+import { BackLink } from "@/components/page-header";
 import { tryGetOwnerId } from "@/lib/auth";
 import { listWrongItems } from "@/lib/data/attempts";
 import { getExtractedExam, getQuizForSolving } from "@/lib/data/quizzes";
@@ -66,13 +67,7 @@ export default async function QuizWrongOnlyPage({
     <div>
       <AppleShell pb="tall">
         <header className="mb-6 flex items-baseline justify-between gap-3 fade-up">
-          <Link
-            href="/dashboard/review"
-            className="text-[12px] wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
-            ← 오답 복습
-          </Link>
+          <BackLink href="/dashboard/review" label="오답 복습" />
           <span className="text-[11px] wght-560 text-[var(--color-urgent-strong)]">
             오답만 {quiz.questions.length}문제
           </span>
