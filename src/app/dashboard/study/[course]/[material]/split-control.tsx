@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 /**
  * 자료 상세 페이지의 좌 PDF / 우 요약 분할 컨트롤.
@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
  * 3단 segmented:
  *  - pdf-only     : PDF만 (요약 숨김)
  *  - split        : 5:5 분할 (기본)
- *  - summary-only : 요약만 (PDF 숨김)
+ *  - summary-only : 요약만 (PDF 숨김, 아이패드 세로의 기본)
  *
  * 상태 localStorage 영속 — 같은 사용자가 자료 사이를 오가도 마지막 선택 유지.
  *
@@ -22,33 +22,64 @@ import { useEffect, useState } from "react";
 export type SplitView = "pdf-only" | "split" | "summary-only";
 
 const STORAGE_KEY = "arch.material.splitView";
+/** iPad portrait keeps its own choice: half of ~800px is too narrow to read a PDF page. */
+const PORTRAIT_STORAGE_KEY = "arch.material.splitView.portrait";
+const PORTRAIT_QUERY = "(min-width: 768px) and (max-width: 1023.98px) and (orientation: portrait)";
 
-export function useSplitView(): [SplitView, (v: SplitView) => void] {
-  // SSR-safe: 첫 render는 기본값 "split", useEffect에서 localStorage 읽음.
-  // hydration mismatch 방지를 위해 mounted 플래그 사용.
-  const [view, setViewState] = useState<SplitView>("split");
+function readView(key: string): SplitView | null {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw === "pdf-only" || raw === "split" || raw === "summary-only" ? raw : null;
+  } catch {
+    return null; // storage blocked: use the default
+  }
+}
+
+function subscribePortrait(onChange: () => void) {
+  const media = window.matchMedia(PORTRAIT_QUERY);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
+/**
+ * `ready` is false for the server render and hydration, where the screen and the saved choice
+ * are unknown; the caller hides the PDF pane with CSS on iPad portrait until then.
+ */
+export function useSplitView() {
+  const portrait = useSyncExternalStore(
+    subscribePortrait,
+    () => window.matchMedia(PORTRAIT_QUERY).matches,
+    () => false,
+  );
+  const [views, setViews] = useState<{ wide: SplitView; portrait: SplitView } | null>(null);
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw === "pdf-only" || raw === "split" || raw === "summary-only") {
-        setViewState(raw);
-      }
-    } catch {
-      /* localStorage 차단 환경(시크릿 모드 등)은 기본값 그대로 */
-    }
+    setViews({
+      wide: readView(STORAGE_KEY) ?? "split",
+      portrait: readView(PORTRAIT_STORAGE_KEY) ?? "summary-only",
+    });
   }, []);
 
-  function setView(next: SplitView) {
-    setViewState(next);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-      /* noop */
-    }
-  }
+  const setView = useCallback(
+    (next: SplitView, { remember = true }: { remember?: boolean } = {}) => {
+      setViews((current) => ({
+        wide: "split",
+        portrait: "summary-only",
+        ...current,
+        [portrait ? "portrait" : "wide"]: next,
+      }));
+      if (!remember) return;
+      try {
+        window.localStorage.setItem(portrait ? PORTRAIT_STORAGE_KEY : STORAGE_KEY, next);
+      } catch {
+        /* noop */
+      }
+    },
+    [portrait],
+  );
 
-  return [view, setView];
+  const view: SplitView = views ? (portrait ? views.portrait : views.wide) : "split";
+  return { view, setView, portrait, ready: views !== null };
 }
 
 interface Option {
@@ -88,7 +119,7 @@ export function SplitControl({
             aria-selected={active}
             aria-label={o.ariaLabel}
             onClick={() => onChange(o.value)}
-            className={`inline-flex h-6 items-center justify-center rounded-[6px] px-2.5 text-[12px] transition-all ${
+            className={`inline-flex h-6 items-center justify-center rounded-[6px] px-2.5 text-[12px] transition-all pointer-coarse:h-10 pointer-coarse:px-3.5 pointer-coarse:text-[14px] ${
               active
                 ? "wght-620 bg-white text-[var(--color-apple-ink)] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
                 : "wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"

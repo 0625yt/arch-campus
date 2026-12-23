@@ -128,13 +128,22 @@ test("도구 목록에서 작업을 골라 필터와 관계없이 정확한 화�
   await expect(page.getByRole("heading", { level: 1, name: "도구", exact: true })).toBeVisible();
 
   const hero = page.getByRole("region", { name: "과제 안내를 넣으면 제출 조건을 표로 정리해요" });
-  const shortcuts = page.getByRole("list", { name: "추천 작업" });
-  const rest = page.getByRole("list", { name: "그 밖의 도구" });
-  const hrefs = await hero
-    .getByRole("link")
-    .or(shortcuts.getByRole("link"))
-    .or(rest.getByRole("link"))
-    .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+  const assignmentTools = page.getByRole("list", { name: "과제 쓰기" });
+  const hrefs = [];
+  for (const area of [
+    hero,
+    assignmentTools,
+    page.getByRole("list", { name: "발표 준비" }),
+    page.getByRole("list", { name: "시험 공부" }),
+    page.getByRole("list", { name: "내가 만든 도구" }),
+  ]) {
+    await expect(area).toBeVisible();
+    hrefs.push(
+      ...(await area
+        .getByRole("link")
+        .evaluateAll((links) => links.map((link) => link.getAttribute("href")))),
+    );
+  }
   expect(hrefs.length).toBe(12);
   expect(new Set(hrefs).size).toBe(hrefs.length);
 
@@ -166,7 +175,7 @@ test("도구 목록에서 작업을 골라 필터와 관계없이 정확한 화�
     "/dashboard/tools/presentation",
   );
   await page.getByRole("link", { name: "검색 지우기" }).click();
-  await expect(shortcuts).toBeVisible();
+  await expect(assignmentTools).toBeVisible();
   await filter.getByRole("link", { name: "과제" }).click();
   await expect(examTools).toBeHidden();
   await page.getByRole("link", { name: "과제 채팅", exact: true }).click();

@@ -37,6 +37,9 @@ export function PdfCanvasViewer({
   const debounceRef = useRef<number | null>(null);
   const [numPages, setNumPages] = useState(0);
   const [width, setWidth] = useState(0);
+  /** Height ÷ width of page 1. Holds each page's place so a jump lands right before it renders. */
+  const [pageRatio, setPageRatio] = useState(0);
+  const jumpRef = useRef({ request: "", until: 0 });
   const [hasError, setHasError] = useState(false);
 
   // 컨테이너 px 너비 측정 — 초기 ref 측정값, 변경 시 약 120ms 디바운스로 재렌더.
@@ -62,9 +65,13 @@ export function PdfCanvasViewer({
   // 점프 — PDF 내부 컨테이너만 이동한다.
   // scrollIntoView는 스크롤 가능한 모든 조상을 함께 움직여 자료 상세의 제목까지
   // 화면 밖으로 밀어냈다. 컨테이너 기준 좌표를 계산해 PDF 패널에만 적용한다.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: requestNonce는 같은 page 값의 재점프를 의도적으로 다시 실행하는 트리거다.
+  // 숨겨져 있던 패널이 열리면 폭이 뒤늦게 정해지므로, 요청 직후 1초 동안은 폭이 바뀔 때 다시 맞춘다.
   useEffect(() => {
-    if (numPages === 0) return;
+    if (numPages === 0 || width === 0) return;
+    const request = `${page}:${requestNonce}`;
+    const isNew = jumpRef.current.request !== request;
+    if (isNew) jumpRef.current = { request, until: Date.now() + 1000 };
+    else if (Date.now() > jumpRef.current.until) return;
     const container = containerRef.current;
     const target = pageRefs.current.get(page);
     if (!container || !target) return;
@@ -74,11 +81,11 @@ export function PdfCanvasViewer({
     container.scrollTo({
       top: container.scrollTop + targetTop - containerTop,
       behavior:
-        page === 1 || window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        !isNew || page === 1 || window.matchMedia("(prefers-reduced-motion: reduce)").matches
           ? "auto"
           : "smooth",
     });
-  }, [page, requestNonce, numPages]);
+  }, [page, requestNonce, numPages, width]);
 
   if (hasError) {
     return (
@@ -98,7 +105,15 @@ export function PdfCanvasViewer({
         file={src}
         loading={<PdfLoading />}
         error={null}
-        onLoadSuccess={(doc) => setNumPages(doc.numPages)}
+        onLoadSuccess={async (doc) => {
+          try {
+            const { width: w, height: h } = (await doc.getPage(1)).getViewport({ scale: 1 });
+            setPageRatio(h / w);
+          } catch {
+            // Without a ratio the pages just take their height as they render.
+          }
+          setNumPages(doc.numPages);
+        }}
         onLoadError={(err) => {
           // version mismatch 등 — console에 원인 남기고 사용자에게 한 줄.
           console.error("[pdf-canvas-viewer] PDF load failed:", err);
@@ -109,6 +124,7 @@ export function PdfCanvasViewer({
           Array.from({ length: numPages }, (_, i) => i + 1).map((n) => (
             <div
               key={n}
+              style={{ minHeight: width * pageRatio }}
               ref={(el) => {
                 if (el) pageRefs.current.set(n, el);
                 else pageRefs.current.delete(n);
