@@ -281,7 +281,7 @@ async function countWrongByQuiz(ownerId: string, quizIds: string[]): Promise<Map
   if (quizIds.length === 0) return counts;
 
   const allowed = new Set(quizIds);
-  const items = await listWrongItems({ ownerId, sinceDays: null, limit: 5000 });
+  const items = await listWrongItems({ ownerId, quizIds, sinceDays: null, limit: 5000 });
   for (const item of items) {
     if (!allowed.has(item.quizId)) continue;
     counts.set(item.quizId, (counts.get(item.quizId) ?? 0) + 1);

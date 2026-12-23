@@ -1,13 +1,9 @@
 "use client";
 
-import katex from "katex";
-import "katex/contrib/mhchem";
-import "katex/dist/katex.min.css";
-import { Fragment, useMemo } from "react";
+import { Fragment, lazy, Suspense, useMemo } from "react";
 import { keyedItems } from "@/lib/keyed-items";
 import {
   type CodeTokenKind,
-  KATEX_OPTIONS,
   languageLabel,
   parseRichText,
   type RichSegment,
@@ -39,6 +35,36 @@ export function RichText({ text, className }: { text: string; className?: string
         ) : null,
       )}
     </div>
+  );
+}
+
+// KaTeX (about 95KB with its CSS) loads only when a text actually holds a formula, so plain
+// question and review screens skip it. Server rendering still prints the formula, and while
+// the chunk loads on the client the formula shows as typed.
+const LazyInlineMath = lazy(() =>
+  import("./rich-text-math").then((m) => ({ default: m.InlineMath })),
+);
+const LazyMathBlock = lazy(() =>
+  import("./rich-text-math").then((m) => ({ default: m.MathBlock })),
+);
+
+function InlineMath({ tex }: { tex: string }) {
+  return (
+    <Suspense fallback={<code className="font-mono text-[0.9em]">{tex}</code>}>
+      <LazyInlineMath tex={tex} />
+    </Suspense>
+  );
+}
+
+function MathBlock({ tex }: { tex: string }) {
+  return (
+    <Suspense
+      fallback={
+        <code className="my-2 block font-mono text-[0.9em] whitespace-pre-wrap">{tex}</code>
+      }
+    >
+      <LazyMathBlock tex={tex} />
+    </Suspense>
   );
 }
 
@@ -78,44 +104,6 @@ function renderInline(segments: RichSegment[]) {
     if (item.kind === "math") return <InlineMath key={key} tex={item.tex} />;
     return null;
   });
-}
-
-function renderTex(tex: string, displayMode: boolean): string | null {
-  try {
-    return katex.renderToString(tex, { ...KATEX_OPTIONS, displayMode });
-  } catch {
-    return null;
-  }
-}
-
-function InlineMath({ tex }: { tex: string }) {
-  const html = useMemo(() => renderTex(tex, false), [tex]);
-  // A formula KaTeX cannot read is shown as typed rather than as an error box.
-  if (html === null) return <code className="font-mono text-[0.9em]">{tex}</code>;
-  return (
-    <span
-      className="katex-inline"
-      // KaTeX output with trust off: every input character is escaped, no links or styles pass.
-      // bearer:disable javascript_react_dangerously_set_inner_html
-      // biome-ignore lint/security/noDangerouslySetInnerHtml: KaTeX output with trust off is escaped markup.
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
-  );
-}
-
-function MathBlock({ tex }: { tex: string }) {
-  const html = useMemo(() => renderTex(tex, true), [tex]);
-  if (html === null)
-    return <code className="my-2 block font-mono text-[0.9em] whitespace-pre-wrap">{tex}</code>;
-  return (
-    <div
-      className="my-2 max-w-full overflow-x-auto overflow-y-hidden py-1"
-      // KaTeX output with trust off: every input character is escaped, no links or styles pass.
-      // bearer:disable javascript_react_dangerously_set_inner_html
-      // biome-ignore lint/security/noDangerouslySetInnerHtml: KaTeX output with trust off is escaped markup.
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
-  );
 }
 
 const TOKEN_CLASS: Record<CodeTokenKind, string> = {

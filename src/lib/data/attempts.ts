@@ -328,12 +328,18 @@ export async function listWrongItems(opts: {
   sinceDays?: number | null;
   /** 한 퀴즈의 오답만 필요할 때 DB에서 먼저 좁힌다. */
   quizId?: string;
+  /** 목록 화면처럼 몇 개 퀴즈의 오답만 필요할 때 DB에서 먼저 좁힌다(전체 풀이 기록을 읽지 않게). */
+  quizIds?: string[];
   limit?: number;
   /** DB 조회 실패를 빈 목록 대신 오류로 알린다. 복습 화면이 "없음"과 "실패"를 구분할 때 사용. */
   strict?: boolean;
 }): Promise<WrongItem[]> {
   const requestedLimit = Math.min(Math.max(opts.limit ?? 30, 1), 5000);
-  const attempts = await loadAttemptRows({ ownerId: opts.ownerId, quizId: opts.quizId });
+  const attempts = await loadAttemptRows({
+    ownerId: opts.ownerId,
+    quizId: opts.quizId,
+    quizIds: opts.quizIds,
+  });
   if (!attempts) {
     if (opts.strict) throw new Error("wrong items unavailable: quiz_attempts");
     return [];
@@ -513,10 +519,17 @@ interface AttemptRow {
   results: GradedResult[];
 }
 
+/** Above this many ids an IN filter stops paying off, so the rows are read unfiltered. */
+const MAX_QUIZ_ID_FILTER = 200;
+
 async function loadAttemptRows(opts: {
   ownerId: string;
   quizId?: string;
+  quizIds?: string[];
 }): Promise<AttemptRow[] | null> {
+  if (opts.quizIds && opts.quizIds.length === 0) return [];
+  const quizIds =
+    opts.quizIds && opts.quizIds.length <= MAX_QUIZ_ID_FILTER ? opts.quizIds : undefined;
   const admin = getAdminSupabase();
   const pageSize = 1000;
   const rows: AttemptRow[] = [];
@@ -528,6 +541,7 @@ async function loadAttemptRows(opts: {
       .eq("owner_id", opts.ownerId)
       .order("created_at", { ascending: false });
     if (opts.quizId) query = query.eq("quiz_id", opts.quizId);
+    if (quizIds) query = query.in("quiz_id", quizIds);
     const { data, error } = await query.range(offset, offset + pageSize - 1);
     if (error || !data) return null;
 

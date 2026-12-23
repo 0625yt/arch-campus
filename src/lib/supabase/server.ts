@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { MfaRequiredError, requiresMfa } from "../mfa";
 import type { Database } from "./types";
 
@@ -29,10 +30,15 @@ export async function getServerSupabase() {
   );
 }
 
-export async function getCurrentUser() {
+/**
+ * The signed-in user, checked with the auth server once per server render: a layout, its page
+ * and every data helper that calls getOwnerId() share one network round trip. Outside a render
+ * pass (Server Actions, Route Handlers) React's cache does nothing and each call checks again.
+ */
+export const getCurrentUser = cache(async () => {
   const supabase = await getServerSupabase();
   const { data, error } = await supabase.auth.getUser();
   if (error) return null;
   if (data.user && (await requiresMfa(supabase, data.user))) throw new MfaRequiredError();
   return data.user;
-}
+});

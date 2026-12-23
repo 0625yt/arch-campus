@@ -84,6 +84,12 @@ function FirstUse({ href }: { href: string }) {
         >
           시간표 등록
         </Link>
+        <Link
+          href="/dashboard/study/unassigned#upload-zone"
+          className={`${SOFT} bg-surface-strong text-fg`}
+        >
+          자료부터 올리기
+        </Link>
       </div>
     </>
   );

@@ -310,6 +310,12 @@ html[data-theme="dark"] .courseCard {
   opacity: 0.9;
 }
 
+.emptyActions > a.emptyQuiet {
+  padding: 0 6px;
+  background: transparent;
+  color: var(--color-accent);
+  box-shadow: none;
+}
 .libraryActions {
   display: flex;
   align-items: center;

@@ -1,6 +1,14 @@
 "use client";
 
-import { ArrowUpRight, BookOpen, CalendarPlus, ChevronRight, Search, X } from "lucide-react";
+import {
+  ArrowUpRight,
+  BookOpen,
+  CalendarPlus,
+  ChevronRight,
+  FileUp,
+  Search,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
@@ -22,6 +30,9 @@ import { AddPersonalButton } from "./add-personal-button";
 import { CourseActionsMenu } from "./course-actions-menu";
 import { CourseContextWrapper } from "./course-context-wrapper";
 import s from "./study.module.css";
+
+/** A first upload with no course; the page opens on its upload box. */
+const UPLOAD_WITHOUT_COURSE = "/dashboard/study/unassigned#upload-zone";
 
 const filters = [
   { id: "all", label: "전체" },
@@ -257,7 +268,9 @@ export function StudyWorkspace({
                   ? "과목 이름이나 강의실을 짧게 입력해 보세요."
                   : filter === "personal"
                     ? "자격증이나 관심 분야 자료를 주제별로 모을 수 있어요."
-                    : "시간표를 올리면 과목이 한 번에 만들어져요. 개인 공부는 주제를 직접 추가할 수 있어요."}
+                    : courses.length === 0
+                      ? "시간표를 올리면 과목이 한 번에 만들어져요. 과목 없이 강의자료부터 올려도 바로 요약해요."
+                      : "시간표를 올리면 과목이 한 번에 만들어져요. 개인 공부는 주제를 직접 추가할 수 있어요."}
               </p>
               {searchTerms.length > 0 ? (
                 <button
@@ -278,6 +291,11 @@ export function StudyWorkspace({
                     </Link>
                   )}
                   <AddPersonalButton variant={filter === "personal" ? "primary" : "ghost"} />
+                  {courses.length === 0 && filter !== "personal" && (
+                    <Link href={UPLOAD_WITHOUT_COURSE} className={s.emptyQuiet}>
+                      자료부터 올리기
+                    </Link>
+                  )}
                 </div>
               )}
             </div>
@@ -288,7 +306,10 @@ export function StudyWorkspace({
               <span>시간표 등록</span>
             </Link>
             <AddPersonalButton variant="ghost" />
-            {hasUnassigned && <Link href="/dashboard/study/unassigned">과목 미분류 자료</Link>}
+            <Link href={hasUnassigned ? "/dashboard/study/unassigned" : UPLOAD_WITHOUT_COURSE}>
+              <FileUp size={15} aria-hidden />
+              <span>{hasUnassigned ? "과목 미분류 자료" : "과목 없이 올리기"}</span>
+            </Link>
             {selectedTerm && visibleSemesterCount > 0 && filter !== "personal" && (
               <details className={s.management}>
                 <summary>학기 관리</summary>

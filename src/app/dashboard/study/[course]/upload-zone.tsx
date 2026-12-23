@@ -95,7 +95,17 @@ function guessMimeFromName(name: string): string {
  *   - optimistic job dock에 파일마다 별개 카드 (사용자가 어느게 끝났는지 인지)
  *   - 모달 취소 = 전부 취소
  */
-export function UploadZone({ courseId, period }: { courseId: string; period?: StudyPeriod }) {
+export function UploadZone({
+  courseId,
+  period,
+}: {
+  /** null: a first upload before any course exists; the material lands in 과목 미분류. */
+  courseId: string | null;
+  period?: StudyPeriod;
+}) {
+  // The finalize APIs take an optional uuid, so "no course" is sent as a missing field.
+  const courseField = courseId ?? undefined;
+  const courseRoute = courseId ?? "unassigned";
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -219,9 +229,9 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
       "/api/materials/finalize",
       {
         ...source,
-        courseId,
+        courseId: courseField,
         type,
-        studyPeriod: period,
+        studyPeriod: courseId ? period : undefined,
         intentNote: note || undefined,
         summaryScope: scope,
       },
@@ -358,8 +368,8 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
             filename: s.filename,
             mimeType: s.mimeType,
           })),
-          courseId,
-          studyPeriod: period,
+          courseId: courseField,
+          studyPeriod: courseId ? period : undefined,
           type,
           intentNote: note || undefined,
           summaryScope: scope,
@@ -638,7 +648,7 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               {uploaded.length === 1 ? (
                 <Link
-                  href={`/dashboard/study/${courseId}/${uploaded[0].materialId}`}
+                  href={`/dashboard/study/${courseRoute}/${uploaded[0].materialId}`}
                   onClick={(e) => e.stopPropagation()}
                   className="rounded-[8px] border border-[var(--color-apple-hairline)] bg-white px-3 py-1.5 text-[12px] wght-560 text-[var(--color-apple-ink)] hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-action)]"
                   style={{ letterSpacing: "-0.012em" }}
@@ -647,12 +657,12 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
                 </Link>
               ) : (
                 <Link
-                  href={`/dashboard/study/${courseId}`}
+                  href={`/dashboard/study/${courseRoute}`}
                   onClick={(e) => e.stopPropagation()}
                   className="rounded-[8px] border border-[var(--color-apple-hairline)] bg-white px-3 py-1.5 text-[12px] wght-560 text-[var(--color-apple-ink)] hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-action)]"
                   style={{ letterSpacing: "-0.012em" }}
                 >
-                  강의로 돌아가기 →
+                  {courseId ? "강의로 돌아가기 →" : "자료 목록 보기 →"}
                 </Link>
               )}
               <button
