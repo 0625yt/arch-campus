@@ -269,7 +269,9 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
     const optimisticIds: string[] = [];
 
     // 1) 각 파일 Storage PUT. 첫 요청에 전체 크기를 보내 저장 공간이 모자라면 아무것도 올리기 전에 멈춘다.
-    const batchSize = files.reduce((total, f) => total + f.size, 0);
+    // PDF끼리 합치면 원본을 둔 채 합본을 하나 더 저장하므로 두 배로 센다.
+    const allPdf = files.every((f) => /\.pdf$/i.test(f.name) || f.type === "application/pdf");
+    const batchSize = files.reduce((total, f) => total + f.size, 0) * (allPdf ? 2 : 1);
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
       setCurrentIndex(i + 1);

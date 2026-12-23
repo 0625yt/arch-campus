@@ -13,12 +13,15 @@ export const runtime = "nodejs";
 const Body = z.object({
   filename: z.string().min(1).max(300),
   size: z.number().int().nonnegative().optional(),
-  /** Total of all files in a merge upload, sent with the first file so a full quota fails before any PUT. */
+  /**
+   * Space a merge upload will take, sent with the first file so a full quota fails before any
+   * PUT. A PDF merge keeps the originals and stores the merged copy too, so it counts twice.
+   */
   batchSize: z
     .number()
     .int()
     .nonnegative()
-    .max(MAX_UPLOAD_BYTES * 10)
+    .max(MAX_UPLOAD_BYTES * 20)
     .optional(),
 });
 
