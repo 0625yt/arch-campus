@@ -13,6 +13,7 @@ import { recordUploadFailure } from "@/lib/data/operation-incidents";
 import { parseDocument } from "@/lib/parsers";
 import { assertDocumentContent } from "@/lib/parsers/content";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
+import { logServerError } from "@/lib/server-log";
 import { dispatchMaterialJob } from "@/lib/services/dispatch-material-job";
 import type { Difficulty } from "@/lib/services/quiz";
 import { downloadMaterialFile } from "@/lib/storage";
@@ -326,7 +327,7 @@ export async function POST(
     try {
       bytes = await downloadMaterialFile(body.storagePath, ownerId);
     } catch (e) {
-      console.error("[materials.finalize] original download failed", e);
+      logServerError("[materials.finalize] original download failed", e);
       const errMsg = "원본 파일을 읽지 못했어요. 다시 올려 주세요.";
       await Promise.all(uploadJobs.map(({ job }) => markBgJobError(job.id, ownerId, errMsg)));
       return;
@@ -342,7 +343,7 @@ export async function POST(
       });
       assertDocumentContent(parsed);
     } catch (e) {
-      console.error("[materials.finalize] text extraction failed", e);
+      logServerError("[materials.finalize] text extraction failed", e);
       const errMsg = studentMessage(e, "본문을 추출하지 못했어요. 다른 파일로 다시 올려 주세요.");
       await Promise.all(uploadJobs.map(({ job }) => markBgJobError(job.id, ownerId, errMsg)));
       return;

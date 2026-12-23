@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { logServerError } from "@/lib/server-log";
 import { studentMessage } from "@/lib/student-error";
 
 /**
@@ -15,7 +16,7 @@ export function apiError(
 ): NextResponse {
   const message = cause === undefined ? fallback : studentMessage(cause, fallback);
   if (cause !== undefined && message !== describe(cause)) {
-    console.error("[api-error]", status, fallback, describe(cause));
+    logServerError("[api-error]", status, fallback, describe(cause));
   }
   return NextResponse.json({ ok: false, error: message, ...extra }, { status });
 }

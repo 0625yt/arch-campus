@@ -4,6 +4,7 @@ import { ZodError, z } from "zod";
 import { pickRequestContext, recordAudit } from "@/lib/audit";
 import { tryGetOwnerId } from "@/lib/auth";
 import { forgetExtractions } from "@/lib/parsers/cache";
+import { logServerError } from "@/lib/server-log";
 import { deleteMaterialFile } from "@/lib/storage";
 import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -105,7 +106,7 @@ export async function PATCH(
     .maybeSingle();
 
   if (error) {
-    console.error("[materials]", error);
+    logServerError("[materials]", error);
     return NextResponse.json(
       { ok: false, error: "자료를 수정하지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },
@@ -151,7 +152,7 @@ export async function DELETE(
     .maybeSingle();
 
   if (fetchErr) {
-    console.error("[materials]", fetchErr);
+    logServerError("[materials]", fetchErr);
     return NextResponse.json(
       { ok: false, error: "자료를 불러오지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },
@@ -168,7 +169,7 @@ export async function DELETE(
     .eq("owner_id", ownerId);
 
   if (delErr) {
-    console.error("[materials]", delErr);
+    logServerError("[materials]", delErr);
     return NextResponse.json(
       { ok: false, error: "자료를 삭제하지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },

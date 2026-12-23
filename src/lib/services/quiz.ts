@@ -1,3 +1,4 @@
+import { logServerError } from "@/lib/server-log";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import {
@@ -1040,7 +1041,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
     const { data, error } = await admin.from("quizzes").insert(quizInsert).select("id").single();
 
     if (error || !data) {
-      console.error("[quiz] quizzes insert failed", error?.message);
+      logServerError("[quiz] quizzes insert failed", error?.message);
       return {
         ok: false,
         status: 500,
@@ -1091,7 +1092,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
       }
       quizRow = { id: stored.quizId };
     } catch (error) {
-      console.error("[quiz] job result commit failed", error);
+      logServerError("[quiz] job result commit failed", error);
       return {
         ok: false,
         status: 500,
@@ -1206,7 +1207,7 @@ async function runExamPaperGeneration(ctx: {
   } else {
     const { data, error } = await admin.from("quizzes").insert(quizInsert).select("id").single();
     if (error || !data) {
-      console.error("[quiz] paper quizzes insert failed", error?.message);
+      logServerError("[quiz] paper quizzes insert failed", error?.message);
       return {
         ok: false,
         status: 500,
@@ -1257,7 +1258,7 @@ async function runExamPaperGeneration(ctx: {
         return { ok: false, status: 500, error: "이전 실행의 문제는 저장하지 않았어요." };
       quizRow = { id: stored.quizId };
     } catch (error) {
-      console.error("[quiz] job result commit failed", error);
+      logServerError("[quiz] job result commit failed", error);
       return {
         ok: false,
         status: 500,

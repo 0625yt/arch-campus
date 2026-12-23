@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
+import { logServerError } from "@/lib/server-log";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -157,7 +158,7 @@ export async function POST(
     .single();
 
   if (createErr || !created) {
-    console.error("[chat.threads] thread insert failed", createErr);
+    logServerError("[chat.threads] thread insert failed", createErr);
     return NextResponse.json(
       { ok: false, error: "대화를 시작하지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },

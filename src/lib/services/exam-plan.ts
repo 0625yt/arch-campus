@@ -1,3 +1,4 @@
+import { logServerError } from "@/lib/server-log";
 import "server-only";
 import { createHash } from "node:crypto";
 import stringify from "fast-json-stable-stringify";
@@ -70,7 +71,7 @@ export async function reviewExamPlan(
     try {
       return { item, sources: scopedExamSources(item, normalized) };
     } catch (e) {
-      console.error("[exam-plan] page range scoping failed", e);
+      logServerError("[exam-plan] page range scoping failed", e);
       throw new ExamStorageError(422, studentMessage(e, "페이지 범위를 확인해주세요."));
     }
   });

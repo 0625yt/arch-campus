@@ -1,3 +1,4 @@
+import { logServerError } from "@/lib/server-log";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import pLimit from "p-limit";
@@ -127,7 +128,7 @@ studyFocus는 더 깊이 공부할 원리·구별점·적용 방법이다. answe
     arithmetic = verifyArithmeticClaims(verdict.calculationChecks, answerText, question.stem);
   } catch (e) {
     verdict.answerComplete = false;
-    console.error("[course-exam] arithmetic check failed", e);
+    logServerError("[course-exam] arithmetic check failed", e);
     verdict.reason = studentMessage(e, "수치 검산을 통과하지 못했어요.");
   }
   // Account for verification even when the semantic verdict rejects the draft.
@@ -259,7 +260,7 @@ ${item.scenario ? `문제에 '가상 상황'임을 명시하고 이 조건을 st
               billingFailure ??= e;
               throw e;
             }
-            console.error("[course-exam] assessment failed", e);
+            logServerError("[course-exam] assessment failed", e);
             lastReason = studentMessage(e, lastReason);
             continue;
           }
@@ -338,7 +339,7 @@ ${item.scenario ? `문제에 '가상 상황'임을 명시하고 이 조건을 st
   if (billingFailure) throw billingFailure;
   const failed = results.find((r) => r.status === "rejected");
   if (failed?.status === "rejected") {
-    console.error("[course-exam] item generation failed", failed.reason);
+    logServerError("[course-exam] item generation failed", failed.reason);
     throw new Error(studentMessage(failed.reason, "요구사항 검수를 완료하지 못했어요."), {
       cause: failed.reason,
     });
@@ -509,7 +510,7 @@ export async function runCourseExamJob(job: JobView) {
     });
     if (!saved) throw new Error("이전 실행의 문제는 저장하지 않았어요.");
   } catch (e) {
-    console.error("[course-exam] job failed", e);
+    logServerError("[course-exam] job failed", e);
     await markJobError({
       ...execution,
       errorMessage: studentMessage(e, "시험 대비 문제를 만들지 못했어요. 다시 시도해 주세요."),

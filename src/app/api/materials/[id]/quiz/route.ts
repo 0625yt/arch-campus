@@ -8,6 +8,7 @@ import { enqueueJob, markJobError, markJobRunning, recordJobCheckpoint } from "@
 import { hasUnreadablePdfPages } from "@/lib/parsers/content";
 import { type KindCounts, QuizComposition, resolveQuizComposition } from "@/lib/quiz-composition";
 import { guardRateLimit } from "@/lib/ratelimit";
+import { logServerError } from "@/lib/server-log";
 import { PAPER_MAX_BLANKS } from "@/lib/services/exam-paper";
 import { hasUsableMaterialText, runQuizGeneration } from "@/lib/services/quiz";
 import { runRecoveredMaterialJob } from "@/lib/services/recover-material-job";
@@ -309,7 +310,7 @@ export async function POST(
       });
 
       if (!result.ok) {
-        console.error("[materials.quiz] job failed", result.error);
+        logServerError("[materials.quiz] job failed", result.error);
         await markJobError({
           jobId: job.id,
           ownerId,
@@ -318,7 +319,7 @@ export async function POST(
         return;
       }
     } catch (e) {
-      console.error("[materials.quiz] job failed", e);
+      logServerError("[materials.quiz] job failed", e);
       const msg = studentMessage(e, "문제를 만들지 못했어요. 다시 시도해 주세요.");
       await markJobError({ jobId: job.id, ownerId, errorMessage: msg });
     }

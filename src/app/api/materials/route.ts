@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getExamProfile } from "@/lib/data/course-exams";
 import { markJobDone, markJobError, markJobRunning, recordJobCheckpoint } from "@/lib/data/jobs";
 import { resolveQuizComposition } from "@/lib/quiz-composition";
+import { logServerError } from "@/lib/server-log";
 import { runExamExtract } from "@/lib/services/exam-extract";
 import { type Difficulty, runQuizGeneration } from "@/lib/services/quiz";
 import { runSummarize } from "@/lib/services/summarize";
@@ -72,7 +73,7 @@ export async function runSummarizeJob(opts: {
       summaryScope: opts.summaryScope,
     });
     if (!result.ok) {
-      console.error("[materials.summary-job] failed", result.error);
+      logServerError("[materials.summary-job] failed", result.error);
       await markJobError({
         jobId: opts.jobId,
         ownerId: opts.ownerId,
@@ -81,7 +82,7 @@ export async function runSummarizeJob(opts: {
       return;
     }
   } catch (e) {
-    console.error("[materials.summary-job] failed", e);
+    logServerError("[materials.summary-job] failed", e);
     await markJobError({
       jobId: opts.jobId,
       ownerId: opts.ownerId,
@@ -164,7 +165,7 @@ export async function runQuizJob(opts: {
       examInstruction: profile?.defaultRequest ?? "",
     });
     if (!result.ok) {
-      console.error("[materials.quiz-job] failed", result.error);
+      logServerError("[materials.quiz-job] failed", result.error);
       await markJobError({
         jobId: opts.jobId,
         ownerId: opts.ownerId,
@@ -173,7 +174,7 @@ export async function runQuizJob(opts: {
       return;
     }
   } catch (e) {
-    console.error("[materials.quiz-job] failed", e);
+    logServerError("[materials.quiz-job] failed", e);
     await markJobError({
       jobId: opts.jobId,
       ownerId: opts.ownerId,

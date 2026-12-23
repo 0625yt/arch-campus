@@ -1,3 +1,4 @@
+import { logServerError } from "@/lib/server-log";
 import { parsePdf } from "./pdf";
 import { type ParsedDocument, type ParseInput, ParserRejectedError, toUint8Array } from "./types";
 
@@ -54,7 +55,7 @@ export async function parseHwp(input: ParseInput): Promise<ParsedDocument> {
 
     if (!response.ok) {
       const body = await response.text().catch(() => "");
-      console.error("[parsers.hwp] conversion failed", response.status, body.slice(0, 200));
+      logServerError("[parsers.hwp] conversion failed", response.status, body.slice(0, 200));
       throw new ParserRejectedError(
         "한글 파일을 변환하지 못했어요. PDF로 저장해서 다시 올려 주세요.",
         "corrupted",
@@ -69,7 +70,7 @@ export async function parseHwp(input: ParseInput): Promise<ParsedDocument> {
         "corrupted",
       );
     }
-    console.error("[parsers.hwp] converter unreachable", err);
+    logServerError("[parsers.hwp] converter unreachable", err);
     throw new ParserRejectedError(
       "한글 파일 변환 서비스에 연결하지 못했어요. 잠시 후 다시 시도하거나 PDF로 올려 주세요.",
       "corrupted",

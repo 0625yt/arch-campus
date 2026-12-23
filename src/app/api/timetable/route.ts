@@ -8,6 +8,7 @@ import { ParserRejectedError, parseDocument } from "@/lib/parsers";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
 import { sanitizeDocumentForPrompt } from "@/lib/sanitize";
 import { inferSemester } from "@/lib/semester";
+import { logServerError } from "@/lib/server-log";
 import { runTimetableExtraction } from "@/lib/services/timetable";
 import { storeMaterialFile } from "@/lib/storage";
 import { StorageQuotaError } from "@/lib/storage-quota";
@@ -51,7 +52,7 @@ export async function POST(
   try {
     form = await req.formData();
   } catch (e) {
-    console.error("[upload] formData parse failed", e);
+    logServerError("[upload] formData parse failed", e);
     return NextResponse.json(
       { ok: false, error: "파일을 전송받지 못했어요. 파일을 다시 골라 올려 주세요." },
       { status: 400 },
@@ -100,7 +101,7 @@ export async function POST(
       mimeType: detectedMime ?? file.type,
     });
   } catch (e) {
-    console.error("[upload] store failed", e);
+    logServerError("[upload] store failed", e);
     return NextResponse.json(
       {
         ok: false,
@@ -128,7 +129,7 @@ export async function POST(
     .single();
 
   if (materialErr || !material) {
-    console.error("[upload] material insert failed", materialErr);
+    logServerError("[upload] material insert failed", materialErr);
     return NextResponse.json(
       { ok: false, error: "자료를 저장하지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },
@@ -226,7 +227,7 @@ export async function POST(
       });
 
       if (!result.ok) {
-        console.error("[timetable] job failed", result.error);
+        logServerError("[timetable] job failed", result.error);
         await markJobError({
           jobId: job.id,
           ownerId,
@@ -258,7 +259,7 @@ export async function POST(
         costUsd: result.costUsd,
       });
     } catch (e) {
-      console.error("[timetable] job failed", e);
+      logServerError("[timetable] job failed", e);
       const message = studentMessage(e, "시간표를 분석하지 못했어요. 다시 시도해 주세요.");
       await markJobError({ jobId: job.id, ownerId, errorMessage: message });
     }

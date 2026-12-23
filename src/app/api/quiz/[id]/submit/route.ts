@@ -8,6 +8,7 @@ import { applyWrongLoop } from "@/lib/data/wrong-loop";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { QuizQuestion } from "@/lib/schemas";
+import { logServerError } from "@/lib/server-log";
 import { gradeQuiz, type SubmittedAnswer } from "@/lib/services/grade-quiz";
 import { gradeWithLlmAssist, needsLlmGrading } from "@/lib/services/grade-quiz-llm";
 import { studentMessage } from "@/lib/student-error";
@@ -139,7 +140,7 @@ export async function POST(
     questions = z.array(QuizQuestion).parse(quiz.questions);
   } catch (e) {
     // 0009 이전 또는 손상된 스키마의 quiz.questions가 통과되면 500 throw → 사용자 풀이 결과 날아감.
-    console.error("[quiz.submit] stored questions are invalid", e);
+    logServerError("[quiz.submit] stored questions are invalid", e);
     return NextResponse.json(
       {
         ok: false,

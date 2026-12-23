@@ -5,6 +5,7 @@ import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { listWrongItems } from "@/lib/data/attempts";
 import { enqueueJob, markJobDone, markJobError, markJobRunning } from "@/lib/data/jobs";
 import { guardRateLimit } from "@/lib/ratelimit";
+import { logServerError } from "@/lib/server-log";
 import { type ExamCramWrongHint, runExamCram } from "@/lib/services/exam-cram";
 import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -68,7 +69,7 @@ export async function POST(req: Request): Promise<NextResponse> {
     .in("id", body.materialIds);
 
   if (materialErr) {
-    console.error("[wizards.exam-cram]", materialErr);
+    logServerError("[wizards.exam-cram]", materialErr);
     return NextResponse.json(
       { ok: false, error: "자료를 불러오지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },
@@ -121,7 +122,7 @@ export async function POST(req: Request): Promise<NextResponse> {
       });
 
       if (!result.ok) {
-        console.error("[wizards.exam-cram] job failed", result.error);
+        logServerError("[wizards.exam-cram] job failed", result.error);
         await markJobError({
           jobId: job.id,
           ownerId,
@@ -142,7 +143,7 @@ export async function POST(req: Request): Promise<NextResponse> {
         costUsd: result.costUsd,
       });
     } catch (e) {
-      console.error("[wizards.exam-cram] job failed", e);
+      logServerError("[wizards.exam-cram] job failed", e);
       const msg = studentMessage(e, "벼락치기 정리를 만들지 못했어요. 다시 시도해 주세요.");
       await markJobError({ jobId: job.id, ownerId, errorMessage: msg });
     }

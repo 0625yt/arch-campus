@@ -5,6 +5,7 @@ import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { enqueueJob, markJobDone, markJobError, markJobRunning } from "@/lib/data/jobs";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { BookReviewOutput } from "@/lib/schemas";
+import { logServerError } from "@/lib/server-log";
 import { runBookReview } from "@/lib/services/book-review";
 import { studentMessage } from "@/lib/student-error";
 
@@ -89,7 +90,7 @@ export async function POST(req: Request): Promise<NextResponse> {
       });
 
       if (!result.ok) {
-        console.error("[wizards.paraphrase] job failed", result.error);
+        logServerError("[wizards.paraphrase] job failed", result.error);
         await markJobError({
           jobId: job.id,
           ownerId,
@@ -110,7 +111,7 @@ export async function POST(req: Request): Promise<NextResponse> {
         costUsd: result.costUsd,
       });
     } catch (e) {
-      console.error("[wizards.paraphrase] job failed", e);
+      logServerError("[wizards.paraphrase] job failed", e);
       const msg = studentMessage(e, "문장을 다시 쓰지 못했어요. 다시 시도해 주세요.");
       await markJobError({ jobId: job.id, ownerId, errorMessage: msg });
     }

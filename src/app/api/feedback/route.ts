@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { FeedbackInsertBody, isValidCategoryFor } from "@/lib/schemas/feedback";
+import { logServerError } from "@/lib/server-log";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -84,7 +85,7 @@ export async function POST(req: Request) {
     .single();
 
   if (error || !data) {
-    console.error("[feedback] insert failed", error);
+    logServerError("[feedback] insert failed", error);
     return NextResponse.json(
       { error: "저장에 실패했어요", detail: "잠시 후 다시 시도해 주세요." },
       { status: 500 },

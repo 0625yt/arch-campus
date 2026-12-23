@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { ZodError, z } from "zod";
 import { COURSE_GRADES } from "@/lib/academic";
 import { tryGetOwnerId } from "@/lib/auth";
+import { logServerError } from "@/lib/server-log";
 import { updateCourseWithClasses } from "@/lib/services/course-class-events";
 import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -209,7 +210,7 @@ export async function DELETE(
     .eq("owner_id", ownerId);
 
   if (error) {
-    console.error("[courses]", error);
+    logServerError("[courses]", error);
     return NextResponse.json(
       { ok: false, error: "과목을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },

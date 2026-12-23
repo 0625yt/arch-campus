@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { ZodError, z } from "zod";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
+import { logServerError } from "@/lib/server-log";
 import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
@@ -65,7 +66,7 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
     .not("material_id", "is", null);
 
   if (generationError) {
-    console.error("[calendar.imports.reset]", generationError);
+    logServerError("[calendar.imports.reset]", generationError);
     return NextResponse.json(
       { ok: false, error: "자료 기록을 찾지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },
@@ -87,7 +88,7 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
     .in("source_material_id", sourceMaterialIds);
 
   if (eventSelectError) {
-    console.error("[calendar.imports.reset]", eventSelectError);
+    logServerError("[calendar.imports.reset]", eventSelectError);
     return NextResponse.json(
       { ok: false, error: "일정 기록을 찾지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },
@@ -105,7 +106,7 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
     .in("source_material_id", sourceMaterialIds);
 
   if (deleteError) {
-    console.error("[calendar.imports.reset]", deleteError);
+    logServerError("[calendar.imports.reset]", deleteError);
     return NextResponse.json(
       { ok: false, error: "일정을 초기화하지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },
@@ -125,7 +126,7 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
       .in("id", affectedCourseIds);
 
     if (courseUpdateError) {
-      console.error("[calendar.imports.reset]", courseUpdateError);
+      logServerError("[calendar.imports.reset]", courseUpdateError);
       return NextResponse.json(
         { ok: false, error: "과목 시간표를 비우지 못했어요. 잠시 후 다시 시도해 주세요." },
         { status: 500 },

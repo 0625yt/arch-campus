@@ -1,3 +1,4 @@
+import { logServerError } from "@/lib/server-log";
 import "server-only";
 import { createHash } from "node:crypto";
 import { estimateCost, generate, getModelIdFor, getModelVendor } from "@/lib/claude";
@@ -345,7 +346,7 @@ export async function runExamExtract(input: ExamExtractInput): Promise<ExamExtra
       errorMessage: `quizzes insert 실패: ${quizInsert.error?.message ?? "unknown"}`,
       payload: { extracted },
     });
-    console.error("[exam-extract] quizzes insert failed", quizInsert.error?.message);
+    logServerError("[exam-extract] quizzes insert failed", quizInsert.error?.message);
     return {
       ok: false,
       stage: "db",

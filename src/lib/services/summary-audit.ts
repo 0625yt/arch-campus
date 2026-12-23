@@ -1,3 +1,4 @@
+import { logServerError } from "@/lib/server-log";
 import "server-only";
 import { z } from "zod";
 import { estimateCost, generate } from "@/lib/claude";
@@ -92,7 +93,7 @@ export async function auditSummary(input: {
     } catch (e) {
       input.stopSignal?.throwIfAborted();
       if (e instanceof ProviderBillingError) throw e;
-      console.error("[summary-audit] audit attempt failed", e);
+      logServerError("[summary-audit] audit attempt failed", e);
       error =
         e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")
           ? "요약 내용 검수 응답 시간이 초과됐어요."

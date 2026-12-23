@@ -1,5 +1,6 @@
 import mammoth from "mammoth";
 import { parseOffice } from "officeparser";
+import { logServerError } from "@/lib/server-log";
 import { type ParsedDocument, type ParseInput, ParserRejectedError, toUint8Array } from "./types";
 import { isMergeChild, readXlsx } from "./xlsx-reader";
 
@@ -9,7 +10,8 @@ export async function parseDocx(input: ParseInput): Promise<ParsedDocument> {
   const buffer: Buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength) as Buffer;
   const result = await mammoth.extractRawText({ buffer });
   const rawWarnings = result.messages.filter((m) => m.type === "warning").map((m) => m.message);
-  if (rawWarnings.length) console.warn("[parsers.docx] mammoth warnings", rawWarnings.slice(0, 5));
+  if (rawWarnings.length)
+    logServerError("[parsers.docx] mammoth warnings", rawWarnings.slice(0, 5));
   // mammoth writes its warnings in English; students get one Korean note instead.
   const warnings = rawWarnings.length ? ["일부 서식은 읽지 못해 본문 위주로 가져왔어요."] : [];
   return {

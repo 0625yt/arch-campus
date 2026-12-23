@@ -9,6 +9,7 @@ import {
   type EventChangeScope,
 } from "@/lib/calendar-repetition";
 import { ReminderMinutes } from "@/lib/push-schema";
+import { logServerError } from "@/lib/server-log";
 import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
@@ -162,7 +163,7 @@ export async function PATCH(
     .maybeSingle();
 
   if (fetchErr) {
-    console.error("[events]", fetchErr);
+    logServerError("[events]", fetchErr);
     return NextResponse.json(
       { ok: false, error: "일정을 불러오지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },
@@ -240,7 +241,7 @@ export async function PATCH(
       .eq("kind", "class");
 
     if (candErr) {
-      console.error("[events]", candErr);
+      logServerError("[events]", candErr);
       return NextResponse.json(
         { ok: false, error: "반복 일정을 불러오지 못했어요. 잠시 후 다시 시도해 주세요." },
         { status: 500 },
@@ -315,7 +316,7 @@ export async function PATCH(
         .eq("owner_id", ownerId);
       if (upErr) {
         const rollbackError = await restoreSeriesTimes(admin, ownerId, changedOriginalTimes);
-        console.error("[events] series update failed", upErr, rollbackError);
+        logServerError("[events] series update failed", upErr, rollbackError);
         return NextResponse.json(
           {
             ok: false,
@@ -338,7 +339,7 @@ export async function PATCH(
         .eq("owner_id", ownerId);
       if (upErr) {
         const rollbackError = await restoreSeriesTimes(admin, ownerId, changedOriginalTimes);
-        console.error("[events] series update failed", upErr, rollbackError);
+        logServerError("[events] series update failed", upErr, rollbackError);
         return NextResponse.json(
           {
             ok: false,
@@ -379,7 +380,7 @@ export async function PATCH(
     .eq("owner_id", ownerId);
 
   if (upErr) {
-    console.error("[events]", upErr);
+    logServerError("[events]", upErr);
     return NextResponse.json(
       { ok: false, error: "일정을 수정하지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },
@@ -442,7 +443,7 @@ export async function DELETE(
     .maybeSingle();
 
   if (fetchErr) {
-    console.error("[events]", fetchErr);
+    logServerError("[events]", fetchErr);
     return NextResponse.json(
       { ok: false, error: "일정을 불러오지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },
@@ -472,7 +473,7 @@ export async function DELETE(
       .eq("course_id", original.course_id as string)
       .eq("kind", "class");
     if (candErr) {
-      console.error("[events]", candErr);
+      logServerError("[events]", candErr);
       return NextResponse.json(
         { ok: false, error: "반복 일정을 불러오지 못했어요. 잠시 후 다시 시도해 주세요." },
         { status: 500 },
@@ -494,7 +495,7 @@ export async function DELETE(
       .in("id", ids)
       .eq("owner_id", ownerId);
     if (error) {
-      console.error("[events]", error);
+      logServerError("[events]", error);
       return NextResponse.json(
         { ok: false, error: "일정을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요." },
         { status: 500 },
@@ -510,7 +511,7 @@ export async function DELETE(
     .eq("id", id)
     .eq("owner_id", ownerId);
   if (error) {
-    console.error("[events]", error);
+    logServerError("[events]", error);
     return NextResponse.json(
       { ok: false, error: "일정을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },

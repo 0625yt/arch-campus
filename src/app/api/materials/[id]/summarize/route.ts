@@ -4,6 +4,7 @@ import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { enqueueJob, markJobError, markJobRunning, recordJobCheckpoint } from "@/lib/data/jobs";
 import { MAX_STYLES_PER_REQUEST, STYLE_ORDER, type SummaryStyle } from "@/lib/material-policy";
 import { guardRateLimit } from "@/lib/ratelimit";
+import { logServerError } from "@/lib/server-log";
 import { runSummarize } from "@/lib/services/summarize";
 import { studentMessage } from "@/lib/student-error";
 import { readSummaryScope, type SummaryScope } from "@/lib/summary-scope";
@@ -149,7 +150,7 @@ export async function POST(
       });
 
       if (!result.ok) {
-        console.error("[materials.summarize] job failed", result.error);
+        logServerError("[materials.summarize] job failed", result.error);
         await markJobError({
           jobId: job.id,
           ownerId,
@@ -158,7 +159,7 @@ export async function POST(
         return;
       }
     } catch (e) {
-      console.error("[materials.summarize] job failed", e);
+      logServerError("[materials.summarize] job failed", e);
       const msg = studentMessage(e, "요약을 만들지 못했어요. 다시 시도해 주세요.");
       await markJobError({ jobId: job.id, ownerId, errorMessage: msg });
     }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
+import { logServerError } from "@/lib/server-log";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -45,7 +46,7 @@ export async function DELETE(
     .eq("owner_id", ownerId);
 
   if (error) {
-    console.error("[quiz]", error);
+    logServerError("[quiz]", error);
     return NextResponse.json(
       { ok: false, error: "문제를 삭제하지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },

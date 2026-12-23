@@ -1,3 +1,4 @@
+import { logServerError } from "@/lib/server-log";
 import "server-only";
 import { ZodError } from "zod";
 import {
@@ -449,7 +450,7 @@ async function runSummarizeSingle(
         return { ok: false, stage: "persistence", error: "이전 실행의 요약은 저장하지 않았어요." };
       summary = stored.summary as SummarizeOutputT;
     } catch (error) {
-      console.error("[summarize] summary persistence failed", error);
+      logServerError("[summarize] summary persistence failed", error);
       return {
         ok: false,
         stage: "persistence",
@@ -732,7 +733,7 @@ async function runSummarizeChunked(
         return { ok: false, stage: "persistence", error: "이전 실행의 요약은 저장하지 않았어요." };
       merged = stored.summary as SummarizeOutputT;
     } catch (error) {
-      console.error("[summarize] summary persistence failed", error);
+      logServerError("[summarize] summary persistence failed", error);
       return {
         ok: false,
         stage: "persistence",

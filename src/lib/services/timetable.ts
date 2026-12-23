@@ -1,3 +1,4 @@
+import { logServerError } from "@/lib/server-log";
 import "server-only";
 import { expandWeekly } from "@/lib/class-weeks";
 import type { GenerateUsage } from "@/lib/claude";
@@ -470,7 +471,7 @@ export async function confirmTimetable(input: {
       .eq("owner_id", input.ownerId)
       .maybeSingle();
     if (error) {
-      console.error("[timetable] material lookup failed", error.message);
+      logServerError("[timetable] material lookup failed", error.message);
       return {
         ok: false,
         error: "자료를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
@@ -513,7 +514,7 @@ export async function confirmTimetable(input: {
     .eq("category", "semester")
     .eq("term_start", semester.termStart);
   if (termCoursesError) {
-    console.error("[timetable] term courses query failed", termCoursesError.message);
+    logServerError("[timetable] term courses query failed", termCoursesError.message);
     return { ok: false, error: "기존 시간표를 확인하지 못했어요. 잠시 후 다시 시도해 주세요." };
   }
 
@@ -530,7 +531,7 @@ export async function confirmTimetable(input: {
       .eq("kind", "class")
       .in("course_id", termCourseIds);
     if (error) {
-      console.error("[timetable] existing events query failed", error.message);
+      logServerError("[timetable] existing events query failed", error.message);
       return {
         ok: false,
         error: "기존 수업 일정을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
@@ -546,7 +547,7 @@ export async function confirmTimetable(input: {
       .eq("kind", "class")
       .eq("source_material_id", input.sourceMaterialId);
     if (error) {
-      console.error("[timetable] uploaded events query failed", error.message);
+      logServerError("[timetable] uploaded events query failed", error.message);
       return {
         ok: false,
         error: "기존에 업로드한 일정을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
@@ -586,7 +587,7 @@ export async function confirmTimetable(input: {
         credits: c.credits ?? null,
       });
     } catch (error) {
-      console.error("[timetable] course upsert failed", error);
+      logServerError("[timetable] course upsert failed", error);
       return {
         ok: false,
         error: studentMessage(error, "강의를 저장하지 못했어요. 잠시 후 다시 시도해 주세요."),
@@ -622,7 +623,7 @@ export async function confirmTimetable(input: {
     const chunk = eventRows.slice(i, i + CHUNK);
     const { data, error } = await admin.from("events").insert(chunk).select("id");
     if (error) {
-      console.error("[timetable] events insert failed", error.message);
+      logServerError("[timetable] events insert failed", error.message);
       await deleteEventIds(admin, input.ownerId, insertedEventIds);
       return { ok: false, error: "수업 일정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
     }
@@ -634,7 +635,7 @@ export async function confirmTimetable(input: {
   if (oldDeleteError) {
     // 교체 실패 시 방금 만든 일정만 되돌려 기존 시간표가 계속 보이게 한다.
     await deleteEventIds(admin, input.ownerId, insertedEventIds);
-    console.error("[timetable] old events delete failed", oldDeleteError);
+    logServerError("[timetable] old events delete failed", oldDeleteError);
     return { ok: false, error: "기존 시간표를 교체하지 못했어요. 잠시 후 다시 시도해 주세요." };
   }
 
@@ -649,7 +650,7 @@ export async function confirmTimetable(input: {
       .eq("owner_id", input.ownerId)
       .in("id", removedCourseIds);
     if (error) {
-      console.error("[timetable] removed course cleanup failed", error.message);
+      logServerError("[timetable] removed course cleanup failed", error.message);
       return {
         ok: false,
         error: "이전 강의 시간표를 정리하지 못했어요. 잠시 후 다시 시도해 주세요.",
@@ -756,7 +757,7 @@ async function upsertCourse(opts: {
       .eq("id", existing.id)
       .eq("owner_id", opts.ownerId);
     if (error) {
-      console.error("[timetable] courses update failed", error.message);
+      logServerError("[timetable] courses update failed", error.message);
       throw new Error("강의를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
     }
     return existing.id;
@@ -780,7 +781,7 @@ async function upsertCourse(opts: {
     .select("id")
     .single();
   if (error || !created) {
-    console.error("[timetable] courses insert failed", error?.message);
+    logServerError("[timetable] courses insert failed", error?.message);
     throw new Error("강의를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
   }
   return created.id;

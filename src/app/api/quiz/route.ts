@@ -4,6 +4,7 @@ import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { ParserRejectedError, parseDocument } from "@/lib/parsers";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
+import { logServerError } from "@/lib/server-log";
 import { runExamExtract } from "@/lib/services/exam-extract";
 import { type Difficulty, runQuizGeneration } from "@/lib/services/quiz";
 import { storeMaterialFile } from "@/lib/storage";
@@ -81,7 +82,7 @@ export async function POST(
   try {
     form = await req.formData();
   } catch (e) {
-    console.error("[/api/quiz] formData parse failed", e);
+    logServerError("[/api/quiz] formData parse failed", e);
     return NextResponse.json(
       {
         ok: false,
@@ -149,7 +150,7 @@ export async function POST(
       mimeType: file.type,
     });
   } catch (e) {
-    console.error("[upload] store failed", e);
+    logServerError("[upload] store failed", e);
     return NextResponse.json(
       {
         ok: false,
@@ -179,7 +180,7 @@ export async function POST(
         warnings: [message],
       };
     } else {
-      console.error("[upload] parse failed", e);
+      logServerError("[upload] parse failed", e);
       return NextResponse.json(
         {
           ok: false,
@@ -215,7 +216,7 @@ export async function POST(
     .single();
 
   if (materialErr || !material) {
-    console.error("[upload] material insert failed", materialErr);
+    logServerError("[upload] material insert failed", materialErr);
     return NextResponse.json(
       { ok: false, error: "자료를 저장하지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },
@@ -232,7 +233,7 @@ export async function POST(
       sanitizedText: parsed.sanitizedText,
       pageCount: parsed.pageCount ?? null,
     });
-    if (!extracted.ok) console.error("[/api/quiz] exam extract failed", extracted.error);
+    if (!extracted.ok) logServerError("[/api/quiz] exam extract failed", extracted.error);
     if (!extracted.ok)
       return NextResponse.json(
         {
@@ -302,7 +303,7 @@ export async function POST(
   }
 
   if (!result.ok) {
-    console.error("[/api/quiz] generation failed", result.error);
+    logServerError("[/api/quiz] generation failed", result.error);
     return NextResponse.json(
       {
         ok: false,

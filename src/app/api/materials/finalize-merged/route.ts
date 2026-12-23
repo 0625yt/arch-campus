@@ -12,6 +12,7 @@ import {
 import { recordUploadFailure } from "@/lib/data/operation-incidents";
 import { detectMergeMode, mergeAsText, mergePdfs } from "@/lib/merge-files";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
+import { logServerError } from "@/lib/server-log";
 import { dispatchMaterialJob } from "@/lib/services/dispatch-material-job";
 import type { Difficulty } from "@/lib/services/quiz";
 import { downloadMaterialFile, uploadMergedPdf } from "@/lib/storage";
@@ -377,7 +378,7 @@ export async function POST(
         })),
       );
     } catch (e) {
-      console.error("[materials.finalize] original download failed", e);
+      logServerError("[materials.finalize] original download failed", e);
       const errMsg = "원본 파일을 읽지 못했어요. 다시 올려 주세요.";
       await Promise.all(uploadJobs.map(({ job }) => markBgJobError(job.id, ownerId, errMsg)));
       return;
@@ -390,7 +391,7 @@ export async function POST(
           ? await mergePdfs(downloaded, ownerId)
           : await mergeAsText(downloaded, ownerId);
     } catch (e) {
-      console.error("[materials.finalize-merged] merge failed", e);
+      logServerError("[materials.finalize-merged] merge failed", e);
       const errMsg = studentMessage(
         e,
         "파일을 합치지 못했어요. 각각 등록하거나 다시 시도해 주세요.",

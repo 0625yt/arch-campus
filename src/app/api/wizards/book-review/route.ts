@@ -4,6 +4,7 @@ import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { enqueueJob, markJobDone, markJobError, markJobRunning } from "@/lib/data/jobs";
 import { guardRateLimit } from "@/lib/ratelimit";
+import { logServerError } from "@/lib/server-log";
 import { runBookReview } from "@/lib/services/book-review";
 import { studentMessage } from "@/lib/student-error";
 
@@ -81,7 +82,7 @@ export async function POST(req: Request): Promise<NextResponse> {
       });
 
       if (!result.ok) {
-        console.error("[wizards.book-review] job failed", result.error);
+        logServerError("[wizards.book-review] job failed", result.error);
         await markJobError({
           jobId: job.id,
           ownerId,
@@ -102,7 +103,7 @@ export async function POST(req: Request): Promise<NextResponse> {
         costUsd: result.costUsd,
       });
     } catch (e) {
-      console.error("[wizards.book-review] job failed", e);
+      logServerError("[wizards.book-review] job failed", e);
       const msg = studentMessage(e, "독후감 초안을 만들지 못했어요. 다시 시도해 주세요.");
       await markJobError({ jobId: job.id, ownerId, errorMessage: msg });
     }

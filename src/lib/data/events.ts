@@ -1,3 +1,4 @@
+import { logServerError } from "@/lib/server-log";
 import "server-only";
 import { isImportedClassInsideCourseTerm } from "@/lib/course-term";
 import { kstDateKey, kstStartOfDay } from "@/lib/kst";
@@ -133,7 +134,7 @@ export async function listEventsBetween(opts: {
     .order("starts_at", { ascending: true });
 
   if (error) {
-    console.error("[events] range query failed", error.message);
+    logServerError("[events] range query failed", error.message);
     throw new Error("일정을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
   }
   if (!data) return [];

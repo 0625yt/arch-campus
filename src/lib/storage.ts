@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { logServerError } from "@/lib/server-log";
 import { assertStorageQuota } from "./storage-quota";
 import { getAdminSupabase } from "./supabase/admin";
 import { isOwnedMaterialPath } from "./upload-policy";
@@ -44,7 +45,7 @@ export async function storeMaterialFile(opts: {
     upsert: false,
   });
   if (error) {
-    console.error("[storage] upload failed", error.message);
+    logServerError("[storage] upload failed", error.message);
     throw new Error("파일을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
   }
 
@@ -66,7 +67,7 @@ export async function downloadMaterialFile(
   const admin = getAdminSupabase();
   const { data, error } = await admin.storage.from(BUCKET).download(storagePath);
   if (error || !data) {
-    console.error("[storage] download failed", error?.message ?? "no data");
+    logServerError("[storage] download failed", error?.message ?? "no data");
     throw new Error("파일을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
   }
   return new Uint8Array(await data.arrayBuffer());
@@ -92,7 +93,7 @@ export async function createSignedReadUrl(opts: {
   const ttl = opts.ttlSec ?? 3600;
   const { data, error } = await admin.storage.from(BUCKET).createSignedUrl(opts.storagePath, ttl);
   if (error || !data) {
-    console.error("[storage] signed read URL failed", error?.message ?? "no data");
+    logServerError("[storage] signed read URL failed", error?.message ?? "no data");
     throw new Error("파일 링크를 만들지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
   }
   if (!opts.downloadName) return data.signedUrl;
@@ -139,7 +140,7 @@ export async function createMaterialUploadUrl(opts: {
   const { data, error } = await admin.storage.from(BUCKET).createSignedUploadUrl(storagePath);
 
   if (error || !data) {
-    console.error("[storage] signed upload URL failed", error?.message ?? "no data");
+    logServerError("[storage] signed upload URL failed", error?.message ?? "no data");
     throw new Error("파일 업로드를 준비하지 못했어요. 잠시 후 다시 시도해 주세요.", {
       cause: error,
     });
@@ -171,7 +172,7 @@ export async function uploadMergedPdf(opts: {
     upsert: true,
   });
   if (error) {
-    console.error("[storage] merged PDF upload failed", error.message);
+    logServerError("[storage] merged PDF upload failed", error.message);
     throw new Error("합친 PDF를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
   }
   return { storagePath };

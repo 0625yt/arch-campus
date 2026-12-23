@@ -1,3 +1,4 @@
+import { logServerError } from "@/lib/server-log";
 import "server-only";
 import { APICallError } from "ai";
 import {
@@ -446,7 +447,7 @@ export async function organizeLectureNotes(opts: {
     });
     return { notes, costUsd, materialIds: materials.map((m) => m.id), failed };
   } catch (error) {
-    console.error("[lecture] organize failed", error);
+    logServerError("[lecture] organize failed", error);
     return {
       notes: { ...fallbackLectureNotes(opts.segments, opts.bookmarks), materials },
       costUsd: 0,
@@ -548,7 +549,7 @@ export async function processLectureRecording(opts: {
           : null,
     });
   } catch (error) {
-    console.error("[lecture] processing failed", error);
+    logServerError("[lecture] processing failed", error);
     await save({
       status: "error",
       stage: null,

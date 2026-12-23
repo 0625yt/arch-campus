@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ZodError, z } from "zod";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
+import { logServerError } from "@/lib/server-log";
 import { confirmTimetable } from "@/lib/services/timetable";
 import { studentMessage } from "@/lib/student-error";
 import { isValidTimeRange } from "@/lib/timetable-validation";
@@ -87,7 +88,7 @@ export async function POST(
   });
 
   if (!result.ok) {
-    console.error("[timetable.confirm] failed", result.error);
+    logServerError("[timetable.confirm] failed", result.error);
     return NextResponse.json(
       {
         ok: false,

@@ -1,3 +1,4 @@
+import { logServerError } from "@/lib/server-log";
 import "server-only";
 import {
   kstMonthStartIso,
@@ -113,7 +114,7 @@ export async function listLectureRecordings(opts: {
     .order("recorded_at", { ascending: false })
     .limit(200);
   if (error) {
-    console.error("[lecture] list query failed", error.message);
+    logServerError("[lecture] list query failed", error.message);
     throw new Error("녹음 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
   }
   return (data ?? []).map(toSummary);
@@ -130,7 +131,7 @@ export async function getLectureRecording(opts: {
     .eq("id", opts.id)
     .maybeSingle();
   if (error) {
-    console.error("[lecture] recording query failed", error.message);
+    logServerError("[lecture] recording query failed", error.message);
     throw new Error("녹음을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
   }
   if (!data) return null;
@@ -155,7 +156,7 @@ export async function getLectureRow(ownerId: string, id: string): Promise<Row | 
     .eq("id", id)
     .maybeSingle();
   if (error) {
-    console.error("[lecture] recording query failed", error.message);
+    logServerError("[lecture] recording query failed", error.message);
     throw new Error("녹음을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
   }
   return data;
@@ -179,7 +180,7 @@ export async function updateLectureRow(
   if (claimedAt) query = query.eq("processing_started_at", claimedAt);
   const { error } = await query;
   if (error) {
-    console.error("[lecture] status update failed", error.message);
+    logServerError("[lecture] status update failed", error.message);
     throw new Error("녹음 상태를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
   }
 }
@@ -215,7 +216,7 @@ export async function claimLectureForProcessing(
     )
     .select("id");
   if (error) {
-    console.error("[lecture] processing claim failed", error.message);
+    logServerError("[lecture] processing claim failed", error.message);
     throw new Error("정리 작업을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
   }
   return (data ?? []).length === 1 ? now.toISOString() : null;
@@ -273,7 +274,7 @@ export async function claimLectureTranscription(
     p_stale_before: new Date(now.getTime() - LECTURE_STALE_MS).toISOString(),
   });
   if (error) {
-    console.error("[lecture] processing claim failed", error.message);
+    logServerError("[lecture] processing claim failed", error.message);
     throw new Error("정리 작업을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
   }
   const row = data?.[0];
@@ -398,7 +399,7 @@ export async function listCourseMaterialsForLecture(ownerId: string, courseId: s
     .order("uploaded_at", { ascending: false })
     .limit(40);
   if (error) {
-    console.error("[lecture] materials query failed", error.message);
+    logServerError("[lecture] materials query failed", error.message);
     throw new Error("강의자료를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
   }
   return data ?? [];

@@ -4,6 +4,7 @@ import { ZodError, z } from "zod";
 import { COURSE_GRADES, SEMESTER_TERMS } from "@/lib/academic";
 import { tryGetOwnerId } from "@/lib/auth";
 import { type CourseListItem, listCoursesWithMaterialCount } from "@/lib/data/materials";
+import { logServerError } from "@/lib/server-log";
 import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
@@ -147,7 +148,7 @@ export async function POST(req: Request): Promise<NextResponse<CreateOk | ErrRes
     .single();
 
   if (error || !created) {
-    console.error("[courses] create failed", error);
+    logServerError("[courses] create failed", error);
     return NextResponse.json(
       { ok: false, error: "과목을 만들지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },

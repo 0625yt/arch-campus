@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
+import { logServerError } from "@/lib/server-log";
 import { createSignedReadUrl } from "@/lib/storage";
 import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -60,7 +61,7 @@ export async function GET(
     const url = await createSignedReadUrl({ storagePath: path, ownerId });
     return NextResponse.json({ ok: true, url });
   } catch (e) {
-    console.error("[materials.original-url] failed", e);
+    logServerError("[materials.original-url] failed", e);
     return NextResponse.json(
       {
         ok: false,

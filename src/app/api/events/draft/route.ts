@@ -17,6 +17,7 @@ import { supportedEventWeight } from "@/lib/event-weight";
 import { kstDateKey, kstDateKeyToIso, kstTimeLabel } from "@/lib/kst";
 import { loadPrompt } from "@/lib/prompts";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
+import { logServerError } from "@/lib/server-log";
 import { studentMessage } from "@/lib/student-error";
 
 export const runtime = "nodejs";
@@ -167,7 +168,7 @@ export async function POST(
       temperature: 0.2,
     });
   } catch (e) {
-    console.error("[events.draft] generate failed", e);
+    logServerError("[events.draft] generate failed", e);
     return NextResponse.json(
       {
         ok: false,

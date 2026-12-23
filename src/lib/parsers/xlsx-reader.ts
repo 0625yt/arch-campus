@@ -1,5 +1,6 @@
 import { DOMParser, type Element } from "@xmldom/xmldom";
 import { type Unzipped, unzipSync } from "fflate";
+import { logServerError } from "@/lib/server-log";
 import { type ParseBytes, toUint8Array } from "./types";
 
 /**
@@ -158,7 +159,7 @@ function unzipXlsx(bytes: Uint8Array): Unzipped {
     });
   } catch (e) {
     if (e instanceof XlsxReadError) throw e;
-    console.error("[parsers.xlsx] unzip failed", e);
+    logServerError("[parsers.xlsx] unzip failed", e);
     throw new XlsxReadError("Excel 파일을 열지 못했어요. 파일이 손상되지 않았는지 확인해 주세요.", {
       cause: e,
     });
@@ -172,7 +173,7 @@ function parseXml(data: Uint8Array): Element {
     doc = new DOMParser({
       onError: (level, message) => {
         if (level !== "fatalError") return;
-        console.error("[parsers.xlsx] XML parse failed", message);
+        logServerError("[parsers.xlsx] XML parse failed", message);
         throw new XlsxReadError(
           "Excel 파일을 열지 못했어요. 파일이 손상되지 않았는지 확인해 주세요.",
         );
@@ -180,7 +181,7 @@ function parseXml(data: Uint8Array): Element {
     }).parseFromString(text, "text/xml");
   } catch (e) {
     if (e instanceof XlsxReadError) throw e;
-    console.error("[parsers.xlsx] XML parse failed", e);
+    logServerError("[parsers.xlsx] XML parse failed", e);
     throw new XlsxReadError("Excel 파일을 열지 못했어요. 파일이 손상되지 않았는지 확인해 주세요.", {
       cause: e,
     });

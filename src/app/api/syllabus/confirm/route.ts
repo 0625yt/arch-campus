@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ZodError, z } from "zod";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { validateEventRange } from "@/lib/calendar-event-time";
+import { logServerError } from "@/lib/server-log";
 import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
@@ -99,7 +100,7 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
       .eq("owner_id", ownerId)
       .maybeSingle();
     if (materialErr) {
-      console.error("[syllabus.confirm]", materialErr);
+      logServerError("[syllabus.confirm]", materialErr);
       return NextResponse.json(
         { ok: false, error: "자료를 확인하지 못했어요. 잠시 후 다시 시도해 주세요." },
         { status: 500 },
@@ -182,7 +183,7 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
 
   const { error } = await admin.from("events").insert(rows);
   if (error) {
-    console.error("[syllabus.confirm]", error);
+    logServerError("[syllabus.confirm]", error);
     return NextResponse.json(
       { ok: false, error: "일정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },

@@ -6,6 +6,7 @@ import { MAX_STYLES_PER_REQUEST, STYLE_ORDER, type SummaryStyle } from "@/lib/ma
 import { ParserRejectedError, parseDocument } from "@/lib/parsers";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
 import type { SummarizeOutputT } from "@/lib/schemas";
+import { logServerError } from "@/lib/server-log";
 import { runSummarize } from "@/lib/services/summarize";
 import { storeMaterialFile } from "@/lib/storage";
 import { StorageQuotaError } from "@/lib/storage-quota";
@@ -106,7 +107,7 @@ export async function POST(
       mimeType: file.type,
     });
   } catch (e) {
-    console.error("[upload] store failed", e);
+    logServerError("[upload] store failed", e);
     return NextResponse.json(
       {
         ok: false,
@@ -136,7 +137,7 @@ export async function POST(
         warnings: [message],
       };
     } else {
-      console.error("[upload] parse failed", e);
+      logServerError("[upload] parse failed", e);
       return NextResponse.json(
         {
           ok: false,
@@ -172,7 +173,7 @@ export async function POST(
     .single();
 
   if (materialErr || !material) {
-    console.error("[upload] material insert failed", materialErr);
+    logServerError("[upload] material insert failed", materialErr);
     return NextResponse.json(
       { ok: false, error: "자료를 저장하지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },
@@ -199,7 +200,7 @@ export async function POST(
   }
 
   if (!result.ok) {
-    console.error("[/api/summarize] failed", result.error);
+    logServerError("[/api/summarize] failed", result.error);
     // ai 호출 실패·검증 실패 둘 다 클라이언트가 fix 못 함 → 502 통일
     return NextResponse.json(
       {

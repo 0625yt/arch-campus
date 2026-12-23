@@ -4,6 +4,7 @@ import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { apiConsentMissing } from "@/lib/data/consent";
 import { recordUploadFailure } from "@/lib/data/operation-incidents";
 import { checkRateLimit } from "@/lib/ratelimit";
+import { logServerError } from "@/lib/server-log";
 import { createMaterialUploadUrl } from "@/lib/storage";
 import { assertStorageQuota, StorageQuotaError } from "@/lib/storage-quota";
 import { studentMessage } from "@/lib/student-error";
@@ -132,7 +133,7 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
       stage: "upload-url",
       message,
     });
-    console.error("[materials.upload-url] failed", e);
+    logServerError("[materials.upload-url] failed", e);
     return NextResponse.json(
       {
         ok: false,

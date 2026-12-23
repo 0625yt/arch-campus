@@ -1,3 +1,4 @@
+import { logServerError } from "@/lib/server-log";
 import "server-only";
 import {
   type AiUsageAggregateRow,
@@ -23,7 +24,7 @@ export async function getMonthlyAiUsage(options: {
   });
 
   if (error) {
-    console.error("[ai-usage] monthly usage read failed", error.message);
+    logServerError("[ai-usage] monthly usage read failed", error.message);
     throw new Error("월간 AI 사용량을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.", {
       cause: error,
     });
@@ -76,7 +77,7 @@ export async function reserveMonthlyAiBudget(options: {
   });
 
   if (error) {
-    console.error("[ai-usage] budget reservation failed", error.message);
+    logServerError("[ai-usage] budget reservation failed", error.message);
     throw new Error("월간 AI 비용을 예약하지 못했어요. 잠시 후 다시 시도해 주세요.", {
       cause: error,
     });

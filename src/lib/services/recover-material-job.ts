@@ -1,3 +1,4 @@
+import { logServerError } from "@/lib/server-log";
 import "server-only";
 import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { reserveMonthlyAiBudget } from "@/lib/data/ai-usage";
@@ -226,7 +227,7 @@ export async function runRecoveredMaterialJob(job: JobView): Promise<void> {
     });
     if (!result.ok) throw new Error(result.error);
   } catch (error) {
-    console.error("[recover-material-job] retry failed", error);
+    logServerError("[recover-material-job] retry failed", error);
     await markJobError({
       ...execution,
       errorMessage: studentMessage(error, "자동 재시도에 실패했어요. 다시 시도해 주세요."),

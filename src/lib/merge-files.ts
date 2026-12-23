@@ -1,3 +1,4 @@
+import { logServerError } from "@/lib/server-log";
 import "server-only";
 import { PDFDocument } from "pdf-lib";
 import { parseDocument } from "@/lib/parsers";
@@ -61,7 +62,7 @@ export async function mergePdfs(files: MergeInputFile[], ownerId?: string): Prom
       const pages = await out.copyPages(src, src.getPageIndices());
       for (const p of pages) out.addPage(p);
     } catch (e) {
-      console.error("[merge-files] pdf merge failed", e);
+      logServerError("[merge-files] pdf merge failed", e);
       throw new Error(
         `${f.filename}: PDF를 합치지 못했어요. 파일이 손상되지 않았는지 확인해 주세요.`,
         { cause: e },
@@ -80,7 +81,7 @@ export async function mergePdfs(files: MergeInputFile[], ownerId?: string): Prom
   try {
     mergedBytes = await out.save();
   } catch (e) {
-    console.error("[merge-files] merged pdf save failed", e);
+    logServerError("[merge-files] merged pdf save failed", e);
     warnings.push("PDF를 하나로 합치지 못해 텍스트만 합쳐 정리해요.");
     const textFallback = await mergeAsText(files, ownerId);
     return { ...textFallback, warnings: [...warnings, ...textFallback.warnings] };
@@ -137,7 +138,7 @@ export async function mergeAsText(
       sanitizedParts.push(header + parsed.sanitizedText);
       warnings.push(...parsed.warnings.map((w) => `${f.filename}: ${w}`));
     } catch (e) {
-      console.error("[merge-files] parse failed", e);
+      logServerError("[merge-files] parse failed", e);
       const msg = studentMessage(
         e,
         "파일을 읽지 못했어요. 파일이 손상되지 않았는지 확인해 주세요.",
