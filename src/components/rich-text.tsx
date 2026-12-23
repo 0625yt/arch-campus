@@ -1,5 +1,8 @@
 "use client";
 
+// The stylesheet stays static (small; its fonts download only when a formula uses them) so a
+// server-rendered formula is styled before the KaTeX script arrives.
+import "katex/dist/katex.min.css";
 import { Fragment, lazy, Suspense, useMemo } from "react";
 import { keyedItems } from "@/lib/keyed-items";
 import {
@@ -38,7 +41,7 @@ export function RichText({ text, className }: { text: string; className?: string
   );
 }
 
-// KaTeX (about 95KB with its CSS) loads only when a text actually holds a formula, so plain
+// The KaTeX script (about 85KB gzipped) loads only when a text actually holds a formula, so plain
 // question and review screens skip it. Server rendering still prints the formula, and while
 // the chunk loads on the client the formula shows as typed.
 const LazyInlineMath = lazy(() =>

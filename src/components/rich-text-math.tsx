@@ -2,7 +2,6 @@
 
 import katex from "katex";
 import "katex/contrib/mhchem";
-import "katex/dist/katex.min.css";
 import { useMemo } from "react";
 import { KATEX_OPTIONS } from "@/lib/rich-text";
 
