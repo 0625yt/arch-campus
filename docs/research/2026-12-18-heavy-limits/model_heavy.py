@@ -2,8 +2,10 @@
 Question: students who summarize 50+ materials and solve 500+ generated questions a month must fit,
 and every plan must stay profitable even at its limit.
 Unit costs: model_option1.py updated with docs/audit/2026-12-18-model-refresh.md (question 1.6,
-recording hour 117, syllabus 167) and the exam-grade quiz estimate (10-question set ~38 incl.
-solve-first + independent re-solve). Re-practising saved questions and wrong-answer loops use no AI.
+syllabus 167), the 2026-12-23 recheck (recording hour 337: Gemini Transcribe 1's first production
+run cost about 228 KRW for 45 minutes plus about 25 for the notes) and the exam-paper quiz estimate
+(10-question set about 38 incl. solve-first + independent re-solve on Haiku 5.5 / 3.5 Flash-Lite).
+Re-practising saved questions and wrong-answer loops use no AI. Summaries keep the conservative 56.
 Run: python3 model_heavy.py
 """
 import contextlib, io, runpy
@@ -12,7 +14,7 @@ from pathlib import Path
 with contextlib.redirect_stdout(io.StringIO()):
     g = runpy.run_path(str(Path(__file__).resolve().parents[1] / "2026-12-13-pricing" / "model_option1.py"))
 U, net, fixed = g["U"], g["net"], g["fixed"]
-U.update(question=1.6, rec_hour_server=117, syllabus_month=167, quiz10=38)
+U.update(question=1.6, rec_hour_server=337, syllabus_month=167, quiz10=38)
 cost = g["cost"]  # reads the updated U
 
 # name: (month, semester, own-AI month, own-AI semester, limits)
@@ -20,9 +22,9 @@ cost = g["cost"]  # reads the updated U
 PLANS = {
     "free_now":  (0, 0, 0, 0, dict(mat_server=2, q=15, quiz=1, grade=2, nl=10)),
     "plus_now":  (9900, 36900, 6900, 25900, dict(mat_server=24, q=200, quiz=20, grade=40, wizard=5, cram=6, rec_server=5, nl=20)),
-    "plus_new":  (9900, 36900, 6900, 25900, dict(mat_server=50, q=300, quiz=30, grade=60, wizard=5, cram=6, rec_server=5, nl=30)),
+    "plus_new":  (9900, 36900, 6900, 25900, dict(mat_server=50, q=300, quiz=30, grade=60, wizard=5, cram=6, rec_server=4, nl=30)),
     "max_now":   (19900, 0, 13900, 0, dict(mat_server=36, q=350, quiz=36, grade=72, wizard=10, cram=10, rec_server=15, nl=25)),
-    "max_new":   (19900, 0, 13900, 0, dict(mat_server=100, q=700, quiz=80, grade=160, wizard=10, cram=10, rec_server=15, nl=40)),
+    "max_new":   (19900, 0, 13900, 0, dict(mat_server=100, q=600, quiz=80, grade=160, wizard=10, cram=10, rec_server=10, nl=40)),
 }
 
 def half(p):
@@ -48,11 +50,11 @@ print(f"\n== 헤비 학생(자료 50개 요약, 문제 500개, 질문 300회) �
 AVG = {
     "plus_new": [(.30, dict(mat_server=6, q=40, quiz=5, grade=10, wizard=1, rec_server=1, nl=8)),
                  (.45, dict(mat_server=15, q=90, quiz=14, grade=28, wizard=2, cram=1, rec_server=3, nl=12)),
-                 (.20, dict(mat_server=30, q=180, quiz=22, grade=44, wizard=4, cram=3, rec_server=5, nl=20)),
+                 (.20, dict(mat_server=30, q=180, quiz=22, grade=44, wizard=4, cram=3, rec_server=4, nl=20)),
                  (.05, PLANS["plus_new"][4])],
     "max_new": [(.30, dict(mat_server=20, q=150, quiz=20, grade=40, wizard=3, cram=2, rec_server=5, nl=12)),
-                (.45, dict(mat_server=45, q=350, quiz=45, grade=90, wizard=6, cram=4, rec_server=10, nl=20)),
-                (.20, dict(mat_server=70, q=500, quiz=60, grade=120, wizard=9, cram=7, rec_server=14, nl=30)),
+                (.45, dict(mat_server=45, q=350, quiz=45, grade=90, wizard=6, cram=4, rec_server=8, nl=20)),
+                (.20, dict(mat_server=70, q=500, quiz=60, grade=120, wizard=9, cram=7, rec_server=10, nl=30)),
                 (.05, PLANS["max_new"][4])],
 }
 print("\n== 평균 1명 (원) ==")
