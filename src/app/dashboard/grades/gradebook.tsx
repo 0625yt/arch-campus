@@ -25,6 +25,7 @@ import type { SemesterGoal } from "@/lib/data/semester-goals";
 import {
   type GradeValues,
   onGradeSaveStatus,
+  onGradesSaved,
   pendingGradeEdits,
   type SaveStatus,
   saveGradeEdits,
@@ -46,6 +47,15 @@ export function Gradebook({
   const goal = initialGoal ?? { targetGpa: null, targetCredits: null, reflection: null };
   const [adding, setAdding] = useState(false);
   useEffect(() => setCourses(initialCourses), [initialCourses]);
+  useEffect(
+    () =>
+      onGradesSaved((courseId, saved) =>
+        setCourses((current) =>
+          current.map((item) => (item.id === courseId ? applySavedGrades(item, saved) : item)),
+        ),
+      ),
+    [],
+  );
 
   const selected = parseAcademicTermKey(selectedKey) ?? inferAcademicTerm();
   const terms = useMemo(() => buildTermOptions(courses, selected), [courses, selected]);
@@ -138,17 +148,7 @@ export function Gradebook({
               <span />
             </div>
             {termCourses.map((course) => (
-              <GradeRow
-                key={course.id}
-                course={course}
-                onSaved={(saved) =>
-                  setCourses((current) =>
-                    current.map((item) =>
-                      item.id === course.id ? applySavedGrades(item, saved) : item,
-                    ),
-                  )
-                }
-              />
+              <GradeRow key={course.id} course={course} />
             ))}
           </div>
         ) : (
@@ -197,13 +197,7 @@ function Stat({ label, value }: { label: string; value: string }) {
  * One course: name on top, then credits / target / grade side by side with visible labels.
  * Every change saves on its own (no per-row save button), through grade-save-queue.
  */
-function GradeRow({
-  course,
-  onSaved,
-}: {
-  course: CourseListItem;
-  onSaved: (saved: Partial<GradeValues>) => void;
-}) {
+function GradeRow({ course }: { course: CourseListItem }) {
   // Edits still on their way (or failed) win over the course row, e.g. after a term switch.
   const [values, setValues] = useState<GradeValues>(() => ({
     credits: String(course.credits ?? 3),
@@ -226,7 +220,10 @@ function GradeRow({
 
   function change(patch: Partial<GradeValues>) {
     setValues((current) => ({ ...current, ...patch }));
-    void saveGradeEdits(course.id, patch, onSaved);
+    // Older courses have no credits yet but show the default; save what the student sees, or
+    // the course would stay out of the GPA.
+    const edits = course.credits == null ? { credits: values.credits, ...patch } : patch;
+    void saveGradeEdits(course.id, edits);
   }
 
   const meta = [course.professor, course.location].filter(Boolean).join(", ");

@@ -17,6 +17,16 @@ export type SaveStatus = "idle" | "saving" | "saved" | "error";
 type Queue = { running: boolean; unsaved: Partial<GradeValues> };
 const queues = new Map<string, Queue>();
 const listeners = new Map<string, (status: SaveStatus) => void>();
+type SavedListener = (courseId: string, saved: Partial<GradeValues>) => void;
+const savedListeners = new Set<SavedListener>();
+
+/** Tells the gradebook on screen now, even when an earlier one started the request. */
+export function onGradesSaved(listener: SavedListener) {
+  savedListeners.add(listener);
+  return () => {
+    savedListeners.delete(listener);
+  };
+}
 
 export function pendingGradeEdits(courseId: string): {
   values: Partial<GradeValues>;
@@ -35,11 +45,7 @@ export function onGradeSaveStatus(courseId: string, listener: (status: SaveStatu
 }
 
 /** Adds `patch` to the unsaved edits and sends them, one request at a time. */
-export async function saveGradeEdits(
-  courseId: string,
-  patch: Partial<GradeValues>,
-  onSaved: (saved: Partial<GradeValues>) => void,
-) {
+export async function saveGradeEdits(courseId: string, patch: Partial<GradeValues>) {
   const queue = queues.get(courseId) ?? { running: false, unsaved: {} };
   queues.set(courseId, queue);
   queue.unsaved = { ...queue.unsaved, ...patch };
@@ -55,7 +61,7 @@ export async function saveGradeEdits(
           ([key, value]) => sending[key as keyof GradeValues] !== value,
         ),
       );
-      onSaved(sending);
+      for (const listener of savedListeners) listener(courseId, sending);
     } else if (queue.unsaved === sending) {
       // Failed and nothing changed meanwhile: keep the edits and let the student retry.
       queue.running = false;
