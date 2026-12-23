@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { ASSIGNMENT_BRIEF_MAX_CHARS, AssignmentSource } from "@/lib/assignment-workspace";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
@@ -38,7 +39,7 @@ export async function POST(request: Request) {
       { error: "과제 안내를 42,000자 이내로 넣어 주세요." },
       { status: 400 },
     );
-  const blocked = await guardRateLimit("ai", ownerId);
+  const blocked = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.wizard });
   if (blocked) return blocked;
   try {
     const { brief, modelId } = await readAssignmentBrief(ownerId, body.data.documents);

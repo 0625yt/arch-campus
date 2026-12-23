@@ -6,10 +6,10 @@ import {
   type AssignmentSourceT,
 } from "@/lib/assignment-workspace";
 import { estimateCost, generate, getModelVendor } from "@/lib/claude";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import { loadPrompt } from "@/lib/prompts";
 import { parseModelJson } from "@/lib/schemas";
 import { prepareWizardSources } from "@/lib/services/wizard-sources";
-import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export async function readAssignmentBrief(ownerId: string, documents: AssignmentSourceT[]) {
   const sources = prepareWizardSources(documents, "", { complete: true });
@@ -26,22 +26,19 @@ export async function readAssignmentBrief(ownerId: string, documents: Assignment
   try {
     brief = parseModelJson(AssignmentBrief, result.text);
   } finally {
-    const { error } = await getAdminSupabase()
-      .from("generations")
-      .insert({
-        owner_id: ownerId,
-        tool: "assignment-brief",
-        model_id: result.modelId,
-        model_provider: getModelVendor(result.modelId),
-        input_tokens: result.usage.inputTokens,
-        output_tokens: result.usage.outputTokens,
-        cache_read_tokens: result.usage.cacheReadTokens,
-        cache_creation_tokens: result.usage.cacheCreationTokens,
-        cost_usd: estimateCost(result.usage, result.modelId),
-        status: brief ? "ok" : "error",
-        payload: {},
-      });
-    if (error) console.warn("[assignment-brief] usage log failed", error.message);
+    await logGenerationUsage({
+      owner_id: ownerId,
+      tool: "assignment-brief",
+      model_id: result.modelId,
+      model_provider: getModelVendor(result.modelId),
+      input_tokens: result.usage.inputTokens,
+      output_tokens: result.usage.outputTokens,
+      cache_read_tokens: result.usage.cacheReadTokens,
+      cache_creation_tokens: result.usage.cacheCreationTokens,
+      cost_usd: estimateCost(result.usage, result.modelId),
+      status: brief ? "ok" : "error",
+      payload: {},
+    });
   }
   if (!brief) throw new Error("과제 안내를 정리하지 못했어요.");
   const verified = brief.requirements.flatMap<AssignmentBriefT["requirements"][number]>((item) => {

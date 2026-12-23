@@ -6,6 +6,7 @@ import {
   classifyMaterial,
 } from "@/lib/classify-material";
 import { estimateCost, generate, getModelVendor } from "@/lib/claude";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import { commitMaterialJobResult, type MaterialJobExecution } from "@/lib/data/material-job-result";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { MAX_STYLES_PER_REQUEST, STYLE_LABEL, type SummaryStyle } from "@/lib/material-policy";
@@ -807,8 +808,7 @@ async function logGeneration(opts: {
   payload?: Record<string, unknown>;
   tool?: "summarize" | "summary-verify";
 }): Promise<void> {
-  const admin = getAdminSupabase();
-  const { error } = await admin.from("generations").insert({
+  await logGenerationUsage({
     owner_id: opts.ownerId,
     material_id: opts.materialId,
     tool: opts.tool ?? "summarize",
@@ -823,7 +823,4 @@ async function logGeneration(opts: {
     error_message: opts.errorMessage ?? null,
     payload: opts.payload ?? {},
   });
-  if (error) {
-    console.error("generations 기록 실패:", error.message);
-  }
 }

@@ -1,6 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { runQuizJob, runSummarizeJob, stripExt } from "@/app/api/materials/route";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { pickRequestContext, recordAudit } from "@/lib/audit";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { enqueueJob } from "@/lib/data/jobs";
@@ -107,7 +108,7 @@ export async function POST(
 
   const uploadBlock = await guardRateLimit("upload", ownerId);
   if (uploadBlock) return uploadBlock;
-  const aiBlock = await guardRateLimit("ai", ownerId);
+  const aiBlock = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.material });
   if (aiBlock) return aiBlock;
 
   let body: z.infer<typeof Body>;

@@ -4,7 +4,8 @@ import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { apiConsentMissing } from "@/lib/data/consent";
 import { recordUploadFailure } from "@/lib/data/operation-incidents";
 import { createMaterialUploadUrl } from "@/lib/storage";
-import { validateMaterialUpload } from "@/lib/upload-policy";
+import { assertStorageQuota, StorageQuotaError } from "@/lib/storage-quota";
+import { MAX_UPLOAD_BYTES, validateMaterialUpload } from "@/lib/upload-policy";
 
 export const runtime = "nodejs";
 
@@ -70,6 +71,17 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
 
   const invalid = validateMaterialUpload({ name: body.filename, size: body.size });
   if (invalid) return NextResponse.json({ ok: false, error: invalid }, { status: 422 });
+
+  // The size is the client's word; the bucket caps one object at 60MB, and the next request
+  // counts what was really stored, so a wrong size can overshoot by at most one file.
+  try {
+    await assertStorageQuota(ownerId, body.size ?? MAX_UPLOAD_BYTES);
+  } catch (e) {
+    if (e instanceof StorageQuotaError) {
+      return NextResponse.json({ ok: false, error: e.message }, { status: e.status });
+    }
+    throw e;
+  }
 
   try {
     const target = await createMaterialUploadUrl({ ownerId, filename: body.filename });

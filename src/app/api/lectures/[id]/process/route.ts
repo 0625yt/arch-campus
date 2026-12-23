@@ -1,5 +1,6 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
+import { lectureReserveUsd } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import {
   claimLectureForProcessing,
@@ -71,7 +72,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     }
   }
 
-  const blocked = await guardRateLimit("ai", ownerId);
+  const blocked = await guardRateLimit("ai", ownerId, {
+    aiReserveUsd: lectureReserveUsd(row.duration_seconds, !hasTranscript),
+  });
   if (blocked) return blocked;
 
   let claimedAt: string | null;
@@ -89,7 +92,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         {
           ok: false,
           kind: "lecture-minutes",
-          error: `이번 달 받아쓰기 ${usage.limitMinutes}분 중 ${usage.usedMinutes}분을 썼어요. 실시간 받아쓰기로 정리하거나 다음 달에 이용해 주세요.`,
+          error:
+            usage.limitMinutes === 0
+              ? "지금 요금제에는 녹음 파일 받아쓰기가 없어요. 받아쓴 글(txt)을 올리면 정리해 드려요."
+              : `이번 달 받아쓰기 ${usage.limitMinutes}분 중 ${usage.usedMinutes}분을 썼어요. 실시간 받아쓰기로 정리하거나 다음 달에 이용해 주세요.`,
           usage,
         },
         { status: 429 },

@@ -1,5 +1,6 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { tryGetOwnerId } from "@/lib/auth";
 import { CourseExamProfile, examCoverage } from "@/lib/course-exam";
 import { examFail, examFailure } from "@/lib/course-exam-http";
@@ -61,7 +62,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         "자료가 확인되지 않은 문항이 있어요. 보완하거나 확인된 범위만 선택해주세요.",
         422,
       );
-    const blocked = await guardRateLimit("ai", ownerId);
+    const blocked = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.exam });
     if (blocked) return blocked;
     const { job, isNew } = await enqueueJob({
       ownerId,

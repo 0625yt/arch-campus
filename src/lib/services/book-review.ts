@@ -1,9 +1,9 @@
 import "server-only";
 import { estimateCost, generate, getModelVendor } from "@/lib/claude";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { loadPrompt } from "@/lib/prompts";
 import { BookReviewOutput, type BookReviewOutputT, parseModelJson, WATERMARK } from "@/lib/schemas";
-import { getAdminSupabase } from "@/lib/supabase/admin";
 import { breakdown } from "@/lib/tokens";
 
 /**
@@ -265,9 +265,8 @@ async function logGeneration(args: {
   errorMessage?: string;
   payload?: Record<string, unknown>;
 }): Promise<void> {
-  const admin = getAdminSupabase();
   const modelId = args.modelId ?? "unknown";
-  const { error } = await admin.from("generations").insert({
+  await logGenerationUsage({
     owner_id: args.ownerId,
     tool: "book-review",
     model_id: modelId,
@@ -281,7 +280,4 @@ async function logGeneration(args: {
     error_message: args.errorMessage ?? null,
     payload: args.payload ?? {},
   });
-  if (error) {
-    console.error("generations 기록 실패:", error.message);
-  }
 }

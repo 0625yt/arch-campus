@@ -1,4 +1,5 @@
 import "server-only";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { reserveMonthlyAiBudget } from "@/lib/data/ai-usage";
 import { apiConsentMissing } from "@/lib/data/consent";
 import { getExamProfile } from "@/lib/data/course-exams";
@@ -73,7 +74,10 @@ export async function runRecoveredMaterialJob(job: JobView): Promise<void> {
     // The initial upload already reserved budget; only automatic retries reserve again.
     const reservation =
       job.retryCount > 0
-        ? await reserveMonthlyAiBudget({ ownerId: job.ownerId })
+        ? await reserveMonthlyAiBudget({
+            ownerId: job.ownerId,
+            reserveUsd: job.tool === "quiz" ? AI_RESERVE_USD.quiz : AI_RESERVE_USD.summary,
+          })
         : { allowed: true };
     if (!reservation.allowed) {
       await markJobError({

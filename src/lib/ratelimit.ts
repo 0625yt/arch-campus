@@ -279,6 +279,10 @@ async function guardConsent(ownerId: string): Promise<NextResponse<RateLimitErrB
 export async function guardRateLimit(
   kind: keyof typeof POLICIES | string,
   identifier: string,
+  options: {
+    /** "ai" 요청의 예상 비용(AI_RESERVE_USD). 월 상한이 켜져 있을 때만 예약된다. */
+    aiReserveUsd?: number;
+  } = {},
 ): Promise<NextResponse<RateLimitErrBody> | null> {
   if (kind === "ai" || kind === "upload") {
     const consentBlock = await guardConsent(identifier);
@@ -288,7 +292,10 @@ export async function guardRateLimit(
   if (success) {
     if (kind !== "ai" || readMonthlyBudgetUsd() === null) return null;
     try {
-      const reservation = await reserveMonthlyAiBudget({ ownerId: identifier });
+      const reservation = await reserveMonthlyAiBudget({
+        ownerId: identifier,
+        reserveUsd: options.aiReserveUsd,
+      });
       if (reservation.allowed) return null;
       const retryAfterSec = secondsUntilReset(reservation.resetsAt);
       return NextResponse.json(

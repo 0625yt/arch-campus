@@ -11,6 +11,7 @@ import {
   isSpeechToTextModel,
   transcribeAudioFile,
 } from "@/lib/claude";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import {
   getLectureMinutesUsage,
   getLectureRow,
@@ -87,12 +88,8 @@ async function logGeneration(opts: {
     error_message: opts.errorMessage?.slice(0, 500) ?? null,
     payload: opts.payload,
   };
-  const { error } = await getAdminSupabase().from("generations").insert(row);
-  if (error) {
-    // This row is what the monthly minutes count; try once more before giving up.
-    const retry = await getAdminSupabase().from("generations").insert(row);
-    if (retry.error) console.error("[lecture] generation log failed");
-  }
+  // This row is what the monthly minutes count, so a fallback row keeps billedSeconds.
+  await logGenerationUsage(row, { keepPayloadKeys: ["billedSeconds"] });
   return { costUsd: opts.costUsd };
 }
 

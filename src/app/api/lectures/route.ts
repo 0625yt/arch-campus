@@ -17,6 +17,7 @@ import {
 } from "@/lib/lecture-recording";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { maskPersonalInfo } from "@/lib/sanitize";
+import { assertStorageQuota, StorageQuotaError } from "@/lib/storage-quota";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -121,6 +122,17 @@ export async function POST(req: Request) {
     .maybeSingle();
   if (!course)
     return NextResponse.json({ ok: false, error: "과목을 찾지 못했어요." }, { status: 404 });
+
+  if (body.uploadAudio) {
+    try {
+      await assertStorageQuota(ownerId, body.sizeBytes);
+    } catch (e) {
+      if (e instanceof StorageQuotaError) {
+        return NextResponse.json({ ok: false, error: e.message }, { status: e.status });
+      }
+      throw e;
+    }
+  }
 
   const id = randomUUID();
   const storagePath = body.uploadAudio ? `${ownerId}/${id}.${audioExtension(mime)}` : null;

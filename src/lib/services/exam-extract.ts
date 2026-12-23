@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { estimateCost, generate, getModelIdFor, getModelVendor } from "@/lib/claude";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import { getJob, type JobView } from "@/lib/data/jobs";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { assertPastExamSource, readNumberedPastExam } from "@/lib/past-exam";
@@ -449,8 +450,7 @@ async function logGeneration(opts: {
   errorMessage?: string;
   payload?: Record<string, unknown>;
 }): Promise<void> {
-  const admin = getAdminSupabase();
-  const { error } = await admin.from("generations").insert({
+  await logGenerationUsage({
     owner_id: opts.ownerId,
     material_id: opts.materialId,
     tool: "exam-extract",
@@ -465,7 +465,4 @@ async function logGeneration(opts: {
     error_message: opts.errorMessage ?? null,
     payload: opts.payload ?? {},
   });
-  if (error) {
-    console.error("generations 기록 실패:", error.message);
-  }
 }

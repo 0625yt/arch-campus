@@ -6,6 +6,7 @@ import {
   classifyMaterial,
 } from "@/lib/classify-material";
 import { estimateCost, generate, getModelIdFor, getModelVendor } from "@/lib/claude";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import { commitMaterialJobResult, type MaterialJobExecution } from "@/lib/data/material-job-result";
 import { listPreviousQuizStems } from "@/lib/data/quizzes";
 import { listWeakSpots } from "@/lib/data/weak-spots";
@@ -1614,32 +1615,24 @@ export async function logGeneration(opts: {
   errorMessage?: string;
   payload?: Record<string, unknown>;
 }): Promise<string | null> {
-  const admin = getAdminSupabase();
-  const { data, error } = await admin
-    .from("generations")
-    .insert({
-      owner_id: opts.ownerId,
-      material_id: opts.materialId,
-      tool: "quiz",
-      model_id: opts.modelId,
-      // 2026-05-28: AI Gateway 도입으로 vendor 라벨도 같이 기록. 다른 도구도 후속 PR로 동일 패턴 적용 예정.
-      model_provider: getModelVendor(opts.modelId),
-      input_tokens: opts.usage?.inputTokens ?? 0,
-      output_tokens: opts.usage?.outputTokens ?? 0,
-      cache_read_tokens: opts.usage?.cacheReadTokens ?? 0,
-      cache_creation_tokens: opts.usage?.cacheCreationTokens ?? 0,
-      cost_usd: opts.cost ?? 0,
-      status: opts.status,
-      error_message: opts.errorMessage ?? null,
-      payload: opts.payload ?? {},
-    })
-    .select("id")
-    .single();
-  if (error || !data) {
-    console.error("generations 기록 실패:", error?.message ?? "unknown");
-    return null;
-  }
-  return data.id;
+  const logged = await logGenerationUsage({
+    owner_id: opts.ownerId,
+    material_id: opts.materialId,
+    tool: "quiz",
+    model_id: opts.modelId,
+    // 2026-05-28: AI Gateway 도입으로 vendor 라벨도 같이 기록. 다른 도구도 후속 PR로 동일 패턴 적용 예정.
+    model_provider: getModelVendor(opts.modelId),
+    input_tokens: opts.usage?.inputTokens ?? 0,
+    output_tokens: opts.usage?.outputTokens ?? 0,
+    cache_read_tokens: opts.usage?.cacheReadTokens ?? 0,
+    cache_creation_tokens: opts.usage?.cacheCreationTokens ?? 0,
+    cost_usd: opts.cost ?? 0,
+    status: opts.status,
+    error_message: opts.errorMessage ?? null,
+    payload: opts.payload ?? {},
+  });
+  if (!logged.complete || !logged.id) return null;
+  return logged.id;
 }
 
 export function sumUsage<

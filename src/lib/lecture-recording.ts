@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BETA_FREE, type PlanId } from "@/lib/plans";
 
 /** Supabase free-plan per-file ceiling; the bucket uses the same limit. */
 export const LECTURE_MAX_BYTES = 50 * 1024 * 1024;
@@ -101,6 +102,21 @@ export function readLectureMonthlyMinutes(raw = process.env.LECTURE_MONTHLY_MINU
   const parsed = Number(raw);
   if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100_000) return 300;
   return Math.floor(parsed);
+}
+
+/**
+ * Server transcription minutes per month for an account. During the free beta every account
+ * gets LECTURE_MONTHLY_MINUTES. Once billing opens (BETA_FREE false) the free plan gets 0, as
+ * /plans says. Accounts carry no plan yet, so every account counts as free until per-plan
+ * entitlements pass the real plan here.
+ */
+export function lectureMonthlyMinutesFor(
+  plan: PlanId = "free",
+  betaFree: boolean = BETA_FREE,
+  raw = process.env.LECTURE_MONTHLY_MINUTES,
+): number {
+  if (!betaFree && plan === "free") return 0;
+  return readLectureMonthlyMinutes(raw);
 }
 
 /** 0 deletes the server copy right after transcription (the agreed default). */
