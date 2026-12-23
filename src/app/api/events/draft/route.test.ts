@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   owner: vi.fn(),
@@ -45,9 +45,14 @@ const base = {
 };
 
 beforeEach(() => {
+  // The route moves a repeat whose first time has passed, so the dates below need a fixed "now".
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-21T09:00:00+09:00") });
   vi.resetAllMocks();
   mocks.owner.mockResolvedValue("owner-1");
   mocks.insert.mockResolvedValue({ error: null });
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 it("cleans the title and pins a week-only event to that week's Monday", async () => {
