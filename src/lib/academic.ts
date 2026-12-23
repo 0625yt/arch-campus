@@ -1,3 +1,5 @@
+import { kstParts } from "./kst";
+
 export const SEMESTER_TERMS = ["spring", "summer", "fall", "winter"] as const;
 export type SemesterTerm = (typeof SEMESTER_TERMS)[number];
 
@@ -76,8 +78,8 @@ export function academicTermLabel(year: number, term: SemesterTerm): string {
 }
 
 export function inferAcademicTerm(now: Date = new Date()): { year: number; term: SemesterTerm } {
-  const month = now.getMonth() + 1;
-  const year = now.getFullYear();
+  // KST calendar date: the server runs in UTC.
+  const { year, month } = kstParts(now);
   if (month <= 2) return { year: year - 1, term: "winter" };
   if (month <= 6) return { year, term: "spring" };
   if (month <= 8) return { year, term: "summer" };
