@@ -27,6 +27,7 @@ const ALLOWED_WORDS = new Set([
   "claude",
   "codex",
   "csv",
+  "edge",
   "doc",
   "docx",
   "excel",
