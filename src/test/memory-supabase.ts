@@ -8,9 +8,15 @@ import { randomUUID } from "node:crypto";
 type Row = Record<string, unknown>;
 type Filter = (row: Row) => boolean;
 
+/** Column defaults the database fills in that the code later reads back. */
+const DEFAULTS: Record<string, Row> = { quiz_attempts: { revision: 0 } };
+
 export function createMemorySupabase(seed: Record<string, Row[]> = {}) {
   const tables = new Map<string, Row[]>(
-    Object.entries(seed).map(([name, rows]) => [name, rows.map((row) => ({ ...row }))]),
+    Object.entries(seed).map(([name, rows]) => [
+      name,
+      rows.map((row) => ({ ...DEFAULTS[name], ...row })),
+    ]),
   );
   const table = (name: string) => {
     if (!tables.has(name)) tables.set(name, []);
@@ -45,7 +51,7 @@ export function createMemorySupabase(seed: Record<string, Row[]> = {}) {
             affected.push(existing);
             continue;
           }
-          const row = { id: randomUUID(), created_at: now, ...value };
+          const row = { id: randomUUID(), created_at: now, ...DEFAULTS[name], ...value };
           rows.push(row);
           affected.push(row);
         }
@@ -158,5 +164,42 @@ export function createMemorySupabase(seed: Record<string, Row[]> = {}) {
     return chain;
   }
 
-  return { client: { from }, rows: (name: string) => table(name) };
+  /** The database functions the data layer calls, with the same all-or-nothing outcome. */
+  async function rpc(fn: string, args: Record<string, unknown>) {
+    if (fn !== "apply_review_rating") {
+      return { data: null, error: { message: `unknown function ${fn}` } };
+    }
+    const cards = table("review_cards");
+    const key = (row: Row) =>
+      row.owner_id === args.p_owner_id &&
+      row.quiz_id === args.p_quiz_id &&
+      row.question_id === args.p_question_id;
+    let card = cards.find(key);
+    const values = args.p_card as Row;
+    if (args.p_expected_updated_at === null) {
+      if (card) return { data: null, error: null };
+      card = {
+        id: randomUUID(),
+        owner_id: args.p_owner_id,
+        quiz_id: args.p_quiz_id,
+        question_id: args.p_question_id,
+        created_at: new Date().toISOString(),
+        ...values,
+      };
+      cards.push(card);
+    } else {
+      if (!card || card.updated_at !== args.p_expected_updated_at)
+        return { data: null, error: null };
+      Object.assign(card, values);
+    }
+    table("review_logs").push({
+      id: randomUUID(),
+      owner_id: args.p_owner_id,
+      card_id: card.id,
+      ...(args.p_log as Row),
+    });
+    return { data: card.id, error: null };
+  }
+
+  return { client: { from, rpc }, rows: (name: string) => table(name) };
 }

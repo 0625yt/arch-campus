@@ -43,9 +43,11 @@ describe("push reminder dispatch", () => {
         error: null,
       },
     };
+    let claims = 0;
+    // The first claim hands out the due delivery; the next finds nothing and ends the run.
     mocks.rpc.mockImplementation(async (name: string) =>
       name === "claim_push_reminders"
-        ? { data: [delivery], error: null }
+        ? { data: claims++ === 0 ? [delivery] : [], error: null }
         : { data: true, error: null },
     );
     mocks.admin.mockReturnValue({ rpc: mocks.rpc, from: mocks.from });
@@ -127,5 +129,25 @@ describe("push reminder dispatch", () => {
     mocks.results.events = { data: null, error: { message: "unavailable" } };
     expect(await dispatchPushReminders()).toMatchObject({ retried: 1 });
     expect(mocks.send).not.toHaveBeenCalled();
+  });
+  it("keeps claiming batches in one run until nothing is due", async () => {
+    const batch = (n: number) =>
+      Array.from({ length: 5 }, (_, i) => ({ ...delivery, id: `d-${n}-${i}` }));
+    let claims = 0;
+    mocks.rpc.mockImplementation(async (name: string) =>
+      name === "claim_push_reminders"
+        ? { data: claims++ < 3 ? batch(claims) : [], error: null }
+        : { data: true, error: null },
+    );
+    expect(await dispatchPushReminders()).toEqual({ sent: 15, retried: 0, closed: 0 });
+    expect(mocks.send).toHaveBeenCalledTimes(15);
+  });
+  it("stops claiming once the run's time budget is spent", async () => {
+    mocks.rpc.mockImplementation(async (name: string) =>
+      name === "claim_push_reminders"
+        ? { data: [delivery], error: null }
+        : { data: true, error: null },
+    );
+    expect(await dispatchPushReminders(undefined, 0)).toEqual({ sent: 1, retried: 0, closed: 0 });
   });
 });

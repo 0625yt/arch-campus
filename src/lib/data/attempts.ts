@@ -65,52 +65,57 @@ export async function upsertAttemptResults(opts: {
   // 답도 없고 이어 쓸 attempt도 없으면 0/1짜리 가짜 시도를 만들지 않는다.
   if (!opts.attemptId && opts.newResults.length === 0) return null;
 
-  // 1) 기존 results 로드 (이어쓰기) — attemptId가 본인 것인지 owner_id로 가드.
-  let existing: GradedResult[] = [];
+  // 1) 이어쓰기 — 읽고 병합해서 쓰되, 그 사이 다른 탭·"정답 인정"이 먼저 썼으면
+  // (revision이 바뀌었으면) 다시 읽어 그 위에 병합한다. 통째로 덮어써 답이 사라지지 않게.
   if (opts.attemptId) {
-    const { data, error: readError } = await admin
-      .from("quiz_attempts")
-      .select("results")
-      .eq("id", opts.attemptId)
-      .eq("owner_id", opts.ownerId)
-      .eq("quiz_id", opts.quizId)
-      .maybeSingle();
-    // A failed read must not be treated as "no previous answers": the UPDATE
-    // below would then overwrite every earlier answer in this attempt.
-    if (readError) return null;
-    if (data) {
-      existing = parseAttemptResults(data.results);
+    for (let tries = 0; tries < 5; tries++) {
+      const { data: row, error: readError } = await admin
+        .from("quiz_attempts")
+        .select("results, revision")
+        .eq("id", opts.attemptId)
+        .eq("owner_id", opts.ownerId)
+        .eq("quiz_id", opts.quizId)
+        .maybeSingle();
+      // A failed read must not be treated as "no previous answers": the UPDATE
+      // below would then overwrite every earlier answer in this attempt.
+      if (readError || !row) return null;
+
+      // 2) questionId 기준 병합 — 같은 문제를 다시 풀면 최신 결과로 교체.
+      const merged = mergeAttemptResults(
+        parseAttemptResults(row.results),
+        opts.newResults,
+        new Date().toISOString(),
+      );
+      // total은 "실제 채점된 문제 수" — 부분 풀이(2문제만)도 "2문제 중 1개"로 정확하게.
+      // sessionTotal(세션 전체)로 total을 잡으면 안 푼 문제가 오답처럼 보여 오해를 준다.
+      const score = merged.filter((r) => r.correct).length;
+      const total = merged.length;
+      const { data, error } = await admin
+        .from("quiz_attempts")
+        .update({
+          results: JSON.parse(JSON.stringify(merged)),
+          score,
+          total,
+          revision: row.revision + 1,
+          ...(opts.durationMs !== undefined ? { duration_ms: opts.durationMs } : {}),
+          status: "completed",
+        })
+        .eq("id", opts.attemptId)
+        .eq("owner_id", opts.ownerId)
+        .eq("quiz_id", opts.quizId)
+        .eq("revision", row.revision)
+        .select("id")
+        .maybeSingle();
+      if (error) return null;
+      if (data) return { attemptId: opts.attemptId, score, total, results: merged };
     }
+    return null;
   }
 
-  // 2) questionId 기준 병합 — 같은 문제를 다시 풀면 최신 결과로 교체.
-  const merged = mergeAttemptResults(existing, opts.newResults, new Date().toISOString());
+  const merged = mergeAttemptResults([], opts.newResults, new Date().toISOString());
   const score = merged.filter((r) => r.correct).length;
-  // total은 "실제 채점된 문제 수" — 부분 풀이(2문제만)도 "2문제 중 1개"로 정확하게.
-  // sessionTotal(세션 전체)로 total을 잡으면 안 푼 문제가 오답처럼 보여 오해를 준다.
   const total = merged.length;
-
   const resultsJson = JSON.parse(JSON.stringify(merged));
-
-  // 3) UPSERT — attemptId 있으면 UPDATE, 없으면 INSERT.
-  if (opts.attemptId) {
-    const { data, error } = await admin
-      .from("quiz_attempts")
-      .update({
-        results: resultsJson,
-        score,
-        total,
-        ...(opts.durationMs !== undefined ? { duration_ms: opts.durationMs } : {}),
-        status: "completed",
-      })
-      .eq("id", opts.attemptId)
-      .eq("owner_id", opts.ownerId)
-      .eq("quiz_id", opts.quizId)
-      .select("id")
-      .maybeSingle();
-    if (error || !data) return null;
-    return { attemptId: opts.attemptId, score, total, results: merged };
-  }
 
   const { data, error } = await admin
     .from("quiz_attempts")

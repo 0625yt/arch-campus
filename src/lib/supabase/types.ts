@@ -188,6 +188,28 @@ export interface Database {
         };
         Returns: string;
       };
+      update_course_and_classes: {
+        Args: {
+          p_owner_id: string;
+          p_course_id: string;
+          p_patch: Json;
+          p_expected_schedule: Json | null;
+          p_from: string;
+          p_rows: Json | null;
+        };
+        Returns: string;
+      };
+      apply_review_rating: {
+        Args: {
+          p_owner_id: string;
+          p_quiz_id: string;
+          p_question_id: number;
+          p_expected_updated_at: string | null;
+          p_card: Json;
+          p_log: Json;
+        };
+        Returns: string | null;
+      };
       claim_push_reminders: {
         Args: { p_owner_id?: string | null };
         Returns: Database["public"]["Tables"]["push_reminder_deliveries"]["Row"][];
@@ -1090,6 +1112,8 @@ export interface Database {
           duration_ms: number | null;
           status: "completed" | "abandoned";
           created_at: string;
+          /** Compare-and-set counter for results writes (0067). */
+          revision: number;
         };
         Insert: {
           id?: string;
@@ -1101,6 +1125,7 @@ export interface Database {
           total: number;
           duration_ms?: number | null;
           status?: "completed" | "abandoned";
+          revision?: number;
           created_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["quiz_attempts"]["Insert"]>;

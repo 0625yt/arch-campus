@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { COURSE_GRADES } from "@/lib/academic";
 import { tryGetOwnerId } from "@/lib/auth";
+import { updateCourseWithClasses } from "@/lib/services/course-class-events";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 import { parseScheduleString } from "@/lib/timetable-grid";
@@ -114,7 +115,7 @@ export async function PATCH(
 
   const { data: current } = await admin
     .from("courses")
-    .select("category, semester_year, semester_term")
+    .select("name, category, semester_year, semester_term")
     .eq("id", id)
     .eq("owner_id", ownerId)
     .maybeSingle();
@@ -154,23 +155,20 @@ export async function PATCH(
     }
   }
 
-  const { data, error } = await admin
-    .from("courses")
-    .update(update)
-    .eq("id", id)
-    .eq("owner_id", ownerId)
-    .select("id, name")
-    .maybeSingle();
-
-  if (error) {
-    return NextResponse.json({ ok: false, error: `수정 실패: ${error.message}` }, { status: 500 });
-  }
-  if (!data) {
-    return NextResponse.json({ ok: false, error: "강의를 찾을 수 없어요" }, { status: 404 });
+  // Course and calendar class events change together: the calendar reads class times from
+  // events, so a new time, name or room has to reach them in the same save.
+  const saved = await updateCourseWithClasses({ ownerId, courseId: id, patch: update });
+  if (!saved.ok) {
+    return saved.reason === "not_found"
+      ? NextResponse.json({ ok: false, error: "강의를 찾을 수 없어요" }, { status: 404 })
+      : NextResponse.json(
+          { ok: false, error: "과목을 저장하지 못했어요. 잠시 후 다시 시도해 주세요." },
+          { status: 500 },
+        );
   }
 
   bustCourseCache();
-  return NextResponse.json({ ok: true, course: { id: data.id, name: data.name } });
+  return NextResponse.json({ ok: true, course: { id, name: update.name ?? current.name } });
 }
 
 /**
