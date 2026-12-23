@@ -66,7 +66,7 @@ export async function updateCourseWithClasses(opts: {
       p_rows: rows,
     });
     if (error) {
-      console.error("[courses] course edit failed", error.code);
+      console.error("[courses] course edit failed");
       return { ok: false, reason: "failed" };
     }
     if (data === "not_found") return { ok: false, reason: "not_found" };
