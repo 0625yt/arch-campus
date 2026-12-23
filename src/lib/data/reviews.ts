@@ -146,7 +146,7 @@ export async function rateUnratedDueCards(opts: {
     .eq("quiz_id", opts.quizId)
     .in("question_id", [...correctById.keys()]);
   if (error) {
-    console.error("[reviews] auto-rate read failed", error.message);
+    console.error("[reviews] auto-rate read failed");
     return 0;
   }
   const toRate = (data ?? []).filter(

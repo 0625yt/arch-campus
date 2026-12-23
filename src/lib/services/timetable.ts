@@ -647,7 +647,7 @@ export async function previewTimetableReplace(input: {
     .eq("category", "semester")
     .eq("term_start", semester.termStart);
   if (error) {
-    console.error("[timetable] replace preview failed", error.message);
+    console.error("[timetable] replace preview failed");
     return {
       ok: false,
       error: "지금 등록된 시간표를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
