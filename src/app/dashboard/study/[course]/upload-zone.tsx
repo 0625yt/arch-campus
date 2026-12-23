@@ -625,8 +625,8 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
               style={{ letterSpacing: "-0.022em" }}
             >
               {uploaded.length === 1
-                ? "분석을 시작했어요. 끝나면 자료 페이지에서 확인할 수 있어요."
-                : `${uploaded.length}개 자료 분석이 동시에 시작됐어요. 끝나는 대로 자료 페이지에서 확인할 수 있어요.`}
+                ? "요약을 시작했어요. 끝나면 자료 페이지에서 연습문제도 만들지 물어볼게요."
+                : `${uploaded.length}개 자료 요약이 동시에 시작됐어요. 끝나는 대로 자료 페이지에서 확인할 수 있어요.`}
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               {uploaded.length === 1 ? (
@@ -797,7 +797,7 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
           <ul className="mt-2 grid grid-cols-2 gap-2">
             {(
               [
-                { value: "lecture", label: "강의자료", subtitle: "요약하고 문제까지 만들어요" },
+                { value: "lecture", label: "강의자료", subtitle: "요약 뒤 문제 만들지 물어봐요" },
                 { value: "exam", label: "기출문제", subtitle: "문제와 정답을 그대로 뽑아요" },
               ] as Array<{ value: MaterialType; label: string; subtitle: string }>
             ).map(({ value, label, subtitle }) => {

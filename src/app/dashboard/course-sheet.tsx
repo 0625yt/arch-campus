@@ -249,7 +249,7 @@ export function CourseSheet({
                   style={{ letterSpacing: "-0.012em" }}
                 >
                   {course.materialCount === 0
-                    ? "자료 없음. 강의자료 한 장이면 요약·문제까지 한 번에 생성."
+                    ? "자료 없음. 강의자료를 올리면 요약해 드려요."
                     : "강의로 들어가면 자료별 요약·기출형 문제·오답 분석 확인."}
                 </p>
               </section>

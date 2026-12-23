@@ -1,5 +1,6 @@
 import "server-only";
 import { type ReviewRating, type StoredReviewCard, scheduleReview } from "@/lib/fsrs";
+import { addDaysToDateKey, kstDateKey, kstDateKeyToIso } from "@/lib/kst";
 import { type MemorySummary, summarizeMemory } from "@/lib/memory-curve";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import { getExtractedExam, getQuizForSolving } from "./quizzes";
@@ -40,11 +41,15 @@ export async function ensureReviewCards(opts: {
   const ids = Array.from(new Set(opts.questionIds));
   if (ids.length === 0) return;
   const admin = getAdminSupabase();
+  // A new card first comes back the next KST day: the student has just seen its answer, so
+  // asking it again in today's review would test recall of the answer, not memory.
+  const firstDue = kstDateKeyToIso(addDaysToDateKey(kstDateKey(new Date()), 1));
   const { error } = await admin.from("review_cards").upsert(
     ids.map((questionId) => ({
       owner_id: opts.ownerId,
       quiz_id: opts.quizId,
       question_id: questionId,
+      due_at: firstDue,
     })),
     { onConflict: "owner_id,quiz_id,question_id", ignoreDuplicates: true },
   );
@@ -57,11 +62,17 @@ export async function rateReviewCard(opts: {
   questionId: number;
   rating: ReviewRating;
   reviewedAt?: Date;
+  /** The caller already knows the question is in this quiz (it was just graded there). */
+  questionChecked?: boolean;
 }) {
   const admin = getAdminSupabase();
-  const quiz = await getQuizForSolving({ ownerId: opts.ownerId, quizId: opts.quizId });
-  const past = quiz ? null : await getExtractedExam({ ownerId: opts.ownerId, quizId: opts.quizId });
-  if (!(quiz ?? past)?.questions.some((question) => question.id === opts.questionId)) return null;
+  if (!opts.questionChecked) {
+    const quiz = await getQuizForSolving({ ownerId: opts.ownerId, quizId: opts.quizId });
+    const past = quiz
+      ? null
+      : await getExtractedExam({ ownerId: opts.ownerId, quizId: opts.quizId });
+    if (!(quiz ?? past)?.questions.some((question) => question.id === opts.questionId)) return null;
+  }
 
   const { data: existing, error: readError } = await admin
     .from("review_cards")
@@ -110,6 +121,52 @@ export async function rateReviewCard(opts: {
   });
   if (logError) return null;
   return scheduled.card;
+}
+
+/**
+ * A review session moves its due cards on by itself: a card answered in "오늘 복습" that the
+ * student did not rate gets "보통" when right and "다시" when wrong. Without this a finished
+ * card would stay due and come straight back. Cards rated by hand during the session
+ * (reviewed at or after `since`) and cards not due are left alone. Returns how many moved.
+ */
+export async function rateUnratedDueCards(opts: {
+  ownerId: string;
+  quizId: string;
+  results: Array<{ questionId: number; correct: boolean }>;
+  since: Date;
+  now?: Date;
+}): Promise<number> {
+  const now = opts.now ?? new Date();
+  const correctById = new Map(opts.results.map((result) => [result.questionId, result.correct]));
+  if (correctById.size === 0) return 0;
+  const { data, error } = await getAdminSupabase()
+    .from("review_cards")
+    .select("question_id, due_at, last_review_at")
+    .eq("owner_id", opts.ownerId)
+    .eq("quiz_id", opts.quizId)
+    .in("question_id", [...correctById.keys()]);
+  if (error) {
+    console.error("[reviews] auto-rate read failed", error.message);
+    return 0;
+  }
+  const toRate = (data ?? []).filter(
+    (card) =>
+      Date.parse(card.due_at) <= now.getTime() &&
+      (!card.last_review_at || Date.parse(card.last_review_at) < opts.since.getTime()),
+  );
+  const rated = await Promise.all(
+    toRate.map((card) =>
+      rateReviewCard({
+        ownerId: opts.ownerId,
+        quizId: opts.quizId,
+        questionId: card.question_id,
+        rating: correctById.get(card.question_id) ? 3 : 1,
+        reviewedAt: now,
+        questionChecked: true,
+      }),
+    ),
+  );
+  return rated.filter(Boolean).length;
 }
 
 export class ReviewDataUnavailableError extends Error {

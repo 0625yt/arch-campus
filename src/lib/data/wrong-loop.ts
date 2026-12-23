@@ -306,17 +306,6 @@ export function isLoopDue(item: Pick<LoopItem, "stage" | "dueAt">, now = Date.no
   return item.stage !== "graduated" && Date.parse(item.dueAt) <= now;
 }
 
-/** Count for the home "오늘 할 일" and the review header. Zero on a read failure. */
-export async function countLoopDue(ownerId: string, now = new Date()): Promise<number> {
-  const { count, error } = await getAdminSupabase()
-    .from("wrong_answer_progress")
-    .select("id", { count: "exact", head: true })
-    .eq("owner_id", ownerId)
-    .neq("stage", "graduated")
-    .lte("due_at", now.toISOString());
-  return error ? 0 : (count ?? 0);
-}
-
 export async function linkTwin(opts: {
   ownerId: string;
   progressId: string;

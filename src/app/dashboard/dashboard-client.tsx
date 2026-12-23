@@ -58,6 +58,7 @@ export function DashboardClient({
   events,
   initialNow,
   memory,
+  todayReviewCount,
   currentTerm = true,
   timetableImportHref = "/dashboard/calendar/import?kind=timetable",
 }: {
@@ -71,6 +72,8 @@ export function DashboardClient({
   cumulativeGpa?: GpaSummary;
   semesterLabel?: string;
   memory: MemorySummary;
+  /** Questions in today's review; falls back to the due cards when it could not load. */
+  todayReviewCount?: number;
   currentTerm?: boolean;
   timetableImportHref?: string;
 }) {
@@ -113,7 +116,7 @@ export function DashboardClient({
               <NowCard
                 courses={courses}
                 now={now}
-                dueReviewCount={memory.totalDue}
+                dueReviewCount={todayReviewCount ?? memory.totalDue}
                 dueCourses={memory.dueCourses}
                 hasTimetable={hasTimetable && currentTerm}
                 timetableImportHref={timetableImportHref}

@@ -1,4 +1,5 @@
 import "server-only";
+import { buildDailyReview } from "@/lib/daily-review";
 import {
   calendarDayHref,
   formatEventHeading,
@@ -13,7 +14,7 @@ import type { Database } from "@/lib/supabase/types";
 import { listWrongItems } from "./attempts";
 import { type EventView, listUpcomingEvents } from "./events";
 import { listReviewQueue } from "./reviews";
-import { countLoopDue } from "./wrong-loop";
+import { type LoopItem, listLoopItems } from "./wrong-loop";
 
 type MaterialType = Database["public"]["Tables"]["materials"]["Row"]["type"];
 
@@ -37,7 +38,7 @@ export async function getTodayOverview(ownerId: string) {
     listUpcomingEvents({ ownerId, limit: 80 }),
     listReviewQueue(ownerId),
     latestMaterialWithoutSummary(ownerId),
-    countLoopDue(ownerId, now).catch(() => 0),
+    listLoopItems(ownerId).catch(() => []),
   ]);
   const dueReview = reviewQueue.filter((item) => Date.parse(item.dueAt) <= now.getTime());
   return {
@@ -125,14 +126,14 @@ function buildSignals({
   upcoming,
   material,
   dueReview,
-  loopDue = 0,
+  loopDue = [],
   now,
 }: {
   upcoming: EventView[];
   material: Awaited<ReturnType<typeof latestMaterialWithoutSummary>>;
   dueReview: Awaited<ReturnType<typeof listReviewQueue>>;
-  /** Wrong-answer loop questions due today (same question again or its similar twin). */
-  loopDue?: number;
+  /** Wrong-answer loop items; the due ones join the due cards in one "오늘 복습". */
+  loopDue?: LoopItem[];
   now: Date;
 }): SafetySignal[] {
   const signals: SafetySignal[] = [];
@@ -196,29 +197,19 @@ function buildSignals({
     });
   }
 
-  if (loopDue > 0) {
+  const daily = buildDailyReview(loopDue, dueReview, new Map(), now.getTime());
+  if (daily.total > 0) {
+    const missed = daily.blocks.some((block) => block.kind !== "memory") || daily.waitingTwins > 0;
     signals.push({
-      id: "wrong-loop",
+      id: "daily-review",
       tone: "warn",
-      label: "오답 졸업",
-      title: `오늘 다시 풀 문제 ${loopDue}개`,
-      reason: "틀린 문제를 같은 문제와 비슷한 새 문제로 다시 확인해요",
+      label: "오늘 복습",
+      title: `오늘 복습 ${daily.total}문제`,
+      reason: missed
+        ? "틀린 문제와 잊을 때가 된 문제를 한 번에 풀어요"
+        : "잊을 때가 된 문제를 다시 풀어요",
       evidence: "",
       href: "/dashboard/review/today",
-      cta: "다시 풀기",
-    });
-  }
-
-  const nextReview = dueReview[0];
-  if (nextReview) {
-    signals.push({
-      id: "scheduled-review",
-      tone: "warn",
-      label: "복습",
-      title: `지금 복습할 문제 ${dueReview.length}개`,
-      reason: nextReview.quizTitle,
-      evidence: "",
-      href: `/dashboard/quiz/${nextReview.quizId}/review?limit=5`,
       cta: "복습 시작",
     });
   }

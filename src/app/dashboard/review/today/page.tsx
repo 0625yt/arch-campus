@@ -2,10 +2,11 @@ import { RotateCcw } from "lucide-react";
 import { redirect } from "next/navigation";
 import { AppleShell } from "@/components/apple-shell";
 import { tryGetOwnerId } from "@/lib/auth";
+import type { DailyReview, DailyReviewBlock } from "@/lib/daily-review";
+import { loadDailyReview } from "@/lib/data/daily-review";
 import { getQuizForSolving } from "@/lib/data/quizzes";
-import { getExamFocus, type LoopItem, listLoopItems } from "@/lib/data/wrong-loop";
 import { kstDateKey } from "@/lib/kst";
-import { buildTodaySession, type LoopBlock, shuffledOrder } from "@/lib/wrong-loop";
+import { shuffledOrder } from "@/lib/wrong-loop";
 import { blockKey, TodaySessionView, todayPath } from "./today-view";
 
 export const dynamic = "force-dynamic";
@@ -14,9 +15,10 @@ const primaryAction =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-4 text-sm wght-620 text-on-accent hover:opacity-90";
 
 /**
- * Today's wrong-answer loop in one place: yesterday's misses again (options shuffled), then
- * the similar new questions for the ones answered right a few days ago. One block per quiz,
- * because grading runs per quiz; finishing a block comes back here for the next one.
+ * "오늘 복습" in one place: yesterday's misses again (options shuffled), the similar new
+ * questions for the ones answered right a few days ago, then the spaced-repetition cards that
+ * are due. One block per quiz, because grading runs per quiz; finishing a block comes back
+ * here for the next one.
  */
 export default async function ReviewTodayPage({
   searchParams,
@@ -26,15 +28,16 @@ export default async function ReviewTodayPage({
   const ownerId = await tryGetOwnerId();
   if (!ownerId) redirect("/login");
 
-  let items: LoopItem[];
+  const now = new Date();
+  let session: DailyReview;
   try {
-    items = await listLoopItems(ownerId, { strict: true });
+    session = await loadDailyReview(ownerId, { strict: true, now });
   } catch {
     console.error("[review/today] load failed");
     return (
       <AppleShell pb="tall">
         <section role="alert" className="mt-6 glass-card rounded-[18px] p-5 sm:p-6">
-          <h1 className="text-lg wght-620 text-fg">오늘 풀 문제를 불러오지 못했어요</h1>
+          <h1 className="text-lg wght-620 text-fg">오늘 복습을 불러오지 못했어요</h1>
           <p className="mt-1.5 text-sm text-fg-muted">
             풀 문제가 없는 게 아니라 잠깐 연결이 끊긴 거예요. 잠시 후 다시 불러와 주세요.
           </p>
@@ -46,8 +49,6 @@ export default async function ReviewTodayPage({
     );
   }
 
-  const now = new Date();
-  const session = buildTodaySession(items, await getExamFocus(ownerId, now), now.getTime());
   const requested = (await searchParams).block;
   const ordered = [
     ...session.blocks.filter((block) => blockKey(block) === requested),
@@ -56,7 +57,7 @@ export default async function ReviewTodayPage({
 
   // The first block whose quiz still loads; a deleted quiz drops its rows by cascade.
   let current: {
-    block: LoopBlock;
+    block: DailyReviewBlock;
     quiz: NonNullable<Awaited<ReturnType<typeof getQuizForSolving>>>;
   } | null = null;
   for (const block of ordered) {

@@ -264,6 +264,7 @@ function QuizSession({
         mode: mode === "exam" ? mode : undefined,
         submissionId: examSubmissionId,
         durationMs: Date.now() - startedAt,
+        scope,
       };
 
       const res = await fetch(`/api/quiz/${quiz.id}/submit`, {
