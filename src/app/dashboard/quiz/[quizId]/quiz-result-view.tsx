@@ -243,7 +243,7 @@ export function QuizResultView({
         {continueHref && (
           <Link
             href={continueHref}
-            className="inline-flex h-[44px] flex-1 items-center justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-on-accent transition-all hover:bg-[var(--color-apple-action-hover)]"
+            className="inline-flex h-[44px] shrink-0 items-center sm:flex-1 justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-on-accent transition-all hover:bg-[var(--color-apple-action-hover)]"
           >
             오늘 남은 문제 이어서
           </Link>
@@ -252,7 +252,7 @@ export function QuizResultView({
         {missedCount > 0 && !continueHref && (
           <Link
             href={`/dashboard/quiz/${quizId}/wrong`}
-            className="inline-flex h-[44px] flex-1 items-center justify-center rounded-full bg-[var(--color-urgent)] px-6 text-[14px] wght-560 text-white transition-all hover:opacity-90"
+            className="inline-flex h-[44px] shrink-0 items-center sm:flex-1 justify-center rounded-full bg-[var(--color-urgent)] px-6 text-[14px] wght-560 text-white transition-all hover:opacity-90"
           >
             {unansweredCount > 0
               ? `놓친 ${missedCount}문제 다시 풀기`
@@ -262,14 +262,14 @@ export function QuizResultView({
         {materialId && courseName && (
           <Link
             href={`/dashboard/study/${encodeURIComponent(courseName)}/${materialId}`}
-            className="inline-flex h-[44px] flex-1 items-center justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-on-accent transition-all hover:bg-[var(--color-apple-action-hover)]"
+            className="inline-flex h-[44px] shrink-0 items-center sm:flex-1 justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-on-accent transition-all hover:bg-[var(--color-apple-action-hover)]"
           >
             자료로 돌아가기
           </Link>
         )}
         <Link
           href={`/dashboard/quiz/${quizId}`}
-          className="inline-flex h-[44px] flex-1 items-center justify-center rounded-full bg-white px-6 text-[14px] wght-560 text-[var(--color-apple-ink)] transition-all hover:bg-[var(--color-apple-pearl)]"
+          className="inline-flex h-[44px] shrink-0 items-center sm:flex-1 justify-center rounded-full bg-white px-6 text-[14px] wght-560 text-[var(--color-apple-ink)] transition-all hover:bg-[var(--color-apple-pearl)]"
         >
           처음부터 다시 풀기
         </Link>
@@ -278,14 +278,14 @@ export function QuizResultView({
         {materialId && courseName && (
           <Link
             href={`/dashboard/study/${encodeURIComponent(courseName)}/${materialId}#generate`}
-            className="inline-flex h-[44px] flex-1 items-center justify-center rounded-full bg-white px-6 text-[14px] wght-560 text-[var(--color-apple-ink)] transition-all hover:bg-[var(--color-apple-pearl)]"
+            className="inline-flex h-[44px] shrink-0 items-center sm:flex-1 justify-center rounded-full bg-white px-6 text-[14px] wght-560 text-[var(--color-apple-ink)] transition-all hover:bg-[var(--color-apple-pearl)]"
           >
             새 문제 만들기
           </Link>
         )}
         <Link
           href="/dashboard/study"
-          className="inline-flex h-[44px] flex-1 items-center justify-center rounded-full bg-white px-6 text-[14px] wght-560 text-[var(--color-apple-muted)] transition-all hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
+          className="inline-flex h-[44px] shrink-0 items-center sm:flex-1 justify-center rounded-full bg-white px-6 text-[14px] wght-560 text-[var(--color-apple-muted)] transition-all hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
         >
           공부 목록으로
         </Link>

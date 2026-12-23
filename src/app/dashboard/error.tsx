@@ -5,14 +5,14 @@ import { useEffect } from "react";
 
 /**
  * /dashboard 하위 라우트 어디서든 throw가 일어나면 흰 화면 대신 이 화면.
- * Next.js App Router의 error boundary 규약 — 'use client' 필수, reset()으로 재시도.
+ * Next.js App Router의 error boundary 규약 — 'use client' 필수, retry()로 다시 불러와 그림.
  */
 export default function DashboardError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   useEffect(() => {
     console.error("[dashboard error]", error);
@@ -57,7 +57,7 @@ export default function DashboardError({
           </Link>
           <button
             type="button"
-            onClick={reset}
+            onClick={() => retry()}
             className="rounded-full bg-accent px-3.5 py-2 text-[13px] wght-620 text-on-accent transition-opacity hover:opacity-90"
           >
             다시 시도

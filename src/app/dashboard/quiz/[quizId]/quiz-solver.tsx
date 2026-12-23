@@ -219,12 +219,15 @@ function QuizSession({
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape" && !submitDialogOpen && quiz.materialId) {
-        router.push(getMaterialPath(quiz));
-      }
+      if (e.key !== "Escape" || submitDialogOpen || !quiz.materialId) return;
+      // Escape belongs to the IME, the text field or the open dialog, not to page navigation.
+      if (e.isComposing || document.querySelector('[aria-modal="true"]')) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      router.push(getMaterialPath(quiz));
     }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Capture phase: runs before a dialog's own Escape handler removes it from the DOM.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [quiz, router, submitDialogOpen]);
 
   // step-by-step에서 헤더가 보여줄 카운트 — 채점 완료 문제 수가 정신 모델.

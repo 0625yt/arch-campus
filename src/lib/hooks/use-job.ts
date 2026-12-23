@@ -22,13 +22,25 @@ export interface ClientJobView {
 
 const TERMINAL_STATUSES: ClientJobStatus[] = ["done", "error", "cancelled"];
 const FALLBACK_POLL_MS = 4000; // Realtime 끊겼을 때 fallback
+const INITIAL_RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 16000];
+
+class HttpError extends Error {
+  constructor(readonly status: number) {
+    super(`HTTP ${status}`);
+  }
+}
+
+/** fetch() rejects with TypeError on network failure. */
+function isTransient(e: unknown): boolean {
+  return e instanceof TypeError || (e instanceof HttpError && e.status >= 500);
+}
 
 /**
  * 작업 상태 — Realtime 구독 (1순위) + REST polling (fallback).
  *
  * 동작:
  *   1) jobId 들어오면 GET /api/jobs/{id} 1회 — 페이지 진입 시점에 이미 끝났을 수 있음
- *   2) terminal 상태면 거기서 끝
+ *   2) terminal 상태면 거기서 끝. 첫 조회가 네트워크·5xx로 실패하면 backoff로 최대 5회 재시도
  *   3) 아니면 Supabase Realtime postgres_changes 구독 — jobs row update 즉시 push
  *   4) Realtime이 끊기거나 fallback 모드면 4초 polling으로 떨어짐
  *   5) terminal 상태 받으면 구독·polling 모두 정리
@@ -67,7 +79,7 @@ export function useJob(jobId: string | null) {
 
     async function fetchOnce(): Promise<ClientJobView | null> {
       const r = await fetch(`/api/jobs/${jobId}`, { cache: "no-store" });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      if (!r.ok) throw new HttpError(r.status);
       const j = (await r.json()) as { ok: boolean; job?: ClientJobView; error?: string };
       if (!j.ok || !j.job) throw new Error(j.error ?? "응답 형식 오류");
       return j.job;
@@ -106,18 +118,39 @@ export function useJob(jobId: string | null) {
           if (next && applyJob(next)) return;
           scheduleFallbackPoll();
         } catch (e) {
-          if (cancelled) return;
+          if (cancelled || finished) return;
+          // Signed out or job gone: retrying cannot succeed.
+          if (e instanceof HttpError && (e.status === 401 || e.status === 404)) {
+            finished = true;
+            releaseRealtime();
+            setError(e.message);
+            setLoading(false);
+            return;
+          }
           // network 일시 오류는 다음 tick에서 재시도 — error UI 띄우지 않음
           scheduleFallbackPoll();
-          void e;
         }
       }, FALLBACK_POLL_MS);
+    }
+
+    async function fetchInitial(): Promise<ClientJobView | null> {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          return await fetchOnce();
+        } catch (e) {
+          const delay = INITIAL_RETRY_DELAYS_MS[attempt];
+          if (cancelled || delay === undefined || !isTransient(e)) throw e;
+          await new Promise<void>((resolve) => {
+            fallbackTimerRef.current = setTimeout(resolve, delay);
+          });
+        }
+      }
     }
 
     // 1) 초기 fetch
     (async () => {
       try {
-        const initial = await fetchOnce();
+        const initial = await fetchInitial();
         if (!initial) return;
         if (applyJob(initial)) return;
       } catch (e) {

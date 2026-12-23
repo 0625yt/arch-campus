@@ -231,8 +231,23 @@ function PolicyBlock({ title, children }: { title: string; children: React.React
 
 function Table({ head, rows }: { head: readonly string[]; rows: readonly (readonly string[])[] }) {
   return (
-    <div className="mt-3 overflow-x-auto">
-      <table className="w-full min-w-[520px] border-collapse text-left text-[13px]">
+    <div className="mt-3 text-[13px]">
+      {/* Phones: stacked label/value blocks, so no legal text is cut off sideways. */}
+      <ul className="sm:hidden">
+        {rows.map((row) => (
+          <li key={row[0]} className="border-b border-[var(--color-apple-hairline-soft)] py-3">
+            <dl className="space-y-1.5">
+              {row.map((cell, i) => (
+                <div key={head[i]}>
+                  <dt className="wght-620 text-[var(--color-apple-ink)]">{head[i]}</dt>
+                  <dd className="break-words">{cell}</dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
+      <table className="hidden w-full border-collapse text-left sm:table">
         <thead>
           <tr>
             {head.map((h) => (

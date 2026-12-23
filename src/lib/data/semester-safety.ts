@@ -34,8 +34,9 @@ export interface SafetySignal {
 
 export async function getTodayOverview(ownerId: string) {
   const now = new Date();
-  const [upcoming, reviewQueue, material, loopDue] = await Promise.all([
+  const [upcoming, homeEvents, reviewQueue, material, loopDue] = await Promise.all([
     listUpcomingEvents({ ownerId, limit: 80 }),
+    listUpcomingEvents({ ownerId, limit: 80, excludeClasses: true }),
     listReviewQueue(ownerId),
     latestMaterialWithoutSummary(ownerId),
     listLoopItems(ownerId).catch(() => []),
@@ -43,6 +44,8 @@ export async function getTodayOverview(ownerId: string) {
   const dueReview = reviewQueue.filter((item) => Date.parse(item.dueAt) <= now.getTime());
   return {
     events: upcoming.slice(0, 6),
+    // The home day flow and deadline card filter and limit these themselves.
+    homeEvents,
     signals: buildSignals({ upcoming, material, dueReview, loopDue, now }),
     now,
   };
@@ -59,8 +62,9 @@ export async function getCourseSafetyDetail(
     hasSummary: boolean;
   }[],
 ) {
-  const [upcoming, wrongItems] = await Promise.all([
+  const [upcoming, deadlines, wrongItems] = await Promise.all([
     listUpcomingEvents({ ownerId, limit: 80 }),
+    listUpcomingEvents({ ownerId, limit: 80, excludeClasses: true }),
     listWrongItems({ ownerId, sinceDays: 21, limit: 300 }),
   ]);
   const now = new Date();
@@ -69,8 +73,8 @@ export async function getCourseSafetyDetail(
   const unreadMaterials = materials.filter(
     (material) => material.type !== "exam" && material.type !== "syllabus" && !material.hasSummary,
   );
-  const nextCritical = (courseEvents
-    .filter((event) => hasUpcomingDeadline(event, now))
+  const nextCritical = (deadlines
+    .filter((event) => event.courseId === courseId && hasUpcomingDeadline(event, now))
     .sort(byDeadline)[0] ?? null) as EventView | null;
   const unconfirmedEvents = courseEvents.filter(needsConfirmation);
 
