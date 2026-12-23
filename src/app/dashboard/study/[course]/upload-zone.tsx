@@ -9,6 +9,7 @@ import { OperationReport } from "@/components/operation-report";
 import { pingSidebarCourses } from "@/components/sidebar";
 import { type RailStep, StepRail } from "@/components/step-rail";
 import { SummaryScopePicker } from "@/components/summary-scope-picker";
+import { clientErrorMessage } from "@/lib/client-error";
 import { addOptimisticJob, pingActiveJobs, removeOptimisticJob } from "@/lib/hooks/use-active-jobs";
 import { keyedItems } from "@/lib/keyed-items";
 import type { StudyPeriod } from "@/lib/study-period";
@@ -47,7 +48,7 @@ function uploadFailureReason(error: unknown): string {
     (error instanceof Error && /Failed to fetch|NetworkError|Load failed/i.test(error.message))
   )
     return "파일을 보내는 중 연결이 끊겼어요. 연결을 확인하고 다시 시도해 주세요.";
-  return error instanceof Error ? error.message : "파일을 올리지 못했어요. 다시 선택해 주세요.";
+  return clientErrorMessage(error, "파일을 올리지 못했어요. 다시 선택해 주세요.");
 }
 
 /**
@@ -423,7 +424,7 @@ export function UploadZone({
       for (const id of optimisticIds) removeOptimisticJob(id);
       setErrorMsg(
         error instanceof Error
-          ? `파일을 합치지 못했어요. ${error.message}`
+          ? `파일을 합치지 못했어요. ${clientErrorMessage(error, "다시 시도해 주세요.")}`
           : "연결이 끊겼어요. 다시 시도해 주세요.",
       );
       setPhase("error");
