@@ -188,6 +188,17 @@ export interface Database {
         };
         Returns: string;
       };
+      update_course_and_classes: {
+        Args: {
+          p_owner_id: string;
+          p_course_id: string;
+          p_patch: Json;
+          p_expected_schedule: Json | null;
+          p_from: string;
+          p_rows: Json | null;
+        };
+        Returns: string;
+      };
       apply_review_rating: {
         Args: {
           p_owner_id: string;

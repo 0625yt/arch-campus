@@ -17,6 +17,17 @@
 --    Now: the card update and its log row are one transaction, and the update only applies
 --    if the card is still in the state the server scheduled from (updated_at unchanged, or
 --    the card still absent). Otherwise it returns null and the server reads again.
+--
+-- 3) update_course_and_classes()
+--    Before: editing a course's time, name or room from home changed only the course. The
+--    calendar reads class times from events, so it kept the old times.
+--    Now: the course edit and its class events change in one transaction, under a lock on
+--    the course row. With new weekly times (p_rows), class events from p_from on that are
+--    not in the new times are removed and missing ones added; classes whose time did not
+--    change keep their row (and their own reminder). Classes before p_from keep the time they
+--    were held at. A new name retitles every class of the course; a new room moves upcoming
+--    classes that showed the old room. If the course's schedule is no longer the one the
+--    server built p_rows from, nothing changes and 'conflict' comes back so it can rebuild.
 
 alter table public.quiz_attempts
   add column if not exists revision integer not null default 0;
@@ -101,5 +112,94 @@ grant execute on function public.apply_review_rating(uuid, uuid, integer, timest
 
 comment on function public.apply_review_rating(uuid, uuid, integer, timestamptz, jsonb, jsonb) is
   'service_role 전용. 복습 카드 갱신과 복습 기록 저장을 한 번에. 카드가 읽은 뒤 바뀌었으면 null.';
+
+create or replace function public.update_course_and_classes(
+  p_owner_id uuid,
+  p_course_id uuid,
+  p_patch jsonb,
+  p_expected_schedule jsonb,
+  p_from timestamptz,
+  p_rows jsonb
+) returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_course public.courses%rowtype;
+  v_name text;
+  v_location text;
+begin
+  select * into v_course from public.courses
+    where id = p_course_id and owner_id = p_owner_id
+    for update;
+  if not found then
+    return 'not_found';
+  end if;
+  if p_rows is not null and v_course.schedule is distinct from p_expected_schedule then
+    return 'conflict';
+  end if;
+
+  update public.courses set
+    name = case when p_patch ? 'name' then p_patch->>'name' else name end,
+    professor = case when p_patch ? 'professor' then p_patch->>'professor' else professor end,
+    location = case when p_patch ? 'location' then p_patch->>'location' else location end,
+    color = case when p_patch ? 'color' then p_patch->>'color' else color end,
+    target_grade = case when p_patch ? 'target_grade' then p_patch->>'target_grade'
+      else target_grade end,
+    credits = case when p_patch ? 'credits' then (p_patch->>'credits')::numeric else credits end,
+    grade = case when p_patch ? 'grade' then p_patch->>'grade' else grade end,
+    schedule = case when p_patch ? 'schedule' then
+        case when jsonb_typeof(p_patch->'schedule') = 'null' then null else p_patch->'schedule' end
+      else schedule end
+  where id = p_course_id and owner_id = p_owner_id
+  returning name, location into v_name, v_location;
+
+  if p_rows is not null then
+    delete from public.events e
+    where e.owner_id = p_owner_id and e.course_id = p_course_id and e.kind = 'class'
+      and e.starts_at >= p_from
+      and not exists (
+        select 1 from jsonb_array_elements(p_rows) r
+        where (r->>'starts_at')::timestamptz = e.starts_at
+          and (r->>'ends_at')::timestamptz is not distinct from e.ends_at
+      );
+    insert into public.events (
+      owner_id, course_id, source_material_id, kind, title, notes, starts_at, ends_at,
+      all_day, confidence, confirmed, reminder_minutes
+    )
+    select p_owner_id, p_course_id, nullif(r->>'source_material_id', '')::uuid, 'class',
+      v_name, r->>'notes', (r->>'starts_at')::timestamptz, (r->>'ends_at')::timestamptz,
+      false, 1, true, (r->>'reminder_minutes')::integer
+    from jsonb_array_elements(p_rows) r
+    where (r->>'starts_at')::timestamptz >= p_from
+      and not exists (
+        select 1 from public.events e
+        where e.owner_id = p_owner_id and e.course_id = p_course_id and e.kind = 'class'
+          and e.starts_at = (r->>'starts_at')::timestamptz
+          and e.ends_at is not distinct from (r->>'ends_at')::timestamptz
+      );
+  end if;
+
+  if v_name is distinct from v_course.name then
+    update public.events set title = v_name
+    where owner_id = p_owner_id and course_id = p_course_id and kind = 'class';
+  end if;
+  if v_location is distinct from v_course.location then
+    update public.events set notes = v_location
+    where owner_id = p_owner_id and course_id = p_course_id and kind = 'class'
+      and starts_at >= p_from and notes is not distinct from v_course.location;
+  end if;
+  return 'ok';
+end;
+$$;
+
+revoke all on function public.update_course_and_classes(uuid, uuid, jsonb, jsonb, timestamptz, jsonb)
+  from public, anon, authenticated;
+grant execute on function public.update_course_and_classes(uuid, uuid, jsonb, jsonb, timestamptz, jsonb)
+  to service_role;
+
+comment on function public.update_course_and_classes(uuid, uuid, jsonb, jsonb, timestamptz, jsonb) is
+  'service_role 전용. 과목 수정과 캘린더 수업 일정 맞추기를 한 번에. 시간표가 읽은 뒤 바뀌었으면 conflict.';
 
 notify pgrst, 'reload schema';

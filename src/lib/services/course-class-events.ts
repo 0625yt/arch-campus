@@ -3,10 +3,11 @@ import { expandWeekly } from "@/lib/class-weeks";
 import { kstDateKey, kstDateKeyToIso } from "@/lib/kst";
 import type { TimetableSlotT } from "@/lib/schemas";
 import { getAdminSupabase } from "@/lib/supabase/admin";
+import type { Database, Json } from "@/lib/supabase/types";
 import { parseScheduleString } from "@/lib/timetable-grid";
 import { resolveTermBounds } from "@/lib/timetable-validation";
 
-type Admin = ReturnType<typeof getAdminSupabase>;
+type CourseUpdate = Database["public"]["Tables"]["courses"]["Update"];
 
 const TERM_LABEL: Record<string, string> = {
   spring: "1학기",
@@ -15,112 +16,112 @@ const TERM_LABEL: Record<string, string> = {
   winter: "겨울학기",
 };
 
+const KST_WEEKDAY = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+
+export type CourseEditResult = { ok: true } | { ok: false; reason: "not_found" | "failed" };
+
 /**
- * The calendar reads class times from `events`, not from `courses.schedule`. Editing a
- * course's times, name or room used to change only the course, so the calendar kept the old
- * class times. This brings the course's class events in line after such an edit:
+ * Saves a course edit and brings its class events in line, in one database transaction.
  *
- *   - name: every class event of the course gets the new title.
- *   - schedule: class events from today (KST) on are replaced by the new weekly times up to
- *     the end of the term. Classes already held keep the time they were held at.
- *   - room only: class events from today on that showed the old room show the new one.
+ * The calendar reads class times from `events`, not from `courses.schedule`, so an edit
+ * that changed only the course left the old class times on the calendar. With a schedule in
+ * the patch, the upcoming weekly classes (today, KST, to the end of the term) are made to
+ * match it: classes whose time did not change keep their row, others are added or removed.
+ * Classes already held keep the time they were held at. A new name or room reaches the
+ * class events too (see update_course_and_classes in 0067).
  *
- * New events are written before old ones are removed, so a failure leaves the old times
- * on the calendar instead of none. Returns an error message, or null when done.
+ * Because the course and its events change together, a failure changes neither, and saving
+ * the same values again retries the whole edit. Two saves at once are serialized by a lock
+ * on the course; if the schedule changed between reading it and saving, the rows are built
+ * again from the newer course.
  */
-export async function syncCourseClassEvents(opts: {
+export async function updateCourseWithClasses(opts: {
   ownerId: string;
   courseId: string;
-  previous: { name: string; location: string | null };
-  changed: { name: boolean; schedule: boolean; location: boolean };
+  patch: CourseUpdate;
   now?: Date;
-}): Promise<string | null> {
+}): Promise<CourseEditResult> {
   const admin = getAdminSupabase();
-  const now = opts.now ?? new Date();
-  const { data: course, error } = await admin
-    .from("courses")
-    .select("name, location, schedule, term_start, term_end, semester_year, semester_term")
-    .eq("id", opts.courseId)
-    .eq("owner_id", opts.ownerId)
-    .maybeSingle();
-  if (error || !course) return "course unavailable";
+  const from = kstDateKeyToIso(kstDateKey(opts.now ?? new Date()));
+  const withSchedule = opts.patch.schedule !== undefined;
 
-  if (opts.changed.name && course.name !== opts.previous.name) {
-    const { error: renameError } = await admin
-      .from("events")
-      .update({ title: course.name })
-      .eq("owner_id", opts.ownerId)
-      .eq("course_id", opts.courseId)
-      .eq("kind", "class");
-    if (renameError) return "rename failed";
-  }
-
-  const todayStart = kstDateKeyToIso(kstDateKey(now));
-  if (opts.changed.schedule) {
-    return replaceUpcomingClasses(admin, {
-      ownerId: opts.ownerId,
-      courseId: opts.courseId,
-      course,
-      from: todayStart,
+  for (let tries = 0; tries < 3; tries++) {
+    let expectedSchedule: Json | null = null;
+    let rows: Json | null = null;
+    if (withSchedule) {
+      const built = await buildUpcomingClassRows({ ...opts, from });
+      if (!built) return { ok: false, reason: "failed" };
+      if (built === "not_found") return { ok: false, reason: "not_found" };
+      expectedSchedule = built.expectedSchedule;
+      rows = built.rows;
+    }
+    const { data, error } = await admin.rpc("update_course_and_classes", {
+      p_owner_id: opts.ownerId,
+      p_course_id: opts.courseId,
+      p_patch: JSON.parse(JSON.stringify(opts.patch)),
+      p_expected_schedule: expectedSchedule,
+      p_from: from,
+      p_rows: rows,
     });
+    if (error) {
+      console.error("[courses] course edit failed", error.code);
+      return { ok: false, reason: "failed" };
+    }
+    if (data === "not_found") return { ok: false, reason: "not_found" };
+    if (data === "ok") return { ok: true };
   }
+  return { ok: false, reason: "failed" };
+}
 
-  if (opts.changed.location && course.location !== opts.previous.location) {
-    let query = admin
+/** The weekly class rows from `from` to the end of the term for the patched course. */
+async function buildUpcomingClassRows(opts: {
+  ownerId: string;
+  courseId: string;
+  patch: CourseUpdate;
+  from: string;
+}): Promise<{ expectedSchedule: Json | null; rows: Json } | "not_found" | null> {
+  const admin = getAdminSupabase();
+  const [courseResult, eventsResult] = await Promise.all([
+    admin
+      .from("courses")
+      .select("name, location, schedule, term_start, term_end, semester_year, semester_term")
+      .eq("id", opts.courseId)
+      .eq("owner_id", opts.ownerId)
+      .maybeSingle(),
+    admin
       .from("events")
-      .update({ notes: course.location })
+      .select("starts_at, source_material_id, reminder_minutes")
       .eq("owner_id", opts.ownerId)
       .eq("course_id", opts.courseId)
       .eq("kind", "class")
-      .gte("starts_at", todayStart);
-    query =
-      opts.previous.location === null
-        ? query.is("notes", null)
-        : query.eq("notes", opts.previous.location);
-    const { error: roomError } = await query;
-    if (roomError) return "room update failed";
-  }
-  return null;
-}
+      .gte("starts_at", opts.from),
+  ]);
+  if (courseResult.error || eventsResult.error) return null;
+  const course = courseResult.data;
+  if (!course) return "not_found";
+  const existing = eventsResult.data ?? [];
 
-async function replaceUpcomingClasses(
-  admin: Admin,
-  opts: {
-    ownerId: string;
-    courseId: string;
-    from: string;
-    course: {
-      name: string;
-      location: string | null;
-      schedule: unknown;
-      term_start: string | null;
-      term_end: string | null;
-      semester_year: number | null;
-      semester_term: string | null;
-    };
-  },
-): Promise<string | null> {
-  const { course } = opts;
-  const { data: existing, error: readError } = await admin
-    .from("events")
-    .select("id, source_material_id, reminder_minutes")
-    .eq("owner_id", opts.ownerId)
-    .eq("course_id", opts.courseId)
-    .eq("kind", "class")
-    .gte("starts_at", opts.from);
-  if (readError) return "class events unavailable";
-
+  const location =
+    opts.patch.location !== undefined ? (opts.patch.location ?? null) : course.location;
+  const schedule = opts.patch.schedule ?? [];
   const bounds = termBounds(course);
   const termStart = new Date(`${bounds.termStart}T00:00:00+09:00`);
   const termEnd = new Date(`${bounds.termEnd}T23:59:59+09:00`);
   const fromMs = Date.parse(opts.from);
-  // Keep what the old class events carried that the schedule string does not: the timetable
-  // file they came from (a later timetable replace finds them by it) and one shared reminder.
-  const sourceMaterialId = existing?.find((event) => event.source_material_id)?.source_material_id;
-  const reminders = new Set((existing ?? []).map((event) => event.reminder_minutes));
-  const reminderMinutes = reminders.size === 1 ? [...reminders][0] : null;
 
-  const slots = (Array.isArray(course.schedule) ? course.schedule : [])
+  // A class added at a new time takes the reminder its weekday's classes shared, if any.
+  // Classes whose time stays the same keep their own row, so their reminder is not touched.
+  const remindersByWeekday = new Map<string, Set<number | null>>();
+  for (const event of existing) {
+    const weekday = KST_WEEKDAY[new Date(Date.parse(event.starts_at) + 9 * 3_600_000).getUTCDay()];
+    const set = remindersByWeekday.get(weekday) ?? new Set();
+    set.add(event.reminder_minutes);
+    remindersByWeekday.set(weekday, set);
+  }
+  // The timetable file the classes came from: a later timetable replace finds them by it.
+  const sourceMaterialId = existing.find((event) => event.source_material_id)?.source_material_id;
+
+  const slots = (Array.isArray(schedule) ? schedule : [])
     .map((value) => (typeof value === "string" ? parseScheduleString(value) : null))
     .filter((slot) => slot !== null);
   const rows = slots.flatMap((slot) => {
@@ -130,46 +131,19 @@ async function replaceUpcomingClasses(
       endTime: slot.endLabel,
       location: slot.location ?? null,
     };
+    const reminders = remindersByWeekday.get(slot.weekday);
+    const reminder = reminders?.size === 1 ? [...reminders][0] : null;
     return expandWeekly(weekly, termStart, termEnd)
       .filter(({ startsAt }) => startsAt.getTime() >= fromMs)
       .map(({ startsAt, endsAt }) => ({
-        owner_id: opts.ownerId,
-        course_id: opts.courseId,
-        source_material_id: sourceMaterialId ?? null,
-        kind: "class" as const,
-        title: course.name,
-        notes: slot.location ?? course.location ?? null,
         starts_at: startsAt.toISOString(),
         ends_at: endsAt.toISOString(),
-        all_day: false,
-        confidence: 1,
-        confirmed: true,
-        reminder_minutes: reminderMinutes ?? null,
+        notes: slot.location ?? location ?? null,
+        source_material_id: sourceMaterialId ?? null,
+        reminder_minutes: reminder,
       }));
   });
-
-  const inserted: string[] = [];
-  for (let index = 0; index < rows.length; index += 200) {
-    const { data, error } = await admin
-      .from("events")
-      .insert(rows.slice(index, index + 200))
-      .select("id");
-    if (error) {
-      await deleteIds(admin, opts.ownerId, inserted);
-      return "class events insert failed";
-    }
-    inserted.push(...(data ?? []).map((event) => event.id));
-  }
-  const removeError = await deleteIds(
-    admin,
-    opts.ownerId,
-    (existing ?? []).map((event) => event.id),
-  );
-  if (removeError) {
-    await deleteIds(admin, opts.ownerId, inserted);
-    return "old class events delete failed";
-  }
-  return null;
+  return { expectedSchedule: course.schedule, rows };
 }
 
 /** The term a course's classes run in: its stored dates, else its semester, else the current one. */
@@ -184,16 +158,4 @@ function termBounds(course: {
   }
   const label = course.semester_term ? TERM_LABEL[course.semester_term] : null;
   return resolveTermBounds(course.semester_year, label ?? null);
-}
-
-async function deleteIds(admin: Admin, ownerId: string, ids: string[]): Promise<string | null> {
-  for (let index = 0; index < ids.length; index += 200) {
-    const { error } = await admin
-      .from("events")
-      .delete()
-      .eq("owner_id", ownerId)
-      .in("id", ids.slice(index, index + 200));
-    if (error) return error.message;
-  }
-  return null;
 }
