@@ -144,7 +144,11 @@ export default async function ReviewPage({
     return stats;
   }
   for (const item of allItems) folderStats(item.courseId).wrong++;
-  for (const item of allQueue) if (!isDue(item)) folderStats(item.courseId).upcoming++;
+  for (const item of allQueue) {
+    // A course with only due cards still needs its folder: today's review counts it.
+    const stats = folderStats(item.courseId);
+    if (!isDue(item)) stats.upcoming++;
+  }
   for (const item of loopItems) folderStats(item.courseId);
   for (const [id, stats] of courseFolders) {
     const inCourse = (item: { courseId: string | null }) => folderOf(item.courseId) === id;

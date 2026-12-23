@@ -73,6 +73,7 @@ export function QuizAsk({
           materialTitle={materialTitle}
           materialType={materialType}
           siblingMaterials={siblingMaterials}
+          autoOpen={false}
         />
         <button
           type="button"

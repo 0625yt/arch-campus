@@ -255,7 +255,8 @@ export async function POST(
     );
   }
 
-  if (quiz.mode !== "twin" && (body.scope === "review" || body.scope === "loop")) {
+  // Only cards that already exist move: a twin seeds none, but one rated by hand has one.
+  if (body.scope === "review" || body.scope === "loop") {
     await rateUnratedDueCards({
       ownerId,
       quizId,

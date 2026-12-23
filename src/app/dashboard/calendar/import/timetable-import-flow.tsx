@@ -217,7 +217,11 @@ export function TimetableImportFlow({
   }, [defaultTerm, job, jobPollError, phase]);
 
   // Replace preview: the registered courses this upload would take off the calendar.
-  const [replaceCheck, setReplaceCheck] = useState<{ removed: string[] } | null>(null);
+  // Keeps the exact courses the preview was asked about, so the save matches what was shown.
+  const [replaceCheck, setReplaceCheck] = useState<{
+    removed: string[];
+    courses: Course[];
+  } | null>(null);
   const [checkingReplace, setCheckingReplace] = useState(false);
 
   async function handleConfirm() {
@@ -262,7 +266,7 @@ export function TimetableImportFlow({
         );
         return;
       }
-      setReplaceCheck({ removed: json.removed });
+      setReplaceCheck({ removed: json.removed, courses });
     } catch {
       setError("연결이 끊겨 시간표를 확인하지 못했어요. 연결을 확인하고 다시 시도해 주세요.");
     } finally {
@@ -578,7 +582,7 @@ export function TimetableImportFlow({
         removed={replaceCheck?.removed ?? null}
         onClose={() => setReplaceCheck(null)}
         onConfirm={async () => {
-          const courses = extracted?.courses.filter((_, i) => keepIds.has(i)) ?? [];
+          const courses = replaceCheck?.courses ?? [];
           setReplaceCheck(null);
           await saveCourses(courses);
         }}
