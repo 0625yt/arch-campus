@@ -70,6 +70,9 @@ const WIZARDS = new Set([
   "report-checklist",
 ]);
 
+/** Work that only makes sense next to its material; hidden once the material is deleted. */
+const MATERIAL_TOOLS = ["summarize", "quiz", "chat", "syllabus"];
+
 const KIND_FOR_TOOL: Record<string, Activity["kind"]> = {
   summarize: "summarize",
   quiz: "quiz",
@@ -100,6 +103,8 @@ export async function getRecentActivities(opts: {
       .in("tool", Object.keys(GENERATION_LABEL))
       // Cost-only rows (deleted chat answers, 0063) are not something to reopen.
       .is("payload->>usage_only", null)
+      // Filter in the query, not after `.limit()`, so deleted materials cannot crowd out the rest.
+      .or(`material_id.not.is.null,tool.not.in.(${MATERIAL_TOOLS.join(",")})`)
       .order("created_at", { ascending: false })
       .limit(limit),
     listRecentAttempts({ ownerId: opts.ownerId, limit }),
@@ -109,7 +114,7 @@ export async function getRecentActivities(opts: {
 
   for (const row of (gens ?? []) as unknown as GenerationRow[]) {
     // Material-based work whose material is gone (or never existed) has nothing to open.
-    if (!row.materials && !WIZARDS.has(row.tool) && row.tool !== "chat-free") continue;
+    if (!row.materials && MATERIAL_TOOLS.includes(row.tool)) continue;
     list.push(mapGeneration(row));
   }
   for (const row of attempts) {

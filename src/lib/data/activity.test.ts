@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-const h = vi.hoisted(() => ({ rows: [] as unknown[], tools: [] as string[] }));
+const h = vi.hoisted(() => ({ rows: [] as unknown[], tools: [] as string[], orExpr: "" }));
 
 vi.mock("@/lib/data/attempts", () => ({ listRecentAttempts: async () => [] }));
 vi.mock("@/lib/supabase/admin", () => {
@@ -13,9 +13,20 @@ vi.mock("@/lib/supabase/admin", () => {
       h.tools = values;
       return chain;
     },
-    limit: async () => ({
-      data: (h.rows as { tool: string }[]).filter((row) => h.tools.includes(row.tool)),
-    }),
+    or: (expr: string) => {
+      h.orExpr = expr;
+      return chain;
+    },
+    // Mirrors PostgREST: filters first, then the row limit.
+    limit: async (n: number) => {
+      const materialTools = /tool\.not\.in\.\(([^)]*)\)/.exec(h.orExpr)?.[1].split(",") ?? [];
+      return {
+        data: (h.rows as { tool: string; materials: unknown }[])
+          .filter((row) => h.tools.includes(row.tool))
+          .filter((row) => row.materials !== null || !materialTools.includes(row.tool))
+          .slice(0, n),
+      };
+    },
   };
   return { getAdminSupabase: () => ({ from: () => chain }) };
 });
@@ -53,5 +64,15 @@ describe("getRecentActivities", () => {
       title: "중간 리포트",
       href: "/dashboard/history/6",
     });
+  });
+
+  it("does not let deleted-material rows crowd out older results", async () => {
+    h.rows = [
+      ...Array.from({ length: 5 }, (_, i) => row(`s${i}`, "summarize")),
+      row("p", "presentation", { topic: "발표" }),
+      row("t", "timetable"),
+    ];
+    const list = await getRecentActivities({ ownerId: "o", limit: 5 });
+    expect(list.map((item) => item.id)).toEqual(["gen-p", "gen-t"]);
   });
 });
