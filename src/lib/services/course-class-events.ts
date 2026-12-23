@@ -53,7 +53,9 @@ export async function updateCourseWithClasses(opts: {
       if (!built) return { ok: false, reason: "failed" };
       if (built === "not_found") return { ok: false, reason: "not_found" };
       expectedSchedule = built.expectedSchedule;
-      rows = built.rows;
+      // The course sheet always sends the schedule. Resending the same weekly times must
+      // not rebuild the classes, or a class moved or cancelled on the calendar comes back.
+      if (!sameSchedule(built.expectedSchedule, opts.patch.schedule ?? null)) rows = built.rows;
     }
     const { data, error } = await admin.rpc("update_course_and_classes", {
       p_owner_id: opts.ownerId,
@@ -124,6 +126,7 @@ async function buildUpcomingClassRows(opts: {
   const slots = (Array.isArray(schedule) ? schedule : [])
     .map((value) => (typeof value === "string" ? parseScheduleString(value) : null))
     .filter((slot) => slot !== null);
+  const seen = new Set<string>();
   const rows = slots.flatMap((slot) => {
     const weekly: TimetableSlotT = {
       weekday: slot.weekday,
@@ -134,7 +137,13 @@ async function buildUpcomingClassRows(opts: {
     const reminders = remindersByWeekday.get(slot.weekday);
     const reminder = reminders?.size === 1 ? [...reminders][0] : null;
     return expandWeekly(weekly, termStart, termEnd)
-      .filter(({ startsAt }) => startsAt.getTime() >= fromMs)
+      .filter(({ startsAt, endsAt }) => {
+        // Two slots with the same time would otherwise put every class on the calendar twice.
+        const key = `${startsAt.toISOString()}|${endsAt.toISOString()}`;
+        if (startsAt.getTime() < fromMs || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
       .map(({ startsAt, endsAt }) => ({
         starts_at: startsAt.toISOString(),
         ends_at: endsAt.toISOString(),
@@ -144,6 +153,11 @@ async function buildUpcomingClassRows(opts: {
       }));
   });
   return { expectedSchedule: course.schedule, rows };
+}
+
+function sameSchedule(current: Json | null, next: Json | null): boolean {
+  const list = (value: Json | null) => (Array.isArray(value) ? value : []);
+  return JSON.stringify(list(current)) === JSON.stringify(list(next));
 }
 
 /** The term a course's classes run in: its stored dates, else its semester, else the current one. */

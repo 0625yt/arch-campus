@@ -22,7 +22,8 @@
 --    Before: editing a course's time, name or room from home changed only the course. The
 --    calendar reads class times from events, so it kept the old times.
 --    Now: the course edit and its class events change in one transaction, under a lock on
---    the course row. With new weekly times (p_rows), class events from p_from on that are
+--    the course row. With new weekly times (p_rows; a save that resends the same schedule
+--    sends none, so single classes moved or cancelled on the calendar stay), class events from p_from on that are
 --    not in the new times are removed and missing ones added; classes whose time did not
 --    change keep their row (and their own reminder). Classes before p_from keep the time they
 --    were held at. A new name retitles every class of the course; a new room moves upcoming
@@ -136,7 +137,10 @@ begin
   if not found then
     return 'not_found';
   end if;
-  if p_rows is not null and v_course.schedule is distinct from p_expected_schedule then
+  -- The server decided from p_expected_schedule whether the weekly times change (p_rows)
+  -- or stay (null, so moved or cancelled single classes are kept). If another save changed
+  -- the schedule since, that decision is stale.
+  if p_patch ? 'schedule' and v_course.schedule is distinct from p_expected_schedule then
     return 'conflict';
   end if;
 
@@ -168,7 +172,8 @@ begin
       owner_id, course_id, source_material_id, kind, title, notes, starts_at, ends_at,
       all_day, confidence, confirmed, reminder_minutes
     )
-    select p_owner_id, p_course_id, nullif(r->>'source_material_id', '')::uuid, 'class',
+    select distinct on ((r->>'starts_at')::timestamptz, (r->>'ends_at')::timestamptz)
+      p_owner_id, p_course_id, nullif(r->>'source_material_id', '')::uuid, 'class',
       v_name, r->>'notes', (r->>'starts_at')::timestamptz, (r->>'ends_at')::timestamptz,
       false, 1, true, (r->>'reminder_minutes')::integer
     from jsonb_array_elements(p_rows) r

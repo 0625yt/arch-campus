@@ -120,4 +120,30 @@ describe("course edits with class events", () => {
       }),
     ).toEqual({ ok: false, reason: "failed" });
   });
+  it("keeps single-class changes when the same schedule is saved again", async () => {
+    rpc.mockResolvedValue({ data: "ok", error: null });
+    await updateCourseWithClasses({
+      ownerId: OWNER,
+      courseId: "course",
+      patch: { name: "고급 자료구조", schedule: ["월 09:00-10:15", "수 09:00-10:15"] },
+      now,
+    });
+    expect(rpc.mock.calls[0][1]).toMatchObject({
+      p_rows: null,
+      p_expected_schedule: ["월 09:00-10:15", "수 09:00-10:15"],
+    });
+  });
+
+  it("puts a class on the calendar once when two slots have the same time", async () => {
+    rpc.mockResolvedValue({ data: "ok", error: null });
+    await updateCourseWithClasses({
+      ownerId: OWNER,
+      courseId: "course",
+      patch: { schedule: ["화 13:00-14:15", "화 13:00-14:15"] },
+      now,
+    });
+    const rows = rpc.mock.calls[0][1].p_rows as Array<{ starts_at: string }>;
+    expect(new Set(rows.map((row) => row.starts_at)).size).toBe(rows.length);
+    expect(rows).toHaveLength(10);
+  });
 });
