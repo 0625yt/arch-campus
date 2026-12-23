@@ -10,13 +10,73 @@
 
 const HANGUL = /[가-힣]/;
 /**
- * Three English words in a row (each with a lowercase letter): a sentence of English, not
- * acronyms such as "PDF, DOCX, PPTX" inside Korean text.
+ * Latin words a Korean message for students may contain: products, file types and units.
+ * Any other word with a lowercase letter ("Invalid", "denied", "fetch") marks an English cause,
+ * even a short one behind a Korean prefix. All-caps tokens (PDF, JWT) are left to RAW_MARKERS.
  */
-const WORD = "[A-Za-z]*[a-z][A-Za-z]*";
-const ENGLISH_RUN = new RegExp(`(?:${WORD})(?:[\\s"'\`:,.()\\-_/]+(?:${WORD})){2,}`);
+const ALLOWED_WORDS = new Set([
+  "ai",
+  "api",
+  "app",
+  "apple",
+  "arch",
+  "campus",
+  "android",
+  "chatgpt",
+  "chrome",
+  "claude",
+  "codex",
+  "csv",
+  "doc",
+  "docx",
+  "excel",
+  "gemini",
+  "google",
+  "hwp",
+  "hwpx",
+  "ics",
+  "ipad",
+  "iphone",
+  "kakao",
+  "mac",
+  "macos",
+  "notion",
+  "ocr",
+  "office",
+  "openai",
+  "pc",
+  "pdf",
+  "plus",
+  "ppt",
+  "pptx",
+  "pro",
+  "safari",
+  "txt",
+  "url",
+  "wav",
+  "webm",
+  "windows",
+  "word",
+  "xls",
+  "xlsx",
+  "zip",
+  "mb",
+  "gb",
+  "kb",
+  "jpg",
+  "jpeg",
+  "png",
+  "heic",
+  "m4a",
+  "mp3",
+  "mp4",
+]);
+/** File names are context, not causes: "lecture-notes.pdf: PDF를 합치지 못했어요." */
+const FILE_NAME =
+  /[^\s:·—]+\.(?:pdf|docx?|pptx?|xlsx?|hwpx?|txt|csv|png|jpe?g|heic|m4a|mp3|mp4|wav|webm)\b/gi;
+const LATIN_WORD = /[A-Za-z]*[a-z][A-Za-z]*/g;
 const RAW_MARKERS =
-  /PGRST|ECONN|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|duplicate key|violates|constraint|relation "|syntax error|invalid input|Zod|TypeError|ReferenceError|undefined|NaN|\bnull\b|status code|stack|\{"|"\s*:|\bat [\w.<>]+ \(|https?:\/\//i;
+  /PGRST|ECONN|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|\bJWT\b|\bHTTP\b|\bSQL\b|\bNaN\b|\{"|"\s*:|https?:\/\//;
 const MAX_LENGTH = 300;
 /** Separators our code puts between a Korean summary and a raw cause. */
 const HEAD_SEPARATOR = /\s*(?::|·|—|\s-\s)\s*/;
@@ -35,7 +95,12 @@ function rawText(error: unknown): string {
 export function isStudentFacing(text: string): boolean {
   if (!text || text.length > MAX_LENGTH) return false;
   if (!HANGUL.test(text)) return false;
-  return !ENGLISH_RUN.test(text) && !RAW_MARKERS.test(text);
+  const withoutFiles = text.replace(FILE_NAME, " ");
+  if (RAW_MARKERS.test(withoutFiles)) return false;
+  for (const [word] of withoutFiles.matchAll(LATIN_WORD)) {
+    if (word.length > 1 && !ALLOWED_WORDS.has(word.toLowerCase())) return false;
+  }
+  return true;
 }
 
 /** Known raw causes worth a specific hint instead of the generic fallback. */

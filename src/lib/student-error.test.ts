@@ -35,6 +35,22 @@ describe("studentMessage", () => {
     );
   });
 
+  it("drops a short English cause behind a Korean prefix", () => {
+    expect(
+      studentMessage("원본 파일 읽기 실패 · Storage download 실패: Invalid JWT", FALLBACK),
+    ).toBe(FALLBACK);
+    expect(studentMessage("저장 실패: permission denied", FALLBACK)).toBe(FALLBACK);
+  });
+
+  it("keeps file names in a Korean message", () => {
+    const merge =
+      "lecture-notes.pdf: PDF를 합치지 못했어요. 파일이 손상되지 않았는지 확인해 주세요.";
+    expect(studentMessage(merge, FALLBACK)).toBe(merge);
+    expect(studentMessage("finance.pdf를 읽지 못했어요.", FALLBACK)).toBe(
+      "finance.pdf를 읽지 못했어요.",
+    );
+  });
+
   it("keeps a Korean sentence in front of a raw cause", () => {
     expect(
       studentMessage(
@@ -68,5 +84,6 @@ describe("isStudentFacing", () => {
     expect(isStudentFacing("PDF나 DOCX 파일로 다시 올려 주세요.")).toBe(true);
     expect(isStudentFacing("Gemini AI 연결이 잠시 끊겼어요.")).toBe(true);
     expect(isStudentFacing("4MB 이하의 PDF, DOCX, PPTX, TXT 파일을 첨부해 주세요.")).toBe(true);
+    expect(isStudentFacing("ChatGPT 연결을 확인하지 못했어요.")).toBe(true);
   });
 });
