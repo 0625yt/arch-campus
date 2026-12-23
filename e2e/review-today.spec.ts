@@ -20,7 +20,7 @@ const graded = {
   evidencePage: null,
 };
 
-test("오늘 다시 풀 문제: 섞인 보기로 다시 풀고, 비슷한 새 문제를 만들고, 남은 묶음으로 이어간다", async ({
+test("오늘 복습: 섞인 보기로 다시 풀고, 비슷한 새 문제를 만들고, 남은 묶음으로 이어간다", async ({
   page,
 }) => {
   let twinCalls = 0;
@@ -45,9 +45,9 @@ test("오늘 다시 풀 문제: 섞인 보기로 다시 풀고, 비슷한 새 �
   );
 
   await page.goto("/dev/review-today-preview");
-  await expect(page.getByRole("heading", { name: "오늘 다시 풀 문제" })).toBeVisible();
-  await expect(page.getByText("3문제", { exact: true })).toBeVisible();
-  await expect(page.getByText("같은 문제 다시")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "오늘 복습", exact: true })).toBeVisible();
+  await expect(page.getByText("9문제", { exact: true })).toBeVisible();
+  await expect(page.getByText("어제 틀린 문제", { exact: true })).toBeVisible();
   await expect(page.getByText("시험 범위")).toBeVisible();
 
   // Labels follow screen position even though the options are shuffled.
@@ -80,7 +80,7 @@ test("오늘 다시 풀 문제: 섞인 보기로 다시 풀고, 비슷한 새 �
 test("오늘 몫을 다 풀면 다음 날짜를 알려 준다", async ({ page }) => {
   await page.goto("/dev/review-today-preview?empty=1");
   await expect(
-    page.getByRole("heading", { name: "오늘 다시 풀 문제를 다 풀었어요" }),
+    page.getByRole("heading", { name: "오늘 복습을 다 했어요" }),
   ).toBeVisible();
   await expect(page.getByText(/다음 문제는 12월 23일/)).toBeVisible();
 });

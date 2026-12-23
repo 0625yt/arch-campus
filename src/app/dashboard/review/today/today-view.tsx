@@ -105,6 +105,7 @@ export function TodaySessionView({
                       <span className="min-w-0 break-words text-[14px] wght-560 text-fg">
                         <span className="mr-1.5 text-[12px] wght-560 text-fg-muted">
                           {blockLabel[block.kind]}
+                          <span className="sr-only"> · </span>
                         </span>
                         {block.title}
                       </span>
