@@ -1,4 +1,6 @@
+import { logServerError } from "@/lib/server-log";
 import "server-only";
+import { expandWeekly } from "@/lib/class-weeks";
 import type { GenerateUsage } from "@/lib/claude";
 import {
   estimateCost,
@@ -7,6 +9,7 @@ import {
   getModelIdFor,
   getModelVendor,
 } from "@/lib/claude";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { extractSahmyookTimetable, extractTimetableGrid } from "@/lib/parsers/pdf-grid";
 import { extractTimetableGridFromXlsx, extractXlsxLayout } from "@/lib/parsers/xlsx-grid";
@@ -24,6 +27,7 @@ import {
   MeetingCheck,
   roomAuditTarget,
 } from "@/lib/services/timetable-image-check";
+import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import { formatScheduleString } from "@/lib/timetable-grid";
 import {
@@ -272,7 +276,7 @@ export async function runTimetableExtraction(
     return {
       ok: false,
       status: 502,
-      error: `시간표를 읽지 못했어요 (${path}): ${detail.slice(0, 240)}`,
+      error: studentMessage(e, "시간표를 읽지 못했어요. 잠시 후 다시 시도해 주세요."),
     };
   }
 
@@ -466,7 +470,14 @@ export async function confirmTimetable(input: {
       .eq("id", input.sourceMaterialId)
       .eq("owner_id", input.ownerId)
       .maybeSingle();
-    if (error) return { ok: false, error: `자료 확인 실패: ${error.message}`, status: 500 };
+    if (error) {
+      logServerError("[timetable] material lookup failed", error.message);
+      return {
+        ok: false,
+        error: "자료를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
+        status: 500,
+      };
+    }
     if (!material) return { ok: false, error: "자료를 찾을 수 없어요.", status: 404 };
   }
 
@@ -503,7 +514,8 @@ export async function confirmTimetable(input: {
     .eq("category", "semester")
     .eq("term_start", semester.termStart);
   if (termCoursesError) {
-    return { ok: false, error: `기존 시간표 확인 실패: ${termCoursesError.message}` };
+    logServerError("[timetable] term courses query failed", termCoursesError.message);
+    return { ok: false, error: "기존 시간표를 확인하지 못했어요. 잠시 후 다시 시도해 주세요." };
   }
 
   const oldEventIds = new Set<string>();
@@ -518,7 +530,13 @@ export async function confirmTimetable(input: {
       .eq("owner_id", input.ownerId)
       .eq("kind", "class")
       .in("course_id", termCourseIds);
-    if (error) return { ok: false, error: `기존 수업 일정 확인 실패: ${error.message}` };
+    if (error) {
+      logServerError("[timetable] existing events query failed", error.message);
+      return {
+        ok: false,
+        error: "기존 수업 일정을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
+      };
+    }
     for (const event of data ?? []) oldEventIds.add(event.id);
   }
   if (input.sourceMaterialId) {
@@ -528,7 +546,13 @@ export async function confirmTimetable(input: {
       .eq("owner_id", input.ownerId)
       .eq("kind", "class")
       .eq("source_material_id", input.sourceMaterialId);
-    if (error) return { ok: false, error: `기존 업로드 일정 확인 실패: ${error.message}` };
+    if (error) {
+      logServerError("[timetable] uploaded events query failed", error.message);
+      return {
+        ok: false,
+        error: "기존에 업로드한 일정을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
+      };
+    }
     for (const event of data ?? []) oldEventIds.add(event.id);
   }
 
@@ -563,7 +587,11 @@ export async function confirmTimetable(input: {
         credits: c.credits ?? null,
       });
     } catch (error) {
-      return { ok: false, error: error instanceof Error ? error.message : "강의 저장 실패" };
+      logServerError("[timetable] course upsert failed", error);
+      return {
+        ok: false,
+        error: studentMessage(error, "강의를 저장하지 못했어요. 잠시 후 다시 시도해 주세요."),
+      };
     }
     insertedCourses += 1;
 
@@ -595,9 +623,9 @@ export async function confirmTimetable(input: {
     const chunk = eventRows.slice(i, i + CHUNK);
     const { data, error } = await admin.from("events").insert(chunk).select("id");
     if (error) {
-      console.error("events insert 실패:", error.message);
+      logServerError("[timetable] events insert failed", error.message);
       await deleteEventIds(admin, input.ownerId, insertedEventIds);
-      return { ok: false, error: `events 저장 실패: ${error.message}` };
+      return { ok: false, error: "수업 일정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
     }
     insertedEventIds.push(...(data ?? []).map((event) => event.id));
     insertedEvents += chunk.length;
@@ -607,7 +635,8 @@ export async function confirmTimetable(input: {
   if (oldDeleteError) {
     // 교체 실패 시 방금 만든 일정만 되돌려 기존 시간표가 계속 보이게 한다.
     await deleteEventIds(admin, input.ownerId, insertedEventIds);
-    return { ok: false, error: `기존 시간표 교체 실패: ${oldDeleteError}` };
+    logServerError("[timetable] old events delete failed", oldDeleteError);
+    return { ok: false, error: "기존 시간표를 교체하지 못했어요. 잠시 후 다시 시도해 주세요." };
   }
 
   // 이번 업로드에서 빠진 현재 학기 강의는 학습 자료를 보존하되 시간표 표시만 제거한다.
@@ -621,11 +650,56 @@ export async function confirmTimetable(input: {
       .eq("owner_id", input.ownerId)
       .in("id", removedCourseIds);
     if (error) {
-      return { ok: false, error: `이전 강의 시간표 정리 실패: ${error.message}` };
+      logServerError("[timetable] removed course cleanup failed", error.message);
+      return {
+        ok: false,
+        error: "이전 강의 시간표를 정리하지 못했어요. 잠시 후 다시 시도해 주세요.",
+      };
     }
   }
 
   return { ok: true, insertedCourses, insertedEvents };
+}
+
+/**
+ * Before a replace, the courses of that term that the new timetable would take off the
+ * calendar: registered with class times but missing from the new list. Their materials and
+ * quizzes stay; only the weekly class times go.
+ */
+export async function previewTimetableReplace(input: {
+  ownerId: string;
+  termYear: number | null;
+  termLabel: string | null;
+  courseNames: string[];
+}): Promise<{ ok: true; removed: string[] } | { ok: false; error: string }> {
+  const semester = resolveTermBounds(input.termYear, input.termLabel);
+  const { data, error } = await getAdminSupabase()
+    .from("courses")
+    .select("name, schedule")
+    .eq("owner_id", input.ownerId)
+    .eq("category", "semester")
+    .eq("term_start", semester.termStart);
+  if (error) {
+    console.error("[timetable] replace preview failed");
+    return {
+      ok: false,
+      error: "지금 등록된 시간표를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
+    };
+  }
+  return { ok: true, removed: coursesLeftOut(data ?? [], input.courseNames) };
+}
+
+/** Registered courses with class times whose name is not in the incoming list. */
+export function coursesLeftOut(
+  registered: Array<{ name: string; schedule: unknown }>,
+  incomingNames: string[],
+): string[] {
+  const incoming = new Set(incomingNames.map(normalizedCourseName));
+  return registered
+    .filter((course) => Array.isArray(course.schedule) && course.schedule.length > 0)
+    .filter((course) => !incoming.has(normalizedCourseName(course.name)))
+    .map((course) => course.name)
+    .sort((a, b) => a.localeCompare(b, "ko"));
 }
 
 async function deleteEventIds(
@@ -644,62 +718,6 @@ async function deleteEventIds(
   }
   return null;
 }
-
-/**
- * 학기 시작~종료 사이에 같은 요일이 들어오는 모든 날짜를 찾아
- * 매 주 반복되는 class 이벤트로 펼친다.
- *
- * 모든 시각은 KST(Asia/Seoul, +09:00) 기준. 서버는 Vercel(UTC)에서 돌기 때문에
- * Date.getDay/setHours 같은 로컬 메서드는 UTC를 가정 → 한국 월요일이 일요일로 잡힘.
- * 따라서 ISO 문자열 직접 조립 (`YYYY-MM-DDTHH:MM:00+09:00`).
- */
-const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
-
-function expandWeekly(
-  slot: TimetableSlotT,
-  termStart: Date,
-  termEnd: Date,
-): Array<{ startsAt: Date; endsAt: Date }> {
-  const targetDay = WEEKDAY_TO_INDEX[slot.weekday]; // 0=SUN ... 6=SAT
-  const [startH, startM] = slot.startTime.split(":").map(Number);
-  const [endH, endM] = slot.endTime.split(":").map(Number);
-
-  // termStart는 "YYYY-MM-DDT00:00:00+09:00"로 만들어진 Date.
-  // 우리는 "한국 시간 기준 어떤 요일/시간"을 다루고 싶으니
-  // KST shift된 가상 UTC 시간으로 계산.
-  const termStartKstMs = termStart.getTime() + KST_OFFSET_MS;
-  const termEndKstMs = termEnd.getTime() + KST_OFFSET_MS;
-
-  // KST 기준 학기 시작일을 자정으로 정렬
-  const firstKst = new Date(termStartKstMs);
-  firstKst.setUTCHours(0, 0, 0, 0);
-  while (firstKst.getUTCDay() !== targetDay) {
-    firstKst.setUTCDate(firstKst.getUTCDate() + 1);
-    if (firstKst.getTime() > termEndKstMs) return [];
-  }
-
-  const list: Array<{ startsAt: Date; endsAt: Date }> = [];
-  const cursor = new Date(firstKst);
-  while (cursor.getTime() <= termEndKstMs) {
-    // cursor는 KST 자정의 가상 UTC. 시·분 박은 뒤 -9h해서 실제 UTC ms.
-    const startKstMs = cursor.getTime();
-    const startsAtUtc = new Date(startKstMs + (startH * 60 + startM) * 60 * 1000 - KST_OFFSET_MS);
-    const endsAtUtc = new Date(startKstMs + (endH * 60 + endM) * 60 * 1000 - KST_OFFSET_MS);
-    list.push({ startsAt: startsAtUtc, endsAt: endsAtUtc });
-    cursor.setUTCDate(cursor.getUTCDate() + 7);
-  }
-  return list;
-}
-
-const WEEKDAY_TO_INDEX: Record<TimetableSlotT["weekday"], number> = {
-  SUN: 0,
-  MON: 1,
-  TUE: 2,
-  WED: 3,
-  THU: 4,
-  FRI: 5,
-  SAT: 6,
-};
 
 async function upsertCourse(opts: {
   ownerId: string;
@@ -738,7 +756,10 @@ async function upsertCourse(opts: {
       })
       .eq("id", existing.id)
       .eq("owner_id", opts.ownerId);
-    if (error) throw new Error(`강의 업데이트 실패: ${error.message}`);
+    if (error) {
+      logServerError("[timetable] courses update failed", error.message);
+      throw new Error("강의를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
+    }
     return existing.id;
   }
 
@@ -760,8 +781,8 @@ async function upsertCourse(opts: {
     .select("id")
     .single();
   if (error || !created) {
-    console.error("courses insert 실패:", error?.message);
-    throw new Error(`강의 저장 실패: ${error?.message ?? "unknown"}`);
+    logServerError("[timetable] courses insert failed", error?.message);
+    throw new Error("강의를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
   }
   return created.id;
 }
@@ -827,8 +848,7 @@ async function logGeneration(opts: {
   errorMessage?: string;
   payload?: Record<string, unknown>;
 }): Promise<void> {
-  const admin = getAdminSupabase();
-  const { error } = await admin.from("generations").insert({
+  await logGenerationUsage({
     owner_id: opts.ownerId,
     material_id: opts.materialId,
     tool: "timetable",
@@ -843,5 +863,4 @@ async function logGeneration(opts: {
     error_message: opts.errorMessage ?? null,
     payload: opts.payload ?? {},
   });
-  if (error) console.error("generations 기록 실패:", error.message);
 }

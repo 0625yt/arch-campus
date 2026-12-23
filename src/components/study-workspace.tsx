@@ -3,6 +3,7 @@
 import { ArrowUpRight, Check, Clock3, Pause, Play, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { clientErrorMessage } from "@/lib/client-error";
 import { addDaysToDateKey, dateKeyToDayNumber, kstDateKey } from "@/lib/kst";
 import {
   type ScheduledStudyTask,
@@ -47,8 +48,7 @@ export function StudyWorkspacePanel({ compact = false }: { compact?: boolean }) 
         setError(null);
       }
     } catch (e) {
-      if (!signal?.aborted)
-        setError(e instanceof Error ? e.message : "연결을 확인하고 다시 시도해주세요.");
+      if (!signal?.aborted) setError(clientErrorMessage(e, "연결을 확인하고 다시 시도해주세요."));
     } finally {
       if (!signal?.aborted) setLoading(false);
     }

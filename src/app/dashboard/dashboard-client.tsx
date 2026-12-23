@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { GpaSummary } from "@/lib/academic";
 import type { EventView } from "@/lib/data/events";
@@ -58,6 +57,7 @@ export function DashboardClient({
   events,
   initialNow,
   memory,
+  todayReviewCount,
   currentTerm = true,
   timetableImportHref = "/dashboard/calendar/import?kind=timetable",
 }: {
@@ -71,6 +71,8 @@ export function DashboardClient({
   cumulativeGpa?: GpaSummary;
   semesterLabel?: string;
   memory: MemorySummary;
+  /** Questions in today's review; falls back to the due cards when it could not load. */
+  todayReviewCount?: number;
   currentTerm?: boolean;
   timetableImportHref?: string;
 }) {
@@ -95,17 +97,11 @@ export function DashboardClient({
                 오늘
               </h1>
             </div>
-            <div className="flex items-center gap-2 pb-1.5">
-              <Link
-                href="/dashboard/today"
-                className="inline-flex min-h-11 items-center px-2 text-[13px] wght-500 text-accent"
-              >
-                전체 보기
-              </Link>
-              <span className="whitespace-nowrap text-[15px] wght-600 tabular-nums text-fg-muted">
-                {clockLabel.format(now)}
-              </span>
-            </div>
+            {/* "전체 보기" lives on the 오늘 흐름 card; phones already show the clock in the
+                status bar, so the head keeps only the date and title there. */}
+            <span className="hidden whitespace-nowrap pb-1.5 text-[15px] wght-600 tabular-nums text-fg-muted sm:inline">
+              {clockLabel.format(now)}
+            </span>
           </header>
 
           <div className="grid min-w-0 gap-3.5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-start lg:gap-[18px]">
@@ -113,7 +109,7 @@ export function DashboardClient({
               <NowCard
                 courses={courses}
                 now={now}
-                dueReviewCount={memory.totalDue}
+                dueReviewCount={todayReviewCount ?? memory.totalDue}
                 dueCourses={memory.dueCourses}
                 hasTimetable={hasTimetable && currentTerm}
                 timetableImportHref={timetableImportHref}

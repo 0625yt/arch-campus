@@ -1,13 +1,16 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { ZodError, z } from "zod";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { upsertAttemptResults } from "@/lib/data/attempts";
 import { ensureReviewCards } from "@/lib/data/reviews";
+import { applyWrongLoop } from "@/lib/data/wrong-loop";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { QuizQuestion } from "@/lib/schemas";
 import { gradeQuiz, type SubmittedAnswer } from "@/lib/services/grade-quiz";
 import { gradeWithLlmAssist, needsLlmGrading } from "@/lib/services/grade-quiz-llm";
+import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -93,7 +96,13 @@ export async function POST(
     body = Body.parse(await req.json());
   } catch (e) {
     return NextResponse.json(
-      { ok: false, error: `요청 형식 오류: ${e instanceof Error ? e.message : "unknown"}` },
+      {
+        ok: false,
+        error: studentMessage(
+          e instanceof ZodError ? e.issues[0]?.message : e,
+          "입력한 내용을 다시 확인해 주세요.",
+        ),
+      },
       { status: 400 },
     );
   }
@@ -102,7 +111,7 @@ export async function POST(
   // owner 가드를 쿼리 단계에 넣어 다른 사용자 quiz 존재 정보 누출 방지.
   const { data: quiz, error: quizErr } = await admin
     .from("quizzes")
-    .select("id, owner_id, questions")
+    .select("id, owner_id, questions, mode")
     .eq("id", quizId)
     .eq("owner_id", ownerId)
     .maybeSingle();
@@ -127,7 +136,7 @@ export async function POST(
 
   const base = gradeQuiz([target], [body.answer as SubmittedAnswer]);
   if (needsLlmGrading(base, [target])) {
-    const blocked = await guardRateLimit("ai", ownerId);
+    const blocked = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.small });
     if (blocked) return blocked;
   }
   // ★ 최종 제출(/submit)과 동일한 판정을 위해 여기서도 LLM 보조 채점을 적용.
@@ -135,7 +144,15 @@ export async function POST(
   // gradeWithLlmAssist는 단답형 오답(복수답 아님)만 후보라, 객관식·정답·복수답은 즉시 통과(무비용).
   const graded = await gradeWithLlmAssist(
     base,
-    [{ id: target.id, kind: target.kind, stem: target.stem, exam: target.exam }],
+    [
+      {
+        id: target.id,
+        kind: target.kind,
+        stem: target.stem,
+        exam: target.exam,
+        paper: target.paper,
+      },
+    ],
     { ownerId, quizId },
   ).catch((error: unknown) => {
     if (error instanceof ProviderBillingError) return error;
@@ -166,7 +183,15 @@ export async function POST(
 
   // 채점된 문제는 모두 복습 카드 후보가 된다. 사용자가 체감 난이도를 누르면
   // FSRS 일정이 확정되고, 누르지 않아도 복습 큐에서 다시 만날 수 있다.
-  await ensureReviewCards({ ownerId, quizId, questionIds: [r.questionId] });
+  // A twin is checked once by the loop; its original already carries the review card.
+  if (quiz.mode !== "twin")
+    await ensureReviewCards({ ownerId, quizId, questionIds: [r.questionId] });
+  // Wrong-answer loop: a miss opens it, a later right answer moves it toward graduation.
+  await applyWrongLoop({
+    ownerId,
+    quizId,
+    grades: [{ questionId: r.questionId, correct: r.correct, topic: target.topic }],
+  });
 
   return NextResponse.json({
     ok: true,
@@ -187,6 +212,9 @@ export async function POST(
       whyWrong: r.whyWrong,
       llmPromoted: r.llmPromoted,
       llmGraded: r.llmGraded,
+      // Exam-paper solution, read from the quiz rather than stored again with the attempt.
+      steps: target.paper?.steps,
+      trap: target.paper ? (target.trapAnalysis ?? undefined) : undefined,
     },
   });
 }

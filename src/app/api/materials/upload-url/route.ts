@@ -1,16 +1,30 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { ZodError, z } from "zod";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { apiConsentMissing } from "@/lib/data/consent";
 import { recordUploadFailure } from "@/lib/data/operation-incidents";
+import { checkRateLimit } from "@/lib/ratelimit";
+import { logServerError } from "@/lib/server-log";
 import { createMaterialUploadUrl } from "@/lib/storage";
-import { validateMaterialUpload } from "@/lib/upload-policy";
+import { assertStorageQuota, StorageQuotaError } from "@/lib/storage-quota";
+import { studentMessage } from "@/lib/student-error";
+import { MAX_UPLOAD_BYTES, validateMaterialUpload } from "@/lib/upload-policy";
 
 export const runtime = "nodejs";
 
 const Body = z.object({
   filename: z.string().min(1).max(300),
   size: z.number().int().nonnegative().optional(),
+  /**
+   * Space a merge upload will take, sent with the first file so a full quota fails before any
+   * PUT. A PDF merge keeps the originals and stores the merged copy too, so it counts twice.
+   */
+  batchSize: z
+    .number()
+    .int()
+    .nonnegative()
+    .max(MAX_UPLOAD_BYTES * 20)
+    .optional(),
 });
 
 interface OkResponse {
@@ -63,13 +77,44 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
     body = Body.parse(raw);
   } catch (e) {
     return NextResponse.json(
-      { ok: false, error: `요청 형식 오류: ${e instanceof Error ? e.message : "unknown"}` },
+      {
+        ok: false,
+        error: studentMessage(
+          e instanceof ZodError ? e.issues[0]?.message : e,
+          "입력한 내용을 다시 확인해 주세요.",
+        ),
+      },
       { status: 400 },
     );
   }
 
   const invalid = validateMaterialUpload({ name: body.filename, size: body.size });
   if (invalid) return NextResponse.json({ ok: false, error: invalid }, { status: 422 });
+
+  // Each URL lets the client PUT up to the bucket's 60MB whatever size it declared, and the
+  // quota counts only what is already stored. This limit bounds how far ahead of the count an
+  // account can get (30 URLs an hour, the same pace finalize already allows).
+  const limited = await checkRateLimit("upload", `upload-url:${ownerId}`);
+  if (!limited.success) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: limited.unavailable
+          ? "요청 제한을 확인하지 못했어요. 잠시 후 다시 시도해주세요."
+          : "파일 업로드 횟수가 한도를 넘었어요. 잠시 후 다시 시도해주세요.",
+      },
+      { status: limited.unavailable ? 503 : 429, headers: limited.headers },
+    );
+  }
+
+  try {
+    await assertStorageQuota(ownerId, Math.max(body.size ?? MAX_UPLOAD_BYTES, body.batchSize ?? 0));
+  } catch (e) {
+    if (e instanceof StorageQuotaError) {
+      return NextResponse.json({ ok: false, error: e.message }, { status: e.status });
+    }
+    throw e;
+  }
 
   try {
     const target = await createMaterialUploadUrl({ ownerId, filename: body.filename });
@@ -88,6 +133,13 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
       stage: "upload-url",
       message,
     });
-    return NextResponse.json({ ok: false, error: message }, { status: 500 });
+    logServerError("[materials.upload-url] failed", e);
+    return NextResponse.json(
+      {
+        ok: false,
+        error: studentMessage(e, "업로드를 준비하지 못했어요. 잠시 후 다시 시도해 주세요."),
+      },
+      { status: 500 },
+    );
   }
 }

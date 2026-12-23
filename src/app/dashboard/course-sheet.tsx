@@ -9,6 +9,7 @@ import {
   COURSE_GRADES,
   type CourseGrade,
 } from "@/lib/academic";
+import { clientErrorMessage } from "@/lib/client-error";
 import type { CourseListItem } from "@/lib/data/materials";
 import {
   formatScheduleString,
@@ -68,7 +69,6 @@ export function CourseSheet({
     .filter((s): s is NonNullable<typeof s> => s !== null);
 
   const courseHref = `/dashboard/study/${course.id}`;
-  const dotColor = course.color ?? "#0071e3";
 
   return (
     <>
@@ -91,14 +91,7 @@ export function CourseSheet({
 
         <header className="flex items-start justify-between gap-3 px-7 pt-7 pb-5">
           <div className="min-w-0 flex-1 sheet-item-in">
-            <div className="flex items-center gap-2">
-              <span
-                aria-hidden
-                className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: dotColor }}
-              />
-              <p className="text-[11px] wght-700 text-[var(--color-apple-muted)]">강의</p>
-            </div>
+            <p className="text-[11px] wght-700 text-[var(--color-apple-muted)]">강의</p>
             <h2
               className="mt-2 text-[24px] leading-[1.18] wght-700 text-[var(--color-apple-ink)]"
               style={{ letterSpacing: "-0.022em" }}
@@ -249,7 +242,7 @@ export function CourseSheet({
                   style={{ letterSpacing: "-0.012em" }}
                 >
                   {course.materialCount === 0
-                    ? "자료 없음. 강의자료 한 장이면 요약·문제까지 한 번에 생성."
+                    ? "자료 없음. 강의자료를 올리면 요약해 드려요."
                     : "강의로 들어가면 자료별 요약·기출형 문제·오답 분석 확인."}
                 </p>
               </section>
@@ -393,7 +386,7 @@ function EditForm({
       }
       onSaved();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "네트워크 오류");
+      setError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
     } finally {
       setBusy(false);
     }

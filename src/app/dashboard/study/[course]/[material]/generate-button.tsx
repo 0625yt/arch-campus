@@ -23,6 +23,8 @@ interface Props {
   /** 같은 강의의 다른 자료들 — 묶음 출제 옵션 (현재 자료 제외하고 넘긴다). */
   siblingMaterials?: SiblingMaterialOption[];
   showCountChoices?: boolean;
+  /** Open on `?studyPractice=1`. Only one generator on a page should, or two modals stack. */
+  autoOpen?: boolean;
 }
 
 export function GenerateButton({
@@ -34,6 +36,7 @@ export function GenerateButton({
   variant = "primary",
   siblingMaterials,
   showCountChoices = false,
+  autoOpen = true,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [initialCount, setInitialCount] = useState<number>();
@@ -41,8 +44,8 @@ export function GenerateButton({
   const isExamMaterial = materialType === "exam";
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
-    if (!isExamMaterial && query.get("studyPractice") === "1") setOpen(true);
-  }, [isExamMaterial]);
+    if (autoOpen && !isExamMaterial && query.get("studyPractice") === "1") setOpen(true);
+  }, [autoOpen, isExamMaterial]);
 
   return (
     <>

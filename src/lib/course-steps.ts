@@ -1,4 +1,4 @@
-import type { RailStep, StepState } from "@/components/step-rail";
+import type { RailStep, StepState, StepTone } from "@/components/step-rail";
 
 export interface CourseStepInput {
   materials: number;
@@ -17,6 +17,7 @@ export interface CourseNextStep {
 }
 
 const LABELS = ["넣기", "요약", "문제", "복습"] as const;
+const TONES: readonly StepTone[] = ["add", "summary", "quiz", "review"];
 
 /** Turns a course's counts into the four study steps and the one thing to do next. */
 export function deriveCourseSteps(courseId: string, p: CourseStepInput): CourseNextStep {
@@ -60,7 +61,7 @@ export function deriveCourseSteps(courseId: string, p: CourseStepInput): CourseN
   }
   const steps = LABELS.map((label, i): RailStep => {
     const state: StepState = i < now ? "done" : i === now ? "now" : "todo";
-    return { label, state, sub: subs[i] };
+    return { label, state, sub: subs[i], tone: TONES[i] };
   });
   return { steps, next, cta, href };
 }

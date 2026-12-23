@@ -1,10 +1,12 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { ZodError, z } from "zod";
 import { pickRequestContext, recordAudit } from "@/lib/audit";
 import { tryGetOwnerId } from "@/lib/auth";
 import { forgetExtractions } from "@/lib/parsers/cache";
+import { logServerError } from "@/lib/server-log";
 import { deleteMaterialFile } from "@/lib/storage";
+import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 
@@ -44,7 +46,10 @@ export async function PATCH(
   }
   const { id } = await ctx.params;
   if (!id) {
-    return NextResponse.json({ ok: false, error: "id 누락" }, { status: 400 });
+    return NextResponse.json(
+      { ok: false, error: "대상을 찾지 못했어요. 새로고침한 뒤 다시 시도해 주세요." },
+      { status: 400 },
+    );
   }
 
   let body: z.infer<typeof PatchBody>;
@@ -52,7 +57,13 @@ export async function PATCH(
     body = PatchBody.parse(await req.json());
   } catch (e) {
     return NextResponse.json(
-      { ok: false, error: `입력 검증 실패: ${e instanceof Error ? e.message : "unknown"}` },
+      {
+        ok: false,
+        error: studentMessage(
+          e instanceof ZodError ? e.issues[0]?.message : e,
+          "입력한 내용을 다시 확인해 주세요.",
+        ),
+      },
       { status: 400 },
     );
   }
@@ -95,7 +106,11 @@ export async function PATCH(
     .maybeSingle();
 
   if (error) {
-    return NextResponse.json({ ok: false, error: `수정 실패: ${error.message}` }, { status: 500 });
+    logServerError("[materials]", error);
+    return NextResponse.json(
+      { ok: false, error: "자료를 수정하지 못했어요. 잠시 후 다시 시도해 주세요." },
+      { status: 500 },
+    );
   }
   if (!data) {
     return NextResponse.json({ ok: false, error: "자료를 찾을 수 없어요" }, { status: 404 });
@@ -120,7 +135,10 @@ export async function DELETE(
   }
   const { id } = await ctx.params;
   if (!id) {
-    return NextResponse.json({ ok: false, error: "id 누락" }, { status: 400 });
+    return NextResponse.json(
+      { ok: false, error: "대상을 찾지 못했어요. 새로고침한 뒤 다시 시도해 주세요." },
+      { status: 400 },
+    );
   }
 
   const admin = getAdminSupabase();
@@ -128,14 +146,15 @@ export async function DELETE(
   // Storage path 미리 조회 — DB 지운 다음엔 못 찾음
   const { data: row, error: fetchErr } = await admin
     .from("materials")
-    .select("storage_path")
+    .select("storage_path, original_storage_path, upload_sources")
     .eq("id", id)
     .eq("owner_id", ownerId)
     .maybeSingle();
 
   if (fetchErr) {
+    logServerError("[materials]", fetchErr);
     return NextResponse.json(
-      { ok: false, error: `조회 실패: ${fetchErr.message}` },
+      { ok: false, error: "자료를 불러오지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },
     );
   }
@@ -150,16 +169,33 @@ export async function DELETE(
     .eq("owner_id", ownerId);
 
   if (delErr) {
-    return NextResponse.json({ ok: false, error: `삭제 실패: ${delErr.message}` }, { status: 500 });
+    logServerError("[materials]", delErr);
+    return NextResponse.json(
+      { ok: false, error: "자료를 삭제하지 못했어요. 잠시 후 다시 시도해 주세요." },
+      { status: 500 },
+    );
   }
   if (!count) {
     return NextResponse.json({ ok: false, error: "자료를 찾을 수 없어요" }, { status: 404 });
   }
 
-  // Storage 정리 — 실패해도 DB 트랜잭션은 이미 완료됐고 사용자 화면에선 사라짐
-  if (row.storage_path) {
-    await deleteMaterialFile(row.storage_path, ownerId);
+  // Storage 정리 — 실패해도 DB 트랜잭션은 이미 완료됐고 사용자 화면에선 사라짐.
+  // 변환 전 원본과 합치기 전 파일도 지운다: 남으면 저장 용량에 계속 잡힌다(과목 일괄 삭제와 같은 규칙).
+  const paths = new Set<string>();
+  if (row.storage_path) paths.add(row.storage_path);
+  if (row.original_storage_path) paths.add(row.original_storage_path);
+  if (Array.isArray(row.upload_sources)) {
+    for (const source of row.upload_sources) {
+      if (
+        source &&
+        typeof source === "object" &&
+        "storagePath" in source &&
+        typeof source.storagePath === "string"
+      )
+        paths.add(source.storagePath);
+    }
   }
+  await Promise.allSettled([...paths].map((path) => deleteMaterialFile(path, ownerId)));
 
   // 감사 로그 (fire-and-forget) — PIPA 24h 대응
   const auditCtx = pickRequestContext(req);

@@ -47,7 +47,7 @@ export function HeroDevice() {
           width={2880}
           height={1800}
           priority
-          sizes="(max-width: 1160px) 100vw, 1120px"
+          sizes="(max-width: 639px) 1px, (max-width: 1160px) 100vw, 1120px"
         />
       </div>
       <div className={styles.heroPhone}>
@@ -56,7 +56,7 @@ export function HeroDevice() {
           alt="휴대폰으로 연 arch 홈 화면. 다음 수업과 복습할 카드 수가 맨 위에 보인다."
           width={780}
           height={1688}
-          sizes="(max-width: 639px) 34vw, 240px"
+          sizes="(max-width: 639px) 68vw, 240px"
         />
       </div>
     </div>

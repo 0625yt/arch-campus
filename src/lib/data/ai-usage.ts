@@ -1,3 +1,4 @@
+import { logServerError } from "@/lib/server-log";
 import "server-only";
 import {
   type AiUsageAggregateRow,
@@ -22,7 +23,12 @@ export async function getMonthlyAiUsage(options: {
     p_end: window.resetsAt,
   });
 
-  if (error) throw new Error(`월간 AI 사용량을 불러오지 못했어요: ${error.message}`);
+  if (error) {
+    logServerError("[ai-usage] monthly usage read failed", error.message);
+    throw new Error("월간 AI 사용량을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.", {
+      cause: error,
+    });
+  }
   return summarizeMonthlyAiUsage((data ?? []) as AiUsageAggregateRow[], {
     now,
     budgetUsd: readMonthlyBudgetUsd(),
@@ -43,6 +49,8 @@ export interface AiBudgetReservation {
 export async function reserveMonthlyAiBudget(options: {
   ownerId: string;
   now?: Date;
+  /** 이 요청의 예상 비용. 없으면 AI_REQUEST_RESERVE_USD(기본 $0.10). */
+  reserveUsd?: number;
 }): Promise<AiBudgetReservation> {
   const budgetUsd = readMonthlyBudgetUsd();
   const now = options.now ?? new Date();
@@ -51,7 +59,12 @@ export async function reserveMonthlyAiBudget(options: {
     return { allowed: true, spentUsd: 0, reservedUsd: 0, resetsAt: window.resetsAt };
   }
 
-  const reserveUsd = readAiRequestReserveUsd();
+  const reserveUsd =
+    options.reserveUsd !== undefined &&
+    Number.isFinite(options.reserveUsd) &&
+    options.reserveUsd >= 0.001
+      ? Math.min(10, options.reserveUsd)
+      : readAiRequestReserveUsd();
   const expiresAt = new Date(now.getTime() + 30 * 60 * 1000).toISOString();
   const admin = getAdminSupabase();
   const { data, error } = await admin.rpc("reserve_monthly_ai_budget", {
@@ -63,7 +76,12 @@ export async function reserveMonthlyAiBudget(options: {
     p_expires_at: expiresAt,
   });
 
-  if (error) throw new Error(`월간 AI 비용을 예약하지 못했어요: ${error.message}`);
+  if (error) {
+    logServerError("[ai-usage] budget reservation failed", error.message);
+    throw new Error("월간 AI 비용을 예약하지 못했어요. 잠시 후 다시 시도해 주세요.", {
+      cause: error,
+    });
+  }
   const row = data?.[0];
   if (!row) throw new Error("월간 AI 비용 예약 결과가 비어 있어요.");
   return {

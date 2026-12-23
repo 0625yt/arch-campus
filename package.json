@@ -70,6 +70,7 @@
     "workflow:limits": "vitest run src/lib/ratelimit.test.ts src/lib/ratelimit-shared.test.ts src/lib/ratelimit-failure.test.ts src/lib/monthly-budget-guard.test.ts && npm run test:shared-rate-limits && npm run test:rate-limit-flows",
     "test:model-upgrade-live": "RUN_MODEL_UPGRADE_EVAL=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run src/lib/eval/model-upgrade.integration.test.ts",
     "test:model-refresh-live": "RUN_MODEL_REFRESH_EVAL=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run src/lib/eval/model-refresh.integration.test.ts",
+    "test:exam-paper-live": "RUN_EXAM_PAPER_EVAL=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run src/lib/eval/exam-paper-quality.integration.test.ts --testTimeout=1800000",
     "test:wizard-upgrade-live": "RUN_WIZARD_UPGRADE_EVAL=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run src/lib/eval/wizard-upgrade.integration.test.ts",
     "test:summary-100-live": "RUN_LONG_SUMMARY_EVAL=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run src/lib/eval/summary-100-pages.integration.test.ts",
     "test:content-quality-live": "RUN_CONTENT_QUALITY_EVAL=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run src/lib/eval/content-quality.integration.test.ts",
@@ -106,6 +107,7 @@
     "idb-keyval": "^6.3.0",
     "js-tiktoken": "1.0.21",
     "jszip": "^3.10.1",
+    "katex": "0.19.1",
     "lru-cache": "11.5.4",
     "lucide-react": "^1.73.0",
     "mammoth": "^1.13.0",
@@ -122,7 +124,6 @@
     "tailwind-merge": "^3.7.0",
     "ts-fsrs": "^5.4.2",
     "unpdf": "1.9.1",
-    "wavesurfer.js": "^8.1.1",
     "web-push": "^3.6.7",
     "zod": "^4.6.7"
   },

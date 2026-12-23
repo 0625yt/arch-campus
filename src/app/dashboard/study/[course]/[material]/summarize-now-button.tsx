@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { OperationReport } from "@/components/operation-report";
+import { clientErrorMessage } from "@/lib/client-error";
 import { useJob } from "@/lib/hooks/use-job";
 import type { SummaryStyle } from "@/lib/material-policy";
 import type { SummaryScope } from "@/lib/summary-scope";
@@ -61,7 +62,7 @@ export function SummarizeNowButton({
       }
       setJobId(json.jobId);
     } catch (e) {
-      setSubmitError(e instanceof Error ? e.message : "네트워크 오류");
+      setSubmitError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
     } finally {
       submittingRef.current = false;
       setSubmitting(false);

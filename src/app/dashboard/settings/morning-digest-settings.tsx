@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { clientErrorMessage } from "@/lib/client-error";
 
 const HOURS = [6, 7, 8, 9, 10, 11];
 
@@ -43,7 +44,7 @@ export function MorningDigestSettings() {
       if (!response.ok || !result.ok) throw new Error(result.error ?? "저장하지 못했어요.");
     } catch (e) {
       setValue(previous);
-      setError(e instanceof Error ? e.message : "저장하지 못했어요.");
+      setError(clientErrorMessage(e, "저장하지 못했어요."));
     } finally {
       setBusy(false);
     }

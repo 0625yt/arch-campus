@@ -11,6 +11,7 @@ import {
   type SemesterTerm,
 } from "@/lib/academic";
 import { tryGetOwnerId } from "@/lib/auth";
+import { loadDailyReview } from "@/lib/data/daily-review";
 import { listCoursesGrouped } from "@/lib/data/materials";
 import { getCourseMemory } from "@/lib/data/reviews";
 import { getTodayOverview } from "@/lib/data/semester-safety";
@@ -32,10 +33,11 @@ export default async function DashboardHomePage({
   if (!ownerId) redirect("/login");
 
   const emptyMemory: MemorySummary = { courses: [], totalCards: 0, totalDue: 0 };
-  const [grouped, today, memory] = await Promise.all([
+  const [grouped, today, memory, dailyReview] = await Promise.all([
     listCoursesGrouped({ ownerId }),
     getTodayOverview(ownerId),
     getCourseMemory(ownerId).catch(() => emptyMemory),
+    loadDailyReview(ownerId).catch(() => null),
   ]);
 
   const inferred = inferAcademicTerm();
@@ -73,10 +75,11 @@ export default async function DashboardHomePage({
           initialNow={today.now.toISOString()}
           courses={visibleCourses}
           hasTimetable={hasTimetable}
-          events={today.events}
+          events={today.homeEvents}
           memory={memory}
           currentTerm={currentTerm}
           timetableImportHref={timetableImportHref}
+          todayReviewCount={dailyReview?.total}
         />
       </div>
     </div>

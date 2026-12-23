@@ -1,12 +1,16 @@
 import { NextResponse } from "next/server";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { MAX_STYLES_PER_REQUEST, STYLE_ORDER, type SummaryStyle } from "@/lib/material-policy";
 import { ParserRejectedError, parseDocument } from "@/lib/parsers";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
 import type { SummarizeOutputT } from "@/lib/schemas";
+import { logServerError } from "@/lib/server-log";
 import { runSummarize } from "@/lib/services/summarize";
 import { storeMaterialFile } from "@/lib/storage";
+import { StorageQuotaError } from "@/lib/storage-quota";
+import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -53,7 +57,7 @@ export async function POST(
   // 신규 업로드 + AI 호출 — upload·ai 둘 다 캡. 둘 중 먼저 hit하는 게 작동.
   const uploadBlock = await guardRateLimit("upload", ownerId);
   if (uploadBlock) return uploadBlock;
-  const aiBlock = await guardRateLimit("ai", ownerId);
+  const aiBlock = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.material });
   if (aiBlock) return aiBlock;
 
   const contentType = req.headers.get("content-type") ?? "";
@@ -64,7 +68,11 @@ export async function POST(
     const detail = e instanceof Error ? e.message : String(e);
     console.error("[/api/summarize] formData parse 실패", { contentType, detail });
     return NextResponse.json(
-      { ok: false, error: `form-data 파싱 실패: ${detail}`, reason: contentType },
+      {
+        ok: false,
+        error: "파일을 전송받지 못했어요. 파일을 다시 골라 올려 주세요.",
+        reason: contentType,
+      },
       { status: 400 },
     );
   }
@@ -83,7 +91,10 @@ export async function POST(
     .slice(0, MAX_STYLES_PER_REQUEST);
 
   if (!(file instanceof File) || file.size === 0) {
-    return NextResponse.json({ ok: false, error: "file 필드가 비어있어요" }, { status: 400 });
+    return NextResponse.json(
+      { ok: false, error: "파일이 비어 있어요. 파일을 다시 골라 주세요." },
+      { status: 400 },
+    );
   }
 
   // 1. Storage 저장
@@ -96,9 +107,13 @@ export async function POST(
       mimeType: file.type,
     });
   } catch (e) {
+    logServerError("[upload] store failed", e);
     return NextResponse.json(
-      { ok: false, error: e instanceof Error ? e.message : "업로드 실패" },
-      { status: 500 },
+      {
+        ok: false,
+        error: studentMessage(e, "파일을 올리지 못했어요. 잠시 후 다시 시도해 주세요."),
+      },
+      { status: e instanceof StorageQuotaError ? e.status : 500 },
     );
   }
 
@@ -113,7 +128,7 @@ export async function POST(
     });
   } catch (e) {
     if (e instanceof ParserRejectedError) {
-      const message = e.message;
+      const message = studentMessage(e, "파일 내용을 읽지 못했어요.");
       parsed = {
         text: `[자동 추출 실패]\n파일명: ${uploaded.filename}\n사유: ${message}`,
         sanitizedText: `[자동 추출 실패]\n파일명: ${uploaded.filename}\n사유: ${message}`,
@@ -122,8 +137,12 @@ export async function POST(
         warnings: [message],
       };
     } else {
+      logServerError("[upload] parse failed", e);
       return NextResponse.json(
-        { ok: false, error: e instanceof Error ? e.message : "파싱 실패" },
+        {
+          ok: false,
+          error: studentMessage(e, "파일 내용을 읽지 못했어요. 다른 파일로 다시 시도해 주세요."),
+        },
         { status: 500 },
       );
     }
@@ -154,8 +173,9 @@ export async function POST(
     .single();
 
   if (materialErr || !material) {
+    logServerError("[upload] material insert failed", materialErr);
     return NextResponse.json(
-      { ok: false, error: `materials 저장 실패: ${materialErr?.message ?? "unknown"}` },
+      { ok: false, error: "자료를 저장하지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },
     );
   }
@@ -180,8 +200,15 @@ export async function POST(
   }
 
   if (!result.ok) {
+    logServerError("[/api/summarize] failed", result.error);
     // ai 호출 실패·검증 실패 둘 다 클라이언트가 fix 못 함 → 502 통일
-    return NextResponse.json({ ok: false, error: result.error }, { status: 502 });
+    return NextResponse.json(
+      {
+        ok: false,
+        error: studentMessage(result.error, "요약을 만들지 못했어요. 다시 시도해 주세요."),
+      },
+      { status: 502 },
+    );
   }
 
   return NextResponse.json({

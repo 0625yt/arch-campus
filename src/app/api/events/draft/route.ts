@@ -1,12 +1,24 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { ZodError, z } from "zod";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { tryGetOwnerId } from "@/lib/auth";
 import { estimateCost, generate, getModelVendor } from "@/lib/claude";
+import { logGenerationUsage } from "@/lib/data/generation-log";
+import {
+  buildEventParseContext,
+  mondayOfDateKey,
+  normalizeReminder,
+  normalizeRepeat,
+  type ParsedRepeat,
+  passedRepeatShiftDays,
+  tidyEventTitle,
+} from "@/lib/event-parse";
 import { supportedEventWeight } from "@/lib/event-weight";
-import { kstDateKey } from "@/lib/kst";
+import { kstDateKey, kstDateKeyToIso, kstTimeLabel } from "@/lib/kst";
 import { loadPrompt } from "@/lib/prompts";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
-import { getAdminSupabase } from "@/lib/supabase/admin";
+import { logServerError } from "@/lib/server-log";
+import { studentMessage } from "@/lib/student-error";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -28,13 +40,83 @@ const DraftSchema = z.object({
         all_day: z.boolean(),
         weight_percent: z.number().min(0).max(100).nullable(),
         notes: z.string().max(2000).nullable(),
+        // Optional so an older-style answer without them still parses.
+        // No length cap here: a long meeting link moves to notes instead of failing every event.
+        location: z.string().nullable().optional(),
+        repeat: z
+          .object({ frequency: z.string(), until: z.string().nullable().optional() })
+          .nullable()
+          .optional(),
+        reminder_minutes: z.number().nullable().optional(),
+        week_only: z.boolean().optional(),
         confidence: z.number().min(0).max(1),
       }),
     )
     .max(20),
 });
 
-type DraftEvent = z.infer<typeof DraftSchema>["events"][number];
+type ModelEvent = z.infer<typeof DraftSchema>["events"][number];
+
+interface DraftEvent
+  extends Omit<ModelEvent, "location" | "repeat" | "reminder_minutes" | "week_only"> {
+  location: string | null;
+  repeat: ParsedRepeat | null;
+  reminder_minutes: number | null;
+  week_only: boolean;
+  /** For a week-only draft that named a time ("다음 주 저녁 7시"): HH:MM to keep once a day is picked. */
+  week_time: string | null;
+  /** End HH:MM on the same day as week_time, when the sentence gave a range. */
+  week_end_time: string | null;
+}
+
+const LOCATION_MAX = 200;
+const NOTES_MAX = 2000;
+
+function shiftIso(value: string, days: number): string {
+  return days ? new Date(Date.parse(value) + days * 86_400_000).toISOString() : value;
+}
+
+function normalizeEvent(event: ModelEvent, sourceText: string, now: Date): DraftEvent {
+  const weekOnly = event.week_only === true;
+  const passedShift = weekOnly
+    ? 0
+    : passedRepeatShiftDays(event.starts_at, event.all_day, event.repeat?.frequency, now);
+  // A week without a day is a placeholder on that week's Monday, all day, for the user to pick;
+  // a named time is kept in week_time and applied once the day is picked.
+  const startsAt = weekOnly
+    ? kstDateKeyToIso(mondayOfDateKey(kstDateKey(event.starts_at)), "09:00")
+    : shiftIso(event.starts_at, passedShift);
+  const startKey = kstDateKey(startsAt);
+  const weekTime = weekOnly && !event.all_day ? kstTimeLabel(event.starts_at) : null;
+  const weekEndTime =
+    weekTime &&
+    event.ends_at &&
+    kstDateKey(event.ends_at) === kstDateKey(event.starts_at) &&
+    Date.parse(event.ends_at) > Date.parse(event.starts_at)
+      ? kstTimeLabel(event.ends_at)
+      : null;
+  const location = event.location?.trim() || null;
+  const locationFits = !location || location.length <= LOCATION_MAX;
+  const notes = locationFits
+    ? event.notes
+    : [location, event.notes?.trim()].filter(Boolean).join("\n").slice(0, NOTES_MAX);
+  return {
+    ...event,
+    title: tidyEventTitle(event.title).slice(0, 80),
+    starts_at: startsAt,
+    ends_at: weekOnly ? null : event.ends_at && shiftIso(event.ends_at, passedShift),
+    all_day: weekOnly ? true : event.all_day,
+    confidence: weekOnly ? Math.min(event.confidence, 0.5) : event.confidence,
+    weight_percent: supportedEventWeight(event.weight_percent, sourceText),
+    notes,
+    location: locationFits ? location : null,
+    repeat: weekOnly ? null : normalizeRepeat(event.repeat, startKey),
+    reminder_minutes: normalizeReminder(event.reminder_minutes),
+    week_only: weekOnly,
+    week_time: weekTime,
+    week_end_time: weekEndTime,
+  };
+}
 
 interface OkResponse {
   ok: true;
@@ -55,7 +137,7 @@ export async function POST(
     return NextResponse.json({ ok: false, error: "로그인이 필요해요" }, { status: 401 });
   }
 
-  const aiBlock = await guardRateLimit("ai", ownerId);
+  const aiBlock = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.small });
   if (aiBlock) return aiBlock;
 
   let body: z.infer<typeof ReqBody>;
@@ -63,33 +145,34 @@ export async function POST(
     body = ReqBody.parse(await req.json());
   } catch (e) {
     return NextResponse.json(
-      { ok: false, error: `입력 검증 실패: ${e instanceof Error ? e.message : "unknown"}` },
+      {
+        ok: false,
+        error: studentMessage(
+          e instanceof ZodError ? e.issues[0]?.message : e,
+          "입력한 내용을 다시 확인해 주세요.",
+        ),
+      },
       { status: 400 },
     );
   }
 
-  // today를 모델에 명시. "내일·다음 주" 같은 상대 표현 절대화에 필요.
-  const today = new Date();
-  const weekdayKst = new Intl.DateTimeFormat("ko-KR", {
-    timeZone: "Asia/Seoul",
-    weekday: "long",
-  }).format(today);
-
+  const now = new Date();
   let result: Awaited<ReturnType<typeof generate>>;
   try {
     result = await generate({
       tool: "event-parse",
       rulePrompt: loadPrompt("event-parse"),
-      dynamicContext: `오늘은 ${kstDateKey(today)} ${weekdayKst} (KST, UTC+09:00).`,
+      dynamicContext: buildEventParseContext(now),
       userInput: body.text,
       maxTokens: 4096,
       temperature: 0.2,
     });
   } catch (e) {
+    logServerError("[events.draft] generate failed", e);
     return NextResponse.json(
       {
         ok: false,
-        error: `일정 문장을 읽지 못했어요: ${e instanceof Error ? e.message : "unknown"}`,
+        error: studentMessage(e, "일정 문장을 읽지 못했어요. 잠시 후 다시 시도해 주세요."),
       },
       { status: 502 },
     );
@@ -102,36 +185,30 @@ export async function POST(
     .replace(/\s*```\s*$/i, "")
     .trim();
 
-  let parsed: z.infer<typeof DraftSchema> | null = null;
+  let parsed: { events: DraftEvent[] } | null = null;
   try {
     const json = JSON.parse(cleaned);
-    parsed = DraftSchema.parse(json);
-    parsed.events = parsed.events.map((event) => ({
-      ...event,
-      weight_percent: supportedEventWeight(event.weight_percent, body.text),
-    }));
+    const events = DraftSchema.parse(json).events.map((event) =>
+      normalizeEvent(event, body.text, now),
+    );
+    parsed = { events };
   } catch {
     parsed = null;
   }
 
   // Even a rejected model response may be billed.
-  await (async () => {
-    const { error } = await getAdminSupabase()
-      .from("generations")
-      .insert({
-        owner_id: ownerId,
-        tool: "event-parse",
-        model_id: result.modelId,
-        model_provider: getModelVendor(result.modelId),
-        input_tokens: result.usage.inputTokens,
-        output_tokens: result.usage.outputTokens,
-        cache_read_tokens: result.usage.cacheReadTokens,
-        cache_creation_tokens: result.usage.cacheCreationTokens,
-        cost_usd: estimateCost(result.usage, result.modelId),
-        status: parsed ? "ok" : "rejected",
-      });
-    if (error) console.error("[event-parse] usage record failed", error.code);
-  })().catch(() => console.error("[event-parse] usage record unavailable"));
+  await logGenerationUsage({
+    owner_id: ownerId,
+    tool: "event-parse",
+    model_id: result.modelId,
+    model_provider: getModelVendor(result.modelId),
+    input_tokens: result.usage.inputTokens,
+    output_tokens: result.usage.outputTokens,
+    cache_read_tokens: result.usage.cacheReadTokens,
+    cache_creation_tokens: result.usage.cacheCreationTokens,
+    cost_usd: estimateCost(result.usage, result.modelId),
+    status: parsed ? "ok" : "rejected",
+  }).catch(() => console.error("[event-parse] usage record unavailable"));
 
   if (!parsed) {
     return NextResponse.json(

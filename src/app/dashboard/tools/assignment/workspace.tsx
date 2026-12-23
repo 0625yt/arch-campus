@@ -27,6 +27,7 @@ import {
   assignmentResponse,
   uploadAssignmentPdf,
 } from "@/lib/assignment-workspace-client";
+import { clientErrorMessage } from "@/lib/client-error";
 import { useJob } from "@/lib/hooks/use-job";
 import { keyedItems } from "@/lib/keyed-items";
 import type { PresentationOutputT, ReportStructureOutputT } from "@/lib/schemas";
@@ -624,7 +625,7 @@ export function AssignmentWorkspace({
     try {
       await run();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "잠시 후 다시 시도해 주세요.");
+      setError(clientErrorMessage(cause, "잠시 후 다시 시도해 주세요."));
     } finally {
       setBusy("");
       lock.current = false;
@@ -645,7 +646,7 @@ export function AssignmentWorkspace({
           const data = await uploadAssignmentPdf(pdf);
           setFiles((current) => [...current, { ...data, role, useAsReading: false }]);
         } catch (cause) {
-          errors.push(`${pdf.name} — ${cause instanceof Error ? cause.message : "읽지 못했어요."}`);
+          errors.push(`${pdf.name} — ${clientErrorMessage(cause, "읽지 못했어요.")}`);
         }
       }
       if (errors.length) setError(errors.join("\n"));
@@ -735,7 +736,7 @@ export function AssignmentWorkspace({
     } catch (cause) {
       setFailures((current) => ({
         ...current,
-        [kind]: cause instanceof Error ? cause.message : "작업을 시작하지 못했어요.",
+        [kind]: clientErrorMessage(cause, "작업을 시작하지 못했어요."),
       }));
     }
   }

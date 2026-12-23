@@ -1,10 +1,10 @@
 import "server-only";
 import { estimateCost, generate, getModelVendor } from "@/lib/claude";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import { InstructionProposal, validateInstructionProposal } from "@/lib/exam-instructions";
 import { sanitizePromptField } from "@/lib/prompt-safety";
 import { loadStandalonePrompt } from "@/lib/prompts";
 import { parseModelJson } from "@/lib/schemas";
-import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export async function analyzeExamInstructions(ownerId: string, text: string) {
   const response = await generate({
@@ -17,22 +17,20 @@ export async function analyzeExamInstructions(ownerId: string, text: string) {
     rulePrompt: loadStandalonePrompt("exam-instructions"),
     userInput: `<professor_notice>${sanitizePromptField(text, 20000)}</professor_notice>`,
   });
-  const logged = await getAdminSupabase()
-    .from("generations")
-    .insert({
-      owner_id: ownerId,
-      tool: "exam-extract",
-      model_id: response.modelId,
-      model_provider: getModelVendor(response.modelId),
-      status: "ok",
-      input_tokens: response.usage.inputTokens,
-      output_tokens: response.usage.outputTokens,
-      cache_read_tokens: response.usage.cacheReadTokens,
-      cache_creation_tokens: response.usage.cacheCreationTokens,
-      cost_usd: estimateCost(response.usage, response.modelId),
-      payload: { instructionAnalysis: true },
-    });
-  if (logged.error) throw new Error("안내 해석 기록을 저장하지 못했어요.");
+  const logged = await logGenerationUsage({
+    owner_id: ownerId,
+    tool: "exam-extract",
+    model_id: response.modelId,
+    model_provider: getModelVendor(response.modelId),
+    status: "ok",
+    input_tokens: response.usage.inputTokens,
+    output_tokens: response.usage.outputTokens,
+    cache_read_tokens: response.usage.cacheReadTokens,
+    cache_creation_tokens: response.usage.cacheCreationTokens,
+    cost_usd: estimateCost(response.usage, response.modelId),
+    payload: { instructionAnalysis: true },
+  });
+  if (!logged.complete) throw new Error("안내 해석 기록을 저장하지 못했어요.");
   const proposal = parseModelJson(InstructionProposal, response.text);
   return { proposal, warnings: validateInstructionProposal(proposal, text) };
 }

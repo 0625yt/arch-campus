@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { AssignmentChatReply, AssignmentChatRequest } from "@/lib/assignment-chat";
 import { tryGetOwnerId } from "@/lib/auth";
 import {
@@ -46,7 +47,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "질문과 첨부 자료를 다시 확인해 주세요." }, { status: 400 });
   const { tool, turnId, prompt, mode } = body.data;
   const db = getAdminSupabase();
-  const blocked = await guardRateLimit("ai", ownerId);
+  const blocked = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.chat });
   if (blocked) return blocked;
 
   const started = await db.rpc("start_tool_conversation_turn", {

@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { QUIZ_VISUAL_TYPES } from "@/lib/quiz-passage";
 import { SUMMARY_SCOPES } from "@/lib/summary-scope";
+import { PaperItem } from "./exam-paper/schema";
+import { WATERMARK } from "./watermark";
+
+export { WATERMARK } from "./watermark";
 
 /**
  * 요약 블록 — 모든 type에서 sourcePage·sourceQuote 선택 가능.
@@ -181,42 +185,58 @@ export const ExamPracticeReport = z.object({
   ),
 });
 
-export const QuizQuestion = z.object({
-  exam: ExamQuestionMeta.optional(),
-  id: z.number().int().positive(),
-  kind: QuizKind,
-  difficulty: QuizDifficulty,
-  topic: z.preprocess(
-    (value) => (typeof value === "string" && value.trim() ? value : "핵심 개념"),
-    z.string().min(1).max(60),
-  ),
-  stem: z.string().min(15).max(400),
-  passage: z.string().min(10).max(5000).nullable().optional(),
-  visual: z.enum(QUIZ_VISUAL_TYPES).nullable().optional(),
-  // 객관식이 아니면 null. zod default가 풀어주므로 호출자는 null 또는 undefined 둘 다 OK.
-  choices: z.preprocess(
-    // Gemini가 비객관식에서 `null` 대신 `[]`를 자주 반환한다. 의미는 같으므로
-    // null로 정규화하되, 1~3개처럼 정말 깨진 객관식 배열은 계속 거부한다.
-    (value) => (Array.isArray(value) && value.length === 0 ? null : value),
-    z
-      .array(
-        z.object({
-          key: z.enum(["A", "B", "C", "D"]),
-          text: z.string().min(1).max(300),
-        }),
-      )
-      .length(4)
-      .nullable()
-      .optional(),
-  ),
-  // 객관식이면 "A"~"D" 한 글자. 단답/서술이면 자유 텍스트.
-  answer: z.string().min(1).max(2000),
-  explanation: z.string().min(20).max(500),
-  evidence: z.string().min(0).max(2000),
-  evidencePage: z.number().int().nullable().optional(),
-  trapAnalysis: z.string().nullable().optional(),
-  hint: z.string().min(5).max(200).nullable().optional(),
-});
+export const QuizQuestion = z
+  .object({
+    exam: ExamQuestionMeta.optional(),
+    /** Exam-paper layout and answer format (src/lib/exam-paper). Absent on classic quizzes. */
+    paper: PaperItem.optional(),
+    id: z.number().int().positive(),
+    kind: QuizKind,
+    difficulty: QuizDifficulty,
+    topic: z.preprocess(
+      (value) => (typeof value === "string" && value.trim() ? value : "핵심 개념"),
+      z.string().min(1).max(60),
+    ),
+    stem: z.string().min(15).max(400),
+    passage: z.string().min(10).max(5000).nullable().optional(),
+    visual: z.enum(QUIZ_VISUAL_TYPES).nullable().optional(),
+    // 객관식이 아니면 null. zod default가 풀어주므로 호출자는 null 또는 undefined 둘 다 OK.
+    choices: z.preprocess(
+      // Gemini가 비객관식에서 `null` 대신 `[]`를 자주 반환한다. 의미는 같으므로
+      // null로 정규화하되, 1~3개처럼 정말 깨진 객관식 배열은 계속 거부한다.
+      (value) => (Array.isArray(value) && value.length === 0 ? null : value),
+      z
+        .array(
+          z.object({
+            key: z.enum(["A", "B", "C", "D"]),
+            text: z.string().min(1).max(300),
+          }),
+        )
+        .length(4)
+        .nullable()
+        .optional(),
+    ),
+    // 객관식이면 "A"~"D" 한 글자. 단답/서술이면 자유 텍스트.
+    answer: z.string().min(1).max(2000),
+    explanation: z.string().min(20).max(500),
+    evidence: z.string().min(0).max(2000),
+    evidencePage: z.number().int().nullable().optional(),
+    trapAnalysis: z.string().nullable().optional(),
+    hint: z.string().min(5).max(200).nullable().optional(),
+  })
+  .superRefine((question, ctx) => {
+    const paper = question.paper;
+    if (!paper) return;
+    // A paper blank is answered with the paper control, never with A-D choices.
+    const expectedKind = paper.format === "text" ? ["short-answer", "essay"] : ["short-answer"];
+    if (!expectedKind.includes(question.kind))
+      ctx.addIssue({ code: "custom", message: `paper ${paper.format} needs kind short-answer` });
+    if (question.choices)
+      ctx.addIssue({ code: "custom", message: "paper items carry options, not choices" });
+    // Paper blanks carry their own points and grading; course-exam metadata (rubrics,
+    // worked arithmetic) belongs to the classic exam flow.
+    if (question.exam) ctx.addIssue({ code: "custom", message: "paper items carry no exam meta" });
+  });
 export type QuizQuestionT = z.infer<typeof QuizQuestion>;
 
 export const QuizOutput = z.union([
@@ -812,8 +832,6 @@ export const BookReviewOutput = z.object({
   disclaimer: z.string().min(10),
 });
 export type BookReviewOutputT = z.infer<typeof BookReviewOutput>;
-
-export const WATERMARK = "이 자료는 학습 보조용이며" as const;
 
 export function hasWatermark(output: { watermark?: string }): boolean {
   return typeof output.watermark === "string" && output.watermark.includes(WATERMARK);

@@ -38,6 +38,16 @@
   --color-warn-soft: #fef3c7;
   --color-success: #047857;
 
+  /* 공부 4단계(하늘·라벤더·살구·민트) — components/step-rail. -ink는 글자색. */
+  --color-step-add: #3395ff;
+  --color-step-add-ink: #0a66c2;
+  --color-step-summary: #8272f2;
+  --color-step-summary-ink: #5a48c8;
+  --color-step-quiz: #ff9533;
+  --color-step-quiz-ink: #b25800;
+  --color-step-review: #20bd8f;
+  --color-step-review-ink: #067856;
+
   /* 다급함용 — 트렌디 코랄 (형광 빨강 X) */
   --color-urgent: #e0445e;
   --color-urgent-strong: #c2364c;
@@ -221,6 +231,14 @@ html[data-theme="dark"] {
   --color-urgent-strong: #ff8897;
   --color-urgent-soft: rgba(255, 90, 110, 0.18);
   --color-apple-warn-ink: #ffb866;
+  --color-step-add: #4ea5ff;
+  --color-step-add-ink: #92c8ff;
+  --color-step-summary: #9a8bff;
+  --color-step-summary-ink: #c0b6ff;
+  --color-step-quiz: #ffa352;
+  --color-step-quiz-ink: #ffc592;
+  --color-step-review: #35d0a2;
+  --color-step-review-ink: #7fe6c4;
   --color-warn: #ffb866;
   --color-warn-soft: rgba(255, 184, 102, 0.16);
 
@@ -1262,6 +1280,11 @@ body:has(.menu-sky) {
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
+  outline: none;
+}
+/* The calendar root takes focus only so its single-key shortcuts stay scoped to it
+   (tabIndex -1, never in the tab order); ringing the whole calendar after a click is noise. */
+[data-calendar-shortcuts]:focus-visible {
   outline: none;
 }
 

@@ -1,55 +1,25 @@
 import { z } from "zod";
 
+export { audioExtension, normalizeAudioMime } from "@/lib/audio-mime";
+
+import { BETA_FREE, type PlanId } from "@/lib/plans";
+
 /** Supabase free-plan per-file ceiling; the bucket uses the same limit. */
 export const LECTURE_MAX_BYTES = 50 * 1024 * 1024;
 export const LECTURE_MAX_SECONDS = 4 * 60 * 60;
 /** One transcription call covers at most this much audio so the output fits the model limit. */
 export const TRANSCRIBE_WINDOW_SECONDS = 90 * 60;
+/**
+ * Hard stop for paid transcription of one audio file (owner decision 2026-12-18): recording
+ * stops here and longer uploads are refused before any API cost.
+ */
+export const LECTURE_TRANSCRIBE_MAX_SECONDS = 60 * 60;
 /** Recorder bitrate: speech stays clear and 75 minutes fit in about 18MB. */
 export const RECORDER_BITS_PER_SECOND = 32_000;
 export const LECTURE_TITLE_MAX = 120;
 export const MAX_LINKED_MATERIALS = 5;
 /** 1.6 Mbps covers 16-bit 48 kHz stereo WAV; anything denser is a mislabeled duration. */
 export const MAX_BYTES_PER_SECOND = 200_000;
-
-const AUDIO_EXTENSIONS: Record<string, string> = {
-  "audio/webm": "webm",
-  "video/webm": "webm",
-  "audio/ogg": "ogg",
-  "audio/mp4": "m4a",
-  "video/mp4": "m4a",
-  "audio/x-m4a": "m4a",
-  "audio/m4a": "m4a",
-  "audio/aac": "aac",
-  "audio/mpeg": "mp3",
-  "audio/mp3": "mp3",
-  "audio/wav": "wav",
-  "audio/x-wav": "wav",
-  "audio/flac": "flac",
-};
-
-const EXTENSION_MIME: Record<string, string> = {
-  webm: "audio/webm",
-  ogg: "audio/ogg",
-  m4a: "audio/mp4",
-  mp4: "audio/mp4",
-  aac: "audio/aac",
-  mp3: "audio/mpeg",
-  wav: "audio/wav",
-  flac: "audio/flac",
-};
-
-/** Drops codec parameters ("audio/webm;codecs=opus" → "audio/webm"). */
-export function normalizeAudioMime(mime: string | null | undefined, filename = ""): string | null {
-  const base = (mime ?? "").split(";")[0].trim().toLowerCase();
-  if (AUDIO_EXTENSIONS[base]) return base;
-  const ext = filename.toLowerCase().split(".").pop() ?? "";
-  return EXTENSION_MIME[ext] ?? null;
-}
-
-export function audioExtension(mime: string): string {
-  return AUDIO_EXTENSIONS[mime] ?? "bin";
-}
 
 /** Gemini accepts these container types; video/* recordings carry audio only. */
 export function geminiAudioMime(mime: string): string {
@@ -78,12 +48,12 @@ export function validateLectureUpload(input: {
   if (!Number.isFinite(input.durationSeconds) || input.durationSeconds < 1)
     return "녹음 길이를 확인하지 못했어요.";
   if (input.durationSeconds > LECTURE_MAX_SECONDS) return "4시간이 넘는 녹음은 나눠서 올려 주세요.";
-  // One transcription window per file: longer files re-send the whole audio per window.
+  // Paid transcription stops at one hour per file; longer audio must be split first.
   if (
     (input.source !== "record" || input.uploadAudio !== false) &&
-    input.durationSeconds > TRANSCRIBE_WINDOW_SECONDS
+    input.durationSeconds > LECTURE_TRANSCRIBE_MAX_SECONDS
   )
-    return "90분이 넘는 녹음 파일은 나눠서 올려 주세요. 받아쓴 글(txt)은 길어도 괜찮아요.";
+    return "1시간이 넘는 녹음 파일은 나눠서 올려 주세요. 받아쓴 글(txt)은 길어도 괜찮아요.";
   // A declared length far shorter than the file would under-count the monthly minutes.
   if (input.sizeBytes / input.durationSeconds > MAX_BYTES_PER_SECOND)
     return "녹음 길이와 파일 크기가 맞지 않아요. 파일을 다시 선택해 주세요.";
@@ -96,6 +66,21 @@ export function readLectureMonthlyMinutes(raw = process.env.LECTURE_MONTHLY_MINU
   const parsed = Number(raw);
   if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100_000) return 300;
   return Math.floor(parsed);
+}
+
+/**
+ * Server transcription minutes per month for an account. During the free beta every account
+ * gets LECTURE_MONTHLY_MINUTES. Once billing opens (BETA_FREE false) the free plan gets 0, as
+ * /plans says. Accounts carry no plan yet, so every account counts as free until per-plan
+ * entitlements pass the real plan here.
+ */
+export function lectureMonthlyMinutesFor(
+  plan: PlanId = "free",
+  betaFree: boolean = BETA_FREE,
+  raw = process.env.LECTURE_MONTHLY_MINUTES,
+): number {
+  if (!betaFree && plan === "free") return 0;
+  return readLectureMonthlyMinutes(raw);
 }
 
 /** 0 deletes the server copy right after transcription (the agreed default). */
@@ -182,6 +167,21 @@ export function parseTranscriptLines(raw: string, window: TranscribeWindow): Tra
     segments.push({ start: at, text });
   }
   return segments;
+}
+
+/**
+ * The sentence being spoken at `time`; -1 before the first one. The small lead keeps the
+ * tapped sentence lit when a seek lands a fraction of a second early.
+ */
+export function activeSegmentIndex(segments: TranscriptSegmentT[], time: number): number {
+  let low = 0;
+  let high = segments.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (segments[middle].start <= time + 0.3) low = middle + 1;
+    else high = middle;
+  }
+  return low - 1;
 }
 
 export function mergeTranscripts(parts: TranscriptSegmentT[][]): TranscriptSegmentT[] {

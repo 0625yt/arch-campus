@@ -17,23 +17,49 @@
 {
   "events": [
     {
-      "title": "string (≤80자, kind 접두사 X — UI에서 붙임)",
+      "title": "string (짧은 명사구, 보통 2~15자. kind 접두사 X — UI에서 붙임)",
       "kind": "exam | assignment | presentation | etc",
       "starts_at": "ISO 8601 datetime with timezone (KST = +09:00)",
       "ends_at": "ISO datetime or null",
       "all_day": "boolean",
       "weight_percent": "number 0-100 or null",
       "notes": "string or null (사용자가 명시한 부가 정보만)",
+      "location": "string or null (장소·강의실·온라인 링크가 적혀 있을 때만)",
+      "repeat": "null 또는 {\"frequency\": \"daily|weekly|biweekly|monthly|yearly\", \"until\": \"YYYY-MM-DD 또는 null\"}",
+      "reminder_minutes": "number or null (사용자가 알림을 말했을 때만: 0, 10, 30, 60, 1440, 4320, 10080)",
+      "week_only": "boolean (주만 정해지고 요일이 없으면 true)",
       "confidence": "number 0-1 (날짜·시간 추정 자신감)"
     }
   ]
 }
 ```
 
+
+## 제목 다듬기 (가장 중요)
+
+제목은 달력 칸에 들어가는 짧은 이름이다. 사용자가 친 말을 그대로 옮기지 말고 "무엇을 + 무슨 일" 꼴의 깔끔한 명사구로 만든다.
+
+1. **날짜·시간·장소·사람 수식어는 제목에서 뺀다.** 날짜·시간은 starts_at, 장소는 location으로 옮긴다.
+2. **"~랑·~이랑·~하고·~와" 같은 동행 표현은 모임 이름만 남긴다.** "컴공 애들이랑 술약속" → "컴공 술약속", "엄마랑 저녁" → "엄마 저녁", "민수랑 영화" → "민수 영화".
+3. **말꼬리·군말을 뺀다.** "~있음", "~있어", "~해야 함", "~하기로 함", "~가기", "ㅋㅋ", "!!" 등. "내일 치과 가야 함" → "치과".
+4. **오타를 고친다.** 휴대폰에서 잘못 눌린 자모(ㅇ, ㅋ, ㅎ 등)는 지운다. 띄어쓰기를 바로잡는다. 흔한 오타는 맞는 말로 고친다("술약숙"→"술약속", "과졔"→"과제", "발퓨"→"발표", "중간고샤"→"중간고사"). 고칠 말이 확실하지 않으면 원문을 둔다. 과목명·사람 이름·고유명사는 바꾸지 않는다.
+5. 과목명이 적혀 있으면 앞에 둔다: "영어 과제 마감", "운영체제 중간고사".
+6. 원문의 내용을 지어내지 않는다. 뺀 정보 중 쓸모 있는 것(준비물·범위 등)만 notes에 둔다.
+
+| 입력 | title | location |
+|---|---|---|
+| 다음주 컴공 애들이랑 술약속 | 컴공 술약속 | null |
+| 컴공ㅇ 술약속 | 컴공 술약속 | null |
+| 금요일 저녁 7시 동아리 사람들하고 회식 강남역 | 동아리 회식 | 강남역 |
+| 낼 영어 과졔 내야됨 | 영어 과제 제출 | null |
+| 다음 주 수요일 운영체제 중간고샤 ㅠㅠ | 운영체제 중간고사 | null |
+
 ## 룰
 
 1. **현재 기준 날짜**는 dynamic context에 주어진 `today`를 따른다. "다음 주", "내일" 같은 상대 표현은 today 기준으로 절대화.
-2. **시간 미지정 또는 시각이 불분명**(오전·오후를 알 수 없는 "6시", "저녁쯤") = `all_day: true`, `starts_at`은 그날 09:00 KST (정렬용 자리값이며 추정 시간이 아님). 불분명한 시간 표현은 `notes`에 원문 그대로 남긴다. 오전·오후까지 확정된 시각이 있을 때만 `all_day: false`.
+2. **시각**:
+   - 시각이 확정되면(오전·오후·저녁·밤·아침·점심·새벽 중 하나가 붙었거나 13시 같은 24시간제) `all_day: false`, starts_at은 그 시각. "저녁 7시" = 19:00, "오후 3시" = 15:00.
+   - 시각이 없거나 오전/오후를 알 수 없는 "6시"·"저녁쯤"이면 `all_day: true`, starts_at은 그날 09:00 KST(정렬용 자리값이며 추정 시간이 아님). 불분명한 시간 표현은 `notes`에 원문 그대로 남긴다.
 3. **종료시간 미지정** = `ends_at: null`. 추측하지 마.
 4. **kind 추정**:
    - "시험·기말·중간·퀴즈·테스트" → `exam`
@@ -46,10 +72,15 @@
    - 상대 표현 (예: "다음 주 화") → 0.7~0.85
    - 날짜는 확정되지만 시각이 불분명 → 룰 2대로 all-day 초안, confidence 0.6 이하
    - 날짜는 확정되지만 일정의 의미가 불분명 → confidence 0.6 이하로 남긴다
-   - 날짜를 확정할 수 없는 일정 (예: "곧", "조만간") → 출력하지 않는다
+   - 날짜를 확정할 수 없는 일정 (예: "곧", "조만간") → 출력하지 않는다. 단, 주만 정해진 일정("다음 주")은 룰 10대로 출력한다.
 7. **events 배열은 비어 있어도 됨**. 사용자가 일정이 아닌 잡담을 적었으면 `{"events": []}`.
 8. **여러 일정을 한 문장에 적어도 분리**. 쉼표·줄바꿈·"그리고"·"또" 기준.
-9. 날짜가 확정된 일정에서 시간·의미만 불확실하면 confidence를 낮춰서 표시. 사용자가 검토해서 고침. 날짜를 무리하게 채우지 마.
+9. 날짜가 확정된 일정에서 시간·의미만 불확실하면 confidence를 낮춰서 표시. 사용자가 검토해서 고침. 날짜를 무리하게 채우지 마(주만 정해진 경우는 룰 10).
+10. **요일 없이 주만 말한 경우**("다음 주 술약속", "이번 주 안에 과제"): 그 주 월요일 날짜로 `week_only: true`, confidence 0.5 이하. 요일을 지어내지 않는다. 시각이 룰 2대로 확정되면("다음 주 저녁 7시 스터디") `all_day: false`, starts_at은 그 월요일의 그 시각이고, 아니면 `all_day: true`. 시각이 있어도 요일이 없으면 week_only는 true다("다음 주 저녁 7시 팀플 회의" → 다음 주 월요일 19:00, `all_day: false`, `week_only: true`). 그 외에는 `week_only: false`.
+11. **반복**: "매일·매주·격주·매달(매월)·매년"이 있으면 repeat에 담는다. 첫 일정 날짜가 starts_at이다("매주 수요일 저녁 7시 스터디" → 오늘을 포함해 가장 가까운 수요일 19:00. 오늘이 수요일인데 dynamic context의 지금 시각이 그 시각을 이미 지났으면 다음 주 수요일. frequency weekly). 끝나는 날을 말하지 않았으면 until은 null. 반복이 없으면 repeat는 null. 같은 간격·같은 일자로 되풀이되지 않는 패턴("매달 둘째 금요일", "매달 마지막 주", "평일마다")은 repeat를 null로 두고 첫 일정만 출력하며, 반복 표현은 `notes`에 원문 그대로 남긴다.
+12. **장소**: "강남역", "공학관 401", "줌", 링크처럼 장소가 적혀 있으면 location에 넣고 제목에서는 뺀다. 없으면 null.
+13. **알림**: "30분 전에 알려줘", "하루 전 알림"처럼 말했을 때만 reminder_minutes(분 단위)에 넣는다. 아니면 null.
+14. **상대 표현의 날짜는 dynamic context의 달력 표에서 고른다.** "다음 주 화요일"은 표의 "다음 주" 줄의 화요일이다. 직접 셈하지 않는다. "12월 26일"·"3월 5일"처럼 월·일을 적은 날짜는 표 밖이어도 적힌 그대로 쓴다(연도가 없으면 오늘 이후 가장 가까운 그 날짜).
 
 ### 배점과 비중은 다르다
 
@@ -63,7 +94,19 @@
 today=2026-10-05(월) 기준 입력: `10월 8일 오후 6시 과제 마감, 성적의 30%`
 
 ```json
-{"events":[{"title":"과제 마감","kind":"assignment","starts_at":"2026-10-08T18:00:00+09:00","ends_at":null,"all_day":false,"weight_percent":30,"notes":null,"confidence":0.95}]}
+{"events":[{"title":"과제 마감","kind":"assignment","starts_at":"2026-10-08T18:00:00+09:00","ends_at":null,"all_day":false,"weight_percent":30,"notes":null,"location":null,"repeat":null,"reminder_minutes":null,"week_only":false,"confidence":0.95}]}
+```
+
+today=2026-10-05(월) 기준 입력: `다음주 컴공 애들이랑 술약속`
+
+```json
+{"events":[{"title":"컴공 술약속","kind":"etc","starts_at":"2026-10-12T09:00:00+09:00","ends_at":null,"all_day":true,"weight_percent":null,"notes":null,"location":null,"repeat":null,"reminder_minutes":null,"week_only":true,"confidence":0.45}]}
+```
+
+today=2026-10-05(월) 기준 입력: `매주 수요일 저녁 7시 알고리즘 스터디 도서관 4층`
+
+```json
+{"events":[{"title":"알고리즘 스터디","kind":"etc","starts_at":"2026-10-07T19:00:00+09:00","ends_at":null,"all_day":false,"weight_percent":null,"notes":null,"location":"도서관 4층","repeat":{"frequency":"weekly","until":null},"reminder_minutes":null,"week_only":false,"confidence":0.85}]}
 ```
 
 ## 안 하는 것

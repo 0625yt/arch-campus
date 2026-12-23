@@ -6,13 +6,14 @@ import { createPortal } from "react-dom";
 import type { CoreSummaryT } from "@/lib/core-summary";
 import type { SummarizeOutputT } from "@/lib/schemas";
 import { ChatPanel } from "./chat-panel";
+import { PdfLoading } from "./pdf-loading";
 import { SplitControl, useSplitView } from "./split-control";
 import { SummaryPane } from "./summary-column";
 
 // react-pdf는 클라이언트 전용 (SSR 평가 시 DOMMatrix 터짐) — ssr:false로만 로드.
 const PdfCanvasViewer = dynamic(
   () => import("./pdf-canvas-viewer").then((m) => m.PdfCanvasViewer),
-  { ssr: false },
+  { ssr: false, loading: () => <PdfLoading /> },
 );
 
 /**
@@ -43,7 +44,7 @@ export function MaterialView({
   className?: string;
 }) {
   const [pageRequest, setPageRequest] = useState({ page: 1, nonce: 0 });
-  const [view, setView] = useSplitView();
+  const { view, setView, portrait, ready } = useSplitView();
   const [ratio, commitRatio] = useSplitRatio();
   const [chatOpen, setChatOpen] = useState(false);
   // The phone action bar and the chat panel are position:fixed. The page wraps this section in
@@ -86,7 +87,11 @@ export function MaterialView({
       page: target,
       nonce: current.nonce + 1,
     }));
-    if (view === "summary-only") setView("split");
+    if (view !== "summary-only") return;
+    // On iPad portrait a page chip opens the page full width. It is a quick look, so the next
+    // material still opens on the summary.
+    if (portrait) setView("pdf-only", { remember: false });
+    else setView("split");
   }
   function jumpMobile(target: number) {
     window.open(`${pdfUrl}#page=${target}`, "_blank", "noopener");
@@ -216,7 +221,10 @@ export function MaterialView({
 
   return (
     <section className={className}>
-      <div className="mb-4 hidden items-center justify-end gap-2 md:flex">
+      {/* iPad portrait shows one pane at a time, so the switch stays in reach while scrolling. */}
+      <div
+        className={`mb-4 hidden items-center justify-end gap-2 md:flex ${portrait ? "sticky top-2 z-30" : ""}`}
+      >
         <SplitControl
           view={view}
           onChange={(next) => {
@@ -227,7 +235,7 @@ export function MaterialView({
         <button
           type="button"
           onClick={() => setChatOpen(true)}
-          className="inline-flex h-[30px] items-center rounded-full border border-[var(--color-apple-hairline)] bg-white px-3 text-[12px] wght-560 text-[var(--color-apple-ink)] hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-action)]"
+          className="inline-flex h-[30px] items-center rounded-full border pointer-coarse:h-11 pointer-coarse:px-4 pointer-coarse:text-[14px] border-[var(--color-apple-hairline)] bg-white px-3 text-[12px] wght-560 text-[var(--color-apple-ink)] hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-action)]"
           style={{ letterSpacing: "-0.012em" }}
         >
           이 자료 같이 보기
@@ -246,7 +254,7 @@ export function MaterialView({
         {/* 좌: PDF — flex item. 드래그 중엔 transition off (style 직접 변경) */}
         <div
           ref={leftRef}
-          className={`sticky top-4 hidden h-[calc(100dvh-2rem)] min-w-0 shrink-0 overflow-hidden rounded-[18px] bg-[color-mix(in_srgb,var(--color-bg)_92%,transparent)] shadow-[var(--glass-shadow)] transition-[flex-basis] duration-300 ease-out md:block ${view === "summary-only" ? "invisible" : ""}`}
+          className={`sticky hidden min-w-0 ${portrait ? "top-16 h-[calc(100dvh-5rem)]" : "top-4 h-[calc(100dvh-2rem)]"} ${ready ? "" : HIDE_ON_PORTRAIT} shrink-0 overflow-hidden rounded-[18px] bg-[color-mix(in_srgb,var(--color-bg)_92%,transparent)] shadow-[var(--glass-shadow)] transition-[flex-basis] duration-300 ease-out md:block ${view === "summary-only" ? "invisible" : ""}`}
           style={{ flexBasis: leftBasis }}
         >
           <div className="h-full w-full" id="arch-pdf-wrap">
@@ -280,7 +288,7 @@ export function MaterialView({
           title="드래그하거나 방향키로 너비 조절 · 더블클릭하면 5:5"
           className={`group sticky top-4 z-20 h-[calc(100dvh-2rem)] w-4 shrink-0 cursor-col-resize touch-none select-none rounded-[6px] outline-none before:absolute before:inset-y-0 before:-left-2 before:-right-2 before:content-[''] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-apple-action)] ${
             view === "split" ? "hidden md:block" : "hidden"
-          }`}
+          } ${ready ? "" : HIDE_ON_PORTRAIT}`}
         >
           {/* 가운데 1px 라인 */}
           <span className="pointer-events-none absolute top-0 bottom-0 left-1/2 w-px -translate-x-1/2 bg-[var(--color-apple-hairline)] transition-colors group-hover:bg-[var(--color-apple-action)] group-active:bg-[var(--color-apple-action)]" />
@@ -297,7 +305,7 @@ export function MaterialView({
         <div
           ref={rightRef}
           id="arch-summary-wrap"
-          className={`min-w-0 shrink-0 transition-[flex-basis] duration-300 ease-out ${view === "pdf-only" ? "md:invisible" : ""}`}
+          className={`min-w-0 shrink-0 transition-[flex-basis] duration-300 ease-out ${view === "pdf-only" ? "md:invisible" : ""} ${ready ? "" : FULL_ON_PORTRAIT}`}
           style={{ flexBasis: rightBasis }}
         >
           <SummaryPane
@@ -352,6 +360,12 @@ export function MaterialView({
     </section>
   );
 }
+
+/** Before the saved view is known, iPad portrait must not flash the half-width PDF. */
+const HIDE_ON_PORTRAIT =
+  "[@media(min-width:768px)_and_(max-width:1023.98px)_and_(orientation:portrait)]:hidden!";
+const FULL_ON_PORTRAIT =
+  "[@media(min-width:768px)_and_(max-width:1023.98px)_and_(orientation:portrait)]:basis-full!";
 
 /** 44px buttons plus the bar's 6px padding on each side. */
 const PHONE_BAR_HEIGHT = 56;

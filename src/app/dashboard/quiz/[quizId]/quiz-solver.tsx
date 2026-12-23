@@ -14,14 +14,22 @@ import {
   useSyncExternalStore,
 } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import {
+  PaperAnswerInput,
+  PaperQuestionHead,
+  PaperSolution,
+} from "@/components/exam-paper-question";
 import { ExamRubricFeedback } from "@/components/exam-rubric-feedback";
 import { FeedbackTriggerButton } from "@/components/feedback-trigger-button";
+import { BackLink } from "@/components/page-header";
 import { QuizQuestionPrompt } from "@/components/quiz-passage";
+import { RichText } from "@/components/rich-text";
 import { SelfAssessmentControl } from "@/components/self-assessment-control";
 import { clientErrorMessage } from "@/lib/client-error";
 import type { QuizSolveView } from "@/lib/data/quizzes";
+import { itemFigure } from "@/lib/exam-paper/view";
 import { isImeComposing } from "@/lib/ime";
-import { QuizResultView, type ResultQuestion } from "./quiz-result-view";
+import { choiceLabel, QuizResultView, type ResultQuestion } from "./quiz-result-view";
 
 type SolveMode = "practice" | "exam";
 
@@ -34,6 +42,9 @@ interface PartialGrade {
 }
 
 interface SubmitResult {
+  /** Exam-paper worked solution and the usual mistake. */
+  steps?: string[];
+  trap?: string;
   questionId: number;
   kind: "multiple-choice" | "short-answer" | "essay";
   correct: boolean;
@@ -76,6 +87,8 @@ interface StepGradeResult {
   selfAssessment?: import("@/lib/services/grade-quiz").GradedResult["selfAssessment"];
   partial?: PartialGrade;
   whyWrong?: string;
+  steps?: string[];
+  trap?: string;
 }
 
 interface SubmitOk {
@@ -91,15 +104,17 @@ type ApiErr = { ok: false; error: string };
 
 type SolverProps = {
   quiz: QuizSolveView;
-  scope?: "quiz" | "wrong" | "review";
+  scope?: "quiz" | "wrong" | "review" | "loop";
   practiceNotes?: ReactNode;
+  /** Shown first on the result screen, e.g. back to the rest of today's questions. */
+  continueHref?: string;
 };
 
 const subscribeToHydration = () => () => {};
 const clientIsReady = () => true;
 const serverIsReady = () => false;
 
-export function QuizSolver({ quiz, scope = "quiz", practiceNotes }: SolverProps) {
+export function QuizSolver({ quiz, scope = "quiz", practiceNotes, continueHref }: SolverProps) {
   const ready = useSyncExternalStore(subscribeToHydration, clientIsReady, serverIsReady);
   if (!ready) return <Header quiz={quiz} answeredCount={0} flaggedCount={0} elapsedLabel="0분" />;
 
@@ -113,11 +128,18 @@ export function QuizSolver({ quiz, scope = "quiz", practiceNotes }: SolverProps)
       scope={scope}
       practiceNotes={practiceNotes}
       draftKey={scopeKey}
+      continueHref={continueHref}
     />
   );
 }
 
-function QuizSession({ quiz, scope, practiceNotes, draftKey }: SolverProps & { draftKey: string }) {
+function QuizSession({
+  quiz,
+  scope,
+  practiceNotes,
+  draftKey,
+  continueHref,
+}: SolverProps & { draftKey: string }) {
   const router = useRouter();
   const [draft] = useState(() => readDraft(draftKey));
   const [mode, setMode] = useState<SolveMode>(
@@ -198,12 +220,15 @@ function QuizSession({ quiz, scope, practiceNotes, draftKey }: SolverProps & { d
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape" && !submitDialogOpen && quiz.materialId) {
-        router.push(getMaterialPath(quiz));
-      }
+      if (e.key !== "Escape" || submitDialogOpen || !quiz.materialId) return;
+      // Escape belongs to the IME, the text field or the open dialog, not to page navigation.
+      if (e.isComposing || document.querySelector('[aria-modal="true"]')) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      router.push(getMaterialPath(quiz));
     }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Capture phase: runs before a dialog's own Escape handler removes it from the DOM.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [quiz, router, submitDialogOpen]);
 
   // step-by-step에서 헤더가 보여줄 카운트 — 채점 완료 문제 수가 정신 모델.
@@ -216,6 +241,13 @@ function QuizSession({ quiz, scope, practiceNotes, draftKey }: SolverProps & { d
     !submissionId &&
     answered.length === 0 &&
     Object.keys(shownHints).length === 0;
+  // Once the student moves past the first question (or comes back to a saved attempt) the title
+  // block has done its job: fold it to one line so the question starts at the top.
+  const [started, setStarted] = useState(
+    () => Object.keys(draft?.answers ?? {}).length > 0 || (draft?.stepIndex ?? 0) > 0,
+  );
+  if (stepIndex > 0 && !started) setStarted(true);
+  const folded = started && phase === "solve";
   const flaggedCount = useMemo(() => Object.values(flagged).filter(Boolean).length, [flagged]);
 
   async function onSubmit() {
@@ -243,6 +275,7 @@ function QuizSession({ quiz, scope, practiceNotes, draftKey }: SolverProps & { d
         mode: mode === "exam" ? mode : undefined,
         submissionId: examSubmissionId,
         durationMs: Date.now() - startedAt,
+        scope,
       };
 
       const res = await fetch(`/api/quiz/${quiz.id}/submit`, {
@@ -278,9 +311,13 @@ function QuizSession({ quiz, scope, practiceNotes, draftKey }: SolverProps & { d
         answeredCount={completedCount}
         flaggedCount={flaggedCount}
         elapsedLabel={elapsedLabel}
+        folded={folded}
+        modeLabel={
+          scope !== "quiz" ? undefined : mode === "exam" ? "시험처럼 풀기" : "한 문제씩 확인"
+        }
       />
 
-      {quiz.generationQuality && quiz.generationQuality.reason !== "complete" && (
+      {!folded && quiz.generationQuality && quiz.generationQuality.reason !== "complete" && (
         <GenerationQualityNotice quality={quiz.generationQuality} />
       )}
 
@@ -293,7 +330,7 @@ function QuizSession({ quiz, scope, practiceNotes, draftKey }: SolverProps & { d
         </div>
       )}
 
-      {phase === "solve" && scope === "quiz" && (
+      {phase === "solve" && scope === "quiz" && (canChooseMode || !folded) && (
         <div className="mb-5 flex flex-col gap-2 print:hidden">
           {canChooseMode ? (
             <fieldset className="flex flex-wrap gap-2">
@@ -354,12 +391,19 @@ function QuizSession({ quiz, scope, practiceNotes, draftKey }: SolverProps & { d
           onSubmit={onSubmit}
           onRequestExamSubmit={() => setSubmitDialogOpen(true)}
           questionRefs={questionRefs}
+          // Inside 오늘 복습 (continueHref) a refresh would rebuild the queue mid-block.
+          refreshOnSelfAssess={scope !== "loop" && !continueHref}
         />
       )}
 
       {phase === "result" && result && (
         <div ref={resultRef} tabIndex={-1} className="scroll-mt-6 outline-none">
-          <ResultSection quiz={quiz} result={result} durationLabel={elapsedLabel} />
+          <ResultSection
+            quiz={quiz}
+            result={result}
+            durationLabel={elapsedLabel}
+            continueHref={continueHref}
+          />
         </div>
       )}
       <ConfirmDialog
@@ -406,32 +450,46 @@ function Header({
   answeredCount,
   flaggedCount,
   elapsedLabel,
+  folded = false,
+  modeLabel,
 }: {
   quiz: QuizSolveView;
   answeredCount: number;
   flaggedCount: number;
   elapsedLabel: string;
+  /** One line (way back, title, time) while solving; the counts are in the progress card. */
+  folded?: boolean;
+  modeLabel?: string;
 }) {
+  if (folded)
+    return (
+      <header className="mb-3 flex min-h-11 items-center gap-3">
+        {quiz.materialId && (
+          <BackLink href={getMaterialPath(quiz)} label="자료" className="shrink-0" />
+        )}
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-[15px] leading-snug wght-600 text-fg">{quiz.title}</h1>
+          <p className="truncate text-[13px] text-fg-muted">
+            {modeLabel ? `${modeLabel}, ` : ""}
+            <span className="tabular-nums">{elapsedLabel}</span>
+          </p>
+        </div>
+      </header>
+    );
   return (
-    <header className="mb-6 fade-up">
-      {quiz.materialId && (
-        <Link
-          href={getMaterialPath(quiz)}
-          className="-ml-2 mb-1 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-[13px] wght-560 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
-        >
-          <span aria-hidden>‹</span> 자료로
-        </Link>
-      )}
-      <p className="text-[12px] wght-450 text-[var(--color-apple-muted)]">
-        {quiz.total}문제 · {quiz.difficulty}
+    <header className="mb-4 fade-up sm:mb-6">
+      {quiz.materialId && <BackLink href={getMaterialPath(quiz)} label="자료" className="mb-4" />}
+      <p className="text-[13px] wght-450 text-[var(--color-apple-muted)]">
+        {quiz.total}문제, {quiz.difficulty}
       </p>
       <h1
-        className="mt-2 text-[28px] wght-620 text-[var(--color-apple-ink)] sm:text-[34px]"
+        className="mt-1 break-keep text-[24px] leading-tight wght-620 text-[var(--color-apple-ink)] sm:text-[34px]"
         style={{ letterSpacing: "-0.012em" }}
       >
         {quiz.title}
       </h1>
-      <dl className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-[var(--color-apple-muted)]">
+      {/* Phones already have these counts in the progress card right below. */}
+      <dl className="mt-3 hidden flex-wrap gap-x-4 gap-y-1 sm:flex text-[13px] text-[var(--color-apple-muted)]">
         <MetaStat label="푼 문제" value={`${answeredCount}/${quiz.total}`} />
         <MetaStat label="헷갈림" value={`${flaggedCount}개`} />
         <MetaStat label="걸린 시간" value={elapsedLabel} />
@@ -472,7 +530,9 @@ function SolveSection({
   onSubmit,
   onRequestExamSubmit,
   questionRefs,
+  refreshOnSelfAssess = true,
 }: {
+  refreshOnSelfAssess?: boolean;
   quiz: QuizSolveView;
   mode: SolveMode;
   completedCount: number;
@@ -704,7 +764,7 @@ function SolveSection({
           ref={(node) => {
             questionRefs.current[currentQuestion.id] = node;
           }}
-          className="fade-up scroll-mt-20 rounded-[20px] border border-[var(--color-apple-hairline)] bg-white/96 p-5 shadow-[0_20px_70px_rgba(15,23,42,0.05)] backdrop-blur-xl sm:rounded-[24px] sm:p-6 md:scroll-mt-6"
+          className="fade-up scroll-mt-44 rounded-[20px] border border-[var(--color-apple-hairline)] bg-white/96 p-5 shadow-[0_20px_70px_rgba(15,23,42,0.05)] backdrop-blur-xl sm:rounded-[24px] sm:p-6 md:scroll-mt-28"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <p className="min-w-0 flex-1 break-keep text-[12px] wght-560 text-[var(--color-apple-muted)] wrap-anywhere">
@@ -734,12 +794,20 @@ function SolveSection({
               {flagged[currentQuestion.id] ? "헷갈림 표시됨" : "헷갈리면 표시"}
             </button>
           </div>
-          <QuizQuestionPrompt
-            stem={currentQuestion.stem}
-            passage={currentQuestion.passage}
-            visual={currentQuestion.visual}
-            className="mt-3 text-[16px] leading-[1.6] wght-560 text-[var(--color-apple-ink)] break-keep wrap-anywhere sm:text-[17px]"
-          />
+          {currentQuestion.paper ? (
+            <PaperQuestionHead
+              paper={currentQuestion.paper}
+              showHeader={Boolean(currentQuestion.paper.header)}
+              showGroup
+            />
+          ) : (
+            <QuizQuestionPrompt
+              stem={currentQuestion.stem}
+              passage={currentQuestion.passage}
+              visual={currentQuestion.visual}
+              className="mt-3 text-[16px] leading-[1.6] wght-560 text-[var(--color-apple-ink)] break-keep wrap-anywhere sm:text-[17px]"
+            />
+          )}
           {currentQuestion.exam && (
             <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--color-apple-muted)]">
               {currentQuestion.exam.sources.map((source) => (
@@ -773,7 +841,7 @@ function SolveSection({
                           ? "border-[color:rgba(255,59,48,0.24)] bg-[var(--color-urgent-soft)]"
                           : selected
                             ? "border-[color:rgba(59,130,246,0.14)] bg-[color:rgba(59,130,246,0.07)] shadow-[0_10px_30px_rgba(59,130,246,0.10)]"
-                            : "border-[var(--color-apple-hairline)] bg-[color:rgba(255,255,255,0.72)] hover:border-[color:rgba(15,23,42,0.10)] hover:bg-[var(--color-apple-pearl)]",
+                            : "border-[var(--color-apple-hairline)] bg-white/70 hover:border-[color:rgba(15,23,42,0.10)] hover:bg-[var(--color-apple-pearl)]",
                       isReviewing ? "cursor-default" : "",
                     ].join(" ")}
                   >
@@ -788,17 +856,36 @@ function SolveSection({
                       }
                       className="mt-1"
                     />
-                    <span className="wght-620 text-[var(--color-apple-ink)]">{choice.key}.</span>
-                    <span className="min-w-0 flex-1 break-keep wrap-anywhere text-[var(--color-apple-ink)]">
-                      {choice.text}
+                    {/* Positional label: retry sessions shuffle the order, the key stays the answer. */}
+                    <span className="wght-620 text-[var(--color-apple-ink)]">
+                      {choiceLabel(currentQuestion.choices, choice.key)}.
                     </span>
+                    <RichText
+                      text={choice.text}
+                      className="min-w-0 flex-1 break-keep wrap-anywhere text-[var(--color-apple-ink)]"
+                    />
                   </label>
                 );
               })}
             </div>
           ) : (
             <div className="mt-5">
-              {currentQuestion.kind === "essay" ? (
+              {currentQuestion.paper && currentQuestion.paper.format !== "text" ? (
+                <PaperAnswerInput
+                  paper={currentQuestion.paper}
+                  value={value ?? ""}
+                  disabled={isReviewing || loading || confirming}
+                  correctAnswer={isReviewing ? currentGraded?.answer : undefined}
+                  enterKeyHint={examMode ? "done" : "go"}
+                  onEnter={(input) => {
+                    if (examMode) input.blur();
+                    else void onConfirm();
+                  }}
+                  onChange={(next) =>
+                    setAnswers((prev) => ({ ...prev, [currentQuestion.id]: next }))
+                  }
+                />
+              ) : currentQuestion.kind === "essay" ? (
                 <textarea
                   value={value ?? ""}
                   disabled={isReviewing || loading || confirming}
@@ -809,7 +896,7 @@ function SolveSection({
                     }))
                   }
                   placeholder={currentQuestion.placeholder}
-                  className="min-h-[180px] w-full rounded-[20px] border border-[var(--color-apple-hairline)] bg-[color:rgba(255,255,255,0.78)] px-4 py-4 text-[14px] leading-[1.65] text-[var(--color-apple-ink)] outline-none transition-colors placeholder:text-[var(--color-apple-muted)]/55 focus:border-[var(--color-apple-action)] disabled:bg-[var(--color-apple-pearl)]"
+                  className="min-h-[180px] w-full rounded-[20px] border border-[var(--color-apple-hairline)] bg-white/70 px-4 py-4 text-[14px] leading-[1.65] text-[var(--color-apple-ink)] outline-none transition-colors placeholder:text-[var(--color-apple-muted)]/55 focus:border-[var(--color-apple-action)] disabled:bg-[var(--color-apple-pearl)]"
                   style={{ letterSpacing: "-0.012em" }}
                 />
               ) : (
@@ -834,12 +921,12 @@ function SolveSection({
                     }))
                   }
                   placeholder={currentQuestion.placeholder}
-                  className="h-[52px] w-full rounded-full border border-[var(--color-apple-hairline)] bg-[color:rgba(255,255,255,0.78)] px-5 text-[14px] text-[var(--color-apple-ink)] outline-none transition-colors placeholder:text-[var(--color-apple-muted)]/55 focus:border-[var(--color-apple-action)] disabled:bg-[var(--color-apple-pearl)]"
+                  className="h-[52px] w-full rounded-full border border-[var(--color-apple-hairline)] bg-white/70 px-5 text-[14px] text-[var(--color-apple-ink)] outline-none transition-colors placeholder:text-[var(--color-apple-muted)]/55 focus:border-[var(--color-apple-action)] disabled:bg-[var(--color-apple-pearl)]"
                   style={{ letterSpacing: "-0.012em" }}
                 />
               )}
 
-              {!examMode && !isReviewing && (
+              {!examMode && !isReviewing && !currentQuestion.paper && (
                 <div className="mt-3 rounded-[16px] bg-[var(--color-apple-pearl)] px-4 py-3 text-[12.5px] leading-[1.55] text-[var(--color-apple-muted)]">
                   {currentQuestion.kind === "essay"
                     ? "완벽한 문장보다 핵심 포인트를 직접 정리하는 게 중요해요. 확인 누르면 빠진 포인트를 바로 보여줍니다."
@@ -877,10 +964,16 @@ function SolveSection({
                 id={`grade-feedback-${currentQuestion.id}`}
                 className="scroll-mb-[96px] md:scroll-mb-6"
               >
-                <GradeFeedback graded={currentGraded} />
+                <GradeFeedback
+                  graded={currentGraded}
+                  choices={
+                    currentQuestion.kind === "multiple-choice" ? currentQuestion.choices : undefined
+                  }
+                />
               </div>
               {attemptId && currentGraded.submitted && (
                 <SelfAssessmentControl
+                  refreshOnChange={refreshOnSelfAssess}
                   quizId={quiz.id}
                   attemptId={attemptId}
                   questionId={currentQuestion.id}
@@ -975,7 +1068,7 @@ function SolveSection({
                 type="button"
                 onClick={onConfirm}
                 disabled={!canConfirm}
-                className="inline-flex h-[44px] items-center justify-center whitespace-nowrap rounded-full bg-[var(--color-apple-action)] px-5 text-[14px] wght-560 text-on-accent transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] disabled:opacity-50"
+                className="inline-flex h-[44px] items-center justify-center whitespace-nowrap rounded-full bg-[var(--color-apple-action)] px-5 text-[14px] wght-560 text-on-accent transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] disabled:bg-surface-strong disabled:text-fg-muted"
               >
                 {confirming ? "채점 중…" : "확인"}
               </button>
@@ -1000,7 +1093,13 @@ function SolveSection({
 /**
  * 채점 후 정답·근거 카드. 객관식·단답형·서술형 모두 같은 컨테이너로 통일.
  */
-function GradeFeedback({ graded }: { graded: StepGradeResult }) {
+function GradeFeedback({
+  graded,
+  choices,
+}: {
+  graded: StepGradeResult;
+  choices?: Array<{ key: string }>;
+}) {
   return (
     <div
       role="status"
@@ -1119,7 +1218,10 @@ function GradeFeedback({ graded }: { graded: StepGradeResult }) {
 
       {graded.kind === "multiple-choice" && !graded.correct && (
         <p className="mt-2 text-[12.5px] wght-450 text-[var(--color-apple-muted)]">
-          정답은 <span className="wght-620 text-[var(--color-apple-ink)]">{graded.answer}</span>{" "}
+          정답은{" "}
+          <span className="wght-620 text-[var(--color-apple-ink)]">
+            {choices ? choiceLabel(choices, graded.answer) : graded.answer}
+          </span>{" "}
           였어요.
         </p>
       )}
@@ -1127,12 +1229,13 @@ function GradeFeedback({ graded }: { graded: StepGradeResult }) {
       {graded.explanation && (
         <div className="mt-3">
           <p className="text-[11px] wght-560 text-[var(--color-apple-muted)]">풀이</p>
-          <p
+          <PaperSolution steps={graded.steps} trap={graded.trap} />
+          <div
             className="mt-1.5 text-[13.5px] leading-[1.6] wght-450 text-[var(--color-apple-ink)]"
             style={{ letterSpacing: "-0.012em" }}
           >
-            {graded.explanation}
-          </p>
+            <RichText text={graded.explanation} />
+          </div>
         </div>
       )}
 
@@ -1196,7 +1299,7 @@ function ReviewRatingControl({
       if (!json.ok) throw new Error(json.error ?? "복습 일정을 저장하지 못했어요.");
       setSelected(rating);
     } catch (error) {
-      setRatingError(error instanceof Error ? error.message : "복습 일정을 저장하지 못했어요.");
+      setRatingError(clientErrorMessage(error, "복습 일정을 저장하지 못했어요."));
     } finally {
       setSaving(null);
     }
@@ -1412,10 +1515,12 @@ function ResultSection({
   quiz,
   result,
   durationLabel,
+  continueHref,
 }: {
   quiz: QuizSolveView;
   result: SubmitOk;
   durationLabel: string;
+  continueHref?: string;
 }) {
   const merged: ResultQuestion[] = quiz.questions.flatMap((question) => {
     const graded = result.results.find((item) => item.questionId === question.id);
@@ -1428,6 +1533,9 @@ function ResultSection({
         stem: question.stem,
         passage: question.passage,
         visual: question.visual,
+        figure: question.paper ? itemFigure(question.paper) : undefined,
+        steps: graded.steps,
+        trap: graded.trap,
         choices: question.kind === "multiple-choice" ? question.choices : null,
         answer: graded.answer,
         submitted: graded.submitted,
@@ -1458,6 +1566,7 @@ function ResultSection({
       quizId={quiz.id}
       attemptId={result.attemptId}
       durationLabel={durationLabel}
+      continueHref={continueHref}
     />
   );
 }

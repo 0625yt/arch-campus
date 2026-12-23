@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Modal } from "@/components/modal";
+import { clientErrorMessage } from "@/lib/client-error";
 import { isImeComposing } from "@/lib/ime";
 
 /**
@@ -41,7 +42,7 @@ export function AddPersonalButton({ variant = "primary" }: { variant?: "primary"
       router.refresh();
       router.push(`/dashboard/study/${json.course.id}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "네트워크 오류");
+      setError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
     } finally {
       setSubmitting(false);
     }

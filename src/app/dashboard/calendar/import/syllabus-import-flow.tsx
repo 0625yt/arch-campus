@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { clientErrorMessage } from "@/lib/client-error";
 import { useJob } from "@/lib/hooks/use-job";
 
 type Phase = "upload" | "extracting" | "review" | "saving" | "done";
@@ -103,7 +104,9 @@ export function SyllabusImportFlow() {
       setKeepIds(new Set());
       setJobId(json.jobId);
     } catch (e) {
-      setError(humanizeImportError(e instanceof Error ? e.message : "네트워크 오류"));
+      setError(
+        humanizeImportError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요.")),
+      );
       setPhase("upload");
     }
   }
@@ -190,7 +193,7 @@ export function SyllabusImportFlow() {
       // 캘린더 prefetch만 (버튼 누르면 즉시 전환).
       router.prefetch("/dashboard/calendar");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "네트워크 오류");
+      setError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
       setPhase("review");
     }
   }
@@ -491,7 +494,7 @@ function ReviewSection({
             className="text-[12px] wght-450 tabular-nums text-[var(--color-apple-muted)]"
             style={{ letterSpacing: "-0.012em" }}
           >
-            {keepIds.size}/{editing.length} 선택됨 · ${extracted.usage.costUsd.toFixed(4)}
+            {keepIds.size}/{editing.length} 선택됨
           </span>
         </div>
 

@@ -37,6 +37,13 @@ describe("월간 AI 비용 한도", () => {
     expect(await guardRateLimit("ai", `under-${Math.random()}`)).toBeNull();
   });
 
+  it("작업별 예상 비용을 예약 함수에 넘긴다", async () => {
+    reserveMonthlyAiBudget.mockResolvedValue(reservation(true));
+    const owner = `task-${Math.random()}`;
+    expect(await guardRateLimit("ai", owner, { aiReserveUsd: 0.01 })).toBeNull();
+    expect(reserveMonthlyAiBudget).toHaveBeenCalledWith({ ownerId: owner, reserveUsd: 0.01 });
+  });
+
   it("한도에 도달하면 다음 달 초기화 시각과 함께 차단한다", async () => {
     reserveMonthlyAiBudget.mockResolvedValue(reservation(false));
     const response = await guardRateLimit("ai", `blocked-${Math.random()}`);

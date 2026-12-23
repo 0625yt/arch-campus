@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { tryGetOwnerId } from "@/lib/auth";
 import { examFail, examFailure, examHeaders } from "@/lib/course-exam-http";
 import { getExamCourse } from "@/lib/data/course-exams";
@@ -8,6 +9,7 @@ import { assertDocumentContent } from "@/lib/parsers/content";
 import { ParserRejectedError } from "@/lib/parsers/types";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { analyzeExamInstructions } from "@/lib/services/exam-instructions";
+import { studentMessage } from "@/lib/student-error";
 
 export const runtime = "nodejs";
 export const maxDuration = 180;
@@ -20,7 +22,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!z.uuid().safeParse(id).success) return examFail("과목 주소를 확인해주세요.", 400);
   try {
     await getExamCourse(owner, id);
-    const blocked = await guardRateLimit("ai", owner);
+    const blocked = await guardRateLimit("ai", owner, { aiReserveUsd: AI_RESERVE_USD.wizard });
     if (blocked) return blocked;
     let text: string;
     let warnings: string[] = [];
@@ -64,7 +66,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       { headers: examHeaders },
     );
   } catch (e) {
-    if (e instanceof ParserRejectedError) return examFail(e.message, 422);
+    if (e instanceof ParserRejectedError)
+      return examFail(
+        studentMessage(e, "안내 파일을 읽지 못했어요. 다른 파일로 올려 주세요."),
+        422,
+      );
     if (e instanceof SyntaxError) return examFail("입력 형식을 확인해주세요.", 400);
     return examFailure(e);
   }

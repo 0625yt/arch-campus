@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { clientErrorMessage } from "@/lib/client-error";
 
 type Model = { id: string; name: string; isDefault?: boolean };
 type Connection =
@@ -36,7 +37,7 @@ export function LocalChatGptSettings({ ownerId }: { ownerId: string }) {
         current.models[0];
       setModel(preferred?.id ?? "");
     } catch (error) {
-      setError(error instanceof Error ? error.message : "ChatGPT 연결을 확인하지 못했어요.");
+      setError(clientErrorMessage(error, "ChatGPT 연결을 확인하지 못했어요."));
     }
   }, [key]);
 
@@ -69,7 +70,7 @@ export function LocalChatGptSettings({ ownerId }: { ownerId: string }) {
         await refresh();
       }
     } catch (error) {
-      setError(error instanceof Error ? error.message : "ChatGPT 연결을 변경하지 못했어요.");
+      setError(clientErrorMessage(error, "ChatGPT 연결을 변경하지 못했어요."));
     } finally {
       setBusy(false);
     }

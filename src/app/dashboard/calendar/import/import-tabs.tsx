@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { SemesterTerm } from "@/lib/academic";
+import { clientErrorMessage } from "@/lib/client-error";
 import { SyllabusImportFlow } from "./syllabus-import-flow";
 import { TimetableImportFlow } from "./timetable-import-flow";
 
@@ -70,7 +71,7 @@ export function ImportTabs({
       setResetMessage(`일정 ${json.deletedEvents ?? 0}개를 초기화했어요.`);
       router.refresh();
     } catch (e) {
-      setResetMessage(e instanceof Error ? e.message : "초기화하지 못했어요.");
+      setResetMessage(clientErrorMessage(e, "초기화하지 못했어요."));
     } finally {
       setResetting(null);
     }
@@ -94,7 +95,8 @@ export function ImportTabs({
             <span className="wght-560 text-[var(--color-apple-ink)]">
               {existingCourseCount}과목
             </span>
-            이 등록되어 있어요. 새 시간표를 올리면 같은 이름의 강의 일정은 확인 후 갈아끼워집니다.
+            이 등록되어 있어요. 새 시간표 이미지를 올리면 확인 후 이 학기 시간표 전체가 새 시간표로
+            바뀌어요. 새 시간표에 없는 과목의 수업 일정은 빠져요.
           </p>
         </div>
       )}

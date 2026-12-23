@@ -1,5 +1,6 @@
 import "server-only";
 import { estimateCost, generate, getModelIdFor, getModelVendor } from "@/lib/claude";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { loadPrompt } from "@/lib/prompts";
 import {
@@ -8,7 +9,6 @@ import {
   evidenceMatches,
   parseModelJson,
 } from "@/lib/schemas";
-import { getAdminSupabase } from "@/lib/supabase/admin";
 import { breakdown } from "@/lib/tokens";
 
 /**
@@ -184,7 +184,11 @@ export async function runExamCram(input: ExamCramInput): Promise<ExamCramResult>
       errorMessage: `사후 검증 실패: ${validation.reason}`,
       payload: { output },
     });
-    return { ok: false, stage: "validation", error: validation.reason };
+    return {
+      ok: false,
+      stage: "validation",
+      error: "학습 계획이 검증을 통과하지 못했어요. 다시 시도해 주세요.",
+    };
   }
 
   const costUsd = estimateCost(result.usage, result.modelId);
@@ -348,8 +352,7 @@ async function logGeneration(opts: {
   errorMessage?: string;
   payload?: Record<string, unknown>;
 }): Promise<void> {
-  const admin = getAdminSupabase();
-  const { error } = await admin.from("generations").insert({
+  await logGenerationUsage({
     owner_id: opts.ownerId,
     tool: "wizard-cram",
     model_id: opts.modelId,
@@ -363,7 +366,4 @@ async function logGeneration(opts: {
     error_message: opts.errorMessage ?? null,
     payload: opts.payload ?? {},
   });
-  if (error) {
-    console.error("generations 기록 실패:", error.message);
-  }
 }

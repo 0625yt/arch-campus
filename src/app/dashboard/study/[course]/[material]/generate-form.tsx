@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { OperationReport } from "@/components/operation-report";
 import { Arrow } from "@/components/primitives";
 import { QuizCompositionEditor } from "@/components/quiz-composition-editor";
+import { clientErrorMessage } from "@/lib/client-error";
 import { effectiveExamComposition, effectiveExamRequest } from "@/lib/course-exam";
 import { useJob } from "@/lib/hooks/use-job";
 import {
@@ -23,6 +24,8 @@ type Kind = "multiple-choice" | "short-answer" | "essay";
 // 자유 입력칸으로 1~50 사이 임의 값도 허용. (50개는 청크 분할·보충 호출로 생성 2~4분 소요)
 const COUNT_OPTIONS = [1, 3, 5, 10, 20, 30, 50];
 const COUNT_MAX = 50;
+/** Blanks one exam paper may hold (PAPER_MAX_BLANKS on the server). */
+const PAPER_COUNT_MAX = 30;
 
 const KIND_OPTIONS: Array<{ value: Kind; label: string; subtitle: string }> = [
   { value: "multiple-choice", label: "객관식", subtitle: "4지선다" },
@@ -115,6 +118,10 @@ export function GenerateForm({
   const [kinds, setKinds] = useState<Set<Kind>>(new Set(["multiple-choice"]));
   const [scope, setScope] = useState("");
   const [intentNote, setIntentNote] = useState("");
+  // "paper": exam-paper format (groups, figures, worked steps, server-checked keys).
+  const [style, setStyle] = useState<"classic" | "paper">("classic");
+  const maxCount = style === "paper" ? PAPER_COUNT_MAX : COUNT_MAX;
+  const [paperMode, setPaperMode] = useState<"mix" | "weak" | "new">("mix");
   const [defaultRequest, setDefaultRequest] = useState("");
   const [defaultFailed, setDefaultFailed] = useState(false);
   const [composition, setComposition] = useState<QuizCompositionT | null>(null);
@@ -122,7 +129,8 @@ export function GenerateForm({
   const [defaultsLoading, setDefaultsLoading] = useState(Boolean(courseId && !isExamMaterial));
   const compositionResult = composition ? resolveQuizComposition(composition) : null;
   const compositionInvalid =
-    compositionPending || (compositionResult !== null && !compositionResult.ok);
+    style === "classic" &&
+    (compositionPending || (compositionResult !== null && !compositionResult.ok));
   const changeComposition = useCallback((next: QuizCompositionT | null) => {
     setComposition(next);
     if (next) {
@@ -216,7 +224,7 @@ export function GenerateForm({
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
           setPlanScopeFailed(true);
-          setSubmitError(error instanceof Error ? error.message : "시험 범위를 확인해주세요.");
+          setSubmitError(clientErrorMessage(error, "시험 범위를 확인해주세요."));
         }
       })
       .finally(() => {
@@ -271,13 +279,15 @@ export function GenerateForm({
         body: isExamMaterial
           ? undefined
           : JSON.stringify({
-              composition,
+              composition: style === "paper" ? null : composition,
               examId,
               difficulty,
               count,
               kinds: Array.from(kinds),
               scope: scope.trim(),
               intentNote: intentNote.trim(),
+              style,
+              paperMode,
               extraMaterialIds:
                 examScopeRevision === undefined
                   ? Array.from(extraMaterialIds)
@@ -312,7 +322,7 @@ export function GenerateForm({
       }
       setJobId(json.jobId);
     } catch (e) {
-      setSubmitError(e instanceof Error ? e.message : "네트워크 오류");
+      setSubmitError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
     }
   }
 
@@ -341,6 +351,100 @@ export function GenerateForm({
   return (
     <div>
       {!isExamMaterial && (
+        <FieldGroup
+          label="출제 형식"
+          hint={style === "paper" ? "풀이를 먼저 쓰고 정답을 두 번 확인해요" : undefined}
+          className="mb-7"
+        >
+          <ul className="-mx-1 flex flex-wrap gap-x-1 gap-y-2">
+            {(
+              [
+                ["classic", "일반 문제", "객관식·단답·서술"],
+                ["paper", "시험지 형식", "큰 문제·소문항·배점·그림"],
+              ] as const
+            ).map(([value, label, subtitle]) => {
+              const active = style === value;
+              return (
+                <li key={value}>
+                  <button
+                    type="button"
+                    disabled={defaultsLoading || busy}
+                    onClick={() => {
+                      setStyle(value);
+                      if (value === "paper") setCount((c) => Math.min(c, PAPER_COUNT_MAX));
+                    }}
+                    aria-pressed={active}
+                    className={cn(
+                      "inline-flex items-baseline gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] transition-colors",
+                      active
+                        ? "wght-560 bg-[var(--color-apple-ink)] text-white"
+                        : "wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]",
+                    )}
+                  >
+                    {label}
+                    <span
+                      className={cn(
+                        "text-[10.5px] wght-450",
+                        active ? "text-white/65" : "text-[var(--color-apple-muted)]",
+                      )}
+                    >
+                      {subtitle}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </FieldGroup>
+      )}
+
+      {!isExamMaterial && style === "paper" && (
+        <FieldGroup
+          label="출제 방식"
+          hint="아직 틀린 문제가 없으면 새 유형으로 내요"
+          className="mb-7"
+        >
+          <ul className="-mx-1 flex flex-wrap gap-x-1 gap-y-2">
+            {(
+              [
+                ["mix", "섞어서", "약점 6 : 새 유형 4"],
+                ["weak", "자주 틀린 개념", "같은 개념, 다른 문제"],
+                ["new", "새 유형", "안 풀어 본 단원·형식"],
+              ] as const
+            ).map(([value, label, subtitle]) => {
+              const active = paperMode === value;
+              return (
+                <li key={value}>
+                  <button
+                    type="button"
+                    disabled={defaultsLoading || busy}
+                    onClick={() => setPaperMode(value)}
+                    aria-pressed={active}
+                    className={cn(
+                      "inline-flex items-baseline gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] transition-colors",
+                      active
+                        ? "wght-560 bg-[var(--color-apple-ink)] text-white"
+                        : "wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]",
+                    )}
+                  >
+                    {label}
+                    <span
+                      className={cn(
+                        "text-[10.5px] wght-450",
+                        active ? "text-white/65" : "text-[var(--color-apple-muted)]",
+                      )}
+                    >
+                      {subtitle}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </FieldGroup>
+      )}
+
+      {!isExamMaterial && style === "classic" && (
         <FieldGroup label="빠른 설정" hint="나중에 아래에서 바꿀 수 있어요">
           <ul className="-mx-1 flex flex-wrap gap-x-1 gap-y-2">
             {QUICK_PRESETS.map((preset) => {
@@ -399,10 +503,10 @@ export function GenerateForm({
         </FieldGroup>
       )}
 
-      {!isExamMaterial && !composition && (
+      {!isExamMaterial && (style === "paper" || !composition) && (
         <FieldGroup label="문제 수" hint={`${expectedGenerationTime(count)} 예상`} className="mt-7">
           <ul className="-mx-1 flex flex-wrap gap-x-1 gap-y-2">
-            {COUNT_OPTIONS.map((n) => {
+            {COUNT_OPTIONS.filter((n) => n <= maxCount).map((n) => {
               const active = count === n;
               return (
                 <li key={n}>
@@ -428,15 +532,15 @@ export function GenerateForm({
               <input
                 type="number"
                 min={1}
-                max={COUNT_MAX}
+                max={maxCount}
                 value={count}
                 onChange={(e) => {
                   const raw = parseInt(e.target.value, 10);
                   if (!Number.isFinite(raw)) return;
-                  setCount(Math.min(Math.max(raw, 1), COUNT_MAX));
+                  setCount(Math.min(Math.max(raw, 1), maxCount));
                 }}
                 disabled={defaultsLoading || busy}
-                aria-label={`문제 수 직접 입력 (1~${COUNT_MAX})`}
+                aria-label={`문제 수 직접 입력 (1~${maxCount})`}
                 className="w-14 rounded-full border border-[var(--color-apple-hairline)] bg-white px-2.5 py-1 text-center text-[12.5px] tabular-nums wght-560 text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)]"
                 style={{ letterSpacing: "-0.012em" }}
               />
@@ -446,7 +550,7 @@ export function GenerateForm({
         </FieldGroup>
       )}
 
-      {(!composition || isExamMaterial) && (
+      {(!composition || isExamMaterial) && style === "classic" && (
         <FieldGroup
           label="문제 종류"
           hint={isExamMaterial ? "기출 자료 — 추출만 가능" : `${kinds.size}/3 선택`}
@@ -499,7 +603,8 @@ export function GenerateForm({
           )}
         </FieldGroup>
       )}
-      {!isExamMaterial && (
+      {/* A paper sets its own groups and formats, so the classic composition has no say. */}
+      {!isExamMaterial && style === "classic" && (
         <div className="mt-7">
           <QuizCompositionEditor
             value={composition}

@@ -1,9 +1,11 @@
+import { logServerError } from "@/lib/server-log";
 import "server-only";
 import { z } from "zod";
 import { estimateCost, generate } from "@/lib/claude";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { loadPrompt } from "@/lib/prompts";
 import { parseModelJson, SummarizeGenerationSchema, type SummarizeOutputT } from "@/lib/schemas";
+import { studentMessage } from "@/lib/student-error";
 import { groundSummaryCitations, SummaryCitationError } from "@/lib/summary-grounding";
 import {
   SUMMARY_SOURCE_REFERENCE_RULE,
@@ -91,12 +93,11 @@ export async function auditSummary(input: {
     } catch (e) {
       input.stopSignal?.throwIfAborted();
       if (e instanceof ProviderBillingError) throw e;
+      logServerError("[summary-audit] audit attempt failed", e);
       error =
         e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")
           ? "요약 내용 검수 응답 시간이 초과됐어요."
-          : e instanceof Error
-            ? e.message
-            : error;
+          : studentMessage(e, error);
       if (attempt === 0 && (e instanceof SyntaxError || e instanceof z.ZodError)) {
         feedback =
           "\n직전 검수 응답의 형식이 맞지 않았어요. faithful, complete, issues, additions를 가진 JSON 객체를 반환하세요. additions의 각 항목은 content와 sourceQuote만 가진 객체예요.";

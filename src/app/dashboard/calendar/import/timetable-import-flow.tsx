@@ -10,10 +10,12 @@ import {
   SEMESTER_TERMS,
   type SemesterTerm,
 } from "@/lib/academic";
+import { clientErrorMessage } from "@/lib/client-error";
 import { useJob } from "@/lib/hooks/use-job";
 import { inferSemester } from "@/lib/semester";
 import { isValidTimeRange } from "@/lib/timetable-validation";
 import { ConfidenceBadge, countByConfidence } from "./confidence-badge";
+import { TimetableReplaceDialog } from "./timetable-replace-dialog";
 
 type Phase = "upload" | "extracting" | "review" | "saving" | "done";
 
@@ -171,7 +173,7 @@ export function TimetableImportFlow({
       setKeepIds(new Set());
       setJobId(json.jobId);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "네트워크 오류");
+      setError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
       setPhase("upload");
     }
   }
@@ -215,8 +217,16 @@ export function TimetableImportFlow({
     setPhase("review");
   }, [defaultTerm, job, jobPollError, phase]);
 
+  // Replace preview: the registered courses this upload would take off the calendar.
+  // Keeps the exact courses the preview was asked about, so the save matches what was shown.
+  const [replaceCheck, setReplaceCheck] = useState<{
+    removed: string[];
+    courses: Course[];
+  } | null>(null);
+  const [checkingReplace, setCheckingReplace] = useState(false);
+
   async function handleConfirm() {
-    if (!extracted) return;
+    if (!extracted || checkingReplace) return;
 
     const courses = extracted.courses.filter((_, i) => keepIds.has(i));
 
@@ -228,14 +238,45 @@ export function TimetableImportFlow({
       setError("시각이 비어 있는 수업은 수정 버튼에서 시작·종료 시간을 먼저 입력해 주세요.");
       return;
     }
-    if (
-      !manual &&
-      !window.confirm(
-        "선택한 과목으로 해당 학기 시간표를 교체할까요? 선택하지 않은 과목은 시간표에서 빠져요.",
-      )
-    )
+    if (manual) {
+      await saveCourses(courses);
       return;
+    }
 
+    // Name the courses that will leave the timetable before anything is replaced.
+    setError(null);
+    setCheckingReplace(true);
+    try {
+      const res = await fetch("/api/timetable/replace-preview", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          termYear: extracted.termYear,
+          termLabel: extracted.termLabel,
+          courseNames: courses.map((course) => course.name),
+        }),
+      });
+      const json = (await res.json().catch(() => null)) as
+        | { ok: true; removed: string[] }
+        | { ok: false; error: string }
+        | null;
+      if (!res.ok || !json?.ok) {
+        setError(
+          (json && !json.ok && json.error) ||
+            "지금 등록된 시간표를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
+        );
+        return;
+      }
+      setReplaceCheck({ removed: json.removed, courses });
+    } catch {
+      setError("연결이 끊겨 시간표를 확인하지 못했어요. 연결을 확인하고 다시 시도해 주세요.");
+    } finally {
+      setCheckingReplace(false);
+    }
+  }
+
+  async function saveCourses(courses: Course[]) {
+    if (!extracted) return;
     // 빨간 confidence(<0.7) 강의가 선택돼 있으면 한 번 더 확인.
     // 학생이 확실히 잘못 본 강의를 등록하면 일정·자료 매칭 다 꼬여서 신뢰 망함.
     // 노란(<0.9) 까지 dialog 띄우면 너무 잦아 피로 — 빨간만.
@@ -284,7 +325,7 @@ export function TimetableImportFlow({
       // "시간표가 안 들어갔다"는 인상을 줌). prefetch + replace로 뒤로가기 깔끔.
       router.prefetch("/dashboard/calendar");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "네트워크 오류");
+      setError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
       setPhase("review");
     }
   }
@@ -537,6 +578,16 @@ export function TimetableImportFlow({
           </div>
         </div>
       )}
+
+      <TimetableReplaceDialog
+        removed={replaceCheck?.removed ?? null}
+        onClose={() => setReplaceCheck(null)}
+        onConfirm={async () => {
+          const courses = replaceCheck?.courses ?? [];
+          setReplaceCheck(null);
+          await saveCourses(courses);
+        }}
+      />
     </>
   );
 }
@@ -718,7 +769,7 @@ function ReviewSection({
           {extracted.termLabel ?? `${extracted.termYear ?? ""} 학기`}
         </h3>
         <p className="relative mt-2 text-[12.5px] wght-450 text-[var(--color-apple-muted)]">
-          강의 {extracted.courses.length}개 추출됨 · ${extracted.usage.costUsd.toFixed(4)}
+          강의 {extracted.courses.length}개 추출됨
         </p>
       </section>
 

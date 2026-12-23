@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { ZodError, z } from "zod";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { validateEventRange } from "@/lib/calendar-event-time";
+import { logServerError } from "@/lib/server-log";
+import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -65,7 +67,13 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
     body = RequestBody.parse(json);
   } catch (e) {
     return NextResponse.json(
-      { ok: false, error: `요청 형식 오류: ${e instanceof Error ? e.message : "unknown"}` },
+      {
+        ok: false,
+        error: studentMessage(
+          e instanceof ZodError ? e.issues[0]?.message : e,
+          "입력한 내용을 다시 확인해 주세요.",
+        ),
+      },
       { status: 400 },
     );
   }
@@ -92,8 +100,9 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
       .eq("owner_id", ownerId)
       .maybeSingle();
     if (materialErr) {
+      logServerError("[syllabus.confirm]", materialErr);
       return NextResponse.json(
-        { ok: false, error: `자료 확인 실패: ${materialErr.message}` },
+        { ok: false, error: "자료를 확인하지 못했어요. 잠시 후 다시 시도해 주세요." },
         { status: 500 },
       );
     }
@@ -174,8 +183,9 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
 
   const { error } = await admin.from("events").insert(rows);
   if (error) {
+    logServerError("[syllabus.confirm]", error);
     return NextResponse.json(
-      { ok: false, error: `events 저장 실패: ${error.message}` },
+      { ok: false, error: "일정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },
     );
   }

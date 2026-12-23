@@ -9,6 +9,7 @@ import {
   SubmissionCriteria,
 } from "@/lib/assignment-submission";
 import { assignmentResponse } from "@/lib/assignment-workspace-client";
+import { clientErrorMessage } from "@/lib/client-error";
 import { kstDateKey, kstTimeLabel } from "@/lib/kst";
 
 const labels = { met: "충족", missing: "빠짐", uncertain: "확인 필요" };
@@ -73,7 +74,7 @@ export function SubmissionReviewForm({
       setResult(output);
       requestAnimationFrame(() => document.getElementById(resultId)?.focus());
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "잠시 후 다시 점검해 주세요.");
+      setError(clientErrorMessage(cause, "잠시 후 다시 점검해 주세요."));
     } finally {
       setBusy(false);
     }

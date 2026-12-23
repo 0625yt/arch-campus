@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { OwnWordsField, useOwnWords } from "@/components/own-words";
 import { AiDraftNotice, RewriteInOwnWordsButton } from "@/components/wizard-shell";
+import { clientErrorMessage } from "@/lib/client-error";
 import { copyDraftText } from "@/lib/draft-clipboard";
 import { useJob } from "@/lib/hooks/use-job";
 import { ownWordsStorageKey } from "@/lib/own-words";
@@ -70,7 +71,7 @@ export function BookReviewWizard({ ownerId }: { ownerId?: string }) {
       }
       setJobId(j.jobId);
     } catch (e) {
-      setSubmitError(e instanceof Error ? e.message : String(e));
+      setSubmitError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
     }
   }
 

@@ -15,6 +15,7 @@ import { useRouter } from "next/navigation";
 import { type CSSProperties, useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { pingSidebarCourses } from "@/components/sidebar";
+import { clientErrorMessage } from "@/lib/client-error";
 import type { CourseMaterialItem } from "@/lib/data/materials";
 import { useActiveJobs } from "@/lib/hooks/use-active-jobs";
 import { type StudyPeriodView, studyPeriodLabels } from "@/lib/study-period";
@@ -126,7 +127,7 @@ export function MaterialsGrid({
         router.refresh();
         pingSidebarCourses();
       } catch (error) {
-        setDeleteError(error instanceof Error ? error.message : "자료를 삭제하지 못했어요.");
+        setDeleteError(clientErrorMessage(error, "자료를 삭제하지 못했어요."));
       } finally {
         setConfirmDelete(null);
       }
@@ -182,7 +183,7 @@ export function MaterialsGrid({
       exitSelectMode();
       router.refresh();
     } catch (error) {
-      setDeleteError(error instanceof Error ? error.message : "자료를 이동하지 못했어요.");
+      setDeleteError(clientErrorMessage(error, "자료를 이동하지 못했어요."));
     } finally {
       setMoving(false);
     }
@@ -305,19 +306,7 @@ export function MaterialsGrid({
                   <option value="unassigned">미분류</option>
                 </select>
               )}
-              <button type="button" onClick={exitSelectMode}>
-                취소 <X size={13} aria-hidden />
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={() => setSelectMode(true)}
-                disabled={filteredMaterials.length === 0}
-              >
-                <CheckCheck size={15} aria-hidden /> 선택 모드
-              </button>
+              {/* Bulk delete lives inside select mode, away from the search box (12/9 review). */}
               {allowPeriodActions && visibleMaterials.length > 0 && (
                 <button
                   type="button"
@@ -327,7 +316,18 @@ export function MaterialsGrid({
                   자료 전체 삭제
                 </button>
               )}
+              <button type="button" onClick={exitSelectMode}>
+                취소 <X size={13} aria-hidden />
+              </button>
             </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setSelectMode(true)}
+              disabled={filteredMaterials.length === 0}
+            >
+              <CheckCheck size={15} aria-hidden /> 선택 모드
+            </button>
           )}
         </div>
       </div>

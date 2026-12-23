@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { prepareChatHistory, readChatResponse } from "@/lib/chat-client";
+import { clientErrorMessage } from "@/lib/client-error";
 import { isImeComposing } from "@/lib/ime";
 
 type Role = "user" | "assistant";
@@ -132,7 +133,7 @@ export function ChatView() {
           prev.map((m) => (m.id === aid ? { ...m, text: accumulated, pending: false } : m)),
         );
       } catch (e) {
-        const msg = e instanceof Error ? e.message : "연결이 끊겼어요. 다시 시도해 주세요.";
+        const msg = clientErrorMessage(e, "연결이 끊겼어요. 다시 시도해 주세요.");
         setMessages((prev) =>
           prev.map((m) => (m.id === aid ? { ...m, error: msg, pending: false } : m)),
         );

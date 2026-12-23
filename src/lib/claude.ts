@@ -36,6 +36,8 @@ export const MODELS = {
   geminiPro: "gemini-2.5-pro",
   gemini31Pro: "gemini-3.1-pro-preview",
   gemini4Hydrogen: "gemini-4-hydrogen",
+  // Dedicated speech-to-text model (stable 2026-12-10); not a chat model.
+  geminiTranscribe1: "gemini-transcribe-1",
 } as const;
 
 export type ToolKind =
@@ -92,9 +94,10 @@ export const TOOL_MODEL: Record<ToolKind, string> = {
   chat: MODELS.haiku55,
   "chat-free": MODELS.haiku55,
   "pdf-ocr": MODELS.geminiFlashLite,
-  // 3.1 Flash-Lite shuts down 2027-05-07 with 3.5 Flash-Lite as Google's replacement, whose
-  // audio input ($0.30) is cheaper than 3.1's ($0.50).
-  "lecture-transcribe": MODELS.geminiFlashLite,
+  // Dedicated STT: word timestamps, up to 8 hours per request, no output truncation.
+  // About $0.19/audio hour vs ~$0.10 for 3.5 Flash-Lite (docs/audit/2026-12-18-stt-comparison.md).
+  // LECTURE_TRANSCRIBE_MODEL_ID=gemini-3.5-flash-lite switches back to the LLM path.
+  "lecture-transcribe": MODELS.geminiTranscribe1,
   // Text-only step, kept separate so it can move to a user-linked provider later.
   "lecture-notes": MODELS.haiku55,
 };
@@ -352,7 +355,8 @@ type ModelTier =
   | "geminiPro"
   | "gemini31Pro"
   | "sonnet55"
-  | "hydrogen";
+  | "hydrogen"
+  | "transcribe";
 
 /**
  * 알려진 모델 id → tier 명시 lookup.
@@ -376,6 +380,7 @@ const MODEL_TIER: Record<string, ModelTier> = {
   [MODELS.gemini31Pro]: "gemini31Pro",
   [MODELS.sonnet55]: "sonnet55",
   [MODELS.gemini4Hydrogen]: "hydrogen",
+  [MODELS.geminiTranscribe1]: "transcribe",
 };
 
 /**
@@ -690,7 +695,13 @@ export async function generate({
   } catch (error) {
     // Preserve billed usage and let the existing per-item parser salvage valid
     // items. An invalid native response never bypasses the semantic verifier.
-    if (!NoObjectGeneratedError.isInstance(error) || !error.text) throw error;
+    if (!NoObjectGeneratedError.isInstance(error)) throw error;
+    // An empty body was still billed: carry the usage on the error for callers that log cost.
+    if (!error.text)
+      throw Object.assign(error, {
+        billedUsage: extractUsage({ usage: error.usage }, vendor),
+        billedModelId: modelId,
+      });
     return {
       text: error.text,
       modelId,
@@ -915,6 +926,180 @@ export async function generateWithAudio({
   return { text: result.text, modelId, usage, finishReason: result.finishReason };
 }
 
+/** Dedicated speech-to-text models take audioTranscriptionConfig instead of a prompt. */
+export function isSpeechToTextModel(modelId: string): boolean {
+  return modelId === MODELS.geminiTranscribe1;
+}
+
+/** The model generateWithAudio / transcribeAudioFile would use for this tool. */
+export function getAudioModelIdFor(tool: ToolKind): string {
+  return resolveAudioModel(tool);
+}
+
+export interface TranscribeAudioInput {
+  /** Gemini Files API URI. */
+  fileUri: string;
+  mediaType: string;
+  /** BCP-47 language hints; empty means auto-detect. */
+  languageCodes?: string[];
+  timeoutMs?: number;
+  abortSignal?: AbortSignal;
+}
+
+export interface TranscribeAudioResult {
+  text: string;
+  /** Timed words in recording order; empty when the model returned plain text only. */
+  words: { text: string; start: number }[];
+  modelId: string;
+  usage: GenerateUsage;
+  finishReason: string;
+}
+
+interface SttWordJson {
+  word?: unknown;
+  text?: unknown;
+  startOffset?: unknown;
+  startTime?: unknown;
+}
+
+interface SttPartJson {
+  text?: unknown;
+  thought?: unknown;
+  audioTranscription?: { words?: SttWordJson[] } & SttWordJson;
+}
+
+/** Parses Gemini's "12.3s" durations; also accepts plain numbers. */
+function sttSeconds(value: unknown): number | null {
+  if (typeof value === "number") return Number.isFinite(value) && value >= 0 ? value : null;
+  if (typeof value !== "string") return null;
+  const match = /^(\d{1,6}(?:\.\d{1,9})?)s?$/.exec(value.trim());
+  return match ? Number(match[1]) : null;
+}
+
+/** Exported for tests: pulls text and timed words out of a generateContent response. */
+export function parseTranscriptionResponse(json: unknown): {
+  text: string;
+  words: { text: string; start: number }[];
+  finishReason: string;
+  usage: GenerateUsage;
+} {
+  const body = (json ?? {}) as {
+    candidates?: { content?: { parts?: SttPartJson[] }; finishReason?: string }[];
+    usageMetadata?: {
+      promptTokenCount?: number;
+      candidatesTokenCount?: number;
+      thoughtsTokenCount?: number;
+      cachedContentTokenCount?: number;
+    };
+  };
+  const candidate = body.candidates?.[0];
+  const parts = candidate?.content?.parts ?? [];
+  const texts: string[] = [];
+  const words: { text: string; start: number }[] = [];
+  const untimed: (string | null)[] = [];
+  const timedCounts: number[] = [];
+  for (const part of parts) {
+    if (part.thought === true) continue;
+    const partText = typeof part.text === "string" ? part.text.trim() : "";
+    if (partText) texts.push(partText);
+    const at = part.audioTranscription;
+    const list = at ? (Array.isArray(at.words) ? at.words : [at]) : [];
+    const before = words.length;
+    for (const item of list) {
+      const raw = typeof item.word === "string" ? item.word : item.text;
+      const start = sttSeconds(item.startOffset ?? item.startTime);
+      if (typeof raw === "string" && raw.trim() && start !== null) {
+        words.push({ text: raw.trim(), start });
+      }
+    }
+    untimed.push(words.length === before && partText ? partText : null);
+    timedCounts.push(words.length - before);
+  }
+  // Some parts timed, others not: keep untimed text at the previous timed word's moment.
+  if (words.length && untimed.some(Boolean)) {
+    const merged: { text: string; start: number }[] = [];
+    let cursor = 0;
+    let last = 0;
+    untimed.forEach((text, i) => {
+      if (text) merged.push({ text, start: last });
+      for (let k = 0; k < timedCounts[i]; k += 1) {
+        const word = words[cursor++];
+        merged.push(word);
+        last = word.start;
+      }
+    });
+    words.splice(0, words.length, ...merged);
+  }
+  const meta = body.usageMetadata ?? {};
+  const count = (value: unknown) => {
+    const n = Number(value ?? 0);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  };
+  const inputTokens = count(meta.promptTokenCount);
+  return {
+    text: texts.join("\n").trim() || words.map((w) => w.text).join(" "),
+    words,
+    finishReason: String(candidate?.finishReason ?? "UNKNOWN"),
+    usage: {
+      inputTokens,
+      outputTokens: count(meta.candidatesTokenCount) + count(meta.thoughtsTokenCount),
+      cacheReadTokens: Math.min(inputTokens, count(meta.cachedContentTokenCount)),
+      cacheCreationTokens: 0,
+    },
+  };
+}
+
+/**
+ * Speech-to-text through a dedicated Gemini transcription model. The AI SDK has no field for
+ * audioTranscriptionConfig, so this calls the REST endpoint directly with the same key.
+ */
+export async function transcribeAudioFile({
+  fileUri,
+  mediaType,
+  languageCodes = ["ko-KR"],
+  timeoutMs = 280_000,
+  abortSignal,
+}: TranscribeAudioInput): Promise<TranscribeAudioResult> {
+  assertAiCallsEnabled();
+  const modelId = resolveAudioModel("lecture-transcribe");
+  if (!isSpeechToTextModel(modelId)) {
+    throw new Error(`${modelId} is not a speech-to-text model`);
+  }
+  const key = process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim();
+  if (!key)
+    throw new Error("GOOGLE_GENERATIVE_AI_API_KEY가 설정되지 않아 받아쓰기를 할 수 없어요.");
+  const signals = [AbortSignal.timeout(timeoutMs)];
+  if (abortSignal) signals.push(abortSignal);
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent`,
+    {
+      method: "POST",
+      signal: AbortSignal.any(signals),
+      headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ fileData: { fileUri, mimeType: mediaType } }] }],
+        generationConfig: {
+          audioTranscriptionConfig: { languageCodes, wordTimestamp: true, mode: "VERBATIM" },
+        },
+      }),
+    },
+  );
+  if (!res.ok) {
+    // Never echo the provider body: it can contain request details.
+    throw new Error(`받아쓰기 요청이 실패했어요 (HTTP ${res.status}).`);
+  }
+  let json: unknown;
+  try {
+    json = await res.json();
+  } catch (error) {
+    if (abortSignal?.aborted) throw error;
+    throw new Error("받아쓰기 응답을 읽지 못했어요. 다시 시도해 주세요.");
+  }
+  const parsed = parseTranscriptionResponse(json);
+  logLlmStats("lecture-transcribe", modelId, parsed.usage);
+  return { ...parsed, modelId };
+}
+
 /**
  * AI Chat — streamText 진입점.
  *
@@ -1122,6 +1307,8 @@ const PRICING = {
   gemini31Pro: { input: 2, cacheWrite1h: 0, cacheRead: 0.2, output: 12 },
   // Gemini 4 Hydrogen ($1.50 / $7.50 flat to 1M, cached $0.075; thinking billed as output).
   hydrogen: { input: 1.5, cacheWrite1h: 0, cacheRead: 0.075, output: 7.5 },
+  // Gemini Transcribe 1 ($1.25 audio input / $7.50 text output; no caching or batch tier).
+  transcribe: { input: 1.25, cacheWrite1h: 0, cacheRead: 1.25, output: 7.5 },
 } as const;
 
 /**
@@ -1133,6 +1320,7 @@ const AUDIO_INPUT_RATE: Partial<Record<ModelTier, number>> = {
   flash: 1,
   // 3.5 Flash-Lite has one input rate for all modalities (ai.google.dev pricing, 2026-12-13).
   flashLite: 0.3,
+  transcribe: 1.25,
 };
 
 /** Cost when `audioTokens` of the input were audio; the remainder uses text rates. */
@@ -1171,9 +1359,11 @@ export function estimateCost(usage: GenerateUsage, modelId: string): number {
                     ? PRICING.gemini31Pro
                     : tier === "hydrogen"
                       ? PRICING.hydrogen
-                      : tier === "sonnet55"
-                        ? PRICING.sonnet55
-                        : PRICING.sonnet; // opus는 단가가 sonnet과 같거나 더 비싸지만 우리 라우팅에 없음
+                      : tier === "transcribe"
+                        ? PRICING.transcribe
+                        : tier === "sonnet55"
+                          ? PRICING.sonnet55
+                          : PRICING.sonnet; // opus는 단가가 sonnet과 같거나 더 비싸지만 우리 라우팅에 없음
   const M = 1_000_000;
   // AI SDK v6 inputTokens includes cache reads/writes. Do not bill them twice.
   const uncached = Math.max(

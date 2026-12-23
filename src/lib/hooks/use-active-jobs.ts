@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { clientErrorMessage } from "@/lib/client-error";
 import type { getBrowserSupabase } from "@/lib/supabase/client";
 
 export interface ActiveJobRow {
@@ -23,7 +24,7 @@ export interface ActiveJobRow {
  *
  * 정책:
  * - 작업 있을 때 2초 간격
- * - 작업 0개일 때 6초 간격 (idle 부하 줄임)
+ * - 작업 0개일 때 30초 간격 (Realtime 구독 중이면), 구독 전·끊김이면 6초
  * - 페이지 hidden일 때 폴링 정지
  * - 401이면 조용히 멈춤 (로그인 화면일 가능성)
  *
@@ -59,6 +60,8 @@ export function addOptimisticJob(row: OptimisticJob): void {
   const pinned: OptimisticJob = { ...row, pinnedAt: row.pinnedAt ?? Date.now() };
   optimisticPool = [pinned, ...optimisticPool.filter((r) => r.id !== pinned.id)];
   for (const fn of optimisticListeners) fn(optimisticPool);
+  // The idle timer can be 30s away; start the active cadence (and the TTL pruning) now.
+  pingActiveJobs();
 }
 export function removeOptimisticJob(id: string): void {
   optimisticPool = optimisticPool.filter((r) => r.id !== id);
@@ -88,21 +91,39 @@ export function useActiveJobs() {
     let cancelled = false;
     stoppedRef.current = false;
 
+    // One timer chain only: a ping that lands during a request asks that request to run again
+    // instead of starting a second chain.
+    let inFlight = false;
+    let rerun = false;
+    let subscribed = false;
+
     async function tick() {
       if (cancelled || stoppedRef.current) return;
-      if (typeof document !== "undefined" && document.hidden) {
-        timerRef.current = setTimeout(tick, 4000);
+      if (inFlight) {
+        rerun = true;
         return;
       }
+      if (timerRef.current) clearTimeout(timerRef.current);
+      inFlight = true;
+      const delay = await poll();
+      inFlight = false;
+      if (cancelled || stoppedRef.current) return;
+      timerRef.current = setTimeout(tick, rerun ? 0 : delay);
+      rerun = false;
+    }
+
+    /** Fetches once and returns the delay before the next poll. */
+    async function poll(): Promise<number> {
+      if (typeof document !== "undefined" && document.hidden) return 4000;
       try {
         const r = await fetch("/api/jobs/active", { cache: "no-store" });
         if (r.status === 401) {
-          stoppedRef.current = true;
-          return; // 로그인 안 됐으면 폴링 멈춤
+          stoppedRef.current = true; // 로그인 안 됐으면 폴링 멈춤
+          return 0;
         }
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         const j = (await r.json()) as { ok: boolean; jobs: ActiveJobRow[] };
-        if (cancelled) return;
+        if (cancelled) return 0;
         if (j.ok) {
           setServerJobs(j.jobs);
           setError(null);
@@ -117,19 +138,22 @@ export function useActiveJobs() {
             }
           }
         }
-        const next = j.jobs.length > 0 || optimisticPool.length > 0 ? 2000 : 6000;
-        timerRef.current = setTimeout(tick, next);
+        if (j.jobs.length > 0 || optimisticPool.length > 0) return 2000;
+        return subscribed ? 30_000 : 6000;
       } catch (e) {
-        if (cancelled) return;
-        setError(e instanceof Error ? e.message : String(e));
-        timerRef.current = setTimeout(tick, 8000);
+        if (!cancelled)
+          setError(
+            clientErrorMessage(
+              e,
+              "작업 진행 상황을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
+            ),
+          );
+        return 8000;
       }
     }
 
     function pingNow() {
-      if (cancelled || stoppedRef.current) return;
-      if (timerRef.current) clearTimeout(timerRef.current);
-      tick();
+      void tick();
     }
     refetchListeners.add(pingNow);
 
@@ -174,13 +198,18 @@ export function useActiveJobs() {
           .on("postgres_changes", { event: "*", schema: "public", table: "jobs" }, () => {
             debouncedPing();
           })
-          .subscribe();
+          .subscribe((status) => {
+            const wasSubscribed = subscribed;
+            subscribed = status === "SUBSCRIBED";
+            // Lost the channel while a long idle timer may be pending: fall back right away.
+            if (wasSubscribed && !subscribed) pingNow();
+          });
       })
       .catch(() => {
         // Chunk load failed (offline, new deploy): polling keeps the dock up to date.
       });
 
-    tick();
+    void tick();
 
     return () => {
       cancelled = true;

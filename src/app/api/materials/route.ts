@@ -2,9 +2,11 @@ import { NextResponse } from "next/server";
 import { getExamProfile } from "@/lib/data/course-exams";
 import { markJobDone, markJobError, markJobRunning, recordJobCheckpoint } from "@/lib/data/jobs";
 import { resolveQuizComposition } from "@/lib/quiz-composition";
+import { logServerError } from "@/lib/server-log";
 import { runExamExtract } from "@/lib/services/exam-extract";
 import { type Difficulty, runQuizGeneration } from "@/lib/services/quiz";
 import { runSummarize } from "@/lib/services/summarize";
+import { studentMessage } from "@/lib/student-error";
 import type { SummaryScope } from "@/lib/summary-scope";
 
 export const runtime = "nodejs";
@@ -71,14 +73,20 @@ export async function runSummarizeJob(opts: {
       summaryScope: opts.summaryScope,
     });
     if (!result.ok) {
-      await markJobError({ jobId: opts.jobId, ownerId: opts.ownerId, errorMessage: result.error });
+      logServerError("[materials.summary-job] failed", result.error);
+      await markJobError({
+        jobId: opts.jobId,
+        ownerId: opts.ownerId,
+        errorMessage: studentMessage(result.error, "요약을 만들지 못했어요. 다시 시도해 주세요."),
+      });
       return;
     }
   } catch (e) {
+    logServerError("[materials.summary-job] failed", e);
     await markJobError({
       jobId: opts.jobId,
       ownerId: opts.ownerId,
-      errorMessage: e instanceof Error ? e.message : String(e),
+      errorMessage: studentMessage(e, "요약을 만들지 못했어요. 다시 시도해 주세요."),
     });
   }
 }
@@ -157,14 +165,20 @@ export async function runQuizJob(opts: {
       examInstruction: profile?.defaultRequest ?? "",
     });
     if (!result.ok) {
-      await markJobError({ jobId: opts.jobId, ownerId: opts.ownerId, errorMessage: result.error });
+      logServerError("[materials.quiz-job] failed", result.error);
+      await markJobError({
+        jobId: opts.jobId,
+        ownerId: opts.ownerId,
+        errorMessage: studentMessage(result.error, "문제를 만들지 못했어요. 다시 시도해 주세요."),
+      });
       return;
     }
   } catch (e) {
+    logServerError("[materials.quiz-job] failed", e);
     await markJobError({
       jobId: opts.jobId,
       ownerId: opts.ownerId,
-      errorMessage: e instanceof Error ? e.message : String(e),
+      errorMessage: studentMessage(e, "문제를 만들지 못했어요. 다시 시도해 주세요."),
     });
   }
 }

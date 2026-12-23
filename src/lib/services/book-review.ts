@@ -1,9 +1,9 @@
 import "server-only";
 import { estimateCost, generate, getModelVendor } from "@/lib/claude";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { loadPrompt } from "@/lib/prompts";
 import { BookReviewOutput, type BookReviewOutputT, parseModelJson, WATERMARK } from "@/lib/schemas";
-import { getAdminSupabase } from "@/lib/supabase/admin";
 import { breakdown } from "@/lib/tokens";
 
 /**
@@ -135,7 +135,11 @@ export async function runBookReview(input: BookReviewInput): Promise<BookReviewR
       errorMessage: `사후 검증 실패: ${validation.reason}`,
       payload: { output },
     });
-    return { ok: false, stage: "validation", error: validation.reason };
+    return {
+      ok: false,
+      stage: "validation",
+      error: "독후감 초안이 검증을 통과하지 못했어요. 다시 시도해 주세요.",
+    };
   }
 
   const costUsd = estimateCost(result.usage, result.modelId);
@@ -265,9 +269,8 @@ async function logGeneration(args: {
   errorMessage?: string;
   payload?: Record<string, unknown>;
 }): Promise<void> {
-  const admin = getAdminSupabase();
   const modelId = args.modelId ?? "unknown";
-  const { error } = await admin.from("generations").insert({
+  await logGenerationUsage({
     owner_id: args.ownerId,
     tool: "book-review",
     model_id: modelId,
@@ -281,7 +284,4 @@ async function logGeneration(args: {
     error_message: args.errorMessage ?? null,
     payload: args.payload ?? {},
   });
-  if (error) {
-    console.error("generations 기록 실패:", error.message);
-  }
 }

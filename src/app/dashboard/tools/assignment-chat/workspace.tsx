@@ -48,6 +48,7 @@ import {
   assignmentResponse,
   uploadAssignmentPdf,
 } from "@/lib/assignment-workspace-client";
+import { clientErrorMessage } from "@/lib/client-error";
 import { copyDraftText } from "@/lib/draft-clipboard";
 import { isImeComposing } from "@/lib/ime";
 import { keyedItems } from "@/lib/keyed-items";
@@ -291,7 +292,7 @@ export function AssignmentChat({
       );
       setHistoryMore(data.more);
     } catch (cause) {
-      setHistoryError(cause instanceof Error ? cause.message : "대화 목록을 불러오지 못했어요.");
+      setHistoryError(clientErrorMessage(cause, "대화 목록을 불러오지 못했어요."));
     }
   }
 
@@ -392,7 +393,7 @@ export function AssignmentChat({
       setExtra("");
     } catch (cause) {
       if (version === navigation.current) {
-        setError(cause instanceof Error ? cause.message : "대화를 불러오지 못했어요.");
+        setError(clientErrorMessage(cause, "대화를 불러오지 못했어요."));
         setLocation(null, "replace");
       }
     } finally {
@@ -442,33 +443,47 @@ export function AssignmentChat({
     )
       return;
     const id = selectedThread.id;
+    let lastSignature: string | null = null;
     const timer = setInterval(async () => {
+      // A light status check first; the whole conversation only once a turn has changed.
+      const statusResponse = await fetch(`${endpoint(id)}&view=status`, {
+        cache: "no-store",
+      }).catch(() => null);
+      if (!statusResponse?.ok || activeId.current !== id) return;
+      const status: { job: ToolJob | null; answering: boolean; signature: string } | null =
+        await statusResponse.json().catch(() => null);
+      if (!status || activeId.current !== id) return;
+      setJob(status.job);
+      if (!waitingForAnswer) return;
+      if (status.answering && (lastSignature === null || status.signature === lastSignature)) {
+        lastSignature = status.signature;
+        return;
+      }
       const response = await fetch(endpoint(id), { cache: "no-store" }).catch(() => null);
       if (!response?.ok || activeId.current !== id) return;
       const data: ToolThreadDetail | null = await response.json().catch(() => null);
       if (!data || activeId.current !== id) return;
+      lastSignature = status.signature;
       setJob(data.job);
-      if (waitingForAnswer) {
-        const fresh = messagesFromTurns(data.turns);
-        const ids = new Set(fresh.map((message) => message.id));
-        const earliest = fresh[0]?.id;
-        setMessages((old) => [
-          ...(earliest
-            ? old
-                .slice(
+      const fresh = messagesFromTurns(data.turns);
+      const ids = new Set(fresh.map((message) => message.id));
+      const earliest = fresh[0]?.id;
+      setMessages((old) => [
+        ...(earliest
+          ? old
+              .slice(
+                0,
+                Math.max(
                   0,
-                  Math.max(
-                    0,
-                    old.findIndex((message) => message.id === earliest),
-                  ),
-                )
-                .filter((message) => !ids.has(message.id))
-            : []),
-          ...fresh,
-        ]);
-        setPlan(data.plan);
-        setFiles(data.files);
-      }
+                  old.findIndex((message) => message.id === earliest),
+                ),
+              )
+              .filter((message) => !ids.has(message.id))
+          : []),
+        ...fresh,
+      ]);
+      setPlan(data.plan);
+      setFiles(data.files);
     }, 2500);
     return () => clearInterval(timer);
   }, [selectedThread, job?.status, scope, waitingForAnswer]);
@@ -492,7 +507,7 @@ export function AssignmentChat({
       await run(isCurrent);
     } catch (cause) {
       if (isCurrent()) {
-        setError(cause instanceof Error ? cause.message : "잠시 후 다시 시도해 주세요.");
+        setError(clientErrorMessage(cause, "잠시 후 다시 시도해 주세요."));
       }
     } finally {
       if (isCurrent()) {
@@ -518,7 +533,7 @@ export function AssignmentChat({
           setFiles((current) => [...current, { ...result, role: "reading" }]);
         } catch (cause) {
           if (!isCurrent()) return;
-          errors.push(`${pdf.name} · ${cause instanceof Error ? cause.message : "읽지 못했어요."}`);
+          errors.push(`${pdf.name} · ${clientErrorMessage(cause, "읽지 못했어요.")}`);
         }
       }
       if (errors.length) setError(errors.join("\n"));

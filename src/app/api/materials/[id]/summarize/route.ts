@@ -1,9 +1,12 @@
 import { after, NextResponse } from "next/server";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { enqueueJob, markJobError, markJobRunning, recordJobCheckpoint } from "@/lib/data/jobs";
 import { MAX_STYLES_PER_REQUEST, STYLE_ORDER, type SummaryStyle } from "@/lib/material-policy";
 import { guardRateLimit } from "@/lib/ratelimit";
+import { logServerError } from "@/lib/server-log";
 import { runSummarize } from "@/lib/services/summarize";
+import { studentMessage } from "@/lib/student-error";
 import { readSummaryScope, type SummaryScope } from "@/lib/summary-scope";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
@@ -37,7 +40,7 @@ export async function POST(
   }
 
   // Rate limit — AI 호출은 적자 위험 큼 (CLAUDE.md §1). 분당 6회 캡.
-  const blocked = await guardRateLimit("ai", ownerId);
+  const blocked = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.summary });
   if (blocked) return blocked;
 
   const { id: materialId } = await params;
@@ -147,11 +150,17 @@ export async function POST(
       });
 
       if (!result.ok) {
-        await markJobError({ jobId: job.id, ownerId, errorMessage: result.error });
+        logServerError("[materials.summarize] job failed", result.error);
+        await markJobError({
+          jobId: job.id,
+          ownerId,
+          errorMessage: studentMessage(result.error, "요약을 만들지 못했어요. 다시 시도해 주세요."),
+        });
         return;
       }
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
+      logServerError("[materials.summarize] job failed", e);
+      const msg = studentMessage(e, "요약을 만들지 못했어요. 다시 시도해 주세요.");
       await markJobError({ jobId: job.id, ownerId, errorMessage: msg });
     }
   });

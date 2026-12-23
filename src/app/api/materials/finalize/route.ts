@@ -1,6 +1,7 @@
 import { after, NextResponse } from "next/server";
-import { z } from "zod";
+import { ZodError, z } from "zod";
 import { runQuizJob, runSummarizeJob, stripExt } from "@/app/api/materials/route";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { pickRequestContext, recordAudit } from "@/lib/audit";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { enqueueJob, markJobError } from "@/lib/data/jobs";
@@ -12,9 +13,11 @@ import { recordUploadFailure } from "@/lib/data/operation-incidents";
 import { parseDocument } from "@/lib/parsers";
 import { assertDocumentContent } from "@/lib/parsers/content";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
+import { logServerError } from "@/lib/server-log";
 import { dispatchMaterialJob } from "@/lib/services/dispatch-material-job";
 import type { Difficulty } from "@/lib/services/quiz";
 import { downloadMaterialFile } from "@/lib/storage";
+import { studentMessage } from "@/lib/student-error";
 import { SUMMARY_SCOPES } from "@/lib/summary-scope";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import { isOwnedMaterialPath } from "@/lib/upload-policy";
@@ -102,7 +105,7 @@ export async function POST(
   // ★ direct-upload 동선도 Sonnet × 2를 트리거 — POST /api/materials와 동일하게 두 버킷 가드.
   const uploadBlock = await guardRateLimit("upload", ownerId);
   if (uploadBlock) return uploadBlock;
-  const aiBlock = await guardRateLimit("ai", ownerId);
+  const aiBlock = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.material });
   if (aiBlock) return aiBlock;
 
   let body: z.infer<typeof Body>;
@@ -111,7 +114,13 @@ export async function POST(
     body = Body.parse(raw);
   } catch (e) {
     return NextResponse.json(
-      { ok: false, error: `요청 형식 오류: ${e instanceof Error ? e.message : "unknown"}` },
+      {
+        ok: false,
+        error: studentMessage(
+          e instanceof ZodError ? e.issues[0]?.message : e,
+          "입력한 내용을 다시 확인해 주세요.",
+        ),
+      },
       { status: 400 },
     );
   }
@@ -318,8 +327,8 @@ export async function POST(
     try {
       bytes = await downloadMaterialFile(body.storagePath, ownerId);
     } catch (e) {
-      const errMsg =
-        e instanceof Error ? `원본 파일 읽기 실패 · ${e.message}` : "원본 파일을 못 찾았어요";
+      logServerError("[materials.finalize] original download failed", e);
+      const errMsg = "원본 파일을 읽지 못했어요. 다시 올려 주세요.";
       await Promise.all(uploadJobs.map(({ job }) => markBgJobError(job.id, ownerId, errMsg)));
       return;
     }
@@ -334,7 +343,8 @@ export async function POST(
       });
       assertDocumentContent(parsed);
     } catch (e) {
-      const errMsg = e instanceof Error ? `본문 추출 실패 · ${e.message}` : "본문 추출 실패";
+      logServerError("[materials.finalize] text extraction failed", e);
+      const errMsg = studentMessage(e, "본문을 추출하지 못했어요. 다른 파일로 다시 올려 주세요.");
       await Promise.all(uploadJobs.map(({ job }) => markBgJobError(job.id, ownerId, errMsg)));
       return;
     }

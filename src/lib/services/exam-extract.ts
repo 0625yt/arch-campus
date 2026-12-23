@@ -1,6 +1,8 @@
+import { logServerError } from "@/lib/server-log";
 import "server-only";
 import { createHash } from "node:crypto";
 import { estimateCost, generate, getModelIdFor, getModelVendor } from "@/lib/claude";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import { getJob, type JobView } from "@/lib/data/jobs";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { assertPastExamSource, readNumberedPastExam } from "@/lib/past-exam";
@@ -344,10 +346,11 @@ export async function runExamExtract(input: ExamExtractInput): Promise<ExamExtra
       errorMessage: `quizzes insert 실패: ${quizInsert.error?.message ?? "unknown"}`,
       payload: { extracted },
     });
+    logServerError("[exam-extract] quizzes insert failed", quizInsert.error?.message);
     return {
       ok: false,
       stage: "db",
-      error: `추출 결과 저장 실패: ${quizInsert.error?.message ?? "unknown"}`,
+      error: "추출 결과를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.",
     };
   }
 
@@ -449,8 +452,7 @@ async function logGeneration(opts: {
   errorMessage?: string;
   payload?: Record<string, unknown>;
 }): Promise<void> {
-  const admin = getAdminSupabase();
-  const { error } = await admin.from("generations").insert({
+  await logGenerationUsage({
     owner_id: opts.ownerId,
     material_id: opts.materialId,
     tool: "exam-extract",
@@ -465,7 +467,4 @@ async function logGeneration(opts: {
     error_message: opts.errorMessage ?? null,
     payload: opts.payload ?? {},
   });
-  if (error) {
-    console.error("generations 기록 실패:", error.message);
-  }
 }

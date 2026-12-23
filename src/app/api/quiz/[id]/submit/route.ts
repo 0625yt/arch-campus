@@ -1,13 +1,17 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { ZodError, z } from "zod";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { getAttemptResults, upsertAttemptResults } from "@/lib/data/attempts";
-import { ensureReviewCards } from "@/lib/data/reviews";
+import { ensureReviewCards, rateUnratedDueCards } from "@/lib/data/reviews";
+import { applyWrongLoop } from "@/lib/data/wrong-loop";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { QuizQuestion } from "@/lib/schemas";
+import { logServerError } from "@/lib/server-log";
 import { gradeQuiz, type SubmittedAnswer } from "@/lib/services/grade-quiz";
 import { gradeWithLlmAssist, needsLlmGrading } from "@/lib/services/grade-quiz-llm";
+import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -47,6 +51,8 @@ const SubmitBody = z
     durationMs: z.number().int().nonnegative().optional(),
     mode: z.literal("exam").optional(),
     submissionId: z.string().uuid().optional(),
+    /** "review"/"loop": answered in 오늘 복습, so due cards left unrated move on by result. */
+    scope: z.enum(["quiz", "wrong", "review", "loop"]).optional(),
   })
   .refine(
     (body) => (body.mode === "exam" ? !!body.submissionId && !body.attemptId : !body.submissionId),
@@ -107,7 +113,10 @@ export async function POST(
     return NextResponse.json(
       {
         ok: false,
-        error: `요청 본문 형식이 잘못됐어요: ${e instanceof Error ? e.message : "unknown"}`,
+        error: studentMessage(
+          e instanceof ZodError ? e.issues[0]?.message : e,
+          "입력한 내용을 다시 확인해 주세요.",
+        ),
       },
       { status: 400 },
     );
@@ -117,7 +126,7 @@ export async function POST(
   // owner 가드를 쿼리 단계에 — 다른 사용자 quiz 존재 정보 누출 방지.
   const { data: quiz, error: quizErr } = await admin
     .from("quizzes")
-    .select("id, owner_id, questions, watermark")
+    .select("id, owner_id, questions, watermark, mode")
     .eq("id", quizId)
     .eq("owner_id", ownerId)
     .maybeSingle();
@@ -131,10 +140,11 @@ export async function POST(
     questions = z.array(QuizQuestion).parse(quiz.questions);
   } catch (e) {
     // 0009 이전 또는 손상된 스키마의 quiz.questions가 통과되면 500 throw → 사용자 풀이 결과 날아감.
+    logServerError("[quiz.submit] stored questions are invalid", e);
     return NextResponse.json(
       {
         ok: false,
-        error: `문제 데이터가 손상됐어요: ${e instanceof Error ? e.message : "unknown"}`,
+        error: "문제 데이터가 손상됐어요. 문제를 새로 만들어 주세요.",
       },
       { status: 500 },
     );
@@ -169,11 +179,12 @@ export async function POST(
     ? await getAttemptResults({ ownerId, quizId, attemptId: body.submissionId })
     : null;
   if (previouslySubmitted && body.submissionId) {
-    await ensureReviewCards({
-      ownerId,
-      quizId,
-      questionIds: previouslySubmitted.map((result) => result.questionId),
-    });
+    if (quiz.mode !== "twin")
+      await ensureReviewCards({
+        ownerId,
+        quizId,
+        questionIds: previouslySubmitted.map((result) => result.questionId),
+      });
     return submitResponse(
       {
         attemptId: body.submissionId,
@@ -182,6 +193,7 @@ export async function POST(
         results: previouslySubmitted,
       },
       quiz.watermark,
+      questions,
     );
   }
 
@@ -200,7 +212,7 @@ export async function POST(
 
   const baseGraded = gradeQuiz(questionsToGrade, answersToGrade);
   if (needsLlmGrading(baseGraded, questionsToGrade)) {
-    const blocked = await guardRateLimit("ai", ownerId);
+    const blocked = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.grade });
     if (blocked) return blocked;
   }
   const graded = await gradeWithLlmAssist(baseGraded, questionsToGrade, { ownerId, quizId }).catch(
@@ -224,10 +236,22 @@ export async function POST(
     durationMs: body.durationMs ?? null,
   });
   if (saved) {
-    await ensureReviewCards({
+    if (quiz.mode !== "twin")
+      await ensureReviewCards({
+        ownerId,
+        quizId,
+        questionIds: saved.results.map((result) => result.questionId),
+      });
+    // Only answers graded now: the ones reused from grade-one already moved the loop.
+    const topicById = new Map(questions.map((question) => [question.id, question.topic]));
+    await applyWrongLoop({
       ownerId,
       quizId,
-      questionIds: saved.results.map((result) => result.questionId),
+      grades: graded.results.map((result) => ({
+        questionId: result.questionId,
+        correct: result.correct,
+        topic: topicById.get(result.questionId),
+      })),
     });
   }
 
@@ -238,13 +262,29 @@ export async function POST(
     );
   }
 
-  return submitResponse(saved, quiz.watermark);
+  // Only cards that already exist move: a twin seeds none, but one rated by hand has one.
+  if (body.scope === "review" || body.scope === "loop") {
+    await rateUnratedDueCards({
+      ownerId,
+      quizId,
+      results: saved.results.map((result) => ({
+        questionId: result.questionId,
+        correct: result.correct || result.selfAssessment?.accepted === true,
+      })),
+      since: new Date(Date.now() - (body.durationMs ?? 0) - 60_000),
+    }).catch(() => console.error("[submit] review auto-rate failed"));
+  }
+
+  return submitResponse(saved, quiz.watermark, questions);
 }
 
 function submitResponse(
   saved: NonNullable<Awaited<ReturnType<typeof upsertAttemptResults>>>,
   watermark: string,
+  questions: z.infer<typeof QuizQuestion>[],
 ) {
+  // Exam-paper solutions come from the quiz, so attempts never store them twice.
+  const byId = new Map(questions.map((q) => [q.id, q]));
   return NextResponse.json({
     ok: true as const,
     attemptId: saved.attemptId,
@@ -266,6 +306,7 @@ function submitResponse(
       llmGraded: r.llmGraded,
       partial: r.partial,
       whyWrong: r.whyWrong,
+      ...paperSolution(byId.get(r.questionId)),
     })),
     watermark,
   });
@@ -273,4 +314,9 @@ function submitResponse(
 
 function submittedValue(answer: SubmittedAnswer): string {
   return typeof answer.choice === "string" ? answer.choice : answer.response.trim();
+}
+
+function paperSolution(question: z.infer<typeof QuizQuestion> | undefined) {
+  if (!question?.paper) return {};
+  return { steps: question.paper.steps, trap: question.trapAnalysis ?? undefined };
 }

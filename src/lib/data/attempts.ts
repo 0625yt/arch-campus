@@ -1,3 +1,4 @@
+import { type ExamFigureT, itemFigure } from "@/lib/exam-paper/schema";
 import type { QuizVisual } from "@/lib/quiz-passage";
 import "server-only";
 import { z } from "zod";
@@ -64,52 +65,57 @@ export async function upsertAttemptResults(opts: {
   // 답도 없고 이어 쓸 attempt도 없으면 0/1짜리 가짜 시도를 만들지 않는다.
   if (!opts.attemptId && opts.newResults.length === 0) return null;
 
-  // 1) 기존 results 로드 (이어쓰기) — attemptId가 본인 것인지 owner_id로 가드.
-  let existing: GradedResult[] = [];
+  // 1) 이어쓰기 — 읽고 병합해서 쓰되, 그 사이 다른 탭·"정답 인정"이 먼저 썼으면
+  // (revision이 바뀌었으면) 다시 읽어 그 위에 병합한다. 통째로 덮어써 답이 사라지지 않게.
   if (opts.attemptId) {
-    const { data, error: readError } = await admin
-      .from("quiz_attempts")
-      .select("results")
-      .eq("id", opts.attemptId)
-      .eq("owner_id", opts.ownerId)
-      .eq("quiz_id", opts.quizId)
-      .maybeSingle();
-    // A failed read must not be treated as "no previous answers": the UPDATE
-    // below would then overwrite every earlier answer in this attempt.
-    if (readError) return null;
-    if (data) {
-      existing = parseAttemptResults(data.results);
+    for (let tries = 0; tries < 5; tries++) {
+      const { data: row, error: readError } = await admin
+        .from("quiz_attempts")
+        .select("results, revision")
+        .eq("id", opts.attemptId)
+        .eq("owner_id", opts.ownerId)
+        .eq("quiz_id", opts.quizId)
+        .maybeSingle();
+      // A failed read must not be treated as "no previous answers": the UPDATE
+      // below would then overwrite every earlier answer in this attempt.
+      if (readError || !row) return null;
+
+      // 2) questionId 기준 병합 — 같은 문제를 다시 풀면 최신 결과로 교체.
+      const merged = mergeAttemptResults(
+        parseAttemptResults(row.results),
+        opts.newResults,
+        new Date().toISOString(),
+      );
+      // total은 "실제 채점된 문제 수" — 부분 풀이(2문제만)도 "2문제 중 1개"로 정확하게.
+      // sessionTotal(세션 전체)로 total을 잡으면 안 푼 문제가 오답처럼 보여 오해를 준다.
+      const score = merged.filter((r) => r.correct).length;
+      const total = merged.length;
+      const { data, error } = await admin
+        .from("quiz_attempts")
+        .update({
+          results: JSON.parse(JSON.stringify(merged)),
+          score,
+          total,
+          revision: row.revision + 1,
+          ...(opts.durationMs !== undefined ? { duration_ms: opts.durationMs } : {}),
+          status: "completed",
+        })
+        .eq("id", opts.attemptId)
+        .eq("owner_id", opts.ownerId)
+        .eq("quiz_id", opts.quizId)
+        .eq("revision", row.revision)
+        .select("id")
+        .maybeSingle();
+      if (error) return null;
+      if (data) return { attemptId: opts.attemptId, score, total, results: merged };
     }
+    return null;
   }
 
-  // 2) questionId 기준 병합 — 같은 문제를 다시 풀면 최신 결과로 교체.
-  const merged = mergeAttemptResults(existing, opts.newResults, new Date().toISOString());
+  const merged = mergeAttemptResults([], opts.newResults, new Date().toISOString());
   const score = merged.filter((r) => r.correct).length;
-  // total은 "실제 채점된 문제 수" — 부분 풀이(2문제만)도 "2문제 중 1개"로 정확하게.
-  // sessionTotal(세션 전체)로 total을 잡으면 안 푼 문제가 오답처럼 보여 오해를 준다.
   const total = merged.length;
-
   const resultsJson = JSON.parse(JSON.stringify(merged));
-
-  // 3) UPSERT — attemptId 있으면 UPDATE, 없으면 INSERT.
-  if (opts.attemptId) {
-    const { data, error } = await admin
-      .from("quiz_attempts")
-      .update({
-        results: resultsJson,
-        score,
-        total,
-        ...(opts.durationMs !== undefined ? { duration_ms: opts.durationMs } : {}),
-        status: "completed",
-      })
-      .eq("id", opts.attemptId)
-      .eq("owner_id", opts.ownerId)
-      .eq("quiz_id", opts.quizId)
-      .select("id")
-      .maybeSingle();
-    if (error || !data) return null;
-    return { attemptId: opts.attemptId, score, total, results: merged };
-  }
 
   const { data, error } = await admin
     .from("quiz_attempts")
@@ -187,6 +193,11 @@ export interface AttemptSummary {
     stem: string;
     passage?: string | null;
     visual?: QuizVisual | null;
+    /** Graph or tree an exam-paper question is answered from. */
+    figure?: ExamFigureT;
+    /** Exam-paper worked solution and the usual mistake. */
+    steps?: string[];
+    trap?: string;
     choices: { key: string; text: string; sourceLabel?: string }[] | null;
     answer: string;
     explanation: string;
@@ -264,6 +275,9 @@ export async function getAttemptSummary(opts: {
           stem: q.stem,
           passage: q.passage,
           visual: "visual" in q ? q.visual : undefined,
+          figure: "paper" in q && q.paper ? itemFigure(q.paper) : undefined,
+          steps: "paper" in q && q.paper ? q.paper.steps : undefined,
+          trap: "paper" in q && q.paper ? (q.trapAnalysis ?? undefined) : undefined,
           choices: q.choices ?? null,
           answer: r?.answer ?? q.answer,
           explanation: q.explanation,
@@ -314,12 +328,18 @@ export async function listWrongItems(opts: {
   sinceDays?: number | null;
   /** 한 퀴즈의 오답만 필요할 때 DB에서 먼저 좁힌다. */
   quizId?: string;
+  /** 목록 화면처럼 몇 개 퀴즈의 오답만 필요할 때 DB에서 먼저 좁힌다(전체 풀이 기록을 읽지 않게). */
+  quizIds?: string[];
   limit?: number;
   /** DB 조회 실패를 빈 목록 대신 오류로 알린다. 복습 화면이 "없음"과 "실패"를 구분할 때 사용. */
   strict?: boolean;
 }): Promise<WrongItem[]> {
   const requestedLimit = Math.min(Math.max(opts.limit ?? 30, 1), 5000);
-  const attempts = await loadAttemptRows({ ownerId: opts.ownerId, quizId: opts.quizId });
+  const attempts = await loadAttemptRows({
+    ownerId: opts.ownerId,
+    quizId: opts.quizId,
+    quizIds: opts.quizIds,
+  });
   if (!attempts) {
     if (opts.strict) throw new Error("wrong items unavailable: quiz_attempts");
     return [];
@@ -346,7 +366,9 @@ export async function listWrongItems(opts: {
 
   return latestWrong.flatMap((activity): WrongItem[] => {
     const quiz = quizMap.get(activity.quizId);
-    if (!quiz) return [];
+    // A missed twin already sent its original back to "retry": listing it too would count
+    // the same mistake twice.
+    if (!quiz || quiz.mode === "twin") return [];
     const question = quiz.questions.find((item) => item.id === activity.result.questionId);
     return [
       {
@@ -497,10 +519,17 @@ interface AttemptRow {
   results: GradedResult[];
 }
 
+/** Above this many ids an IN filter stops paying off, so the rows are read unfiltered. */
+const MAX_QUIZ_ID_FILTER = 200;
+
 async function loadAttemptRows(opts: {
   ownerId: string;
   quizId?: string;
+  quizIds?: string[];
 }): Promise<AttemptRow[] | null> {
+  if (opts.quizIds && opts.quizIds.length === 0) return [];
+  const quizIds =
+    opts.quizIds && opts.quizIds.length <= MAX_QUIZ_ID_FILTER ? opts.quizIds : undefined;
   const admin = getAdminSupabase();
   const pageSize = 1000;
   const rows: AttemptRow[] = [];
@@ -512,6 +541,7 @@ async function loadAttemptRows(opts: {
       .eq("owner_id", opts.ownerId)
       .order("created_at", { ascending: false });
     if (opts.quizId) query = query.eq("quiz_id", opts.quizId);
+    if (quizIds) query = query.in("quiz_id", quizIds);
     const { data, error } = await query.range(offset, offset + pageSize - 1);
     if (error || !data) return null;
 
@@ -534,6 +564,8 @@ interface QuizAttemptMetadata {
   materialId: string | null;
   courseId: string | null;
   title: string;
+  /** "twin": similar questions of the wrong-answer loop. */
+  mode: string;
   questions: Array<{ id: number; topic: string }>;
 }
 
@@ -549,7 +581,7 @@ async function loadQuizMetadata(
     const ids = quizIds.slice(offset, offset + 200);
     const { data, error } = await admin
       .from("quizzes")
-      .select("id, material_id, course_id, title, questions")
+      .select("id, material_id, course_id, title, mode, questions")
       .eq("owner_id", ownerId)
       .in("id", ids);
     if (error || !data) continue;
@@ -559,6 +591,7 @@ async function loadQuizMetadata(
         materialId: row.material_id,
         courseId: row.course_id,
         title: row.title,
+        mode: row.mode,
         questions: parsed.success
           ? parsed.data
           : (z.array(ExamExtractedQuestion).safeParse(row.questions).data ?? []).map(

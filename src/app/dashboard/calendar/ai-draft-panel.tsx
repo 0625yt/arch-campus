@@ -9,8 +9,28 @@ import {
   useState,
 } from "react";
 import { validateEventRange } from "@/lib/calendar-event-time";
+import {
+  type CalendarRepeatFrequency,
+  calendarRepeatEndDates,
+  calendarRepeatLabels,
+} from "@/lib/calendar-repetition";
+import { clientErrorMessage } from "@/lib/client-error";
+import {
+  draftStartsAtForSave,
+  normalizeRepeat,
+  REMINDER_LABELS,
+  repeatSummary,
+  weekDayPick,
+} from "@/lib/event-parse";
 import { useSpeechInput } from "@/lib/hooks/use-speech-input";
-import { dateKeyToDayNumber, kstDateKey, kstParts, kstTimeLabel } from "@/lib/kst";
+import {
+  addDaysToDateKey,
+  dateKeyToDayNumber,
+  kstDateKey,
+  kstDateKeyToIso,
+  kstParts,
+  kstTimeLabel,
+} from "@/lib/kst";
 import type { CourseOption } from "./calendar-board";
 
 type Kind = "exam" | "assignment" | "presentation" | "etc";
@@ -24,6 +44,14 @@ interface Draft {
   all_day: boolean;
   weight_percent: number | null;
   notes: string | null;
+  location: string | null;
+  repeat: { frequency: CalendarRepeatFrequency; until: string } | null;
+  reminder_minutes: number | null;
+  /** Only the week was given ("다음 주 술약속"): the user still has to pick the day. */
+  week_only: boolean;
+  /** HH:MM named with a week-only draft, applied once the day is picked. */
+  week_time: string | null;
+  week_end_time: string | null;
   confidence: number;
   course_id: string | null;
   selected: boolean;
@@ -37,14 +65,7 @@ const KIND_CAPTION: Record<Kind, string> = {
   etc: "기타",
 };
 
-// kind별 좌측 bar 색 — calendar-board KIND_FALLBACK_COLOR와 일치.
-// 도트가 아니라 카드 좌측 4px vertical bar로 변환 (§10 우회).
-const KIND_BAR_COLOR: Record<Kind, string> = {
-  exam: "#e0445e", // coral
-  assignment: "#cca06b", // mustard
-  presentation: "#7aa6d6", // cobalt
-  etc: "#a08bc4", // mauve
-};
+const WEEKDAY_SHORT = ["일", "월", "화", "수", "목", "금", "토"];
 
 export interface DraftSaveResult {
   startsAt: string;
@@ -130,23 +151,37 @@ export function EventAIDraftPanel({
         setError(json.error ?? "정리에 실패했어요");
         return;
       }
-      const arr = (json.events as Omit<Draft, "selected" | "course_id" | "editorId">[]) ?? [];
+      const arr =
+        (json.events as Partial<Omit<Draft, "selected" | "course_id" | "editorId">>[]) ?? [];
       if (arr.length === 0) {
         setError("일정으로 보이는 내용을 못 찾았어요");
         return;
       }
       setDrafts(
         arr.map((d) => ({
-          ...d,
+          title: d.title ?? "",
+          kind: d.kind ?? "etc",
+          starts_at: d.starts_at ?? "",
+          ends_at: d.ends_at ?? null,
+          all_day: d.all_day ?? true,
+          weight_percent: d.weight_percent ?? null,
+          notes: d.notes ?? null,
+          location: d.location ?? null,
+          repeat: d.repeat ?? null,
+          reminder_minutes: d.reminder_minutes ?? null,
+          week_only: d.week_only ?? false,
+          week_time: d.week_time ?? null,
+          week_end_time: d.week_end_time ?? null,
+          confidence: d.confidence ?? 0.5,
           editorId: crypto.randomUUID(),
-          course_id: guessCourseId(d.title, courses),
+          course_id: guessCourseId(d.title ?? "", courses),
           selected: true,
         })),
       );
       setPhase("review");
     } catch (e) {
       if (!controller.signal.aborted) {
-        setError(e instanceof Error ? e.message : "네트워크 오류");
+        setError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
       }
     } finally {
       if (!controller.signal.aborted) setParsing(false);
@@ -159,9 +194,11 @@ export function EventAIDraftPanel({
     if (picked.length === 0) return;
 
     for (const draft of picked) {
-      const problem = draft.title.trim()
-        ? validateEventRange(draft.starts_at, draft.ends_at, { allowDateOnly: false })
-        : "제목을 적어주세요.";
+      const problem = !draft.title.trim()
+        ? "제목을 적어주세요."
+        : draft.week_only
+          ? "요일을 골라 주세요."
+          : validateEventRange(draft.starts_at, draft.ends_at, { allowDateOnly: false });
       if (problem) {
         setExpandedId(draft.editorId);
         setError(`"${draft.title || "이름 없음"}" · ${problem}`);
@@ -183,12 +220,16 @@ export function EventAIDraftPanel({
               request_id: draft.editorId,
               course_id: draft.course_id,
               kind: draft.kind,
-              title: draft.title,
+              title: draft.title.trim(),
               notes: draft.notes,
-              starts_at: new Date(draft.starts_at).toISOString(),
+              starts_at: draftStartsAtForSave(draft.starts_at, draft.all_day),
               ends_at: draft.ends_at ? new Date(draft.ends_at).toISOString() : null,
               all_day: draft.all_day,
-              weight_percent: draft.weight_percent,
+              // A grade weight belongs to one event, not to every repeat.
+              weight_percent: draft.repeat ? null : draft.weight_percent,
+              location: draft.location?.trim() || null,
+              reminder_minutes: draft.reminder_minutes,
+              ...(draft.repeat ? { repeat: draft.repeat } : {}),
             }),
           });
           const json = await response.json();
@@ -226,7 +267,19 @@ export function EventAIDraftPanel({
 
   function updateDraft(id: string, patch: Partial<Draft>) {
     setDrafts((previous) =>
-      previous.map((draft) => (draft.editorId === id ? { ...draft, ...patch } : draft)),
+      previous.map((draft) => {
+        if (draft.editorId !== id) return draft;
+        const next = { ...draft, ...patch };
+        // A new first date moves the valid range of the repeat's end date with it.
+        if (patch.starts_at && next.repeat && Number.isFinite(Date.parse(next.starts_at))) {
+          const startKey = kstDateKey(next.starts_at);
+          next.repeat =
+            normalizeRepeat(next.repeat, startKey) ??
+            normalizeRepeat({ frequency: next.repeat.frequency, until: null }, startKey) ??
+            next.repeat;
+        }
+        return next;
+      }),
     );
   }
 
@@ -534,18 +587,30 @@ function DraftCard({
   onRemove: () => void;
 }) {
   const lowConfidence = draft.confidence < 0.75;
+  // The only doubt about a week-only draft was its day; once the student picks it, the
+  // "확인 필요" badge has nothing left to ask.
+  const pickDay = (dateKey: string) => ({
+    ...weekDayPick(dateKey, draft.week_time, draft.week_end_time),
+    confidence: Math.max(draft.confidence, 0.75),
+  });
   const courseName = courses.find((c) => c.id === draft.course_id)?.name;
-  const barColor = KIND_BAR_COLOR[draft.kind];
 
   const dDay = computeDDay(draft.starts_at);
   const dDayColor =
     dDay.tone === "urgent"
       ? "var(--color-urgent)"
       : dDay.tone === "warm"
-        ? barColor
+        ? "var(--color-apple-ink)"
         : "var(--color-apple-muted)";
 
-  const meta = formatMetaLine(draft.starts_at, draft.ends_at, draft.all_day);
+  const meta = draft.week_only
+    ? `${formatWeekLine(draft.starts_at)}${draft.week_time ? ` · ${draft.week_time}` : ""}`
+    : formatMetaLine(draft.starts_at, draft.ends_at, draft.all_day);
+  const extras = [
+    draft.location,
+    draft.repeat ? repeatSummary(draft.repeat) : null,
+    draft.reminder_minutes != null ? (REMINDER_LABELS[draft.reminder_minutes] ?? null) : null,
+  ].filter(Boolean);
 
   return (
     <li
@@ -555,16 +620,6 @@ function DraftCard({
           : "border-[var(--color-apple-hairline-soft)] opacity-45 shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:opacity-70"
       } hover:-translate-y-px`}
     >
-      {/* 좌측 4px kind color bar — §10 도트 우회. 카드 라운드와 같은 모양. */}
-      <span
-        aria-hidden
-        className="absolute left-0 top-0 bottom-0 w-[4px] rounded-l-[12px] transition-opacity"
-        style={{
-          backgroundColor: barColor,
-          opacity: draft.selected ? 1 : 0.3,
-        }}
-      />
-
       <div className="flex items-start py-1 pl-1.5 pr-1.5">
         <button
           type="button"
@@ -576,7 +631,7 @@ function DraftCard({
             <span className="text-[15px] wght-700 text-[var(--color-apple-ink)] [overflow-wrap:anywhere]">
               {draft.title || "이름 없음"}
             </span>
-            {lowConfidence && (
+            {lowConfidence && !draft.week_only && (
               <span className="text-[11px] wght-560 text-[var(--color-apple-muted)]">
                 확인 필요
               </span>
@@ -588,6 +643,11 @@ function DraftCard({
             <span>{KIND_CAPTION[draft.kind]}</span>
             {courseName && <span> · {courseName}</span>}
           </span>
+          {extras.length > 0 && (
+            <span className="mt-0.5 block text-[12px] wght-450 text-[var(--color-apple-muted)] [overflow-wrap:anywhere]">
+              {extras.join(" · ")}
+            </span>
+          )}
         </button>
 
         <div className="flex shrink-0 flex-col items-end">
@@ -617,7 +677,7 @@ function DraftCard({
               </svg>
             </CardIconButton>
           </div>
-          {dDay.label && (
+          {dDay.label && !draft.week_only && (
             <span className="px-2 text-[13px] tabular-nums wght-700" style={{ color: dDayColor }}>
               {dDay.label}
             </span>
@@ -625,9 +685,16 @@ function DraftCard({
         </div>
       </div>
 
+      {draft.week_only && (
+        <WeekdayPicker
+          weekStart={kstDateKey(draft.starts_at)}
+          onPick={(dateKey) => onChange(pickDay(dateKey))}
+        />
+      )}
+
       {/* 인라인 편집 트레이 — explicit expand. focus-within implicit 폐기. */}
       {expanded && (
-        <div className="relative z-[2] flex flex-col gap-3 border-t border-[var(--color-apple-hairline-soft)] px-4 py-3 pl-5">
+        <div className="relative z-[2] flex flex-col gap-3 border-t border-[var(--color-apple-hairline-soft)] px-4 py-3">
           {/* 제목 인라인 편집 */}
           <FieldRow label="제목">
             <input
@@ -644,7 +711,15 @@ function DraftCard({
               <input
                 type={draft.all_day ? "date" : "datetime-local"}
                 value={eventTimeInputValue(draft.starts_at, draft.all_day)}
-                onChange={(e) => onChange({ starts_at: kstInputToIso(e.target.value, "00:00") })}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  // Typing a date for a week-only draft is the same as picking that day.
+                  if (draft.week_only && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+                    onChange(pickDay(value));
+                    return;
+                  }
+                  onChange({ starts_at: kstInputToIso(value, "09:00"), week_only: false });
+                }}
                 className="w-full rounded-[6px] border border-[var(--color-apple-hairline)] bg-white px-2.5 py-1.5 text-base tabular-nums text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)]"
               />
             </FieldRow>
@@ -658,6 +733,57 @@ function DraftCard({
                 className="w-full rounded-[6px] border border-[var(--color-apple-hairline)] bg-white px-2.5 py-1.5 text-base tabular-nums text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)]"
               />
             </FieldRow>
+            <FieldRow label="장소 (선택)">
+              <input
+                type="text"
+                value={draft.location ?? ""}
+                maxLength={200}
+                onChange={(e) => onChange({ location: e.target.value || null })}
+                className="w-full rounded-[6px] border border-[var(--color-apple-hairline)] bg-white px-2.5 py-1.5 text-base wght-450 text-[var(--color-apple-ink)] outline-none transition-colors focus:border-[var(--color-apple-action)]"
+              />
+            </FieldRow>
+            <FieldRow label="알림">
+              <select
+                value={draft.reminder_minutes ?? ""}
+                onChange={(e) =>
+                  onChange({
+                    reminder_minutes: e.target.value === "" ? null : Number(e.target.value),
+                  })
+                }
+                className="w-full rounded-[6px] border border-[var(--color-apple-hairline)] bg-white px-2.5 py-1.5 text-base wght-450 text-[var(--color-apple-ink)] outline-none transition-colors focus:border-[var(--color-apple-action)]"
+              >
+                <option value="">알림 없음</option>
+                {Object.entries(REMINDER_LABELS).map(([minutes, label]) => (
+                  <option key={minutes} value={minutes}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </FieldRow>
+            {draft.repeat && (
+              <FieldRow label={`${calendarRepeatLabels[draft.repeat.frequency]} 반복 끝나는 날`}>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="date"
+                    value={draft.repeat.until}
+                    {...repeatUntilBounds(draft)}
+                    onChange={(e) => {
+                      const repeat = draft.repeat;
+                      if (repeat && e.target.value)
+                        onChange({ repeat: { ...repeat, until: e.target.value } });
+                    }}
+                    className="min-w-0 flex-1 rounded-[6px] border border-[var(--color-apple-hairline)] bg-white px-2.5 py-1.5 text-base tabular-nums text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => onChange({ repeat: null })}
+                    className="min-h-11 shrink-0 rounded-[6px] px-2.5 text-[14px] wght-560 text-[var(--color-apple-action)]"
+                  >
+                    반복 빼기
+                  </button>
+                </div>
+              </FieldRow>
+            )}
             {courses.length > 0 && (
               <FieldRow label="강의">
                 <select
@@ -679,6 +805,52 @@ function DraftCard({
         </div>
       )}
     </li>
+  );
+}
+
+function repeatUntilBounds(draft: Draft): { min?: string; max?: string } {
+  if (!draft.repeat || !Number.isFinite(Date.parse(draft.starts_at))) return {};
+  const { min, max } = calendarRepeatEndDates(kstDateKey(draft.starts_at), draft.repeat.frequency);
+  return { min, max };
+}
+
+/** Day chips for a draft that only named a week; one tap fixes the date. */
+function WeekdayPicker({
+  weekStart,
+  onPick,
+}: {
+  weekStart: string;
+  onPick: (dateKey: string) => void;
+}) {
+  const todayKey = kstDateKey(new Date());
+  const days = Array.from({ length: 7 }, (_, index) => addDaysToDateKey(weekStart, index));
+  return (
+    <div className="border-t border-[var(--color-apple-hairline-soft)] px-4 py-3">
+      <p className="text-[12px] wght-560 text-[var(--color-apple-ink)]">요일을 골라 주세요</p>
+      <div className="mt-2 grid grid-cols-7 gap-1">
+        {days.map((key) => {
+          const { day, weekday } = kstParts(kstDateKeyToIso(key, "12:00"));
+          const past = key < todayKey;
+          return (
+            <button
+              key={key}
+              type="button"
+              disabled={past}
+              onClick={() => onPick(key)}
+              aria-label={`${formatDateKey(key)}로 정하기`}
+              className="flex min-h-11 flex-col items-center justify-center rounded-lg border border-[var(--color-apple-hairline)] bg-white text-[var(--color-apple-ink)] transition-colors hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-action)] disabled:opacity-35 disabled:hover:border-[var(--color-apple-hairline)] disabled:hover:text-[var(--color-apple-ink)]"
+            >
+              <span
+                className={`text-[11px] wght-560 ${weekday === 0 ? "text-[var(--color-urgent-strong)]" : "text-[var(--color-apple-muted)]"}`}
+              >
+                {WEEKDAY_SHORT[weekday]}
+              </span>
+              <span className="text-[13px] tabular-nums wght-620">{day}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -824,6 +996,20 @@ function computeDDay(iso: string): { label: string; tone: "urgent" | "warm" | "m
   if (days < 0) return { label: `D+${-days}`, tone: "muted" };
   const tone = days <= 3 ? "urgent" : days <= 7 ? "warm" : "muted";
   return { label: `D-${days}`, tone };
+}
+
+function formatDateKey(dateKey: string): string {
+  const { month, day, weekday } = kstParts(kstDateKeyToIso(dateKey, "12:00"));
+  return `${month}월 ${day}일 ${WEEKDAY_SHORT[weekday]}요일`;
+}
+
+function formatWeekLine(startsAt: string): string {
+  if (!Number.isFinite(Date.parse(startsAt))) return "요일 미정";
+  const start = kstDateKey(startsAt);
+  const a = kstParts(kstDateKeyToIso(start, "12:00"));
+  const b = kstParts(kstDateKeyToIso(addDaysToDateKey(start, 6), "12:00"));
+  const end = a.month === b.month ? `${b.day}일` : `${b.month}월 ${b.day}일`;
+  return `${a.month}월 ${a.day}일 ~ ${end} 중 · 요일 미정`;
 }
 
 function formatMetaLine(startsAt: string, endsAt: string | null, allDay: boolean): string {

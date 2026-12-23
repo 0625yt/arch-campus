@@ -1,3 +1,4 @@
+import { logServerError } from "@/lib/server-log";
 import "server-only";
 import { ZodError } from "zod";
 import {
@@ -6,11 +7,13 @@ import {
   classifyMaterial,
 } from "@/lib/classify-material";
 import { estimateCost, generate, getModelVendor } from "@/lib/claude";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import { commitMaterialJobResult, type MaterialJobExecution } from "@/lib/data/material-job-result";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { MAX_STYLES_PER_REQUEST, STYLE_LABEL, type SummaryStyle } from "@/lib/material-policy";
 import { loadPrompt } from "@/lib/prompts";
 import { SummarizeGenerationSchema, SummarizeOutput, type SummarizeOutputT } from "@/lib/schemas";
+import { studentMessage } from "@/lib/student-error";
 import { detectSubject, SUBJECT_LABEL } from "@/lib/subject-detector";
 import { buildPlaybookSection } from "@/lib/subject-playbook";
 import { sourcePages, splitSummarySource } from "@/lib/summary-chunks";
@@ -447,10 +450,11 @@ async function runSummarizeSingle(
         return { ok: false, stage: "persistence", error: "이전 실행의 요약은 저장하지 않았어요." };
       summary = stored.summary as SummarizeOutputT;
     } catch (error) {
+      logServerError("[summarize] summary persistence failed", error);
       return {
         ok: false,
         stage: "persistence",
-        error: error instanceof Error ? error.message : "요약을 저장하지 못했어요.",
+        error: studentMessage(error, "요약을 저장하지 못했어요. 잠시 후 다시 시도해 주세요."),
       };
     }
   }
@@ -729,10 +733,11 @@ async function runSummarizeChunked(
         return { ok: false, stage: "persistence", error: "이전 실행의 요약은 저장하지 않았어요." };
       merged = stored.summary as SummarizeOutputT;
     } catch (error) {
+      logServerError("[summarize] summary persistence failed", error);
       return {
         ok: false,
         stage: "persistence",
-        error: error instanceof Error ? error.message : "요약을 저장하지 못했어요.",
+        error: studentMessage(error, "요약을 저장하지 못했어요. 잠시 후 다시 시도해 주세요."),
       };
     }
   } else {
@@ -807,8 +812,7 @@ async function logGeneration(opts: {
   payload?: Record<string, unknown>;
   tool?: "summarize" | "summary-verify";
 }): Promise<void> {
-  const admin = getAdminSupabase();
-  const { error } = await admin.from("generations").insert({
+  await logGenerationUsage({
     owner_id: opts.ownerId,
     material_id: opts.materialId,
     tool: opts.tool ?? "summarize",
@@ -823,7 +827,4 @@ async function logGeneration(opts: {
     error_message: opts.errorMessage ?? null,
     payload: opts.payload ?? {},
   });
-  if (error) {
-    console.error("generations 기록 실패:", error.message);
-  }
 }
