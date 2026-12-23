@@ -11,7 +11,7 @@ import {
  * screens (no I/O here, so it can be tested on its own):
  *   - the wrong-answer loop: yesterday's misses again ("retry"), then similar new questions ("twin")
  *   - spaced repetition (FSRS): questions whose memory card is due ("memory")
- * A question that is both a retry and a due card today is asked once, as the retry.
+ * A question that is both due in the loop and a due card today is asked once, in the loop.
  */
 export interface DailyReviewBlock extends Omit<LoopBlock, "kind"> {
   kind: LoopBlock["kind"] | "memory";
@@ -46,9 +46,9 @@ export function buildDailyReview(
 ): DailyReview {
   const loop = buildTodaySession(loopItems, examFocus, now);
   const asked = new Set<string>();
+  // Retries ask the original and twins ask the twin question: either way, once is enough.
   for (const block of loop.blocks)
-    if (block.kind === "retry")
-      for (const id of block.questionIds) asked.add(questionKey(block.quizId, id));
+    for (const id of block.questionIds) asked.add(questionKey(block.quizId, id));
 
   const dueCards = cards.filter((card) => Date.parse(card.dueAt) <= now);
   const memory = new Map<string, DailyReviewBlock>();

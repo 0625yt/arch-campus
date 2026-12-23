@@ -66,6 +66,17 @@ describe("buildDailyReview", () => {
     ]);
   });
 
+  it("asks a twin question that also has a due card once, as the twin", () => {
+    const daily = buildDailyReview(
+      [loop({ stage: "twin", twinQuizId: "tw", twinQuestionId: 7 })],
+      [card({ quizId: "tw", questionId: 7 })],
+      new Map(),
+      now,
+    );
+    expect(daily.total).toBe(1);
+    expect(daily.blocks.map((block) => [block.kind, block.quizId])).toEqual([["twin", "tw"]]);
+  });
+
   it("counts twins still to be made and keeps a due card of a question in its twin step", () => {
     const daily = buildDailyReview(
       [loop({ stage: "twin" })],
