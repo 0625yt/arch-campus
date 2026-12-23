@@ -41,19 +41,37 @@ interface GenerationRow {
   } | null;
 }
 
+/**
+ * Student actions with somewhere to reopen. `generations` also records internal AI steps
+ * (verification, extraction, transcription, ...) for cost accounting; those stay out of the list.
+ */
 const GENERATION_LABEL: Record<string, string> = {
   summarize: "요약",
   quiz: "문제",
   syllabus: "강의계획서",
+  timetable: "시간표",
   presentation: "발표",
-  "wizard-assignment": "과제",
-  "wizard-exam": "시험",
+  "report-structure": "리포트 구조",
+  "book-review": "독후감",
+  "wizard-assignment": "교수 요구사항",
   "wizard-cram": "벼락치기",
-  "report-checklist": "과제 체크",
-  "post-mortem": "회고",
+  "report-checklist": "교수 요구사항",
   chat: "자료 챗",
   "chat-free": "코치 챗",
 };
+
+/** Results drawn again on the history page from the saved payload. */
+const WIZARDS = new Set([
+  "presentation",
+  "report-structure",
+  "book-review",
+  "wizard-cram",
+  "wizard-assignment",
+  "report-checklist",
+]);
+
+/** Work that only makes sense next to its material; hidden once the material is deleted. */
+const MATERIAL_TOOLS = ["summarize", "quiz", "chat", "syllabus"];
 
 const KIND_FOR_TOOL: Record<string, Activity["kind"]> = {
   summarize: "summarize",
@@ -61,6 +79,7 @@ const KIND_FOR_TOOL: Record<string, Activity["kind"]> = {
   syllabus: "syllabus",
   presentation: "presentation",
   "wizard-cram": "exam-cram",
+  "wizard-assignment": "report-checklist",
   "report-checklist": "report-checklist",
   chat: "chat",
   "chat-free": "chat",
@@ -81,8 +100,11 @@ export async function getRecentActivities(opts: {
       )
       .eq("owner_id", opts.ownerId)
       .eq("status", "ok")
+      .in("tool", Object.keys(GENERATION_LABEL))
       // Cost-only rows (deleted chat answers, 0063) are not something to reopen.
       .is("payload->>usage_only", null)
+      // Filter in the query, not after `.limit()`, so deleted materials cannot crowd out the rest.
+      .or(`material_id.not.is.null,tool.not.in.(${MATERIAL_TOOLS.join(",")})`)
       .order("created_at", { ascending: false })
       .limit(limit),
     listRecentAttempts({ ownerId: opts.ownerId, limit }),
@@ -91,6 +113,8 @@ export async function getRecentActivities(opts: {
   const list: Activity[] = [];
 
   for (const row of (gens ?? []) as unknown as GenerationRow[]) {
+    // Material-based work whose material is gone (or never existed) has nothing to open.
+    if (!row.materials && MATERIAL_TOOLS.includes(row.tool)) continue;
     list.push(mapGeneration(row));
   }
   for (const row of attempts) {
@@ -128,7 +152,15 @@ function titleFor(row: GenerationRow): string {
     const subject = typeof row.payload?.subject === "string" ? row.payload.subject : null;
     if (subject) return subject;
   }
-  if (row.tool === "report-checklist") {
+  if (row.tool === "report-structure") {
+    const topic = typeof row.payload?.topic === "string" ? row.payload.topic : null;
+    if (topic) return topic;
+  }
+  if (row.tool === "book-review") {
+    const bookTitle = typeof row.payload?.bookTitle === "string" ? row.payload.bookTitle : null;
+    if (bookTitle) return bookTitle;
+  }
+  if (row.tool === "report-checklist" || row.tool === "wizard-assignment") {
     const assignmentTitle =
       typeof row.payload?.assignmentTitle === "string" ? row.payload.assignmentTitle : null;
     if (assignmentTitle) return assignmentTitle;
@@ -138,22 +170,15 @@ function titleFor(row: GenerationRow): string {
       typeof row.payload?.userMessage === "string" ? row.payload.userMessage : null;
     if (userMessage) return userMessage.slice(0, 80);
   }
-  return row.materials?.title ?? "(자료 없음)";
+  return row.materials?.title ?? `${GENERATION_LABEL[row.tool]} 결과`;
 }
 
 function hrefFor(row: GenerationRow): string {
   // 자유 챗 — 챗 페이지로
   if (row.tool === "chat-free") return "/dashboard/chat";
   // 위저드 — 결과 재방문 페이지로
-  const WIZARDS = new Set([
-    "presentation",
-    "wizard-cram",
-    "wizard-assignment",
-    "wizard-exam",
-    "report-checklist",
-    "post-mortem",
-  ]);
   if (WIZARDS.has(row.tool)) return `/dashboard/history/${row.id}`;
+  if (row.tool === "timetable") return "/dashboard/calendar";
   // 자료 기반(summarize·quiz·자료 챗) — 자료 페이지로
   if (row.materials) {
     const { course_id, id } = row.materials;
@@ -198,7 +223,7 @@ function detailFromPayload(tool: string, payload: Record<string, unknown>): stri
       return `남은 ${label} 기준 계획`;
     }
   }
-  if (tool === "report-checklist") {
+  if (tool === "report-checklist" || tool === "wizard-assignment") {
     return "교수 공지 체크리스트";
   }
   return null;

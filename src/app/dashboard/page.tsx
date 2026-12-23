@@ -73,7 +73,7 @@ export default async function DashboardHomePage({
           initialNow={today.now.toISOString()}
           courses={visibleCourses}
           hasTimetable={hasTimetable}
-          events={today.events}
+          events={today.homeEvents}
           memory={memory}
           currentTerm={currentTerm}
           timetableImportHref={timetableImportHref}

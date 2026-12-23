@@ -718,7 +718,7 @@ function ReviewSection({
           {extracted.termLabel ?? `${extracted.termYear ?? ""} 학기`}
         </h3>
         <p className="relative mt-2 text-[12.5px] wght-450 text-[var(--color-apple-muted)]">
-          강의 {extracted.courses.length}개 추출됨 · ${extracted.usage.costUsd.toFixed(4)}
+          강의 {extracted.courses.length}개 추출됨
         </p>
       </section>
 

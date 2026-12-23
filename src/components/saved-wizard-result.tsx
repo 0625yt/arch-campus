@@ -65,7 +65,8 @@ export function SavedWizardResult({
     return <ExamCramResultCard output={output as ExamCramOutputT} />;
   }
 
-  if (tool === "report-checklist") {
+  // The requirement check logs its generation as "wizard-assignment".
+  if (tool === "report-checklist" || tool === "wizard-assignment") {
     const output = parseOutput(ChecklistOutput, payload.output);
     if (!output) return <UnavailableNotice tool={tool} />;
     return <ReportChecklistResultCard output={output as ChecklistOutputT} />;
