@@ -224,6 +224,9 @@
   animation: card-arrive 0.55s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--card-order) * 35ms)
     backwards;
 }
+html[data-theme="dark"] .courseCard {
+  --glass-bg: rgb(30 32 40 / 0.9);
+}
 .courseMenu {
   position: absolute;
   right: 6px;

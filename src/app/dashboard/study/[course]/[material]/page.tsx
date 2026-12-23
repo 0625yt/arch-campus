@@ -249,20 +249,27 @@ function materialSteps(
   jobStatus: string | undefined,
 ): RailStep[] {
   const summary: RailStep = hasSummary
-    ? { label: "요약 읽기", state: quizCount > 0 ? "done" : "now" }
+    ? { label: "요약 읽기", state: quizCount > 0 ? "done" : "now", tone: "summary" }
     : {
         label: "요약 읽기",
         state: "now",
+        tone: "summary",
         sub: jobStatus === "error" ? "다시 요청" : "만드는 중",
       };
   return [
     summary,
     {
       label: "문제 풀기",
+      tone: "quiz",
       state: quizCount > 0 ? "now" : "todo",
       sub: quizCount > 0 ? `${quizCount}세트` : undefined,
     },
-    { label: "복습 넣기", state: "todo", sub: quizCount > 0 ? "틀린 문제 자동" : undefined },
+    {
+      label: "복습 넣기",
+      state: "todo",
+      tone: "review",
+      sub: quizCount > 0 ? "틀린 문제 자동" : undefined,
+    },
   ];
 }
 
