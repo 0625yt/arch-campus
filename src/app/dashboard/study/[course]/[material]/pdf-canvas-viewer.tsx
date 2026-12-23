@@ -87,6 +87,20 @@ export function PdfCanvasViewer({
     });
   }, [page, requestNonce, numPages, width]);
 
+  // 사용자가 직접 움직이기 시작하면 위 보정을 멈춘다.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const stop = () => {
+      jumpRef.current.until = 0;
+    };
+    const events = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+    for (const name of events) el.addEventListener(name, stop, { passive: true });
+    return () => {
+      for (const name of events) el.removeEventListener(name, stop);
+    };
+  }, []);
+
   if (hasError) {
     return (
       <div className="flex h-full w-full items-center justify-center px-6 text-center text-[13px] wght-560 text-[var(--color-apple-muted)]">
@@ -122,18 +136,38 @@ export function PdfCanvasViewer({
       >
         {width > 0 &&
           Array.from({ length: numPages }, (_, i) => i + 1).map((n) => (
-            <div
+            <PageSlot
               key={n}
-              style={{ minHeight: width * pageRatio }}
-              ref={(el) => {
+              pageNumber={n}
+              width={width}
+              estimatedHeight={width * pageRatio}
+              slotRef={(el) => {
                 if (el) pageRefs.current.set(n, el);
                 else pageRefs.current.delete(n);
               }}
-            >
-              <Page pageNumber={n} width={width} />
-            </div>
+            />
           ))}
       </Document>
+    </div>
+  );
+}
+
+/** Keeps the page's place with page 1's shape until it renders, then takes its own height. */
+function PageSlot({
+  pageNumber,
+  width,
+  estimatedHeight,
+  slotRef,
+}: {
+  pageNumber: number;
+  width: number;
+  estimatedHeight: number;
+  slotRef: (el: HTMLDivElement | null) => void;
+}) {
+  const [rendered, setRendered] = useState(false);
+  return (
+    <div ref={slotRef} style={rendered ? undefined : { minHeight: estimatedHeight }}>
+      <Page pageNumber={pageNumber} width={width} onRenderSuccess={() => setRendered(true)} />
     </div>
   );
 }
