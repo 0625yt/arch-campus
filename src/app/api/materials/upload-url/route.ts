@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { apiConsentMissing } from "@/lib/data/consent";
 import { recordUploadFailure } from "@/lib/data/operation-incidents";
+import { checkRateLimit } from "@/lib/ratelimit";
 import { createMaterialUploadUrl } from "@/lib/storage";
 import { assertStorageQuota, StorageQuotaError } from "@/lib/storage-quota";
 import { MAX_UPLOAD_BYTES, validateMaterialUpload } from "@/lib/upload-policy";
@@ -12,6 +13,13 @@ export const runtime = "nodejs";
 const Body = z.object({
   filename: z.string().min(1).max(300),
   size: z.number().int().nonnegative().optional(),
+  /** Total of all files in a merge upload, sent with the first file so a full quota fails before any PUT. */
+  batchSize: z
+    .number()
+    .int()
+    .nonnegative()
+    .max(MAX_UPLOAD_BYTES * 10)
+    .optional(),
 });
 
 interface OkResponse {
@@ -72,10 +80,24 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
   const invalid = validateMaterialUpload({ name: body.filename, size: body.size });
   if (invalid) return NextResponse.json({ ok: false, error: invalid }, { status: 422 });
 
-  // The size is the client's word; the bucket caps one object at 60MB, and the next request
-  // counts what was really stored, so a wrong size can overshoot by at most one file.
+  // Each URL lets the client PUT up to the bucket's 60MB whatever size it declared, and the
+  // quota counts only what is already stored. This limit bounds how far ahead of the count an
+  // account can get (30 URLs an hour, the same pace finalize already allows).
+  const limited = await checkRateLimit("upload", `upload-url:${ownerId}`);
+  if (!limited.success) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: limited.unavailable
+          ? "요청 제한을 확인하지 못했어요. 잠시 후 다시 시도해주세요."
+          : "파일 업로드 횟수가 한도를 넘었어요. 잠시 후 다시 시도해주세요.",
+      },
+      { status: limited.unavailable ? 503 : 429, headers: limited.headers },
+    );
+  }
+
   try {
-    await assertStorageQuota(ownerId, body.size ?? MAX_UPLOAD_BYTES);
+    await assertStorageQuota(ownerId, Math.max(body.size ?? MAX_UPLOAD_BYTES, body.batchSize ?? 0));
   } catch (e) {
     if (e instanceof StorageQuotaError) {
       return NextResponse.json({ ok: false, error: e.message }, { status: e.status });

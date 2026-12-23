@@ -268,7 +268,8 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
     }> = [];
     const optimisticIds: string[] = [];
 
-    // 1) 각 파일 Storage PUT
+    // 1) 각 파일 Storage PUT. 첫 요청에 전체 크기를 보내 저장 공간이 모자라면 아무것도 올리기 전에 멈춘다.
+    const batchSize = files.reduce((total, f) => total + f.size, 0);
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
       setCurrentIndex(i + 1);
@@ -279,7 +280,11 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
         const urlRes = await fetch("/api/materials/upload-url", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ filename: file.name, size: file.size }),
+          body: JSON.stringify({
+            filename: file.name,
+            size: file.size,
+            ...(i === 0 ? { batchSize } : {}),
+          }),
         });
         const urlBody = (await urlRes.json().catch(() => null)) as
           | { ok: true; signedUrl: string; storagePath: string; materialId: string; token: string }

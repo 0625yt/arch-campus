@@ -76,7 +76,12 @@ export async function runRecoveredMaterialJob(job: JobView): Promise<void> {
       job.retryCount > 0
         ? await reserveMonthlyAiBudget({
             ownerId: job.ownerId,
-            reserveUsd: job.tool === "quiz" ? AI_RESERVE_USD.quiz : AI_RESERVE_USD.summary,
+            reserveUsd:
+              job.tool !== "quiz"
+                ? AI_RESERVE_USD.summary
+                : primary.type === "exam"
+                  ? AI_RESERVE_USD.exam
+                  : AI_RESERVE_USD.quiz,
           })
         : { allowed: true };
     if (!reservation.allowed) {
