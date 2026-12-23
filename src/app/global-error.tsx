@@ -13,7 +13,8 @@ export default function GlobalError({
   retry: () => void;
 }) {
   useEffect(() => {
-    console.error("[global error]", error);
+    // Log only the digest; the full error can carry server details.
+    console.error("[global error]", error.digest ?? "no digest");
   }, [error]);
 
   return (
