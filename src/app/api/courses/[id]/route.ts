@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { COURSE_GRADES } from "@/lib/academic";
 import { tryGetOwnerId } from "@/lib/auth";
+import { syncCourseClassEvents } from "@/lib/services/course-class-events";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 import { parseScheduleString } from "@/lib/timetable-grid";
@@ -114,7 +115,7 @@ export async function PATCH(
 
   const { data: current } = await admin
     .from("courses")
-    .select("category, semester_year, semester_term")
+    .select("name, location, schedule, category, semester_year, semester_term")
     .eq("id", id)
     .eq("owner_id", ownerId)
     .maybeSingle();
@@ -167,6 +168,35 @@ export async function PATCH(
   }
   if (!data) {
     return NextResponse.json({ ok: false, error: "강의를 찾을 수 없어요" }, { status: 404 });
+  }
+
+  // The calendar shows class times from events, so a new time, name or room has to reach them.
+  const changed = {
+    name: update.name !== undefined && update.name !== current.name,
+    schedule:
+      update.schedule !== undefined &&
+      JSON.stringify(update.schedule ?? []) !== JSON.stringify(current.schedule ?? []),
+    location: update.location !== undefined && update.location !== current.location,
+  };
+  if (changed.name || changed.schedule || changed.location) {
+    const syncError = await syncCourseClassEvents({
+      ownerId,
+      courseId: id,
+      previous: { name: current.name, location: current.location },
+      changed,
+    });
+    if (syncError) {
+      console.error("[courses] class event sync failed", syncError);
+      bustCourseCache();
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "과목은 저장했지만 캘린더 수업 시간을 바꾸지 못했어요. 잠시 후 한 번 더 저장해 주세요.",
+        },
+        { status: 500 },
+      );
+    }
   }
 
   bustCourseCache();

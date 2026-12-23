@@ -19,6 +19,7 @@ interface ReviewCardRow {
   lapses: number;
   state: number;
   last_review_at: string | null;
+  updated_at: string;
 }
 
 export interface ReviewQueueItem {
@@ -74,53 +75,54 @@ export async function rateReviewCard(opts: {
     if (!(quiz ?? past)?.questions.some((question) => question.id === opts.questionId)) return null;
   }
 
-  const { data: existing, error: readError } = await admin
-    .from("review_cards")
-    .select("*")
-    .eq("owner_id", opts.ownerId)
-    .eq("quiz_id", opts.quizId)
-    .eq("question_id", opts.questionId)
-    .maybeSingle();
-  // Treating a failed read as a new card would reset the stored FSRS history.
-  if (readError) return null;
+  // The card update and its log row are one transaction that only applies if the card is
+  // still in the state it was scheduled from, so a failed log cannot leave a moved card
+  // (which a retry would move again) and two ratings at once cannot both start from the
+  // same state. A lost race reads the card again.
+  for (let tries = 0; tries < 3; tries++) {
+    const { data: existing, error: readError } = await admin
+      .from("review_cards")
+      .select("*")
+      .eq("owner_id", opts.ownerId)
+      .eq("quiz_id", opts.quizId)
+      .eq("question_id", opts.questionId)
+      .maybeSingle();
+    // Treating a failed read as a new card would reset the stored FSRS history.
+    if (readError) return null;
 
-  const current = existing ? rowToStored(existing as ReviewCardRow) : null;
-  const scheduled = scheduleReview(current, opts.rating, opts.reviewedAt);
-  const payload = {
-    owner_id: opts.ownerId,
-    quiz_id: opts.quizId,
-    question_id: opts.questionId,
-    due_at: scheduled.card.dueAt,
-    stability: scheduled.card.stability,
-    difficulty: scheduled.card.difficulty,
-    scheduled_days: scheduled.card.scheduledDays,
-    learning_steps: scheduled.card.learningSteps,
-    reps: scheduled.card.reps,
-    lapses: scheduled.card.lapses,
-    state: scheduled.card.state,
-    last_review_at: scheduled.card.lastReviewAt,
-    updated_at: scheduled.log.reviewedAt,
-  };
-  const { data: saved, error } = await admin
-    .from("review_cards")
-    .upsert(payload, { onConflict: "owner_id,quiz_id,question_id" })
-    .select("id")
-    .single();
-  if (error || !saved) return null;
-
-  const { error: logError } = await admin.from("review_logs").insert({
-    owner_id: opts.ownerId,
-    card_id: saved.id,
-    rating: scheduled.log.rating,
-    previous_state: scheduled.log.previousState,
-    previous_due_at: scheduled.log.previousDueAt,
-    reviewed_at: scheduled.log.reviewedAt,
-    scheduled_days: scheduled.log.scheduledDays,
-    stability: scheduled.log.stability,
-    difficulty: scheduled.log.difficulty,
-  });
-  if (logError) return null;
-  return scheduled.card;
+    const current = existing ? rowToStored(existing as ReviewCardRow) : null;
+    const scheduled = scheduleReview(current, opts.rating, opts.reviewedAt);
+    const { data: cardId, error } = await admin.rpc("apply_review_rating", {
+      p_owner_id: opts.ownerId,
+      p_quiz_id: opts.quizId,
+      p_question_id: opts.questionId,
+      p_expected_updated_at: existing?.updated_at ?? null,
+      p_card: {
+        due_at: scheduled.card.dueAt,
+        stability: scheduled.card.stability,
+        difficulty: scheduled.card.difficulty,
+        scheduled_days: scheduled.card.scheduledDays,
+        learning_steps: scheduled.card.learningSteps,
+        reps: scheduled.card.reps,
+        lapses: scheduled.card.lapses,
+        state: scheduled.card.state,
+        last_review_at: scheduled.card.lastReviewAt,
+        updated_at: scheduled.log.reviewedAt,
+      },
+      p_log: {
+        rating: scheduled.log.rating,
+        previous_state: scheduled.log.previousState,
+        previous_due_at: scheduled.log.previousDueAt,
+        reviewed_at: scheduled.log.reviewedAt,
+        scheduled_days: scheduled.log.scheduledDays,
+        stability: scheduled.log.stability,
+        difficulty: scheduled.log.difficulty,
+      },
+    });
+    if (error) return null;
+    if (cardId) return scheduled.card;
+  }
+  return null;
 }
 
 /**
