@@ -491,7 +491,7 @@ function ReviewSection({
             className="text-[12px] wght-450 tabular-nums text-[var(--color-apple-muted)]"
             style={{ letterSpacing: "-0.012em" }}
           >
-            {keepIds.size}/{editing.length} 선택됨 · ${extracted.usage.costUsd.toFixed(4)}
+            {keepIds.size}/{editing.length} 선택됨
           </span>
         </div>
 
