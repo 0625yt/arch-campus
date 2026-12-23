@@ -65,6 +65,8 @@ export interface FinishedRecording {
   live: TranscriptSegmentT[];
   /** Loudness sampled every PEAK_INTERVAL_MS; lets the player skip decoding long audio. */
   peaks: number[];
+  /** Seconds the phone kept the microphone from us (a call, a locked screen). */
+  mutedSeconds: number;
 }
 
 export const PEAK_INTERVAL_MS = 250;
@@ -80,7 +82,10 @@ const SAVE_EVERY_MS = 10_000;
 export function useLectureRecorder(courseId: string) {
   const [state, setState] = useState<RecorderState>("idle");
   const [elapsed, setElapsed] = useState(0);
-  const [level, setLevel] = useState(0);
+  const [interrupted, setInterrupted] = useState(false);
+  /** Set when the microphone went away for good and the browser ended the recording itself. */
+  const [cutOff, setCutOff] = useState<FinishedRecording | null>(null);
+  const lastElapsedRef = useRef(0);
   const [bookmarks, setBookmarks] = useState<LectureBookmarkT[]>([]);
   const [liveLines, setLiveLines] = useState<TranscriptSegmentT[]>([]);
   const [interim, setInterim] = useState("");
@@ -97,6 +102,8 @@ export function useLectureRecorder(courseId: string) {
   const liveRef = useRef<TranscriptSegmentT[]>([]);
   const peaksRef = useRef<number[]>([]);
   const peakMaxRef = useRef(0);
+  const levelRef = useRef(0);
+  const mutedRef = useRef<{ total: number; since: number | null }>({ total: 0, since: null });
   const speechRef = useRef<SpeechRecognitionLike | null>(null);
   const liveWantedRef = useRef(false);
   const wakeLockRef = useRef<{ release(): Promise<void> } | null>(null);
@@ -115,6 +122,13 @@ export function useLectureRecorder(courseId: string) {
       baseElapsedRef.current + (running ? (performance.now() - segmentStartRef.current) / 1000 : 0)
     );
   }, []);
+
+  const closeMutedGap = useCallback(() => {
+    const muted = mutedRef.current;
+    if (muted.since === null) return;
+    muted.total += Math.max(0, now() - muted.since);
+    muted.since = null;
+  }, [now]);
 
   const persist = useCallback(() => {
     if (!startedAtRef.current) return saveChainRef.current;
@@ -211,36 +225,45 @@ export function useLectureRecorder(courseId: string) {
     setInterim("");
   }, []);
 
-  const meter = useCallback((stream: MediaStream) => {
-    try {
-      const ctx = new AudioContext();
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 512;
-      ctx.createMediaStreamSource(stream).connect(analyser);
-      const data = new Uint8Array(analyser.fftSize);
-      audioCtxRef.current = ctx;
-      let lastPeakAt = performance.now();
-      const loop = () => {
-        analyser.getByteTimeDomainData(data);
-        let peak = 0;
-        for (const v of data) peak = Math.max(peak, Math.abs(v - 128));
-        const value = Math.min(1, peak / 64);
-        setLevel(value);
-        if (recorderRef.current?.state === "recording") {
-          peakMaxRef.current = Math.max(peakMaxRef.current, value);
-          if (performance.now() - lastPeakAt >= PEAK_INTERVAL_MS) {
-            peaksRef.current.push(Math.round(peakMaxRef.current * 100) / 100);
-            peakMaxRef.current = 0;
-            lastPeakAt = performance.now();
+  const meter = useCallback(
+    (stream: MediaStream) => {
+      try {
+        const ctx = new AudioContext();
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 512;
+        ctx.createMediaStreamSource(stream).connect(analyser);
+        const data = new Uint8Array(analyser.fftSize);
+        audioCtxRef.current = ctx;
+        let lastPeakAt = performance.now();
+        const loop = () => {
+          analyser.getByteTimeDomainData(data);
+          let peak = 0;
+          for (const v of data) peak = Math.max(peak, Math.abs(v - 128));
+          const value = Math.min(1, peak / 64);
+          levelRef.current = value;
+          if (recorderRef.current?.state === "recording") {
+            peakMaxRef.current = Math.max(peakMaxRef.current, value);
+            if (performance.now() - lastPeakAt >= PEAK_INTERVAL_MS) {
+              const loudness = Math.round(peakMaxRef.current * 100) / 100;
+              // Keep peaks on time: frames run a little late (repeat the value), and nothing is
+              // measured while the page is hidden (leave that stretch flat).
+              const filler = performance.now() - lastPeakAt > 1000 ? 0 : loudness;
+              const due = Math.floor((now() * 1000) / PEAK_INTERVAL_MS) - 1;
+              while (peaksRef.current.length < due) peaksRef.current.push(filler);
+              peaksRef.current.push(loudness);
+              peakMaxRef.current = 0;
+              lastPeakAt = performance.now();
+            }
           }
-        }
-        rafRef.current = requestAnimationFrame(loop);
-      };
-      loop();
-    } catch {
-      /* the meter is decorative */
-    }
-  }, []);
+          rafRef.current = requestAnimationFrame(loop);
+        };
+        loop();
+      } catch {
+        /* the meter is decorative */
+      }
+    },
+    [now],
+  );
 
   const cleanup = useCallback(() => {
     stopLive();
@@ -256,7 +279,8 @@ export function useLectureRecorder(courseId: string) {
     streamRef.current = null;
     wakeLockRef.current?.release().catch(() => undefined);
     wakeLockRef.current = null;
-    setLevel(0);
+    levelRef.current = 0;
+    setInterrupted(false);
   }, [stopLive]);
 
   const start = useCallback(
@@ -277,6 +301,18 @@ export function useLectureRecorder(courseId: string) {
           },
         });
         streamRef.current = stream;
+        // A phone call or another app can take the microphone away mid-class.
+        const track = stream.getAudioTracks()[0];
+        if (track) {
+          track.onmute = () => {
+            mutedRef.current.since ??= now();
+            setInterrupted(true);
+          };
+          track.onunmute = () => {
+            closeMutedGap();
+            setInterrupted(false);
+          };
+        }
         const mimeType = pickRecorderMime();
         const recorder = new MediaRecorder(stream, {
           ...(mimeType ? { mimeType } : {}),
@@ -288,14 +324,22 @@ export function useLectureRecorder(courseId: string) {
         bookmarksRef.current = [];
         liveRef.current = [];
         peaksRef.current = [];
+        mutedRef.current = { total: 0, since: null };
         setBookmarks([]);
         setLiveLines([]);
         baseElapsedRef.current = 0;
+        lastElapsedRef.current = 0;
+        setCutOff(null);
         startedAtRef.current = new Date().toISOString();
         recorder.ondataavailable = (event) => {
           if (event.data.size > 0) chunksRef.current.push(event.data);
         };
         recorder.onstop = () => {
+          const unasked = !resolveStopRef.current;
+          // The recorder is already inactive here, so take the last time the clock showed.
+          if (unasked)
+            baseElapsedRef.current = Math.max(baseElapsedRef.current, lastElapsedRef.current);
+          closeMutedGap();
           const durationSeconds = Math.max(1, Math.round(baseElapsedRef.current));
           const blob = new Blob(chunksRef.current, { type: mimeRef.current });
           const finished: FinishedRecording = {
@@ -306,10 +350,18 @@ export function useLectureRecorder(courseId: string) {
             bookmarks: bookmarksRef.current,
             live: liveRef.current,
             peaks: peaksRef.current,
+            mutedSeconds: Math.round(mutedRef.current.total),
           };
           void persist();
           resolveStopRef.current?.(finished);
           resolveStopRef.current = null;
+          if (unasked) {
+            liveWantedRef.current = false;
+            cleanup();
+            setElapsed(baseElapsedRef.current);
+            setState("stopped");
+            setCutOff(finished);
+          }
         };
         recorderRef.current = recorder;
         recorder.start(5000);
@@ -319,7 +371,10 @@ export function useLectureRecorder(courseId: string) {
         await acquireWakeLock();
         liveWantedRef.current = opts.live;
         startLive();
-        tickRef.current = setInterval(() => setElapsed(now()), 500);
+        tickRef.current = setInterval(() => {
+          if (recorderRef.current?.state === "recording") lastElapsedRef.current = now();
+          setElapsed(now());
+        }, 500);
         saveRef.current = setInterval(() => void persist(), SAVE_EVERY_MS);
       } catch (e) {
         cleanup();
@@ -334,7 +389,7 @@ export function useLectureRecorder(courseId: string) {
         );
       }
     },
-    [acquireWakeLock, cleanup, meter, now, persist, startLive],
+    [acquireWakeLock, cleanup, closeMutedGap, meter, now, persist, startLive],
   );
 
   const pause = useCallback(() => {
@@ -390,6 +445,7 @@ export function useLectureRecorder(courseId: string) {
     await saveChainRef.current;
     savedChunksRef.current = 0;
     setState("idle");
+    setCutOff(null);
     setElapsed(0);
     setBookmarks([]);
     setLiveLines([]);
@@ -422,10 +478,17 @@ export function useLectureRecorder(courseId: string) {
 
   useEffect(() => cleanup, [cleanup]);
 
+  // Read by the canvas every frame, so the page does not re-render with the sound.
+  const getLevel = useCallback(() => levelRef.current, []);
+  const getPeaks = useCallback((): readonly number[] => peaksRef.current, []);
+
   return {
     state,
     elapsed,
-    level,
+    interrupted,
+    cutOff,
+    getLevel,
+    getPeaks,
     bookmarks,
     liveLines,
     interim,

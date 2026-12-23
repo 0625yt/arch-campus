@@ -16,6 +16,10 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 <!-- END:nextjs-agent-upgrade -->
 
+## 작업 전에 먼저 읽을 것
+
+Codex도 작업을 시작하기 전에 [CLAUDE.md](CLAUDE.md)와 [docs/STATUS.md](docs/STATUS.md)를 읽는다. CLAUDE.md의 §4 AI 윤리·치팅 라인, §5 컴플라이언스, §6 확인 없이 하지 마라(`vercel --prod`, 적용된 마이그레이션 수정, 운영 DB 직접 SQL 등), §7 검증 없이 끝 선언 금지는 Claude와 Codex 모두에게 같다. STATUS.md는 지금 구현된 것과 아닌 것의 기준이다. 사용자가 매번 설명하지 않아도 되게 하는 장치이며, 규칙을 바꿀 때는 CLAUDE.md 한 곳만 고친다.
+
 ## Claude·Codex 역할 분담
 
 Codex에서 작업할 때도 같은 기준이다. 자세한 표는 [CLAUDE.md §10](CLAUDE.md). 요약: 큰 변경은 상대 도구로 교차 리뷰하고, 단순 반복은 Codex, 설계·제품·디자인 판단은 Claude가 맡는다. 상대 도구를 쓸 수 없으면 건너뛰고 진행한다.
