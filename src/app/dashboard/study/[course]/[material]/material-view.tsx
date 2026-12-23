@@ -6,13 +6,14 @@ import { createPortal } from "react-dom";
 import type { CoreSummaryT } from "@/lib/core-summary";
 import type { SummarizeOutputT } from "@/lib/schemas";
 import { ChatPanel } from "./chat-panel";
+import { PdfLoading } from "./pdf-loading";
 import { SplitControl, useSplitView } from "./split-control";
 import { SummaryPane } from "./summary-column";
 
 // react-pdf는 클라이언트 전용 (SSR 평가 시 DOMMatrix 터짐) — ssr:false로만 로드.
 const PdfCanvasViewer = dynamic(
   () => import("./pdf-canvas-viewer").then((m) => m.PdfCanvasViewer),
-  { ssr: false },
+  { ssr: false, loading: () => <PdfLoading /> },
 );
 
 /**

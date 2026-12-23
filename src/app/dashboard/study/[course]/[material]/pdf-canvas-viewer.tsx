@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
+import { PdfLoading } from "./pdf-loading";
 
 // Turbopack에서 same-origin 200으로 emit됨이 스텝 0에서 검증된 패턴 — 모듈 스코프 1회.
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
@@ -95,7 +96,7 @@ export function PdfCanvasViewer({
     >
       <Document
         file={src}
-        loading={null}
+        loading={<PdfLoading />}
         error={null}
         onLoadSuccess={(doc) => setNumPages(doc.numPages)}
         onLoadError={(err) => {
