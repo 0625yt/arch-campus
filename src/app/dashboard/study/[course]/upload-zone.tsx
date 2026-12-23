@@ -2,6 +2,7 @@
 
 import { CloudUpload } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { type DragEvent, useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/modal";
 import { OperationReport } from "@/components/operation-report";
@@ -106,6 +107,7 @@ export function UploadZone({
   // The finalize APIs take an optional uuid, so "no course" is sent as a missing field.
   const courseField = courseId ?? undefined;
   const courseRoute = courseId ?? "unassigned";
+  const router = useRouter();
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -407,6 +409,8 @@ export function UploadZone({
 
       pingActiveJobs();
       pingSidebarCourses();
+      // The 과목 미분류 page lists uploads from the server; show the new ones at once.
+      if (!courseId) router.refresh();
       setUploaded([
         {
           filename: `${primary.filename} 외 ${sources.length - 1}개`,
@@ -468,6 +472,8 @@ export function UploadZone({
     if (okList.length > previousUploads.length) {
       pingActiveJobs();
       pingSidebarCourses();
+      // The 과목 미분류 page lists uploads from the server; show the new ones at once.
+      if (!courseId) router.refresh();
     }
     if (okList.length === 0) {
       setErrorMsg(failList[0]?.reason ?? "모두 실패했어요");
