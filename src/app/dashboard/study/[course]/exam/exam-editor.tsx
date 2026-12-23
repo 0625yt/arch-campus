@@ -80,7 +80,7 @@ export function ExamEditor({
   const manualDetailsRef = useRef<HTMLDetailsElement>(null);
   const [allowPartial, setAllowPartial] = useState(false);
   const [jobId, setJobId] = useState<string | null>(null);
-  const { job } = useJob(jobId);
+  const { job, error: jobError } = useJob(jobId);
   const dirty = JSON.stringify(profile) !== saved;
   const needsImport = instructionText.trim() !== profile.professorInstructions.trim();
   const composition = effectiveExamComposition(profile);
@@ -102,7 +102,10 @@ export function ExamEditor({
   const scopeActions = !profile.items.length && selectedScope.length > 0 && !needsImport;
   const scopeHref = `/dashboard/quiz?examCourse=${courseId}${examId ? `&examId=${examId}` : ""}`;
   const working =
-    busy || (jobId !== null && !["done", "error", "cancelled"].includes(job?.status ?? "pending"));
+    busy ||
+    (jobId !== null &&
+      !jobError &&
+      !["done", "error", "cancelled"].includes(job?.status ?? "pending"));
   const canCloseImport = hasSettings && !analysisPending && !working;
   function updateInstructionDraft(text: string) {
     setInstructionText(text);
@@ -180,6 +183,10 @@ export function ExamEditor({
     if (job?.status === "error" || job?.status === "cancelled")
       setError(job.errorMessage ?? "생성을 완료하지 못했어요.");
   }, [job, router]);
+  useEffect(() => {
+    if (jobError)
+      setError("진행 상황을 불러오지 못했어요. 새로고침하면 결과를 다시 확인할 수 있어요.");
+  }, [jobError]);
 
   const change = (patch: Partial<CourseExamProfileT>) => {
     setProfile((p) => ({ ...p, ...patch }));

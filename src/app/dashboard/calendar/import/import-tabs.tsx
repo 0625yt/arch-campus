@@ -94,7 +94,8 @@ export function ImportTabs({
             <span className="wght-560 text-[var(--color-apple-ink)]">
               {existingCourseCount}과목
             </span>
-            이 등록되어 있어요. 새 시간표 이미지를 올리면 확인 후 이 학기 시간표 전체가 새 시간표로 바뀌어요. 새 시간표에 없는 과목의 수업 일정은 빠져요.
+            이 등록되어 있어요. 새 시간표 이미지를 올리면 확인 후 이 학기 시간표 전체가 새 시간표로
+            바뀌어요. 새 시간표에 없는 과목의 수업 일정은 빠져요.
           </p>
         </div>
       )}
