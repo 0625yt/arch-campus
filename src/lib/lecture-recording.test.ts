@@ -6,6 +6,7 @@ import {
   groundLectureNotes,
   kstMonthStartIso,
   type LectureNotesModelT,
+  lectureMonthlyMinutesFor,
   materialsToPrompt,
   mergeTranscripts,
   normalizeAudioMime,
@@ -102,6 +103,12 @@ describe("audio validation", () => {
     expect(readAudioRetentionDays(undefined)).toBe(0);
     expect(readAudioRetentionDays("30")).toBe(30);
     expect(readAudioRetentionDays("999")).toBe(0);
+  });
+
+  it("gives the free plan 0 server minutes once billing opens, and keeps the beta allowance", () => {
+    expect(lectureMonthlyMinutesFor("free", true, "300")).toBe(300);
+    expect(lectureMonthlyMinutesFor("free", false, "300")).toBe(0);
+    expect(lectureMonthlyMinutesFor("plus", false, "300")).toBe(300);
   });
 });
 

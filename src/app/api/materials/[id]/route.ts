@@ -128,7 +128,7 @@ export async function DELETE(
   // Storage path 미리 조회 — DB 지운 다음엔 못 찾음
   const { data: row, error: fetchErr } = await admin
     .from("materials")
-    .select("storage_path")
+    .select("storage_path, original_storage_path, upload_sources")
     .eq("id", id)
     .eq("owner_id", ownerId)
     .maybeSingle();
@@ -156,10 +156,23 @@ export async function DELETE(
     return NextResponse.json({ ok: false, error: "자료를 찾을 수 없어요" }, { status: 404 });
   }
 
-  // Storage 정리 — 실패해도 DB 트랜잭션은 이미 완료됐고 사용자 화면에선 사라짐
-  if (row.storage_path) {
-    await deleteMaterialFile(row.storage_path, ownerId);
+  // Storage 정리 — 실패해도 DB 트랜잭션은 이미 완료됐고 사용자 화면에선 사라짐.
+  // 변환 전 원본과 합치기 전 파일도 지운다: 남으면 저장 용량에 계속 잡힌다(과목 일괄 삭제와 같은 규칙).
+  const paths = new Set<string>();
+  if (row.storage_path) paths.add(row.storage_path);
+  if (row.original_storage_path) paths.add(row.original_storage_path);
+  if (Array.isArray(row.upload_sources)) {
+    for (const source of row.upload_sources) {
+      if (
+        source &&
+        typeof source === "object" &&
+        "storagePath" in source &&
+        typeof source.storagePath === "string"
+      )
+        paths.add(source.storagePath);
+    }
   }
+  await Promise.allSettled([...paths].map((path) => deleteMaterialFile(path, ownerId)));
 
   // 감사 로그 (fire-and-forget) — PIPA 24h 대응
   const auditCtx = pickRequestContext(req);

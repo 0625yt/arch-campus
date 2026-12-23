@@ -5,12 +5,12 @@ import {
   type AssignmentChatRequestT,
 } from "@/lib/assignment-chat";
 import { estimateCost, generate, getModelVendor } from "@/lib/claude";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import { loadPrompt } from "@/lib/prompts";
 import { sanitizeForPrompt } from "@/lib/sanitize";
 import { parseModelJson } from "@/lib/schemas";
 import { compactToolText } from "@/lib/services/tool-prompt-history";
 import { prepareWizardSources } from "@/lib/services/wizard-sources";
-import { getAdminSupabase } from "@/lib/supabase/admin";
 import type { ToolJob } from "@/lib/tool-conversations";
 
 export async function runAssignmentChat(
@@ -100,22 +100,19 @@ export async function runAssignmentChat(
     valid = true;
     return output;
   } finally {
-    const { error } = await getAdminSupabase()
-      .from("generations")
-      .insert({
-        owner_id: ownerId,
-        tool: "assignment-chat",
-        model_id: result.modelId,
-        model_provider: getModelVendor(result.modelId),
-        input_tokens: result.usage.inputTokens,
-        output_tokens: result.usage.outputTokens,
-        cache_read_tokens: result.usage.cacheReadTokens,
-        cache_creation_tokens: result.usage.cacheCreationTokens,
-        cost_usd: estimateCost(result.usage, result.modelId),
-        status: valid ? "ok" : "error",
-        payload: { phase: input.mode },
-      });
-    if (error) console.warn("[assignment-chat] usage log failed", error.message);
+    await logGenerationUsage({
+      owner_id: ownerId,
+      tool: "assignment-chat",
+      model_id: result.modelId,
+      model_provider: getModelVendor(result.modelId),
+      input_tokens: result.usage.inputTokens,
+      output_tokens: result.usage.outputTokens,
+      cache_read_tokens: result.usage.cacheReadTokens,
+      cache_creation_tokens: result.usage.cacheCreationTokens,
+      cost_usd: estimateCost(result.usage, result.modelId),
+      status: valid ? "ok" : "error",
+      payload: { phase: input.mode },
+    });
   }
 }
 

@@ -248,6 +248,10 @@ export interface Database {
           cost_usd: number;
         }>;
       };
+      owner_storage_bytes: {
+        Args: { p_owner_id: string };
+        Returns: number;
+      };
       lecture_seconds_used: {
         Args: {
           p_owner_id: string;

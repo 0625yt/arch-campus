@@ -1,4 +1,5 @@
 import { after, NextResponse } from "next/server";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { enqueueJob, markJobDone, markJobError, markJobRunning } from "@/lib/data/jobs";
 import { ParserRejectedError, parseDocument } from "@/lib/parsers";
@@ -6,6 +7,7 @@ import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
 import { inferSemester } from "@/lib/semester";
 import { runSyllabusExtraction } from "@/lib/services/syllabus";
 import { storeMaterialFile } from "@/lib/storage";
+import { StorageQuotaError } from "@/lib/storage-quota";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -38,7 +40,7 @@ export async function POST(
 
   const uploadBlock = await guardRateLimit("upload", ownerId);
   if (uploadBlock) return uploadBlock;
-  const aiBlock = await guardRateLimit("ai", ownerId);
+  const aiBlock = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.calendar });
   if (aiBlock) return aiBlock;
 
   let form: FormData;
@@ -69,7 +71,7 @@ export async function POST(
   } catch (e) {
     return NextResponse.json(
       { ok: false, error: e instanceof Error ? e.message : "업로드 실패" },
-      { status: 500 },
+      { status: e instanceof StorageQuotaError ? e.status : 500 },
     );
   }
 

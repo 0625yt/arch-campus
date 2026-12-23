@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { upsertAttemptResults } from "@/lib/data/attempts";
 import { ensureReviewCards } from "@/lib/data/reviews";
@@ -128,7 +129,7 @@ export async function POST(
 
   const base = gradeQuiz([target], [body.answer as SubmittedAnswer]);
   if (needsLlmGrading(base, [target])) {
-    const blocked = await guardRateLimit("ai", ownerId);
+    const blocked = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.small });
     if (blocked) return blocked;
   }
   // ★ 최종 제출(/submit)과 동일한 판정을 위해 여기서도 LLM 보조 채점을 적용.

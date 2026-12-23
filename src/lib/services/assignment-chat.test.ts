@@ -9,7 +9,13 @@ vi.mock("@/lib/claude", () => ({
   getModelVendor: () => "google",
 }));
 vi.mock("@/lib/supabase/admin", () => ({
-  getAdminSupabase: () => ({ from: () => ({ insert: async () => ({ error: null }) }) }),
+  getAdminSupabase: () => ({
+    from: () => ({
+      insert: () => ({
+        select: () => ({ single: async () => ({ data: { id: "generation" }, error: null }) }),
+      }),
+    }),
+  }),
 }));
 
 it("grounds handoff conditions only in the instructor brief or the student, and corrects citation pages", async () => {

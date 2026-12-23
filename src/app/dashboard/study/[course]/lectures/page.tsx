@@ -54,7 +54,9 @@ export default async function LectureListPage({
         inApp={(await searchParams).record === "1" ? true : undefined}
       />
       <p className="mt-3 px-1 text-[14px] text-fg-muted">
-        이번 달 받아쓰기 {usage.limitMinutes}분 중 {usage.remainingMinutes}분 남았어요
+        {usage.limitMinutes === 0
+          ? "지금 요금제에는 녹음 파일 받아쓰기가 없어요. 받아쓴 글(txt)은 올릴 수 있어요."
+          : `이번 달 받아쓰기 ${usage.limitMinutes}분 중 ${usage.remainingMinutes}분 남았어요`}
       </p>
 
       <RefreshWhile active={recordings.some((rec) => rec.status === "processing")} />

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { getAttemptResults, upsertAttemptResults } from "@/lib/data/attempts";
 import { ensureReviewCards, rateUnratedDueCards } from "@/lib/data/reviews";
@@ -205,7 +206,7 @@ export async function POST(
 
   const baseGraded = gradeQuiz(questionsToGrade, answersToGrade);
   if (needsLlmGrading(baseGraded, questionsToGrade)) {
-    const blocked = await guardRateLimit("ai", ownerId);
+    const blocked = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.grade });
     if (blocked) return blocked;
   }
   const graded = await gradeWithLlmAssist(baseGraded, questionsToGrade, { ownerId, quizId }).catch(

@@ -8,6 +8,7 @@ import {
   getModelIdFor,
   getModelVendor,
 } from "@/lib/claude";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { extractPdfTablesByHeader } from "@/lib/parsers/pdf-grid";
 import { loadPrompt } from "@/lib/prompts";
@@ -601,8 +602,7 @@ async function logGeneration(opts: {
   errorMessage?: string;
   payload?: Record<string, unknown>;
 }): Promise<void> {
-  const admin = getAdminSupabase();
-  const { error } = await admin.from("generations").insert({
+  await logGenerationUsage({
     owner_id: opts.ownerId,
     material_id: opts.materialId,
     tool: "syllabus",
@@ -617,7 +617,6 @@ async function logGeneration(opts: {
     error_message: opts.errorMessage ?? null,
     payload: opts.payload ?? {},
   });
-  if (error) console.error("generations 기록 실패:", error.message);
 }
 
 function errorMessage(error: unknown): string {

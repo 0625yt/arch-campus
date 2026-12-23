@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { tryGetOwnerId } from "@/lib/auth";
 import { examFail, examFailure, examHeaders } from "@/lib/course-exam-http";
 import { getExamCourse } from "@/lib/data/course-exams";
@@ -20,7 +21,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!z.uuid().safeParse(id).success) return examFail("과목 주소를 확인해주세요.", 400);
   try {
     await getExamCourse(owner, id);
-    const blocked = await guardRateLimit("ai", owner);
+    const blocked = await guardRateLimit("ai", owner, { aiReserveUsd: AI_RESERVE_USD.wizard });
     if (blocked) return blocked;
     let text: string;
     let warnings: string[] = [];

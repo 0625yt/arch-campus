@@ -43,6 +43,8 @@ export interface AiBudgetReservation {
 export async function reserveMonthlyAiBudget(options: {
   ownerId: string;
   now?: Date;
+  /** 이 요청의 예상 비용. 없으면 AI_REQUEST_RESERVE_USD(기본 $0.10). */
+  reserveUsd?: number;
 }): Promise<AiBudgetReservation> {
   const budgetUsd = readMonthlyBudgetUsd();
   const now = options.now ?? new Date();
@@ -51,7 +53,12 @@ export async function reserveMonthlyAiBudget(options: {
     return { allowed: true, spentUsd: 0, reservedUsd: 0, resetsAt: window.resetsAt };
   }
 
-  const reserveUsd = readAiRequestReserveUsd();
+  const reserveUsd =
+    options.reserveUsd !== undefined &&
+    Number.isFinite(options.reserveUsd) &&
+    options.reserveUsd >= 0.001
+      ? Math.min(10, options.reserveUsd)
+      : readAiRequestReserveUsd();
   const expiresAt = new Date(now.getTime() + 30 * 60 * 1000).toISOString();
   const admin = getAdminSupabase();
   const { data, error } = await admin.rpc("reserve_monthly_ai_budget", {
