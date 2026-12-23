@@ -11,10 +11,12 @@ const QUIZ_ID = "00000000-0000-4000-8000-0000000000e1";
 export default async function ReviewTodayPreviewPage({
   searchParams,
 }: {
-  searchParams: Promise<{ empty?: string }>;
+  searchParams: Promise<{ empty?: string; kind?: string }>;
 }) {
   if (process.env.NODE_ENV === "production") notFound();
-  if ((await searchParams).empty === "1")
+  const params = await searchParams;
+  const memory = params.kind === "memory";
+  if (params.empty === "1")
     return (
       <TodaySessionView
         session={{ total: 0, waitingTwins: 0, nextDueAt: "2026-12-22T15:00:00.000Z" }}
@@ -54,10 +56,10 @@ export default async function ReviewTodayPreviewPage({
 
   return (
     <TodaySessionView
-      session={{ total: 3, waitingTwins: 1, nextDueAt: null }}
+      session={{ total: 9, waitingTwins: 1, nextDueAt: null }}
       current={{
         block: {
-          kind: "retry",
+          kind: memory ? "memory" : "retry",
           quizId: QUIZ_ID,
           title: quiz.title,
           questionIds: [1],
@@ -71,6 +73,13 @@ export default async function ReviewTodayPreviewPage({
           quizId: "00000000-0000-4000-8000-0000000000e2",
           title: "이산수학 5장 확인 문제",
           questionIds: [2],
+          inExam: false,
+        },
+        {
+          kind: memory ? "retry" : "memory",
+          quizId: "00000000-0000-4000-8000-0000000000e3",
+          title: "운영체제 3장 프로세스 스케줄링",
+          questionIds: [1, 2, 3, 4, 5],
           inExam: false,
         },
       ]}

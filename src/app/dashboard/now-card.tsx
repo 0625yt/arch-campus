@@ -25,6 +25,7 @@ export function NowCard({
 }: {
   courses: CourseListItem[];
   now: Date;
+  /** Questions in today's review (wrong-answer loop and due cards together). */
   dueReviewCount: number;
   dueCourses?: GapCourseDue[];
   hasTimetable: boolean;
@@ -295,13 +296,16 @@ function Scene({
             bigLabel="남았어요"
           />
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <Link href="/dashboard/review" className={`${PRIMARY} ${primary}`}>
+            <Link
+              href={dueReviewCount > 0 ? "/dashboard/review/today" : "/dashboard/review"}
+              className={`${PRIMARY} ${primary}`}
+            >
               복습하기
             </Link>
             {dueReviewCount > 0 && (
               <p className="text-[14px] text-fg-muted">
-                오늘 복습할 카드{" "}
-                <span className="wght-600 tabular-nums text-fg">{dueReviewCount}장</span>
+                오늘 복습{" "}
+                <span className="wght-600 tabular-nums text-fg">{dueReviewCount}문제</span>
               </p>
             )}
           </div>
@@ -320,8 +324,8 @@ function Scene({
               과목 자료
             </Link>
             {dueReviewCount > 0 && (
-              <Link href="/dashboard/review" className={`${SOFT} ${soft}`}>
-                복습 {dueReviewCount}장
+              <Link href="/dashboard/review/today" className={`${SOFT} ${soft}`}>
+                오늘 복습 {dueReviewCount}문제
               </Link>
             )}
           </div>
@@ -340,8 +344,8 @@ function Scene({
               일정 보기
             </Link>
             {dueReviewCount > 0 && (
-              <Link href="/dashboard/review" className={`${SOFT} ${soft}`}>
-                복습 {dueReviewCount}장
+              <Link href="/dashboard/review/today" className={`${SOFT} ${soft}`}>
+                오늘 복습 {dueReviewCount}문제
               </Link>
             )}
           </div>

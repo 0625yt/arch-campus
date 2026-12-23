@@ -44,11 +44,11 @@ export function PageHeader({
 }
 
 const REVIEW_TABS = [
-  { key: "review", href: "/dashboard/review", label: "오답 복습" },
+  { key: "review", href: "/dashboard/review", label: "복습" },
   { key: "quiz", href: "/dashboard/quiz", label: "내 문제" },
 ] as const;
 
-/** 복습 메뉴 안의 두 화면(오답 복습 · 내 문제)을 오가는 탭. */
+/** 복습 메뉴 안의 두 화면(복습 · 내 문제)을 오가는 탭. */
 export function ReviewSectionTabs({ current }: { current: "review" | "quiz" }) {
   return (
     <nav

@@ -11,12 +11,14 @@ import {
   parseAcademicTermKey,
 } from "@/lib/academic";
 import { tryGetOwnerId } from "@/lib/auth";
+import { buildDailyReview } from "@/lib/daily-review";
 import { listWrongItems, type WrongItem } from "@/lib/data/attempts";
 import { listReviewQueue, type ReviewQueueItem } from "@/lib/data/reviews";
 import { getExamFocus, listLoopItems } from "@/lib/data/wrong-loop";
 import { kstDateKey } from "@/lib/kst";
 import { getAdminSupabase } from "@/lib/supabase/admin";
-import { buildTodaySession, groupLoopByTopic, type LoopTopic } from "@/lib/wrong-loop";
+import { groupLoopByTopic, type LoopTopic } from "@/lib/wrong-loop";
+import { DailyReviewHero } from "./daily-review-hero";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +49,7 @@ function ReviewLoadError({ retryHref }: { retryHref: string }) {
   return (
     <AppleShell width="wide">
       <ReviewSectionTabs current="review" />
-      <PageHeader title="오답 복습" />
+      <PageHeader title="복습" />
       <section role="alert" className="mt-5 glass-card rounded-[18px] p-5 sm:p-6">
         <h2 className="text-lg wght-620 text-fg">복습 목록을 불러오지 못했어요</h2>
         <p className="mt-1.5 text-sm text-fg-muted">
@@ -66,10 +68,16 @@ function termName(key: string) {
   return term ? academicTermLabel(term.year, term.term) : "학기 미지정";
 }
 
-function folderStatus(ready: number, upcoming: number) {
-  return [ready > 0 && `지금 복습 ${ready}문제`, upcoming > 0 && `예정 ${upcoming}문제`]
-    .filter(Boolean)
-    .join(" · ");
+function folderStatus(today: number, wrong: number, upcoming: number) {
+  return (
+    [
+      today > 0 && `오늘 복습 ${today}문제`,
+      wrong > 0 && `남은 오답 ${wrong}`,
+      upcoming > 0 && `예정 ${upcoming}`,
+    ]
+      .filter(Boolean)
+      .join(" · ") || "오늘은 복습할 문제가 없어요"
+  );
 }
 
 export default async function ReviewPage({
@@ -126,22 +134,30 @@ export default async function ReviewPage({
   const courseName = (id: string) => known.get(id)?.name ?? "과목 미지정";
   const now = Date.now();
   const isDue = (item: ReviewQueueItem) => Date.parse(item.dueAt) <= now;
-  const courseFolders = new Map<string, { ready: Set<string>; upcoming: number }>();
+  const courseFolders = new Map<string, { today: number; wrong: number; upcoming: number }>();
   function folderStats(courseId: string | null) {
     const id = folderOf(courseId);
     const existing = courseFolders.get(id);
     if (existing) return existing;
-    const stats = { ready: new Set<string>(), upcoming: 0 };
+    const stats = { today: 0, wrong: 0, upcoming: 0 };
     courseFolders.set(id, stats);
     return stats;
   }
-  for (const item of allItems) {
-    folderStats(item.courseId).ready.add(`${item.quizId}:${item.questionId}`);
-  }
+  for (const item of allItems) folderStats(item.courseId).wrong++;
   for (const item of allQueue) {
+    // A course with only due cards still needs its folder: today's review counts it.
     const stats = folderStats(item.courseId);
-    if (isDue(item)) stats.ready.add(`${item.quizId}:${item.questionId}`);
-    else stats.upcoming++;
+    if (!isDue(item)) stats.upcoming++;
+  }
+  for (const item of loopItems) folderStats(item.courseId);
+  for (const [id, stats] of courseFolders) {
+    const inCourse = (item: { courseId: string | null }) => folderOf(item.courseId) === id;
+    stats.today = buildDailyReview(
+      loopItems.filter(inCourse),
+      allQueue.filter(inCourse),
+      examFocus,
+      now,
+    ).total;
   }
 
   const termKey =
@@ -160,8 +176,10 @@ export default async function ReviewPage({
   const matchesFolder = (id: string) =>
     (!termKey || termOf(id) === termKey) && (!selected || id === selected);
   const inFolder = (item: { courseId: string | null }) => matchesFolder(folderOf(item.courseId));
-  const readyCount = [...courseFolders].reduce(
-    (count, [id, stats]) => (matchesFolder(id) ? count + stats.ready.size : count),
+  // Today's review always covers every course: it is one queue, opened from one place.
+  const daily = buildDailyReview(loopItems, allQueue, examFocus, now);
+  const folderToday = [...courseFolders].reduce(
+    (count, [id, stats]) => (matchesFolder(id) ? count + stats.today : count),
     0,
   );
   const items = allItems.filter(inFolder);
@@ -172,24 +190,15 @@ export default async function ReviewPage({
   const upcomingGroups = groupQueue(upcomingItems, true);
   const wrongGroups = groupWrongItems(items);
   const loopInFolder = loopItems.filter(inFolder);
-  const today = buildTodaySession(loopInFolder, examFocus, now);
   const loopTopics = groupLoopByTopic(loopInFolder, examFocus, now).filter(
     (topic) => topic.remaining > 0 || topic.graduated > 0,
   );
-  const nextDue = dueGroups[0];
   const nextWrong = wrongGroups[0];
   const nextUpcoming = upcomingGroups[0];
   const hasItems = items.length > 0 || reviewQueue.length > 0 || loopInFolder.length > 0;
-  const termFolders = new Map<string, { courses: number; ready: number; upcoming: number }>();
-  for (const [id, stats] of courseFolders) {
-    const key = termOf(id);
-    const current = termFolders.get(key) ?? { courses: 0, ready: 0, upcoming: 0 };
-    current.courses += 1;
-    current.ready += stats.ready.size;
-    current.upcoming += stats.upcoming;
-    termFolders.set(key, current);
-  }
-  const sortedTerms = [...termFolders].sort(([left], [right]) => {
+  const termFolders = new Set<string>();
+  for (const id of courseFolders.keys()) termFolders.add(termOf(id));
+  const sortedTerms = [...termFolders].sort((left, right) => {
     const a = parseAcademicTermKey(left);
     const b = parseAcademicTermKey(right);
     return a && b ? compareAcademicTerms(a, b) : Number(!a) - Number(!b);
@@ -238,85 +247,24 @@ export default async function ReviewPage({
 
       {hasItems && (selected || termKey) && (
         <dl className="glass-card home-glass mt-5 grid grid-cols-3 divide-x divide-line rounded-[22px]">
-          <ReviewStat label="지금 복습" value={readyCount} />
+          <ReviewStat label="오늘 복습" value={folderToday} />
           <ReviewStat label="복습 예정" value={upcomingItems.length} />
           <ReviewStat label="남은 오답" value={items.length} />
         </dl>
       )}
 
-      {today.total > 0 && (
-        <section
-          aria-labelledby="loop-today-title"
-          className="glass-card home-glass mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[28px] px-5 py-5 sm:px-7"
-        >
-          <div className="min-w-0">
-            <h2 id="loop-today-title" className="text-[14px] wght-600 text-accent">
-              오답 졸업
-            </h2>
-            <p className="mt-1 text-[15px] text-fg-muted">
-              어제 틀린 문제와 며칠 전 다시 맞힌 문제의 비슷한 새 문제예요.
-            </p>
-          </div>
-          <Link href="/dashboard/review/today" className={primaryAction}>
-            오늘 다시 풀 문제 {today.total}개 <ArrowRight aria-hidden size={15} />
-          </Link>
-        </section>
-      )}
-
       {hasItems && !selected && (
-        <section
-          aria-label="다음 복습"
-          className="glass-card home-glass mt-5 rounded-[28px] px-5 pb-5 pt-5 sm:px-7 sm:pb-6 sm:pt-6"
-        >
-          <p className="text-[14px] wght-600 text-accent">
-            {nextDue ? "지금 복습" : nextWrong ? "다시 풀 오답" : "다음 복습"}
-          </p>
-          <div className="mt-1 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-            <div className="min-w-0">
-              <p className="flex items-baseline gap-1.5 text-fg">
-                <span className="text-[48px] leading-none wght-600 tabular-nums tracking-[-0.03em]">
-                  {readyCount}
-                </span>
-                <span className="text-[16px] wght-500 text-fg-muted">문제</span>
-              </p>
-              <h2 className="mt-2 break-words text-[18px] leading-snug wght-600 text-fg">
-                {nextDue?.title ?? nextWrong?.title ?? nextUpcoming?.title}
-              </h2>
-              <p className="mt-1 text-[14px] text-fg-muted">
-                {nextUpcoming ? (
-                  <>
-                    다음 예정{" "}
-                    <time dateTime={nextUpcoming.dueAt}>
-                      {dateFormat.format(new Date(nextUpcoming.dueAt))}
-                    </time>
-                    , 남은 오답 {items.length}문제
-                  </>
-                ) : (
-                  `남은 오답 ${items.length}문제`
-                )}
-              </p>
-            </div>
-            {nextDue ? (
-              <Link href={`/dashboard/quiz/${nextDue.quizId}/review`} className={primaryAction}>
-                복습 시작 <ArrowRight aria-hidden size={15} />
-              </Link>
-            ) : nextWrong ? (
-              <Link href={`/dashboard/quiz/${nextWrong.quizId}/wrong`} className={primaryAction}>
-                오답 다시 풀기 <ArrowRight aria-hidden size={15} />
-              </Link>
-            ) : nextUpcoming ? (
-              <Link
-                href={reviewHref(
-                  termOf(folderOf(nextUpcoming.courseId)),
-                  folderOf(nextUpcoming.courseId),
-                )}
-                className={textAction}
-              >
-                예정 목록 보기 <ArrowRight aria-hidden size={15} />
-              </Link>
-            ) : null}
-          </div>
-        </section>
+        <DailyReviewHero
+          daily={daily}
+          wrongCount={items.length}
+          nextWrong={nextWrong ? { title: nextWrong.title, quizId: nextWrong.quizId } : null}
+          upcomingHref={
+            nextUpcoming
+              ? reviewHref(termOf(folderOf(nextUpcoming.courseId)), folderOf(nextUpcoming.courseId))
+              : null
+          }
+          allCoursesNote={!!termKey}
+        />
       )}
 
       {!selected && hasItems && (
@@ -332,7 +280,9 @@ export default async function ReviewPage({
               .filter(([id]) => !termKey || termOf(id) === termKey)
               .sort(
                 ([a, sa], [b, sb]) =>
-                  sb.ready.size - sa.ready.size || courseName(a).localeCompare(courseName(b), "ko"),
+                  sb.today - sa.today ||
+                  sb.wrong - sa.wrong ||
+                  courseName(a).localeCompare(courseName(b), "ko"),
               )
               .map(([id, stats]) => (
                 <LearningFolderCard
@@ -341,8 +291,8 @@ export default async function ReviewPage({
                   name={courseName(id)}
                   detail={
                     termKey
-                      ? folderStatus(stats.ready.size, stats.upcoming)
-                      : `${termName(termOf(id))}, ${folderStatus(stats.ready.size, stats.upcoming)}`
+                      ? folderStatus(stats.today, stats.wrong, stats.upcoming)
+                      : `${termName(termOf(id))}, ${folderStatus(stats.today, stats.wrong, stats.upcoming)}`
                   }
                 />
               ))}
@@ -353,7 +303,7 @@ export default async function ReviewPage({
               className="mt-4 flex flex-wrap items-center gap-x-1 gap-y-1 px-1 text-[13px] text-fg-muted"
             >
               <span className="mr-1">학기별로 보기</span>
-              {sortedTerms.map(([key]) => (
+              {sortedTerms.map((key) => (
                 <Link key={key} href={reviewHref(key)} className={textAction}>
                   {termName(key)}
                 </Link>
@@ -364,7 +314,7 @@ export default async function ReviewPage({
       )}
 
       {selected && dueGroups.length > 0 && (
-        <QueueSection title="지금 복습할 문제" groups={dueGroups} />
+        <QueueSection title="오늘 다시 볼 문제" groups={dueGroups} />
       )}
       {selected && wrongGroups.length > 0 && (
         <section className="mt-7" aria-labelledby="remaining-mistakes">
@@ -408,7 +358,7 @@ export default async function ReviewPage({
       {!hasItems && (
         <section className="glass-card home-glass mt-6 rounded-[28px] px-5 py-9 sm:px-7">
           <h2 className="text-xl wght-600 text-fg">
-            {termKey ? "이 폴더에서 복습할 문제가 없어요" : "지금 복습할 문제가 없어요"}
+            {termKey ? "이 폴더에서 복습할 문제가 없어요" : "복습할 문제가 아직 없어요"}
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-fg-muted">
             문제를 풀고 틀린 문제가 생기면 여기에 모여요.

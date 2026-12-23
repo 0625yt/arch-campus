@@ -18,6 +18,7 @@ import { ExtractExamView } from "./extract-exam-view";
 import { GenerateButton, type SiblingMaterialOption } from "./generate-button";
 import { MaterialTabs } from "./material-tabs";
 import { MaterialView } from "./material-view";
+import { QuizAsk } from "./quiz-ask";
 import { ReplaceFailedMaterial } from "./replace-failed-material";
 import { ResummarizePanel } from "./resummarize-panel";
 import { SummarizeWithStyles } from "./summarize-with-styles";
@@ -118,6 +119,26 @@ export default async function MaterialDetailPage({
           }
         />
         {!isExamType && detail.summary && <SummaryScrollButtons bottomTargetId="generate" />}
+
+        {!isExamType &&
+          detail.summary &&
+          materialQuizzes.length === 0 &&
+          quizJob?.status !== "pending" &&
+          quizJob?.status !== "running" && (
+            <QuizAsk
+              courseSlug={courseLabel}
+              courseId={detail.course?.id}
+              materialId={detail.id}
+              materialTitle={detail.title}
+              materialType={detail.type}
+              siblingMaterials={siblingMaterials.map((s) => ({
+                id: s.id,
+                title: s.title,
+                type: s.type,
+              }))}
+              className="mt-6 fade-up fade-up-2"
+            />
+          )}
 
         {isExamType ? (
           extracted ? (

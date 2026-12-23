@@ -1,13 +1,20 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { AppleShell } from "@/components/apple-shell";
+import type { DailyReview, DailyReviewBlock } from "@/lib/daily-review";
+import { dailyBlockKey } from "@/lib/daily-review";
 import type { QuizSolveView } from "@/lib/data/quizzes";
-import type { LoopBlock, TodaySession } from "@/lib/wrong-loop";
 import { QuizSolver } from "../../quiz/[quizId]/quiz-solver";
 import { MakeTwinsButton } from "./make-twins-button";
 
 export const todayPath = "/dashboard/review/today";
-export const blockKey = (block: LoopBlock) => `${block.kind}:${block.quizId}`;
+export const blockKey = dailyBlockKey;
+
+const blockLabel: Record<DailyReviewBlock["kind"], string> = {
+  retry: "어제 틀린 문제",
+  twin: "비슷한 새 문제",
+  memory: "잊기 전에 다시",
+};
 
 const dateFormat = new Intl.DateTimeFormat("ko-KR", {
   month: "long",
@@ -20,15 +27,15 @@ const primaryAction =
 const textAction =
   "inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm wght-560 text-fg-muted hover:bg-surface-strong hover:text-fg";
 
-/** Today's loop session without data loading, so a preview can render it with fixtures. */
+/** Today's review session without data loading, so a preview can render it with fixtures. */
 export function TodaySessionView({
   session,
   current,
   others,
 }: {
-  session: Pick<TodaySession, "total" | "waitingTwins" | "nextDueAt">;
-  current: { block: LoopBlock; quiz: QuizSolveView } | null;
-  others: LoopBlock[];
+  session: Pick<DailyReview, "total" | "waitingTwins" | "nextDueAt">;
+  current: { block: DailyReviewBlock; quiz: QuizSolveView } | null;
+  others: DailyReviewBlock[];
 }) {
   const quiz = current?.quiz;
   return (
@@ -38,14 +45,14 @@ export function TodaySessionView({
           ← 복습
         </Link>
         <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h1 className="text-[24px] wght-620 text-fg sm:text-[28px]">오늘 다시 풀 문제</h1>
+          <h1 className="text-[24px] wght-620 text-fg sm:text-[28px]">오늘 복습</h1>
           {session.total > 0 && (
             <p className="text-[14px] wght-560 tabular-nums text-accent">{session.total}문제</p>
           )}
         </div>
         <p className="mt-1 text-[13px] leading-relaxed text-fg-muted">
-          틀린 문제는 다음 날 같은 문제로, 맞히면 며칠 뒤 비슷한 새 문제로 다시 나와요. 둘 다 맞히면
-          졸업이에요.
+          어제 틀린 문제, 비슷한 새 문제, 잊을 때가 된 문제를 한 번에 풀어요. 틀린 문제는 같은
+          문제와 비슷한 새 문제를 모두 맞히면 졸업이에요.
         </p>
       </header>
 
@@ -69,7 +76,7 @@ export function TodaySessionView({
         <>
           <div className="mb-4 flex flex-wrap items-center gap-2 text-[12px] wght-560">
             <span className="rounded-full bg-surface-strong px-2.5 py-1 text-fg">
-              {current.block.kind === "twin" ? "비슷한 새 문제" : "같은 문제 다시"}
+              {blockLabel[current.block.kind]}
             </span>
             {current.block.inExam && (
               <span className="rounded-full bg-[var(--color-urgent-soft)] px-2.5 py-1 text-[var(--color-urgent-strong)]">
@@ -77,7 +84,12 @@ export function TodaySessionView({
               </span>
             )}
           </div>
-          <QuizSolver quiz={quiz} scope="loop" continueHref={todayPath} />
+          <QuizSolver
+            key={blockKey(current.block)}
+            quiz={quiz}
+            scope={current.block.kind === "memory" ? "review" : "loop"}
+            continueHref={todayPath}
+          />
           {others.length > 0 && (
             <section aria-labelledby="next-blocks" className="mt-8">
               <h2 id="next-blocks" className="px-1 text-[16px] wght-600 text-fg">
@@ -91,7 +103,11 @@ export function TodaySessionView({
                       className="flex min-h-14 items-center justify-between gap-3 px-4 py-2.5 hover:bg-surface-strong"
                     >
                       <span className="min-w-0 break-words text-[14px] wght-560 text-fg">
-                        {block.kind === "twin" ? `비슷한 새 문제 · ${block.title}` : block.title}
+                        <span className="mr-1.5 text-[12px] wght-560 text-fg-muted">
+                          {blockLabel[block.kind]}
+                          <span className="sr-only"> · </span>
+                        </span>
+                        {block.title}
                       </span>
                       <span className="flex shrink-0 items-center gap-1 text-[13px] text-fg-muted">
                         {block.questionIds.length}문제 <ArrowRight aria-hidden size={14} />
@@ -107,14 +123,14 @@ export function TodaySessionView({
         session.waitingTwins === 0 && (
           <section className="glass-card home-glass rounded-[24px] px-5 py-9 text-center sm:px-7">
             <p className="text-[12px] wght-560 text-[var(--color-apple-success)]">오늘 몫 끝</p>
-            <h2 className="mt-3 text-xl wght-620 text-fg">오늘 다시 풀 문제를 다 풀었어요</h2>
+            <h2 className="mt-3 text-xl wght-620 text-fg">오늘 복습을 다 했어요</h2>
             <p className="mt-2 text-sm text-fg-muted">
               {session.nextDueAt
                 ? `다음 문제는 ${dateFormat.format(new Date(session.nextDueAt))}에 나와요.`
-                : "틀린 문제가 생기면 다음 날 여기에 모여요."}
+                : "문제를 풀면 틀린 문제와 다시 볼 문제가 다음 날부터 여기에 모여요."}
             </p>
             <Link className={`${primaryAction} mt-5`} href="/dashboard/review">
-              오답 노트 보기 <ArrowRight aria-hidden size={15} />
+              복습 목록 보기 <ArrowRight aria-hidden size={15} />
             </Link>
           </section>
         )

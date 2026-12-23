@@ -267,6 +267,7 @@ function QuizSession({
         mode: mode === "exam" ? mode : undefined,
         submissionId: examSubmissionId,
         durationMs: Date.now() - startedAt,
+        scope,
       };
 
       const res = await fetch(`/api/quiz/${quiz.id}/submit`, {
@@ -378,7 +379,8 @@ function QuizSession({
           onSubmit={onSubmit}
           onRequestExamSubmit={() => setSubmitDialogOpen(true)}
           questionRefs={questionRefs}
-          refreshOnSelfAssess={scope !== "loop"}
+          // Inside 오늘 복습 (continueHref) a refresh would rebuild the queue mid-block.
+          refreshOnSelfAssess={scope !== "loop" && !continueHref}
         />
       )}
 

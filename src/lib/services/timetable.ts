@@ -629,6 +629,47 @@ export async function confirmTimetable(input: {
   return { ok: true, insertedCourses, insertedEvents };
 }
 
+/**
+ * Before a replace, the courses of that term that the new timetable would take off the
+ * calendar: registered with class times but missing from the new list. Their materials and
+ * quizzes stay; only the weekly class times go.
+ */
+export async function previewTimetableReplace(input: {
+  ownerId: string;
+  termYear: number | null;
+  termLabel: string | null;
+  courseNames: string[];
+}): Promise<{ ok: true; removed: string[] } | { ok: false; error: string }> {
+  const semester = resolveTermBounds(input.termYear, input.termLabel);
+  const { data, error } = await getAdminSupabase()
+    .from("courses")
+    .select("name, schedule")
+    .eq("owner_id", input.ownerId)
+    .eq("category", "semester")
+    .eq("term_start", semester.termStart);
+  if (error) {
+    console.error("[timetable] replace preview failed");
+    return {
+      ok: false,
+      error: "지금 등록된 시간표를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
+    };
+  }
+  return { ok: true, removed: coursesLeftOut(data ?? [], input.courseNames) };
+}
+
+/** Registered courses with class times whose name is not in the incoming list. */
+export function coursesLeftOut(
+  registered: Array<{ name: string; schedule: unknown }>,
+  incomingNames: string[],
+): string[] {
+  const incoming = new Set(incomingNames.map(normalizedCourseName));
+  return registered
+    .filter((course) => Array.isArray(course.schedule) && course.schedule.length > 0)
+    .filter((course) => !incoming.has(normalizedCourseName(course.name)))
+    .map((course) => course.name)
+    .sort((a, b) => a.localeCompare(b, "ko"));
+}
+
 async function deleteEventIds(
   admin: ReturnType<typeof getAdminSupabase>,
   ownerId: string,

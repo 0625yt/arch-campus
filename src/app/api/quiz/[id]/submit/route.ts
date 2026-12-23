@@ -3,7 +3,7 @@ import { z } from "zod";
 import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { getAttemptResults, upsertAttemptResults } from "@/lib/data/attempts";
-import { ensureReviewCards } from "@/lib/data/reviews";
+import { ensureReviewCards, rateUnratedDueCards } from "@/lib/data/reviews";
 import { applyWrongLoop } from "@/lib/data/wrong-loop";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { guardRateLimit } from "@/lib/ratelimit";
@@ -49,6 +49,8 @@ const SubmitBody = z
     durationMs: z.number().int().nonnegative().optional(),
     mode: z.literal("exam").optional(),
     submissionId: z.string().uuid().optional(),
+    /** "review"/"loop": answered in 오늘 복습, so due cards left unrated move on by result. */
+    scope: z.enum(["quiz", "wrong", "review", "loop"]).optional(),
   })
   .refine(
     (body) => (body.mode === "exam" ? !!body.submissionId && !body.attemptId : !body.submissionId),
@@ -252,6 +254,19 @@ export async function POST(
       { ok: false, error: "시도 기록 실패 — 잠시 후 다시 시도해주세요." },
       { status: 500 },
     );
+  }
+
+  // Only cards that already exist move: a twin seeds none, but one rated by hand has one.
+  if (body.scope === "review" || body.scope === "loop") {
+    await rateUnratedDueCards({
+      ownerId,
+      quizId,
+      results: saved.results.map((result) => ({
+        questionId: result.questionId,
+        correct: result.correct || result.selfAssessment?.accepted === true,
+      })),
+      since: new Date(Date.now() - (body.durationMs ?? 0) - 60_000),
+    }).catch(() => console.error("[submit] review auto-rate failed"));
   }
 
   return submitResponse(saved, quiz.watermark, questions);
