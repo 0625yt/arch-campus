@@ -562,7 +562,7 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
         onDrop={onDrop}
         aria-busy={busy}
         className={cn(
-          "relative flex min-h-[132px] scroll-mt-24 sm:min-h-[176px] cursor-pointer flex-col items-center justify-center rounded-[22px] border-[1.5px] border-dashed px-5 py-6 text-center transition-colors focus-within:ring-2 focus-within:ring-[var(--color-accent)]",
+          "relative flex min-h-[84px] scroll-mt-24 sm:min-h-[176px] cursor-pointer flex-col items-center justify-center rounded-[22px] border-[1.5px] border-dashed px-4 py-4 sm:px-5 sm:py-6 text-center transition-colors focus-within:ring-2 focus-within:ring-[var(--color-accent)]",
           busy && "cursor-wait opacity-90",
           over
             ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]"
@@ -696,13 +696,22 @@ export function UploadZone({ courseId, period }: { courseId: string; period?: St
           </>
         ) : (
           <>
-            <span className="flex h-[52px] w-[52px] items-center justify-center rounded-[18px] bg-[var(--color-accent-soft)] text-[var(--color-accent)]">
-              <CloudUpload size={22} strokeWidth={1.8} />
+            {/* Phones: one compact row (icon + text) instead of a tall drop target, and no
+                "drag" wording since there is nothing to drag on a touch screen. */}
+            <span className="flex w-full items-center gap-3.5 text-left sm:flex-col sm:gap-0 sm:text-center">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-[var(--color-accent-soft)] text-[var(--color-accent)] sm:h-[52px] sm:w-[52px] sm:rounded-[18px]">
+                <CloudUpload size={22} strokeWidth={1.8} />
+              </span>
+              <span className="min-w-0 sm:mt-3">
+                <span className="block text-[16px] wght-600 text-fg">
+                  <span className="sm:hidden">파일 고르기</span>
+                  <span className="hidden sm:inline">끌어다 놓거나 눌러서 고르기</span>
+                </span>
+                <span className="mt-0.5 block break-keep text-[13px] text-fg-muted sm:mt-1">
+                  PDF, PPT, Word, 엑셀, 사진. 여러 개를 한 번에 올려도 돼요
+                </span>
+              </span>
             </span>
-            <p className="mt-3 text-[16px] wght-600 text-fg">끌어다 놓거나 눌러서 고르기</p>
-            <p className="mt-1 text-[13px] text-fg-muted">
-              PDF, PPT, Word, 엑셀, 사진. 여러 개를 한 번에 올려도 돼요
-            </p>
             <p className="mt-2 hidden text-[12px] text-fg-muted sm:block">
               파일당 60MB까지, 자료는 나만 볼 수 있어요. HWP는 변환 방법을 알려 드려요
             </p>

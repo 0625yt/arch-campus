@@ -305,19 +305,7 @@ export function MaterialsGrid({
                   <option value="unassigned">미분류</option>
                 </select>
               )}
-              <button type="button" onClick={exitSelectMode}>
-                취소 <X size={13} aria-hidden />
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={() => setSelectMode(true)}
-                disabled={filteredMaterials.length === 0}
-              >
-                <CheckCheck size={15} aria-hidden /> 선택 모드
-              </button>
+              {/* Bulk delete lives inside select mode, away from the search box (12/9 review). */}
               {allowPeriodActions && visibleMaterials.length > 0 && (
                 <button
                   type="button"
@@ -327,7 +315,18 @@ export function MaterialsGrid({
                   자료 전체 삭제
                 </button>
               )}
+              <button type="button" onClick={exitSelectMode}>
+                취소 <X size={13} aria-hidden />
+              </button>
             </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setSelectMode(true)}
+              disabled={filteredMaterials.length === 0}
+            >
+              <CheckCheck size={15} aria-hidden /> 선택 모드
+            </button>
           )}
         </div>
       </div>
