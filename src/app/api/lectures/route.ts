@@ -9,6 +9,7 @@ import {
   LECTURE_MAX_SECONDS,
   LECTURE_TITLE_MAX,
   LectureBookmarks,
+  lectureMonthlyMinutesFor,
   normalizeAudioMime,
   normalizeUploadedTranscript,
   TRANSCRIPT_FILE_MAX_BYTES,
@@ -17,6 +18,7 @@ import {
 } from "@/lib/lecture-recording";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { maskPersonalInfo } from "@/lib/sanitize";
+import { assertStorageQuota, StorageQuotaError } from "@/lib/storage-quota";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -121,6 +123,28 @@ export async function POST(req: Request) {
     .maybeSingle();
   if (!course)
     return NextResponse.json({ ok: false, error: "과목을 찾지 못했어요." }, { status: 404 });
+
+  if (body.uploadAudio) {
+    // No server minutes on this plan: do not take the file only to refuse it at processing.
+    if (lectureMonthlyMinutesFor() === 0) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "지금 요금제에는 녹음 파일 받아쓰기가 없어요. 받아쓴 글(txt)을 올리면 정리해 드려요.",
+        },
+        { status: 403 },
+      );
+    }
+    try {
+      await assertStorageQuota(ownerId, body.sizeBytes);
+    } catch (e) {
+      if (e instanceof StorageQuotaError) {
+        return NextResponse.json({ ok: false, error: e.message }, { status: e.status });
+      }
+      throw e;
+    }
+  }
 
   const id = randomUUID();
   const storagePath = body.uploadAudio ? `${ownerId}/${id}.${audioExtension(mime)}` : null;

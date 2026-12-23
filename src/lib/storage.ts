@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { assertStorageQuota } from "./storage-quota";
 import { getAdminSupabase } from "./supabase/admin";
 import { isOwnedMaterialPath } from "./upload-policy";
 
@@ -31,6 +32,7 @@ export async function storeMaterialFile(opts: {
 
   const arrayBuffer = await opts.file.arrayBuffer();
   const bytes = new Uint8Array(arrayBuffer);
+  await assertStorageQuota(opts.ownerId, bytes.byteLength);
   const mimeType =
     opts.mimeType ??
     ("type" in opts.file ? (opts.file as File).type : "") ??

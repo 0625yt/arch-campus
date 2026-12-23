@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { getAttemptResults } from "@/lib/data/attempts";
 import { ensureReviewCards } from "@/lib/data/reviews";
@@ -169,7 +170,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
             "O/X 판정뿐 아니라 논리적 근거 설명도 필요한 문항이에요. 근거를 함께 적어주세요.",
         };
       } else {
-        const blocked = await guardRateLimit("ai", loaded.ownerId);
+        const blocked = await guardRateLimit("ai", loaded.ownerId, {
+          aiReserveUsd: AI_RESERVE_USD.grade,
+        });
         if (blocked) return blocked;
         const assisted = await gradeWithLlmAssist(graded, [reference], {
           ownerId: loaded.ownerId,

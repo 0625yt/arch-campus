@@ -7,6 +7,7 @@ import {
   getModelIdFor,
   getModelVendor,
 } from "@/lib/claude";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { extractSahmyookTimetable, extractTimetableGrid } from "@/lib/parsers/pdf-grid";
 import { extractTimetableGridFromXlsx, extractXlsxLayout } from "@/lib/parsers/xlsx-grid";
@@ -827,8 +828,7 @@ async function logGeneration(opts: {
   errorMessage?: string;
   payload?: Record<string, unknown>;
 }): Promise<void> {
-  const admin = getAdminSupabase();
-  const { error } = await admin.from("generations").insert({
+  await logGenerationUsage({
     owner_id: opts.ownerId,
     material_id: opts.materialId,
     tool: "timetable",
@@ -843,5 +843,4 @@ async function logGeneration(opts: {
     error_message: opts.errorMessage ?? null,
     payload: opts.payload ?? {},
   });
-  if (error) console.error("generations 기록 실패:", error.message);
 }

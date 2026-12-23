@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import pLimit from "p-limit";
 import { z } from "zod";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { estimateCost, generate, getModelVendor } from "@/lib/claude";
 import {
   ANSWER_FORMATS,
@@ -14,6 +15,7 @@ import {
 } from "@/lib/course-exam";
 import { reserveMonthlyAiBudget } from "@/lib/data/ai-usage";
 import { getExamSources } from "@/lib/data/course-exams";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import { type JobView, markJobError, markJobRunning, recordJobCheckpoint } from "@/lib/data/jobs";
 import { commitMaterialJobResult } from "@/lib/data/material-job-result";
 import { ArithmeticClaim, verifyArithmeticClaims } from "@/lib/exam-arithmetic";
@@ -25,7 +27,6 @@ import { createExamDraftCache, type ExamDraftCache } from "@/lib/services/exam-d
 import { examPlanDigest } from "@/lib/services/exam-plan";
 import { type QuizMaterialInput, runQuizGeneration } from "@/lib/services/quiz";
 import { createSourceLocator } from "@/lib/source-grounding";
-import { getAdminSupabase } from "@/lib/supabase/admin";
 import { areNearDuplicateQuestions } from "@/lib/validate-quiz";
 
 const Alignment = z.object({
@@ -269,23 +270,21 @@ ${item.scenario ? `문제에 '가상 상황'임을 명시하고 이 조건을 st
             verdict.matchesFormat &&
             verdict.sourceSufficient &&
             verdict.answerComplete;
-          const logged = await getAdminSupabase()
-            .from("generations")
-            .insert({
-              owner_id: input.ownerId,
-              material_id: sources[0].materialId,
-              tool: "quiz-verify",
-              model_id: result.modelId,
-              model_provider: getModelVendor(result.modelId),
-              input_tokens: result.usage.inputTokens,
-              output_tokens: result.usage.outputTokens,
-              cache_read_tokens: result.usage.cacheReadTokens,
-              cache_creation_tokens: result.usage.cacheCreationTokens,
-              cost_usd: cost,
-              status: valid ? "ok" : "rejected",
-              payload: { examAlignment: true, number: item.number, verdict },
-            });
-          if (logged.error) throw new Error("검수 기록을 저장하지 못했어요.");
+          const logged = await logGenerationUsage({
+            owner_id: input.ownerId,
+            material_id: sources[0].materialId,
+            tool: "quiz-verify",
+            model_id: result.modelId,
+            model_provider: getModelVendor(result.modelId),
+            input_tokens: result.usage.inputTokens,
+            output_tokens: result.usage.outputTokens,
+            cache_read_tokens: result.usage.cacheReadTokens,
+            cache_creation_tokens: result.usage.cacheCreationTokens,
+            cost_usd: cost,
+            status: valid ? "ok" : "rejected",
+            payload: { examAlignment: true, number: item.number, verdict },
+          });
+          if (!logged.complete) throw new Error("검수 기록을 저장하지 못했어요.");
           if (valid) {
             selected = { question, assessment };
             break;
@@ -385,7 +384,11 @@ export async function runCourseExamJob(job: JobView) {
   const execution = { jobId: job.id, ownerId: job.ownerId, retryCount: job.retryCount };
   try {
     if (!(await markJobRunning(execution))) return;
-    if (job.retryCount > 0 && !(await reserveMonthlyAiBudget({ ownerId: job.ownerId })).allowed)
+    if (
+      job.retryCount > 0 &&
+      !(await reserveMonthlyAiBudget({ ownerId: job.ownerId, reserveUsd: AI_RESERVE_USD.exam }))
+        .allowed
+    )
       throw new Error("월간 AI 사용 한도에 도달했어요.");
     const courseId = z.uuid().parse(job.inputParams.courseId);
     const profile = CourseExamProfile.parse(job.inputParams.courseExamProfile);
@@ -456,30 +459,26 @@ export async function runCourseExamJob(job: JobView) {
       reason: built.report.missing.length ? "source-limited" : "complete",
     };
     // Calls were already billed by the draft and alignment services. This is a zero-cost aggregate record.
-    const logged = await getAdminSupabase()
-      .from("generations")
-      .insert({
-        owner_id: job.ownerId,
-        material_id: job.materialId,
-        tool: "quiz",
-        model_id: built.modelId,
-        model_provider: getModelVendor(built.modelId),
-        status: "ok",
-        input_tokens: 0,
-        output_tokens: 0,
-        cost_usd: 0,
-        payload: {
-          quizId: id,
-          examReport: built.report,
-          quality,
-          profileRevision: profile.revision,
-          examId: job.inputParams.examId ?? null,
-          cacheHits: built.cacheHits,
-        },
-      })
-      .select("id")
-      .single();
-    if (logged.error || !logged.data) throw new Error("출제 기록을 저장하지 못했어요.");
+    const logged = await logGenerationUsage({
+      owner_id: job.ownerId,
+      material_id: job.materialId,
+      tool: "quiz",
+      model_id: built.modelId,
+      model_provider: getModelVendor(built.modelId),
+      status: "ok",
+      input_tokens: 0,
+      output_tokens: 0,
+      cost_usd: 0,
+      payload: {
+        quizId: id,
+        examReport: built.report,
+        quality,
+        profileRevision: profile.revision,
+        examId: job.inputParams.examId ?? null,
+        cacheHits: built.cacheHits,
+      },
+    });
+    if (!logged.complete || !logged.id) throw new Error("출제 기록을 저장하지 못했어요.");
     const saved = await commitMaterialJobResult({
       execution,
       ownerId: job.ownerId,
@@ -487,7 +486,7 @@ export async function runCourseExamJob(job: JobView) {
       modelId: built.modelId,
       usage: built.usage,
       costUsd: built.costUsd,
-      generationId: logged.data.id,
+      generationId: logged.id,
       result: { quality },
       quiz: {
         id,

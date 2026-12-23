@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { ParserRejectedError, parseDocument } from "@/lib/parsers";
@@ -6,6 +7,7 @@ import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
 import { runExamExtract } from "@/lib/services/exam-extract";
 import { type Difficulty, runQuizGeneration } from "@/lib/services/quiz";
 import { storeMaterialFile } from "@/lib/storage";
+import { StorageQuotaError } from "@/lib/storage-quota";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -70,7 +72,7 @@ export async function POST(
 
   const uploadBlock = await guardRateLimit("upload", ownerId);
   if (uploadBlock) return uploadBlock;
-  const aiBlock = await guardRateLimit("ai", ownerId);
+  const aiBlock = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.material });
   if (aiBlock) return aiBlock;
 
   const contentType = req.headers.get("content-type") ?? "";
@@ -144,7 +146,7 @@ export async function POST(
   } catch (e) {
     return NextResponse.json(
       { ok: false, error: e instanceof Error ? e.message : "업로드 실패" },
-      { status: 500 },
+      { status: e instanceof StorageQuotaError ? e.status : 500 },
     );
   }
 
