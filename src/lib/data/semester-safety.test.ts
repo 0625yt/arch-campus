@@ -34,7 +34,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 vi.mock("./attempts", () => ({ listWrongItems: async () => [] }));
 vi.mock("./reviews", () => ({ listReviewQueue: async () => [] }));
-vi.mock("./wrong-loop", () => ({ countLoopDue: async () => 0 }));
+vi.mock("./wrong-loop", () => ({ listLoopItems: async () => [] }));
 
 import { getCourseSafetyDetail, getTodayOverview } from "./semester-safety";
 
