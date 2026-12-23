@@ -5,6 +5,7 @@ import { z } from "zod";
 import { estimateCost, generate, getModelVendor } from "@/lib/claude";
 import { type CourseExamProfileT, effectiveExamRequest, examCoverage } from "@/lib/course-exam";
 import { ExamStorageError, type getExamSources } from "@/lib/data/course-exams";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import { scopedExamSources } from "@/lib/exam-source";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { sanitizePromptField } from "@/lib/prompt-safety";
@@ -229,33 +230,30 @@ supported는 지정 평가 내용과 범위를 자료 본문으로 실제 수행
   const reviewId = await record(report, "ok");
   return { reviewId, report, digest: examPlanDigest(profile, materials) };
   async function record(report: PlanReviewT, status: "ok" | "error") {
-    const { data, error } = await getAdminSupabase()
-      .from("generations")
-      .insert({
-        owner_id: owner,
-        tool: "quiz-verify",
-        model_id: modelId,
-        model_provider: modelId === "source-check" ? null : getModelVendor(modelId),
-        status,
-        input_tokens: usage.inputTokens,
-        output_tokens: usage.outputTokens,
-        cache_read_tokens: usage.cacheReadTokens,
-        cache_creation_tokens: usage.cacheCreationTokens,
-        cost_usd: cost,
-        payload: {
-          examPreflight: {
-            courseId: course,
-            digest: examPlanDigest(profile, materials),
-            report,
-            citationIssues,
-            expiresAt: Date.now() + 60 * 60 * 1000,
-          },
+    const logged = await logGenerationUsage({
+      owner_id: owner,
+      tool: "quiz-verify",
+      model_id: modelId,
+      model_provider: modelId === "source-check" ? null : getModelVendor(modelId),
+      status,
+      input_tokens: usage.inputTokens,
+      output_tokens: usage.outputTokens,
+      cache_read_tokens: usage.cacheReadTokens,
+      cache_creation_tokens: usage.cacheCreationTokens,
+      cost_usd: cost,
+      payload: {
+        examPreflight: {
+          courseId: course,
+          digest: examPlanDigest(profile, materials),
+          report,
+          citationIssues,
+          expiresAt: Date.now() + 60 * 60 * 1000,
         },
-      })
-      .select("id")
-      .single();
-    if (error || !data) throw new ExamStorageError(503, "출제 전 확인 결과를 저장하지 못했어요.");
-    return data.id;
+      },
+    });
+    if (!logged.complete || !logged.id)
+      throw new ExamStorageError(503, "출제 전 확인 결과를 저장하지 못했어요.");
+    return logged.id;
   }
 }
 export async function loadExamReview(

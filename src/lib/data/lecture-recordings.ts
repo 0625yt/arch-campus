@@ -4,7 +4,7 @@ import {
   LectureBookmarks,
   type LectureBookmarkT,
   type LectureNotes,
-  readLectureMonthlyMinutes,
+  lectureMonthlyMinutesFor,
   TranscriptSegment,
   type TranscriptSegmentT,
 } from "@/lib/lecture-recording";
@@ -218,7 +218,7 @@ export async function getLectureMinutesUsage(
   /** Leave this recording's own in-flight reservation out (its billed rows still count). */
   excludeRecordingId?: string,
 ): Promise<LectureMinutesUsage> {
-  const limitMinutes = readLectureMonthlyMinutes();
+  const limitMinutes = lectureMonthlyMinutesFor();
   const { data, error } = await getAdminSupabase().rpc("lecture_seconds_used", {
     p_owner_id: ownerId,
     p_month_start: kstMonthStartIso(now),
@@ -244,7 +244,7 @@ export async function claimLectureTranscription(
   id: string,
   now = new Date(),
 ): Promise<LectureTranscriptionClaim> {
-  const limitMinutes = readLectureMonthlyMinutes();
+  const limitMinutes = lectureMonthlyMinutesFor();
   const { data, error } = await getAdminSupabase().rpc("claim_lecture_transcription", {
     p_owner_id: ownerId,
     p_recording_id: id,

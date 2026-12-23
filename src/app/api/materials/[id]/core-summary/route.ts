@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { tryGetOwnerId } from "@/lib/auth";
 import { estimateCost, generate, getModelVendor } from "@/lib/claude";
 import { CORE_SUMMARY_VERSION, readCoreSummary } from "@/lib/core-summary";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import {
   AiCallsDisabledError,
   assertInputTokenBudget,
@@ -106,7 +108,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
 
   let stored = false;
   try {
-    const blocked = await guardRateLimit("ai", ownerId);
+    const blocked = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.summary });
     if (blocked) return blocked;
     const result = await generate({
       tool: "summarize",
@@ -134,7 +136,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
         }
       }
     }
-    const usage = await db.from("generations").insert({
+    await logGenerationUsage({
       owner_id: ownerId,
       material_id: materialId,
       tool: "summary-core",
@@ -148,7 +150,6 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
       status: summary ? "ok" : "error",
       error_message: summary ? null : `핵심 요약 검증 실패 (${rejection})`,
     });
-    if (usage.error) console.error("[summary-core] usage record failed", usage.error.code);
     if (!summary)
       return failure(
         rejection === "output-limit"

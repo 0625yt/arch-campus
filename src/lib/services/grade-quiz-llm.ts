@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { estimateCost, generate, getModelVendor } from "@/lib/claude";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import { CriterionVerdict, rubricFeedback } from "@/lib/exam-feedback";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { loadPrompt } from "@/lib/prompts";
@@ -12,7 +13,6 @@ import {
   hasComparableNumericAnswer,
   violatesRequestedScript,
 } from "@/lib/services/grade-quiz";
-import { getAdminSupabase } from "@/lib/supabase/admin";
 
 /**
  * 자유 입력 답안 보조 채점.
@@ -319,22 +319,20 @@ ${hasRubric ? '이번 응답에는 모든 verdict에 criteria 배열이 필수�
   });
 
   if (billing) {
-    const { error } = await getAdminSupabase()
-      .from("generations")
-      .insert({
-        owner_id: billing.ownerId,
-        tool: "quiz-grade",
-        model_id: result.modelId,
-        model_provider: getModelVendor(result.modelId),
-        status: "ok",
-        input_tokens: result.usage.inputTokens,
-        output_tokens: result.usage.outputTokens,
-        cache_read_tokens: result.usage.cacheReadTokens,
-        cache_creation_tokens: result.usage.cacheCreationTokens,
-        cost_usd: estimateCost(result.usage, result.modelId),
-        payload: { quizId: billing.quizId, criterionFeedback: items.some((i) => i.rubric?.length) },
-      });
-    if (error) throw new Error("채점 비용을 기록하지 못했어요.");
+    const logged = await logGenerationUsage({
+      owner_id: billing.ownerId,
+      tool: "quiz-grade",
+      model_id: result.modelId,
+      model_provider: getModelVendor(result.modelId),
+      status: "ok",
+      input_tokens: result.usage.inputTokens,
+      output_tokens: result.usage.outputTokens,
+      cache_read_tokens: result.usage.cacheReadTokens,
+      cache_creation_tokens: result.usage.cacheCreationTokens,
+      cost_usd: estimateCost(result.usage, result.modelId),
+      payload: { quizId: billing.quizId, criterionFeedback: items.some((i) => i.rubric?.length) },
+    });
+    if (!logged.complete) throw new Error("채점 비용을 기록하지 못했어요.");
   }
   const parsed = parseModelJson(JudgeResponse, result.text);
   const allowedIds = new Set(items.map((item) => item.questionId));

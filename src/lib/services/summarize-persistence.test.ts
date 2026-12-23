@@ -22,10 +22,12 @@ vi.mock("@/lib/classify-material", () => ({
 vi.mock("@/lib/supabase/admin", () => ({
   getAdminSupabase: () => ({
     from: (table: string) => ({
-      insert: async (row: Record<string, unknown>) => {
+      insert: (row: Record<string, unknown>) => {
         expect(table).toBe("generations");
         mocks.generations.push(row);
-        return { error: null };
+        return {
+          select: () => ({ single: async () => ({ data: { id: "generation" }, error: null }) }),
+        };
       },
       update: (row: Record<string, unknown>) => {
         expect(table).toBe("materials");

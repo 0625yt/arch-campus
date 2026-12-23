@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { getExamFocus, isLoopDue, listLoopItems } from "@/lib/data/wrong-loop";
 import { guardRateLimit } from "@/lib/ratelimit";
@@ -37,7 +38,7 @@ export async function POST() {
   );
   if (!waiting.length) return NextResponse.json({ ok: true, made: 0, skipped: 0 });
 
-  const blocked = await guardRateLimit("ai", ownerId);
+  const blocked = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.quiz });
   if (blocked) return blocked;
 
   const ordered = orderLoopItems(waiting, await getExamFocus(ownerId));

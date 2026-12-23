@@ -2,6 +2,7 @@ import "server-only";
 import type { z } from "zod";
 import { type DraftOutputModeT, PRESENTATION_SLIDE_COUNT } from "@/lib/assignment-workspace";
 import { estimateCost, generate, getModelIdFor, getModelVendor } from "@/lib/claude";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { loadPrompt } from "@/lib/prompts";
 import {
@@ -18,7 +19,6 @@ import {
   verifiedRubricChecks,
 } from "@/lib/services/draft-constraints";
 import { prepareWizardSources } from "@/lib/services/wizard-sources";
-import { getAdminSupabase } from "@/lib/supabase/admin";
 import { breakdown } from "@/lib/tokens";
 import { WIZARD_DRAFT_NOTICE } from "@/lib/wizard-limits";
 
@@ -361,8 +361,7 @@ async function logGeneration(opts: {
   errorMessage?: string;
   payload?: Record<string, unknown>;
 }): Promise<void> {
-  const admin = getAdminSupabase();
-  const { error } = await admin.from("generations").insert({
+  await logGenerationUsage({
     owner_id: opts.ownerId,
     tool: "presentation",
     model_id: opts.modelId,
@@ -376,7 +375,4 @@ async function logGeneration(opts: {
     error_message: opts.errorMessage ?? null,
     payload: opts.payload ?? {},
   });
-  if (error) {
-    console.error("generations 기록 실패:", error.message);
-  }
 }

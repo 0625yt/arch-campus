@@ -1,4 +1,5 @@
 import { after, NextResponse } from "next/server";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { enqueueJob, markJobError, markJobRunning, recordJobCheckpoint } from "@/lib/data/jobs";
 import { MAX_STYLES_PER_REQUEST, STYLE_ORDER, type SummaryStyle } from "@/lib/material-policy";
@@ -37,7 +38,7 @@ export async function POST(
   }
 
   // Rate limit — AI 호출은 적자 위험 큼 (CLAUDE.md §1). 분당 6회 캡.
-  const blocked = await guardRateLimit("ai", ownerId);
+  const blocked = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.summary });
   if (blocked) return blocked;
 
   const { id: materialId } = await params;

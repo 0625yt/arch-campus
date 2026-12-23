@@ -1,5 +1,6 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { REPORT_TYPES } from "@/lib/assignment-types";
 import { WorkspaceDraftFields } from "@/lib/assignment-workspace";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
@@ -37,7 +38,7 @@ export async function POST(req: Request): Promise<NextResponse> {
     throw e;
   }
 
-  const blocked = await guardRateLimit("ai", ownerId);
+  const blocked = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.wizard });
   if (blocked) return blocked;
 
   let body: z.infer<typeof RequestSchema>;

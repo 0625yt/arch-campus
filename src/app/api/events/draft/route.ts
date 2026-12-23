@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { tryGetOwnerId } from "@/lib/auth";
 import { estimateCost, generate, getModelVendor } from "@/lib/claude";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import {
   buildEventParseContext,
   mondayOfDateKey,
@@ -15,7 +17,6 @@ import { supportedEventWeight } from "@/lib/event-weight";
 import { kstDateKey, kstDateKeyToIso, kstTimeLabel } from "@/lib/kst";
 import { loadPrompt } from "@/lib/prompts";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
-import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -134,7 +135,7 @@ export async function POST(
     return NextResponse.json({ ok: false, error: "로그인이 필요해요" }, { status: 401 });
   }
 
-  const aiBlock = await guardRateLimit("ai", ownerId);
+  const aiBlock = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.small });
   if (aiBlock) return aiBlock;
 
   let body: z.infer<typeof ReqBody>;
@@ -187,23 +188,18 @@ export async function POST(
   }
 
   // Even a rejected model response may be billed.
-  await (async () => {
-    const { error } = await getAdminSupabase()
-      .from("generations")
-      .insert({
-        owner_id: ownerId,
-        tool: "event-parse",
-        model_id: result.modelId,
-        model_provider: getModelVendor(result.modelId),
-        input_tokens: result.usage.inputTokens,
-        output_tokens: result.usage.outputTokens,
-        cache_read_tokens: result.usage.cacheReadTokens,
-        cache_creation_tokens: result.usage.cacheCreationTokens,
-        cost_usd: estimateCost(result.usage, result.modelId),
-        status: parsed ? "ok" : "rejected",
-      });
-    if (error) console.error("[event-parse] usage record failed", error.code);
-  })().catch(() => console.error("[event-parse] usage record unavailable"));
+  await logGenerationUsage({
+    owner_id: ownerId,
+    tool: "event-parse",
+    model_id: result.modelId,
+    model_provider: getModelVendor(result.modelId),
+    input_tokens: result.usage.inputTokens,
+    output_tokens: result.usage.outputTokens,
+    cache_read_tokens: result.usage.cacheReadTokens,
+    cache_creation_tokens: result.usage.cacheCreationTokens,
+    cost_usd: estimateCost(result.usage, result.modelId),
+    status: parsed ? "ok" : "rejected",
+  }).catch(() => console.error("[event-parse] usage record unavailable"));
 
   if (!parsed) {
     return NextResponse.json(

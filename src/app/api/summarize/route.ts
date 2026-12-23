@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { MAX_STYLES_PER_REQUEST, STYLE_ORDER, type SummaryStyle } from "@/lib/material-policy";
@@ -7,6 +8,7 @@ import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
 import type { SummarizeOutputT } from "@/lib/schemas";
 import { runSummarize } from "@/lib/services/summarize";
 import { storeMaterialFile } from "@/lib/storage";
+import { StorageQuotaError } from "@/lib/storage-quota";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -53,7 +55,7 @@ export async function POST(
   // 신규 업로드 + AI 호출 — upload·ai 둘 다 캡. 둘 중 먼저 hit하는 게 작동.
   const uploadBlock = await guardRateLimit("upload", ownerId);
   if (uploadBlock) return uploadBlock;
-  const aiBlock = await guardRateLimit("ai", ownerId);
+  const aiBlock = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.material });
   if (aiBlock) return aiBlock;
 
   const contentType = req.headers.get("content-type") ?? "";
@@ -98,7 +100,7 @@ export async function POST(
   } catch (e) {
     return NextResponse.json(
       { ok: false, error: e instanceof Error ? e.message : "업로드 실패" },
-      { status: 500 },
+      { status: e instanceof StorageQuotaError ? e.status : 500 },
     );
   }
 

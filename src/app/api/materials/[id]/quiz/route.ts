@@ -1,5 +1,6 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { effectiveExamComposition, effectiveExamRequest } from "@/lib/course-exam";
 import { getExamProfile } from "@/lib/data/course-exams";
@@ -64,7 +65,7 @@ export async function POST(
     throw e;
   }
 
-  const blocked = await guardRateLimit("ai", ownerId);
+  const blocked = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.quiz });
   if (blocked) return blocked;
 
   const { id: materialId } = await params;

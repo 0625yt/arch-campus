@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -93,7 +94,7 @@ export async function POST(
   }
 
   // ai bucket — thread 생성 자체는 cheap이지만 챗 진입점이라 같은 캡
-  const blocked = await guardRateLimit("ai", ownerId);
+  const blocked = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.none });
   if (blocked) return blocked;
 
   let body: { materialId?: unknown };
