@@ -153,10 +153,21 @@ export function splitBalancedWords(text: string): string {
   return text
     .split(" ")
     .map((word) => {
-      const chars = Array.from(word);
+      const chars = graphemes(word);
       if (chars.length < 5) return word;
       const mid = Math.ceil(chars.length / 2);
       return `${chars.slice(0, mid).join("")}\u200b${chars.slice(mid).join("")}`;
     })
     .join(" ");
+}
+
+const graphemeSegmenter =
+  typeof Intl !== "undefined" && "Segmenter" in Intl
+    ? new Intl.Segmenter("ko", { granularity: "grapheme" })
+    : null;
+
+/** User-visible characters, so a break never lands inside a joined emoji (👨‍👩‍👧‍👦). */
+function graphemes(text: string): string[] {
+  if (!graphemeSegmenter) return Array.from(text);
+  return Array.from(graphemeSegmenter.segment(text), (part) => part.segment);
 }

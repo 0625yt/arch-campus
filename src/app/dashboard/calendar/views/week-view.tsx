@@ -137,7 +137,8 @@ export function WeekView({
       className="relative mt-3 max-h-[max(420px,calc(100dvh-260px))] snap-x snap-mandatory scroll-pl-11 overflow-auto overscroll-x-contain sm:mt-4 sm:max-h-[640px] sm:snap-none sm:scroll-pl-0"
     >
       <div className="w-[calc(2.75rem+(100%-2.75rem)*7/3)] sm:w-full">
-        {/* Pinned header: weekday/date row + all-day band. */}
+        {/* Only the weekday/date row is pinned. The all-day band scrolls away with the grid,
+            so an expanded band with many lanes can never cover the timed hours. */}
         <div className={`sticky top-0 z-[6] ${pinnedSurface}`}>
           <div className="flex border-b border-[var(--color-line)]">
             <div className={`sticky left-0 z-[7] shrink-0 ${axisWidth} ${pinnedSurface}`} />
@@ -176,35 +177,35 @@ export function WeekView({
               );
             })}
           </div>
-
-          {spans.length > 0 && (
-            <div className="flex border-b border-[var(--color-line)] py-1">
-              <div
-                className={`sticky left-0 z-[7] shrink-0 pr-2 pt-1.5 text-right text-[11px] text-[var(--color-apple-muted)] ${axisWidth} ${pinnedSurface}`}
-              >
-                종일
-              </div>
-              <div className="min-w-0 flex-1">
-                <EventSpanGrid
-                  view="week"
-                  spans={expanded ? spans : spans.filter((span) => span.lane < 3)}
-                  dark={isDark}
-                  onSelect={onSelectEvent}
-                />
-                {hiddenCount > 0 && (
-                  <button
-                    type="button"
-                    aria-expanded={expanded}
-                    onClick={() => setExpandedWeek(expanded ? null : weekStart)}
-                    className="sticky left-11 mx-1 inline-flex min-h-11 items-center px-2 text-[13px] wght-500 text-[var(--color-apple-action)] hover:underline sm:left-14"
-                  >
-                    {expanded ? "기간 일정 접기" : `기간 일정 ${hiddenCount}개 더 보기`}
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
         </div>
+
+        {spans.length > 0 && (
+          <div className="flex border-b border-[var(--color-line)] py-1">
+            <div
+              className={`sticky left-0 z-[7] shrink-0 pr-2 pt-1.5 text-right text-[11px] text-[var(--color-apple-muted)] ${axisWidth} ${pinnedSurface}`}
+            >
+              종일
+            </div>
+            <div className="min-w-0 flex-1">
+              <EventSpanGrid
+                view="week"
+                spans={expanded ? spans : spans.filter((span) => span.lane < 3)}
+                dark={isDark}
+                onSelect={onSelectEvent}
+              />
+              {hiddenCount > 0 && (
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  onClick={() => setExpandedWeek(expanded ? null : weekStart)}
+                  className="sticky left-11 mx-1 inline-flex min-h-11 items-center px-2 text-[13px] wght-500 text-[var(--color-apple-action)] hover:underline sm:left-14"
+                >
+                  {expanded ? "기간 일정 접기" : `기간 일정 ${hiddenCount}개 더 보기`}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* 시간 그리드 — 24시간 */}
         <div className="flex" style={{ height: gridHeight }}>

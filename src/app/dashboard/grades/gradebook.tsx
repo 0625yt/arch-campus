@@ -234,10 +234,56 @@ function SummaryCard({
 type TargetGrade = "A+" | "A" | "B+" | "B";
 type RowValues = { credits: string; grade: CourseGrade | ""; targetGrade: TargetGrade | "" };
 
+type SaveStatus = "idle" | "saving" | "saved" | "error";
+type SaveListener = {
+  status: (status: SaveStatus) => void;
+  saved: (values: RowValues) => void;
+};
+
+/**
+ * Saves are serialized per course id, not per row instance, so a row that unmounts (term
+ * switch) and remounts still shares one queue: an older request can never land after a newer
+ * choice. Only the latest pending values are kept; the mounted row is told how it went.
+ */
+const saveQueues = new Map<string, { running: boolean; next: RowValues | null }>();
+const saveListeners = new Map<string, SaveListener>();
+
+async function queueCourseSave(courseId: string, values: RowValues) {
+  const queue = saveQueues.get(courseId) ?? { running: false, next: null };
+  saveQueues.set(courseId, queue);
+  queue.next = values;
+  if (queue.running) return;
+  queue.running = true;
+  saveListeners.get(courseId)?.status("saving");
+  let failed = false;
+  while (queue.next) {
+    const sending = queue.next;
+    queue.next = null;
+    try {
+      const res = await fetch(`/api/courses/${courseId}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          credits: Number(sending.credits),
+          grade: sending.grade || null,
+          target_grade: sending.targetGrade || null,
+        }),
+      });
+      const result = (await res.json().catch(() => ({ ok: false }))) as { ok: boolean };
+      if (!res.ok || !result.ok) throw new Error("save failed");
+      failed = false;
+      saveListeners.get(courseId)?.saved(sending);
+    } catch {
+      failed = true;
+    }
+  }
+  queue.running = false;
+  saveListeners.get(courseId)?.status(failed ? "error" : "saved");
+}
+
 /**
  * One course: name on top, then credits / target / grade side by side with visible labels.
- * Every change saves on its own (no per-row save button). Saves run one at a time; a change
- * made while a save is in flight is sent right after it, so the last choice always wins.
+ * Every change saves on its own (no per-row save button), through the per-course queue above.
  */
 function GradeRow({
   course,
@@ -251,73 +297,46 @@ function GradeRow({
     grade: course.grade ?? "",
     targetGrade: course.targetGrade ?? "",
   });
-  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
-  const inFlight = useRef(false);
-  const queued = useRef<RowValues | null>(null);
-  const savedTimer = useRef<number | null>(null);
+  const [status, setStatus] = useState<SaveStatus>(() =>
+    saveQueues.get(course.id)?.running ? "saving" : "idle",
+  );
+  const courseRef = useRef(course);
+  courseRef.current = course;
   const onSavedRef = useRef(onSaved);
   onSavedRef.current = onSaved;
 
-  useEffect(
-    () => () => {
-      if (savedTimer.current) window.clearTimeout(savedTimer.current);
-    },
-    [],
-  );
+  useEffect(() => {
+    let timer: number | null = null;
+    const listener: SaveListener = {
+      status: (next) => {
+        if (timer) window.clearTimeout(timer);
+        setStatus(next);
+        if (next === "saved") timer = window.setTimeout(() => setStatus("idle"), 1800);
+      },
+      saved: (sent) =>
+        onSavedRef.current({
+          ...courseRef.current,
+          credits: Number(sent.credits),
+          grade: sent.grade || null,
+          targetGrade: sent.targetGrade || null,
+        }),
+    };
+    saveListeners.set(course.id, listener);
+    return () => {
+      if (timer) window.clearTimeout(timer);
+      if (saveListeners.get(course.id) === listener) saveListeners.delete(course.id);
+    };
+  }, [course.id]);
 
   const persist = useCallback(
-    async (next: RowValues) => {
-      if (inFlight.current) {
-        queued.current = next;
-        return;
-      }
-      inFlight.current = true;
-      if (savedTimer.current) window.clearTimeout(savedTimer.current);
-      setStatus("saving");
-      let current: RowValues | null = next;
-      let failed = false;
-      while (current) {
-        const sending: RowValues = current;
-        queued.current = null;
-        try {
-          const res = await fetch(`/api/courses/${course.id}`, {
-            method: "PATCH",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              credits: Number(sending.credits),
-              grade: sending.grade || null,
-              target_grade: sending.targetGrade || null,
-            }),
-          });
-          const result = (await res.json().catch(() => ({ ok: false }))) as { ok: boolean };
-          if (!res.ok || !result.ok) throw new Error("save failed");
-          failed = false;
-          onSavedRef.current({
-            ...course,
-            credits: Number(sending.credits),
-            grade: sending.grade || null,
-            targetGrade: sending.targetGrade || null,
-          });
-        } catch {
-          failed = true;
-        }
-        current = queued.current;
-      }
-      inFlight.current = false;
-      if (failed) {
-        setStatus("error");
-        return;
-      }
-      setStatus("saved");
-      savedTimer.current = window.setTimeout(() => setStatus("idle"), 1800);
-    },
-    [course],
+    (next: RowValues) => void queueCourseSave(course.id, next),
+    [course.id],
   );
 
   function change(patch: Partial<RowValues>) {
     const next = { ...values, ...patch };
     setValues(next);
-    void persist(next);
+    persist(next);
   }
 
   return (
@@ -383,7 +402,7 @@ function GradeRow({
           </>
         )}
         {status === "error" && (
-          <button type="button" onClick={() => void persist(values)}>
+          <button type="button" onClick={() => persist(values)}>
             저장 안 됨, 다시 시도
           </button>
         )}
