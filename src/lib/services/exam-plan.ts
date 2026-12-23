@@ -1,3 +1,4 @@
+import { logServerError } from "@/lib/server-log";
 import "server-only";
 import { createHash } from "node:crypto";
 import stringify from "fast-json-stable-stringify";
@@ -11,6 +12,7 @@ import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { sanitizePromptField } from "@/lib/prompt-safety";
 import { parseModelJson } from "@/lib/schemas";
 import { createSourceLocator } from "@/lib/source-grounding";
+import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const fingerprintText = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -69,10 +71,8 @@ export async function reviewExamPlan(
     try {
       return { item, sources: scopedExamSources(item, normalized) };
     } catch (e) {
-      throw new ExamStorageError(
-        422,
-        e instanceof Error ? e.message : "페이지 범위를 확인해주세요.",
-      );
+      logServerError("[exam-plan] page range scoping failed", e);
+      throw new ExamStorageError(422, studentMessage(e, "페이지 범위를 확인해주세요."));
     }
   });
   const uniqueSources = new Map<

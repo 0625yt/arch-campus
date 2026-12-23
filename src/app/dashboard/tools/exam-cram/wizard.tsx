@@ -2,6 +2,7 @@
 
 import { cloneElement, isValidElement, type ReactElement, useId, useMemo, useState } from "react";
 import { WizardWatermark } from "@/components/wizard-shell";
+import { clientErrorMessage } from "@/lib/client-error";
 import { useJob } from "@/lib/hooks/use-job";
 import { keyedItems } from "@/lib/keyed-items";
 import type { ExamCramOutputT } from "@/lib/schemas";
@@ -99,7 +100,7 @@ export function ExamCramWizard({
       }
       setJobId(j.jobId);
     } catch (e) {
-      setSubmitError(e instanceof Error ? e.message : "네트워크 오류");
+      setSubmitError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
     }
   }
 

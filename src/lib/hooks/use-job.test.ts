@@ -93,7 +93,7 @@ describe("useJob fetch failures", () => {
     useJob("j1");
     await run(120_000);
     expect(fetchMock).toHaveBeenCalledTimes(6);
-    expect(h.state[ERROR]).toBe("HTTP 500");
+    expect(h.state[ERROR]).toBe("작업 진행 상황을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.");
     expect(h.state[LOADING]).toBe(false);
   });
 
@@ -102,7 +102,7 @@ describe("useJob fetch failures", () => {
     useJob("j1");
     await run(60_000);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(h.state[ERROR]).toBe("HTTP 404");
+    expect(h.state[ERROR]).toBe("작업 진행 상황을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.");
   });
 
   it.each([401, 404])("stops the fallback poll on %i", async (status) => {

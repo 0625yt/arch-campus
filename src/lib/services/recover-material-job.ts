@@ -1,3 +1,4 @@
+import { logServerError } from "@/lib/server-log";
 import "server-only";
 import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { reserveMonthlyAiBudget } from "@/lib/data/ai-usage";
@@ -16,6 +17,7 @@ import { runCourseExamJob } from "@/lib/services/course-exam";
 import { runExamExtract } from "@/lib/services/exam-extract";
 import { runQuizGeneration } from "@/lib/services/quiz";
 import { runSummarize } from "@/lib/services/summarize";
+import { studentMessage } from "@/lib/student-error";
 import { readSummaryScope } from "@/lib/summary-scope";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
@@ -225,9 +227,10 @@ export async function runRecoveredMaterialJob(job: JobView): Promise<void> {
     });
     if (!result.ok) throw new Error(result.error);
   } catch (error) {
+    logServerError("[recover-material-job] retry failed", error);
     await markJobError({
       ...execution,
-      errorMessage: `자동 재시도 실패: ${error instanceof Error ? error.message : String(error)}`,
+      errorMessage: studentMessage(error, "자동 재시도에 실패했어요. 다시 시도해 주세요."),
     });
   }
 }

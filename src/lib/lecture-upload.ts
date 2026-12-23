@@ -8,6 +8,7 @@ import {
   saveLectureAudio,
   saveLecturePeaks,
 } from "@/lib/lecture-store";
+import { studentMessage } from "@/lib/student-error";
 
 /**
  * One lecture upload at a time, kept outside React so it survives moving between pages.
@@ -291,7 +292,7 @@ async function run(current: Job) {
     patch({
       phase: "failed",
       stalled: false,
-      error: e instanceof Error ? e.message : "정리를 시작하지 못했어요.",
+      error: studentMessage(e, "정리를 시작하지 못했어요. 다시 시도해 주세요."),
     });
   } finally {
     if (!isLectureUploadActive(state)) guardPage(false);

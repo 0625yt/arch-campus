@@ -42,6 +42,7 @@ import {
   calendarRepeatLabels,
   type EventChangeScope,
 } from "@/lib/calendar-repetition";
+import { clientErrorMessage } from "@/lib/client-error";
 import type { EventView } from "@/lib/data/events";
 import { inferEventKind } from "@/lib/event-parse";
 import { formatEventCompact, formatEventLabel, splitBalancedWords } from "@/lib/format-event";
@@ -422,7 +423,7 @@ export function CalendarBoard({
     } catch (error) {
       setMonthState(snapshotMonth);
       setUpcomingState(snapshotUpcoming);
-      setSaveNotice(error instanceof Error ? error.message : "일정을 삭제하지 못했어요.");
+      setSaveNotice(clientErrorMessage(error, "일정을 삭제하지 못했어요."));
     }
   }
 
@@ -454,7 +455,7 @@ export function CalendarBoard({
       setSelected((current) =>
         current?.id === ev.id ? { ...current, startsAt: ev.startsAt, endsAt: ev.endsAt } : current,
       );
-      setSaveNotice(error instanceof Error ? error.message : "일정을 옮기지 못했어요.");
+      setSaveNotice(clientErrorMessage(error, "일정을 옮기지 못했어요."));
     } finally {
       movingIds.current.delete(ev.id);
     }
@@ -491,7 +492,7 @@ export function CalendarBoard({
       setSaveNotice(`"${ev.title}"을 복제했어요.`);
       refreshCalendar();
     } catch (error) {
-      setSaveNotice(error instanceof Error ? error.message : "일정을 복제하지 못했어요.");
+      setSaveNotice(clientErrorMessage(error, "일정을 복제하지 못했어요."));
     } finally {
       duplicatingIds.current.delete(ev.id);
     }
@@ -3161,7 +3162,7 @@ function EventEditForm({
       }
       onSaved(patch);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "수정 실패");
+      setError(clientErrorMessage(e, "일정을 수정하지 못했어요."));
     } finally {
       setBusy(false);
     }

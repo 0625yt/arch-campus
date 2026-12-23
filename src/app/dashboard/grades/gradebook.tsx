@@ -20,6 +20,7 @@ import {
   recentAcademicTerms,
   type SemesterTerm,
 } from "@/lib/academic";
+import { clientErrorMessage } from "@/lib/client-error";
 import type { CourseListItem } from "@/lib/data/materials";
 import type { SemesterGoal } from "@/lib/data/semester-goals";
 import {
@@ -460,7 +461,7 @@ function AddCourseForm({
       if (!res.ok || !result.ok) throw new Error(result.error ?? "과목을 추가하지 못했어요");
       onCreated();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "잠시 후 다시 시도해주세요");
+      setError(clientErrorMessage(cause, "잠시 후 다시 시도해주세요"));
     } finally {
       setBusy(false);
     }

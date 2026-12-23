@@ -184,7 +184,11 @@ export async function runExamCram(input: ExamCramInput): Promise<ExamCramResult>
       errorMessage: `사후 검증 실패: ${validation.reason}`,
       payload: { output },
     });
-    return { ok: false, stage: "validation", error: validation.reason };
+    return {
+      ok: false,
+      stage: "validation",
+      error: "학습 계획이 검증을 통과하지 못했어요. 다시 시도해 주세요.",
+    };
   }
 
   const costUsd = estimateCost(result.usage, result.modelId);

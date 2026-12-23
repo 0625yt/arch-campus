@@ -227,7 +227,11 @@ export async function runSyllabusExtraction(
   });
 
   if (!courseId) {
-    return { ok: false, status: 500, error: "courses upsert 실패" };
+    return {
+      ok: false,
+      status: 500,
+      error: "과목 정보를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.",
+    };
   }
 
   // 자료가 어느 코스 소속인지 갱신

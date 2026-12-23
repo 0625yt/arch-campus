@@ -23,6 +23,7 @@ import {
   parseAcademicTermKey,
   type SemesterTerm,
 } from "@/lib/academic";
+import { clientErrorMessage } from "@/lib/client-error";
 import { type CourseStepInput, deriveCourseSteps } from "@/lib/course-steps";
 import type { Activity } from "@/lib/data/activity";
 import type { CourseListItem } from "@/lib/data/materials";
@@ -117,7 +118,7 @@ export function StudyWorkspace({
       setSemesterConfirmation(null);
       setSemesterNotice({
         error: true,
-        text: error instanceof Error ? error.message : "학기 과목을 삭제하지 못했어요.",
+        text: clientErrorMessage(error, "학기 과목을 삭제하지 못했어요."),
       });
     }
   }

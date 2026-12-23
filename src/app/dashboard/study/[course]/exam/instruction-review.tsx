@@ -12,6 +12,7 @@ import {
 } from "react";
 import { QuizCompositionEditor } from "@/components/quiz-composition-editor";
 import { TypeInText } from "@/components/type-in-text";
+import { clientErrorMessage } from "@/lib/client-error";
 import { ANSWER_FORMATS, type ExamMaterial } from "@/lib/course-exam";
 import {
   applyInstructionProposal,
@@ -122,7 +123,7 @@ export function InstructionReview({
           onApply(patch, source);
           return;
         } catch (err) {
-          warnings.push(err instanceof Error ? err.message : "설정 값을 확인해 주세요.");
+          warnings.push(clientErrorMessage(err, "설정 값을 확인해 주세요."));
         }
       }
       setDraft({
@@ -133,7 +134,7 @@ export function InstructionReview({
       });
       setExamRequest(request);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "시험 안내를 읽지 못했어요.");
+      setError(clientErrorMessage(err, "시험 안내를 읽지 못했어요."));
       onPendingChange(false);
     } finally {
       setBusy(false);
@@ -187,7 +188,7 @@ export function InstructionReview({
       onApply(patch, draft.source);
       closeDraft();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "설정 값을 확인해 주세요.");
+      setError(clientErrorMessage(err, "설정 값을 확인해 주세요."));
     }
   }
 

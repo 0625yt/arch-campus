@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { ZodError, z } from "zod";
 import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { getAttemptResults, upsertAttemptResults } from "@/lib/data/attempts";
@@ -8,8 +8,10 @@ import { applyWrongLoop } from "@/lib/data/wrong-loop";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { QuizQuestion } from "@/lib/schemas";
+import { logServerError } from "@/lib/server-log";
 import { gradeQuiz, type SubmittedAnswer } from "@/lib/services/grade-quiz";
 import { gradeWithLlmAssist, needsLlmGrading } from "@/lib/services/grade-quiz-llm";
+import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -111,7 +113,10 @@ export async function POST(
     return NextResponse.json(
       {
         ok: false,
-        error: `요청 본문 형식이 잘못됐어요: ${e instanceof Error ? e.message : "unknown"}`,
+        error: studentMessage(
+          e instanceof ZodError ? e.issues[0]?.message : e,
+          "입력한 내용을 다시 확인해 주세요.",
+        ),
       },
       { status: 400 },
     );
@@ -135,10 +140,11 @@ export async function POST(
     questions = z.array(QuizQuestion).parse(quiz.questions);
   } catch (e) {
     // 0009 이전 또는 손상된 스키마의 quiz.questions가 통과되면 500 throw → 사용자 풀이 결과 날아감.
+    logServerError("[quiz.submit] stored questions are invalid", e);
     return NextResponse.json(
       {
         ok: false,
-        error: `문제 데이터가 손상됐어요: ${e instanceof Error ? e.message : "unknown"}`,
+        error: "문제 데이터가 손상됐어요. 문제를 새로 만들어 주세요.",
       },
       { status: 500 },
     );

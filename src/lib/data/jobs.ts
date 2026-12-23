@@ -1,4 +1,5 @@
 import "server-only";
+import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 
@@ -65,7 +66,10 @@ function mapJob(row: JobRow): JobView {
     status: row.status,
     inputParams: row.input_params,
     result: row.result,
-    errorMessage: row.error_message,
+    // The row keeps the raw cause for us; students see only a Korean sentence.
+    errorMessage: row.error_message
+      ? studentMessage(row.error_message, "작업을 끝내지 못했어요. 다시 시도해 주세요.")
+      : null,
     modelId: row.model_id,
     inputTokens: row.input_tokens,
     outputTokens: row.output_tokens,

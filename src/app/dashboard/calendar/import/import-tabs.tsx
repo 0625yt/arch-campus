@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { SemesterTerm } from "@/lib/academic";
+import { clientErrorMessage } from "@/lib/client-error";
 import { SyllabusImportFlow } from "./syllabus-import-flow";
 import { TimetableImportFlow } from "./timetable-import-flow";
 
@@ -70,7 +71,7 @@ export function ImportTabs({
       setResetMessage(`일정 ${json.deletedEvents ?? 0}개를 초기화했어요.`);
       router.refresh();
     } catch (e) {
-      setResetMessage(e instanceof Error ? e.message : "초기화하지 못했어요.");
+      setResetMessage(clientErrorMessage(e, "초기화하지 못했어요."));
     } finally {
       setResetting(null);
     }

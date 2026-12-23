@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ContextMenu, type ContextMenuItem, useContextMenu } from "@/components/context-menu";
 import { Modal } from "@/components/modal";
+import { clientErrorMessage } from "@/lib/client-error";
 
 /**
  * 퀴즈 카드 우클릭/long-press/⋯ 버튼 → 컨텍스트 메뉴.
@@ -82,7 +83,7 @@ export function QuizContextWrapper({
       router.refresh();
     } catch (e) {
       onUnhide?.(quizId);
-      alert(e instanceof Error ? e.message : "네트워크 오류");
+      alert(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
     }
   }
 
@@ -194,7 +195,7 @@ function RequestMoreDialog({
       onAccepted(json.jobId);
     } catch (e) {
       setSubmitting(false);
-      setError(e instanceof Error ? e.message : "네트워크 오류");
+      setError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
     }
   }
 

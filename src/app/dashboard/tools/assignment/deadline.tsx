@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { findAssignmentDeadline } from "@/lib/assignment-deadline";
 import { assignmentResponse } from "@/lib/assignment-workspace-client";
+import { clientErrorMessage } from "@/lib/client-error";
 import { calendarDayHref } from "@/lib/format-event";
 import { kstDateKeyToIso } from "@/lib/kst";
 
@@ -54,7 +55,7 @@ export function AssignmentDeadline({
       setCalendarHref(calendarDayHref(result.event.startsAt));
       setEditing(false);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "일정을 추가하지 못했어요.");
+      setError(clientErrorMessage(cause, "일정을 추가하지 못했어요."));
     } finally {
       setBusy(false);
     }

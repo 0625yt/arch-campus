@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { clientErrorMessage } from "@/lib/client-error";
 import type { getBrowserSupabase } from "@/lib/supabase/client";
 
 export interface ActiveJobRow {
@@ -140,7 +141,13 @@ export function useActiveJobs() {
         if (j.jobs.length > 0 || optimisticPool.length > 0) return 2000;
         return subscribed ? 30_000 : 6000;
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
+        if (!cancelled)
+          setError(
+            clientErrorMessage(
+              e,
+              "작업 진행 상황을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
+            ),
+          );
         return 8000;
       }
     }

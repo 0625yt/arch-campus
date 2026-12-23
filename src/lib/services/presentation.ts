@@ -182,7 +182,11 @@ export async function runPresentation(input: PresentationInput): Promise<Present
       errorMessage: `사후 검증 실패: ${validation.reason}`,
       payload: { output },
     });
-    return { ok: false, stage: "validation", error: validation.reason };
+    return {
+      ok: false,
+      stage: "validation",
+      error: "발표 자료가 검증을 통과하지 못했어요. 다시 시도해 주세요.",
+    };
   }
 
   const seconds = fitDraftAllocation(

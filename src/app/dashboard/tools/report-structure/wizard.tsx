@@ -14,6 +14,7 @@ import {
   useRewriteInEditor,
 } from "@/components/wizard-shell";
 import { REPORT_TYPES, type ReportType } from "@/lib/assignment-types";
+import { clientErrorMessage } from "@/lib/client-error";
 import { useJob } from "@/lib/hooks/use-job";
 import { isImeComposing } from "@/lib/ime";
 import { keyedItems } from "@/lib/keyed-items";
@@ -176,7 +177,7 @@ export function Wizard({
       }
       setJobId(j.jobId);
     } catch (e) {
-      setSubmitError(e instanceof Error ? e.message : "네트워크 오류");
+      setSubmitError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
     } finally {
       submitting.current = false;
       setIsSubmitting(false);

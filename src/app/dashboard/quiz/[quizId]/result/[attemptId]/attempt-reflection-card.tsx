@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { clientErrorMessage } from "@/lib/client-error";
 import type { AttemptReflection, AttemptReflectionCause } from "@/lib/data/attempt-reflections";
 
 const CAUSE_OPTIONS: Array<{ value: AttemptReflectionCause; label: string }> = [
@@ -54,7 +55,7 @@ export function AttemptReflectionCard({
       setStatus("saved");
     } catch (cause) {
       setStatus("error");
-      setError(cause instanceof Error ? cause.message : "잠시 후 다시 시도해주세요.");
+      setError(clientErrorMessage(cause, "잠시 후 다시 시도해주세요."));
     }
   }
 

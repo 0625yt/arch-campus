@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { ZodError, z } from "zod";
 import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { tryGetOwnerId } from "@/lib/auth";
 import { estimateCost, generate, getModelVendor } from "@/lib/claude";
@@ -17,6 +17,8 @@ import { supportedEventWeight } from "@/lib/event-weight";
 import { kstDateKey, kstDateKeyToIso, kstTimeLabel } from "@/lib/kst";
 import { loadPrompt } from "@/lib/prompts";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
+import { logServerError } from "@/lib/server-log";
+import { studentMessage } from "@/lib/student-error";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -143,7 +145,13 @@ export async function POST(
     body = ReqBody.parse(await req.json());
   } catch (e) {
     return NextResponse.json(
-      { ok: false, error: `입력 검증 실패: ${e instanceof Error ? e.message : "unknown"}` },
+      {
+        ok: false,
+        error: studentMessage(
+          e instanceof ZodError ? e.issues[0]?.message : e,
+          "입력한 내용을 다시 확인해 주세요.",
+        ),
+      },
       { status: 400 },
     );
   }
@@ -160,10 +168,11 @@ export async function POST(
       temperature: 0.2,
     });
   } catch (e) {
+    logServerError("[events.draft] generate failed", e);
     return NextResponse.json(
       {
         ok: false,
-        error: `일정 문장을 읽지 못했어요: ${e instanceof Error ? e.message : "unknown"}`,
+        error: studentMessage(e, "일정 문장을 읽지 못했어요. 잠시 후 다시 시도해 주세요."),
       },
       { status: 502 },
     );

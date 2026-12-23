@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { ZodError, z } from "zod";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { apiConsentMissing } from "@/lib/data/consent";
 import { recordUploadFailure } from "@/lib/data/operation-incidents";
 import { checkRateLimit } from "@/lib/ratelimit";
+import { logServerError } from "@/lib/server-log";
 import { createMaterialUploadUrl } from "@/lib/storage";
 import { assertStorageQuota, StorageQuotaError } from "@/lib/storage-quota";
+import { studentMessage } from "@/lib/student-error";
 import { MAX_UPLOAD_BYTES, validateMaterialUpload } from "@/lib/upload-policy";
 
 export const runtime = "nodejs";
@@ -75,7 +77,13 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
     body = Body.parse(raw);
   } catch (e) {
     return NextResponse.json(
-      { ok: false, error: `요청 형식 오류: ${e instanceof Error ? e.message : "unknown"}` },
+      {
+        ok: false,
+        error: studentMessage(
+          e instanceof ZodError ? e.issues[0]?.message : e,
+          "입력한 내용을 다시 확인해 주세요.",
+        ),
+      },
       { status: 400 },
     );
   }
@@ -125,6 +133,13 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
       stage: "upload-url",
       message,
     });
-    return NextResponse.json({ ok: false, error: message }, { status: 500 });
+    logServerError("[materials.upload-url] failed", e);
+    return NextResponse.json(
+      {
+        ok: false,
+        error: studentMessage(e, "업로드를 준비하지 못했어요. 잠시 후 다시 시도해 주세요."),
+      },
+      { status: 500 },
+    );
   }
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { clientErrorMessage } from "@/lib/client-error";
 import type { getBrowserSupabase } from "@/lib/supabase/client";
 
 export type ClientJobStatus = "pending" | "running" | "done" | "error" | "cancelled";
@@ -155,7 +156,9 @@ export function useJob(jobId: string | null) {
         if (applyJob(initial)) return;
       } catch (e) {
         if (cancelled) return;
-        setError(e instanceof Error ? e.message : String(e));
+        setError(
+          clientErrorMessage(e, "작업 진행 상황을 확인하지 못했어요. 잠시 후 다시 시도해 주세요."),
+        );
         setLoading(false);
         return;
       }

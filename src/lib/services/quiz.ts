@@ -1,3 +1,4 @@
+import { logServerError } from "@/lib/server-log";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import {
@@ -33,6 +34,7 @@ import {
 } from "@/lib/services/exam-paper";
 import { verifyQuizQuestions } from "@/lib/services/quiz-verifier";
 import { dedupeBySemanticsCached } from "@/lib/services/semantic-dedup";
+import { studentMessage } from "@/lib/student-error";
 import { detectSubject, SUBJECT_LABEL } from "@/lib/subject-detector";
 import { buildPlaybookSection } from "@/lib/subject-playbook";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -431,7 +433,15 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
       status: "rejected",
       errorMessage: firstReject.reason,
     });
-    return { ok: false, status: 422, error: firstReject.reason };
+    // The reason may carry raw schema validation text; the log above keeps it.
+    return {
+      ok: false,
+      status: 422,
+      error: studentMessage(
+        firstReject.reason,
+        "이 자료로는 문제를 만들지 못했어요. 자료를 확인하고 다시 시도해 주세요.",
+      ),
+    };
   }
   if (aggregated.length === 0) {
     await logGeneration({
@@ -1031,10 +1041,11 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
     const { data, error } = await admin.from("quizzes").insert(quizInsert).select("id").single();
 
     if (error || !data) {
+      logServerError("[quiz] quizzes insert failed", error?.message);
       return {
         ok: false,
         status: 500,
-        error: `quizzes 저장 실패: ${error?.message ?? "unknown"}`,
+        error: "문제를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.",
       };
     }
     quizRow = data;
@@ -1081,10 +1092,11 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
       }
       quizRow = { id: stored.quizId };
     } catch (error) {
+      logServerError("[quiz] job result commit failed", error);
       return {
         ok: false,
         status: 500,
-        error: error instanceof Error ? error.message : "문제를 저장하지 못했어요.",
+        error: studentMessage(error, "문제를 저장하지 못했어요. 잠시 후 다시 시도해 주세요."),
       };
     }
   } else if (generationId) {
@@ -1194,8 +1206,14 @@ async function runExamPaperGeneration(ctx: {
     quizRow = { id: randomUUID() };
   } else {
     const { data, error } = await admin.from("quizzes").insert(quizInsert).select("id").single();
-    if (error || !data)
-      return { ok: false, status: 500, error: `quizzes 저장 실패: ${error?.message ?? "unknown"}` };
+    if (error || !data) {
+      logServerError("[quiz] paper quizzes insert failed", error?.message);
+      return {
+        ok: false,
+        status: 500,
+        error: "문제를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.",
+      };
+    }
     quizRow = data;
   }
   const generationId = await logGeneration({
@@ -1240,10 +1258,11 @@ async function runExamPaperGeneration(ctx: {
         return { ok: false, status: 500, error: "이전 실행의 문제는 저장하지 않았어요." };
       quizRow = { id: stored.quizId };
     } catch (error) {
+      logServerError("[quiz] job result commit failed", error);
       return {
         ok: false,
         status: 500,
-        error: error instanceof Error ? error.message : "문제를 저장하지 못했어요.",
+        error: studentMessage(error, "문제를 저장하지 못했어요. 잠시 후 다시 시도해 주세요."),
       };
     }
   } else if (generationId) {

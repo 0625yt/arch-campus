@@ -1,9 +1,11 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { ZodError, z } from "zod";
 import { COURSE_GRADES } from "@/lib/academic";
 import { tryGetOwnerId } from "@/lib/auth";
+import { logServerError } from "@/lib/server-log";
 import { updateCourseWithClasses } from "@/lib/services/course-class-events";
+import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 import { parseScheduleString } from "@/lib/timetable-grid";
@@ -71,7 +73,10 @@ export async function PATCH(
   }
   const { id } = await ctx.params;
   if (!id) {
-    return NextResponse.json({ ok: false, error: "id 누락" }, { status: 400 });
+    return NextResponse.json(
+      { ok: false, error: "대상을 찾지 못했어요. 새로고침한 뒤 다시 시도해 주세요." },
+      { status: 400 },
+    );
   }
 
   let body: z.infer<typeof PatchBody>;
@@ -79,7 +84,13 @@ export async function PATCH(
     body = PatchBody.parse(await req.json());
   } catch (e) {
     return NextResponse.json(
-      { ok: false, error: `입력 검증 실패: ${e instanceof Error ? e.message : "unknown"}` },
+      {
+        ok: false,
+        error: studentMessage(
+          e instanceof ZodError ? e.issues[0]?.message : e,
+          "입력한 내용을 다시 확인해 주세요.",
+        ),
+      },
       { status: 400 },
     );
   }
@@ -185,7 +196,10 @@ export async function DELETE(
   }
   const { id } = await ctx.params;
   if (!id) {
-    return NextResponse.json({ ok: false, error: "id 누락" }, { status: 400 });
+    return NextResponse.json(
+      { ok: false, error: "대상을 찾지 못했어요. 새로고침한 뒤 다시 시도해 주세요." },
+      { status: 400 },
+    );
   }
 
   const admin = getAdminSupabase();
@@ -196,7 +210,11 @@ export async function DELETE(
     .eq("owner_id", ownerId);
 
   if (error) {
-    return NextResponse.json({ ok: false, error: `삭제 실패: ${error.message}` }, { status: 500 });
+    logServerError("[courses]", error);
+    return NextResponse.json(
+      { ok: false, error: "과목을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요." },
+      { status: 500 },
+    );
   }
   if (!count) {
     return NextResponse.json({ ok: false, error: "강의를 찾을 수 없어요" }, { status: 404 });

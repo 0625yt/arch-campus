@@ -2,6 +2,7 @@
 
 import { cloneElement, isValidElement, type ReactElement, useId, useState } from "react";
 import { WizardWatermark } from "@/components/wizard-shell";
+import { clientErrorMessage } from "@/lib/client-error";
 import { useJob } from "@/lib/hooks/use-job";
 import { keyedItems } from "@/lib/keyed-items";
 import type { ChecklistOutputT, ChecklistRequirementT } from "@/lib/schemas";
@@ -62,7 +63,7 @@ export function ReportChecklistWizard() {
       setJobId(j.jobId);
       setStep(2);
     } catch (e) {
-      setSubmitError(e instanceof Error ? e.message : "네트워크 오류");
+      setSubmitError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
     }
   }
 

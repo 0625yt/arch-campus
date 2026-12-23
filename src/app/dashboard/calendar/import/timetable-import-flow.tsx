@@ -10,6 +10,7 @@ import {
   SEMESTER_TERMS,
   type SemesterTerm,
 } from "@/lib/academic";
+import { clientErrorMessage } from "@/lib/client-error";
 import { useJob } from "@/lib/hooks/use-job";
 import { inferSemester } from "@/lib/semester";
 import { isValidTimeRange } from "@/lib/timetable-validation";
@@ -172,7 +173,7 @@ export function TimetableImportFlow({
       setKeepIds(new Set());
       setJobId(json.jobId);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "네트워크 오류");
+      setError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
       setPhase("upload");
     }
   }
@@ -324,7 +325,7 @@ export function TimetableImportFlow({
       // "시간표가 안 들어갔다"는 인상을 줌). prefetch + replace로 뒤로가기 깔끔.
       router.prefetch("/dashboard/calendar");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "네트워크 오류");
+      setError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
       setPhase("review");
     }
   }
