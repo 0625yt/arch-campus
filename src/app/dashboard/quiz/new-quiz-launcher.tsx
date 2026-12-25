@@ -3,6 +3,8 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { Modal } from "@/components/modal";
+import plain from "@/components/plain.module.css";
+import form from "@/components/tool-form.module.css";
 import type { QuizSourceMaterial } from "@/lib/data/materials";
 import { GenerateForm } from "../study/[course]/[material]/generate-form";
 
@@ -38,7 +40,7 @@ export function NewQuizLauncher({
         type="button"
         onClick={() => setOpen(true)}
         disabled={sources.length === 0}
-        className="spring-press inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-action px-4 text-[13px] wght-620 text-on-action transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35 sm:w-auto"
+        className={`${plain.main} w-full sm:w-auto`}
       >
         <Plus aria-hidden size={15} strokeWidth={2} />새 문제
       </button>
@@ -53,7 +55,7 @@ export function NewQuizLauncher({
         {selected ? (
           <div>
             {useExamScope ? (
-              <div className="rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] p-3 text-[13px]">
+              <div className="rounded-[20px] bg-[var(--color-surface)] p-3 text-[15px]">
                 <strong>시험 범위 자료 {sources.length}개</strong>
                 {examScopeLabel && (
                   <p className="mt-1 break-words text-[var(--color-fg-muted)]">{examScopeLabel}</p>
@@ -71,7 +73,7 @@ export function NewQuizLauncher({
               <>
                 <label
                   htmlFor="quiz-source-material"
-                  className="text-[12px] wght-620 text-[var(--color-apple-ink)]"
+                  className="text-[14px] wght-620 text-[var(--color-apple-ink)]"
                 >
                   자료
                 </label>
@@ -79,7 +81,7 @@ export function NewQuizLauncher({
                   id="quiz-source-material"
                   value={selected.id}
                   onChange={(event) => setSelectedId(event.target.value)}
-                  className="mt-2 h-11 w-full rounded-[12px] border border-[var(--color-apple-hairline)] bg-white px-3 text-[13px] wght-560 text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)]"
+                  className={`${form.field} mt-2 w-full`}
                 >
                   {sources.map((source) => (
                     <option key={source.id} value={source.id} disabled={!source.canGenerate}>
@@ -92,7 +94,7 @@ export function NewQuizLauncher({
               </>
             )}
             {!selected.canGenerate ? (
-              <p className="mt-4 rounded-[12px] bg-[var(--color-urgent-soft)] px-3.5 py-3 text-[12.5px] leading-[1.55] text-[var(--color-urgent-strong)]">
+              <p className={`${plain.alert} mt-4`}>
                 이 자료는 본문을 충분히 읽지 못했어요. 원본을 다시 올리면 근거가 확인된 문제만 만들
                 수 있어요.
               </p>
@@ -111,7 +113,7 @@ export function NewQuizLauncher({
             )}
           </div>
         ) : (
-          <p className="text-[13px] text-[var(--color-apple-muted)]">
+          <p className="text-[15px] text-[var(--color-apple-muted)]">
             먼저 공부 화면에서 자료를 하나 올려 주세요.
           </p>
         )}

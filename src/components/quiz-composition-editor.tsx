@@ -1,5 +1,6 @@
 "use client";
 import { useId, useState } from "react";
+import plain from "@/components/plain.module.css";
 import {
   allocateKindCounts,
   emptyKindCounts,
@@ -63,7 +64,7 @@ export function QuizCompositionEditor({
       </p>
       <button
         type="button"
-        className="min-h-11 rounded-lg border border-[var(--color-apple-hairline)] px-3"
+        className={plain.button}
         disabled={!text.trim() || disabled}
         onClick={() => {
           const parsed = parseQuizComposition(text, value?.total ?? totalHint ?? null);

@@ -9,6 +9,8 @@ import {
   syncAssignmentState,
 } from "@/app/dashboard/tools/assignment/assignment-storage";
 import { SubmissionReviewForm } from "@/app/dashboard/tools/submission-review/review-form";
+import plain from "@/components/plain.module.css";
+import form from "@/components/tool-form.module.css";
 import { assignmentDraftIssues } from "@/lib/assignment-draft-review";
 import {
   type AssignmentPart,
@@ -41,7 +43,7 @@ export function WizardReferences({
 }) {
   if (!references?.length) return null;
   return (
-    <details className="mt-3 rounded-xl bg-[var(--color-apple-pearl)] px-3 py-2">
+    <details className="mt-3 rounded-xl bg-group px-3 py-2">
       <summary className="cursor-pointer text-sm wght-560">원문 근거 {references.length}개</summary>
       <ul className="mt-2 space-y-3 text-sm">
         {keyedItems(references).map(({ item, key }) => (
@@ -146,10 +148,10 @@ export function WizardReview({
 
 export function WizardDataTable({ table }: { table: AssignmentTableT }) {
   return (
-    <div className="mt-3 overflow-x-auto rounded-xl border border-[var(--color-apple-hairline)]">
+    <div className="mt-3 overflow-x-auto rounded-[20px] bg-group">
       <table className="w-full text-left text-sm">
         <caption className="px-3 py-2 text-left wght-620">{table.caption}</caption>
-        <thead className="bg-[var(--color-apple-pearl)]">
+        <thead className="bg-group">
           <tr>
             {keyedItems(table.headers).map(({ item: header, key }) => (
               <th key={key} scope="col" className="px-3 py-2">
@@ -400,7 +402,7 @@ export function WizardDraft({
       </p>
       {!guide && (
         <section
-          className="mt-4 rounded-xl border border-line bg-surface p-4 text-sm"
+          className="mt-4 rounded-[20px] bg-group p-4 text-sm"
           aria-label="파일 저장 전 점검"
         >
           <p className="wght-620">파일 저장 전 점검</p>
@@ -430,7 +432,7 @@ export function WizardDraft({
           type="button"
           onClick={download}
           disabled={exporting || loading}
-          className="min-h-11 rounded-full bg-action px-5 py-2.5 text-sm wght-620 text-on-action hover:opacity-90 disabled:opacity-50"
+          className={plain.main}
         >
           {exporting ? "파일 만드는 중…" : downloadLabel}
         </button>
@@ -438,7 +440,7 @@ export function WizardDraft({
           <button
             type="button"
             disabled={loading}
-            className="min-h-11 rounded-lg border border-line-strong px-3 text-sm wght-620 text-accent hover:bg-surface"
+            className={plain.button}
             aria-expanded={checking}
             onClick={() => {
               setChecking(true);
@@ -473,7 +475,7 @@ export function WizardDraft({
                 id={`${editorId}-${part.id}`}
                 disabled={loading}
                 rows={part.text ? 5 : 2}
-                className="mt-1 block w-full rounded-xl border border-[var(--color-apple-hairline)] px-3 py-2 text-sm leading-relaxed wght-450 transition-colors focus:border-[var(--color-apple-action)] focus:shadow-[0_0_0_3px_var(--color-accent-soft)]"
+                className={`${form.field} mt-1 w-full`}
                 placeholder="내 표현으로 작성"
                 value={edits[part.id] ?? part.text ?? ""}
                 onChange={(event) => edit(part.id, event.currentTarget.value)}
@@ -497,7 +499,7 @@ export function WizardDraft({
         )}
         <button
           type="button"
-          className="min-h-11 rounded-lg border border-line-strong px-4 py-2 text-sm hover:bg-surface-strong"
+          className={plain.button}
           onClick={async () => {
             try {
               await copyDraftText(documentText);

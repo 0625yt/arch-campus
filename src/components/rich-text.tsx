@@ -97,10 +97,7 @@ function renderInline(segments: RichSegment[]) {
       );
     if (item.kind === "code")
       return (
-        <code
-          key={key}
-          className="rounded-[6px] bg-[var(--color-apple-pearl)] px-1.5 py-0.5 font-mono text-[0.9em]"
-        >
+        <code key={key} className="rounded-[6px] bg-group px-1.5 py-0.5 font-mono text-[0.9em]">
           {item.code}
         </code>
       );
@@ -123,8 +120,8 @@ export function CodeBlock({ code, language }: { code: string; language: string }
   const lines = useMemo(() => code.replace(/\t/gu, "    ").split("\n"), [code]);
   const width = String(lines.length).length;
   return (
-    <figure className="my-3 overflow-hidden rounded-[12px] border border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)]">
-      <figcaption className="border-b border-[var(--color-apple-hairline)] px-3 py-1.5 text-[11.5px] wght-560 text-[var(--color-apple-muted)]">
+    <figure className="my-3 overflow-hidden rounded-[20px] bg-group">
+      <figcaption className="border-b border-[var(--color-apple-hairline)] px-3 py-1.5 text-[13px] wght-560 text-[var(--color-apple-muted)]">
         {languageLabel(language)}
       </figcaption>
       <section
@@ -133,13 +130,13 @@ export function CodeBlock({ code, language }: { code: string; language: string }
         tabIndex={0}
         className="overflow-x-auto py-2"
       >
-        <pre className="font-mono text-[13px] leading-[1.6]">
+        <pre className="font-mono text-[15px] leading-[1.6]">
           <code>
             {keyedItems(lines).map(({ key, item: line }, index) => (
               <span key={key} className="flex min-w-max">
                 <span
                   aria-hidden="true"
-                  className="sticky left-0 shrink-0 select-none bg-[var(--color-apple-pearl)] pr-3 pl-3 text-right text-[var(--color-apple-muted)]/70 tabular-nums"
+                  className="sticky left-0 shrink-0 select-none bg-group pr-3 pl-3 text-right text-[var(--color-apple-muted)]/70 tabular-nums"
                   style={{ width: `${width + 2.5}ch` }}
                 >
                   {index + 1}

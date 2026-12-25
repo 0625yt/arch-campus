@@ -301,12 +301,11 @@ export function ChatPanel({
         <header className="border-b border-[var(--color-apple-hairline)] px-5 py-3.5">
           <div className="flex items-start justify-between">
             <div className="min-w-0">
-              <p className="text-[11px] wght-560 text-[var(--color-apple-muted)]">
+              <p className="text-[13px] wght-560 text-[var(--color-apple-muted)]">
                 이 자료 같이 보기
               </p>
               <h2
-                className="mt-0.5 truncate text-[14px] wght-620 text-[var(--color-apple-ink)]"
-                style={{ letterSpacing: "-0.012em" }}
+                className="mt-0.5 truncate text-[15px] wght-620 text-[var(--color-apple-ink)]"
                 title={materialTitle}
               >
                 {materialTitle}
@@ -335,10 +334,7 @@ export function ChatPanel({
 
         <div ref={scrollRef} className="flex-1 overflow-y-auto px-5 py-4">
           {!hydrated && (
-            <p
-              className="mt-8 text-center text-[12px] wght-450 text-[var(--color-apple-muted)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
+            <p className="mt-8 text-center text-[14px] wght-450 text-[var(--color-apple-muted)]">
               불러오는 중…
             </p>
           )}
@@ -353,7 +349,7 @@ export function ChatPanel({
             />
           )}
           {busy && !pendingAssistant && (
-            <p role="status" className="mt-4 text-[12px] text-[var(--color-apple-muted)]">
+            <p role="status" className="mt-4 text-[14px] text-[var(--color-apple-muted)]">
               자료를 살펴보고 있어요…
             </p>
           )}
@@ -364,12 +360,7 @@ export function ChatPanel({
             role="alert"
             className="border-t border-[var(--color-apple-hairline)] bg-[var(--color-urgent)]/5 px-5 py-2"
           >
-            <p
-              className="text-[12px] wght-450 text-[var(--color-urgent-strong)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              {error}
-            </p>
+            <p className="text-[14px] wght-450 text-[var(--color-urgent-strong)]">{error}</p>
           </div>
         )}
 

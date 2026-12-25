@@ -63,12 +63,11 @@ export function DownloadSummaryButton({
       onClick={handle}
       className={
         className ??
-        "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--color-apple-hairline)] bg-white px-3 text-[12px] wght-560 text-[var(--color-apple-ink)] hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-action)]"
+        "inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap text-[15px] tracking-[-0.02em] wght-560 text-fg"
       }
-      style={{ letterSpacing: "-0.012em" }}
       aria-label="요약을 PDF로 저장"
     >
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
         <title>아이콘</title>
         <path
           d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"

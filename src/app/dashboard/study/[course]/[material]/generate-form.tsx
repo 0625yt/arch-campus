@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { OperationReport } from "@/components/operation-report";
+import plain from "@/components/plain.module.css";
 import { Arrow } from "@/components/primitives";
 import { QuizCompositionEditor } from "@/components/quiz-composition-editor";
 import { SoftLoader } from "@/components/soft-loader";
+import form from "@/components/tool-form.module.css";
 import { clientErrorMessage } from "@/lib/client-error";
 import { effectiveExamComposition, effectiveExamRequest } from "@/lib/course-exam";
 import { useJob } from "@/lib/hooks/use-job";
@@ -542,10 +544,9 @@ export function GenerateForm({
                 }}
                 disabled={defaultsLoading || busy}
                 aria-label={`문제 수 직접 입력 (1~${maxCount})`}
-                className="w-14 rounded-full border border-[var(--color-apple-hairline)] bg-white px-2.5 py-1 text-center text-[12.5px] tabular-nums wght-560 text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)]"
-                style={{ letterSpacing: "-0.012em" }}
+                className={`${form.field} w-14`}
               />
-              <span className="text-[11px] wght-450 text-[var(--color-apple-muted)]">개 직접</span>
+              <span className="text-[13px] wght-450 text-[var(--color-apple-muted)]">개 직접</span>
             </li>
           </ul>
         </FieldGroup>
@@ -560,9 +561,9 @@ export function GenerateForm({
           <ul className="-mx-1 flex flex-wrap gap-x-1 gap-y-2">
             {isExamMaterial ? (
               <li>
-                <span className="inline-flex items-baseline gap-1.5 rounded-full bg-[var(--color-apple-ink)] px-3 py-1.5 text-[12.5px] wght-560 text-white">
+                <span className="inline-flex items-baseline gap-1.5 rounded-full bg-[var(--color-apple-ink)] px-3 py-1.5 text-[14px] wght-560 text-white">
                   기출문제
-                  <span className="text-[10.5px] wght-450 text-white/65">자료에 실린 그대로</span>
+                  <span className="text-[13px] wght-450 text-white/65">자료에 실린 그대로</span>
                 </span>
               </li>
             ) : (
@@ -598,7 +599,7 @@ export function GenerateForm({
             )}
           </ul>
           {isExamMaterial && (
-            <p className="mt-2.5 text-[11.5px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
+            <p className="mt-2.5 text-[13px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
               자료에 있는 문제만큼 그대로 제출됩니다. 새 문제는 만들지 않아요.
             </p>
           )}
@@ -625,8 +626,7 @@ export function GenerateForm({
             disabled={planScopeLoading}
             onChange={(e) => setScope(e.target.value.slice(0, 200))}
             placeholder="예: 1~3장만 / p.10~30 위주"
-            className="w-full rounded-full border border-[var(--color-apple-hairline)] bg-white px-4 py-2 text-[13px] wght-450 text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)] placeholder:text-[var(--color-apple-muted)]/55"
-            style={{ letterSpacing: "-0.012em" }}
+            className={`${form.field} w-full`}
           />
         </FieldGroup>
       )}
@@ -672,7 +672,7 @@ export function GenerateForm({
               );
             })}
           </ul>
-          <p className="mt-2 text-[11px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
+          <p className="mt-2 text-[13px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
             여러 자료를 함께 묶으면 자료 간 연결·비교 문제가 나와요. 시험 범위 통합 점검에 좋아요.
           </p>
         </FieldGroup>
@@ -707,8 +707,7 @@ export function GenerateForm({
             value={intentNote}
             onChange={(e) => setIntentNote(e.target.value.slice(0, 120))}
             placeholder="예: 헷갈리는 짝 비교 위주 / 풀이 단계 묻기"
-            className="mt-2.5 w-full rounded-full border border-[var(--color-apple-hairline)] bg-white px-4 py-2 text-[13px] wght-450 text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)] placeholder:text-[var(--color-apple-muted)]/55"
-            style={{ letterSpacing: "-0.012em" }}
+            className={`${form.field} mt-2.5 w-full`}
           />
           {courseId && !isExamMaterial && (
             <div className="mt-3 text-sm leading-relaxed">
@@ -724,20 +723,13 @@ export function GenerateForm({
             </div>
           )}
 
-          <p className="mt-2 text-[11px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
+          <p className="mt-2 text-[13px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
             자료 안에서 무엇을 강조할지만 조정해요. 자료에 없는 내용은 만들지 않아요.
           </p>
         </FieldGroup>
       )}
 
-      {errorMsg && (
-        <p
-          className="mt-6 text-[12.5px] wght-450 text-[var(--color-urgent-strong)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
-          {errorMsg}
-        </p>
-      )}
+      {errorMsg && <p className={`${plain.alert} mt-6`}>{errorMsg}</p>}
       {job?.status === "error" && (
         <div className="mt-3">
           <OperationReport key={job.id} context={{ source: "job", jobId: job.id }} />
@@ -746,7 +738,7 @@ export function GenerateForm({
       {planScopeFailed && (
         <button
           type="button"
-          className="mt-3 min-h-11 text-[13px] text-[var(--color-apple-action)]"
+          className="mt-3 min-h-11 text-[15px] text-[var(--color-apple-action)]"
           onClick={() => {
             setPlanScopeFailed(false);
             setSubmitError(null);
@@ -758,13 +750,9 @@ export function GenerateForm({
 
       <div className="-mx-5 -mb-5 mt-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--color-apple-hairline)] bg-white px-5 py-4 sm:-mx-6 sm:-mb-6 sm:px-6 sm:py-5">
         {doneQuizId && !isExamMaterial ? (
-          <Link
-            href={studyQuizHref(doneQuizId, studyPlanId, studyTaskId)}
-            className="group inline-flex items-center gap-2 rounded-full bg-action px-5 py-2.5 text-[13.5px] wght-560 text-on-action transition-opacity hover:opacity-90"
-            style={{ letterSpacing: "-0.012em" }}
-          >
+          <Link href={studyQuizHref(doneQuizId, studyPlanId, studyTaskId)} className={plain.main}>
             새 문제 풀러가기
-            <Arrow className="text-[12px] transition-transform group-hover:translate-x-0.5" />
+            <Arrow className="text-[14px] transition-transform group-hover:translate-x-0.5" />
           </Link>
         ) : (
           <button
@@ -796,18 +784,18 @@ export function GenerateForm({
                   ? "기출문제 추출하기"
                   : `${count}문제 만들기`}
             {!busy && (
-              <Arrow className="text-[12px] transition-transform group-hover:translate-x-0.5" />
+              <Arrow className="text-[14px] transition-transform group-hover:translate-x-0.5" />
             )}
           </button>
         )}
 
         {busy ? (
-          <span className="ml-auto inline-flex items-center gap-1.5 text-[11px] wght-450 text-[var(--color-apple-muted)]">
+          <span className="ml-auto inline-flex items-center gap-1.5 text-[13px] wght-450 text-[var(--color-apple-muted)]">
             <span className="tabular-nums text-[var(--color-apple-ink)]">다른 메뉴 가도</span>{" "}
             이어집니다
           </span>
         ) : (
-          <span className="ml-auto hidden items-center gap-1.5 text-[11px] wght-450 text-[var(--color-apple-muted)] sm:inline-flex">
+          <span className="ml-auto hidden items-center gap-1.5 text-[13px] wght-450 text-[var(--color-apple-muted)] sm:inline-flex">
             평균{" "}
             <span className="tabular-nums text-[var(--color-apple-ink)]">
               {isExamMaterial ? "30~60초" : expectedGenerationTime(count)}
@@ -846,11 +834,11 @@ function FieldGroup({
   return (
     <div className={className}>
       <div className="flex items-baseline gap-2">
-        <h3 className="text-[11px] wght-700 tabular-nums text-[var(--color-apple-muted)]">
+        <h3 className="text-[13px] wght-700 tabular-nums text-[var(--color-apple-muted)]">
           {label}
         </h3>
         {hint && (
-          <span className="text-[11px] wght-450 text-[var(--color-apple-muted)]">{hint}</span>
+          <span className="text-[13px] wght-450 text-[var(--color-apple-muted)]">{hint}</span>
         )}
       </div>
       <div className="mt-3">{children}</div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import plain from "@/components/plain.module.css";
 import { WizardWatermark } from "@/components/wizard-shell";
 import type { ExtractedExamView } from "@/lib/data/quizzes";
 import { canShufflePastChoices, shufflePastExam } from "@/lib/past-exam";
@@ -116,29 +117,23 @@ export function ExtractExamView({
   return (
     <section className={className}>
       <header className="mb-5 flex items-baseline justify-between gap-3">
-        <h2
-          className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+        <h2 className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]">
           기출문제 {extracted.questions.length}개
         </h2>
-        <p
-          className="text-[12px] wght-450 text-[var(--color-apple-muted)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+        <p className="text-[14px] wght-450 text-[var(--color-apple-muted)]">
           본인 답을 적은 후 정답을 봐주세요
         </p>
       </header>
 
-      <p className="mb-4 text-sm leading-relaxed text-[var(--color-apple-muted)]">
+      <p className={`${plain.lead} mb-6`}>
         {extracted.coverage?.totalQuestions === extracted.questions.length &&
         !extracted.coverage?.truncated
           ? `원문 ${extracted.questions.length}문항 전체를 가져왔어요.`
           : "자료에 실린 문제를 그대로 가져왔어요. 원문과 문항 수를 확인해주세요."}
-        {` 객관식 ${counts.choice} · 단답형 ${counts.short} · 서술형 ${counts.essay}`}
+        {` 객관식 ${counts.choice}, 단답형 ${counts.short}, 서술형 ${counts.essay}`}
       </p>
       {extracted.coverage?.truncated && (
-        <p role="status" className="mb-4 rounded-lg bg-amber-50 p-4 text-sm leading-relaxed">
+        <p role="status" className={`${plain.aside} mb-6`}>
           {extracted.coverage.totalQuestions
             ? `전체 ${extracted.coverage.totalQuestions}문항 중 처음 ${extracted.questions.length}문항을 가져왔어요.`
             : `입력 크기 한도로 자료의 앞부분에서 ${extracted.questions.length}문항을 가져왔어요.`}{" "}
@@ -146,35 +141,35 @@ export function ExtractExamView({
         </p>
       )}
       {recordProgress && (
-        <section
-          aria-label="기출 오답 분석"
-          className="mb-5 rounded-xl border p-4 text-sm leading-relaxed"
-        >
-          <h3 className="font-semibold">자주 틀리는 유형과 문제</h3>
+        <section aria-label="기출 오답 분석" className="mb-10 text-[15px] leading-[23px] text-sub">
+          <h3 className={plain.title}>자주 틀리는 유형과 문제</h3>
           {progress?.historyTruncated && (
             <p className="mt-2">최근 5,000개 풀이 기록을 기준으로 집계했어요.</p>
           )}
-          <div className="my-3 flex flex-wrap gap-3">
+          <div className={`${plain.chips} my-4`}>
             <button
               type="button"
-              className="min-h-11 rounded-full border px-4"
+              className={plain.chip}
+              aria-pressed={filter === "all"}
               onClick={() => startRound("all")}
             >
               전체 문제
             </button>
             <button
               type="button"
-              className="min-h-11 rounded-full border px-4"
+              className={plain.chip}
+              aria-pressed={filter === "wrong"}
               onClick={() => startRound("wrong")}
             >
-              오답만 풀기 ({progress?.unresolved.length ?? 0})
+              오답만 {progress?.unresolved.length ?? 0}
             </button>
             <button
               type="button"
-              className="min-h-11 rounded-full border px-4"
+              className={plain.chip}
+              aria-pressed={filter === "frequent"}
               onClick={() => startRound("frequent")}
             >
-              2회 이상 틀린 문제 ({progress?.frequent.length ?? 0})
+              2회 이상 틀린 문제 {progress?.frequent.length ?? 0}
             </button>
           </div>
           <p>
@@ -235,7 +230,10 @@ export function ExtractExamView({
                     .map((item) => {
                       const q = extracted.questions.find((q) => q.id === item.questionId);
                       return (
-                        <li key={item.questionId} className="border-t py-3">
+                        <li
+                          key={item.questionId}
+                          className="border-t border-[var(--color-rule)] py-3"
+                        >
                           <button
                             type="button"
                             className="text-left underline"
@@ -246,8 +244,8 @@ export function ExtractExamView({
                               setRound((n) => n + 1);
                             }}
                           >
-                            {q?.sourceNumber ? `원문 ${q.sourceNumber}번` : `${item.questionId}번`}{" "}
-                            · {item.category} · {item.wrong}회 오답 / {item.attempts}회 풀이 ·{" "}
+                            {q?.sourceNumber ? `원문 ${q.sourceNumber}번` : `${item.questionId}번`},{" "}
+                            {item.category}, {item.attempts}번 중 {item.wrong}번 오답,{" "}
                             {item.latestCorrect ? "최근 정답" : "다시 풀기"}
                           </button>
                           <p className="mt-1">{q?.stem}</p>
@@ -259,25 +257,27 @@ export function ExtractExamView({
             </>
           ) : (
             <p className="mt-3">
-              아직 저장된 풀이가 없어요. 답을 확인하면 유형별·문항별 기록이 쌓여요.
+              아직 저장된 풀이가 없어요. 답을 확인하면 유형과 문항별 기록이 쌓여요.
             </p>
           )}
         </section>
       )}
-      <fieldset className="mb-5 rounded-xl border border-[var(--color-apple-hairline)] p-4 text-sm">
-        <legend className="px-2 font-medium">풀이 순서</legend>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-          <label className="flex min-h-11 items-center gap-2">
+      <fieldset className="mb-10">
+        <legend className={plain.title}>풀이 순서</legend>
+        <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[16px] tracking-[-0.02em] text-fg">
             <input
               type="checkbox"
+              className={plain.tick}
               checked={questionOrder}
               onChange={(e) => setQuestionOrder(e.target.checked)}
             />
             문제 순서 섞기
           </label>
-          <label className="flex min-h-11 items-center gap-2">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[16px] tracking-[-0.02em] text-fg">
             <input
               type="checkbox"
+              className={plain.tick}
               checked={choiceOrder}
               onChange={(e) => setChoiceOrder(e.target.checked)}
             />
@@ -285,29 +285,26 @@ export function ExtractExamView({
           </label>
           <button
             type="button"
-            className="min-h-11 rounded-full border px-4"
+            className={plain.button}
             onClick={() => {
               startRound(filter);
             }}
           >
-            다시 섞어 풀기 · 답안 초기화
+            답을 지우고 다시 섞기
           </button>
         </div>
-        <p className="mt-2 leading-relaxed text-[var(--color-apple-muted)]">
+        <p className={plain.note}>
           문제와 보기의 내용, 정답은 원문을 유지해요. 복수 정답은 해당 보기를 모두 선택하세요.
           서술형은 작성한 답과 원문 답안을 비교하며 확인할 수 있어요.
         </p>
         {locked > 0 && (
-          <p className="mt-2 text-[var(--color-apple-muted)]">
-            보기 번호·위치를 참조하는 {locked}문항은 보기 순서를 유지해요.
+          <p className={plain.note}>
+            보기 번호나 위치를 참조하는 {locked}문항은 보기 순서를 유지해요.
           </p>
         )}
       </fieldset>
       {aiGuessCount > 0 && (
-        <p
-          className="mb-4 rounded-[10px] bg-[var(--color-apple-action-soft)] px-3.5 py-2.5 text-[12.5px] leading-[1.55] wght-450 text-[var(--color-apple-action)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+        <p className={`${plain.aside} mb-6`}>
           이 중 <strong className="wght-700">{aiGuessCount}개</strong>는 자료 본문에 답이 없어 AI가
           추정한 정답이에요. <strong className="wght-700">AI 추정</strong> 표시가 붙은 문제는 틀릴
           수 있으니 꼭 본인이 확인하세요.
@@ -315,13 +312,13 @@ export function ExtractExamView({
       )}
 
       {questions.length === 0 && (
-        <p role="status" className="mb-5 rounded-xl border p-5">
+        <p role="status" className={`${plain.aside} mb-5`}>
           {filter === "wrong"
             ? "현재 남아 있는 오답이 없어요. 전체 문제에서 계속 연습할 수 있어요."
             : "이 조건에 해당하는 문제가 아직 없어요. 전체 문제에서 시작해 주세요."}
         </p>
       )}
-      <ul className="flex flex-col gap-3 sm:gap-4">
+      <ul className="flex flex-col">
         {questions.map((q, index) => (
           <li key={`${round}-${q.id}`}>
             <ExamQuestionRow
@@ -336,7 +333,7 @@ export function ExtractExamView({
         ))}
       </ul>
 
-      <div className="mt-6 px-2">
+      <div className="mt-6">
         <WizardWatermark modelText={extracted.watermark} />
       </div>
     </section>

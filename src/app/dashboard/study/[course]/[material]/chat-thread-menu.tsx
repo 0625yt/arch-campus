@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import plain from "@/components/plain.module.css";
+import form from "@/components/tool-form.module.css";
 import { isImeComposing } from "@/lib/ime";
 
 export interface ChatThreadSummary {
@@ -56,8 +58,7 @@ export function ChatThreadMenu({
       <button
         type="button"
         onClick={() => setOpen((p) => !p)}
-        className="inline-flex h-7 items-center gap-1 rounded-full border border-[var(--color-apple-hairline)] bg-white px-2.5 text-[11px] wght-560 text-[var(--color-apple-muted)] hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-ink)]"
-        style={{ letterSpacing: "-0.012em" }}
+        className={plain.button}
         aria-haspopup="menu"
         aria-expanded={open}
       >
@@ -68,7 +69,7 @@ export function ChatThreadMenu({
       {open && (
         <div
           role="menu"
-          className="elev-2 absolute top-full right-0 mt-1.5 w-[280px] overflow-hidden rounded-[12px] border border-[var(--color-apple-hairline)] bg-white"
+          className="elev-2 absolute top-full right-0 mt-1.5 w-[280px] overflow-hidden rounded-[20px] bg-group"
         >
           <button
             type="button"
@@ -76,18 +77,14 @@ export function ChatThreadMenu({
               onCreateNew();
               setOpen(false);
             }}
-            className="block w-full border-b border-[var(--color-apple-hairline)] px-3 py-2.5 text-left text-[12.5px] wght-560 text-[var(--color-apple-action)] hover:bg-[var(--color-apple-pearl)]"
-            style={{ letterSpacing: "-0.012em" }}
+            className="block w-full border-b border-[var(--color-apple-hairline)] px-3 py-2.5 text-left text-[14px] wght-560 text-[var(--color-apple-action)] hover:bg-[var(--color-apple-pearl)]"
           >
             + 새 대화 시작
           </button>
 
           <div className="max-h-[280px] overflow-y-auto">
             {threads.length === 0 ? (
-              <p
-                className="px-3 py-4 text-center text-[11.5px] wght-450 text-[var(--color-apple-muted)]"
-                style={{ letterSpacing: "-0.012em" }}
-              >
+              <p className="px-3 py-4 text-center text-[13px] wght-450 text-[var(--color-apple-muted)]">
                 아직 대화가 없어요
               </p>
             ) : (
@@ -183,21 +180,20 @@ function ThreadRow({
               onCancelRename();
             }
           }}
-          className="w-full rounded-[6px] border border-[var(--color-apple-action)] bg-white px-2 py-1 text-[12.5px] text-[var(--color-apple-ink)] outline-none"
-          style={{ letterSpacing: "-0.012em" }}
+          className={`${form.field} w-full`}
         />
         <div className="mt-1.5 flex justify-end gap-1">
           <button
             type="button"
             onClick={onCancelRename}
-            className="rounded-[4px] px-1.5 py-0.5 text-[10.5px] wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
+            className="rounded-[4px] px-1.5 py-0.5 text-[13px] wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
           >
             취소
           </button>
           <button
             type="button"
             onClick={() => void onSubmitRename()}
-            className="rounded-[4px] bg-[var(--color-apple-ink)] px-1.5 py-0.5 text-[10.5px] wght-560 text-white"
+            className="rounded-[4px] bg-[var(--color-apple-ink)] px-1.5 py-0.5 text-[13px] wght-560 text-white"
           >
             저장
           </button>
@@ -209,25 +205,18 @@ function ThreadRow({
   if (confirmingDelete) {
     return (
       <div className="border-b border-[var(--color-apple-hairline)] bg-[var(--color-urgent)]/5 px-3 py-2">
-        <p
-          className="text-[11.5px] leading-[1.45] wght-450 text-[var(--color-apple-ink)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+        <p className="text-[13px] leading-[1.45] wght-450 text-[var(--color-apple-ink)]">
           이 대화 삭제할까요? 메시지도 모두 사라져요.
         </p>
         <div className="mt-1.5 flex justify-end gap-1">
           <button
             type="button"
             onClick={onCancelDelete}
-            className="rounded-[4px] px-1.5 py-0.5 text-[10.5px] wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
+            className="rounded-[4px] px-1.5 py-0.5 text-[13px] wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
           >
             취소
           </button>
-          <button
-            type="button"
-            onClick={() => void onConfirmDelete()}
-            className="rounded-[4px] bg-[var(--color-urgent)] px-1.5 py-0.5 text-[10.5px] wght-560 text-white"
-          >
+          <button type="button" onClick={() => void onConfirmDelete()} className={plain.confirm}>
             삭제
           </button>
         </div>
@@ -242,8 +231,7 @@ function ThreadRow({
       <button
         type="button"
         onClick={onSelect}
-        className="min-w-0 flex-1 truncate text-left text-[12.5px] wght-450 text-[var(--color-apple-ink)]"
-        style={{ letterSpacing: "-0.012em" }}
+        className="min-w-0 flex-1 truncate text-left text-[14px] wght-450 text-[var(--color-apple-ink)]"
         title={thread.title}
       >
         {thread.title}
@@ -252,7 +240,7 @@ function ThreadRow({
       <button
         type="button"
         onClick={onStartRename}
-        className="text-[10px] wght-450 text-[var(--color-apple-muted)] opacity-0 transition-opacity hover:text-[var(--color-apple-action)] group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+        className="text-[13px] wght-450 text-[var(--color-apple-muted)] opacity-0 transition-opacity hover:text-[var(--color-apple-action)] group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
         title="이름 바꾸기"
       >
         편집
@@ -260,7 +248,7 @@ function ThreadRow({
       <button
         type="button"
         onClick={onStartDelete}
-        className="text-[10px] wght-450 text-[var(--color-apple-muted)] opacity-0 transition-opacity hover:text-[var(--color-urgent-strong)] group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+        className="text-[13px] wght-450 text-[var(--color-apple-muted)] opacity-0 transition-opacity hover:text-[var(--color-urgent-strong)] group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
         title="삭제"
       >
         삭제

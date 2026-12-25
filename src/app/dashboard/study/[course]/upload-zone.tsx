@@ -6,10 +6,12 @@ import { useRouter } from "next/navigation";
 import { type DragEvent, useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/modal";
 import { OperationReport } from "@/components/operation-report";
+import plain from "@/components/plain.module.css";
 import { pingSidebarCourses } from "@/components/sidebar";
 import { SoftLoader } from "@/components/soft-loader";
 import { type RailStep, StepRail } from "@/components/step-rail";
 import { SummaryScopePicker } from "@/components/summary-scope-picker";
+import form from "@/components/tool-form.module.css";
 import { clientErrorMessage } from "@/lib/client-error";
 import { addOptimisticJob, pingActiveJobs, removeOptimisticJob } from "@/lib/hooks/use-active-jobs";
 import { keyedItems } from "@/lib/keyed-items";
@@ -607,20 +609,12 @@ export function UploadZone({
           <>
             <StepRail steps={uploadRail(3)} className="mb-5 w-full max-w-[420px]" />
             <SoftLoader size={36} className="text-[var(--color-apple-action)]" />
-            <p
-              className="mt-4 text-[15px] wght-560 text-[var(--color-apple-ink)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              {currentName}
-            </p>
-            <p
-              className="mt-1.5 text-[13px] wght-450 text-[var(--color-apple-muted)]"
-              style={{ letterSpacing: "-0.022em" }}
-            >
+            <p className="mt-4 text-[16px] wght-560 text-[var(--color-apple-ink)]">{currentName}</p>
+            <p className="mt-1.5 text-[16px] wght-450 text-[var(--color-apple-muted)]">
               {totalCount > 1 ? `${totalCount}개 중 ${currentIndex}번째 올리는 중…` : "올리는 중…"}
             </p>
             {retryNotice && (
-              <p role="status" className="mt-2 text-[13px] text-[var(--color-apple-muted)]">
+              <p role="status" className="mt-2 text-[16px] text-[var(--color-apple-muted)]">
                 {retryNotice}
               </p>
             )}
@@ -631,21 +625,15 @@ export function UploadZone({
             <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#e8f4ec] text-[var(--color-apple-action,#26a065)]">
               ✓
             </span>
-            <p
-              className="mt-4 text-[15px] wght-560 text-[var(--color-apple-ink)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
+            <p className="mt-4 text-[16px] wght-560 text-[var(--color-apple-ink)]">
               {uploaded.length === 1 ? uploaded[0].filename : `자료 ${uploaded.length}개 올렸어요`}
               {failed.length > 0 && (
-                <span className="ml-1.5 text-[12px] wght-450 text-[var(--color-urgent-strong)]">
+                <span className="ml-1.5 text-[15px] wght-450 text-[var(--color-urgent-strong)]">
                   · {failed.length}개 실패
                 </span>
               )}
             </p>
-            <p
-              className="mt-1.5 max-w-[420px] text-[13px] wght-450 text-[var(--color-apple-muted)]"
-              style={{ letterSpacing: "-0.022em" }}
-            >
+            <p className="mt-1.5 max-w-[420px] text-[16px] wght-450 text-[var(--color-apple-muted)]">
               {uploaded.length === 1
                 ? "요약을 시작했어요. 끝나면 자료 페이지에서 연습문제도 만들지 물어볼게요."
                 : `${uploaded.length}개 자료 요약이 동시에 시작됐어요. 끝나는 대로 자료 페이지에서 확인할 수 있어요.`}
@@ -655,8 +643,7 @@ export function UploadZone({
                 <Link
                   href={`/dashboard/study/${courseRoute}/${uploaded[0].materialId}`}
                   onClick={(e) => e.stopPropagation()}
-                  className="rounded-[8px] border border-[var(--color-apple-hairline)] bg-white px-3 py-1.5 text-[12px] wght-560 text-[var(--color-apple-ink)] hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-action)]"
-                  style={{ letterSpacing: "-0.012em" }}
+                  className={plain.button}
                 >
                   자료 보기 →
                 </Link>
@@ -664,8 +651,7 @@ export function UploadZone({
                 <Link
                   href={`/dashboard/study/${courseRoute}`}
                   onClick={(e) => e.stopPropagation()}
-                  className="rounded-[8px] border border-[var(--color-apple-hairline)] bg-white px-3 py-1.5 text-[12px] wght-560 text-[var(--color-apple-ink)] hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-action)]"
-                  style={{ letterSpacing: "-0.012em" }}
+                  className={plain.button}
                 >
                   {courseId ? "강의로 돌아가기 →" : "자료 목록 보기 →"}
                 </Link>
@@ -678,8 +664,7 @@ export function UploadZone({
                   resetForNextUpload();
                   inputRef.current?.click();
                 }}
-                className="rounded-full bg-action px-3 py-1.5 text-[12px] wght-560 text-on-action hover:opacity-90"
-                style={{ letterSpacing: "-0.012em" }}
+                className={plain.main}
               >
                 다른 자료 더 올리기
               </button>
@@ -690,22 +675,11 @@ export function UploadZone({
             <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#fde8eb] text-[var(--color-apple-danger,#c44)]">
               !
             </span>
-            <p
-              className="mt-4 text-[15px] wght-560 text-[var(--color-apple-ink)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              업로드 실패
-            </p>
-            <p
-              className="mt-1.5 max-w-[420px] text-[13px] wght-450 text-[var(--color-apple-muted)]"
-              style={{ letterSpacing: "-0.022em" }}
-            >
+            <p className="mt-4 text-[16px] wght-560 text-[var(--color-apple-ink)]">업로드 실패</p>
+            <p className="mt-1.5 max-w-[420px] text-[16px] wght-450 text-[var(--color-apple-muted)]">
               {errorMsg ?? "다시 시도해 주세요"}
             </p>
-            <p
-              className="mt-3 text-[11px] wght-450 text-[var(--color-apple-muted)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
+            <p className="mt-3 text-[15px] wght-450 text-[var(--color-apple-muted)]">
               클릭하면 다시 선택할 수 있어요
             </p>
           </>
@@ -722,12 +696,12 @@ export function UploadZone({
                   <span className="sm:hidden">파일 고르기</span>
                   <span className="hidden sm:inline">끌어다 놓거나 눌러서 고르기</span>
                 </span>
-                <span className="mt-0.5 block break-keep text-[13px] text-fg-muted sm:mt-1">
+                <span className="mt-0.5 block break-keep text-[16px] text-fg-muted sm:mt-1">
                   PDF, PPT, Word, 엑셀, 사진. 여러 개를 한 번에 올려도 돼요
                 </span>
               </span>
             </span>
-            <p className="mt-2 hidden text-[12px] text-fg-muted sm:block">
+            <p className="mt-2 hidden text-[15px] text-fg-muted sm:block">
               파일당 60MB까지, 자료는 나만 볼 수 있어요. HWP는 변환 방법을 알려 드려요
             </p>
           </>
@@ -735,7 +709,7 @@ export function UploadZone({
       </label>
 
       {!busy && failed.length > 0 && (
-        <div className="mt-3 rounded-xl border border-line bg-surface p-4">
+        <div className="mt-3 rounded-[20px] bg-group p-4">
           <ul className="space-y-2 text-sm text-[var(--color-urgent-strong)]">
             {keyedItems(failed).map(({ item, key }) => (
               <li key={key} className="space-y-1">
@@ -748,11 +722,7 @@ export function UploadZone({
             ))}
           </ul>
           {retryableFiles.length > 0 && (
-            <button
-              type="button"
-              onClick={retryFailedFiles}
-              className="mt-3 min-h-11 rounded-lg border border-line px-3 text-sm wght-560 text-fg hover:bg-surface-strong"
-            >
+            <button type="button" onClick={retryFailedFiles} className={`${plain.button} mt-3`}>
               실패한 파일 {retryableFiles.length}개 다시 올리기
             </button>
           )}
@@ -779,15 +749,11 @@ export function UploadZone({
             <button
               type="button"
               onClick={cancelType}
-              className="min-h-11 rounded-full px-4 text-[13px] wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
+              className="min-h-11 rounded-full px-4 text-[16px] wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
             >
               취소
             </button>
-            <button
-              type="button"
-              onClick={confirmType}
-              className="min-h-11 rounded-full bg-action px-4 text-[13px] wght-560 text-on-action transition-opacity hover:opacity-90"
-            >
+            <button type="button" onClick={confirmType} className={plain.main}>
               {pendingFiles.length > 1
                 ? mergeMode === "merge" && detectCompatibility(pendingFiles) !== "incompatible"
                   ? `${pendingFiles.length}개 합치기`
@@ -808,13 +774,13 @@ export function UploadZone({
             />
           </div>
           {pendingFiles.length > 1 && (
-            <p className="mb-3 text-[13px] leading-[1.6] text-fg-muted">
+            <p className="mb-3 text-[16px] leading-[1.6] text-fg-muted">
               {pendingFiles.length}개 자료 모두 같은 종류로 등록돼요.
             </p>
           )}
 
           {pendingFiles.length > 1 && (
-            <ul className="mt-3 space-y-0.5 text-[11.5px] wght-450 text-[var(--color-apple-muted)]/85">
+            <ul className="mt-3 space-y-0.5 text-[15px] wght-450 text-[var(--color-apple-muted)]/85">
               {keyedItems(pendingFiles.slice(0, 5)).map(({ item: f, key: contentKey0 }) => (
                 <li key={contentKey0} className="truncate">
                   · {f.name}
@@ -824,7 +790,7 @@ export function UploadZone({
             </ul>
           )}
 
-          <h4 className="text-[15px] wght-600 text-fg">어떤 자료인가요?</h4>
+          <h4 className="text-[16px] wght-600 text-fg">어떤 자료인가요?</h4>
           <ul className="mt-2 grid grid-cols-2 gap-2">
             {(
               [
@@ -846,8 +812,8 @@ export function UploadZone({
                         : "border-line hover:bg-surface-strong",
                     )}
                   >
-                    <span className="text-[15px] wght-600 text-fg">{label}</span>
-                    <span className="text-[13px] leading-[1.4] text-fg-muted">{subtitle}</span>
+                    <span className="text-[16px] wght-600 text-fg">{label}</span>
+                    <span className="text-[16px] leading-[1.4] text-fg-muted">{subtitle}</span>
                   </button>
                 </li>
               );
@@ -866,7 +832,7 @@ export function UploadZone({
                     : "PDF와 다른 형식은 한 자료로 합칠 수 없어요. '각각 등록'만 가능해요.";
               return (
                 <div className="mt-6">
-                  <h4 className="text-[11px] wght-700 tabular-nums text-[var(--color-apple-muted)]">
+                  <h4 className="text-[15px] wght-700 tabular-nums text-[var(--color-apple-muted)]">
                     등록 방식
                   </h4>
                   <ul className="mt-2.5 -mx-1 flex flex-wrap gap-x-1 gap-y-2">
@@ -917,10 +883,7 @@ export function UploadZone({
                       );
                     })}
                   </ul>
-                  <p
-                    className="mt-2 text-[11px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]"
-                    style={{ letterSpacing: "-0.012em" }}
-                  >
+                  <p className="mt-2 text-[15px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
                     {mergeMode === "merge" && canMerge
                       ? mergeHint
                       : `${pendingFiles.length}개 파일이 각각 별도 자료로 등록돼요.`}
@@ -942,7 +905,7 @@ export function UploadZone({
           <div className="mt-6" hidden={pickedType === "exam"}>
             <label
               htmlFor="upload-intent-note"
-              className="block text-[12px] wght-700 text-[var(--color-apple-muted)]"
+              className="block text-[15px] wght-700 text-[var(--color-apple-muted)]"
             >
               요약 요청 <span className="wght-450 normal-case opacity-70">(선택)</span>
             </label>
@@ -954,13 +917,11 @@ export function UploadZone({
               onChange={(e) => setIntentNote(e.target.value)}
               placeholder="예: 시험에 나오는 공식 중심으로 정리"
               aria-describedby="upload-intent-help"
-              className="mt-2.5 w-full rounded-lg border border-[var(--color-apple-hairline)] bg-transparent px-3 py-2 text-base wght-450 text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)] placeholder:text-[var(--color-apple-muted)]"
-              style={{ letterSpacing: "-0.012em" }}
+              className={`${form.field} mt-2.5 w-full`}
             />
             <p
               id="upload-intent-help"
-              className="mt-2 text-[11px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]"
-              style={{ letterSpacing: "-0.012em" }}
+              className="mt-2 text-[15px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]"
             >
               자료 안에서 강조할 지점을 적어주세요.
             </p>

@@ -103,7 +103,7 @@ export function PdfCanvasViewer({
 
   if (hasError) {
     return (
-      <div className="flex h-full w-full items-center justify-center px-6 text-center text-[13px] wght-560 text-[var(--color-apple-muted)]">
+      <div className="flex h-full w-full items-center justify-center px-6 text-center text-[15px] wght-560 text-[var(--color-apple-muted)]">
         PDF를 불러오지 못했습니다.
       </div>
     );

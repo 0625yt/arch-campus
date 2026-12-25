@@ -153,7 +153,7 @@ export default async function QuizIndexPage({
       <ReviewSectionTabs current="quiz" />
       {termLabel && (
         <nav
-          className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--color-fg-muted)]"
+          className="flex flex-wrap items-center gap-2 text-[15px] text-[var(--color-fg-muted)]"
           aria-label="문제 폴더 경로"
         >
           {termLabel ? (
@@ -185,7 +185,7 @@ export default async function QuizIndexPage({
           <h1 className="break-words text-[30px] leading-[1.12] wght-700 tracking-[-0.022em] text-fg sm:text-[38px]">
             {courseName ?? "내 문제"}
           </h1>
-          <p className="mt-2 text-[14px] text-[var(--color-fg-muted)]">
+          <p className="mt-2 text-[15px] text-[var(--color-fg-muted)]">
             {courseName
               ? `문제 ${total}세트`
               : termLabel
@@ -214,7 +214,7 @@ export default async function QuizIndexPage({
       </header>
 
       {examCourse && (
-        <p className="mt-5 rounded-xl border border-[var(--color-line)] bg-[var(--color-bg)] p-3 text-[13px] text-[var(--color-fg-muted)]">
+        <p className="mt-5 rounded-[20px] bg-group p-3 text-[15px] text-[var(--color-fg-muted)]">
           {validScope
             ? "시험 준비에서 저장한 자료로 문제를 만들어요."
             : "저장된 연결 자료를 확인해 주세요."}{" "}

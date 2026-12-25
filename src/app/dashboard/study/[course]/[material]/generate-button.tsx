@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Modal } from "@/components/modal";
+import plain from "@/components/plain.module.css";
+import form from "@/components/tool-form.module.css";
 import { GenerateForm } from "./generate-form";
 
 const SUMMARY_QUIZ_COUNTS = [10, 20, 30];
@@ -60,16 +62,12 @@ export function GenerateButton({
                   setInitialCount(count);
                   setOpen(true);
                 }}
-                className="inline-flex min-h-11 items-center justify-center rounded-full border border-[var(--color-apple-hairline)] bg-white px-4 text-sm wght-560 text-[var(--color-apple-action)] hover:border-[var(--color-apple-action)]"
+                className={plain.button}
               >
                 {count}문제
               </button>
             ))}
-          <button
-            type="button"
-            onClick={() => setSkipped(!skipped)}
-            className="inline-flex min-h-11 items-center rounded-full px-3 text-sm wght-560 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
-          >
+          <button type="button" onClick={() => setSkipped(!skipped)} className={plain.plainButton}>
             {skipped ? "문제 선택 다시 보기" : "지금은 만들지 않기"}
           </button>
         </div>
@@ -77,15 +75,9 @@ export function GenerateButton({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className={
-            variant === "primary"
-              ? "group inline-flex h-[48px] items-center justify-center rounded-full bg-action px-7 text-[15px] wght-560 text-on-action transition-all duration-150 hover:opacity-90 active:scale-[0.97]"
-              : "group inline-flex h-[36px] items-center justify-center rounded-full bg-action px-5 text-[14px] wght-450 text-on-action transition-colors hover:opacity-90"
-          }
-          style={{ letterSpacing: "-0.012em" }}
+          className={variant === "primary" ? form.go : plain.main}
         >
           {isExamMaterial ? "기출문제 추출하기" : "문제 만들기"}
-          <span className="ml-1.5 transition-transform group-hover:translate-x-0.5">›</span>
         </button>
       )}
 

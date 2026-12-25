@@ -124,7 +124,6 @@ export function SplitControl({
                 ? "wght-620 bg-white text-[var(--color-apple-ink)] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
                 : "wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
             }`}
-            style={{ letterSpacing: "-0.012em" }}
           >
             {o.label}
           </button>

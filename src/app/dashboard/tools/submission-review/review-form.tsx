@@ -235,7 +235,7 @@ export function SubmissionReviewForm({
                 <p className={`text-[14px] wght-700 ${labelStyle[item.status]}`}>
                   {labels[item.status]}
                 </p>
-                <h3 className="break-words text-[15px] wght-650">{item.requirement}</h3>
+                <h3 className="break-words text-[15px] wght-620">{item.requirement}</h3>
                 {item.quote && (
                   <blockquote className="break-words rounded-[18px] bg-group px-4 py-3 text-[15px] leading-relaxed text-fg-muted">
                     <span className="mb-1 block text-[14px] wght-620">

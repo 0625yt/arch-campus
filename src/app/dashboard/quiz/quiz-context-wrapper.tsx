@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ContextMenu, type ContextMenuItem, useContextMenu } from "@/components/context-menu";
 import { Modal } from "@/components/modal";
+import plain from "@/components/plain.module.css";
+import form from "@/components/tool-form.module.css";
 import { clientErrorMessage } from "@/lib/client-error";
 
 /**
@@ -209,14 +211,11 @@ function RequestMoreDialog({
       chromeless
     >
       <div className="w-full max-w-[420px] rounded-t-[20px] bg-white p-5 shadow-[0_20px_60px_rgba(0,0,0,0.18)] sm:rounded-[20px]">
-        <p className="text-[11px] wght-700 text-[var(--color-apple-action)]">추가 요청</p>
-        <h2
-          className="mt-1.5 line-clamp-1 text-[17px] wght-620 text-[var(--color-apple-ink)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+        <p className="text-[13px] wght-700 text-[var(--color-apple-action)]">추가 요청</p>
+        <h2 className="mt-1.5 line-clamp-1 text-[17px] wght-620 text-[var(--color-apple-ink)]">
           {quizTitle}
         </h2>
-        <p className="mt-1 text-[12.5px] wght-450 text-[var(--color-apple-muted)]">
+        <p className="mt-1 text-[14px] wght-450 text-[var(--color-apple-muted)]">
           이 자료로 새 문제 세트를 만들어요. 기존 문제는 그대로 남아요.
         </p>
 
@@ -227,12 +226,11 @@ function RequestMoreDialog({
           maxLength={120}
           rows={3}
           placeholder="예: 단답형 위주로 / 3장만 / 더 어렵게 / 헷갈리는 개념 비교 위주"
-          className="mt-4 w-full resize-none rounded-[12px] border border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)]/40 px-3 py-2.5 text-[14px] text-[var(--color-apple-ink)] outline-none transition-colors focus:border-[var(--color-apple-action)] disabled:opacity-50"
-          style={{ letterSpacing: "-0.012em" }}
+          className={`${form.field} mt-4 w-full`}
         />
 
         <div className="mt-3 flex items-center gap-2">
-          <span className="text-[12px] wght-560 text-[var(--color-apple-muted)]">개수</span>
+          <span className="text-[14px] wght-560 text-[var(--color-apple-muted)]">개수</span>
           {COUNT_CHIPS.map((c) => (
             <button
               key={c}
@@ -250,25 +248,18 @@ function RequestMoreDialog({
           ))}
         </div>
 
-        {error && (
-          <p className="mt-3 text-[12.5px] wght-450 text-[var(--color-urgent-strong)]">{error}</p>
-        )}
+        {error && <p className={`${plain.alert} mt-3`}>{error}</p>}
 
         <div className="mt-5 flex items-center justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
             disabled={submitting}
-            className="inline-flex h-[44px] items-center justify-center rounded-full bg-[var(--color-apple-pearl)] px-5 text-[13.5px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:bg-white disabled:opacity-50"
+            className="inline-flex h-[44px] items-center justify-center rounded-full bg-group px-5 text-[15px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:bg-white disabled:opacity-50"
           >
             닫기
           </button>
-          <button
-            type="button"
-            onClick={handleSubmit}
-            disabled={submitting}
-            className="inline-flex h-[44px] items-center justify-center rounded-full bg-action px-6 text-[14px] wght-560 text-on-action transition-colors hover:opacity-90 disabled:opacity-60"
-          >
+          <button type="button" onClick={handleSubmit} disabled={submitting} className={plain.main}>
             {submitting ? "요청 중…" : "만들기"}
           </button>
         </div>

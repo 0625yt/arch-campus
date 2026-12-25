@@ -7,6 +7,7 @@ import { type CSSProperties, useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { pingSidebarCourses } from "@/components/sidebar";
 import { SoftLoader } from "@/components/soft-loader";
+import form from "@/components/tool-form.module.css";
 import { clientErrorMessage } from "@/lib/client-error";
 import type { CourseMaterialItem } from "@/lib/data/materials";
 import { useActiveJobs } from "@/lib/hooks/use-active-jobs";
@@ -281,7 +282,7 @@ export function MaterialsGrid({
               {allowPeriodActions && (
                 <select
                   aria-label="선택 자료 이동"
-                  className="min-h-11 rounded-lg border border-line bg-transparent px-2 text-xs text-fg"
+                  className={form.field}
                   value=""
                   disabled={selected.size === 0 || moving}
                   onChange={(event) => {

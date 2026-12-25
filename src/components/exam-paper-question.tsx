@@ -3,6 +3,7 @@
 import { useId } from "react";
 import { ExamFigure } from "@/components/exam-figure";
 import { CodeBlock, RichText } from "@/components/rich-text";
+import form from "@/components/tool-form.module.css";
 import type { PaperView } from "@/lib/data/quizzes";
 import type { PaperTableT } from "@/lib/exam-paper/schema";
 import { FORMAT_HINT } from "@/lib/exam-paper/view";
@@ -25,11 +26,11 @@ export function PaperQuestionHead({
   return (
     <div className="mt-3">
       {showHeader && header && (
-        <div className="mb-4 rounded-[16px] bg-[var(--color-apple-pearl)] px-4 py-3">
-          <p className="text-[15px] wght-640 text-[var(--color-apple-ink)] break-keep">
+        <div className="mb-4 rounded-[16px] bg-group px-4 py-3">
+          <p className="text-[16px] wght-620 text-[var(--color-apple-ink)] break-keep">
             {header.title}
           </p>
-          <p className="mt-1 text-[12.5px] leading-[1.55] text-[var(--color-apple-muted)] break-keep">
+          <p className="mt-1 text-[14px] leading-[1.55] text-[var(--color-apple-muted)] break-keep">
             {[
               header.scope,
               header.totalPoints && `${header.totalPoints}점`,
@@ -39,7 +40,7 @@ export function PaperQuestionHead({
               .join(" · ")}
           </p>
           {header.instructions && header.instructions.length > 0 && (
-            <ul className="mt-2 space-y-1 text-[12.5px] leading-[1.55] text-[var(--color-apple-muted)] break-keep">
+            <ul className="mt-2 space-y-1 text-[14px] leading-[1.55] text-[var(--color-apple-muted)] break-keep">
               {header.instructions.map((line) => (
                 <li key={line}>· {line}</li>
               ))}
@@ -48,16 +49,16 @@ export function PaperQuestionHead({
         </div>
       )}
       {showGroup && group.part && (
-        <p className="mb-2 border-b border-[var(--color-apple-ink)] pb-1 text-[14px] wght-640 text-[var(--color-apple-ink)]">
+        <p className="mb-2 border-b border-[var(--color-apple-ink)] pb-1 text-[15px] wght-620 text-[var(--color-apple-ink)]">
           {group.part}
         </p>
       )}
       {showGroup && (
-        <div className="text-[15px] leading-[1.6] text-[var(--color-apple-ink)] break-keep wrap-anywhere">
-          <span className="mr-2 wght-680">{group.no}.</span>
-          <span className="mr-2 text-[12px] text-[var(--color-apple-muted)]">{group.points}점</span>
+        <div className="text-[16px] leading-[1.6] text-[var(--color-apple-ink)] break-keep wrap-anywhere">
+          <span className="mr-2 wght-700">{group.no}.</span>
+          <span className="mr-2 text-[14px] text-[var(--color-apple-muted)]">{group.points}점</span>
           {group.focus === "weak" && (
-            <span className="mr-2 rounded-full bg-[var(--color-apple-pearl)] px-2 py-0.5 text-[11px] wght-560 text-[var(--color-apple-ink)]">
+            <span className="mr-2 rounded-full bg-group px-2 py-0.5 text-[13px] wght-560 text-[var(--color-apple-ink)]">
               약점 보강
             </span>
           )}
@@ -71,7 +72,7 @@ export function PaperQuestionHead({
       {showGroup && group.figure && <ExamFigure figure={group.figure} />}
       {paper.figure && <ExamFigure figure={paper.figure} />}
       <div className="mt-3 text-[16px] leading-[1.6] wght-560 text-[var(--color-apple-ink)] break-keep wrap-anywhere sm:text-[17px]">
-        {paper.label && <span className="mr-1.5 wght-640">{paper.label}</span>}
+        {paper.label && <span className="mr-1.5 wght-620">{paper.label}</span>}
         <RichText text={paper.prompt} />
       </div>
     </div>
@@ -119,7 +120,7 @@ export function PaperAnswerInput({
               className={[
                 chip,
                 "cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--color-apple-action)]",
-                paper.format === "ox" ? "text-center text-[18px] wght-640" : "text-left",
+                paper.format === "ox" ? "text-center text-[18px] wght-620" : "text-left",
                 disabled ? "cursor-default" : "",
                 isCorrect
                   ? "border-[color:rgba(59,130,246,0.30)] bg-[color:rgba(59,130,246,0.10)]"
@@ -170,10 +171,10 @@ export function PaperAnswerInput({
         }}
         onChange={(e) => onChange(e.target.value.slice(0, 300))}
         placeholder={hint || "답을 적어요"}
-        className="h-[52px] w-full rounded-[14px] border border-[var(--color-apple-hairline)] bg-[var(--color-bg)] px-4 font-mono text-[15px] text-[var(--color-apple-ink)] outline-none transition-colors placeholder:font-sans placeholder:text-[var(--color-apple-muted)]/60 focus:border-[var(--color-apple-action)] disabled:bg-[var(--color-apple-pearl)]"
+        className={`${form.field} w-full`}
       />
       {hint && (
-        <p id={`${id}-hint`} className="mt-2 text-[12px] text-[var(--color-apple-muted)]">
+        <p id={`${id}-hint`} className="mt-2 text-[14px] text-[var(--color-apple-muted)]">
           입력 형식: {hint}
         </p>
       )}
@@ -193,11 +194,11 @@ export function PaperSolution({ steps, trap }: { steps?: string[]; trap?: string
               // Steps are fixed once generated, so their position is a stable key.
               // biome-ignore lint/suspicious/noArrayIndexKey: steps never reorder
               key={index}
-              className="flex gap-2.5 text-[13.5px] leading-[1.6] text-[var(--color-apple-ink)]"
+              className="flex gap-2.5 text-[15px] leading-[1.6] text-[var(--color-apple-ink)]"
             >
               <span
                 aria-hidden="true"
-                className="mt-[3px] flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-[var(--color-apple-action)]/12 text-[11px] wght-620 tabular-nums text-[var(--color-apple-action)]"
+                className="mt-[3px] flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-[var(--color-apple-action)]/12 text-[13px] wght-620 tabular-nums text-[var(--color-apple-action)]"
               >
                 {index + 1}
               </span>
@@ -207,7 +208,7 @@ export function PaperSolution({ steps, trap }: { steps?: string[]; trap?: string
         </ol>
       ) : null}
       {trap && (
-        <div className="rounded-[12px] bg-[var(--color-urgent-soft)] px-3 py-2.5 text-[12.5px] leading-[1.55] text-[var(--color-apple-ink)]">
+        <div className="rounded-[12px] bg-[var(--color-urgent-soft)] px-3 py-2.5 text-[14px] leading-[1.55] text-[var(--color-apple-ink)]">
           <span className="wght-620 text-[var(--color-urgent-strong)]">자주 하는 실수 </span>
           <RichText text={trap} />
         </div>
@@ -221,7 +222,7 @@ function PaperTable({ table }: { table: PaperTableT }) {
   return (
     <figure className="my-3">
       {table.caption && (
-        <figcaption className="mb-1.5 text-[12.5px] wght-560 text-[var(--color-apple-muted)]">
+        <figcaption className="mb-1.5 text-[14px] wght-560 text-[var(--color-apple-muted)]">
           {table.caption}
         </figcaption>
       )}
@@ -229,10 +230,10 @@ function PaperTable({ table }: { table: PaperTableT }) {
         aria-label={table.caption ?? "표"}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: The scroll area needs keyboard access.
         tabIndex={0}
-        className="overflow-x-auto rounded-[12px] border border-[var(--color-apple-hairline)]"
+        className="overflow-x-auto rounded-[20px] bg-group"
       >
-        <table className="w-full border-collapse text-left text-[14px] leading-[1.5]">
-          <thead className="bg-[var(--color-apple-pearl)]">
+        <table className="w-full border-collapse text-left text-[15px] leading-[1.5]">
+          <thead className="bg-group">
             <tr>
               {keyedItems(table.header).map(({ key, item }) => (
                 <th key={key} scope="col" className="min-w-16 px-3 py-2 align-top wght-600">

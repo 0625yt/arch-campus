@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import plain from "@/components/plain.module.css";
 import { SummaryScopePicker } from "@/components/summary-scope-picker";
+import form from "@/components/tool-form.module.css";
 import {
   MAX_STYLES_PER_REQUEST,
   STYLE_LABEL,
@@ -52,21 +54,14 @@ export function SummarizeWithStyles({
   const stylesArray: SummaryStyle[] = Array.from(selected);
 
   return (
-    <div className="flex flex-col items-center gap-5">
+    <div className="flex flex-col items-start gap-6">
       <SummaryScopePicker value={summaryScope} onChange={setSummaryScope} />
-      <div className="w-full max-w-[460px]">
+      <div className="w-full max-w-[560px]">
         <div className="flex items-baseline justify-between gap-3">
-          <p className="text-[11px] wght-620 text-[var(--color-apple-muted)]">
-            어떻게 정리해드릴까요
-          </p>
-          <p
-            className="text-[11px] wght-450 tabular-nums text-[var(--color-apple-muted)]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
-            {selected.size}/{MAX_STYLES_PER_REQUEST}
-          </p>
+          <p className="text-[16px] wght-620 text-fg">정리 방식</p>
+          <p className="text-[14px] text-sub">{MAX_STYLES_PER_REQUEST}개까지</p>
         </div>
-        <div className="mt-2.5 flex flex-wrap justify-center gap-1.5">
+        <div className={`${plain.chips} mt-3`}>
           {STYLE_ORDER.map((s) => {
             const isActive = selected.has(s);
             const disabled = !isActive && atMax;
@@ -77,14 +72,7 @@ export function SummarizeWithStyles({
                 onClick={() => toggle(s)}
                 disabled={disabled}
                 aria-pressed={isActive}
-                className={
-                  isActive
-                    ? "rounded-full bg-[var(--color-apple-ink)] px-3 py-[5px] text-[12px] wght-620 text-white transition-colors"
-                    : disabled
-                      ? "rounded-full border border-[var(--color-apple-hairline)] bg-white px-3 py-[5px] text-[12px] wght-560 text-[var(--color-apple-muted)]/40 cursor-not-allowed"
-                      : "rounded-full border border-[var(--color-apple-hairline)] bg-white px-3 py-[5px] text-[12px] wght-560 text-[var(--color-apple-muted)] transition-colors hover:border-[var(--color-apple-ink)]/30 hover:text-[var(--color-apple-ink)]"
-                }
-                style={{ letterSpacing: "-0.012em" }}
+                className={plain.chip}
               >
                 {STYLE_LABEL[s]}
               </button>
@@ -97,9 +85,8 @@ export function SummarizeWithStyles({
           type="text"
           value={intentNote}
           onChange={(e) => setIntentNote(e.target.value.slice(0, 120))}
-          placeholder="추가 요청 (선택) — 예: 예문은 영어 그대로, 비교표 위주"
-          className="mt-3 w-full rounded-full border border-[var(--color-apple-hairline)] bg-white px-4 py-2 text-center text-[12.5px] wght-450 text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)] placeholder:text-[var(--color-apple-muted)]/55"
-          style={{ letterSpacing: "-0.012em" }}
+          placeholder="더 바라는 점 (선택)"
+          className={`${form.field} mt-3 w-full`}
         />
       </div>
       <SummarizeNowButton

@@ -570,8 +570,8 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 function CourseMetric({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-[11px] bg-[var(--color-apple-pearl)] px-3 py-3">
-      <p className="text-[10px] wght-650 text-[var(--color-apple-muted)]">{label}</p>
-      <p className="mt-1 whitespace-pre-line text-[13px] leading-[1.35] wght-680 text-[var(--color-apple-ink)]">
+      <p className="text-[10px] wght-620 text-[var(--color-apple-muted)]">{label}</p>
+      <p className="mt-1 whitespace-pre-line text-[13px] leading-[1.35] wght-700 text-[var(--color-apple-ink)]">
         {value}
       </p>
     </div>

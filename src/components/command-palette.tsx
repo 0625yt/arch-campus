@@ -324,7 +324,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
                           className="shrink-0 text-fg-muted"
                         />
                         <span className="min-w-0 flex-1">
-                          <span className="block break-words text-sm wght-650">
+                          <span className="block break-words text-sm wght-620">
                             {item.title.normalize("NFC")}
                           </span>
                           <span className="block break-words text-xs leading-relaxed text-fg-muted">

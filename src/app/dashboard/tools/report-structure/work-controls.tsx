@@ -37,7 +37,7 @@ export function OutputChoice({
 
   return (
     <fieldset className="mt-5 min-w-0">
-      <legend className="text-sm wght-650 text-fg">받을 결과</legend>
+      <legend className="text-sm wght-620 text-fg">받을 결과</legend>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
         {options.map(({ value: option, label, detail, Icon }) => (
           <button
@@ -49,7 +49,7 @@ export function OutputChoice({
           >
             <Icon size={17} aria-hidden className="mt-0.5 shrink-0 text-accent" />
             <span className="min-w-0">
-              <span className="block text-sm wght-650 text-fg">{label}</span>
+              <span className="block text-sm wght-620 text-fg">{label}</span>
               <span className="mt-0.5 block break-keep text-xs leading-relaxed text-fg-muted">
                 {detail}
               </span>
@@ -149,7 +149,7 @@ export function RequestReview({
   return (
     <section className="mt-6 min-w-0 rounded-xl border border-line bg-surface px-4 py-4 sm:px-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm wght-650 text-fg">요청 확인</h3>
+        <h3 className="text-sm wght-620 text-fg">요청 확인</h3>
         <span className="inline-flex items-center gap-1.5 text-xs wght-620 text-accent">
           <ArrowRight size={14} aria-hidden />
           {file}
@@ -191,7 +191,7 @@ export function NumericChoice({
   const hintId = useId();
   return (
     <fieldset className="min-w-0">
-      <legend className="text-sm wght-650 text-fg">{label}</legend>
+      <legend className="text-sm wght-620 text-fg">{label}</legend>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {emptyByDefault && (
           <button

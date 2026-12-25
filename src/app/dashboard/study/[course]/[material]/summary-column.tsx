@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { FeedbackTriggerButton } from "@/components/feedback-trigger-button";
+import plain from "@/components/plain.module.css";
 import { SummaryCoverage, SummaryVisual } from "@/components/summary-visual";
 import { WizardWatermark } from "@/components/wizard-shell";
 import type { CoreSummaryT } from "@/lib/core-summary";
@@ -58,8 +59,8 @@ export function SummaryPane({
 
   return (
     <div className={className}>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 print:hidden">
-        <fieldset className="flex flex-wrap gap-1">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-2 print:hidden">
+        <fieldset className={`${plain.segments} mb-0!`}>
           <legend className="sr-only">요약 보기</legend>
           {(["full", "core"] as const).map((option) => (
             <button
@@ -70,7 +71,6 @@ export function SummaryPane({
                 setView(option);
                 if (option === "core" && !error) void requestCore();
               }}
-              className="min-h-10 rounded-lg border border-[var(--color-apple-hairline)] bg-white px-3 text-[13px] wght-560 text-[var(--color-apple-ink)] aria-pressed:border-[var(--color-apple-action)] aria-pressed:text-[var(--color-apple-action)]"
             >
               {option === "full" ? "전체 요약" : "핵심 요약"}
             </button>
@@ -81,7 +81,7 @@ export function SummaryPane({
       {view === "full" ? (
         <>
           {!core && (
-            <p className="mb-3 text-xs text-[var(--color-apple-muted)] print:hidden">
+            <p className="mb-4 text-[15px] text-sub print:hidden">
               핵심 요약은 처음 선택할 때 AI가 한 번 정리하고 저장해요.
             </p>
           )}
@@ -95,7 +95,7 @@ export function SummaryPane({
           materialId={materialId}
         />
       ) : (
-        <section className="rounded-[18px] bg-bg" aria-busy={loading}>
+        <section className="bg-bg" aria-busy={loading}>
           {loading ? (
             <p role="status" className="text-sm">
               저장된 요약을 읽고 핵심을 정리 중이에요.
@@ -111,11 +111,7 @@ export function SummaryPane({
                   {error}
                 </p>
               )}
-              <button
-                type="button"
-                onClick={requestCore}
-                className="mt-4 min-h-11 rounded-full bg-action px-4 text-sm wght-560 text-on-action"
-              >
+              <button type="button" onClick={requestCore} className={`${plain.main} mt-4`}>
                 {error ? "핵심 요약 다시 시도" : "핵심 요약 만들기"}
               </button>
             </>
@@ -138,22 +134,22 @@ function CoreSummaryArticle({
   materialId: string;
 }) {
   return (
-    <article data-summary-view="core" className="arch-print-target rounded-[18px] bg-bg">
-      <p className="rounded-xl bg-[var(--color-apple-pearl)] px-4 py-3 text-[15px] wght-560 leading-relaxed">
-        {core.overview}
-      </p>
+    <article data-summary-view="core" className="arch-print-target max-w-[720px] break-keep bg-bg">
+      <p className="text-[19px] leading-[29px] tracking-[-0.03em] wght-560">{core.overview}</p>
       {keyedItems(core.sections).map(({ item: section, key }) => (
-        <section key={key} className="mt-6 border-b border-[var(--color-apple-hairline)] pb-5">
-          <h2 className="text-[17px] wght-620 leading-snug break-keep">{section.title}</h2>
-          <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[14px] leading-relaxed">
+        <section key={key} className="mt-10">
+          <h2 className="text-[22px] leading-[29px] tracking-[-0.04em] wght-700 break-keep">
+            {section.title}
+          </h2>
+          <ul className="mt-2 space-y-2.5 text-[17px] leading-[27px] tracking-[-0.02em]">
             {keyedItems(section.points).map(({ item, key: pointKey }) => (
               <li key={pointKey}>{item}</li>
             ))}
           </ul>
           {section.details.length > 0 && (
-            <div className="mt-3 rounded-lg border border-[var(--color-apple-hairline)] px-3 py-2.5">
-              <p className="text-xs wght-620">공식·조건·주의할 점</p>
-              <ul className="mt-1.5 space-y-1 text-[13px] leading-relaxed">
+            <div className="mt-4 rounded-[20px] bg-group px-5 py-4">
+              <p className="text-[16px] wght-620">공식, 조건, 주의할 점</p>
+              <ul className="mt-1.5 space-y-1.5 text-[16px] leading-[25px] tracking-[-0.02em]">
                 {keyedItems(section.details).map(({ item, key: detailKey }) => (
                   <li key={detailKey}>{item}</li>
                 ))}
@@ -167,7 +163,7 @@ function CoreSummaryArticle({
                   <PageChip key={page} page={page} onClick={() => onPageClick(page)} />
                 ) : (
                   <span key={page} className="text-xs text-[var(--color-apple-muted)]">
-                    p.{page}
+                    {page}쪽
                   </span>
                 ),
               )}
@@ -177,8 +173,8 @@ function CoreSummaryArticle({
       ))}
       {core.review.length > 0 && (
         <section className="mt-5">
-          <h2 className="text-[15px] wght-620">스스로 확인해 보기</h2>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-[14px] leading-relaxed">
+          <h2 className="text-[22px] tracking-[-0.04em] wght-700">스스로 확인해 보기</h2>
+          <ul className="mt-2 space-y-2.5 text-[17px] leading-[27px] tracking-[-0.02em]">
             {keyedItems(core.review).map(({ item, key }) => (
               <li key={key}>{item}</li>
             ))}
@@ -188,7 +184,7 @@ function CoreSummaryArticle({
       <div className="mt-5">
         <WizardWatermark modelText={watermark} />
       </div>
-      <div className="mt-2 flex justify-end print:hidden">
+      <div className="mt-1 flex print:hidden">
         <FeedbackTriggerButton targetType="summary" targetId={materialId} label="이 요약 피드백" />
       </div>
     </article>
@@ -207,21 +203,8 @@ export function SummaryColumn({
   generationId?: string;
 }) {
   return (
-    <article data-summary-view="full" className="arch-print-target rounded-[18px] bg-bg">
-      {materialId && (
-        <div className="mb-2 flex justify-end print:hidden">
-          <FeedbackTriggerButton
-            targetType="summary"
-            targetId={materialId}
-            generationId={generationId}
-            label="이 요약 피드백"
-          />
-        </div>
-      )}
-      <p
-        className="text-[15px] leading-[1.55] wght-450 text-[var(--color-apple-muted)]"
-        style={{ letterSpacing: "-0.022em" }}
-      >
+    <article data-summary-view="full" className="arch-print-target max-w-[720px] break-keep bg-bg">
+      <p className="text-[19px] leading-[29px] tracking-[-0.03em] wght-500 text-fg">
         {summary.leadSentence}
       </p>
 
@@ -233,21 +216,15 @@ export function SummaryColumn({
       </div>
 
       {summary.reviewSpots.length > 0 && (
-        <div className="mt-10 rounded-[12px] bg-[var(--color-apple-pearl)] p-5 sm:p-6">
-          <p className="text-[11px] wght-560 text-[var(--color-apple-muted)]">복습 포인트</p>
+        <div className="mt-12">
+          <p className={plain.title}>복습 포인트</p>
           <ul className="mt-3 flex flex-col gap-3">
             {keyedItems(summary.reviewSpots).map(({ item: spot, key: contentKey1 }) => (
               <li key={contentKey1}>
-                <p
-                  className="text-[14px] wght-560 text-[var(--color-apple-ink)]"
-                  style={{ letterSpacing: "-0.012em" }}
-                >
+                <p className="text-[17px] leading-[25px] tracking-[-0.03em] wght-600 text-fg">
                   {spot.title}
                 </p>
-                <p
-                  className="mt-1 text-[13px] leading-[1.55] wght-450 text-[var(--color-apple-muted)]"
-                  style={{ letterSpacing: "-0.022em" }}
-                >
+                <p className="mt-0.5 text-[16px] leading-[25px] tracking-[-0.02em] text-sub">
                   {spot.why}
                 </p>
               </li>
@@ -259,6 +236,16 @@ export function SummaryColumn({
       <div className="mt-6">
         <WizardWatermark modelText={summary.watermark} />
       </div>
+      {materialId && (
+        <div className="mt-1 flex print:hidden">
+          <FeedbackTriggerButton
+            targetType="summary"
+            targetId={materialId}
+            generationId={generationId}
+            label="이 요약 피드백"
+          />
+        </div>
+      )}
     </article>
   );
 }
@@ -275,7 +262,7 @@ function BlockRow({
     onPageClick ? (
       <PageChip page={sourcePage} onClick={() => onPageClick(sourcePage)} />
     ) : (
-      <span className="text-xs text-[var(--color-apple-muted)]">p.{sourcePage}</span>
+      <span className="text-xs text-[var(--color-apple-muted)]">{sourcePage}쪽</span>
     )
   ) : null;
 
@@ -289,10 +276,7 @@ function BlockRow({
   if (block.type === "h2") {
     return (
       <div className="flex flex-wrap items-baseline gap-2">
-        <h2
-          className="text-[20px] wght-620 text-[var(--color-apple-ink)] sm:text-[22px]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+        <h2 className="mt-5 text-[23px] leading-[31px] tracking-[-0.04em] wght-700 break-keep text-fg">
           {block.content}
         </h2>
         {chip}
@@ -302,10 +286,7 @@ function BlockRow({
   if (block.type === "para") {
     return (
       <div>
-        <p
-          className="text-[15px] leading-[1.65] wght-450 text-[var(--color-apple-ink)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+        <p className="text-[17px] leading-[28px] tracking-[-0.02em] wght-450 text-fg">
           {block.content}
         </p>
         {chip && <div className="mt-2">{chip}</div>}
@@ -315,15 +296,13 @@ function BlockRow({
   if (block.type === "bullets") {
     return (
       <div>
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col gap-3">
           {keyedItems(block.items).map(({ item, key: contentKey2 }) => (
             <li
               key={contentKey2}
-              className="flex gap-2 text-[14.5px] leading-[1.6] wght-450 text-[var(--color-apple-ink)]"
-              style={{ letterSpacing: "-0.012em" }}
+              className="text-[17px] leading-[27px] tracking-[-0.02em] wght-450 text-fg"
             >
-              <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-[var(--color-apple-muted)]" />
-              <span>{item}</span>
+              {item}
             </li>
           ))}
         </ul>
@@ -334,10 +313,10 @@ function BlockRow({
   // callout
   const toneClass =
     block.tone === "warn"
-      ? "bg-[color-mix(in_srgb,#e0445e_8%,transparent)] border-[color-mix(in_srgb,#e0445e_30%,transparent)]"
+      ? "bg-[color-mix(in_srgb,#e0445e_8%,transparent)]"
       : block.tone === "tip"
-        ? "bg-[color-mix(in_srgb,#34c759_10%,transparent)] border-[color-mix(in_srgb,#34c759_35%,transparent)]"
-        : "bg-[color-mix(in_srgb,#0066cc_7%,transparent)] border-[color-mix(in_srgb,#0066cc_25%,transparent)]";
+        ? "bg-[color-mix(in_srgb,#34c759_10%,transparent)]"
+        : "bg-[color-mix(in_srgb,#0066cc_7%,transparent)]";
   // Translucent tints follow the page in both themes; the label carries the tone
   // for readers who cannot tell the tints apart.
   const toneLabel = block.tone === "warn" ? "주의" : block.tone === "tip" ? "팁" : "참고";
@@ -348,12 +327,9 @@ function BlockRow({
         ? "text-[color-mix(in_srgb,var(--color-apple-success)_60%,var(--color-fg))]"
         : "text-[var(--color-apple-action)]";
   return (
-    <div className={`rounded-[12px] border p-4 ${toneClass}`}>
-      <p className={`mb-1 text-[12px] wght-620 ${toneText}`}>{toneLabel}</p>
-      <p
-        className="text-[14px] leading-[1.6] wght-450 text-[var(--color-apple-ink)]"
-        style={{ letterSpacing: "-0.012em" }}
-      >
+    <div className={`rounded-[22px] px-5 py-4.5 ${toneClass}`}>
+      <p className={`mb-1 text-[15px] wght-620 ${toneText}`}>{toneLabel}</p>
+      <p className="text-[16px] leading-[26px] tracking-[-0.02em] wght-450 text-fg">
         {block.content}
       </p>
       {chip && <div className="mt-2">{chip}</div>}

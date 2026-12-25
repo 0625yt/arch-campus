@@ -50,12 +50,9 @@ export function SummaryLoading({
       <div className="rounded-[24px] bg-group px-7 py-12 sm:px-10 sm:py-16">
         <div className="flex items-center gap-3">
           <SoftLoader size={20} className="text-[var(--color-apple-action)]" />
-          <p className="text-[13px] wght-560 text-[var(--color-apple-muted)]">요약 만드는 중</p>
+          <p className="text-[15px] wght-560 text-[var(--color-apple-muted)]">요약 만드는 중</p>
         </div>
-        <p
-          className="mt-5 text-[20px] leading-[1.5] wght-560 text-[var(--color-apple-ink)] sm:text-[22px]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+        <p className="mt-5 text-[20px] leading-[1.5] wght-560 text-[var(--color-apple-ink)] sm:text-[22px]">
           자료를 읽고 핵심 흐름을 정리하고 있어요. 보통 30~60초 걸려요.
         </p>
         <div className="mt-8 flex flex-col gap-3">

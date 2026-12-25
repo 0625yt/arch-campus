@@ -155,7 +155,7 @@
   font-weight: 560;
   letter-spacing: -0.02em;
 }
-.segments button[aria-checked="true"] {
+.segments button:is([aria-checked="true"], [aria-pressed="true"]) {
   background: var(--color-tile);
   color: var(--color-fg);
 }
@@ -220,4 +220,58 @@
 .tick:focus-visible {
   outline: 2px solid #2f63f0;
   outline-offset: 2px;
+}
+
+/* Pick one or several: a grey word that turns into a stone. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 17px;
+  border-radius: 16px;
+  background: var(--color-group);
+  color: var(--color-fg);
+  font-size: 15px;
+  font-weight: 540;
+  letter-spacing: -0.02em;
+  cursor: pointer;
+}
+.chip:is([aria-pressed="true"], [aria-current]),
+.chip:has(input:checked) {
+  background: #2f63f0;
+  color: #fff;
+}
+.chip:disabled {
+  color: var(--color-sub);
+  opacity: 0.55;
+}
+.chip:has(input:focus-visible) {
+  outline: 2px solid #2f63f0;
+  outline-offset: 2px;
+}
+.plainButton {
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 10px;
+  color: var(--color-sub);
+  font-size: 15px;
+  font-weight: 540;
+  letter-spacing: -0.02em;
+}
+/* An aside worth a tint: a guess, a limit, a caution. */
+.aside {
+  padding: 14px 18px;
+  border-radius: 20px;
+  background: var(--color-group);
+  color: var(--color-fg);
+  font-size: 15px;
+  letter-spacing: -0.02em;
+  line-height: 23px;
+  word-break: keep-all;
 }
