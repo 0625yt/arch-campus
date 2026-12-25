@@ -1,3 +1,4 @@
+import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { tryGetOwnerId } from "@/lib/auth";
@@ -18,32 +19,23 @@ export default async function SecuritySettingsPage() {
   const userEmail = userData.user?.email ?? "";
 
   return (
-    <div className="mx-auto w-full max-w-[820px] px-6 pb-24 pt-10 sm:px-10 sm:pt-14">
+    <div className="mx-auto w-full max-w-[820px] px-5 pb-32 pt-4 sm:px-10 sm:pt-10">
       <header>
         <Link
           href="/dashboard/settings"
-          className="text-[12px] wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-action)]"
-          style={{ letterSpacing: "-0.012em" }}
+          className="inline-flex min-h-11 items-center gap-1 text-[16px] wght-500 text-sub"
         >
-          설정 ‹
+          <ChevronLeft aria-hidden size={19} className="-ml-1.5" />
+          설정
         </Link>
-        <h1
-          className="mt-2 text-[32px] leading-[1.08] wght-620 text-[var(--color-apple-ink)] sm:text-[40px]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+        <h1 className="text-[34px] leading-[1.15] tracking-[-0.045em] wght-700 text-fg sm:text-[44px]">
           보안
         </h1>
-        <p
-          className="mt-4 max-w-[560px] text-[14px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]"
-          style={{ letterSpacing: "-0.022em" }}
-        >
-          인증 앱 등록, 모든 기기 로그아웃, 계정 삭제를 관리해요.
-        </p>
       </header>
 
-      <MfaSection className="mt-12" />
-      <SessionsSection className="mt-8" />
-      {userEmail && <AccountSection className="mt-8" userEmail={userEmail} userId={ownerId} />}
+      <MfaSection className="mt-8" />
+      <SessionsSection className="mt-14" />
+      {userEmail && <AccountSection className="mt-14" userEmail={userEmail} userId={ownerId} />}
     </div>
   );
 }

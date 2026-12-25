@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, BookPlus, Check, ChevronDown, Plus } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -14,6 +14,7 @@ import {
   type CourseGrade,
   calculateGpa,
   compareAcademicTerms,
+  GRADE_POINTS,
   inferAcademicTerm,
   isCourseInTerm,
   parseAcademicTermKey,
@@ -21,6 +22,7 @@ import {
   type SemesterTerm,
 } from "@/lib/academic";
 import { clientErrorMessage } from "@/lib/client-error";
+import { archButton, archTone } from "@/lib/course-arch";
 import type { CourseListItem } from "@/lib/data/materials";
 import type { SemesterGoal } from "@/lib/data/semester-goals";
 import {
@@ -99,17 +101,20 @@ export function Gradebook({
         }
       />
 
-      {/* One sheet for the numbers: the semester GPA leads, the rest is a quiet row under it. */}
-      <section className={`glass-card ${styles.summary}`} aria-label="성적 요약">
+      {/* The semester as a row of stones: one per graded course, as tall as its grade. */}
+      <section className={styles.summary} aria-label="성적 요약">
         <div className={styles.lead}>
           <p>학기 평점</p>
-          <strong>{semester.gpa?.toFixed(2) ?? "아직 없음"}</strong>
+          <strong data-empty={semester.gpa === null || undefined}>
+            {semester.gpa?.toFixed(2) ?? "아직 없음"}
+          </strong>
           <span>
             {semester.gpa === null
               ? "성적을 고르면 4.5 만점으로 계산해요"
               : `4.5 만점, ${semester.gradedCredits}학점 반영`}
           </span>
         </div>
+        <GradeStones courses={termCourses} />
         <dl className={styles.stats}>
           <Stat label="누적 평점" value={cumulative.gpa?.toFixed(2) ?? "없음"} />
           <Stat label="신청 학점" value={`${semester.registeredCredits}`} />
@@ -129,7 +134,7 @@ export function Gradebook({
         />
       )}
 
-      <section className={`glass-card ${styles.sheet}`}>
+      <section className={styles.sheet}>
         <div className={styles.sectionHead}>
           <h2>수강 과목 {termCourses.length}개</h2>
           {!adding && (
@@ -154,7 +159,6 @@ export function Gradebook({
           </div>
         ) : (
           <div className={styles.empty}>
-            <BookPlus size={27} aria-hidden />
             <h3>이 학기에 등록된 과목이 없어요</h3>
             <p>과목을 직접 추가하거나 학교 시간표를 올리면 한 번에 채워져요.</p>
             <div>
@@ -182,6 +186,32 @@ export function Gradebook({
         학사 시스템을 최종 기준으로 확인해주세요.
       </p>
     </AppleShell>
+  );
+}
+
+/** Decoration for the rows below, which carry the same numbers as text. */
+function GradeStones({ courses }: { courses: CourseListItem[] }) {
+  if (!courses.length) return null;
+  return (
+    <div className={styles.stones} aria-hidden>
+      {courses.map((course) => {
+        const points = course.grade ? GRADE_POINTS[course.grade] : undefined;
+        return (
+          <span
+            key={course.id}
+            data-empty={points === undefined || undefined}
+            style={
+              {
+                ...archButton(archTone(course.name, course.color)),
+                "--h": points === undefined ? 0.22 : 0.3 + (points / 4.5) * 0.7,
+              } as React.CSSProperties
+            }
+          >
+            {course.grade}
+          </span>
+        );
+      })}
+    </div>
   );
 }
 
@@ -266,7 +296,11 @@ function GradeRow({ course }: { course: CourseListItem }) {
         </select>
         <ChevronDown size={16} aria-hidden />
       </label>
-      <label className={styles.field}>
+      <label
+        className={styles.field}
+        data-graded={values.grade in GRADE_POINTS || undefined}
+        style={archButton(archTone(course.name, course.color)) as React.CSSProperties}
+      >
         <span className={styles.fieldLabel}>성적</span>
         <select
           aria-label={`${course.name} 성적`}
@@ -346,7 +380,7 @@ function SemesterGoalPanel({
   }
 
   return (
-    <section className={`glass-card ${styles.sheet} ${styles.goalPanel}`}>
+    <section className={`${styles.sheet} ${styles.goalPanel}`}>
       <div className={styles.goalIntro}>
         <h2>이번 학기 목표</h2>
         <span>
@@ -468,7 +502,7 @@ function AddCourseForm({
   }
 
   return (
-    <form className={`glass-card ${styles.sheet} ${styles.addForm}`} onSubmit={submit}>
+    <form className={`${styles.sheet} ${styles.addForm}`} onSubmit={submit}>
       <div>
         <h2>{academicTermLabel(year, term)} 과목 추가</h2>
       </div>

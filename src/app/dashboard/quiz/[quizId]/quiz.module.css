@@ -1,6 +1,7 @@
 /* Solving: one question on white paper. Answers are stones; the picked one takes the colour. */
 .modes {
-  display: inline-flex;
+  display: flex;
+  width: fit-content;
   gap: 2px;
   padding: 3px;
   border: 0;

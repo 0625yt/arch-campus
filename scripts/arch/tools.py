@@ -1,7 +1,8 @@
 """Renders one object per tool into public/tools, from the same soft stone as the arches.
     python scripts/arch/tools.py [name ...]
-Colour says what the work is for: blue for assignments, orange for talks, pink for exams.
+Colour says what the work is for: blue for assignments, orange for talks, pink for exams, red for recording.
 """
+import math
 import os
 import sys
 
@@ -10,12 +11,14 @@ from stones import TONES, clay, paint, save, settle, shoot, stone, studio
 
 OUT = "public/tools"
 WHITE = "#F0F1F5"
-BLUE, ORANGE, PINK, TEAL = TONES["blue"], TONES["orange"], TONES["pink"], TONES["teal"]
+BLUE, ORANGE, PINK, TEAL, RED = (TONES[name] for name in ("blue", "orange", "pink", "teal", "red"))
 
 
 def box(x, z, w, h):
     return [(x - w / 2, z), (x + w / 2, z), (x + w / 2, z + h), (x - w / 2, z + h)]
 
+
+DISC = [(.82 * math.cos(math.radians(a)), 1.25 + .82 * math.sin(math.radians(a))) for a in range(0, 360, 15)]
 
 # Each part: outline, depth, colour, softness, distance towards the viewer.
 def bar(x, z, w, h=.31, y=-.38, colour=WHITE, depth=.3):
@@ -47,6 +50,8 @@ TOOLS = {
                      (box(.52, .34, .62, .62), .42, PINK, .2, -.46)]),
     "exam-cram": (PINK, [(GLASS, 1.1, WHITE, .27, 0), (box(0, 0, 2.05, .42), 1.35, PINK, .22, 0),
                          (box(0, 1.98, 2.05, .42), 1.35, PINK, .22, 0)]),
+    # Not a tool: the button of the lecture recorder.
+    "record": (RED, [(box(0, 0, 2.5, 2.5), .8, WHITE, .5, 0), (DISC, .8, RED, .3, -.55)]),
     "custom": (TEAL, [(box(0, 1.5, 2.5, .42), .55, WHITE, .2, 0), (box(0, .42, 2.5, .42), .55, WHITE, .2, 0),
                       (box(.55, 1.3, .8, .82), .86, TEAL, .32, 0), (box(-.55, .22, .8, .82), .86, TEAL, .32, 0)]),
 }

@@ -45,7 +45,7 @@ export default async function LectureListPage({
         // Set by /dashboard/record-check, to try in-app recording on a real phone first.
         inApp={(await searchParams).record === "1" ? true : undefined}
       />
-      <p className="mt-3 px-1 text-[14px] text-fg-muted">
+      <p className="mt-4 text-center text-[14px] text-sub">
         {usage.limitMinutes === 0
           ? "지금 요금제에는 녹음 파일 받아쓰기가 없어요. 받아쓴 글(txt)은 올릴 수 있어요."
           : `이번 달 받아쓰기 ${usage.limitMinutes}분 중 ${usage.remainingMinutes}분 남았어요`}

@@ -1,200 +1,43 @@
 .rail {
   display: grid;
   grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
+  gap: 6px;
   list-style: none;
 }
 .step {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 0 2px;
-  text-align: center;
-}
-.step::before {
-  content: "";
-  position: absolute;
-  top: 13px;
-  left: calc(-50% + 18px);
-  right: calc(50% + 18px);
-  height: 2px;
-  border-radius: 1px;
-  background: var(--rail-track, rgb(127 127 127 / 0.16));
-}
-.step:first-child::before {
-  display: none;
-}
-.done::before,
-.now::before {
-  background: var(--color-accent);
-}
-.dot {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  width: 28px;
-  height: 28px;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--rail-track, rgb(127 127 127 / 0.16));
-  color: var(--color-fg-subtle);
-}
-.done .dot {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-}
-.now .dot {
-  background: var(--color-tile);
-  box-shadow: 0 0 0 2px var(--color-accent) inset;
-}
-.pulse {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--color-accent);
-  animation: rail-pulse 1.8s ease-in-out infinite;
-}
-@keyframes rail-pulse {
-  50% {
-    transform: scale(0.7);
-    opacity: 0.6;
-  }
-}
-.label {
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.25;
-  color: var(--color-fg-subtle);
+  color: var(--color-sub);
+  font-size: 14px;
+  letter-spacing: -0.03em;
+  line-height: 19px;
+  text-align: left;
   word-break: keep-all;
 }
-.done .label {
+.step::before {
+  display: block;
+  height: 10px;
+  margin-bottom: 7px;
+  border-radius: 5px;
+  background: color-mix(in oklab, var(--color-fg) 9%, var(--color-bg));
+  content: "";
+  transition: background-color 300ms;
+}
+.step[data-state="done"]::before {
+  background: var(--tone, #2f63f0);
+}
+/* The step you are on is the same stone, not yet set. */
+.step[data-state="now"]::before {
+  background: color-mix(in oklab, var(--tone, #2f63f0) 45%, var(--color-bg));
+}
+.step:not([data-state="todo"]) {
   color: var(--color-fg);
 }
-.now .label {
-  color: var(--color-accent);
+.step[data-state="now"] {
+  font-weight: 640;
 }
 .sub {
-  margin-top: -4px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--color-fg-muted);
-  font-variant-numeric: tabular-nums;
-}
-/* Compact: bars only, labels under — for cards in a list. */
-.mini {
-  display: grid;
-  grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.miniStep {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-fg-subtle);
-  white-space: nowrap;
-}
-.miniBar {
   display: block;
-  height: 8px;
-  border-radius: 4px;
-  background: var(--rail-track, rgb(127 127 127 / 0.16));
-}
-.miniStep.done {
-  color: var(--color-fg);
-}
-.miniStep.done .miniBar {
-  background: var(--color-accent);
-}
-.miniStep.now {
-  color: var(--color-accent);
-}
-.miniStep.now .miniBar {
-  background: linear-gradient(
-    90deg,
-    var(--color-accent) 45%,
-    color-mix(in srgb, var(--color-accent) 25%, transparent) 45%
-  );
-}
-/* Toned steps: one soft hue per step. Vivid fill for shapes, darker ink for text. */
-.toned {
-  --fill: var(--tone);
-  --wash: color-mix(in srgb, var(--tone) 15%, transparent);
-}
-.step.toned::before {
-  top: 16px;
-  left: calc(-50% + 24px);
-  right: calc(50% + 24px);
-  height: 3px;
-  border-radius: 2px;
-}
-.step.toned.done::before,
-.step.toned.now::before {
-  background: color-mix(in srgb, var(--tone) 45%, transparent);
-}
-.toned .dot {
-  width: 36px;
-  height: 36px;
-  background: var(--wash);
-  color: var(--tone-ink);
-}
-.toned.done .dot {
-  background: var(--fill);
-  color: #fff;
-}
-.toned.now .dot {
-  background: var(--color-tile);
-  box-shadow:
-    0 0 0 2px var(--tone) inset,
-    0 0 0 5px var(--wash);
-}
-.toned .label {
-  padding: 2px 9px;
-  border-radius: 999px;
-  color: var(--tone-ink);
-}
-.toned.now .label {
-  background: var(--color-tile);
-  font-weight: 700;
-}
-.miniStep.toned {
-  align-items: center;
-  gap: 6px;
-  color: var(--tone-ink);
-}
-.miniStep.toned .miniBar {
-  position: relative;
-  align-self: stretch;
-  height: 6px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--wash);
-}
-.miniStep.toned.done .miniBar {
-  background: var(--fill);
-}
-.miniStep.toned.now .miniBar::after {
-  content: "";
-  position: absolute;
-  inset: 0 45% 0 0;
-  border-radius: inherit;
-  background: var(--fill);
-}
-.miniStep.toned .miniLabel {
-  padding: 2px 9px;
-  border-radius: 999px;
-}
-.miniStep.toned.now .miniLabel {
-  background: var(--color-tile);
-  font-weight: 700;
-}
-@media (prefers-reduced-motion: reduce) {
-  .pulse {
-    animation: none;
-  }
+  color: var(--color-sub);
+  font-size: 13px;
+  font-weight: 450;
+  line-height: 18px;
 }

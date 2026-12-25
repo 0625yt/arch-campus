@@ -46,7 +46,7 @@ const TERM_LABEL: Record<SemesterTerm, string> = {
 
 const TERM_ORDER: Record<SemesterTerm, number> = { spring: 0, summer: 1, fall: 2, winter: 3 };
 
-const GRADE_POINTS: Partial<Record<CourseGrade, number>> = {
+export const GRADE_POINTS: Partial<Record<CourseGrade, number>> = {
   "A+": 4.5,
   A0: 4,
   "B+": 3.5,

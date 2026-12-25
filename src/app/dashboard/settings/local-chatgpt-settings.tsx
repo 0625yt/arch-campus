@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import plain from "@/components/plain.module.css";
+import form from "@/components/tool-form.module.css";
 import { clientErrorMessage } from "@/lib/client-error";
 
 type Model = { id: string; name: string; isDefault?: boolean };
@@ -9,8 +11,7 @@ type Connection =
   | { connected: true; email?: string; plan?: string; models: Model[] };
 
 const endpoint = "/api/dev/local-chatgpt";
-const buttonClass =
-  "inline-flex min-h-11 items-center rounded-lg border border-line px-3 text-sm font-medium text-fg hover:bg-surface-strong disabled:opacity-50";
+const buttonClass = plain.button;
 
 export function LocalChatGptSettings({ ownerId }: { ownerId: string }) {
   const key = `arch-campus.chatgpt.model.${ownerId}`;
@@ -77,14 +78,11 @@ export function LocalChatGptSettings({ ownerId }: { ownerId: string }) {
   }
 
   return (
-    <section
-      aria-labelledby="local-chatgpt-heading"
-      className="mt-5 rounded-[24px] bg-group px-6 py-7 sm:px-8"
-    >
-      <h2 id="local-chatgpt-heading" className="text-lg font-semibold">
+    <section aria-labelledby="local-chatgpt-heading" className={plain.section}>
+      <h2 id="local-chatgpt-heading" className={plain.title}>
         ChatGPT 연결 (로컬 개발용)
       </h2>
-      <p className="mt-2 text-sm text-fg-muted">
+      <p className={plain.lead}>
         로컬 개발판에서 ChatGPT 계정을 연결하고 기본 모델을 선택할 수 있어요.
       </p>
       {connection?.connected ? (
@@ -97,7 +95,7 @@ export function LocalChatGptSettings({ ownerId }: { ownerId: string }) {
             <label className="block max-w-sm text-sm font-medium">
               기본 모델
               <select
-                className="mt-1.5 block min-h-11 w-full rounded-lg border border-line bg-white px-3"
+                className={`${form.field} mt-1.5 w-full`}
                 value={model}
                 onChange={(event) => {
                   const next = event.target.value;

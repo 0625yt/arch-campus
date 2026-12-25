@@ -1,10 +1,13 @@
 "use client";
 
-import { AudioLines, Mic, Upload } from "lucide-react";
+import { Upload } from "lucide-react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { LectureUploadCard, useLectureUpload } from "@/components/lecture-upload-status";
+import plain from "@/components/plain.module.css";
 import { SoftLoader } from "@/components/soft-loader";
+import form from "@/components/tool-form.module.css";
 import {
   type FinishedRecording,
   liveTranscriptSupported,
@@ -337,25 +340,24 @@ export function LectureRecorder({
 
   if (consented === false) {
     const items = [
-      "교수님께 녹음 허락을 받았거나, 학교·수업 규정상 녹음이 허용된 수업이에요.",
+      "교수님께 녹음 허락을 받았거나, 학교나 수업 규정상 녹음이 허용된 수업이에요.",
       "녹음과 받아쓰기는 나만 복습용으로 쓰고, 다른 사람에게 공유하거나 올리지 않아요.",
       "다른 학생의 목소리가 담길 수 있어요. 질문한 학생의 이름 같은 개인정보는 정리에서 가려요.",
     ];
     return (
-      <section className="glass-card p-5 text-fg sm:p-8" aria-labelledby={`${titleId}-consent`}>
-        <h2 id={`${titleId}-consent`} className="text-[24px] wght-600 tracking-[-0.02em]">
+      <section className="max-w-[640px] pt-2 text-fg" aria-labelledby={`${titleId}-consent`}>
+        <h2 id={`${titleId}-consent`} className={plain.title}>
           녹음 전에 확인해 주세요
         </h2>
-        <p className="mt-1 text-sm text-fg-muted">
+        <p className={plain.lead}>
           강의 내용은 교수님의 저작물이에요. 개인 복습 목적일 때만 녹음해 주세요.
         </p>
-        <ul className="mt-4 space-y-2">
+        <ul className={plain.rows}>
           {items.map((text, i) => (
             <li key={text}>
-              <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-[18px] bg-fg/[0.04] px-4 py-3.5 text-[15px] leading-relaxed text-fg break-keep">
+              <label className={plain.check}>
                 <input
                   type="checkbox"
-                  className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-accent)]"
                   checked={agree[i]}
                   onChange={(e) =>
                     setAgree((prev) => prev.map((v, j) => (j === i ? e.target.checked : v)))
@@ -370,7 +372,7 @@ export function LectureRecorder({
           type="button"
           disabled={!agree.every(Boolean)}
           onClick={acceptConsent}
-          className="mt-5 inline-flex min-h-[50px] w-full items-center justify-center rounded-full bg-action px-6 text-[16px] wght-600 text-on-action disabled:cursor-not-allowed disabled:bg-fg-disabled sm:w-auto"
+          className={`${form.go} mt-4 w-full sm:w-auto`}
         >
           동의하고 계속하기
         </button>
@@ -388,21 +390,20 @@ export function LectureRecorder({
     const overLimit =
       minutes > usage.remainingMinutes || pending.durationSeconds > LECTURE_TRANSCRIBE_MAX_SECONDS;
     return (
-      <section className="glass-card p-5 text-fg sm:p-8" aria-label="녹음 정리 준비">
-        <p className="text-sm text-fg-muted">
+      <section className="max-w-[640px] pt-2 text-fg" aria-label="녹음 정리 준비">
+        <h2 className={plain.count}>{formatClock(pending.durationSeconds)}</h2>
+        <p className={plain.lead}>
           {pending.transcript
-            ? `받아쓴 글 ${pending.live.length}문장`
+            ? `받아쓴 글 ${pending.live.length}문장${pending.transcript.timed ? "" : ", 시간은 어림이에요"}`
             : pending.source === "record"
-              ? "녹음 완료"
-              : "파일 선택됨"}{" "}
-          · {pending.transcript && !pending.transcript.timed ? "약 " : ""}
-          {formatClock(pending.durationSeconds)}
-          {pending.bookmarks.length ? ` · 중요 표시 ${pending.bookmarks.length}개` : ""}
+              ? "녹음을 마쳤어요"
+              : "고른 파일이에요"}
+          {pending.bookmarks.length ? `, 중요 표시 ${pending.bookmarks.length}개` : ""}
         </p>
         {pending.recorded ? (
           <RecordingCheck recorded={pending.recorded} muted={pending.mutedSeconds ?? 0} />
         ) : null}
-        <label htmlFor={titleId} className="mt-4 block text-sm font-medium text-fg">
+        <label htmlFor={titleId} className={`${form.label} mt-7 block`}>
           제목
         </label>
         <input
@@ -410,55 +411,61 @@ export function LectureRecorder({
           value={title}
           maxLength={120}
           onChange={(e) => setTitle(e.target.value)}
-          className="mt-2 min-h-[52px] w-full rounded-[16px] border border-line-strong bg-bg px-4 text-[16px] text-fg focus:border-accent focus:outline-none"
+          className={`${form.field} mt-2.5`}
         />
         {pending.transcript ? (
-          <p className="mt-5 rounded-lg bg-surface px-3 py-2.5 text-sm text-fg">
+          <p className={plain.note}>
             받아쓴 글로 바로 정리해요. 이번 달 받아쓰기 시간은 쓰지 않아요.
             {pending.transcript.timed
               ? ""
               : " 파일에 시간 표시가 없어서 강의 시각은 글 길이로 어림했어요."}
           </p>
         ) : (
-          <fieldset className="mt-5">
-            <legend className="text-sm font-medium text-fg">받아쓰기 방식</legend>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">
-              <label className="flex cursor-pointer gap-3 rounded-[18px] border border-line bg-bg p-4 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
+          <fieldset className="mt-7">
+            <legend className={form.label}>받아쓰기 방식</legend>
+            <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+              <label
+                className={`${form.choice} block px-5 py-4 has-[:disabled]:opacity-55`}
+                data-on={mode === "gemini" || undefined}
+              >
                 <input
                   type="radio"
                   name="mode"
-                  className="mt-1 accent-[var(--color-accent)]"
+                  className="sr-only"
                   checked={mode === "gemini"}
                   disabled={overLimit}
                   onChange={() => setMode("gemini")}
                 />
-                <span className="text-sm">
-                  <strong className="block font-semibold text-fg">정확한 받아쓰기</strong>
+                <span className="block text-[15px] leading-[22px] break-keep">
+                  <strong className="block text-[17px] wght-620">정확한 받아쓰기</strong>
                   <span className="text-fg-muted">
-                    이번 달 {usage.remainingMinutes}분 남음 · 이 녹음 {minutes}분
+                    이번 달 {usage.remainingMinutes}분 남음, 이 녹음은 {minutes}분
                     {pending.durationSeconds > LECTURE_TRANSCRIBE_MAX_SECONDS
-                      ? " · 1시간이 넘어 쓸 수 없어요"
+                      ? ". 1시간이 넘어 쓸 수 없어요"
                       : overLimit
-                        ? " · 남은 시간이 부족해요"
+                        ? ". 남은 시간이 부족해요"
                         : ""}
                   </span>
                 </span>
               </label>
               {inApp || pending.live.length > 0 ? (
-                <label className="flex cursor-pointer gap-3 rounded-[18px] border border-line bg-bg p-4 has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
+                <label
+                  className={`${form.choice} block px-5 py-4 has-[:disabled]:opacity-55`}
+                  data-on={mode === "live" || undefined}
+                >
                   <input
                     type="radio"
                     name="mode"
-                    className="mt-1 accent-[var(--color-accent)]"
+                    className="sr-only"
                     checked={mode === "live"}
                     disabled={pending.live.length === 0}
                     onChange={() => setMode("live")}
                   />
-                  <span className="text-sm">
-                    <strong className="block font-semibold text-fg">실시간 받아쓰기로 정리</strong>
+                  <span className="block text-[15px] leading-[22px] break-keep">
+                    <strong className="block text-[17px] wght-620">실시간 받아쓰기로 정리</strong>
                     <span className="text-fg-muted">
                       {pending.live.length
-                        ? `무료 · 녹음 중 받아쓴 ${pending.live.length}문장 사용 · 정확도는 낮아요`
+                        ? `무료예요. 녹음 중 받아쓴 ${pending.live.length}문장을 써서 정확도는 낮아요`
                         : "녹음할 때 실시간 받아쓰기를 켠 경우에만 쓸 수 있어요"}
                     </span>
                   </span>
@@ -468,21 +475,21 @@ export function LectureRecorder({
           </fieldset>
         )}
         {pending.transcript ? null : (
-          <p className="mt-3 text-xs text-fg-muted">
+          <p className={plain.note}>
             녹음 원본은 이 기기에 저장돼요. 서버에 올린 사본은 받아쓰기가 끝나면 바로 지워요.
           </p>
         )}
         {error ? (
-          <p role="alert" className="mt-3 text-sm text-urgent">
+          <p role="alert" className={plain.alert}>
             {error}
           </p>
         ) : null}
-        <div className="mt-5 flex flex-wrap gap-2">
+        <div className="mt-7 flex flex-wrap gap-2">
           <button
             type="button"
             onClick={submit}
             disabled={!pending.transcript && mode === "gemini" && overLimit}
-            className="inline-flex min-h-[50px] flex-1 items-center justify-center rounded-full bg-action px-6 text-[16px] wght-600 text-on-action disabled:cursor-not-allowed disabled:bg-fg-disabled"
+            className={`${form.go} flex-1`}
           >
             {pending.transcript ? "정리하기" : "받아쓰고 정리하기"}
           </button>
@@ -495,7 +502,7 @@ export function LectureRecorder({
               // Resetting the recorder clears the saved draft; an uploaded file is not it.
               if (wasRecording) await recorder.reset();
             }}
-            className="inline-flex min-h-11 items-center rounded-lg border border-line-strong px-4 text-sm text-fg hover:bg-surface"
+            className={form.soft}
           >
             버리기
           </button>
@@ -520,7 +527,7 @@ export function LectureRecorder({
   return (
     <section
       aria-label={inApp ? "강의 녹음" : "강의 녹음 올리기"}
-      className="glass-card p-5 text-fg sm:p-8"
+      className="text-fg"
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
@@ -528,50 +535,52 @@ export function LectureRecorder({
       }}
     >
       {draftInfo ? (
-        <div className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[18px] bg-accent-soft px-4 py-2 text-[15px]">
-          <span className="mr-auto break-keep py-2">
+        <div className={`${plain.box} mb-4`}>
+          <span className="block text-[17px] wght-560 break-keep">
             정리하지 않은 {formatClock(draftInfo.seconds)} 녹음이 있어요
           </span>
-          <button
-            type="button"
-            onClick={discardDraft}
-            className="min-h-11 px-2 text-[14px] text-fg-muted"
-          >
-            지우기
-          </button>
-          <button
-            type="button"
-            onClick={recoverDraft}
-            className="min-h-11 px-2 text-[15px] wght-600 text-accent"
-          >
-            이어서 정리
-          </button>
+          <span className="mt-3.5 flex gap-2">
+            <button type="button" onClick={recoverDraft} className={plain.main}>
+              이어서 정리
+            </button>
+            <button type="button" onClick={discardDraft} className={plain.button}>
+              지우기
+            </button>
+          </span>
         </div>
       ) : null}
 
       {inApp ? (
-        <div className="flex flex-col items-center py-4 text-center sm:py-8">
+        <div className="flex flex-col items-center pb-8 text-center sm:py-10">
           <button
             type="button"
             onClick={startRecording}
             disabled={recorder.state === "starting" || consented === null}
             aria-label="녹음 시작"
-            className="grid h-[112px] w-[112px] place-items-center rounded-full border-4 border-fg/10 transition-transform active:scale-95 disabled:opacity-60"
+            className="relative grid place-items-center rounded-[80px] disabled:opacity-60"
           >
-            <span className="grid h-[92px] w-[92px] place-items-center rounded-full bg-[#FF3B30] text-white">
-              {recorder.state === "starting" ? (
+            <Image
+              src="/tools/record.webp"
+              alt=""
+              width={240}
+              height={240}
+              priority
+              className="h-auto w-[240px]"
+            />
+            {recorder.state === "starting" ? (
+              <span className="absolute text-white">
                 <SoftLoader size={34} />
-              ) : (
-                <Mic size={36} aria-hidden />
-              )}
-            </span>
+              </span>
+            ) : null}
           </button>
-          <h2 className="mt-5 text-[24px] wght-600 tracking-[-0.02em]">눌러서 녹음</h2>
-          <p className="mt-1.5 max-w-[420px] break-keep text-[15px] leading-relaxed text-fg-muted">
+          <h2 className="mt-1 text-[28px] leading-[34px] wght-700 tracking-[-0.045em]">
+            눌러서 녹음
+          </h2>
+          <p className="mt-2 max-w-[340px] break-keep text-[16px] leading-[24px] tracking-[-0.02em] text-sub">
             수업 중에 중요한 곳을 표시해 두면 끝나고 그 부분만 모아 들려 드려요.
           </p>
           {liveSupported ? (
-            <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-[15px]">
+            <label className="mt-5 flex min-h-11 cursor-pointer items-center gap-3 text-[16px] wght-500">
               녹음하면서 글로 보기
               <input
                 type="checkbox"
@@ -589,14 +598,19 @@ export function LectureRecorder({
           ) : null}
         </div>
       ) : (
-        <div className="flex flex-col items-center py-4 text-center sm:py-8">
-          <span className="grid h-[76px] w-[76px] place-items-center rounded-[22px] bg-action text-on-action">
-            <AudioLines size={36} aria-hidden />
-          </span>
-          <h2 className="mt-5 break-keep text-[24px] leading-tight wght-600 tracking-[-0.02em]">
+        <div className="flex flex-col items-center pb-8 text-center sm:py-10">
+          <Image
+            src="/tools/record.webp"
+            alt=""
+            width={240}
+            height={240}
+            priority
+            className="h-auto w-[220px]"
+          />
+          <h2 className="mt-1 break-keep text-[28px] leading-[34px] wght-700 tracking-[-0.045em]">
             녹음한 수업을 올려 주세요
           </h2>
-          <p className="mt-1.5 max-w-[420px] break-keep text-[15px] leading-relaxed text-fg-muted">
+          <p className="mt-2 max-w-[340px] break-keep text-[16px] leading-[24px] tracking-[-0.02em] text-sub">
             교수님이 강조한 곳을 찾아 그 부분만 모아 들려 드려요.
           </p>
         </div>
@@ -605,12 +619,12 @@ export function LectureRecorder({
       <div
         className={
           inApp
-            ? "flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-fg/10 pt-4"
+            ? "flex flex-col items-center gap-3 text-center"
             : "flex flex-col items-center gap-3"
         }
       >
         {inApp ? (
-          <p className="min-w-0 flex-1 basis-[200px] break-keep text-[14px] leading-relaxed text-fg-muted">
+          <p className="max-w-[340px] break-keep text-[15px] leading-[22px] text-sub">
             다른 앱으로 녹음했다면 파일이나 받아쓴 글을 올려 주세요.
           </p>
         ) : null}
@@ -618,13 +632,13 @@ export function LectureRecorder({
           type="button"
           disabled={opening}
           onClick={() => fileRef.current?.click()}
-          className={`inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full px-6 text-[16px] wght-600 transition-transform active:scale-[0.97] disabled:opacity-60 ${inApp ? "bg-fg/[0.07] text-fg" : "w-full max-w-[340px] bg-action text-on-action"}`}
+          className={inApp ? form.soft : `${form.go} w-full max-w-[340px]`}
         >
           {opening ? <SoftLoader size={18} /> : <Upload size={18} aria-hidden />}
           {opening ? "파일 여는 중" : "파일 고르기"}
         </button>
         {!inApp ? (
-          <p className="max-w-[420px] break-keep text-center text-[13px] leading-relaxed text-fg-muted">
+          <p className="max-w-[360px] break-keep text-center text-[14px] leading-[21px] text-sub">
             m4a, mp3 같은 녹음 파일이나 클로바노트에서 내보낸 txt를 올릴 수 있어요. 녹음 파일은{" "}
             {LECTURE_MAX_BYTES / 1024 / 1024}MB, 1시간까지예요.
           </p>

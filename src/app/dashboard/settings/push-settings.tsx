@@ -1,7 +1,7 @@
 "use client";
 
-import { Bell } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import styles from "@/components/plain.module.css";
 import { clientErrorMessage } from "@/lib/client-error";
 import { MorningDigestSettings } from "./morning-digest-settings";
 
@@ -139,60 +139,61 @@ export function PushSettings() {
   const message: Record<State, string> = {
     loading: "이 브라우저의 알림 설정을 확인하고 있어요.",
     unsupported:
-      "이 브라우저에서는 알림을 지원하지 않아요. iPhone·iPad는 홈 화면에 추가한 앱에서 확인해 주세요.",
+      "이 브라우저에서는 알림을 지원하지 않아요. iPhone과 iPad는 홈 화면에 추가한 앱에서 확인해 주세요.",
     unconfigured: "일정 알림을 준비 중이에요. 준비가 끝나면 여기에서 켤 수 있어요.",
     off: "일정에 알림 시각을 지정하면 이 브라우저로 받아요.",
     on: "이 브라우저의 일정 알림이 켜져 있어요. 캘린더에서 일정별 알림 시각을 선택해 주세요.",
     denied: "브라우저 설정에서 arch-campus의 알림을 허용한 뒤 다시 확인해 주세요.",
     error: "알림 설정을 확인하지 못했어요. 다시 불러와 주세요.",
   };
-  const buttonClass =
-    "mt-4 min-h-11 rounded-full bg-action px-5 text-[13px] wght-600 text-on-action disabled:opacity-50";
   return (
-    <section className="mt-5 fade-up fade-up-3">
-      <div className="rounded-[24px] bg-group px-6 py-7 sm:px-8">
-        <div className="flex items-start gap-3.5">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#edf4ff] text-[var(--color-apple-action)]">
-            <Bell aria-hidden size={20} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h2 className="text-[19px] wght-650 text-[var(--color-apple-ink)]">일정 알림</h2>
-            <p
-              role="status"
-              className="mt-2 text-[12.5px] leading-[1.6] text-[var(--color-apple-muted)]"
-            >
-              {message[state]}
-            </p>
-            {state === "off" && (
-              <button type="button" disabled={busy} onClick={enable} className={buttonClass}>
-                {busy ? "연결 중…" : "이 브라우저 알림 켜기"}
-              </button>
-            )}
-            {(state === "on" || (subscription && ["unconfigured", "denied"].includes(state))) && (
-              <button type="button" disabled={busy} onClick={disable} className={buttonClass}>
-                {busy ? "해제 중…" : "이 브라우저 알림 끄기"}
-              </button>
-            )}
-            {["error", "denied"].includes(state) && (
-              <button type="button" disabled={busy} onClick={load} className={buttonClass}>
-                다시 확인
-              </button>
-            )}
-            {state === "on" && (
-              <p className="mt-3 text-[11px] leading-[1.5] text-[var(--color-apple-muted)]">
-                잠금 화면에는 일정 내용을 표시하지 않아요. 브라우저·기기의 절전이나 네트워크 상태에
-                따라 알림이 늦어질 수 있어요.
-              </p>
-            )}
-            {error && (
-              <p role="alert" className="mt-3 text-[12px] text-[var(--color-urgent-strong)]">
-                {error}
-              </p>
-            )}
-            {state === "on" && <MorningDigestSettings />}
-          </div>
-        </div>
-      </div>
+    <section className={`${styles.section} fade-up fade-up-3`}>
+      <h2 className={styles.title}>일정 알림</h2>
+      <p role="status" className={styles.lead}>
+        {message[state]}
+      </p>
+      {state === "off" && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={enable}
+          className={`${styles.button} ${styles.body}`}
+        >
+          {busy ? "연결 중…" : "이 브라우저 알림 켜기"}
+        </button>
+      )}
+      {(state === "on" || (subscription && ["unconfigured", "denied"].includes(state))) && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={disable}
+          className={`${styles.button} ${styles.body}`}
+        >
+          {busy ? "해제 중…" : "이 브라우저 알림 끄기"}
+        </button>
+      )}
+      {["error", "denied"].includes(state) && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={load}
+          className={`${styles.button} ${styles.body}`}
+        >
+          다시 확인
+        </button>
+      )}
+      {state === "on" && (
+        <p className={styles.note}>
+          잠금 화면에는 일정 내용을 표시하지 않아요. 브라우저나 기기의 절전, 네트워크 상태에 따라
+          알림이 늦어질 수 있어요.
+        </p>
+      )}
+      {error && (
+        <p role="alert" className={styles.alert}>
+          {error}
+        </p>
+      )}
+      {state === "on" && <MorningDigestSettings />}
     </section>
   );
 }

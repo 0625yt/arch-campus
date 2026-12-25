@@ -1,4 +1,4 @@
-/* Grades — the same glass sheets, type scale and pills as the study and home screens. */
+/* Grades: a big number over a row of course-coloured stones, then plain rows. */
 .termPicker,
 .field {
   position: relative;
@@ -9,14 +9,17 @@
 .field > svg {
   position: absolute;
   right: 12px;
-  bottom: 14px;
-  color: var(--color-fg-muted);
+  bottom: 17px;
+  color: var(--color-sub);
   pointer-events: none;
 }
+.termPicker > svg {
+  bottom: 15px;
+}
 .termPicker select {
-  min-height: 44px;
-  padding: 0 34px 0 16px;
-  border-radius: 22px;
+  min-height: 46px;
+  padding: 0 36px 0 18px;
+  border-radius: 17px;
   appearance: none;
   background: var(--color-group);
   color: var(--color-fg);
@@ -25,61 +28,91 @@
 }
 
 .summary {
-  margin-top: 20px;
-  padding: 22px 20px 18px;
+  margin-top: 26px;
 }
 .lead p {
-  color: var(--color-fg-muted);
-  font-size: 14px;
-  font-weight: 500;
+  color: var(--color-sub);
+  font-size: 16px;
+  letter-spacing: -0.02em;
 }
 .lead strong {
   display: block;
-  margin-top: 4px;
+  margin-left: -3px;
   color: var(--color-fg);
-  font-size: 52px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.04em;
-  line-height: 1.05;
+  font-size: 72px;
+  font-weight: 700;
+  letter-spacing: -0.06em;
+  line-height: 78px;
+}
+.lead strong[data-empty] {
+  font-size: 44px;
+  line-height: 58px;
 }
 .lead span {
   display: block;
-  margin-top: 8px;
-  color: var(--color-fg-muted);
-  font-size: 14px;
+  margin-top: 2px;
+  color: var(--color-sub);
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+.stones {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 148px;
+  margin-top: 22px;
+}
+.stones span {
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  max-width: 124px;
+  height: calc(var(--h) * 100%);
+  min-height: 44px;
+  padding-top: 11px;
+  border-radius: 20px;
+  background: linear-gradient(color-mix(in oklab, var(--fill), white 12%), var(--fill));
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 20px;
+}
+.stones span[data-empty] {
+  background: color-mix(in oklab, var(--color-fg) 9%, var(--color-bg));
+  color: var(--color-sub);
 }
 .stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid var(--color-line);
+  margin-top: 24px;
 }
 .stats dt {
-  color: var(--color-fg-muted);
-  font-size: 13px;
+  color: var(--color-sub);
+  font-size: 14px;
+  letter-spacing: -0.02em;
   word-break: keep-all;
 }
 .stats dd {
-  margin-top: 2px;
+  margin-top: 1px;
   color: var(--color-fg);
-  font-size: 20px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.04em;
 }
 
 .sheet {
-  margin-top: 14px;
-  padding: 18px 20px 20px;
+  margin-top: 52px;
 }
 .sheet h2 {
   color: var(--color-fg);
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: -0.025em;
+  font-size: 22px;
+  font-weight: 680;
+  letter-spacing: -0.04em;
+  line-height: 28px;
 }
 .sectionHead {
   display: flex;
@@ -88,25 +121,12 @@
   gap: 12px;
 }
 .softButton {
-  display: inline-flex;
+  composes: soft from "../../../components/tool-form.module.css";
   flex: none;
-  min-height: 44px;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 0 16px;
-  border-radius: 22px;
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
-  font-size: 14px;
-  font-weight: 600;
-  transition: opacity 0.2s;
-}
-.softButton:hover {
-  opacity: 0.85;
-}
-.softButton:disabled {
-  opacity: 0.6;
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 17px;
+  font-size: 15px;
 }
 
 .courseList {
@@ -121,7 +141,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px 8px;
   padding: 18px 0;
-  border-top: 1px solid var(--color-line);
+  border-top: 1px solid var(--color-rule);
 }
 .courseRow:first-of-type {
   border-top: 0;
@@ -136,17 +156,17 @@
 }
 .courseIdentity h3 {
   color: var(--color-fg);
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-size: 18px;
+  font-weight: 620;
+  letter-spacing: -0.035em;
   line-height: 1.35;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
 .courseIdentity p {
   margin-top: 2px;
-  color: var(--color-fg-muted);
-  font-size: 13px;
+  color: var(--color-sub);
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
 .fieldLabel,
@@ -154,8 +174,8 @@
 .addForm label > span {
   display: block;
   margin-bottom: 6px;
-  color: var(--color-fg-muted);
-  font-size: 13px;
+  color: var(--color-sub);
+  font-size: 14px;
   font-weight: 500;
 }
 .field select,
@@ -164,24 +184,37 @@
 .addForm input,
 .addForm select {
   width: 100%;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--color-line);
-  border-radius: 14px;
+  min-height: 50px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 17px;
   outline: 0;
-  background: var(--color-bg);
+  background: var(--color-group);
   color: var(--color-fg);
-  font-size: 15px;
+  font-size: 16px;
 }
 .field select {
-  padding: 0 30px 0 12px;
+  padding: 0 30px 0 14px;
   appearance: none;
-  font-weight: 500;
+  font-weight: 560;
 }
 .goalPanel textarea {
   min-height: 88px;
   padding: 12px 14px;
   resize: vertical;
+}
+/* A graded course shows its grade on the same stone as above. */
+.field[data-graded] select {
+  background: var(--fill);
+  color: var(--ink);
+  font-weight: 680;
+}
+.field[data-graded] option {
+  background: var(--color-bg);
+  color: var(--color-fg);
+}
+.field[data-graded] > svg {
+  color: var(--ink);
 }
 .termPicker select:focus-visible,
 .field select:focus-visible,
@@ -198,8 +231,8 @@
   min-height: 23px;
   align-items: center;
   gap: 4px;
-  color: var(--color-fg-muted);
-  font-size: 13px;
+  color: var(--color-sub);
+  font-size: 14px;
 }
 .saveState button {
   min-height: 44px;
@@ -226,7 +259,7 @@
 .goalIntro > span {
   display: block;
   margin-top: 4px;
-  color: var(--color-fg-muted);
+  color: var(--color-sub);
   font-size: 14px;
   line-height: 1.5;
   word-break: keep-all;
@@ -243,18 +276,18 @@
   min-height: 44px;
   align-items: center;
   gap: 4px;
-  padding: 0 18px;
-  border-radius: 22px;
-  font-size: 14px;
+  padding: 0 20px;
+  border-radius: 17px;
+  font-size: 15px;
   font-weight: 600;
 }
 .formActions button:first-child {
-  color: var(--color-fg-muted);
+  color: var(--color-sub);
 }
 .formActions button:last-child,
 .empty button {
-  background: var(--color-action);
-  color: var(--color-on-action);
+  background: linear-gradient(#3e6ff2, #2f63f0);
+  color: #fff;
 }
 .formError {
   color: var(--color-urgent-strong);
@@ -268,9 +301,6 @@
   padding: 32px 0 16px;
   text-align: center;
 }
-.empty > svg {
-  color: var(--color-accent);
-}
 .empty h3 {
   margin-top: 12px;
   font-size: 17px;
@@ -278,7 +308,7 @@
 }
 .empty p {
   margin-top: 6px;
-  color: var(--color-fg-muted);
+  color: var(--color-sub);
   font-size: 14px;
   line-height: 1.6;
   word-break: keep-all;
@@ -291,40 +321,38 @@
   margin-top: 16px;
 }
 .empty a {
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
+  background: var(--color-group);
+  color: var(--color-fg);
 }
 .footnote {
   max-width: 760px;
-  margin: 16px 4px 0;
-  color: var(--color-fg-muted);
-  font-size: 13px;
+  margin: 28px 0 0;
+  color: var(--color-sub);
+  font-size: 14px;
   line-height: 1.6;
   word-break: keep-all;
 }
 
 @media (min-width: 768px) {
   .summary {
-    display: flex;
-    align-items: center;
-    gap: 48px;
-    padding: 26px 28px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    column-gap: 56px;
   }
-  .lead {
-    flex: none;
+  .lead strong {
+    font-size: 104px;
+    line-height: 110px;
   }
-  .stats {
-    flex: 1;
+  .stones {
+    grid-row: 1 / 3;
+    grid-column: 2;
+    justify-content: flex-end;
+    height: 230px;
     margin-top: 0;
-    padding: 8px 0 8px 40px;
-    border-top: 0;
-    border-left: 1px solid var(--color-line);
   }
-  .stats dd {
-    font-size: 26px;
-  }
-  .sheet {
-    padding: 22px 28px 26px;
+  .stones span {
+    border-radius: 26px;
+    font-size: 20px;
   }
   .tableHead,
   .courseRow {
@@ -335,8 +363,8 @@
   }
   .tableHead {
     margin-top: 10px;
-    color: var(--color-fg-muted);
-    font-size: 13px;
+    color: var(--color-sub);
+    font-size: 14px;
   }
   .courseRow {
     padding: 14px 0;
@@ -370,9 +398,9 @@
   }
   .goalPanel textarea {
     display: block;
-    height: 44px;
-    min-height: 44px;
-    padding: 9px 14px;
+    height: 50px;
+    min-height: 50px;
+    padding: 12px 16px;
   }
   .goalPanel > button {
     justify-self: end;

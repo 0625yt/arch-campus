@@ -535,10 +535,10 @@ export function LecturePlayer({
   return (
     <section
       aria-label="녹음 재생"
-      className={`rounded-[24px] border border-line bg-bg py-2.5 pr-2 pl-3 text-fg shadow-[0_12px_32px_-14px_rgb(0_0_0/0.28)] ${unavailable && player.missed ? "border-accent!" : ""}`}
+      className={`rounded-[26px] bg-[var(--color-tile)] py-2.5 pr-2 pl-2.5 text-fg shadow-[0_0_0_1px_var(--color-rule),0_12px_32px_-14px_rgb(0_0_0/0.28)] ${unavailable && player.missed ? "outline-2 outline-accent" : ""}`}
     >
       {unavailable ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-1 pr-1 text-[15px]">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-1 pr-1 pl-2 text-[15px]">
           <FileAudio size={18} className="shrink-0 text-fg-muted" aria-hidden />
           <p id={noticeId} role="status" className="min-w-0 flex-1 basis-52 break-keep text-fg">
             {attachError ??
@@ -553,7 +553,7 @@ export function LecturePlayer({
             disabled={attaching}
             onClick={() => fileRef.current?.click()}
             aria-describedby={noticeId}
-            className="min-h-11 rounded-full bg-fg/[0.07] px-4 text-[15px] wght-600 disabled:opacity-60"
+            className="min-h-11 rounded-[16px] bg-fg/[0.07] px-4 text-[15px] wght-600 disabled:opacity-60"
           >
             {attaching ? "연결하는 중" : "녹음 파일 연결"}
           </button>
@@ -576,7 +576,7 @@ export function LecturePlayer({
             type="button"
             onClick={player.toggle}
             disabled={player.status === "loading"}
-            className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-action text-on-action transition-transform active:scale-95"
+            className="grid h-12 w-12 shrink-0 place-items-center rounded-[18px] bg-[#2f63f0] text-white"
             aria-label={player.playing ? "일시정지" : "재생"}
           >
             {player.status === "loading" ? (
