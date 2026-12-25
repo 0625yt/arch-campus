@@ -70,7 +70,7 @@ function WizardReference({
   return (
     <>
       <p className="break-words wght-560">{label}</p>
-      <blockquote className="mt-1 whitespace-pre-wrap break-words border-l pl-2 text-fg-muted">
+      <blockquote className="mt-1 whitespace-pre-wrap break-words rounded-lg border border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)] px-3 py-2 text-fg-muted">
         {item.quote}
       </blockquote>
       <div className="flex flex-wrap gap-x-3">
@@ -133,7 +133,7 @@ export function WizardReview({
       {notes?.length ? (
         <div className="mt-4 border-t border-[var(--color-apple-hairline)] pt-3 text-sm">
           <h4 className="wght-620">더 확인할 근거</h4>
-          <ul className="mt-2 list-disc space-y-1 pl-5">
+          <ul className="mt-2 list-[''] space-y-1.5">
             {keyedItems(notes).map(({ item, key }) => (
               <li key={key}>{item}</li>
             ))}

@@ -247,7 +247,7 @@ export function SubmissionReviewForm({
                 </p>
                 <h3 className="break-words text-sm wght-650">{item.requirement}</h3>
                 {item.quote && (
-                  <blockquote className="break-words border-l-2 border-line-strong pl-3 text-sm leading-relaxed text-fg-muted">
+                  <blockquote className="break-words rounded-lg bg-surface-strong px-3 py-2 text-sm leading-relaxed text-fg-muted">
                     <span className="mb-1 block text-xs wght-620">
                       {item.page ? `문서 ${item.page}쪽` : "문서에서 찾은 원문"}
                     </span>

@@ -56,9 +56,7 @@ export async function POST(request: Request) {
     });
     let conversationId: string | null = null;
     if (opened.data === "started") {
-      const conditions = brief.requirements
-        .map((requirement) => `• ${requirement.label}`)
-        .join("\n");
+      const conditions = brief.requirements.map((requirement) => requirement.label).join("\n\n");
       const sections = [
         { label: "과제에서 할 일", text: brief.task.padEnd(5, " "), references: [] },
         {

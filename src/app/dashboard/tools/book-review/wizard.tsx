@@ -1,5 +1,6 @@
 "use client";
 
+import { LoaderCircle } from "lucide-react";
 import { useState } from "react";
 import { OwnWordsField, useOwnWords } from "@/components/own-words";
 import { AiDraftNotice, RewriteInOwnWordsButton } from "@/components/wizard-shell";
@@ -331,11 +332,12 @@ function Field({
 function RunningBar({ status }: { status: string }) {
   const label = status === "running" ? "쓰는 중" : "대기 중";
   return (
-    <div className="mt-5 flex items-center gap-2 rounded-[10px] bg-[var(--color-apple-pearl)] px-3 py-2.5">
-      <span className="relative inline-flex h-2 w-2">
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--color-apple-action)] opacity-60" />
-        <span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--color-apple-action)]" />
-      </span>
+    <div className="mt-5 flex items-center gap-2 rounded-[10px] border border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)] px-3 py-2.5">
+      <LoaderCircle
+        aria-hidden
+        size={14}
+        className="shrink-0 animate-spin text-[var(--color-apple-action)] motion-reduce:animate-none"
+      />
       <span className="text-[12.5px] wght-560 text-[var(--color-apple-ink)]">{label}…</span>
       <span className="text-[11px] wght-450 text-[var(--color-apple-muted)]">
         길어도 30초 안. 잠시만요.
@@ -440,7 +442,7 @@ export function BookReviewResultView({
             {sources.length > 0 && (
               <section
                 aria-label="인용 출처"
-                className="mt-4 space-y-1.5 border-l-2 border-[var(--color-apple-action)] pl-3"
+                className="mt-4 space-y-1.5 rounded-[8px] border border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)] px-3 py-2"
               >
                 {sources.map((line, i) => (
                   <p
@@ -515,7 +517,7 @@ function Paragraph({ paragraph }: { paragraph: BookReviewOutputT["paragraphs"][n
         {paragraph.text}
       </p>
       {paragraph.citations.length > 0 && (
-        <div className="mt-2 space-y-1.5 border-l-2 border-[var(--color-apple-action)] pl-3">
+        <div className="mt-2 space-y-1.5 rounded-[8px] border border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)] px-3 py-2">
           {paragraph.citations.map((c, i) => (
             <p
               // biome-ignore lint/suspicious/noArrayIndexKey: 같은 sourceLabel 인용이 여러 번 가능

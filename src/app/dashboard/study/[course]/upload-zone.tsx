@@ -640,7 +640,7 @@ export function UploadZone({
               {uploaded.length === 1 ? uploaded[0].filename : `자료 ${uploaded.length}개 올렸어요`}
               {failed.length > 0 && (
                 <span className="ml-1.5 text-[12px] wght-450 text-[var(--color-urgent-strong)]">
-                  · {failed.length}개 실패
+                  {failed.length}개 실패
                 </span>
               )}
             </p>
@@ -819,10 +819,10 @@ export function UploadZone({
             <ul className="mt-3 space-y-0.5 text-[11.5px] wght-450 text-[var(--color-apple-muted)]/85">
               {keyedItems(pendingFiles.slice(0, 5)).map(({ item: f, key: contentKey0 }) => (
                 <li key={contentKey0} className="truncate">
-                  · {f.name}
+                  {f.name}
                 </li>
               ))}
-              {pendingFiles.length > 5 && <li>· 외 {pendingFiles.length - 5}개 더</li>}
+              {pendingFiles.length > 5 && <li>외 {pendingFiles.length - 5}개 더</li>}
             </ul>
           )}
 

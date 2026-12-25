@@ -151,7 +151,7 @@ function CoreSummaryArticle({
       {keyedItems(core.sections).map(({ item: section, key }) => (
         <section key={key} className="mt-6 border-b border-[var(--color-apple-hairline)] pb-5">
           <h2 className="text-[17px] wght-620 leading-snug break-keep">{section.title}</h2>
-          <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[14px] leading-relaxed">
+          <ul className="mt-2 list-[''] space-y-2 text-[14px] leading-relaxed">
             {keyedItems(section.points).map(({ item, key: pointKey }) => (
               <li key={pointKey}>{item}</li>
             ))}
@@ -184,7 +184,7 @@ function CoreSummaryArticle({
       {core.review.length > 0 && (
         <section className="mt-5">
           <h2 className="text-[15px] wght-620">스스로 확인해 보기</h2>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-[14px] leading-relaxed">
+          <ul className="mt-2 list-[''] space-y-2 text-[14px] leading-relaxed">
             {keyedItems(core.review).map(({ item, key }) => (
               <li key={key}>{item}</li>
             ))}
@@ -328,11 +328,10 @@ function BlockRow({
           {keyedItems(block.items).map(({ item, key: contentKey2 }) => (
             <li
               key={contentKey2}
-              className="flex gap-2 text-[14.5px] leading-[1.6] wght-450 text-[var(--color-apple-ink)]"
+              className="text-[14.5px] leading-[1.6] wght-450 text-[var(--color-apple-ink)]"
               style={{ letterSpacing: "-0.012em" }}
             >
-              <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-[var(--color-apple-muted)]" />
-              <span>{item}</span>
+              {item}
             </li>
           ))}
         </ul>

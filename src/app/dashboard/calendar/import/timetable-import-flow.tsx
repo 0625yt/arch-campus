@@ -285,7 +285,7 @@ export function TimetableImportFlow({
       const ok = window.confirm(
         `추정 신뢰도가 낮은 강의 ${lowConfidence.length}개가 포함됐어요.\n` +
           `학교 시간표와 다를 수 있으니 한 번 더 확인했나요?\n\n` +
-          lowConfidence.map((c) => `  • ${c.name}`).join("\n") +
+          lowConfidence.map((c) => `  ${c.name}`).join("\n") +
           `\n\n계속 등록할까요?`,
       );
       if (!ok) return;
@@ -786,10 +786,7 @@ function ReviewSection({
           </h2>
           <ul className="mt-2 space-y-1.5 text-[12.5px] leading-[1.55] wght-450 text-[var(--color-apple-muted)]">
             {warnings.map((warning) => (
-              <li key={`${warning.code}-${warning.message}`} className="flex gap-2">
-                <span aria-hidden className="mt-[0.7em] h-1 w-1 shrink-0 rounded-full bg-current" />
-                <span>{warning.message}</span>
-              </li>
+              <li key={`${warning.code}-${warning.message}`}>{warning.message}</li>
             ))}
           </ul>
         </section>
@@ -820,31 +817,13 @@ function ReviewSection({
           >
             <div className="flex items-center gap-3">
               {dist.high > 0 && (
-                <span className="inline-flex items-center gap-1.5 text-[var(--color-apple-success)]">
-                  <span
-                    aria-hidden
-                    className="inline-block h-3 w-[2px] rounded-full bg-[var(--color-apple-success)]"
-                  />
-                  확실 {dist.high}
-                </span>
+                <span className="text-[var(--color-apple-success)]">확실 {dist.high}</span>
               )}
               {dist.mid > 0 && (
-                <span className="inline-flex items-center gap-1.5 text-[var(--color-apple-warn-ink)]">
-                  <span
-                    aria-hidden
-                    className="inline-block h-3 w-[2px] rounded-full bg-[var(--color-apple-warn-ink)]"
-                  />
-                  확인 필요 {dist.mid}
-                </span>
+                <span className="text-[var(--color-apple-warn-ink)]">확인 필요 {dist.mid}</span>
               )}
               {dist.low > 0 && (
-                <span className="inline-flex items-center gap-1.5 text-[var(--color-urgent-strong)]">
-                  <span
-                    aria-hidden
-                    className="inline-block h-3 w-[2px] rounded-full bg-[var(--color-urgent)]"
-                  />
-                  추정 {dist.low}
-                </span>
+                <span className="text-[var(--color-urgent-strong)]">추정 {dist.low}</span>
               )}
             </div>
             {needsReview > 0 && (

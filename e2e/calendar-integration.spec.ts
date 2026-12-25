@@ -114,18 +114,18 @@ test("일정 종류를 한 개씩 켜고 여러 개를 겹쳐서 볼 수 있다"
   await expect(all).toHaveAttribute("aria-pressed", "true");
   await expect(schoolEvent).toHaveCount(1);
   await expect(schoolEvent).toBeVisible();
-  // Rows are plain hairline-separated lines; each row's kind shows as a slim colour bar.
-  const colourBar = (row: typeof schoolEvent) => row.locator("span[aria-hidden]").first();
+  // Rows are plain hairline-separated lines; each row's kind shows as a tint behind its time.
+  const timeChip = (row: typeof schoolEvent) => row.locator("span").first();
   for (const row of [schoolEvent, personalEvent, classEvent]) {
     await expect(row.locator("..")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-    await expect(colourBar(row)).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(timeChip(row)).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   }
-  const schoolColour = await colourBar(schoolEvent).evaluate(
+  const schoolColour = await timeChip(schoolEvent).evaluate(
     (el) => getComputedStyle(el).backgroundColor,
   );
-  await expect(colourBar(personalEvent)).not.toHaveCSS("background-color", schoolColour);
-  await expect(colourBar(classEvent)).not.toHaveCSS("background-color", schoolColour);
+  await expect(timeChip(personalEvent)).not.toHaveCSS("background-color", schoolColour);
+  await expect(timeChip(classEvent)).not.toHaveCSS("background-color", schoolColour);
   await personal.click();
   await expect(personal).toHaveAttribute("aria-pressed", "true");
   await expect(personal).toHaveCSS("border-top-left-radius", "10px");

@@ -178,11 +178,11 @@ export function AgendaView({
                       className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-md px-1 text-left transition-colors hover:bg-[var(--color-surface-cream)] focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
                     >
                       <span
-                        aria-hidden
-                        className="h-5 w-[3px] shrink-0 rounded-full"
-                        style={{ backgroundColor: eventColorThemed(event, dark) }}
-                      />
-                      <span className="w-12 shrink-0 text-[13px] tabular-nums text-fg-muted">
+                        className="w-14 shrink-0 rounded-md py-0.5 text-center text-[13px] tabular-nums text-fg-muted"
+                        style={{
+                          backgroundColor: `color-mix(in srgb, ${eventColorThemed(event, dark)} 14%, transparent)`,
+                        }}
+                      >
                         {timeLabel}
                       </span>
                       <span className="min-w-0 break-words py-2.5 text-[15px] wght-500 text-fg">

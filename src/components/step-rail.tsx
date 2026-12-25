@@ -38,7 +38,7 @@ const Check = () => (
   </svg>
 );
 
-/** Where the user is in a flow: done steps carry a check, the current one a pulsing dot. */
+/** Where the user is in a flow: done steps carry a check, the others their number. */
 export function StepRail({
   steps,
   className,
@@ -54,7 +54,7 @@ export function StepRail({
       className={cn(styles.rail, className)}
       style={{ "--n": steps.length } as React.CSSProperties}
     >
-      {steps.map((step) => (
+      {steps.map((step, index) => (
         <li
           key={step.label}
           className={cn(
@@ -71,9 +71,9 @@ export function StepRail({
               <Check />
             ) : step.tone ? (
               <ToneIcon tone={step.tone} />
-            ) : step.state === "now" ? (
-              <span className={styles.pulse} />
-            ) : null}
+            ) : (
+              <span aria-hidden>{index + 1}</span>
+            )}
           </span>
           <span className={styles.label}>
             {step.label}

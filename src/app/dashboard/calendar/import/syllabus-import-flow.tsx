@@ -152,7 +152,7 @@ export function SyllabusImportFlow() {
           `강의계획서와 다를 수 있으니 한 번 더 확인했나요?\n\n` +
           lowConfidence
             .slice(0, 6)
-            .map((e) => `  • ${e.title} (${e.startsAt})`)
+            .map((e) => `  ${e.title} (${e.startsAt})`)
             .join("\n") +
           (lowConfidence.length > 6 ? `\n  … 외 ${lowConfidence.length - 6}개` : "") +
           `\n\n계속 등록할까요?`,
@@ -535,31 +535,13 @@ function ReviewSection({
           >
             <div className="flex items-center gap-3">
               {dist.high > 0 && (
-                <span className="inline-flex items-center gap-1.5 text-[var(--color-apple-success)]">
-                  <span
-                    aria-hidden
-                    className="inline-block h-3 w-[2px] rounded-full bg-[var(--color-apple-success)]"
-                  />
-                  확실 {dist.high}
-                </span>
+                <span className="text-[var(--color-apple-success)]">확실 {dist.high}</span>
               )}
               {dist.mid > 0 && (
-                <span className="inline-flex items-center gap-1.5 text-[var(--color-apple-warn-ink)]">
-                  <span
-                    aria-hidden
-                    className="inline-block h-3 w-[2px] rounded-full bg-[var(--color-apple-warn-ink)]"
-                  />
-                  확인 필요 {dist.mid}
-                </span>
+                <span className="text-[var(--color-apple-warn-ink)]">확인 필요 {dist.mid}</span>
               )}
               {dist.low > 0 && (
-                <span className="inline-flex items-center gap-1.5 text-[var(--color-urgent-strong)]">
-                  <span
-                    aria-hidden
-                    className="inline-block h-3 w-[2px] rounded-full bg-[var(--color-urgent)]"
-                  />
-                  추정 {dist.low}
-                </span>
+                <span className="text-[var(--color-urgent-strong)]">추정 {dist.low}</span>
               )}
             </div>
             {needsReview > 0 && (

@@ -1,5 +1,6 @@
 "use client";
 
+import { LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { type ActiveJobRow, useActiveJobs } from "@/lib/hooks/use-active-jobs";
@@ -55,7 +56,11 @@ export function JobsDock() {
           onClick={() => setExpanded((v) => !v)}
           className="flex w-full items-center gap-2 border-b border-[var(--color-apple-hairline-soft)] px-4 py-2.5 text-left"
         >
-          <Pulse />
+          <LoaderCircle
+            aria-hidden
+            size={14}
+            className="shrink-0 animate-spin text-[var(--color-apple-action)] motion-reduce:animate-none"
+          />
           <span
             className="text-[12px] wght-560 text-[var(--color-apple-ink)]"
             style={{ letterSpacing: "-0.012em" }}
@@ -149,15 +154,6 @@ function jobHref(job: ActiveJobRow): string | null {
     return `/dashboard/study/${encodeURIComponent(job.courseId)}/${job.materialId}`;
   }
   return null;
-}
-
-function Pulse() {
-  return (
-    <span aria-hidden className="relative inline-flex h-2 w-2">
-      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--color-apple-action)] opacity-60" />
-      <span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--color-apple-action)]" />
-    </span>
-  );
 }
 
 function Spinner() {

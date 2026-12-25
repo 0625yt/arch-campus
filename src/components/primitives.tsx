@@ -45,15 +45,12 @@ export function Numeral({
 /**
  * "5분 전", "방금" 같은 상대 시간. 정확한 시각이 필요하면 title로 fallback.
  */
-export function TimeStamp({ label, title, dot }: { label: string; title?: string; dot?: boolean }) {
+export function TimeStamp({ label, title }: { label: string; title?: string }) {
   return (
     <span
       title={title}
       className="inline-flex items-center gap-1 text-[11px] wght-450 text-[var(--color-apple-muted)] tabular-nums"
     >
-      {dot && (
-        <span aria-hidden className="h-1 w-1 rounded-full bg-[var(--color-apple-hairline)]" />
-      )}
       {label}
     </span>
   );
@@ -75,29 +72,6 @@ export function Arrow({
     >
       →
     </span>
-  );
-}
-
-/** 점 — 색·크기 유연. 인라인 라벨 같이 쓸 때 */
-export function Dot({
-  color,
-  size = 6,
-  className,
-}: {
-  color?: string;
-  size?: number;
-  className?: string;
-}) {
-  return (
-    <span
-      aria-hidden
-      className={cn("inline-block shrink-0 rounded-full", className)}
-      style={{
-        width: size,
-        height: size,
-        backgroundColor: color ?? "var(--color-apple-hairline)",
-      }}
-    />
   );
 }
 

@@ -39,6 +39,8 @@
   border-radius: 50%;
   background: var(--rail-track, rgb(127 127 127 / 0.16));
   color: var(--color-fg-subtle);
+  font-size: 13px;
+  font-weight: 700;
 }
 .done .dot {
   background: var(--color-accent);
@@ -47,19 +49,7 @@
 .now .dot {
   background: var(--color-surface);
   box-shadow: 0 0 0 2px var(--color-accent) inset;
-}
-.pulse {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--color-accent);
-  animation: rail-pulse 1.8s ease-in-out infinite;
-}
-@keyframes rail-pulse {
-  50% {
-    transform: scale(0.7);
-    opacity: 0.6;
-  }
+  color: var(--color-accent);
 }
 .label {
   font-size: 13px;
@@ -193,9 +183,4 @@
 .miniStep.toned.now .miniLabel {
   background: var(--wash);
   font-weight: 700;
-}
-@media (prefers-reduced-motion: reduce) {
-  .pulse {
-    animation: none;
-  }
 }
