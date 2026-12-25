@@ -169,6 +169,7 @@ export async function generateTwinQuestions(opts: {
   }
 
   let made = 0;
+  let saved = 0;
   const quizIds: string[] = [];
   try {
     for (const group of groups.values()) {
@@ -179,10 +180,12 @@ export async function generateTwinQuestions(opts: {
         break;
       }
       made += result.made;
+      saved += result.saved;
       if (result.quizId) quizIds.push(result.quizId);
     }
   } finally {
-    if (made < allowed) await quota.claim.settle("question", made);
+    // Every question left in a saved quiz counts, also one whose original moved on meanwhile.
+    if (saved < allowed) await quota.claim.settle("question", saved);
   }
   return { ok: true, made, skipped: found - made, quizIds };
 }
@@ -191,7 +194,10 @@ async function makeTwinQuiz(
   ownerId: string,
   group: Original[],
   materialById: Map<string, { id: string; title: string; full_text: string | null }>,
-): Promise<{ ok: true; made: number; quizId: string | null } | Extract<TwinResult, { ok: false }>> {
+): Promise<
+  | { ok: true; made: number; saved: number; quizId: string | null }
+  | Extract<TwinResult, { ok: false }>
+> {
   const sources = group.map((original, index) => {
     const material = original.materialId ? materialById.get(original.materialId) : undefined;
     const excerpt = material?.full_text
@@ -307,7 +313,7 @@ async function makeTwinQuiz(
       errorMessage: "쌍둥이 문제가 검수를 통과하지 못함",
       payload: { style: "twin", requested: group.length, dropped: verification.dropped },
     });
-    return { ok: true, made: 0, quizId: null };
+    return { ok: true, made: 0, saved: 0, quizId: null };
   }
 
   const admin = getAdminSupabase();
@@ -383,5 +389,7 @@ async function makeTwinQuiz(
       .update({ generation_id: generationId })
       .eq("id", quiz.id)
       .eq("owner_id", ownerId);
-  return { ok: true, made: madeCount, quizId: madeCount > 0 ? quiz.id : null };
+  return madeCount > 0
+    ? { ok: true, made: madeCount, saved: shipped.length, quizId: quiz.id }
+    : { ok: true, made: 0, saved: 0, quizId: null };
 }

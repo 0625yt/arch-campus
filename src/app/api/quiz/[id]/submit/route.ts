@@ -259,6 +259,7 @@ export async function POST(
   }
 
   if (!saved) {
+    await graded.refund?.();
     return NextResponse.json(
       { ok: false, error: "시도 기록 실패 — 잠시 후 다시 시도해주세요." },
       { status: 500 },

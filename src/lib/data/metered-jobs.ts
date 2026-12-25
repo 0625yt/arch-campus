@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { enqueueJob, type JobView } from "@/lib/data/jobs";
+import { enqueueJob, findActiveJob, type JobView } from "@/lib/data/jobs";
 import { claimPlanUsage, type QuotaItem, type QuotaResult } from "@/lib/plan-quota";
 
 /**
@@ -14,7 +14,12 @@ export async function enqueueMeteredJob(
 ): Promise<{ ok: true; job: JobView; isNew: boolean } | Extract<QuotaResult, { ok: false }>> {
   const jobId = randomUUID();
   const quota = await claimPlanUsage(job.ownerId, [{ ...item, jobId }]);
-  if (!quota.ok) return quota;
+  if (!quota.ok) {
+    // The running job may hold the last units itself: asking for it again needs no allowance.
+    const { ownerId, materialId, tool } = job;
+    const active = materialId ? await findActiveJob({ ownerId, materialId, tool }) : null;
+    return active ? { ok: true, job: active, isNew: false } : quota;
+  }
   try {
     const result = await enqueueJob({ ...job, id: jobId });
     if (!result.isNew) await quota.claim.release();

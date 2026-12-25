@@ -179,6 +179,23 @@ export async function claimStaleMaterialJobsForRetry(opts: {
   return claimed;
 }
 
+/** The pending or running job for this material and tool, if any. */
+export async function findActiveJob(opts: {
+  ownerId: string;
+  materialId: string;
+  tool: JobTool;
+}): Promise<JobView | null> {
+  const { data } = await getAdminSupabase()
+    .from("jobs")
+    .select("*")
+    .eq("owner_id", opts.ownerId)
+    .eq("material_id", opts.materialId)
+    .eq("tool", opts.tool)
+    .in("status", ["pending", "running"])
+    .maybeSingle();
+  return data ? mapJob(data) : null;
+}
+
 /**
  * 새 job 등록 — 같은 자료+도구에 active(pending/running) 작업 있으면 그걸 그대로 반환.
  * UNIQUE partial index가 보장하니까 race condition도 안전.

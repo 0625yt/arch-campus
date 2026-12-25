@@ -90,6 +90,24 @@ describe("AI grading allowance", () => {
     expect(settleMock).toHaveBeenCalledWith("grade", 1);
   });
 
+  it("counts a short answer the model accepted, and hands the caller a refund", async () => {
+    left(1);
+    generateMock.mockResolvedValue({
+      text: JSON.stringify({ verdicts: [{ questionId: 1, correct: true, reason: "맞아요." }] }),
+      modelId: "gemini-3-flash",
+      usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheCreationTokens: 0 },
+    });
+    const output = await gradeWithLlmAssist(
+      graded(result()),
+      [{ id: 1, kind: "short-answer", stem: "중복을 줄이는 과정은?" }],
+      billing,
+    );
+    expect(output.results[0]).toMatchObject({ llmPromoted: true });
+    expect(settleMock).not.toHaveBeenCalled();
+    await output.refund?.();
+    expect(releaseMock).toHaveBeenCalledOnce();
+  });
+
   it("gives the allowance back when grading fails", async () => {
     left(2);
     generateMock.mockRejectedValue(new Error("down"));

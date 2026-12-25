@@ -175,6 +175,7 @@ export async function POST(
     attemptId: body.attemptId ?? null,
   });
   if (!saved) {
+    await graded.refund?.();
     return NextResponse.json(
       { ok: false, error: "채점 결과를 저장하지 못했어요. 잠시 후 다시 눌러주세요." },
       { status: 500 },

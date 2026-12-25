@@ -38,6 +38,8 @@ export interface LlmAssistedGraded {
   llmCalled: boolean;
   promotedCount: number;
   essayGradedCount: number;
+  /** Gives the grading allowance back. Call when the graded answers could not be saved. */
+  refund?: () => Promise<void>;
 }
 
 interface JudgeItem {
@@ -294,7 +296,8 @@ export async function gradeWithLlmAssist(
 
   // The model may leave items out or return feedback that cannot be used; those are given back.
   const judged = results.filter(
-    (result) => result.llmGraded && result.rubricFeedback?.status !== "unavailable",
+    (result) =>
+      (result.llmGraded || result.llmPromoted) && result.rubricFeedback?.status !== "unavailable",
   ).length;
   if (quota?.ok && judged < candidates.length) await quota.claim.settle("grade", judged);
 
@@ -305,6 +308,7 @@ export async function gradeWithLlmAssist(
     llmCalled: true,
     promotedCount,
     essayGradedCount,
+    ...(quota?.ok ? { refund: quota.claim.release } : {}),
   };
 }
 

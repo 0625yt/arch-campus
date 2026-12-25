@@ -8,8 +8,8 @@
 --     Only the server (billing, later) writes it.
 --   * plan_usage is a ledger with one row per counted action. A row is written before the AI
 --     call inside a per-user lock, so parallel requests cannot pass the same remaining unit.
---   * When a background job fails, a trigger on jobs deletes its row, whichever code path
---     closed the job. A finished quiz is corrected down to the questions really made.
+--   * When a background job fails, a trigger on jobs marks its row refunded, whichever code path
+--     closed the job. If an admin restarts that job, the same row counts again. A finished quiz is corrected down to the questions really made.
 --   * Rows written while limits are off (free beta) carry enforced = false and never count
 --     against a limit after billing opens.
 
@@ -47,11 +47,13 @@ create table public.plan_usage (
   -- and deleting a material must not refund usage.
   job_id uuid,
   enforced boolean not null,
+  -- The job this row paid for failed. Kept so that restarting the job counts it again.
+  refunded boolean not null default false,
   created_at timestamptz not null default now()
 );
 
 create index plan_usage_owner_meter_created_idx
-  on public.plan_usage(owner_id, meter, created_at) where enforced;
+  on public.plan_usage(owner_id, meter, created_at) where enforced and not refunded;
 create index plan_usage_claim_idx on public.plan_usage(claim_id);
 create index plan_usage_job_idx on public.plan_usage(job_id) where job_id is not null;
 create index plan_usage_owner_idx on public.plan_usage(owner_id);
@@ -124,6 +126,7 @@ begin
       into v_month_used, v_day_used
       from public.plan_usage u
       where u.owner_id = p_owner_id and u.meter = v_meter and u.enforced
+        and not u.refunded
         and u.created_at >= p_period_start;
 
       v_left := greatest(v_month_limit - v_month_used, 0);
@@ -206,7 +209,7 @@ as $$
     sum(u.units)::bigint,
     coalesce(sum(u.units) filter (where u.created_at >= p_day_start), 0)::bigint
   from public.plan_usage u
-  where u.owner_id = p_owner_id and u.enforced and u.created_at >= p_period_start
+  where u.owner_id = p_owner_id and u.enforced and not u.refunded and u.created_at >= p_period_start
   group by u.meter;
 $$;
 
@@ -220,7 +223,13 @@ declare
   v_made integer;
 begin
   if new.status in ('error', 'cancelled') then
-    delete from public.plan_usage where job_id = new.id and owner_id = new.owner_id;
+    update public.plan_usage set refunded = true
+    where job_id = new.id and owner_id = new.owner_id;
+  elsif old.status in ('error', 'cancelled') then
+    -- Incident recovery (0051) reopened the job. Not checked against the limit: the failure
+    -- was ours, and the student already had this allowance.
+    update public.plan_usage set refunded = false
+    where job_id = new.id and owner_id = new.owner_id;
   elsif new.status = 'done'
     and new.result->>'quizId' ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' then
     select q.question_count into v_made from public.quizzes q
@@ -237,7 +246,9 @@ $$;
 create trigger jobs_settle_plan_usage
 after update of status on public.jobs
 for each row
-when (old.status is distinct from new.status and new.status in ('done', 'error', 'cancelled'))
+when (old.status is distinct from new.status and (
+  new.status in ('done', 'error', 'cancelled') or old.status in ('error', 'cancelled')
+))
 execute function public.settle_plan_usage_for_job();
 
 revoke all on function public.claim_plan_usage(uuid, uuid, jsonb, boolean, timestamptz, timestamptz)
