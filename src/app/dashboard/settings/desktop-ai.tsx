@@ -4,6 +4,7 @@ import { Laptop } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  canGenerate,
   DESKTOP_MATERIAL_LIMIT,
   type DesktopAiProvider,
   type DesktopAiStatus,
@@ -11,23 +12,17 @@ import {
   type DesktopStudyTask,
   desktopProviders,
   getDesktopBridge,
+  savedProvider,
+  saveProvider,
 } from "@/lib/desktop-bridge";
 import { splitDesktopQuizAnswers } from "@/lib/desktop-quiz-answers";
+import { runWhenIdle } from "@/lib/own-ai/tasks";
+import { refreshOwnAi } from "@/lib/own-ai/use-own-ai";
 
 type View =
   | { kind: "loading" }
   | { kind: "browser" }
   | { kind: "ready"; bridge: DesktopBridge; status: DesktopAiStatus };
-
-/**
- * GPT runs the student's own Codex CLI with their ChatGPT sign-in. OpenAI has not
- * yet said in writing that a commercial app may do this, so it can be hidden here
- * in one line without a new desktop release.
- */
-const CODEX_VISIBLE = true;
-
-/** Gemini runs on the student's own AI Studio API key (owner's choice, 2026-12-11). */
-const GEMINI_VISIBLE = true;
 
 const PROVIDERS: Record<
   DesktopAiProvider,
@@ -93,19 +88,6 @@ export function billingSource(
   return `내 ${PROVIDERS[provider].account} 계정(요금제 또는 API 사용료)`;
 }
 
-const PROVIDER_KEY = "arch.desktop-ai.provider";
-
-function savedProvider(offered: DesktopAiProvider[]): DesktopAiProvider {
-  try {
-    const saved = window.localStorage.getItem(PROVIDER_KEY);
-    const match = offered.find((name) => name === saved);
-    if (match) return match;
-  } catch {
-    // Storage blocked: fall through to the default.
-  }
-  return offered[0] ?? "claude";
-}
-
 const TASKS: { id: DesktopStudyTask; label: string }[] = [
   { id: "summarize", label: "요약하기" },
   { id: "ask", label: "질문하기" },
@@ -123,7 +105,8 @@ const secondary = `${pill} border border-line text-[var(--color-apple-ink)] hove
 /**
  * 설정 > 내 PC의 AI. 설치형 앱에서만 켜진다.
  * 학생이 자기 PC의 공식 Claude Code에 로그인해 두면, 그 계정 한도로 요약·질문·문제를 만든다.
- * 우리 서버는 이 호출에 관여하지 않는다 (desktop/src/claude-runner.cjs).
+ * 이 칸의 실행은 앱 안에서만 돈다 (desktop/src/claude-runner.cjs). 자료 화면의 내 AI 작업은
+ * src/lib/own-ai/tasks.ts가 돌리고 서버가 결과를 검사해 저장한다.
  */
 export function DesktopAi() {
   const [view, setView] = useState<View>({ kind: "loading" });
@@ -141,24 +124,14 @@ export function DesktopAi() {
       setProvider("claude");
       return;
     }
-    const list = desktopProviders(bridge).filter(
-      (name) => (name !== "codex" || CODEX_VISIBLE) && (name !== "gemini" || GEMINI_VISIBLE),
-    );
+    const list = desktopProviders(bridge);
     setOffered(list);
     setProvider(savedProvider(list));
   }, []);
 
   function choose(next: DesktopAiProvider) {
     if (next === provider) return;
-    try {
-      window.localStorage.setItem(PROVIDER_KEY, next);
-    } catch {
-      // Not saved; the choice still applies now.
-    }
-    // A job still running for the previous AI would lose its Cancel button: stop it.
-    void getDesktopBridge()
-      ?.ai.cancel()
-      .catch(() => {});
+    saveProvider(next);
     latest.current++; // drop any answer still coming for the previous provider
     checking.current = false;
     setError("");
@@ -188,6 +161,7 @@ export function DesktopAi() {
       }
       setError("");
       setView({ kind: "ready", bridge, status: result.data });
+      void refreshOwnAi();
       if (result.data.installed && result.data.loggedIn) setWaitingLogin(false);
     } catch {
       if (request === latest.current) setError(UNREACHABLE);
@@ -241,8 +215,8 @@ export function DesktopAi() {
               내 PC의 AI
             </h2>
             <p className="mt-1.5 text-[12.5px] leading-[1.55] wght-450 text-[var(--color-apple-muted)]">
-              설치형 앱에서 내 AI 계정으로 요약·질문·문제 만들기를 해요. 사용량은 내 계정에서
-              차감되고 arch-campus 서버를 거치지 않아요
+              PC 앱에서 연결해 두면 자료 화면의 요약·질문·문제를 내 AI 계정으로 만들고 결과를
+              저장해요. 사용량은 내 계정에서 빠져요
             </p>
           </div>
         </div>
@@ -556,17 +530,35 @@ function StudyBox({
   const [answer, setAnswer] = useState<{ task: DesktopStudyTask; text: string } | null>(null);
   const [error, setError] = useState("");
 
+  // Leaving this box takes its Cancel button away, so a run of ours stops with it.
+  const runningRef = useRef(false);
+  useEffect(() => {
+    runningRef.current = running !== null;
+  }, [running]);
+  useEffect(
+    () => () => {
+      if (runningRef.current) void bridge.ai.cancel().catch(() => {});
+    },
+    [bridge],
+  );
+
   async function run(task: DesktopStudyTask) {
     setRunning(task);
     setError("");
     setAnswer(null);
     try {
       // Older apps ignore `provider` and run Claude, which is what they offer.
-      const result = await bridge.ai.run(
-        provider === "claude"
-          ? { task, material, question }
-          : { provider, task, material, question },
+      const result = await runWhenIdle(() =>
+        bridge.ai.run(
+          provider === "claude"
+            ? { task, material, question }
+            : { provider, task, material, question },
+        ),
       );
+      if (!result) {
+        setError("내 AI가 다른 작업을 하고 있어요. 끝난 뒤에 다시 시도해 주세요");
+        return;
+      }
       if (result.ok) {
         setAnswer({ task, text: result.data.text });
         return;
@@ -605,6 +597,12 @@ function StudyBox({
           </button>
         )}
       </div>
+
+      <p className="mt-2 text-[12.5px] leading-[1.55] text-[var(--color-apple-muted)]">
+        {canGenerate(bridge)
+          ? "자료 화면에서 만들면 계정에 저장돼요. 아래 칸은 글을 붙여 넣어 바로 써 보는 곳이고, 여기 결과는 저장되지 않아요."
+          : "자료 화면에서 내 AI로 만들고 저장하려면 새 버전 앱이 필요해요. 앱을 껐다 켜면 업데이트가 확인돼요."}
+      </p>
 
       <label className="mt-4 block text-[12.5px] wght-560 text-[var(--color-apple-ink)]">
         공부할 자료

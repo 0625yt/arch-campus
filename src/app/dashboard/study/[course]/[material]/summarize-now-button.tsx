@@ -2,10 +2,19 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { AiSourceToggle } from "@/components/ai-source-toggle";
 import { OperationReport } from "@/components/operation-report";
 import { clientErrorMessage } from "@/lib/client-error";
 import { useJob } from "@/lib/hooks/use-job";
 import type { SummaryStyle } from "@/lib/material-policy";
+import {
+  cancelOwnAiTask,
+  dismissOwnAiTask,
+  ownAiStageLabel,
+  retryOwnAiTask,
+  startOwnAiTask,
+} from "@/lib/own-ai/tasks";
+import { useOwnAi, useOwnAiTask } from "@/lib/own-ai/use-own-ai";
 import type { SummaryScope } from "@/lib/summary-scope";
 
 /**
@@ -38,8 +47,23 @@ export function SummarizeNowButton({
   const [jobId, setJobId] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const { job, error: pollError } = useJob(jobId);
+  const ownAi = useOwnAi();
+  // Found by material, so a summary queued at upload shows up here too.
+  const ownTask = useOwnAiTask("summary", materialId);
 
   async function handle() {
+    if (ownAi.active) {
+      setSubmitError(null);
+      setJobId(null);
+      void startOwnAiTask({
+        kind: "summary",
+        materialId,
+        title: "요약",
+        body: { materialId, styles: styles ?? [], intentNote: intentNote ?? "", summaryScope },
+      });
+      return;
+    }
+    if (ownTask) dismissOwnAiTask(ownTask.id);
     if (submittingRef.current) return;
     submittingRef.current = true;
     setSubmitting(true);
@@ -73,27 +97,44 @@ export function SummarizeNowButton({
     if (job?.status === "done") router.refresh();
   }, [job?.status, router]);
 
+  const ownTaskId = ownTask?.id;
+  const ownStatus = ownTask?.status;
+  useEffect(() => {
+    if (ownStatus !== "done" || !ownTaskId) return;
+    dismissOwnAiTask(ownTaskId);
+    router.refresh();
+  }, [ownStatus, ownTaskId, router]);
+
+  const ownRunning = ownStatus === "active";
   const isRunning =
+    ownRunning ||
     submitting ||
     Boolean(
       jobId && !pollError && (job?.status === "pending" || job?.status === "running" || !job),
     );
-  const isError = job?.status === "error" || submitError !== null || pollError !== null;
+  const ownError = ownStatus === "error" ? (ownTask?.error ?? null) : null;
+  const isError =
+    job?.status === "error" || submitError !== null || pollError !== null || ownError !== null;
 
-  const label = submitting
-    ? "요청 중…"
-    : !jobId
-      ? "요약 만들기"
-      : job?.status === "done"
-        ? "요약 다시 만들기"
-        : job?.status === "error" || pollError
-          ? "요약 실패 — 다시 시도"
-          : "요약 만드는 중… 다른 메뉴 가도 돼요";
+  const label =
+    ownRunning && ownTask
+      ? ownAiStageLabel(ownTask)
+      : submitting
+        ? "요청 중…"
+        : !jobId
+          ? "요약 만들기"
+          : job?.status === "done"
+            ? "요약 다시 만들기"
+            : job?.status === "error" || pollError
+              ? "요약 실패 — 다시 시도"
+              : "요약 만드는 중… 다른 메뉴 가도 돼요";
 
-  const errorMsg = submitError ?? pollError ?? (job?.status === "error" ? job.errorMessage : null);
+  const errorMsg =
+    ownError ?? submitError ?? pollError ?? (job?.status === "error" ? job.errorMessage : null);
 
   return (
     <div className="flex flex-col items-center gap-2">
+      <AiSourceToggle disabled={isRunning} className="mb-2 max-w-[460px] text-center" />
       <button
         type="button"
         onClick={handle}
@@ -107,10 +148,33 @@ export function SummarizeNowButton({
       {isError && errorMsg && (
         <p className="text-[12px] wght-450 text-[var(--color-urgent-strong)]">{errorMsg}</p>
       )}
+      {ownError && ownTask && (
+        <button
+          type="button"
+          onClick={() => retryOwnAiTask(ownTask.id)}
+          className="min-h-10 px-3 text-[12.5px] wght-560 text-[var(--color-apple-action)]"
+        >
+          하던 작업 이어서 하기
+        </button>
+      )}
       {job?.status === "error" && (
         <OperationReport key={job.id} context={{ source: "job", jobId: job.id }} />
       )}
-      {isRunning && (
+      {ownRunning && ownTask && (
+        <>
+          <p className="text-[12px] wght-450 text-[var(--color-apple-muted)]">
+            다른 메뉴로 가도 이어져요. 앱은 켜 두세요.
+          </p>
+          <button
+            type="button"
+            onClick={() => cancelOwnAiTask(ownTask.id)}
+            className="min-h-10 px-3 text-[12.5px] wght-560 text-[var(--color-apple-action)]"
+          >
+            취소
+          </button>
+        </>
+      )}
+      {isRunning && !ownRunning && (
         <p
           className="text-[12px] wght-450 text-[var(--color-apple-muted)]"
           style={{ letterSpacing: "-0.012em" }}

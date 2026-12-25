@@ -1,8 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AiSourceToggle } from "@/components/ai-source-toggle";
 import { readChatResponse } from "@/lib/chat-client";
 import { clientErrorMessage } from "@/lib/client-error";
+import {
+  cancelOwnAiTask,
+  dismissOwnAiTask,
+  ownAiStageLabel,
+  startOwnAiTask,
+} from "@/lib/own-ai/tasks";
+import { useOwnAi, useOwnAiTask } from "@/lib/own-ai/use-own-ai";
 import { ChatComposer } from "./chat-composer";
 import { ChatEmptyState } from "./chat-empty-state";
 import { type ChatBubble, ChatMessageList } from "./chat-message-list";
@@ -41,6 +49,8 @@ export function ChatPanel({
   const [messages, setMessages] = useState<ChatBubble[]>([]);
   const [pendingAssistant, setPendingAssistant] = useState<string>("");
   const [busy, setBusy] = useState(false);
+  const ownAi = useOwnAi();
+  const ownTask = useOwnAiTask("chat", materialId);
   const [error, setError] = useState<string | null>(null);
   // hydrated unlocks the composer after the first list attempt, even a failed one.
   const [hydrated, setHydrated] = useState(false);
@@ -246,6 +256,36 @@ export function ChatPanel({
       setPendingAssistant("");
       let accumulated = "";
 
+      if (ownAi.active) {
+        const task = await startOwnAiTask({
+          kind: "chat",
+          materialId,
+          title: "질문",
+          body: { threadId: useThreadId, message: text },
+        });
+        const { result } = task;
+        // Saved on the server either way; show it only if this conversation is still open.
+        if (result && "body" in result && threadIdRef.current === useThreadId)
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `tmp-asst-${task.id}`,
+              role: "assistant",
+              content: result.body,
+              citations: result.citations,
+              created_at: new Date().toISOString(),
+            },
+          ]);
+        else if (task.status === "error") {
+          // The question was not saved, so take it back out of the conversation.
+          setMessages((prev) => prev.filter((message) => message.id !== optimisticUser.id));
+          setError(task.error ?? "답변을 취소했어요.");
+        }
+        if (task.status === "done") dismissOwnAiTask(task.id);
+        setBusy(false);
+        return;
+      }
+
       try {
         const res = await fetch(`/api/chat/threads/${useThreadId}/messages`, {
           method: "POST",
@@ -275,7 +315,7 @@ export function ChatPanel({
         setBusy(false);
       }
     },
-    [busy, hydrated, materialId, threadId],
+    [busy, hydrated, materialId, threadId, ownAi.active],
   );
 
   if (!open) return null;
@@ -354,7 +394,16 @@ export function ChatPanel({
           )}
           {busy && !pendingAssistant && (
             <p role="status" className="mt-4 text-[12px] text-[var(--color-apple-muted)]">
-              자료를 살펴보고 있어요…
+              {ownTask?.status === "active" ? ownAiStageLabel(ownTask) : "자료를 살펴보고 있어요…"}
+              {ownTask?.status === "active" && (
+                <button
+                  type="button"
+                  onClick={() => cancelOwnAiTask(ownTask.id)}
+                  className="ml-2 min-h-10 px-1 wght-560 text-[var(--color-apple-action)]"
+                >
+                  취소
+                </button>
+              )}
             </p>
           )}
         </div>
@@ -373,6 +422,7 @@ export function ChatPanel({
           </div>
         )}
 
+        <AiSourceToggle disabled={busy} className="px-5 pb-2" />
         <ChatComposer disabled={busy || !hydrated} onSubmit={send} />
       </aside>
     </>

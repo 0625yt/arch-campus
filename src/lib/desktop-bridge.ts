@@ -23,6 +23,8 @@ export type DesktopResult<T> = { ok: true; data: T } | { ok: false; code: string
 export interface DesktopBridge {
   version: number;
   platform: string;
+  /** Features added after version 1. "generate": runs prompts our pages build. */
+  capabilities?: string[];
   ai: {
     /** Missing on apps before 0.2: those run Claude only and ignore `provider`. */
     providers?: DesktopAiProvider[];
@@ -33,6 +35,13 @@ export interface DesktopBridge {
       task: DesktopStudyTask;
       material: string;
       question?: string;
+    }): Promise<DesktopResult<{ text: string; durationMs: number | null }>>;
+    /** Runs one complete prompt. Only when `capabilities` lists "generate". */
+    generate?(input: {
+      provider: DesktopAiProvider;
+      tier: "light" | "standard";
+      json: boolean;
+      prompt: string;
     }): Promise<DesktopResult<{ text: string; durationMs: number | null }>>;
     cancel(): Promise<DesktopResult<null>>;
     openInstallGuide(provider?: DesktopAiProvider): Promise<DesktopResult<void>>;
@@ -47,10 +56,57 @@ export interface DesktopBridge {
   };
 }
 
+/**
+ * GPT runs the student's own Codex CLI with their ChatGPT sign-in. OpenAI has not
+ * yet said in writing that a commercial app may do this, so it can be hidden here
+ * in one line without a new desktop release.
+ */
+const CODEX_VISIBLE = true;
+
+/** Gemini runs on the student's own AI Studio API key (owner's choice, 2026-12-11). */
+const GEMINI_VISIBLE = true;
+
+export const PROVIDER_LABELS: Record<DesktopAiProvider, string> = {
+  claude: "Claude",
+  codex: "ChatGPT",
+  gemini: "Gemini",
+};
+
 /** The AIs this app can run, in the order we show them. */
 export function desktopProviders(bridge: DesktopBridge): DesktopAiProvider[] {
   const offered = Array.isArray(bridge.ai.providers) ? bridge.ai.providers : ["claude"];
-  return (["claude", "codex", "gemini"] as const).filter((name) => offered.includes(name));
+  return (["claude", "codex", "gemini"] as const).filter(
+    (name) =>
+      offered.includes(name) &&
+      (name !== "codex" || CODEX_VISIBLE) &&
+      (name !== "gemini" || GEMINI_VISIBLE),
+  );
+}
+
+const PROVIDER_KEY = "arch.desktop-ai.provider";
+
+export function savedProvider(offered: DesktopAiProvider[]): DesktopAiProvider {
+  try {
+    const saved = window.localStorage.getItem(PROVIDER_KEY);
+    const match = offered.find((name) => name === saved);
+    if (match) return match;
+  } catch {
+    // Storage blocked: fall through to the default.
+  }
+  return offered[0] ?? "claude";
+}
+
+export function saveProvider(next: DesktopAiProvider): void {
+  try {
+    window.localStorage.setItem(PROVIDER_KEY, next);
+  } catch {
+    // Not saved; the choice still applies now.
+  }
+}
+
+/** The app can run our summary, quiz and chat prompts, not only the settings box. */
+export function canGenerate(bridge: DesktopBridge): boolean {
+  return Boolean(bridge.capabilities?.includes("generate") && bridge.ai.generate);
 }
 
 export function getDesktopBridge(): DesktopBridge | null {
