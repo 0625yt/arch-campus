@@ -14,6 +14,7 @@ import {
   weekDayPick,
 } from "@/lib/event-parse";
 import { addDaysToDateKey, kstDateKey, kstDateKeyToIso, kstParts, kstTimeLabel } from "@/lib/kst";
+import styles from "./home.module.css";
 
 type Kind = "exam" | "assignment" | "presentation" | "etc";
 
@@ -233,11 +234,10 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
 
   return (
     <section aria-label="무엇이든 적기">
-      <form
-        onSubmit={parse}
-        className="glass-card home-glass flex items-center gap-2 rounded-[30px] py-2 pr-2 pl-[18px]"
-      >
-        <Plus size={18} strokeWidth={2.2} aria-hidden className="shrink-0 text-accent" />
+      <form onSubmit={parse} className={styles.capture}>
+        <span className={styles.captureTile} aria-hidden="true">
+          <Plus size={22} strokeWidth={2.4} />
+        </span>
         <label htmlFor={inputId} className="sr-only">
           일정이나 할 일을 문장으로 적기
         </label>
@@ -254,8 +254,8 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
           }}
           autoComplete="off"
           maxLength={500}
-          placeholder="목요일 3시 운영체제 시험"
-          className="h-11 min-w-0 flex-1 border-0 bg-transparent text-[16px] wght-500 text-fg outline-none placeholder:text-fg-muted"
+          placeholder="예: 목요일 3시 시험"
+          className={styles.captureField}
         />
         {text.trim() && phase !== "review" && (
           <button

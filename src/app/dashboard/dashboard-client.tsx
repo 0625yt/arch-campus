@@ -9,10 +9,17 @@ import type { MemorySummary } from "@/lib/memory-curve";
 import { CourseSheet } from "./course-sheet";
 import { DayFlow } from "./day-flow";
 import { DeadlinesCard } from "./deadlines-card";
-import { buildDeadlines, deriveNowState, type SkyScene, skySceneFor } from "./home-model";
+import styles from "./home.module.css";
+import {
+  buildDeadlines,
+  deriveNowState,
+  type SkyScene,
+  skySceneFor,
+  todaySlots,
+} from "./home-model";
 import { HomeSky } from "./home-sky";
 import { MemoryCard } from "./memory-card";
-import { NowCard } from "./now-card";
+import { NowCard, nowHeadline } from "./now-card";
 import { QuickCapture } from "./quick-capture";
 import { TimetableHero } from "./timetable-hero";
 
@@ -35,22 +42,6 @@ const dateLabel = new Intl.DateTimeFormat("ko-KR", {
   weekday: "long",
   timeZone: "Asia/Seoul",
 });
-const clockLabel = new Intl.DateTimeFormat("ko-KR", {
-  hour: "numeric",
-  minute: "2-digit",
-  hour12: true,
-  timeZone: "Asia/Seoul",
-});
-
-/** Moves the soft highlight of the glass card under the pointer to the pointer. */
-function trackPointer(event: React.PointerEvent<HTMLElement>) {
-  const card = (event.target as HTMLElement).closest<HTMLElement>(".home-glass");
-  if (!card) return;
-  const rect = card.getBoundingClientRect();
-  card.style.setProperty("--mx", `${event.clientX - rect.left}px`);
-  card.style.setProperty("--my", `${event.clientY - rect.top}px`);
-}
-
 export function DashboardClient({
   courses,
   hasTimetable,
@@ -79,47 +70,44 @@ export function DashboardClient({
   const [openCourse, setOpenCourse] = useState<CourseListItem | null>(null);
   const now = useNow(initialNow);
 
-  const scene: SkyScene = useMemo(
-    () => skySceneFor(deriveNowState(courses, now), now),
-    [courses, now],
-  );
-  const deadlines = useMemo(() => buildDeadlines(events, now), [events, now]);
+  const state = useMemo(() => deriveNowState(courses, now), [courses, now]);
+  const scene: SkyScene = skySceneFor(state, now);
+  const deadlines = useMemo(() => buildDeadlines(events, now, 4), [events, now]);
+  const dueToday = deadlines.find((item) => item.days === 0);
+  const headline = nowHeadline(state, {
+    hasTimetable: hasTimetable && currentTerm,
+    hadClass: todaySlots(courses, now).length > 0,
+    dueToday,
+  });
 
   return (
     <>
-      <div className="relative isolate flex-1" onPointerMove={trackPointer}>
+      <div className={`relative isolate flex-1`} data-home="">
         <HomeSky scene={scene} />
-        <div className="relative z-[2] grid min-w-0 gap-3.5 lg:gap-[18px]">
-          <header className="flex items-end justify-between gap-3 px-2 pt-1 sm:pt-3">
-            <div>
-              <p className="text-[14px] wght-500 text-fg-muted">{dateLabel.format(now)}</p>
-              <h1 className="mt-0.5 text-[clamp(32px,8vw,44px)] leading-[1.05] wght-600 tracking-[-0.03em]">
-                오늘
-              </h1>
-            </div>
-            {/* "전체 보기" lives on the 오늘 흐름 card; phones already show the clock in the
-                status bar, so the head keeps only the date and title there. */}
-            <span className="hidden whitespace-nowrap pb-1.5 text-[15px] wght-600 tabular-nums text-fg-muted sm:inline">
-              {clockLabel.format(now)}
-            </span>
+        <div className={`relative z-[2] ${styles.home}`}>
+          <header className={styles.headline}>
+            <p className={styles.date}>{dateLabel.format(now)}</p>
+            <h1 className={styles.title}>{headline.title}</h1>
+            {headline.lead && <p className={styles.lead}>{headline.lead}</p>}
           </header>
 
-          <div className="grid min-w-0 gap-3.5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-start lg:gap-[18px]">
-            <div className="grid min-w-0 content-start gap-3.5 lg:gap-[18px]">
+          <div className={styles.columns}>
+            <div className={styles.column}>
               <NowCard
-                courses={courses}
-                now={now}
+                state={state}
                 dueReviewCount={todayReviewCount ?? memory.totalDue}
                 dueCourses={memory.dueCourses}
                 hasTimetable={hasTimetable && currentTerm}
                 timetableImportHref={timetableImportHref}
               />
-              <QuickCapture courses={courses} />
-              <DayFlow courses={courses} events={events} now={now} />
-              <DeadlinesCard items={deadlines} />
+              <DayFlow courses={courses} events={events} now={now}>
+                <QuickCapture courses={courses} />
+              </DayFlow>
+              {/* Today's deadlines already sit in the list above. */}
+              <DeadlinesCard items={deadlines.filter((item) => item.days > 0).slice(0, 3)} />
             </div>
 
-            <div className="grid min-w-0 content-start gap-3.5 lg:gap-[18px]">
+            <div className={styles.column}>
               <div className="hidden h-[min(640px,calc(100vh-220px))] min-h-[480px] min-w-0 flex-col overflow-hidden lg:flex">
                 <TimetableHero
                   courses={courses}

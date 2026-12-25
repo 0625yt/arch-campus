@@ -1,38 +1,39 @@
 import Link from "next/link";
+import styles from "./home.module.css";
 import type { Deadline } from "./home-model";
 
-/** The next exams, assignments and presentations with a big D-day. */
+/** The next exams, assignments and presentations as calendar leaves with the days left. */
 export function DeadlinesCard({ items }: { items: Deadline[] }) {
   if (items.length === 0) return null;
 
   return (
-    <section
-      aria-labelledby="deadlines-title"
-      className="glass-card home-glass px-[18px] pt-[18px] pb-2"
-    >
-      <h3 id="deadlines-title" className="text-[18px] wght-600 tracking-[-0.015em]">
-        다가오는 것
-      </h3>
-      <ul aria-label="다가오는 시험과 마감" className="m-0 mt-1 list-none p-0">
-        {items.map((d) => (
-          <li key={d.id} className="border-b border-line last:border-b-0">
-            <Link
-              href={d.href}
-              className="grid min-h-14 grid-cols-[minmax(64px,auto)_minmax(0,1fr)] items-center gap-3.5 py-3"
-            >
+    <section aria-labelledby="deadlines-title">
+      <div className={styles.sectionHead}>
+        <h2 id="deadlines-title" className={styles.sectionTitle}>
+          다가오는 시험과 마감
+        </h2>
+      </div>
+      <ul aria-label="다가오는 시험과 마감" className={styles.rows}>
+        {items.map((item) => (
+          <li key={item.id}>
+            <Link href={item.href} className={styles.row}>
               <span
-                className={`text-[28px] leading-none wght-600 tabular-nums tracking-[-0.03em] ${d.kind === "exam" ? "home-warn" : "text-fg"}`}
+                className={styles.leaf}
+                data-exam={item.kindLabel === "시험" || undefined}
+                aria-hidden="true"
               >
-                {d.dDay}
+                <span className={styles.leafDay}>{item.weekday}</span>
+                <span className={styles.leafDate}>{item.day}</span>
               </span>
               <span className="min-w-0">
-                <span className="block break-keep text-[16px] leading-[1.35] wght-500 [overflow-wrap:anywhere]">
-                  {d.title}
+                <span className={styles.rowTitle}>{item.title}</span>
+                <span className={styles.rowSub}>
+                  <span className="sr-only">{item.when} </span>
+                  {[`${item.kindLabel} ${item.time}`, item.place].filter(Boolean).join(", ")}
                 </span>
-                <span className="block break-keep text-[13px] text-fg-muted [overflow-wrap:anywhere]">
-                  {d.kindLabel} · {d.when}
-                  {d.place ? ` · ${d.place}` : ""}
-                </span>
+              </span>
+              <span className={styles.rowEnd} data-soon={item.days <= 1 || undefined}>
+                {item.days === 0 ? "오늘" : item.days === 1 ? "내일" : `${item.days}일 뒤`}
               </span>
             </Link>
           </li>

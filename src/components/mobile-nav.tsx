@@ -21,6 +21,7 @@ const NAV = [
 export function MobileTopbar() {
   return (
     <header
+      data-app-topbar=""
       className={cn(styles.topbar, "sticky top-0 z-40 md:hidden")}
       style={{ paddingTop: "env(safe-area-inset-top)" }}
     >

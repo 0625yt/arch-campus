@@ -56,6 +56,7 @@ export function GlobalTopbar({ activePath }: { activePath?: string } = {}) {
 
   return (
     <header
+      data-app-topbar=""
       className={cn(styles.topbar, "sticky top-0 z-40 hidden md:block")}
       style={{ paddingTop: "env(safe-area-inset-top)" }}
     >

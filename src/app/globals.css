@@ -431,6 +431,21 @@ html[data-theme="dark"] .auth-light [class*="bg-white/"]:not(.dark-keep-white) {
 .dashboard-canvas:has(> .menu-sky) {
   background: transparent;
 }
+/* The home is a plain page: colour only at the top, then white. */
+.dashboard-canvas:has([data-home]) {
+  background: var(--color-bg);
+}
+[data-home] .home-sky {
+  mask-image: linear-gradient(#000 10vmax, transparent calc(10vmax + 460px));
+}
+[data-home] .home-grain {
+  display: none;
+}
+body:has([data-home]) [data-app-topbar] {
+  border-color: transparent;
+  background: transparent;
+  backdrop-filter: none;
+}
 /* Reading, solving and form screens: a flat canvas with one faint top wash. */
 .dashboard-canvas:has(> .menu-quiet) {
   background-image: linear-gradient(180deg, rgb(196 220 255 / 0.28), transparent 280px);
@@ -581,6 +596,9 @@ html[data-theme="dark"] .dashboard-canvas {
   background-image:
     radial-gradient(40% 36% at 6% 0%, rgb(70 110 200 / 0.18), transparent 70%),
     radial-gradient(36% 34% at 96% 8%, rgb(130 100 200 / 0.14), transparent 72%);
+}
+html[data-theme="dark"] .dashboard-canvas:has([data-home]) {
+  background-image: none;
 }
 html[data-theme="dark"] .dashboard-canvas:has(> .menu-quiet) {
   background-image: linear-gradient(180deg, rgb(70 110 200 / 0.12), transparent 280px);

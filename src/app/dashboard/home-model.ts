@@ -170,6 +170,10 @@ export interface FlowRow {
   current: boolean;
   startMinute: number;
   endMinute: number;
+  /** What the row stands for, so the list can pick an icon. */
+  kind: EventView["kind"] | null;
+  courseName: string | null;
+  color: string | null;
 }
 
 const KIND_LABEL: Partial<Record<EventView["kind"], string>> = {
@@ -195,10 +199,13 @@ export function buildDayFlow(courses: SemesterCourse[], events: EventView[], now
       type: "class",
       time: s.startLabel,
       title: s.courseName,
-      detail: [s.endLabel && `${s.endLabel}까지`, s.location].filter(Boolean).join(" · ") || null,
+      detail: [s.endLabel && `${s.endLabel}까지`, s.location].filter(Boolean).join(", ") || null,
       href: `/dashboard/study/${encodeURIComponent(s.courseId)}`,
       startMinute: s.startMinute,
       endMinute: s.endMinute,
+      kind: "class",
+      courseName: s.courseName,
+      color: s.color,
     });
   }
   for (const e of events) {
@@ -216,10 +223,13 @@ export function buildDayFlow(courses: SemesterCourse[], events: EventView[], now
       type: "event",
       time: e.allDay ? "종일" : kstTimeLabel(target),
       title: label ? `${label} ${e.title}` : e.title,
-      detail: [e.courseName, e.location].filter(Boolean).join(" · ") || null,
+      detail: [e.courseName, e.location].filter(Boolean).join(", ") || null,
       href: calendarDayHref(target),
       startMinute,
       endMinute: Math.max(startMinute, sameDayEnd),
+      kind: e.kind,
+      courseName: e.courseName,
+      color: e.color ?? e.courseColor,
     });
   }
   items.sort((a, b) => a.startMinute - b.startMinute || a.endMinute - b.endMinute);
@@ -239,6 +249,9 @@ export function buildDayFlow(courses: SemesterCourse[], events: EventView[], now
       current: true,
       startMinute: nowMin,
       endMinute: nowMin,
+      kind: null,
+      courseName: null,
+      color: null,
     });
     nowLineDone = true;
   };
@@ -268,6 +281,9 @@ export function buildDayFlow(courses: SemesterCourse[], events: EventView[], now
           current: inGap,
           startMinute: reach,
           endMinute: item.startMinute,
+          kind: null,
+          courseName: null,
+          color: null,
         });
       } else if (!nowLineDone && nowMin >= reach && nowMin < item.startMinute) {
         pushNowLine();
@@ -305,6 +321,10 @@ export interface Deadline {
   when: string;
   place: string | null;
   href: string;
+  /** Calendar-leaf parts: "월", 28, "10:30". */
+  weekday: string;
+  day: number;
+  time: string;
 }
 
 const WEEKDAY_KO = ["일", "월", "화", "수", "목", "금", "토"];
@@ -335,6 +355,9 @@ export function buildDeadlines(events: EventView[], now: Date, limit = 3): Deadl
         when: `${p.month}월 ${p.day}일 ${WEEKDAY_KO[p.weekday]} ${e.allDay ? "종일" : kstTimeLabel(target)}`,
         place: e.location ?? e.courseName,
         href: calendarDayHref(target),
+        weekday: WEEKDAY_KO[p.weekday],
+        day: p.day,
+        time: e.allDay ? "종일" : kstTimeLabel(target),
       };
     });
 }
