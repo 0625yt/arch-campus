@@ -1,7 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
-import { enqueueJob } from "@/lib/data/jobs";
+import { enqueueMeteredJob } from "@/lib/data/metered-jobs";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { runRecoveredMaterialJob } from "@/lib/services/recover-material-job";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -76,12 +76,17 @@ export async function POST(
   }
 
   // 작업 큐 등록
-  const { job, isNew } = await enqueueJob({
-    ownerId,
-    materialId: material.id,
-    tool: "quiz",
-    inputParams: { materialId: material.id, title: material.title, mode: "extract-exam" },
-  });
+  const queued = await enqueueMeteredJob(
+    { meter: "summary" },
+    {
+      ownerId,
+      materialId: material.id,
+      tool: "quiz",
+      inputParams: { materialId: material.id, title: material.title, mode: "extract-exam" },
+    },
+  );
+  if (!queued.ok) return queued.response;
+  const { job, isNew } = queued;
 
   if (!isNew) {
     return NextResponse.json({

@@ -6,10 +6,13 @@ import { PageHeader } from "@/components/page-header";
 import { DEV_FALLBACK_USER_ID, tryGetOwnerId } from "@/lib/auth";
 import { isAdminUserId } from "@/lib/auth/admin";
 import { getMonthlyAiUsage } from "@/lib/data/ai-usage";
+import { getLectureMinutesUsage } from "@/lib/data/lecture-recordings";
 import { localChatGptEnabled } from "@/lib/local-chatgpt";
+import { getPlanUsage, planLimitsEnforced } from "@/lib/plan-quota";
 import { AiConnections } from "./ai-connections";
 import { DesktopAi } from "./desktop-ai";
 import { LocalChatGptSettings } from "./local-chatgpt-settings";
+import { PlanUsage } from "./plan-usage";
 import { PushSettings } from "./push-settings";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +27,8 @@ export default async function SettingsPage() {
   } catch {
     usage = null;
   }
+
+  const planUsage = planLimitsEnforced() ? await loadPlanUsage(ownerId) : null;
 
   return (
     <AppleShell width="narrow">
@@ -139,6 +144,7 @@ export default async function SettingsPage() {
         </div>
       </section>
 
+      {planUsage && <PlanUsage {...planUsage} />}
       <DesktopAi />
       <AiConnections />
       {localChatGptEnabled() && <LocalChatGptSettings ownerId={ownerId} />}
@@ -208,4 +214,33 @@ export default async function SettingsPage() {
       </section>
     </AppleShell>
   );
+}
+
+async function loadPlanUsage(ownerId: string) {
+  try {
+    const [{ account, rows }, minutes] = await Promise.all([
+      getPlanUsage(ownerId),
+      getLectureMinutesUsage(ownerId),
+    ]);
+    return {
+      plan: account.plan,
+      resetsAt: account.resetsAt,
+      items: [
+        ...rows.map(({ meter, ...row }) => ({ key: meter, ...row })),
+        ...(minutes.limitMinutes > 0
+          ? [
+              {
+                key: "lecture",
+                label: "녹음 받아쓰기",
+                used: minutes.usedMinutes,
+                limit: minutes.limitMinutes,
+                unit: "분",
+              },
+            ]
+          : []),
+      ],
+    };
+  } catch {
+    return null;
+  }
 }

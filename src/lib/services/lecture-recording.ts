@@ -462,11 +462,12 @@ export async function organizeLectureNotes(opts: {
  * Every write is scoped to that claim. A recording that already has a transcript
  * (live transcript saved at creation, or a re-run) skips paid transcription.
  */
+/** Returns true when notes were made; false lets the caller give the plan allowance back. */
 export async function processLectureRecording(opts: {
   ownerId: string;
   recordingId: string;
   claimedAt: string;
-}): Promise<void> {
+}): Promise<boolean> {
   const signal = AbortSignal.timeout(285_000);
   const { ownerId, recordingId, claimedAt } = opts;
   const save = (patch: Parameters<typeof updateLectureRow>[2]) =>
@@ -479,8 +480,8 @@ export async function processLectureRecording(opts: {
   try {
     const row = await getLectureRow(ownerId, recordingId);
     // Compare as instants: PostgREST returns "+00:00", the claim is an ISO "Z" string.
-    if (!row?.processing_started_at) return;
-    if (Date.parse(row.processing_started_at) !== Date.parse(claimedAt)) return;
+    if (!row?.processing_started_at) return false;
+    if (Date.parse(row.processing_started_at) !== Date.parse(claimedAt)) return false;
     costUsd = Number(row.cost_usd) || 0;
     audioExpiresAt = row.audio_expires_at;
     audioDeleted = Boolean(row.audio_deleted_at);
@@ -548,6 +549,7 @@ export async function processLectureRecording(opts: {
           ? "녹음 뒷부분 일부가 받아쓰기에서 빠졌을 수 있어요. 필요하면 나눠서 다시 올려 주세요."
           : null,
     });
+    return !organized.failed;
   } catch (error) {
     logServerError("[lecture] processing failed", error);
     await save({
@@ -560,6 +562,7 @@ export async function processLectureRecording(opts: {
         ? audioExpiresAt
         : new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
     }).catch((e) => console.error("[lecture] failed to record error", e));
+    return false;
   }
 }
 

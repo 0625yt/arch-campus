@@ -13,6 +13,7 @@ import {
   toolThread,
 } from "@/lib/data/tool-conversations";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
+import { claimPlanUsage } from "@/lib/plan-quota";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { runAssignmentChat } from "@/lib/services/assignment-chat";
 import { toolPromptHistory } from "@/lib/services/tool-prompt-history";
@@ -77,6 +78,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       p_plan: plan,
       p_files: files,
     });
+  let refund: (() => Promise<void>) | null = null;
   try {
     const thread = await loadToolThread(ownerId, tool, id.data);
     if (!thread) return NextResponse.json({ error: "대화를 찾을 수 없어요." }, { status: 404 });
@@ -114,6 +116,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const label = tool.startsWith("custom:")
       ? body.data.custom?.name
       : toolLabels[tool as keyof typeof toolLabels];
+    const quota = await claimPlanUsage(ownerId, [{ meter: "chat" }]);
+    if (!quota.ok) {
+      await finish(null, null, body.data.files ?? null);
+      return NextResponse.json({ error: quota.body.error }, { status: quota.status });
+    }
+    refund = quota.claim.release;
     const reply = await runAssignmentChat(
       ownerId,
       {
@@ -129,11 +137,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     );
     const saved = await finish(reply, reply.plan, files);
     if (saved.error || !saved.data) throw new Error("reply save");
+    refund = null;
     return NextResponse.json({
       thread: { ...toolThread(thread), updatedAt: new Date().toISOString() },
       reply,
     });
   } catch (error) {
+    await refund?.();
     if (started.data === "started") await finish(null, null, body.data.files ?? null);
     if (error instanceof ProviderBillingError)
       return NextResponse.json({ error: error.message }, { status: 502 });

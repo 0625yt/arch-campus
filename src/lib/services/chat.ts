@@ -178,6 +178,8 @@ export function buildDynamicContext(
 }
 
 export interface StartChatTurnInput {
+  /** The answer stream broke: the plan allowance goes back. */
+  onFailed?: () => Promise<void>;
   ownerId: string;
   threadId: string;
   userMessage: string;
@@ -239,6 +241,7 @@ export async function startChatTurn(input: StartChatTurnInput): Promise<StartCha
     userMessage: input.userMessage,
     maxTokens: 1500,
     temperature: 0.3,
+    onFailed: input.onFailed,
     onFinish: async ({ text, usage, modelId, costUsd }) => {
       // 응답 끝났을 때 — 인용 파싱 + assistant turn INSERT
       const parsed = parseChatResponse(text);

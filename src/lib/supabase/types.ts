@@ -50,6 +50,30 @@ export interface Database {
       };
     };
     Functions: {
+      claim_plan_usage: {
+        Args: {
+          p_owner_id: string;
+          p_claim_id: string;
+          p_items: Json;
+          p_enforced: boolean;
+          p_period_start: string;
+          p_day_start: string;
+        };
+        Returns: Json;
+      };
+      settle_plan_usage: {
+        Args: {
+          p_owner_id: string;
+          p_claim_id: string;
+          p_meter?: string | null;
+          p_units?: number;
+        };
+        Returns: undefined;
+      };
+      plan_usage_totals: {
+        Args: { p_owner_id: string; p_period_start: string; p_day_start: string };
+        Returns: Array<{ meter: string; month_units: number; day_units: number }>;
+      };
       delete_assignment_project: {
         Args: { p_owner: string; p_id: string };
         Returns: undefined;
@@ -341,6 +365,20 @@ export interface Database {
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
     Tables: {
+      account_plans: {
+        Row: {
+          owner_id: string;
+          plan: "plus" | "max";
+          own_ai: boolean;
+          started_at: string;
+          ends_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       user_consents: {
         Row: {
           owner_id: string;

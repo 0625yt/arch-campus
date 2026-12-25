@@ -24,6 +24,7 @@ const GradedResultSchema = z.object({
   whyWrong: z.string().optional(),
   llmPromoted: z.boolean().optional(),
   llmGraded: z.boolean().optional(),
+  gradingSkipped: z.boolean().optional(),
   selfAssessment: z
     .object({
       accepted: z.boolean(),

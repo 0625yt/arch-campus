@@ -82,6 +82,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   }
 }
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  let refundGrading: (() => Promise<void>) | undefined;
   try {
     const { id } = await params;
     const loaded = await load(id);
@@ -178,6 +179,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
           ownerId: loaded.ownerId,
           quizId: id,
         });
+        refundGrading = assisted.refund;
         result = assisted.results[0];
         if (!result.llmGraded && !result.llmPromoted)
           return NextResponse.json({
@@ -190,9 +192,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       }
     }
     result = await savePastAttempt({ ...scope, result });
+    refundGrading = undefined;
     await ensureReviewCards({ ownerId: loaded.ownerId, quizId: id, questionIds: [q.id] });
     return NextResponse.json({ ok: true, attemptId: body.attemptId, result });
   } catch (e) {
+    // The graded answer was not saved, so the student has nothing for the allowance.
+    await refundGrading?.();
     if (e instanceof ProviderBillingError) {
       return NextResponse.json({ ok: false, error: e.message }, { status: 402 });
     }
