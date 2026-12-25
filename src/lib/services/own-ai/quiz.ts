@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { listPreviousQuizStems } from "@/lib/data/quizzes";
-import type { OwnAiQuizDone, OwnAiRun } from "@/lib/own-ai-protocol";
+import { OWN_AI_MAX_PROMPT_CHARS, type OwnAiQuizDone, type OwnAiRun } from "@/lib/own-ai-protocol";
 import { loadPrompt } from "@/lib/prompts";
 import { missingQuizKinds, selectQuizQuestions } from "@/lib/quiz-blueprint";
 import {
@@ -28,6 +28,7 @@ import {
 import { QuizRequestBody, resolveQuizRequest } from "@/lib/services/quiz-request";
 import {
   applyQuizVerdicts,
+  type GroundedQuizQuestion,
   groundQuizQuestions,
   QUIZ_VERIFY_BATCH,
   QuizVerdicts,
@@ -302,16 +303,9 @@ export async function stepOwnAiQuiz(
   const kept: QuizQuestionT[] = [];
   const checks: OwnAiRun[] = [];
   let checked = 0;
-  for (let start = 0; start < grounded.length; start += QUIZ_VERIFY_BATCH) {
-    const batch = grounded.slice(start, start + QUIZ_VERIFY_BATCH);
-    const data = JSON.stringify({ items: quizVerifyItems(batch) });
+  for (const batch of verifyBatches(grounded, scope)) {
+    const { data, prompt } = verifyPrompt(batch, scope);
     const id = `v-${shortHash(data)}`;
-    const prompt = composePrompt({
-      rules: loadPrompt("quiz-verify"),
-      context: quizVerifyContext(batch, scope),
-      data,
-      schema: QuizVerdicts,
-    });
     const run = (runId: string): OwnAiRun => ({ id: runId, tier: "standard", json: true, prompt });
     let applied = false;
     for (const runId of [id, `${id}-r`]) {
@@ -403,4 +397,34 @@ export async function stepOwnAiQuiz(
       generated: questions.length,
     },
   };
+}
+
+function verifyPrompt(batch: GroundedQuizQuestion[], scope?: string) {
+  const data = JSON.stringify({ items: quizVerifyItems(batch) });
+  const prompt = composePrompt({
+    rules: loadPrompt("quiz-verify"),
+    context: quizVerifyContext(batch, scope),
+    data,
+    schema: QuizVerdicts,
+  });
+  return { data, prompt };
+}
+
+/** Long passages can push a full batch past the desktop app's prompt limit, so split by length too. */
+export function verifyBatches(
+  questions: GroundedQuizQuestion[],
+  scope?: string,
+): GroundedQuizQuestion[][] {
+  const batches: GroundedQuizQuestion[][] = [];
+  for (const question of questions) {
+    const last = batches.at(-1);
+    if (
+      last &&
+      last.length < QUIZ_VERIFY_BATCH &&
+      verifyPrompt([...last, question], scope).prompt.length <= OWN_AI_MAX_PROMPT_CHARS
+    )
+      last.push(question);
+    else batches.push([question]);
+  }
+  return batches;
 }

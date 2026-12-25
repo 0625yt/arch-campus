@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { OwnAiRun } from "@/lib/own-ai-protocol";
+import { OWN_AI_MAX_PROMPT_CHARS, type OwnAiRun } from "@/lib/own-ai-protocol";
+import { quizVerifyItems } from "@/lib/services/quiz-verifier";
 
 type Row = Record<string, unknown>;
 const { db, generate, previous } = vi.hoisted(() => ({
@@ -78,7 +79,7 @@ function fakeQuery(table: string) {
 }
 
 import { OwnAiChatBody, stepOwnAiChat } from "./chat";
-import { OwnAiQuizBody, stepOwnAiQuiz } from "./quiz";
+import { OwnAiQuizBody, stepOwnAiQuiz, verifyBatches } from "./quiz";
 import { OwnAiSummaryBody, stepOwnAiSummary } from "./summary";
 
 const owner = "00000000-0000-4000-8000-000000000001";
@@ -309,6 +310,32 @@ describe("own AI quiz", () => {
     expect(await step({}, owner, { style: "paper" })).toMatchObject({ httpStatus: 422 });
     db.materials[0].type = "exam";
     expect(await step({})).toMatchObject({ httpStatus: 422 });
+  });
+});
+
+describe("own AI quiz check batches", () => {
+  const grounded = (count: number, passageChars: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      question: { ...question(index % 6), id: index + 1, passage: "가".repeat(passageChars) },
+      sourceContext: "나".repeat(8_000),
+    })) as Parameters<typeof verifyBatches>[0];
+
+  it("splits long passages so every check fits the desktop app's prompt limit", () => {
+    const batches = verifyBatches(grounded(20, 3_500));
+    expect(batches.length).toBeGreaterThan(1);
+    expect(batches.flat().map(({ question: q }) => q.id)).toEqual(
+      Array.from({ length: 20 }, (_, index) => index + 1),
+    );
+    for (const batch of batches)
+      expect(JSON.stringify(quizVerifyItems(batch)).length).toBeLessThan(OWN_AI_MAX_PROMPT_CHARS);
+  });
+
+  it("still groups short questions by twenty", () => {
+    expect(
+      verifyBatches(grounded(21, 0).map((q) => ({ ...q, sourceContext: "짧음" }))).map(
+        (b) => b.length,
+      ),
+    ).toEqual([20, 1]);
   });
 });
 

@@ -35,6 +35,10 @@ function set(next: OwnAiState): void {
   for (const listener of listeners) listener();
 }
 
+export function ownAiState(): OwnAiState {
+  return state;
+}
+
 function readPreference(): boolean {
   try {
     return window.localStorage.getItem(ENABLED_KEY) !== "0";
@@ -47,18 +51,20 @@ function readPreference(): boolean {
 export async function refreshOwnAi(): Promise<void> {
   const bridge = getDesktopBridge();
   if (!bridge) return;
+  if (checkedAt === 0) set({ ...state, preferred: readPreference() });
   checkedAt = Date.now();
   const check = ++checks;
   const provider = savedProvider(desktopProviders(bridge));
-  const base = { label: PROVIDER_LABELS[provider], preferred: readPreference() };
+  const label = PROVIDER_LABELS[provider];
   if (!canGenerate(bridge)) {
-    set({ ...base, status: "update" });
+    set({ ...state, label, status: "update" });
     return;
   }
   const result = await bridge.ai.status(provider).catch(() => null);
   if (check !== checks) return;
   const ready = result?.ok && result.data.installed && result.data.loggedIn;
-  set({ ...base, status: ready ? "ready" : "disconnected" });
+  // The student may have switched while the app was answering, so keep the current choice.
+  set({ ...state, label, status: ready ? "ready" : "disconnected" });
 }
 
 export function preferOwnAi(preferred: boolean): void {
@@ -76,11 +82,7 @@ function subscribe(listener: () => void): () => void {
 }
 
 export function useOwnAi(): OwnAiState & { active: boolean } {
-  const current = useSyncExternalStore(
-    subscribe,
-    () => state,
-    () => INITIAL,
-  );
+  const current = useSyncExternalStore(subscribe, ownAiState, () => INITIAL);
   useEffect(() => {
     if (Date.now() - checkedAt > FRESH_MS) void refreshOwnAi();
   }, []);

@@ -261,7 +261,9 @@ export interface RateLimitErrBody {
  * AI and upload routes all pass through guardRateLimit with the owner id, so the consent gate
  * lives here: no data goes to AI providers or storage before the current terms are agreed.
  */
-async function guardConsent(ownerId: string): Promise<NextResponse<RateLimitErrBody> | null> {
+export async function guardConsent(
+  ownerId: string,
+): Promise<NextResponse<RateLimitErrBody> | null> {
   if (process.env.NODE_ENV !== "production") return null;
   const { apiConsentMissing } = await import("@/lib/data/consent");
   if (!(await apiConsentMissing(ownerId))) return null;

@@ -8,6 +8,7 @@ import {
   cancelOwnAiTask,
   dismissOwnAiTask,
   ownAiStageLabel,
+  ownAiTasks,
   startOwnAiTask,
 } from "@/lib/own-ai/tasks";
 import { useOwnAi, useOwnAiTask } from "@/lib/own-ai/use-own-ai";
@@ -100,7 +101,12 @@ export function ChatPanel({
           ...prev.filter((local) => !list.some((t) => t.id === local.id)),
           ...list,
         ]);
-        const recent = list[0];
+        // A question the student's own AI is still answering comes first after they return.
+        const answering = ownAiTasks().find(
+          (task) =>
+            task.kind === "chat" && task.materialId === materialId && task.status === "active",
+        );
+        const recent = list.find((thread) => thread.id === answering?.threadId) ?? list[0];
         if (recent && threadIdRef.current === null && !busyRef.current) {
           const history = await fetchMessages(recent.id);
           if (cancelled) return;
@@ -123,6 +129,17 @@ export function ChatPanel({
       cancelled = true;
     };
   }, [open, materialId, listLoaded]);
+
+  // The panel that asked may be gone: when its answer is saved, load it into this one.
+  const answeringThreadId = ownTask?.status === "active" ? ownTask.threadId : null;
+  const lastAnsweringRef = useRef<string | null>(null);
+  useEffect(() => {
+    const finished = lastAnsweringRef.current;
+    lastAnsweringRef.current = answeringThreadId;
+    if (!finished || finished === answeringThreadId || busyRef.current) return;
+    if (finished === threadIdRef.current) void loadMessagesFor(finished);
+  }, [answeringThreadId, loadMessagesFor]);
+  const answering = busy || (answeringThreadId !== null && answeringThreadId === threadId);
 
   // thread 선택 — 다른 대화로 전환
   const selectThread = useCallback(
@@ -392,7 +409,7 @@ export function ChatPanel({
               onJumpPage={onJumpPage}
             />
           )}
-          {busy && !pendingAssistant && (
+          {answering && !pendingAssistant && (
             <p role="status" className="mt-4 text-[12px] text-[var(--color-apple-muted)]">
               {ownTask?.status === "active" ? ownAiStageLabel(ownTask) : "자료를 살펴보고 있어요…"}
               {ownTask?.status === "active" && (

@@ -39,6 +39,8 @@ export interface OwnAiTask {
   materialId: string;
   title: string;
   courseId: string | null;
+  /** The conversation a question belongs to. */
+  threadId: string | null;
   status: "active" | "done" | "error";
   /** What the student sees while it runs. */
   stage: "reading" | "queued" | "thinking" | "checking";
@@ -308,6 +310,7 @@ export function startOwnAiTask(input: OwnAiTaskInput): Promise<OwnAiTask> {
       materialId: input.materialId,
       title: input.title,
       courseId: input.courseId ?? null,
+      threadId: typeof input.body.threadId === "string" ? input.body.threadId : null,
       status: "active",
       stage: "queued",
       progress: { done: 0, total: 1 },
