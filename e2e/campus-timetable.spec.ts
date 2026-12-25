@@ -16,7 +16,7 @@ test("등록된 시간표를 펼치고 과목 자료 진입을 확인할 수 있
   ).toBeVisible();
   const next = page.getByRole("region", { name: "다음 수업", exact: true });
   await expect(next.getByRole("heading", { name: "인터랙션 디자인" })).toBeVisible();
-  await expect(next.getByText("디자인관 201")).toBeVisible();
+  await expect(next.getByText("디자인관 201").first()).toBeVisible();
   await expect(next.getByRole("link", { name: "과목 자료" })).toHaveAttribute(
     "href",
     "/dashboard/study/preview-design",
