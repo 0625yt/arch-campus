@@ -25,6 +25,8 @@ const MAX_UPCOMING = 5;
 const MAX_ACTIVITY = 5;
 
 export interface StartChatFreeTurnInput {
+  /** The answer stream broke: the plan allowance goes back. */
+  onFailed?: () => Promise<void>;
   ownerId: string;
   userMessage: string;
   /** 최근 user/assistant turn — 클라이언트가 매번 보낸다 (DB 저장 X) */
@@ -65,6 +67,7 @@ export async function startChatFreeTurn(
     userMessage: input.userMessage,
     maxTokens: 1200,
     temperature: 0.35,
+    onFailed: input.onFailed,
     onFinish: async ({ text, usage, modelId, costUsd }) => {
       await logGeneration({
         ownerId: input.ownerId,

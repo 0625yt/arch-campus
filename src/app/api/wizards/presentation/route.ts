@@ -7,7 +7,8 @@ import {
   WorkspaceDraftFields,
 } from "@/lib/assignment-workspace";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
-import { enqueueJob, markJobDone, markJobError, markJobRunning } from "@/lib/data/jobs";
+import { markJobDone, markJobError, markJobRunning } from "@/lib/data/jobs";
+import { enqueueMeteredJob } from "@/lib/data/metered-jobs";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { logServerError } from "@/lib/server-log";
 import {
@@ -88,24 +89,29 @@ export async function POST(req: Request): Promise<NextResponse> {
     return NextResponse.json({ ok: false, error: selected.error }, { status: selected.status });
   }
 
-  const { job } = await enqueueJob({
-    ownerId,
-    materialId: null,
-    tool: "presentation",
-    inputParams: {
-      topic: body.topic,
-      audience: body.audience,
-      durationMin: body.durationMin,
-      slideCount: body.slideCount ?? null,
-      goal: body.goal,
-      constraints: body.assignmentRubric ?? body.constraints ?? null,
-      additionalRequest: body.additionalRequest ?? null,
-      outputMode: body.outputMode ?? null,
-      notes: body.notes ?? null,
-      conversationTool: body.conversationTool ?? null,
-      materialIds: body.materialIds,
+  const queued = await enqueueMeteredJob(
+    { meter: "helper" },
+    {
+      ownerId,
+      materialId: null,
+      tool: "presentation",
+      inputParams: {
+        topic: body.topic,
+        audience: body.audience,
+        durationMin: body.durationMin,
+        slideCount: body.slideCount ?? null,
+        goal: body.goal,
+        constraints: body.assignmentRubric ?? body.constraints ?? null,
+        additionalRequest: body.additionalRequest ?? null,
+        outputMode: body.outputMode ?? null,
+        notes: body.notes ?? null,
+        conversationTool: body.conversationTool ?? null,
+        materialIds: body.materialIds,
+      },
     },
-  });
+  );
+  if (!queued.ok) return queued.response;
+  const { job } = queued;
 
   after(async () => {
     try {

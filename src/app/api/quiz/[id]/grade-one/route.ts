@@ -187,11 +187,13 @@ export async function POST(
   if (quiz.mode !== "twin")
     await ensureReviewCards({ ownerId, quizId, questionIds: [r.questionId] });
   // Wrong-answer loop: a miss opens it, a later right answer moves it toward graduation.
-  await applyWrongLoop({
-    ownerId,
-    quizId,
-    grades: [{ questionId: r.questionId, correct: r.correct, topic: target.topic }],
-  });
+  // An answer no one judged (AI grading used up) says nothing about what the student knows.
+  if (!r.gradingSkipped)
+    await applyWrongLoop({
+      ownerId,
+      quizId,
+      grades: [{ questionId: r.questionId, correct: r.correct, topic: target.topic }],
+    });
 
   return NextResponse.json({
     ok: true,

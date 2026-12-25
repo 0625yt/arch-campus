@@ -1138,6 +1138,8 @@ export interface StreamChatInput {
     modelId: string;
     costUsd: number;
   }) => Promise<void> | void;
+  /** The provider call failed or broke mid-answer. Must not throw. */
+  onFailed?: () => Promise<void>;
 }
 
 export interface StreamChatResult {
@@ -1228,8 +1230,9 @@ export function streamChatReply(input: StreamChatInput): StreamChatResult {
     model: modelInstance(modelId),
     maxOutputTokens: limitOutputTokens(input.maxTokens ?? 1500),
     maxRetries: LLM_MAX_RETRIES,
-    onError: ({ error }) => {
+    onError: async ({ error }) => {
       noteProviderFailure(vendor, error);
+      await input.onFailed?.();
     },
     temperature: supportsTemperature(modelId) ? (input.temperature ?? 0.3) : undefined,
     system,

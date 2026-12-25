@@ -3,6 +3,7 @@ import { z } from "zod";
 import { estimateCost, type GenerateUsage, generate } from "@/lib/claude";
 import { type LoopItem, linkTwin } from "@/lib/data/wrong-loop";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
+import { claimPlanUsage } from "@/lib/plan-quota";
 import { sanitizePromptField } from "@/lib/prompt-safety";
 import { loadPrompt } from "@/lib/prompts";
 import { QuizGenerationSchema } from "@/lib/quiz-generation-schema";
@@ -117,7 +118,7 @@ export async function generateTwinQuestions(opts: {
   const quizById = new Map((quizRows ?? []).map((row) => [row.id, row]));
 
   // Skip what cannot be made before taking the batch, so an unmakeable item never holds a slot.
-  const originals: Original[] = [];
+  let originals: Original[] = [];
   for (const item of candidates) {
     if (originals.length >= TWIN_BATCH) break;
     const quiz = quizById.get(item.quizId);
@@ -132,8 +133,8 @@ export async function generateTwinQuestions(opts: {
         difficulty: question.difficulty,
       });
   }
-  const items = originals.map((original) => original.item);
   if (!originals.length) return { ok: true, made: 0, skipped: 0, quizIds: [] };
+  const found = originals.length;
 
   const materialIds = [...new Set(originals.flatMap((o) => (o.materialId ? [o.materialId] : [])))];
   const { data: materials, error: materialError } = materialIds.length
@@ -146,6 +147,21 @@ export async function generateTwinQuestions(opts: {
   if (materialError) return { ok: false, status: 503, error: "자료를 불러오지 못했어요." };
   const materialById = new Map((materials ?? []).map((m) => [m.id, m]));
 
+  // Similar new questions use the new-question allowance; near the limit, make what is left.
+  const quota = await claimPlanUsage(opts.ownerId, [
+    { meter: "question", units: originals.length, partial: true },
+  ]);
+  if (!quota.ok) return { ok: false, status: quota.status, error: quota.body.error };
+  const allowed = quota.claim.granted("question");
+  if (allowed === 0)
+    return {
+      ok: false,
+      status: 429,
+      error:
+        "이번 달 새 문제 한도를 다 써서 비슷한 문제를 만들 수 없어요. 틀린 문제는 계속 다시 풀 수 있어요.",
+    };
+  originals = originals.slice(0, allowed);
+
   const groups = new Map<string, Original[]>();
   for (const original of originals) {
     const key = original.item.courseId ?? "none";
@@ -154,17 +170,21 @@ export async function generateTwinQuestions(opts: {
 
   let made = 0;
   const quizIds: string[] = [];
-  for (const group of groups.values()) {
-    const result = await makeTwinQuiz(opts.ownerId, group, materialById);
-    if (!result.ok) {
-      // Twins already saved for another course stay; report the failure only if none were.
-      if (made === 0) return result;
-      break;
+  try {
+    for (const group of groups.values()) {
+      const result = await makeTwinQuiz(opts.ownerId, group, materialById);
+      if (!result.ok) {
+        // Twins already saved for another course stay; report the failure only if none were.
+        if (made === 0) return result;
+        break;
+      }
+      made += result.made;
+      if (result.quizId) quizIds.push(result.quizId);
     }
-    made += result.made;
-    if (result.quizId) quizIds.push(result.quizId);
+  } finally {
+    if (made < allowed) await quota.claim.settle("question", made);
   }
-  return { ok: true, made, skipped: items.length - made, quizIds };
+  return { ok: true, made, skipped: found - made, quizIds };
 }
 
 async function makeTwinQuiz(

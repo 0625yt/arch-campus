@@ -4,6 +4,7 @@ import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { MAX_STYLES_PER_REQUEST, STYLE_ORDER, type SummaryStyle } from "@/lib/material-policy";
 import { ParserRejectedError, parseDocument } from "@/lib/parsers";
+import { withPlanUsage } from "@/lib/plan-quota";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
 import type { SummarizeOutputT } from "@/lib/schemas";
 import { logServerError } from "@/lib/server-log";
@@ -97,132 +98,134 @@ export async function POST(
     );
   }
 
-  // 1. Storage 저장
-  let uploaded: Awaited<ReturnType<typeof storeMaterialFile>>;
-  try {
-    uploaded = await storeMaterialFile({
-      ownerId,
-      file,
-      filename: file.name,
-      mimeType: file.type,
-    });
-  } catch (e) {
-    logServerError("[upload] store failed", e);
-    return NextResponse.json(
-      {
-        ok: false,
-        error: studentMessage(e, "파일을 올리지 못했어요. 잠시 후 다시 시도해 주세요."),
-      },
-      { status: e instanceof StorageQuotaError ? e.status : 500 },
-    );
-  }
-
-  // 2. 파싱 — 거절도 placeholder로 살려서 사용자 결과 끊기지 않게
-  let parsed: Awaited<ReturnType<typeof parseDocument>>;
-  try {
-    parsed = await parseDocument({
-      ownerId,
-      bytes: uploaded.bytes,
-      filename: uploaded.filename,
-      mimeType: uploaded.mimeType,
-    });
-  } catch (e) {
-    if (e instanceof ParserRejectedError) {
-      const message = studentMessage(e, "파일 내용을 읽지 못했어요.");
-      parsed = {
-        text: `[자동 추출 실패]\n파일명: ${uploaded.filename}\n사유: ${message}`,
-        sanitizedText: `[자동 추출 실패]\n파일명: ${uploaded.filename}\n사유: ${message}`,
-        mimeType: uploaded.mimeType,
-        source: "rejected" as const,
-        warnings: [message],
-      };
-    } else {
-      logServerError("[upload] parse failed", e);
+  return await withPlanUsage(ownerId, [{ meter: "material" }, { meter: "summary" }], async () => {
+    // 1. Storage 저장
+    let uploaded: Awaited<ReturnType<typeof storeMaterialFile>>;
+    try {
+      uploaded = await storeMaterialFile({
+        ownerId,
+        file,
+        filename: file.name,
+        mimeType: file.type,
+      });
+    } catch (e) {
+      logServerError("[upload] store failed", e);
       return NextResponse.json(
         {
           ok: false,
-          error: studentMessage(e, "파일 내용을 읽지 못했어요. 다른 파일로 다시 시도해 주세요."),
+          error: studentMessage(e, "파일을 올리지 못했어요. 잠시 후 다시 시도해 주세요."),
         },
+        { status: e instanceof StorageQuotaError ? e.status : 500 },
+      );
+    }
+
+    // 2. 파싱 — 거절도 placeholder로 살려서 사용자 결과 끊기지 않게
+    let parsed: Awaited<ReturnType<typeof parseDocument>>;
+    try {
+      parsed = await parseDocument({
+        ownerId,
+        bytes: uploaded.bytes,
+        filename: uploaded.filename,
+        mimeType: uploaded.mimeType,
+      });
+    } catch (e) {
+      if (e instanceof ParserRejectedError) {
+        const message = studentMessage(e, "파일 내용을 읽지 못했어요.");
+        parsed = {
+          text: `[자동 추출 실패]\n파일명: ${uploaded.filename}\n사유: ${message}`,
+          sanitizedText: `[자동 추출 실패]\n파일명: ${uploaded.filename}\n사유: ${message}`,
+          mimeType: uploaded.mimeType,
+          source: "rejected" as const,
+          warnings: [message],
+        };
+      } else {
+        logServerError("[upload] parse failed", e);
+        return NextResponse.json(
+          {
+            ok: false,
+            error: studentMessage(e, "파일 내용을 읽지 못했어요. 다른 파일로 다시 시도해 주세요."),
+          },
+          { status: 500 },
+        );
+      }
+    }
+
+    // 3. materials 행 생성
+    const admin = getAdminSupabase();
+    const title = titleField || file.name.replace(/\.[^.]+$/, "");
+    const allowedTypes = ["lecture", "assignment", "exam", "team", "syllabus", "notice"] as const;
+    const safeType = (allowedTypes as readonly string[]).includes(typeField)
+      ? (typeField as (typeof allowedTypes)[number])
+      : "lecture";
+
+    const { data: material, error: materialErr } = await admin
+      .from("materials")
+      .insert({
+        owner_id: ownerId,
+        course_id: courseId || null,
+        title,
+        type: safeType,
+        original_filename: uploaded.filename,
+        mime_type: uploaded.mimeType,
+        storage_path: uploaded.storagePath,
+        page_count: parsed.pageCount ?? null,
+        full_text: parsed.sanitizedText,
+      })
+      .select("id")
+      .single();
+
+    if (materialErr || !material) {
+      logServerError("[upload] material insert failed", materialErr);
+      return NextResponse.json(
+        { ok: false, error: "자료를 저장하지 못했어요. 잠시 후 다시 시도해 주세요." },
         { status: 500 },
       );
     }
-  }
 
-  // 3. materials 행 생성
-  const admin = getAdminSupabase();
-  const title = titleField || file.name.replace(/\.[^.]+$/, "");
-  const allowedTypes = ["lecture", "assignment", "exam", "team", "syllabus", "notice"] as const;
-  const safeType = (allowedTypes as readonly string[]).includes(typeField)
-    ? (typeField as (typeof allowedTypes)[number])
-    : "lecture";
-
-  const { data: material, error: materialErr } = await admin
-    .from("materials")
-    .insert({
-      owner_id: ownerId,
-      course_id: courseId || null,
+    // 4. 요약 서비스 위임
+    const result = await runSummarize({
+      ownerId,
+      materialId: material.id,
       title,
-      type: safeType,
-      original_filename: uploaded.filename,
-      mime_type: uploaded.mimeType,
-      storage_path: uploaded.storagePath,
-      page_count: parsed.pageCount ?? null,
-      full_text: parsed.sanitizedText,
-    })
-    .select("id")
-    .single();
+      type: typeField,
+      fullText: parsed.text,
+      sanitizedText: parsed.sanitizedText,
+      pageCount: parsed.pageCount ?? null,
+      parserWarnings: parsed.warnings,
+      styles,
+    }).catch((error: unknown) => {
+      if (error instanceof ProviderBillingError) return error;
+      throw error;
+    });
+    if (result instanceof ProviderBillingError) {
+      return NextResponse.json({ ok: false, error: result.message }, { status: 402 });
+    }
 
-  if (materialErr || !material) {
-    logServerError("[upload] material insert failed", materialErr);
-    return NextResponse.json(
-      { ok: false, error: "자료를 저장하지 못했어요. 잠시 후 다시 시도해 주세요." },
-      { status: 500 },
-    );
-  }
+    if (!result.ok) {
+      logServerError("[/api/summarize] failed", result.error);
+      // ai 호출 실패·검증 실패 둘 다 클라이언트가 fix 못 함 → 502 통일
+      return NextResponse.json(
+        {
+          ok: false,
+          error: studentMessage(result.error, "요약을 만들지 못했어요. 다시 시도해 주세요."),
+        },
+        { status: 502 },
+      );
+    }
 
-  // 4. 요약 서비스 위임
-  const result = await runSummarize({
-    ownerId,
-    materialId: material.id,
-    title,
-    type: typeField,
-    fullText: parsed.text,
-    sanitizedText: parsed.sanitizedText,
-    pageCount: parsed.pageCount ?? null,
-    parserWarnings: parsed.warnings,
-    styles,
-  }).catch((error: unknown) => {
-    if (error instanceof ProviderBillingError) return error;
-    throw error;
-  });
-  if (result instanceof ProviderBillingError) {
-    return NextResponse.json({ ok: false, error: result.message }, { status: 402 });
-  }
-
-  if (!result.ok) {
-    logServerError("[/api/summarize] failed", result.error);
-    // ai 호출 실패·검증 실패 둘 다 클라이언트가 fix 못 함 → 502 통일
-    return NextResponse.json(
-      {
-        ok: false,
-        error: studentMessage(result.error, "요약을 만들지 못했어요. 다시 시도해 주세요."),
+    return NextResponse.json({
+      ok: true,
+      materialId: material.id,
+      parser: parsed.source,
+      pageCount: parsed.pageCount,
+      summary: result.summary,
+      usage: {
+        inputTokens: result.usage.inputTokens,
+        outputTokens: result.usage.outputTokens,
+        cacheReadTokens: result.usage.cacheReadTokens,
+        cacheCreationTokens: result.usage.cacheCreationTokens,
+        costUsd: result.costUsd,
       },
-      { status: 502 },
-    );
-  }
-
-  return NextResponse.json({
-    ok: true,
-    materialId: material.id,
-    parser: parsed.source,
-    pageCount: parsed.pageCount,
-    summary: result.summary,
-    usage: {
-      inputTokens: result.usage.inputTokens,
-      outputTokens: result.usage.outputTokens,
-      cacheReadTokens: result.usage.cacheReadTokens,
-      cacheCreationTokens: result.usage.cacheCreationTokens,
-      costUsd: result.costUsd,
-    },
+    });
   });
 }

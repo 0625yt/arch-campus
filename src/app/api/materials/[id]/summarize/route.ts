@@ -1,7 +1,8 @@
 import { after, NextResponse } from "next/server";
 import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
-import { enqueueJob, markJobError, markJobRunning, recordJobCheckpoint } from "@/lib/data/jobs";
+import { markJobError, markJobRunning, recordJobCheckpoint } from "@/lib/data/jobs";
+import { enqueueMeteredJob } from "@/lib/data/metered-jobs";
 import { MAX_STYLES_PER_REQUEST, STYLE_ORDER, type SummaryStyle } from "@/lib/material-policy";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { logServerError } from "@/lib/server-log";
@@ -96,19 +97,24 @@ export async function POST(
   }
 
   // 작업 큐 등록 — styles도 inputParams에 넣어 jobs 디버깅에 도움
-  const { job, isNew } = await enqueueJob({
-    ownerId,
-    materialId: material.id,
-    tool: "summarize",
-    inputParams: {
+  const queued = await enqueueMeteredJob(
+    { meter: "summary" },
+    {
+      ownerId,
       materialId: material.id,
-      title: material.title,
-      type: material.type,
-      styles,
-      intentNote,
-      summaryScope,
+      tool: "summarize",
+      inputParams: {
+        materialId: material.id,
+        title: material.title,
+        type: material.type,
+        styles,
+        intentNote,
+        summaryScope,
+      },
     },
-  });
+  );
+  if (!queued.ok) return queued.response;
+  const { job, isNew } = queued;
 
   // 이미 진행 중인 작업이면 재실행 안 하고 같은 jobId 반환
   if (!isNew) {

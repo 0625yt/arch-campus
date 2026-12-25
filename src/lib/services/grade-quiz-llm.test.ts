@@ -1,7 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { GradedQuiz, GradedResult } from "./grade-quiz";
 
-const { generateMock } = vi.hoisted(() => ({ generateMock: vi.fn() }));
+const { generateMock, claimMock, releaseMock } = vi.hoisted(() => ({
+  generateMock: vi.fn(),
+  claimMock: vi.fn(),
+  releaseMock: vi.fn(),
+}));
+
+vi.mock("@/lib/plan-quota", () => ({ claimPlanUsage: claimMock }));
+vi.mock("@/lib/data/generation-log", () => ({
+  logGenerationUsage: async () => ({ id: "g", complete: true }),
+}));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/claude", async (original) => ({
@@ -29,6 +38,53 @@ function result(overrides: Partial<GradedResult> = {}): GradedResult {
 function graded(item: GradedResult): GradedQuiz {
   return { score: item.correct ? 1 : 0, total: 1, results: [item] };
 }
+
+describe("AI grading allowance", () => {
+  const billing = { ownerId: "owner", quizId: "quiz" };
+  const two = {
+    score: 0,
+    total: 2,
+    results: [result({ kind: "essay" }), result({ questionId: 2, kind: "essay" })],
+  };
+  const questions = [1, 2].map((id) => ({ id, kind: "essay", stem: "정규화를 설명하세요." }));
+  const left = (units: number) =>
+    claimMock.mockResolvedValue({
+      ok: true,
+      claim: { granted: () => units, release: releaseMock, settle: vi.fn() },
+    });
+  beforeEach(() => {
+    vi.clearAllMocks();
+    generateMock.mockReset();
+  });
+
+  it("grades what is left and marks the rest as not judged", async () => {
+    left(1);
+    generateMock.mockResolvedValue({
+      text: JSON.stringify({ verdicts: [{ questionId: 1, correct: true, reason: "맞아요." }] }),
+      modelId: "gemini-3-flash",
+      usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheCreationTokens: 0 },
+    });
+    const output = await gradeWithLlmAssist(two, questions, billing);
+    expect(claimMock.mock.calls[0]?.[1]).toEqual([{ meter: "grade", units: 2, partial: true }]);
+    expect(output.results[0]).toMatchObject({ correct: true, llmGraded: true });
+    expect(output.results[1]).toMatchObject({ gradingSkipped: true });
+    expect(output.results[1]?.gradingNote).toContain("한도");
+  });
+
+  it("does not call the model when nothing is left", async () => {
+    left(0);
+    const output = await gradeWithLlmAssist(two, questions, billing);
+    expect(generateMock).not.toHaveBeenCalled();
+    expect(output.results.every((item) => item.gradingSkipped)).toBe(true);
+  });
+
+  it("gives the allowance back when grading fails", async () => {
+    left(2);
+    generateMock.mockRejectedValue(new Error("down"));
+    await gradeWithLlmAssist(two, questions, billing);
+    expect(releaseMock).toHaveBeenCalledOnce();
+  });
+});
 
 describe("gradeWithLlmAssist", () => {
   beforeEach(() => {

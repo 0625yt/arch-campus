@@ -4,6 +4,7 @@ import { estimateCost, generate, getModelVendor } from "@/lib/claude";
 import { logGenerationUsage } from "@/lib/data/generation-log";
 import { CriterionVerdict, rubricFeedback } from "@/lib/exam-feedback";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
+import { claimPlanUsage } from "@/lib/plan-quota";
 import { loadPrompt } from "@/lib/prompts";
 import type { QuizQuestionT } from "@/lib/schemas";
 import { parseModelJson } from "@/lib/schemas";
@@ -28,6 +29,8 @@ import {
 interface AssistedResult extends GradedResult {
   llmPromoted?: boolean;
   llmGraded?: boolean;
+  /** Left to the plain answer check because this month's AI grading is used up. */
+  gradingSkipped?: boolean;
 }
 
 export interface LlmAssistedGraded {
@@ -116,7 +119,7 @@ export async function gradeWithLlmAssist(
   }>,
   billing?: { ownerId: string; quizId: string },
 ): Promise<LlmAssistedGraded> {
-  const candidates: JudgeItem[] = [];
+  let candidates: JudgeItem[] = [];
   for (const result of graded.results) {
     const question = questions.find((item) => item.id === result.questionId);
     if (!question || !shouldJudge(result, question)) continue;
@@ -142,6 +145,33 @@ export async function gradeWithLlmAssist(
   };
   graded = withUnavailableFeedback;
   if (candidates.length === 0) return unchanged(graded, false);
+
+  const quota = billing
+    ? await claimPlanUsage(billing.ownerId, [
+        { meter: "grade", units: candidates.length, partial: true },
+      ])
+    : null;
+  // Checking the limit failed: grade as if it were used up rather than losing the answers.
+  const allowed = quota ? (quota.ok ? quota.claim.granted("grade") : 0) : candidates.length;
+  if (allowed < candidates.length) {
+    const skipped = new Set(candidates.slice(allowed).map((item) => item.questionId));
+    candidates = candidates.slice(0, allowed);
+    graded = {
+      ...graded,
+      results: graded.results.map((result) =>
+        skipped.has(result.questionId)
+          ? {
+              ...result,
+              gradingSkipped: true,
+              gradingNote: quota?.ok
+                ? "이번 달 AI 채점 한도를 다 써서 모범 답안과 글자만 비교했어요. 해설을 보고 정답 인정으로 바꿀 수 있어요."
+                : "AI 채점을 하지 못해 모범 답안과 글자만 비교했어요. 해설을 보고 정답 인정으로 바꿀 수 있어요.",
+            }
+          : result,
+      ),
+    };
+    if (candidates.length === 0) return unchanged(graded, false);
+  }
 
   let verdicts: JudgeVerdict[];
   try {
@@ -181,6 +211,7 @@ export async function gradeWithLlmAssist(
       verdicts.push(...reviewed);
     }
   } catch (error) {
+    if (quota?.ok) await quota.claim.release();
     if (error instanceof ProviderBillingError) throw error;
     // Provider errors may contain the private question or submitted answer.
     console.warn("[quiz-grade] 보조 채점을 완료하지 못해 기존 판정과 재확인 안내를 유지합니다.");

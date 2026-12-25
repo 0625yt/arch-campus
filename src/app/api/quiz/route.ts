@@ -3,6 +3,7 @@ import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { ParserRejectedError, parseDocument } from "@/lib/parsers";
+import { type QuotaItem, withPlanUsage } from "@/lib/plan-quota";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
 import { logServerError } from "@/lib/server-log";
 import { runExamExtract } from "@/lib/services/exam-extract";
@@ -140,204 +141,209 @@ export async function POST(
         { status: 404 },
       );
   }
-  // 1. Storage
-  let uploaded: Awaited<ReturnType<typeof storeMaterialFile>>;
-  try {
-    uploaded = await storeMaterialFile({
-      ownerId,
-      file,
-      filename: file.name,
-      mimeType: file.type,
-    });
-  } catch (e) {
-    logServerError("[upload] store failed", e);
-    return NextResponse.json(
-      {
-        ok: false,
-        error: studentMessage(e, "파일을 올리지 못했어요. 잠시 후 다시 시도해 주세요."),
-      },
-      { status: e instanceof StorageQuotaError ? e.status : 500 },
-    );
-  }
-
-  // 2. Parse
-  let parsed: Awaited<ReturnType<typeof parseDocument>>;
-  try {
-    parsed = await parseDocument({
-      ownerId,
-      bytes: uploaded.bytes,
-      filename: uploaded.filename,
-      mimeType: uploaded.mimeType,
-    });
-  } catch (e) {
-    if (e instanceof ParserRejectedError) {
-      const message = studentMessage(e, "파일 내용을 읽지 못했어요.");
-      parsed = {
-        text: `[자동 추출 실패]\n파일명: ${uploaded.filename}\n사유: ${message}`,
-        sanitizedText: `[자동 추출 실패]\n파일명: ${uploaded.filename}\n사유: ${message}`,
-        mimeType: uploaded.mimeType,
-        source: "rejected",
-        warnings: [message],
-      };
-    } else {
-      logServerError("[upload] parse failed", e);
+  const work: QuotaItem =
+    typeField === "exam" ? { meter: "summary" } : { meter: "question", units: requestedCount };
+  return await withPlanUsage(ownerId, [{ meter: "material" }, work], async (claim) => {
+    // 1. Storage
+    let uploaded: Awaited<ReturnType<typeof storeMaterialFile>>;
+    try {
+      uploaded = await storeMaterialFile({
+        ownerId,
+        file,
+        filename: file.name,
+        mimeType: file.type,
+      });
+    } catch (e) {
+      logServerError("[upload] store failed", e);
       return NextResponse.json(
         {
           ok: false,
-          error: studentMessage(e, "파일 내용을 읽지 못했어요. 다른 파일로 다시 시도해 주세요."),
+          error: studentMessage(e, "파일을 올리지 못했어요. 잠시 후 다시 시도해 주세요."),
         },
+        { status: e instanceof StorageQuotaError ? e.status : 500 },
+      );
+    }
+
+    // 2. Parse
+    let parsed: Awaited<ReturnType<typeof parseDocument>>;
+    try {
+      parsed = await parseDocument({
+        ownerId,
+        bytes: uploaded.bytes,
+        filename: uploaded.filename,
+        mimeType: uploaded.mimeType,
+      });
+    } catch (e) {
+      if (e instanceof ParserRejectedError) {
+        const message = studentMessage(e, "파일 내용을 읽지 못했어요.");
+        parsed = {
+          text: `[자동 추출 실패]\n파일명: ${uploaded.filename}\n사유: ${message}`,
+          sanitizedText: `[자동 추출 실패]\n파일명: ${uploaded.filename}\n사유: ${message}`,
+          mimeType: uploaded.mimeType,
+          source: "rejected",
+          warnings: [message],
+        };
+      } else {
+        logServerError("[upload] parse failed", e);
+        return NextResponse.json(
+          {
+            ok: false,
+            error: studentMessage(e, "파일 내용을 읽지 못했어요. 다른 파일로 다시 시도해 주세요."),
+          },
+          { status: 500 },
+        );
+      }
+    }
+
+    // 3. materials 행
+    const admin = getAdminSupabase();
+    const title = titleField || file.name.replace(/\.[^.]+$/, "");
+    const allowedTypes = ["lecture", "assignment", "exam", "team", "syllabus", "notice"] as const;
+    const safeType = (allowedTypes as readonly string[]).includes(typeField)
+      ? (typeField as (typeof allowedTypes)[number])
+      : "lecture";
+
+    const { data: material, error: materialErr } = await admin
+      .from("materials")
+      .insert({
+        owner_id: ownerId,
+        course_id: courseId || null,
+        title,
+        type: safeType,
+        original_filename: uploaded.filename,
+        mime_type: uploaded.mimeType,
+        storage_path: uploaded.storagePath,
+        page_count: parsed.pageCount ?? null,
+        full_text: parsed.sanitizedText,
+      })
+      .select("id")
+      .single();
+
+    if (materialErr || !material) {
+      logServerError("[upload] material insert failed", materialErr);
+      return NextResponse.json(
+        { ok: false, error: "자료를 저장하지 못했어요. 잠시 후 다시 시도해 주세요." },
         { status: 500 },
       );
     }
-  }
 
-  // 3. materials 행
-  const admin = getAdminSupabase();
-  const title = titleField || file.name.replace(/\.[^.]+$/, "");
-  const allowedTypes = ["lecture", "assignment", "exam", "team", "syllabus", "notice"] as const;
-  const safeType = (allowedTypes as readonly string[]).includes(typeField)
-    ? (typeField as (typeof allowedTypes)[number])
-    : "lecture";
-
-  const { data: material, error: materialErr } = await admin
-    .from("materials")
-    .insert({
-      owner_id: ownerId,
-      course_id: courseId || null,
-      title,
-      type: safeType,
-      original_filename: uploaded.filename,
-      mime_type: uploaded.mimeType,
-      storage_path: uploaded.storagePath,
-      page_count: parsed.pageCount ?? null,
-      full_text: parsed.sanitizedText,
-    })
-    .select("id")
-    .single();
-
-  if (materialErr || !material) {
-    logServerError("[upload] material insert failed", materialErr);
-    return NextResponse.json(
-      { ok: false, error: "자료를 저장하지 못했어요. 잠시 후 다시 시도해 주세요." },
-      { status: 500 },
-    );
-  }
-
-  if (safeType === "exam") {
-    const extracted = await runExamExtract({
+    if (safeType === "exam") {
+      const extracted = await runExamExtract({
+        ownerId,
+        materialId: material.id,
+        courseId: courseId || null,
+        title,
+        fullText: parsed.text,
+        sanitizedText: parsed.sanitizedText,
+        pageCount: parsed.pageCount ?? null,
+      });
+      if (!extracted.ok) logServerError("[/api/quiz] exam extract failed", extracted.error);
+      if (!extracted.ok)
+        return NextResponse.json(
+          {
+            ok: false,
+            error: studentMessage(extracted.error, "기출문제를 읽지 못했어요. 다시 시도해 주세요."),
+          },
+          { status: 502 },
+        );
+      if (extracted.result.rejected || !extracted.quizId)
+        return NextResponse.json(
+          { ok: false, error: "자료에서 기출문제를 찾지 못했어요." },
+          { status: 422 },
+        );
+      const result = extracted.result;
+      return NextResponse.json({
+        ok: true,
+        quizId: extracted.quizId,
+        materialId: material.id,
+        parser: parsed.source,
+        pageCount: parsed.pageCount,
+        questions: result.questions.map((q) => ({
+          id: q.id,
+          kind: q.kind,
+          difficulty: "보통",
+          topic: "기출 원문",
+          stem: q.stem,
+          choices: q.choices ?? null,
+        })),
+        total: result.questions.length,
+        watermark: result.watermark,
+        quality: {
+          requested: result.totalQuestions ?? result.questions.length,
+          generated: result.questions.length,
+          dropped: 0,
+          limitedBySource: result.truncated,
+          reason: result.truncated ? "source-limited" : "complete",
+        },
+        usage: { ...extracted.usage, costUsd: extracted.costUsd },
+      });
+    }
+    // 4. 서비스 호출
+    const result = await runQuizGeneration({
       ownerId,
-      materialId: material.id,
       courseId: courseId || null,
-      title,
-      fullText: parsed.text,
-      sanitizedText: parsed.sanitizedText,
-      pageCount: parsed.pageCount ?? null,
+      materials: [
+        {
+          materialId: material.id,
+          title,
+          type: typeField,
+          fullText: parsed.sanitizedText,
+          pageCount: parsed.pageCount ?? null,
+          mimeType: parsed.mimeType,
+        },
+      ],
+      parserWarnings: parsed.warnings,
+      difficulty,
+      requestedCount,
+      kinds,
+      scope,
+      intentNote,
+    }).catch((error: unknown) => {
+      if (error instanceof ProviderBillingError) return error;
+      throw error;
     });
-    if (!extracted.ok) logServerError("[/api/quiz] exam extract failed", extracted.error);
-    if (!extracted.ok)
+    if (result instanceof ProviderBillingError) {
+      return NextResponse.json({ ok: false, error: result.message }, { status: 402 });
+    }
+
+    if (result.ok) await claim.settle("question", result.quiz.questions.length);
+    if (!result.ok) {
+      logServerError("[/api/quiz] generation failed", result.error);
       return NextResponse.json(
         {
           ok: false,
-          error: studentMessage(extracted.error, "기출문제를 읽지 못했어요. 다시 시도해 주세요."),
+          error: studentMessage(result.error, "문제를 만들지 못했어요. 다시 시도해 주세요."),
+          reason: result.status === 422 ? "rejected" : undefined,
         },
-        { status: 502 },
+        { status: result.status },
       );
-    if (extracted.result.rejected || !extracted.quizId)
-      return NextResponse.json(
-        { ok: false, error: "자료에서 기출문제를 찾지 못했어요." },
-        { status: 422 },
-      );
-    const result = extracted.result;
+    }
+
     return NextResponse.json({
       ok: true,
-      quizId: extracted.quizId,
+      quizId: result.quizId,
       materialId: material.id,
       parser: parsed.source,
       pageCount: parsed.pageCount,
-      questions: result.questions.map((q) => ({
+      questions: result.quiz.questions.map((q) => ({
         id: q.id,
         kind: q.kind,
-        difficulty: "보통",
-        topic: "기출 원문",
+        difficulty: q.difficulty,
+        topic: q.topic,
         stem: q.stem,
         choices: q.choices ?? null,
+        hint: q.hint,
       })),
-      total: result.questions.length,
-      watermark: result.watermark,
-      quality: {
-        requested: result.totalQuestions ?? result.questions.length,
-        generated: result.questions.length,
-        dropped: 0,
-        limitedBySource: result.truncated,
-        reason: result.truncated ? "source-limited" : "complete",
+      total: result.quiz.questions.length,
+      watermark: result.quiz.watermark,
+      quality: result.quality,
+      usage: {
+        inputTokens: result.usage.inputTokens,
+        outputTokens: result.usage.outputTokens,
+        cacheReadTokens: result.usage.cacheReadTokens,
+        cacheCreationTokens: result.usage.cacheCreationTokens,
+        costUsd: result.costUsd,
       },
-      usage: { ...extracted.usage, costUsd: extracted.costUsd },
     });
-  }
-  // 4. 서비스 호출
-  const result = await runQuizGeneration({
-    ownerId,
-    courseId: courseId || null,
-    materials: [
-      {
-        materialId: material.id,
-        title,
-        type: typeField,
-        fullText: parsed.sanitizedText,
-        pageCount: parsed.pageCount ?? null,
-        mimeType: parsed.mimeType,
-      },
-    ],
-    parserWarnings: parsed.warnings,
-    difficulty,
-    requestedCount,
-    kinds,
-    scope,
-    intentNote,
-  }).catch((error: unknown) => {
-    if (error instanceof ProviderBillingError) return error;
-    throw error;
-  });
-  if (result instanceof ProviderBillingError) {
-    return NextResponse.json({ ok: false, error: result.message }, { status: 402 });
-  }
-
-  if (!result.ok) {
-    logServerError("[/api/quiz] generation failed", result.error);
-    return NextResponse.json(
-      {
-        ok: false,
-        error: studentMessage(result.error, "문제를 만들지 못했어요. 다시 시도해 주세요."),
-        reason: result.status === 422 ? "rejected" : undefined,
-      },
-      { status: result.status },
-    );
-  }
-
-  return NextResponse.json({
-    ok: true,
-    quizId: result.quizId,
-    materialId: material.id,
-    parser: parsed.source,
-    pageCount: parsed.pageCount,
-    questions: result.quiz.questions.map((q) => ({
-      id: q.id,
-      kind: q.kind,
-      difficulty: q.difficulty,
-      topic: q.topic,
-      stem: q.stem,
-      choices: q.choices ?? null,
-      hint: q.hint,
-    })),
-    total: result.quiz.questions.length,
-    watermark: result.quiz.watermark,
-    quality: result.quality,
-    usage: {
-      inputTokens: result.usage.inputTokens,
-      outputTokens: result.usage.outputTokens,
-      cacheReadTokens: result.usage.cacheReadTokens,
-      cacheCreationTokens: result.usage.cacheCreationTokens,
-      costUsd: result.costUsd,
-    },
   });
 }

@@ -4,7 +4,8 @@ import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { REPORT_TYPES } from "@/lib/assignment-types";
 import { WorkspaceDraftFields } from "@/lib/assignment-workspace";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
-import { enqueueJob, markJobDone, markJobError, markJobRunning } from "@/lib/data/jobs";
+import { markJobDone, markJobError, markJobRunning } from "@/lib/data/jobs";
+import { enqueueMeteredJob } from "@/lib/data/metered-jobs";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { logServerError } from "@/lib/server-log";
 import { type ReportAudience, runReportStructure } from "@/lib/services/report-structure";
@@ -71,23 +72,28 @@ export async function POST(req: Request): Promise<NextResponse> {
     return NextResponse.json({ ok: false, error: selected.error }, { status: selected.status });
   }
 
-  const { job } = await enqueueJob({
-    ownerId,
-    materialId: null,
-    tool: "report-structure",
-    inputParams: {
-      topic: body.topic,
-      reportType: body.reportType,
-      targetPages: body.targetPages,
-      audience: body.audience,
-      constraints: body.assignmentRubric ?? body.constraints ?? null,
-      additionalRequest: body.additionalRequest ?? null,
-      outputMode: body.outputMode ?? null,
-      notes: body.notes ?? null,
-      conversationTool: body.conversationTool ?? null,
-      materialIds: body.materialIds,
+  const queued = await enqueueMeteredJob(
+    { meter: "helper" },
+    {
+      ownerId,
+      materialId: null,
+      tool: "report-structure",
+      inputParams: {
+        topic: body.topic,
+        reportType: body.reportType,
+        targetPages: body.targetPages,
+        audience: body.audience,
+        constraints: body.assignmentRubric ?? body.constraints ?? null,
+        additionalRequest: body.additionalRequest ?? null,
+        outputMode: body.outputMode ?? null,
+        notes: body.notes ?? null,
+        conversationTool: body.conversationTool ?? null,
+        materialIds: body.materialIds,
+      },
     },
-  });
+  );
+  if (!queued.ok) return queued.response;
+  const { job } = queued;
 
   after(async () => {
     try {

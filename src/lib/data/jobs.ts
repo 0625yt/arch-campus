@@ -184,6 +184,8 @@ export async function claimStaleMaterialJobsForRetry(opts: {
  * UNIQUE partial index가 보장하니까 race condition도 안전.
  */
 export async function enqueueJob(opts: {
+  /** Set when something (a plan usage claim) must point at the job before it exists. */
+  id?: string;
   ownerId: string;
   materialId?: string | null;
   tool: JobTool;
@@ -232,6 +234,7 @@ export async function enqueueJob(opts: {
   const { data, error } = await admin
     .from("jobs")
     .insert({
+      ...(opts.id ? { id: opts.id } : {}),
       owner_id: opts.ownerId,
       material_id: opts.materialId ?? null,
       tool: opts.tool,

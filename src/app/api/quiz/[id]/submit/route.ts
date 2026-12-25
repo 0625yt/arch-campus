@@ -247,11 +247,14 @@ export async function POST(
     await applyWrongLoop({
       ownerId,
       quizId,
-      grades: graded.results.map((result) => ({
-        questionId: result.questionId,
-        correct: result.correct,
-        topic: topicById.get(result.questionId),
-      })),
+      // An answer no one judged says nothing about what the student knows.
+      grades: graded.results
+        .filter((result) => !result.gradingSkipped)
+        .map((result) => ({
+          questionId: result.questionId,
+          correct: result.correct,
+          topic: topicById.get(result.questionId),
+        })),
     });
   }
 
