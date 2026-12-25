@@ -17,7 +17,11 @@ import { logServerError } from "@/lib/server-log";
 import { dispatchMaterialJob } from "@/lib/services/dispatch-material-job";
 import type { Difficulty } from "@/lib/services/quiz";
 import { finishWithoutSummary } from "@/lib/services/skip-summary";
-import { downloadMaterialFile } from "@/lib/storage";
+import {
+  assertRegistrableUploads,
+  downloadMaterialFile,
+  UploadNotRegistrableError,
+} from "@/lib/storage";
 import { studentMessage } from "@/lib/student-error";
 import { SUMMARY_SCOPES } from "@/lib/summary-scope";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -145,6 +149,17 @@ export async function POST(
       },
       { status: 422 },
     );
+  }
+
+  try {
+    await assertRegistrableUploads({
+      ownerId,
+      materialId: body.materialId,
+      paths: [body.storagePath],
+    });
+  } catch (e) {
+    if (!(e instanceof UploadNotRegistrableError)) throw e;
+    return NextResponse.json({ ok: false, error: e.message }, { status: e.status });
   }
 
   const mimeType = body.mimeType ?? "application/octet-stream";

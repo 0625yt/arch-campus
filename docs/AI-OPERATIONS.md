@@ -27,6 +27,7 @@
 | `AI_REQUEST_RESERVE_USD` | 작업을 지정하지 않은 요청의 예약액(기본 $0.10). |
 | `LECTURE_MONTHLY_MINUTES` | 강의 녹음 정확한 받아쓰기의 사용자별 월 분(기본 300). 결제를 열어 `BETA_FREE`가 꺼지면 이 값 대신 요금제 시간(무료 0·플러스 180·맥스 420분)을 쓴다. [강의 녹음](LECTURE-RECORDING.md) |
 | `STORAGE_QUOTA_MB` | 계정별 총 저장 용량(기본 2048MB). 자료 원본과 받아쓰기 대기 중인 녹음을 합쳐 0066 `owner_storage_bytes`로 센다. 넘으면 업로드 주소 발급·서버 저장을 413으로 거절한다. |
+| `UNUSED_FILE_CLEANUP` | `on`일 때만 매시간, 어느 자료도 가리키지 않는 7일 지난 업로드 파일을 100개씩 지운다(기본 꺼짐, 되돌릴 수 없음). 기준은 0069 `unused_material_files`. 올린 지 6일이 지난 파일은 등록을 막아(`assertRegistrableUploads`) 정리와 겹치지 않는다. 과제 도우미 PDF(`assignment-*`)는 기기에만 남은 초안이 쓸 수 있어 제외한다. |
 
 ## 요금제별 월 한도 (0068)
 
