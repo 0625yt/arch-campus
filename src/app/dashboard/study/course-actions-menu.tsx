@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Modal } from "@/components/modal";
+import plain from "@/components/plain.module.css";
+import form from "@/components/tool-form.module.css";
 
 // /api/courses POST의 PALETTE와 동일 — 신규 추가 시 자동 색이 이 안에서 도는 것과 맞춤
 const COLOR_PALETTE = ["#7aa6d6", "#cca06b", "#7fb38c", "#a08bc4", "#e0445e", "#5b8a8a"] as const;
@@ -116,7 +118,7 @@ export function CourseActionsMenu({
           stop(e);
           setOpen((v) => !v);
         }}
-        className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[14px] text-[var(--color-apple-muted)] transition-colors"
+        className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[16px] text-[var(--color-apple-muted)] transition-colors"
       >
         <span className="inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors hover:bg-tile hover:text-[var(--color-apple-ink)]">
           <Ellipsis size={18} aria-hidden />
@@ -124,7 +126,7 @@ export function CourseActionsMenu({
       </button>
 
       {open && (
-        <div className="absolute right-0 top-11 z-30 min-w-[150px] rounded-[10px] border border-[var(--color-apple-hairline)] bg-white py-1 shadow-[var(--shadow-lift)]">
+        <div className="absolute right-0 top-11 z-30 min-w-[150px] rounded-[20px] bg-group py-1">
           <MenuItem
             label={isPersonal ? "이름·색상 수정" : "이름·교수·색상 수정"}
             onClick={() => {
@@ -153,19 +155,19 @@ export function CourseActionsMenu({
       >
         <form onSubmit={handleSave} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1.5">
-            <span className="text-[10px] wght-620 text-[var(--color-apple-muted)]">이름</span>
+            <span className="text-[15px] wght-620 text-[var(--color-apple-muted)]">이름</span>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               maxLength={80}
-              className="h-11 w-full rounded-[8px] border border-[var(--color-apple-hairline)] bg-white px-3 text-[14px] wght-560 text-[var(--color-apple-ink)] focus:border-[var(--color-apple-action)] focus:outline-none"
+              className={`${form.field} w-full`}
             />
           </label>
 
           {!isPersonal && (
             <label className="flex flex-col gap-1.5">
-              <span className="text-[10px] wght-620 text-[var(--color-apple-muted)]">
+              <span className="text-[15px] wght-620 text-[var(--color-apple-muted)]">
                 교수 (선택)
               </span>
               <input
@@ -174,13 +176,13 @@ export function CourseActionsMenu({
                 onChange={(e) => setProfessor(e.target.value)}
                 maxLength={60}
                 placeholder="비워두면 '교수 미정'"
-                className="h-11 w-full rounded-[8px] border border-[var(--color-apple-hairline)] bg-white px-3 text-[14px] wght-450 text-[var(--color-apple-ink)] focus:border-[var(--color-apple-action)] focus:outline-none"
+                className={`${form.field} w-full`}
               />
             </label>
           )}
 
           <fieldset className="flex flex-col gap-1.5">
-            <legend className="text-[10px] wght-620 text-[var(--color-apple-muted)]">색상</legend>
+            <legend className="text-[15px] wght-620 text-[var(--color-apple-muted)]">색상</legend>
             <div className="flex flex-wrap gap-1.5">
               {COLOR_PALETTE.map((c) => (
                 <button
@@ -205,7 +207,7 @@ export function CourseActionsMenu({
           </fieldset>
 
           {error && (
-            <p className="rounded-[8px] bg-[var(--color-urgent)]/10 px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent-strong)]">
+            <p className="rounded-[16px] bg-[var(--color-urgent)]/10 px-3 py-2 text-[15px] wght-560 text-[var(--color-urgent-strong)]">
               {error}
             </p>
           )}
@@ -215,15 +217,11 @@ export function CourseActionsMenu({
               type="button"
               onClick={() => setEditing(false)}
               disabled={busy}
-              className="min-h-11 rounded-[8px] px-3.5 text-[13px] wght-560 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] disabled:opacity-50"
+              className="min-h-11 rounded-[16px] px-3.5 text-[16px] wght-560 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] disabled:opacity-50"
             >
               취소
             </button>
-            <button
-              type="submit"
-              disabled={busy}
-              className="min-h-11 rounded-full bg-action px-3.5 text-[13px] wght-620 text-on-action transition-opacity hover:opacity-90 disabled:opacity-50"
-            >
+            <button type="submit" disabled={busy} className={plain.main}>
               {busy ? "저장 중…" : "저장"}
             </button>
           </div>
@@ -260,8 +258,8 @@ function MenuItem({
       onClick={onClick}
       className={
         destructive
-          ? "block min-h-11 w-full px-3.5 py-1.5 text-left text-[12.5px] wght-560 text-[var(--color-urgent-strong)] hover:bg-[var(--color-urgent)]/10"
-          : "block min-h-11 w-full px-3.5 py-1.5 text-left text-[12.5px] wght-560 text-[var(--color-apple-ink)] hover:bg-[var(--color-apple-pearl)]"
+          ? "block min-h-11 w-full px-3.5 py-1.5 text-left text-[14px] wght-560 text-[var(--color-urgent-strong)] hover:bg-[var(--color-urgent)]/10"
+          : "block min-h-11 w-full px-3.5 py-1.5 text-left text-[14px] wght-560 text-[var(--color-apple-ink)] hover:bg-[var(--color-apple-pearl)]"
       }
     >
       {label}

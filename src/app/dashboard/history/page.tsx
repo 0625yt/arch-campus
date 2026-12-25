@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppleEmptyState } from "@/components/apple-empty";
 import { AppleShell } from "@/components/apple-shell";
-import { activityColor } from "@/lib/activity-color";
+import { PageHeader } from "@/components/page-header";
+import plain from "@/components/plain.module.css";
 import { tryGetOwnerId } from "@/lib/auth";
 import { type Activity, getRecentActivities } from "@/lib/data/activity";
 import { kstParts } from "@/lib/kst";
@@ -31,30 +32,8 @@ export default async function HistoryPage() {
 
 function Header() {
   return (
-    <header className="fade-up flex items-baseline justify-between gap-3">
-      <div>
-        <p
-          className="text-[12px] wght-450 text-[var(--color-apple-muted)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
-          기록
-        </p>
-        <h1
-          className="mt-2 text-[28px] leading-[1.08] wght-700 text-[var(--color-apple-ink)] sm:text-[36px] md:text-[42px]"
-          style={{ letterSpacing: "-0.022em" }}
-        >
-          학습 활동
-        </h1>
-      </div>
-      <Link
-        href="/dashboard"
-        className="group inline-flex items-baseline text-[12px] wght-450 text-[var(--color-apple-action)]"
-      >
-        <span className="border-b border-transparent group-hover:border-[var(--color-apple-action)]">
-          내 캠퍼스
-        </span>
-        <span className="ml-0.5">›</span>
-      </Link>
+    <header className="fade-up">
+      <PageHeader title="기록" description="올리고, 만들고, 푼 것이 시간순으로 쌓여요" />
     </header>
   );
 }
@@ -65,8 +44,8 @@ function Empty({ className }: { className?: string }) {
       <AppleEmptyState
         size="md"
         title="아직 활동 기록이 없어요"
-        sub="자료를 올리고 요약·문제를 만들면 여기에 시간순으로 쌓입니다"
-        ctaPrimary={{ href: "/dashboard/study", label: "공부하러 가기 →", tone: "action" }}
+        sub="자료를 올리고 요약이나 문제를 만들면 여기에 쌓여요"
+        ctaPrimary={{ href: "/dashboard/study", label: "공부하러 가기", tone: "action" }}
       />
     </div>
   );
@@ -84,54 +63,25 @@ function ActivityList({ activities, className }: { activities: Activity[]; class
 
   return (
     <section className={className}>
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-10">
         {days.map((day) => (
           <div key={day}>
-            <p className="text-[10.5px] wght-700 text-[var(--color-apple-muted)]">
-              {formatDayLabel(day)}
-            </p>
-            <ul className="mt-2 overflow-hidden rounded-[10px] border border-[var(--color-apple-hairline)] bg-white">
-              {byDate.get(day)!.map((a, idx, arr) => {
-                const accent = activityColor(a.kind);
-                return (
-                  <li
-                    key={a.id}
-                    className={
-                      idx !== arr.length - 1
-                        ? "border-b border-[var(--color-apple-hairline-soft)]"
-                        : ""
-                    }
-                  >
-                    <Link
-                      href={a.href}
-                      className="group relative grid grid-cols-[52px_1fr_auto] items-center gap-3 px-4 py-3 transition-colors hover:bg-[var(--color-apple-pearl)] sm:grid-cols-[64px_1fr_auto] sm:px-5"
-                    >
-                      <span
-                        className="text-[10.5px] wght-700 tabular-nums"
-                        style={{ color: accent }}
-                      >
+            <h2 className={plain.title}>{formatDayLabel(day)}</h2>
+            <ul className={plain.rows}>
+              {byDate.get(day)!.map((a) => (
+                <li key={a.id}>
+                  <Link href={a.href} className={plain.row}>
+                    <span className="min-w-0">
+                      <span className={plain.name}>{a.title}</span>
+                      <span className={plain.sub}>
                         {a.kindLabel}
+                        {a.detail && `, ${a.detail}`}
                       </span>
-                      <span className="min-w-0">
-                        <span
-                          className="block truncate text-[13.5px] wght-620 text-[var(--color-apple-ink)]"
-                          style={{ letterSpacing: "-0.012em" }}
-                        >
-                          {a.title}
-                        </span>
-                        {a.detail && (
-                          <span className="mt-0.5 block truncate text-[11.5px] wght-450 text-[var(--color-apple-muted)]">
-                            {a.detail}
-                          </span>
-                        )}
-                      </span>
-                      <span className="text-[10.5px] wght-450 tabular-nums text-[var(--color-apple-muted)] transition-colors group-hover:text-[var(--color-apple-ink)]">
-                        {formatTime(a.createdAt)}
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
+                    </span>
+                    <span className={`${plain.value} tabular-nums`}>{formatTime(a.createdAt)}</span>
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
         ))}

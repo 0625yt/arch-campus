@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, Check, Clock3, Pause, Play, RotateCcw } from "lucide-react";
+import { ArrowUpRight, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { clientErrorMessage } from "@/lib/client-error";
@@ -15,6 +15,7 @@ import {
   scheduleStudyTasks,
   studyTaskHref,
 } from "@/lib/study-plan";
+import plain from "./plain.module.css";
 import s from "./study-workspace.module.css";
 
 type Loaded = { workspace: StudyWorkspace; catalog: StudyCatalog };
@@ -119,15 +120,8 @@ export function StudyWorkspacePanel({ compact = false }: { compact?: boolean }) 
   return (
     <section className={s.workspace} aria-label="공부 실행 계획">
       <div className={s.heading}>
-        <div>
-          <p className={s.eyebrow}>시간을 정하면, 오늘 할 일이 보입니다</p>
-          <h2>오늘의 공부</h2>
-        </div>
-        {compact && (
-          <Link href="/dashboard/study/plans">
-            시험 준비실 <ArrowUpRight size={15} aria-hidden />
-          </Link>
-        )}
+        <h2>오늘의 공부</h2>
+        {compact && <Link href="/dashboard/study/plans">시험 준비실</Link>}
       </div>
       {error && (
         <div className={s.error} role="alert">
@@ -165,12 +159,13 @@ export function StudyWorkspacePanel({ compact = false }: { compact?: boolean }) 
               className={s.quickReview}
               href={`/dashboard/quiz/${data.catalog.dueReview.quizId}/review?limit=5`}
             >
-              <RotateCcw size={19} aria-hidden />
+              {/* biome-ignore lint/performance/noImgElement: static 20KB webp, already sized */}
+              <img src="/arch/red-loose-s.webp" alt="" width={120} height={120} />
               <div>
                 <strong>최대 5문제 빠른 복습</strong>
                 <span>오늘 복습할 문제 {data.catalog.dueReview.count}개 중 한 묶음부터</span>
               </div>
-              <ArrowUpRight size={17} aria-hidden />
+              <ChevronRight size={18} aria-hidden />
             </Link>
           )}
           {focus && (
@@ -215,10 +210,11 @@ export function StudyWorkspacePanel({ compact = false }: { compact?: boolean }) 
                         );
                       }}
                     >
-                      <Play size={14} aria-hidden /> 집중 시작
+                      집중 시작
                     </button>
                     <button
                       type="button"
+                      className={s.soft}
                       disabled={busy}
                       onClick={() =>
                         void mutate({
@@ -232,6 +228,7 @@ export function StudyWorkspacePanel({ compact = false }: { compact?: boolean }) 
                     </button>
                     <button
                       type="button"
+                      className={s.soft}
                       disabled={busy}
                       onClick={() =>
                         void mutate({ action: "defer", planId: item.plan.id, taskId: item.task.id })
@@ -261,9 +258,7 @@ export function StudyWorkspacePanel({ compact = false }: { compact?: boolean }) 
           ) : null}
           {doneToday.length > 0 && (
             <details className={s.completed}>
-              <summary>
-                <Check size={15} aria-hidden /> 오늘 완료한 공부 {doneToday.length}개
-              </summary>
+              <summary>오늘 완료한 공부 {doneToday.length}개</summary>
               {doneToday.map((item) => (
                 <div key={item.task.id}>
                   <span>
@@ -338,7 +333,7 @@ export function StudyWorkspacePanel({ compact = false }: { compact?: boolean }) 
                         <span>{plan.title}</span>
                         <span>
                           {plan.tasks.filter((task) => task.status === "done").length}/
-                          {plan.tasks.length} 작업 완료
+                          {plan.tasks.length} 완료
                         </span>
                         {removeId === plan.id ? (
                           <span>
@@ -372,8 +367,8 @@ export function StudyWorkspacePanel({ compact = false }: { compact?: boolean }) 
             </>
           )}
           <p className={s.note}>
-            작업 시간은 기본 분량이며 이해도나 예상 점수를 뜻하지 않아요. 목표일 당일의 시험 시작
-            시각과 실제 공부 가능한 시간은 직접 확인해주세요.
+            공부 시간은 기본 분량이라 이해도나 예상 점수와는 달라요. 시험 시작 시각은 직접 확인해
+            주세요.
           </p>
         </>
       )}
@@ -523,6 +518,7 @@ function PlanForm({
             <label className={s.material} key={material.id}>
               <input
                 type="checkbox"
+                className={plain.tick}
                 checked={materialIds.includes(material.id)}
                 disabled={busy || (materialIds.length >= 6 && !materialIds.includes(material.id))}
                 onChange={(event) =>
@@ -570,14 +566,25 @@ function PlanSummary({
       <div className={s.taskMeta}>
         <span>{days < 0 ? "목표일 지남" : days === 0 ? "목표일 오늘" : `D-${days}`}</span>
         <span>
-          {completed}/{plan.tasks.length} 작업 완료
+          {completed}/{plan.tasks.length} 완료
         </span>
       </div>
       <h3>{plan.title}</h3>
       <p className={s.scope}>
         {plan.scope || "범위를 별도로 적지 않았어요. 자료와 교수님 공지를 확인해주세요."}
       </p>
-      <progress value={completed} max={plan.tasks.length} aria-label={`${plan.title} 작업 완료`} />
+      <div
+        className={s.stones}
+        role="progressbar"
+        aria-label={`${plan.title} 작업 완료`}
+        aria-valuemin={0}
+        aria-valuemax={plan.tasks.length}
+        aria-valuenow={completed}
+      >
+        {plan.tasks.map((task, i) => (
+          <span key={task.id} data-done={i < completed || undefined} />
+        ))}
+      </div>
       <details>
         <summary>남은 공부와 날짜 보기</summary>
         <ul className={s.schedule}>
@@ -672,17 +679,16 @@ function FocusSession({
       <h3>{item.task.title}</h3>
       <p className={s.scope}>{item.plan.scope || "교수님 공지와 자료의 시험 범위를 확인하세요."}</p>
       <div className={s.timer}>
-        <Clock3 size={24} aria-hidden />
         <span role="timer" aria-label="남은 집중 시간">
           {String(Math.floor(remaining / 60)).padStart(2, "0")}:
           {String(remaining % 60).padStart(2, "0")}
         </span>
-        <button type="button" disabled={remaining === 0} onClick={toggle}>
-          {running ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />}
+        <button type="button" className={s.primary} disabled={remaining === 0} onClick={toggle}>
           {running ? "일시정지" : "타이머 시작"}
         </button>
         <button
           type="button"
+          className={s.soft}
           onClick={() => {
             setRunning(false);
             setRemaining(total);
@@ -699,7 +705,6 @@ function FocusSession({
         rel="noopener noreferrer"
       >
         {item.task.kind === "practice" ? "범위를 확인하고 문제 만들기" : "새 탭에서 자료 열기"}
-        <ArrowUpRight size={16} aria-hidden />
       </Link>
       <label>
         다음에 다시 볼 개념

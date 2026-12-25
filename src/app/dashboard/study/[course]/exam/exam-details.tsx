@@ -64,7 +64,7 @@ export function ItemAssessmentFields({
           return (
             <div key={m.id} className="border-t border-[var(--color-line-strong)] py-3">
               <p>
-                {m.title} · {m.pageCount ?? "쪽수 미확인"}
+                {m.title}, {m.pageCount ?? "쪽수 미확인"}
                 {m.pageCount ? "쪽" : ""}
               </p>
               <label className="!flex-row">
@@ -294,7 +294,7 @@ export function AssessmentBlueprint({ profile }: { profile: CourseExamProfileT }
           const items = profile.items.filter((i) => i.cognitiveLevel === key);
           return (
             <li key={key}>
-              {text}: {items.length}문항 · {items.reduce((n, i) => n + i.points, 0)}점
+              {text}: {items.length}문항, {items.reduce((n, i) => n + i.points, 0)}점
             </li>
           );
         })}

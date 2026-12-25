@@ -1,9 +1,9 @@
 "use client";
 
-import { Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import plain from "@/components/plain.module.css";
 import { prepareChatHistory, readChatResponse } from "@/lib/chat-client";
 import { clientErrorMessage } from "@/lib/client-error";
 import { isImeComposing } from "@/lib/ime";
@@ -166,14 +166,11 @@ export function ChatView() {
   };
 
   return (
-    <div className="relative min-h-full bg-[var(--color-apple-pearl)]">
+    <div className="relative min-h-full bg-group">
       <div className="mx-auto flex w-full max-w-[820px] flex-col px-4 sm:px-10 md:px-12">
         {/* 자료 인용까지 필요한 경우 안내 — 자유 챗은 학생 컨텍스트 기반, 인용은 자료 챗. */}
-        <div className="mt-8 rounded-[12px] border border-[var(--color-apple-hairline)] bg-white px-4 py-3 sm:mt-10">
-          <p
-            className="text-[12.5px] leading-[1.5] wght-450 text-[var(--color-apple-muted)]"
-            style={{ letterSpacing: "-0.022em" }}
-          >
+        <div className="mt-8 rounded-[20px] bg-group px-4 py-3 sm:mt-10">
+          <p className="text-[15px] leading-[1.5] wght-450 text-[var(--color-apple-muted)]">
             자료 본문 인용·페이지 점프가 필요하면{" "}
             <Link
               href="/dashboard/study"
@@ -222,8 +219,8 @@ export function ChatView() {
           className="pointer-events-none sticky bottom-0 left-0 right-0 -mx-6 transition-transform sm:-mx-10 md:-mx-12"
           style={{ transform: keyboardOffset > 0 ? `translateY(-${keyboardOffset}px)` : undefined }}
         >
-          <div className="pointer-events-auto bg-gradient-to-t from-[var(--color-apple-pearl)] via-[var(--color-apple-pearl)] via-70% to-transparent px-6 pb-6 pt-10 sm:px-10 md:px-12">
-            <div className="mx-auto flex w-full items-end gap-2 rounded-[18px] border border-[var(--color-apple-hairline-soft)] bg-white px-4 py-3 transition-colors focus-within:border-[var(--color-apple-action)]">
+          <div className="pointer-events-auto bg-bg px-6 pb-6 pt-3 sm:px-10 md:px-12">
+            <div className="mx-auto flex w-full items-end gap-2 rounded-[24px] bg-group p-2 pl-4 transition-colors focus-within:border-[var(--color-apple-action)]">
               <textarea
                 ref={inputRef}
                 value={draft}
@@ -241,13 +238,12 @@ export function ChatView() {
                 autoCorrect="off"
                 spellCheck={false}
                 placeholder="무엇이든 물어보세요"
-                className="flex-1 resize-none bg-transparent px-1 py-1 text-[15px] wght-450 text-[var(--color-apple-ink)] placeholder:text-[var(--color-apple-muted)] focus:outline-none focus-visible:outline-none"
-                style={{ letterSpacing: "-0.012em" }}
+                className="flex-1 resize-none self-center bg-transparent px-0 py-1 text-[16px] wght-450 text-[var(--color-apple-ink)] placeholder:text-[var(--color-apple-muted)] focus:outline-none focus-visible:outline-none"
               />
               <button
                 type="submit"
                 disabled={!draft.trim() || submitting}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-action text-on-action transition-all duration-150 hover:opacity-90 active:scale-[0.95] disabled:opacity-30"
+                className={`${plain.main} grid w-[46px] shrink-0 place-items-center !px-0`}
                 aria-label="전송"
               >
                 <SendIcon />
@@ -262,11 +258,8 @@ export function ChatView() {
                 {inputError}
               </p>
             )}
-            <p
-              className="mt-3 text-center text-[11px] wght-450 text-[var(--color-apple-muted)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              학습 보조용입니다. 결과는 본인이 검토·수정해 사용하세요.
+            <p className="mt-3 text-center text-[15px] wght-450 text-[var(--color-apple-muted)]">
+              학습을 돕는 AI예요. 답은 직접 확인하고 고쳐서 쓰세요.
             </p>
           </div>
         </form>
@@ -284,30 +277,19 @@ const STARTER_QUESTIONS = [
 
 function EmptyHint({ onPick }: { onPick: (q: string) => void }) {
   return (
-    <div className="flex min-h-[60vh] flex-col items-center justify-center px-4 text-center">
-      <h1
-        className="text-[28px] leading-[1.1] wght-620 text-[var(--color-apple-ink)] sm:text-[36px]"
-        style={{ letterSpacing: "-0.012em" }}
-      >
-        무엇이든 물어보세요.
+    <div className="flex min-h-[56vh] flex-col justify-end pb-4">
+      <h1 className="text-[30px] leading-[1.2] wght-700 tracking-[-0.045em] text-[var(--color-apple-ink)] sm:text-[36px]">
+        무엇이 궁금한가요?
       </h1>
-      <p
-        className="mt-4 max-w-[440px] text-[15px] leading-[1.55] wght-450 text-[var(--color-apple-muted)]"
-        style={{ letterSpacing: "-0.022em" }}
-      >
-        강의명을 말하면 자료에서 요약·문제 생성, 일정·발표·과제 안내까지 한 번에.
+      <p className="mt-2 max-w-[440px] text-[16px] leading-[1.55] wght-450 text-[var(--color-apple-muted)]">
+        과목 이름을 말하면 그 과목의 자료와 일정을 보고 답해요.
       </p>
 
       {/* 칩 — 클릭하면 입력창에 자동 입력. 사용자가 첫 질문을 떠올리는 비용을 0으로. */}
-      <ul className="mt-7 flex flex-wrap items-center justify-center gap-1.5">
+      <ul className="mt-7 flex flex-wrap gap-2">
         {STARTER_QUESTIONS.map((q) => (
           <li key={q}>
-            <button
-              type="button"
-              onClick={() => onPick(q)}
-              className="inline-flex items-center rounded-full border border-[var(--color-apple-hairline)] bg-white px-3.5 py-2 text-[12.5px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-action)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
+            <button type="button" onClick={() => onPick(q)} className={plain.button}>
               {q}
             </button>
           </li>
@@ -320,10 +302,7 @@ function EmptyHint({ onPick }: { onPick: (q: string) => void }) {
 function UserBubble({ text }: { text: string }) {
   return (
     <div className="flex justify-end">
-      <div
-        className="max-w-[88%] whitespace-pre-wrap break-words rounded-[18px] bg-[var(--color-apple-action)] px-4 py-2.5 text-[14.5px] leading-[1.55] wght-450 text-on-accent sm:max-w-[78%]"
-        style={{ letterSpacing: "-0.012em" }}
-      >
+      <div className="max-w-[88%] whitespace-pre-wrap break-words rounded-[22px] bg-[#2f63f0] px-4 py-3 text-[16px] leading-[1.55] wght-450 text-white sm:max-w-[78%]">
         {text}
       </div>
     </div>
@@ -332,47 +311,24 @@ function UserBubble({ text }: { text: string }) {
 
 function AssistantBubble({ m }: { m: Message }) {
   return (
-    <div className="flex gap-3">
-      <AssistantAvatar />
-      <div className="min-w-0 flex-1 pt-0.5">
+    <div>
+      <div className="min-w-0">
         {m.pending && !m.text ? (
           <TypingDots />
         ) : m.text ? (
-          <p
-            className="whitespace-pre-wrap break-words text-[15px] leading-[1.65] wght-450 text-[var(--color-apple-ink)] sm:text-[15.5px]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
+          <p className="whitespace-pre-wrap break-words text-[16px] leading-[1.65] wght-450 text-[var(--color-apple-ink)]">
             {m.text}
           </p>
         ) : null}
         {m.error && (
           <p
             role="alert"
-            className="mt-2 text-[13px] leading-relaxed text-[var(--color-urgent-strong)]"
+            className="mt-2 text-[16px] leading-relaxed text-[var(--color-urgent-strong)]"
           >
             {m.error}
           </p>
         )}
       </div>
-    </div>
-  );
-}
-
-/**
- * Assistant avatar — start-screen·tools·calendar의 AI entry orb와 동일 톤.
- * cobalt → mauve 그라데이션 + sparkles. 화면 간 "AI"가 같은 정체성으로 보임.
- */
-function AssistantAvatar() {
-  return (
-    <div
-      aria-hidden
-      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white shadow-[0_2px_8px_-2px_rgba(0,113,227,0.4)]"
-      style={{
-        background:
-          "linear-gradient(135deg, var(--color-apple-action) 0%, #7aa6d6 60%, #a08bc4 100%)",
-      }}
-    >
-      <Sparkles className="h-[13px] w-[13px]" strokeWidth={2.4} />
     </div>
   );
 }

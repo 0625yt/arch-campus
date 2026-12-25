@@ -3,6 +3,7 @@
 import { ArrowRight, Check, ChevronDown, FileText, Paperclip, Presentation, X } from "lucide-react";
 import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import plain from "@/components/plain.module.css";
 import { SoftLoader } from "@/components/soft-loader";
 import { ToolSteps } from "@/components/tool-form";
 import form from "@/components/tool-form.module.css";
@@ -770,7 +771,7 @@ export function AssignmentWorkspace({
 
   if (storageKey && !storageReady)
     return (
-      <p className="py-5 text-[15px] text-fg-muted" role="status">
+      <p className="py-5 text-[16px] text-fg-muted" role="status">
         과제를 불러오는 중…
       </p>
     );
@@ -784,7 +785,7 @@ export function AssignmentWorkspace({
   return (
     <div className="min-w-0 space-y-4">
       {storageKey && storageReady && (
-        <div className="flex flex-wrap items-center gap-2 text-[14px] text-fg-muted">
+        <div className="flex flex-wrap items-center gap-2 text-[16px] text-fg-muted">
           {!conversationId && projects.length > 0 && (
             <label className="inline-flex items-center gap-2">
               저장한 과제
@@ -792,7 +793,7 @@ export function AssignmentWorkspace({
                 value={projects.some(({ id }) => id === projectId) ? (projectId ?? "") : ""}
                 disabled={!!busy}
                 onChange={(event) => switchProject(event.currentTarget.value)}
-                className="min-h-11 max-w-52 rounded-lg border border-line bg-bg px-2 text-[15px] text-fg"
+                className={`${form.field} max-w-52`}
               >
                 <option value="">새 과제</option>
                 {projects.map(({ id, title }) => (
@@ -808,7 +809,7 @@ export function AssignmentWorkspace({
               <button
                 type="button"
                 disabled={!!busy}
-                className="min-h-11 rounded-lg px-2 text-accent hover:bg-surface"
+                className="min-h-11 rounded-[16px] px-2 text-accent hover:bg-surface"
                 onClick={() => switchProject("")}
               >
                 새 과제 시작
@@ -816,7 +817,7 @@ export function AssignmentWorkspace({
               <button
                 type="button"
                 disabled={!!busy}
-                className="min-h-11 rounded-lg px-2 text-fg-muted hover:bg-surface hover:text-fg disabled:opacity-45"
+                className="min-h-11 rounded-[16px] px-2 text-fg-muted hover:bg-surface hover:text-fg disabled:opacity-45"
                 onClick={() => {
                   setDeleteError("");
                   setDeleteTarget(currentProject);
@@ -845,7 +846,7 @@ export function AssignmentWorkspace({
           onClose={() => setDeleteTarget(null)}
         >
           {deleteError && (
-            <p className="text-[15px] text-fg" role="alert">
+            <p className="text-[16px] text-fg" role="alert">
               {deleteError}
             </p>
           )}
@@ -883,7 +884,7 @@ export function AssignmentWorkspace({
                 onSelect={(list) => void attach(list, "brief")}
               />
             </div>
-            <p className="mt-3 break-keep text-[14px] leading-relaxed text-fg-muted">
+            <p className="mt-3 break-keep text-[16px] leading-relaxed text-fg-muted">
               안내만으로 작성 가이드를 받을 수 있어요. 초안에는 읽기 자료와 내 메모를 연결해 주세요.
             </p>
             {files.some((item) => item.role === "brief") && (
@@ -895,8 +896,8 @@ export function AssignmentWorkspace({
                       <div className="flex items-start gap-2">
                         <FileText className="mt-0.5 shrink-0" size={17} aria-hidden />
                         <div className="min-w-0 flex-1">
-                          <p className="break-words text-[15px] wght-620">{item.source.title}</p>
-                          <p className="text-[14px] text-[var(--color-apple-muted)]">
+                          <p className="break-words text-[16px] wght-620">{item.source.title}</p>
+                          <p className="text-[16px] text-[var(--color-apple-muted)]">
                             {item.role === "brief" ? "안내" : "읽기 자료"}
                             {item.pageCount ? `, ${item.pageCount}쪽` : ""}
                             {item.needsReview && ", 인식 내용 확인 필요"}
@@ -911,13 +912,13 @@ export function AssignmentWorkspace({
                               current.filter((file) => file.source.id !== item.source.id),
                             )
                           }
-                          className="rounded-lg p-2"
+                          className="rounded-[16px] p-2"
                         >
                           <X size={16} aria-hidden />
                         </button>
                       </div>
                       {item.role === "brief" && (
-                        <label className="mt-2 flex items-center gap-2 text-[14px]">
+                        <label className="mt-2 flex items-center gap-2 text-[16px]">
                           <input
                             type="checkbox"
                             checked={item.useAsReading}
@@ -941,13 +942,13 @@ export function AssignmentWorkspace({
               </ul>
             )}
             {briefLength > ASSIGNMENT_BRIEF_MAX_CHARS && (
-              <p className="mt-2 text-[14px] text-urgent" role="status">
+              <p className="mt-2 text-[16px] text-urgent" role="status">
                 안내 PDF 본문과 붙여 넣은 내용을 합쳐 42,000자까지 읽을 수 있어요. 과제 조건이 있는
                 부분만 남겨 주세요.
               </p>
             )}
             {totalFiles > 0 && (
-              <p className="mt-2 text-[14px] text-fg-muted">
+              <p className="mt-2 text-[16px] text-fg-muted">
                 연결 자료 {totalFiles}개 / {WIZARD_MATERIAL_LIMIT}개, 초안에 반영할 읽기 자료{" "}
                 {sourceCount}개
               </p>
@@ -982,7 +983,7 @@ export function AssignmentWorkspace({
             </Coach>
             {brief?.requirements.length ? (
               <details className="mt-4 rounded-[20px] bg-group px-4">
-                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-[15px] wght-620">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-[16px] wght-620">
                   과제 조건의 원문 근거 {brief.requirements.length}개
                   <ChevronDown size={15} aria-hidden />
                 </summary>
@@ -990,15 +991,15 @@ export function AssignmentWorkspace({
                   {keyedItems(brief.requirements).map(({ item, key }) => (
                     <li key={key} className="py-2.5">
                       <details>
-                        <summary className="cursor-pointer break-words text-[15px]">
+                        <summary className="cursor-pointer break-words text-[16px]">
                           <span className="mr-2 wght-620">{item.category}</span>
                           {item.label}
                         </summary>
-                        <p className="mt-2 break-words pl-3 text-[14px] text-[var(--color-apple-muted)]">
+                        <p className="mt-2 break-words pl-3 text-[16px] text-[var(--color-apple-muted)]">
                           {item.title}
                           {item.page ? `, PDF ${item.page}쪽` : ""}
                         </p>
-                        <blockquote className="mt-1 break-words border-l pl-3 text-[15px]">
+                        <blockquote className="mt-1 break-words border-l pl-3 text-[16px]">
                           {item.quote}
                         </blockquote>
                       </details>
@@ -1008,7 +1009,7 @@ export function AssignmentWorkspace({
               </details>
             ) : null}
             {!!brief?.uncertainties.length && (
-              <div className="mt-4 rounded-xl bg-[var(--color-apple-pearl)] p-3 text-[15px]">
+              <div className="mt-4 rounded-[16px] bg-group p-3 text-[16px]">
                 <p className="wght-620">직접 확인할 조건</p>
                 <ul className="mt-1 list-disc space-y-1 pl-5">
                   {keyedItems(brief.uncertainties).map(({ item, key }) => (
@@ -1027,7 +1028,7 @@ export function AssignmentWorkspace({
               />
             </label>
             <fieldset className="mt-4 grid gap-2 sm:grid-cols-2">
-              <legend className="mb-2 text-[15px] wght-620">만들 파일</legend>
+              <legend className="mb-2 text-[16px] wght-620">만들 파일</legend>
               {(["report", "slides"] as const).map((kind) => {
                 const { label, file, extension, icon: Icon } = formats[kind];
                 return (
@@ -1044,7 +1045,7 @@ export function AssignmentWorkspace({
             </fieldset>
             {kinds.includes("report") && (
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <label className="text-[15px] wght-620">
+                <label className="text-[16px] wght-620">
                   리포트 유형
                   <select
                     value={reportType}
@@ -1056,7 +1057,7 @@ export function AssignmentWorkspace({
                     ))}
                   </select>
                 </label>
-                <label className="text-[15px] wght-620">
+                <label className="text-[16px] wght-620">
                   목표 쪽수
                   <input
                     type="number"
@@ -1073,7 +1074,7 @@ export function AssignmentWorkspace({
             )}
             {kinds.includes("slides") && (
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <label className="text-[15px] wght-620">
+                <label className="text-[16px] wght-620">
                   발표 시간 (분)
                   <input
                     type="number"
@@ -1085,7 +1086,7 @@ export function AssignmentWorkspace({
                     onChange={(event) => setMinutes(event.target.value)}
                   />
                 </label>
-                <label className="text-[15px] wght-620">
+                <label className="text-[16px] wght-620">
                   슬라이드 수 (선택)
                   <input
                     type="number"
@@ -1139,7 +1140,7 @@ export function AssignmentWorkspace({
             </label>
 
             <fieldset className="mt-4 grid gap-2 sm:grid-cols-2">
-              <legend className="mb-2 text-[15px] wght-620">받을 결과</legend>
+              <legend className="mb-2 text-[16px] wght-620">받을 결과</legend>
               <Choice
                 active={mode === "draft"}
                 onClick={() => setMode("draft")}
@@ -1155,10 +1156,10 @@ export function AssignmentWorkspace({
             </fieldset>
             <details
               ref={readingRef}
-              className="mt-3 rounded-lg border border-line p-3"
+              className="mt-3 rounded-[20px] p-3 bg-group"
               open={mode === "draft" || undefined}
             >
-              <summary className="cursor-pointer text-[15px] wght-620">
+              <summary className="cursor-pointer text-[16px] wght-620">
                 읽기 자료 연결, {sourceCount}개
               </summary>
               <div className="mt-3">
@@ -1178,8 +1179,8 @@ export function AssignmentWorkspace({
                         <div className="flex items-start gap-2">
                           <FileText className="mt-0.5 shrink-0" size={17} aria-hidden />
                           <div className="min-w-0 flex-1">
-                            <p className="break-words text-[15px] wght-620">{item.source.title}</p>
-                            <p className="text-[14px] text-[var(--color-apple-muted)]">
+                            <p className="break-words text-[16px] wght-620">{item.source.title}</p>
+                            <p className="text-[16px] text-[var(--color-apple-muted)]">
                               읽기 자료
                               {item.pageCount ? `, ${item.pageCount}쪽` : ""}
                               {item.needsReview && ", 인식 내용 확인 필요"}
@@ -1194,7 +1195,7 @@ export function AssignmentWorkspace({
                                 current.filter((file) => file.source.id !== item.source.id),
                               )
                             }
-                            className="rounded-lg p-2"
+                            className="rounded-[16px] p-2"
                           >
                             <X size={16} aria-hidden />
                           </button>
@@ -1204,8 +1205,8 @@ export function AssignmentWorkspace({
                 </ul>
               )}
               {materials.length > 0 && (
-                <details className="mt-3 rounded-lg border border-line px-3 py-1">
-                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-[15px] wght-620">
+                <details className="mt-3 rounded-[20px] px-3 py-1 bg-group">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-[16px] wght-620">
                     내 학습 자료에서 연결{library.length ? `, ${library.length}개` : ""}
                     <ChevronDown size={15} aria-hidden />
                   </summary>
@@ -1219,12 +1220,12 @@ export function AssignmentWorkspace({
                   />
                   <div className="mt-2 max-h-36 space-y-1 overflow-auto">
                     {visibleMaterials.length === 0 && (
-                      <p className="text-[15px]">일치하는 자료가 없어요.</p>
+                      <p className="text-[16px]">일치하는 자료가 없어요.</p>
                     )}
                     {visibleMaterials.map((item) => (
                       <label
                         key={item.id}
-                        className="flex min-h-11 cursor-pointer items-center gap-2 px-1 py-2 text-[15px] hover:bg-surface"
+                        className="flex min-h-11 cursor-pointer items-center gap-2 px-1 py-2 text-[16px] hover:bg-surface"
                       >
                         <input
                           className="mt-1"
@@ -1251,12 +1252,12 @@ export function AssignmentWorkspace({
               )}
             </details>
             {mode === "draft" && !canDraft && (
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 rounded-lg bg-surface px-3 py-2 text-[15px] text-fg-muted">
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 rounded-[16px] bg-surface px-3 py-2 text-[16px] text-fg-muted">
                 <p>편집할 초안에는 내 메모와 읽기 자료가 필요해요.</p>
                 {!sourceCount && (
                   <button
                     type="button"
-                    className="min-h-11 text-[15px] wght-620 text-accent hover:underline"
+                    className="min-h-11 text-[16px] wght-620 text-accent hover:underline"
                     onClick={() => {
                       const reading = readingRef.current;
                       if (!reading) return;
@@ -1269,7 +1270,7 @@ export function AssignmentWorkspace({
                 )}
                 <button
                   type="button"
-                  className="min-h-11 text-[15px] wght-620 text-accent hover:underline"
+                  className="min-h-11 text-[16px] wght-620 text-accent hover:underline"
                   onClick={() => setMode("outline")}
                 >
                   작성 가이드로 바꾸기
@@ -1278,13 +1279,13 @@ export function AssignmentWorkspace({
             )}
             {mode === "outline" &&
               brief?.requirements.some(({ category }) => category === "AI 사용") && (
-                <p className="mt-3 text-[14px] leading-relaxed text-fg-muted">
+                <p className="mt-3 text-[16px] leading-relaxed text-fg-muted">
                   과제 안내의 AI 사용 조건을 확인한 뒤 사용할 범위를 정해 주세요.
                 </p>
               )}
 
             <label className="mt-4 block">
-              <span className="text-[15px] wght-620">
+              <span className="text-[16px] wght-620">
                 추가 요청 <span className="font-normal text-fg-muted">(선택)</span>
               </span>
               <textarea
@@ -1297,13 +1298,10 @@ export function AssignmentWorkspace({
               />
             </label>
 
-            <section
-              className="mt-5 rounded-lg border border-line bg-surface p-3.5"
-              aria-label="생성 요청 확인"
-            >
-              <h3 className="text-[15px] wght-700">이렇게 만들어요</h3>
-              <p className="mt-1 break-words text-[15px] wght-620">{title}</p>
-              <ul className="mt-2 space-y-1 text-[15px] text-fg-muted">
+            <section className="mt-5 rounded-[20px] bg-group p-3.5" aria-label="생성 요청 확인">
+              <h3 className="text-[16px] wght-700">이렇게 만들어요</h3>
+              <p className="mt-1 break-words text-[16px] wght-620">{title}</p>
+              <ul className="mt-2 space-y-1 text-[16px] text-fg-muted">
                 {kinds.map((kind) => (
                   <li key={kind}>
                     {formats[kind].file} {formats[kind].extension},{" "}
@@ -1318,10 +1316,10 @@ export function AssignmentWorkspace({
               </ul>
               {!!rubric.trim() && (
                 <details className="mt-2 border-t border-line pt-1">
-                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-[15px] wght-620">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-[16px] wght-620">
                     반영할 과제 조건 <ChevronDown size={15} aria-hidden />
                   </summary>
-                  <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-fg-muted">
+                  <p className="whitespace-pre-wrap break-words text-[16px] leading-relaxed text-fg-muted">
                     {rubric.trim()}
                   </p>
                 </details>
@@ -1372,7 +1370,7 @@ export function AssignmentWorkspace({
           </>
         )}
         {busy && (
-          <p role="status" className="mt-4 flex items-center gap-2 text-[15px]">
+          <p role="status" className="mt-4 flex items-center gap-2 text-[16px]">
             <SoftLoader size={16} />
             {busy}…
           </p>
@@ -1394,7 +1392,7 @@ export function AssignmentWorkspace({
         {error && (
           <p
             role="alert"
-            className="mt-4 whitespace-pre-line break-words text-[15px] text-[var(--color-urgent-strong)]"
+            className="mt-4 whitespace-pre-line break-words text-[16px] text-[var(--color-urgent-strong)]"
           >
             {error}
           </p>
@@ -1419,13 +1417,13 @@ export function AssignmentWorkspace({
             <a
               href={`/api/tools/conversations/${briefThreadId}/export?tool=assignment`}
               download
-              className="inline-flex min-h-11 items-center rounded-lg border border-line px-3 text-[15px] hover:bg-surface"
+              className={plain.button}
             >
               과제 안내 분석 기록 내려받기
             </a>
           )}
           <details className="rounded-[20px] bg-group px-5 py-3">
-            <summary className="min-h-10 cursor-pointer py-2 text-[15px] wght-700">
+            <summary className="min-h-10 cursor-pointer py-2 text-[16px] wght-700">
               다른 파일 점검
             </summary>
             <SubmissionReviewForm
@@ -1463,10 +1461,10 @@ function AssignmentResult({
   if (failure || !jobId)
     return (
       <section className="rounded-[24px] bg-group p-5" aria-label={`${file} 결과`}>
-        <h3 className="text-[15px] wght-700">
+        <h3 className="text-[16px] wght-700">
           {file} {extension}
         </h3>
-        <p className="mt-1 text-[15px] text-fg-muted" role="status">
+        <p className="mt-1 text-[16px] text-fg-muted" role="status">
           {failure ?? "작업을 준비하고 있어요."}
         </p>
         {failure && (
@@ -1551,7 +1549,7 @@ function AssignmentJob({
         <a
           href={`/api/tools/conversations/${jobId}/export?tool=assignment`}
           download
-          className="inline-flex min-h-11 items-center rounded-lg border border-line px-3 text-[15px] hover:bg-surface"
+          className={plain.button}
         >
           {formats[kind].file} AI 사용 기록 내려받기
         </a>
@@ -1571,11 +1569,11 @@ function AssignmentJob({
 
   return (
     <section className="rounded-[24px] bg-group p-5" aria-label={`${file} 결과`}>
-      <h3 className="text-[15px] wght-700">
+      <h3 className="text-[16px] wght-700">
         {file} {extension}
       </h3>
       <p
-        className="mt-1 flex items-center gap-2 break-words text-[15px] text-fg-muted"
+        className="mt-1 flex items-center gap-2 break-words text-[16px] text-fg-muted"
         role="status"
       >
         {!error && !stopped && job?.status !== "done" && <SoftLoader size={14} />}
@@ -1614,12 +1612,12 @@ function Choice({
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className="flex min-h-[60px] min-w-0 items-center gap-2.5 rounded-lg border border-line-strong bg-bg px-3 py-2.5 text-left text-fg hover:bg-surface-strong aria-pressed:border-accent aria-pressed:bg-[var(--color-apple-action-soft)]"
+      className={`${plain.button} min-w-0 text-left`}
     >
       {icon && <span className="shrink-0 text-accent">{icon}</span>}
       <span className="min-w-0 flex-1">
-        <span className="block break-keep text-[15px] wght-700">{label}</span>
-        <span className="block break-words text-[14px] leading-relaxed text-fg-muted">
+        <span className="block break-keep text-[16px] wght-700">{label}</span>
+        <span className="block break-words text-[16px] leading-relaxed text-fg-muted">
           {detail}
         </span>
       </span>
@@ -1630,7 +1628,7 @@ function Choice({
 
 function Coach({ children }: { children: ReactNode }) {
   return (
-    <p className="mt-3 max-w-[64ch] whitespace-pre-line rounded-2xl rounded-tl-sm bg-[var(--color-apple-pearl)] px-4 py-3 text-[14px] leading-relaxed">
+    <p className="mt-3 max-w-[64ch] whitespace-pre-line rounded-[16px] rounded-tl-sm bg-group px-4 py-3 text-[16px] leading-relaxed">
       {children}
     </p>
   );
@@ -1675,7 +1673,7 @@ function AttachmentButton({
         <Paperclip size={18} className="shrink-0" aria-hidden />
         <span>
           <span className="block text-[16px] wght-620">{title} 첨부</span>
-          <span className="mt-0.5 block text-[14px] text-sub">{description}, 파일당 4MB</span>
+          <span className="mt-0.5 block text-[16px] text-sub">{description}, 파일당 4MB</span>
         </span>
       </button>
     </div>

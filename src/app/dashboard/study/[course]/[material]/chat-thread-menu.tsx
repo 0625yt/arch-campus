@@ -77,14 +77,14 @@ export function ChatThreadMenu({
               onCreateNew();
               setOpen(false);
             }}
-            className="block w-full border-b border-[var(--color-apple-hairline)] px-3 py-2.5 text-left text-[14px] wght-560 text-[var(--color-apple-action)] hover:bg-[var(--color-apple-pearl)]"
+            className="block w-full border-b border-[var(--color-apple-hairline)] px-3 py-2.5 text-left text-[16px] wght-560 text-[var(--color-apple-action)] hover:bg-[var(--color-apple-pearl)]"
           >
             + 새 대화 시작
           </button>
 
           <div className="max-h-[280px] overflow-y-auto">
             {threads.length === 0 ? (
-              <p className="px-3 py-4 text-center text-[13px] wght-450 text-[var(--color-apple-muted)]">
+              <p className="px-3 py-4 text-center text-[16px] wght-450 text-[var(--color-apple-muted)]">
                 아직 대화가 없어요
               </p>
             ) : (
@@ -186,14 +186,14 @@ function ThreadRow({
           <button
             type="button"
             onClick={onCancelRename}
-            className="rounded-[4px] px-1.5 py-0.5 text-[13px] wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
+            className="rounded-[16px] px-1.5 py-0.5 text-[16px] wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
           >
             취소
           </button>
           <button
             type="button"
             onClick={() => void onSubmitRename()}
-            className="rounded-[4px] bg-[var(--color-apple-ink)] px-1.5 py-0.5 text-[13px] wght-560 text-white"
+            className="rounded-[16px] bg-action px-1.5 py-0.5 text-[16px] wght-560 text-on-action"
           >
             저장
           </button>
@@ -205,14 +205,14 @@ function ThreadRow({
   if (confirmingDelete) {
     return (
       <div className="border-b border-[var(--color-apple-hairline)] bg-[var(--color-urgent)]/5 px-3 py-2">
-        <p className="text-[13px] leading-[1.45] wght-450 text-[var(--color-apple-ink)]">
+        <p className="text-[16px] leading-[1.45] wght-450 text-[var(--color-apple-ink)]">
           이 대화 삭제할까요? 메시지도 모두 사라져요.
         </p>
         <div className="mt-1.5 flex justify-end gap-1">
           <button
             type="button"
             onClick={onCancelDelete}
-            className="rounded-[4px] px-1.5 py-0.5 text-[13px] wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
+            className="rounded-[16px] px-1.5 py-0.5 text-[16px] wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
           >
             취소
           </button>
@@ -231,7 +231,7 @@ function ThreadRow({
       <button
         type="button"
         onClick={onSelect}
-        className="min-w-0 flex-1 truncate text-left text-[14px] wght-450 text-[var(--color-apple-ink)]"
+        className="min-w-0 flex-1 truncate text-left text-[16px] wght-450 text-[var(--color-apple-ink)]"
         title={thread.title}
       >
         {thread.title}
@@ -240,7 +240,7 @@ function ThreadRow({
       <button
         type="button"
         onClick={onStartRename}
-        className="text-[13px] wght-450 text-[var(--color-apple-muted)] opacity-0 transition-opacity hover:text-[var(--color-apple-action)] group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+        className="text-[16px] wght-450 text-[var(--color-apple-muted)] opacity-0 transition-opacity hover:text-[var(--color-apple-action)] group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
         title="이름 바꾸기"
       >
         편집
@@ -248,7 +248,7 @@ function ThreadRow({
       <button
         type="button"
         onClick={onStartDelete}
-        className="text-[13px] wght-450 text-[var(--color-apple-muted)] opacity-0 transition-opacity hover:text-[var(--color-urgent-strong)] group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+        className="text-[16px] wght-450 text-[var(--color-apple-muted)] opacity-0 transition-opacity hover:text-[var(--color-urgent-strong)] group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
         title="삭제"
       >
         삭제

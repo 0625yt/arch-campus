@@ -4,6 +4,7 @@ import { GraduationCap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Modal } from "@/components/modal";
+import plain from "@/components/plain.module.css";
 import { UniversityPicker } from "@/components/university-picker";
 import { kstDateKey } from "@/lib/kst";
 import type { UniversityOption } from "@/lib/university";
@@ -78,7 +79,7 @@ export function AcademicCalendarStatus({
         )}
         <button
           type="button"
-          className="min-h-11 shrink-0 rounded-lg px-2 font-semibold text-[var(--color-accent)] hover:bg-surface"
+          className="min-h-11 shrink-0 rounded-[16px] px-2 font-semibold text-[var(--color-accent)] hover:bg-surface"
           onClick={() => {
             setCandidate(null);
             setError("");
@@ -97,7 +98,7 @@ export function AcademicCalendarStatus({
         )}
         <button
           type="button"
-          className="mt-5 min-h-11 w-full rounded-full bg-action px-4 text-sm font-semibold text-on-action disabled:opacity-40"
+          className={`${plain.main} mt-5 w-full`}
           disabled={!candidate || pending}
           onClick={() => void saveSchool()}
         >

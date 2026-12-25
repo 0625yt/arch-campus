@@ -309,7 +309,7 @@ function Hero({
   return (
     <header className="mt-4 fade-up fade-up-2 sm:mt-5">
       <p
-        className="text-[15px] wght-600"
+        className="text-[16px] wght-600"
         style={{ color: `color-mix(in srgb, ${dotColor} 70%, var(--color-fg))` }}
       >
         {labelForType(detail.type)}
@@ -337,7 +337,7 @@ function Keywords({ keywords, className }: { keywords: string[]; className?: str
       <ul className="mt-3 flex flex-wrap gap-1.5">
         {keywords.slice(0, 16).map((k) => (
           <li key={k}>
-            <span className="inline-block rounded-[14px] bg-group px-3.5 py-2 text-[16px] tracking-[-0.02em] wght-500 text-fg">
+            <span className="inline-block rounded-[16px] bg-group px-3.5 py-2 text-[16px] tracking-[-0.02em] wght-500 text-fg">
               {k}
             </span>
           </li>
@@ -369,7 +369,7 @@ function ExtractExamEmpty({
         <p className="text-[18px] wght-620 text-[var(--color-apple-ink)]">
           {isErrorState ? "기출 추출에 실패했어요" : "기출문제를 추출해 볼까요?"}
         </p>
-        <p className="mt-2 max-w-[460px] text-[15px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]">
+        <p className="mt-2 max-w-[460px] text-[16px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]">
           {failedJob
             ? (failedJob.errorMessage ??
               "잠시 후 다시 시도하면 보통 풀려요. 자료가 시험지가 아니라면 자료 종류를 다시 설정해 주세요.")
@@ -405,7 +405,7 @@ function ExtractExamLoading({ className }: { className?: string }) {
         <p className="text-[16px] wght-560 text-[var(--color-apple-ink)]">
           기출문제를 추출하는 중이에요
         </p>
-        <p className="mt-2 max-w-[460px] text-[15px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]">
+        <p className="mt-2 max-w-[460px] text-[16px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]">
           본문에서 문제, 정답, 해설을 그대로 가져오고 있어요. 30~60초 정도 걸려요.
         </p>
       </div>
@@ -426,7 +426,7 @@ function EmptySummary({
     <section className={className}>
       <div className="">
         <p className="text-[18px] wght-620 text-[var(--color-apple-ink)]">아직 요약이 없어요</p>
-        <p className="mt-2 max-w-[420px] text-[15px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]">
+        <p className="mt-2 max-w-[420px] text-[16px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]">
           자료 본문에서 핵심 단원, 키워드, 복습 포인트를 정리해요. 30~60초 걸려요.
         </p>
         <div className="mt-6">
@@ -474,7 +474,7 @@ function SummaryErrorCard({
             요약을 만들지 못했어요
           </p>
         </div>
-        <p className="mt-4 max-w-[560px] text-[15px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]">
+        <p className="mt-4 max-w-[560px] text-[16px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]">
           {body}
         </p>
         <div className="mt-7 flex flex-wrap items-start gap-4">
@@ -492,7 +492,7 @@ function SummaryErrorCard({
           title={filename}
           materialType={materialType}
         />
-        <p className="mt-4 text-[13px] wght-450 text-[var(--color-apple-muted)]">{filename}</p>
+        <p className="mt-4 text-[16px] wght-450 text-[var(--color-apple-muted)]">{filename}</p>
       </div>
     </section>
   );

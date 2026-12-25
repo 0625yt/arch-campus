@@ -81,7 +81,7 @@ export function SummaryPane({
       {view === "full" ? (
         <>
           {!core && (
-            <p className="mb-4 text-[15px] text-sub print:hidden">
+            <p className="mb-4 text-[16px] text-sub print:hidden">
               핵심 요약은 처음 선택할 때 AI가 한 번 정리하고 저장해요.
             </p>
           )}
@@ -328,7 +328,7 @@ function BlockRow({
         : "text-[var(--color-apple-action)]";
   return (
     <div className={`rounded-[22px] px-5 py-4.5 ${toneClass}`}>
-      <p className={`mb-1 text-[15px] wght-620 ${toneText}`}>{toneLabel}</p>
+      <p className={`mb-1 text-[16px] wght-620 ${toneText}`}>{toneLabel}</p>
       <p className="text-[16px] leading-[26px] tracking-[-0.02em] wght-450 text-fg">
         {block.content}
       </p>

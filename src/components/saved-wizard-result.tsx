@@ -5,6 +5,7 @@ import { ExamCramResultCard } from "@/app/dashboard/tools/exam-cram/wizard";
 import { PresentationResultCard } from "@/app/dashboard/tools/presentation/wizard";
 import { ReportChecklistResultCard } from "@/app/dashboard/tools/report-checklist/wizard";
 import { ReportStructureResultCard } from "@/app/dashboard/tools/report-structure/wizard";
+import plain from "@/components/plain.module.css";
 import { REPORT_TYPES } from "@/lib/assignment-types";
 import { DraftOutputMode, PRESENTATION_MINUTES } from "@/lib/assignment-workspace";
 import { ownWordsStorageKey } from "@/lib/own-words";
@@ -103,23 +104,17 @@ function asReportAudience(v: unknown): "교수님" | "조교" | "학우 발표�
 function UnavailableNotice({ tool }: { tool: string }) {
   return (
     <div className="rounded-[18px] bg-white px-7 py-12 text-center">
-      <p
-        className="text-[18px] wght-620 text-[var(--color-apple-ink)]"
-        style={{ letterSpacing: "-0.012em" }}
-      >
+      <p className="text-[18px] wght-620 text-[var(--color-apple-ink)]">
         이 기록은 다시 열 수 없어요
       </p>
-      <p
-        className="mx-auto mt-3 max-w-[420px] text-[13px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]"
-        style={{ letterSpacing: "-0.012em" }}
-      >
+      <p className="mx-auto mt-3 max-w-[420px] text-[16px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]">
         {tool === "chat-free"
           ? "코치 챗 응답은 저장되지 않아요. 챗 페이지에서 다시 물어봐 주세요."
           : "결과 데이터를 찾을 수 없어요. 도구 페이지에서 새로 만들어 주세요."}
       </p>
       <Link
         href={tool === "chat-free" ? "/dashboard/chat" : "/dashboard/tools"}
-        className="mt-7 inline-flex h-[44px] items-center rounded-full bg-action px-6 text-[14px] wght-560 text-on-action transition-all hover:opacity-90"
+        className={`${plain.main} mt-7`}
       >
         {tool === "chat-free" ? "코치 챗 열기" : "도구로 가기"} →
       </Link>

@@ -59,7 +59,7 @@ export function SummarizeWithStyles({
       <div className="w-full max-w-[560px]">
         <div className="flex items-baseline justify-between gap-3">
           <p className="text-[16px] wght-620 text-fg">정리 방식</p>
-          <p className="text-[14px] text-sub">{MAX_STYLES_PER_REQUEST}개까지</p>
+          <p className="text-[16px] text-sub">{MAX_STYLES_PER_REQUEST}개까지</p>
         </div>
         <div className={`${plain.chips} mt-3`}>
           {STYLE_ORDER.map((s) => {

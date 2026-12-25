@@ -2,6 +2,7 @@
 
 import { Check, Search } from "lucide-react";
 import { useEffect, useId, useState } from "react";
+import form from "@/components/tool-form.module.css";
 import type { UniversityOption } from "@/lib/university";
 
 export function UniversityPicker({
@@ -47,7 +48,7 @@ export function UniversityPicker({
     <div className="grid min-w-0 gap-2">
       <label
         htmlFor={fieldId}
-        className="text-[12px] font-semibold tracking-wide text-[var(--color-apple-muted)]"
+        className="text-[15px] font-semibold tracking-wide text-[var(--color-apple-muted)]"
       >
         학교
       </label>
@@ -66,7 +67,7 @@ export function UniversityPicker({
           maxLength={100}
           value={text}
           placeholder="예: 건국대, 서울대학교"
-          className="min-h-12 w-full rounded-xl border border-line-strong bg-[var(--color-bg)] py-2 pr-4 pl-11 text-[15px] text-fg outline-offset-1"
+          className={`${form.field} w-full`}
           onChange={(event) => {
             setText(event.target.value);
             setSelection(null);
@@ -94,7 +95,7 @@ export function UniversityPicker({
       {searching && !!current?.schools.length && (
         <ul
           aria-label="학교 검색 결과"
-          className="max-h-56 divide-y divide-line overflow-y-auto rounded-xl border border-line bg-[var(--color-bg)]"
+          className="max-h-56 divide-y divide-line overflow-y-auto rounded-[20px] bg-group"
         >
           {current.schools.map((school) => (
             <li key={school.id}>

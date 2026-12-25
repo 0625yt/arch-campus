@@ -320,7 +320,7 @@ function StepTopic({
         <PrimaryButton onClick={onNext} disabled={!canNext}>
           다음 단계
         </PrimaryButton>
-        <span className="ml-auto hidden items-center gap-1.5 text-[13px] wght-450 text-[var(--color-apple-muted)] sm:inline-flex">
+        <span className="ml-auto hidden items-center gap-1.5 text-[16px] wght-450 text-[var(--color-apple-muted)] sm:inline-flex">
           <Kbd>Enter</Kbd>
           다음
         </span>
@@ -360,7 +360,7 @@ function StepTypePages({
               return (
                 <ChoiceButton key={opt} active={active} onClick={() => setReportType(opt)}>
                   <span className="wght-560">{opt}</span>
-                  <span className="text-[14px] text-sub">{TYPE_HINT[opt]}</span>
+                  <span className="text-[16px] text-sub">{TYPE_HINT[opt]}</span>
                 </ChoiceButton>
               );
             })}
@@ -421,7 +421,7 @@ function StepAudienceConstraints({
               return (
                 <ChoiceButton key={opt} active={active} onClick={() => setAudience(opt)}>
                   <span className="wght-560">{opt}</span>
-                  <span className="text-[14px] text-sub">{AUDIENCE_HINT[opt]}</span>
+                  <span className="text-[16px] text-sub">{AUDIENCE_HINT[opt]}</span>
                 </ChoiceButton>
               );
             })}
@@ -439,7 +439,7 @@ function StepAudienceConstraints({
             maxLength={WIZARD_RUBRIC_LIMIT}
             className={form.field}
           />
-          <p className="mt-1.5 text-[14px] text-sub">
+          <p className="mt-1.5 text-[16px] text-sub">
             교수님이 준 목차와 인용 방식을 넣으면 해당 기준을 중심으로 정리해요.
           </p>
         </FieldGroup>
@@ -506,7 +506,7 @@ function StepMaterials({
 
       {hasMaterials ? (
         <div className="mt-8 flex flex-col gap-5">
-          <p className="text-[14px] wght-560 text-[var(--color-apple-muted)]">
+          <p className="text-[16px] wght-560 text-[var(--color-apple-muted)]">
             {selectedIds.size} / {WIZARD_MATERIAL_LIMIT}개 선택
           </p>
           <label className="flex flex-col gap-1.5 text-sm">
@@ -531,13 +531,10 @@ function StepMaterials({
               return (
                 <section key={courseId ?? "none"}>
                   <header className="mb-2 flex items-center gap-2">
-                    <h3
-                      className="text-[14px] wght-620 text-[var(--color-apple-ink)]"
-                      style={{ letterSpacing: "-0.012em" }}
-                    >
+                    <h3 className="text-[16px] wght-620 text-[var(--color-apple-ink)]">
                       {courseLabel}
                     </h3>
-                    <span className="text-[13px] wght-450 text-[var(--color-apple-muted)]">
+                    <span className="text-[16px] wght-450 text-[var(--color-apple-muted)]">
                       {list.length}개
                     </span>
                   </header>
@@ -562,11 +559,11 @@ function StepMaterials({
                               className="sr-only"
                             />
                             <CheckBox checked={checked} />
-                            <span className="min-w-0 flex-1 text-[15px] wrap-anywhere">
+                            <span className="min-w-0 flex-1 text-[16px] wrap-anywhere">
                               {m.title}
                             </span>
                             {m.pageCount && (
-                              <span className="shrink-0 text-[13px] wght-450 tabular-nums text-[var(--color-apple-muted)]">
+                              <span className="shrink-0 text-[16px] wght-450 tabular-nums text-[var(--color-apple-muted)]">
                                 {m.pageCount}쪽
                               </span>
                             )}
@@ -581,11 +578,8 @@ function StepMaterials({
           </div>
         </div>
       ) : (
-        <div className="mt-8 rounded-[12px] bg-[var(--color-apple-pearl)] px-4 py-3.5">
-          <p
-            className="text-[13px] wght-450 leading-[1.6] text-[var(--color-apple-muted)]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
+        <div className="mt-8 rounded-[16px] bg-group px-4 py-3.5">
+          <p className="text-[16px] wght-450 leading-[1.6] text-[var(--color-apple-muted)]">
             업로드된 자료가 없어요. 자료 없이도 구조는 짜드리지만 인용 단서가 빠집니다.
           </p>
         </div>
@@ -601,7 +595,7 @@ function StepMaterials({
       <SummaryBox summary={summary} />
 
       {errorMsg && (
-        <p role="alert" className="mt-5 text-[14px] wght-450 text-[var(--color-urgent-strong)]">
+        <p role="alert" className="mt-5 text-[16px] wght-450 text-[var(--color-urgent-strong)]">
           {errorMsg}
         </p>
       )}
@@ -637,7 +631,7 @@ function AdditionalRequestField({
     <div className="mt-6 flex flex-col gap-2">
       <label
         htmlFor={id}
-        className="flex items-center gap-1.5 text-[13px] wght-560 text-[var(--color-apple-muted)]"
+        className="flex items-center gap-1.5 text-[16px] wght-560 text-[var(--color-apple-muted)]"
       >
         내 주장·조사 메모 (선택)
       </label>
@@ -650,7 +644,7 @@ function AdditionalRequestField({
         maxLength={WIZARD_NOTES_LIMIT}
         className={form.field}
       />
-      <p className="text-[14px] text-sub">내가 관찰한 점, 비교할 기준, 잠정 결론을 적어 주세요.</p>
+      <p className="text-[16px] text-sub">내가 관찰한 점, 비교할 기준, 잠정 결론을 적어 주세요.</p>
     </div>
   );
 }
@@ -675,19 +669,13 @@ function SummaryBox({ summary }: { summary: Answers }) {
 function RunningCard({ topic }: { topic: string }) {
   return (
     <div className="min-w-0">
-      <p className="text-[13px] wght-560 text-[var(--color-apple-muted)]">만드는 중</p>
-      <h2
-        className="mt-2 text-[20px] leading-[1.3] wght-620 text-[var(--color-apple-ink)] sm:text-[22px]"
-        style={{ letterSpacing: "-0.012em" }}
-      >
+      <p className="text-[16px] wght-560 text-[var(--color-apple-muted)]">만드는 중</p>
+      <h2 className="mt-2 text-[20px] leading-[1.3] wght-620 text-[var(--color-apple-ink)] sm:text-[22px]">
         {topic} 리포트 구조를 짜고 있어요
       </h2>
       <div className="mt-6 flex items-center gap-3">
         <Spinner />
-        <span
-          className="text-[13px] wght-450 text-[var(--color-apple-muted)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+        <span className="text-[16px] wght-450 text-[var(--color-apple-muted)]">
           섹션별 흐름·각 섹션 핵심 질문·체크리스트까지. 40초~1분쯤 걸려요.
         </span>
       </div>
@@ -724,11 +712,8 @@ export function ReportStructureResultCard({
   if (output.rejected) {
     return (
       <div className="min-w-0">
-        <p className="text-[14px] wght-560 text-[var(--color-urgent-strong)]">구조 추천 불가</p>
-        <h2
-          className="mt-3 text-[22px] leading-[1.2] wght-620 text-[var(--color-apple-ink)] sm:text-[26px]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+        <p className="text-[16px] wght-560 text-[var(--color-urgent-strong)]">구조 추천 불가</p>
+        <h2 className="mt-3 text-[22px] leading-[1.2] wght-620 text-[var(--color-apple-ink)] sm:text-[26px]">
           {output.reason}
         </h2>
         {onRestart && (
@@ -749,20 +734,14 @@ export function ReportStructureResultCard({
       <AiDraftNotice />
       {/* Hero */}
       <section className="min-w-0">
-        <p className="text-[14px] wght-560 text-[var(--color-apple-action)]">
+        <p className="text-[16px] wght-560 text-[var(--color-apple-action)]">
           {guide ? "작성 가이드" : "리포트 초안"}, {output.sections.length}개 항목,{" "}
           {Number(totalPages.toFixed(2))}쪽 배분
         </p>
-        <h2
-          className="mt-3 text-[24px] leading-[1.2] wght-620 text-[var(--color-apple-ink)] sm:text-[28px]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+        <h2 className="mt-3 text-[24px] leading-[1.2] wght-620 text-[var(--color-apple-ink)] sm:text-[28px]">
           {topic}
         </h2>
-        <p
-          className="mt-2 text-[13px] wght-450 text-[var(--color-apple-muted)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+        <p className="mt-2 text-[16px] wght-450 text-[var(--color-apple-muted)]">
           {reportType}, {targetPages}쪽, 청중 {audience}
         </p>
         <div className="mt-6">
@@ -781,57 +760,42 @@ export function ReportStructureResultCard({
               <>
                 {/* Thesis */}
                 <section className="min-w-0">
-                  <h3 className="text-[14px] wght-560 text-[var(--color-apple-muted)]">
+                  <h3 className="text-[16px] wght-560 text-[var(--color-apple-muted)]">
                     전체 흐름
                   </h3>
-                  <p
-                    className="mt-3 text-[15px] leading-[1.6] wght-450 text-[var(--color-apple-ink)] sm:text-[16px]"
-                    style={{ letterSpacing: "-0.012em" }}
-                  >
+                  <p className="mt-3 text-[16px] leading-[1.6] wght-450 text-[var(--color-apple-ink)] sm:text-[16px]">
                     {output.thesis}
                   </p>
                 </section>
 
                 {/* Sections */}
                 <section className="min-w-0">
-                  <h3
-                    className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]"
-                    style={{ letterSpacing: "-0.012em" }}
-                  >
+                  <h3 className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]">
                     섹션별 가이드
                   </h3>
                   <ol className="mt-6 flex flex-col gap-7">
                     {output.sections.map((s) => (
                       <li key={s.order} className="flex gap-4">
-                        <span
-                          className="w-9 shrink-0 text-[22px] wght-620 tabular-nums text-[var(--color-apple-hairline)]"
-                          style={{ letterSpacing: "-0.024em" }}
-                        >
+                        <span className="w-9 shrink-0 text-[22px] wght-620 tabular-nums text-[var(--color-apple-hairline)]">
                           {String(s.order).padStart(2, "0")}
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                            <h4
-                              className="text-[15px] wght-620 text-[var(--color-apple-ink)] sm:text-[16px]"
-                              style={{ letterSpacing: "-0.012em" }}
-                            >
+                            <h4 className="text-[16px] wght-620 text-[var(--color-apple-ink)] sm:text-[16px]">
                               {s.title}
                             </h4>
-                            <span className="text-[13px] wght-560 tabular-nums text-[var(--color-apple-muted)]">
+                            <span className="text-[16px] wght-560 tabular-nums text-[var(--color-apple-muted)]">
                               {s.estimatedPages}쪽
                             </span>
                           </div>
-                          <p className="mt-1 text-[14px] wght-560 text-[var(--color-apple-action)]">
+                          <p className="mt-1 text-[16px] wght-560 text-[var(--color-apple-action)]">
                             {s.purpose}
                           </p>
                           <div className="mt-3">
-                            <p className="text-[13px] wght-700 text-[var(--color-apple-muted)]">
+                            <p className="text-[16px] wght-700 text-[var(--color-apple-muted)]">
                               본인이 답할 질문
                             </p>
-                            <ul
-                              className="mt-2 flex flex-col gap-1.5 text-[15px] leading-[1.55] wght-450 text-[var(--color-apple-ink)]"
-                              style={{ letterSpacing: "-0.012em" }}
-                            >
+                            <ul className="mt-2 flex flex-col gap-1.5 text-[16px] leading-[1.55] wght-450 text-[var(--color-apple-ink)]">
                               {keyedItems(s.keyQuestions).map(
                                 ({ item: q, key: contentKey0 }, i) => (
                                   <li key={contentKey0} className="flex gap-2">
@@ -845,14 +809,11 @@ export function ReportStructureResultCard({
                             </ul>
                           </div>
                           {s.citationHint && (
-                            <div className="mt-3 rounded-[8px] border-l-2 border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)] px-3 py-2">
-                              <p className="text-[13px] wght-700 text-[var(--color-apple-muted)]">
+                            <div className="mt-3 rounded-[16px] border-l-2 border-[var(--color-apple-hairline)] bg-group px-3 py-2">
+                              <p className="text-[16px] wght-700 text-[var(--color-apple-muted)]">
                                 인용 단서
                               </p>
-                              <p
-                                className="mt-0.5 text-[14px] wght-450 leading-[1.55] text-[var(--color-apple-ink)]"
-                                style={{ letterSpacing: "-0.012em" }}
-                              >
+                              <p className="mt-0.5 text-[16px] wght-450 leading-[1.55] text-[var(--color-apple-ink)]">
                                 {s.citationHint}
                               </p>
                             </div>
@@ -896,18 +857,14 @@ export function ReportStructureResultCard({
                 <WizardReview checks={output.rubricChecks} notes={output.evidenceNotes} />
                 {/* Pre-write checks */}
                 <section className="min-w-0">
-                  <h3
-                    className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]"
-                    style={{ letterSpacing: "-0.012em" }}
-                  >
+                  <h3 className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]">
                     본문 쓰기 전 체크
                   </h3>
                   <ul className="mt-4 flex flex-col gap-2.5">
                     {keyedItems(output.preWriteChecks).map(({ item: c, key: contentKey1 }) => (
                       <li
                         key={contentKey1}
-                        className="flex gap-2 text-[15px] wght-450 leading-[1.6] text-[var(--color-apple-ink)]"
-                        style={{ letterSpacing: "-0.012em" }}
+                        className="flex gap-2 text-[16px] wght-450 leading-[1.6] text-[var(--color-apple-ink)]"
                       >
                         <span aria-hidden className="text-[var(--color-apple-action)]">
                           →
@@ -920,18 +877,14 @@ export function ReportStructureResultCard({
 
                 {/* Pitfalls */}
                 <section className="min-w-0">
-                  <h3
-                    className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]"
-                    style={{ letterSpacing: "-0.012em" }}
-                  >
+                  <h3 className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]">
                     자주 빠지는 함정
                   </h3>
                   <ul className="mt-4 flex flex-col gap-2.5">
                     {keyedItems(output.commonPitfalls).map(({ item: p, key: contentKey2 }) => (
                       <li
                         key={contentKey2}
-                        className="flex gap-2 text-[15px] wght-450 leading-[1.6] text-[var(--color-apple-ink)]"
-                        style={{ letterSpacing: "-0.012em" }}
+                        className="flex gap-2 text-[16px] wght-450 leading-[1.6] text-[var(--color-apple-ink)]"
                       >
                         <span aria-hidden className="text-[var(--color-urgent-strong)]">
                           ⚠
@@ -965,7 +918,7 @@ function StepQuestion({ question, hint }: { question: string; hint: string }) {
       <h2 className="break-keep text-[24px] leading-[1.3] wght-700 tracking-[-0.04em] text-fg sm:text-[28px]">
         {question}
       </h2>
-      <p className="mt-2 break-keep text-[15px] leading-[1.55] text-sub">{hint}</p>
+      <p className="mt-2 break-keep text-[16px] leading-[1.55] text-sub">{hint}</p>
     </div>
   );
 }
@@ -1044,7 +997,7 @@ function CheckBox({ checked }: { checked: boolean }) {
     <span
       aria-hidden
       className={cn(
-        "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border",
+        "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[16px]",
         checked
           ? "border-action bg-action text-on-action"
           : "border-[var(--color-apple-hairline)] bg-white",

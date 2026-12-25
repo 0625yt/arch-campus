@@ -14,7 +14,7 @@ export function ChatEmptyState({ onPickPrompt }: { onPickPrompt: (text: string) 
     <div className="flex flex-col items-stretch gap-4 py-6">
       <div className="text-center">
         <p className="text-[18px] wght-620 text-[var(--color-apple-ink)]">이 자료, 같이 볼까요?</p>
-        <p className="mt-2 text-[15px] leading-[1.55] wght-450 text-[var(--color-apple-muted)]">
+        <p className="mt-2 text-[16px] leading-[1.55] wght-450 text-[var(--color-apple-muted)]">
           자료 안에서만 답해요. 본문은 직접 쓰셔야 하지만,
           <br />
           핵심 잡기·헷갈리는 부분 짚기는 같이 해요.

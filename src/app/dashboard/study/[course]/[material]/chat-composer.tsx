@@ -66,7 +66,7 @@ export function ChatComposer({
           ↑
         </button>
       </div>
-      <p className="mt-1.5 px-1 text-[15px] wght-450 text-[var(--color-apple-muted)]">
+      <p className="mt-1.5 px-1 text-[16px] wght-450 text-[var(--color-apple-muted)]">
         이 답은 학습 보조용이에요. 본인이 직접 확인·정리해야 진짜 본인 것이 돼요.
       </p>
     </div>

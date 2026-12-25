@@ -101,13 +101,13 @@ export function SummarizeNowButton({
         {label}
       </button>
       {isError && errorMsg && (
-        <p className="text-[14px] wght-450 text-[var(--color-urgent-strong)]">{errorMsg}</p>
+        <p className="text-[16px] wght-450 text-[var(--color-urgent-strong)]">{errorMsg}</p>
       )}
       {job?.status === "error" && (
         <OperationReport key={job.id} context={{ source: "job", jobId: job.id }} />
       )}
       {isRunning && (
-        <p className="text-[14px] wght-450 text-[var(--color-apple-muted)]">
+        <p className="text-[16px] wght-450 text-[var(--color-apple-muted)]">
           백그라운드에서 진행 중이에요. 이 페이지를 떠나도 이어집니다.
         </p>
       )}

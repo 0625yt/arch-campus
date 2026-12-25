@@ -67,7 +67,7 @@ export function ResummarizePanel({
         </div>
         <fieldset className="mt-5">
           <legend className="text-[16px] wght-620 text-fg">정리 방식</legend>
-          <p className="mt-1 text-[14px] text-sub">
+          <p className="mt-1 text-[16px] text-sub">
             함께 반영할 방식을 최대 {MAX_STYLES_PER_REQUEST}개까지 고를 수 있어요.
           </p>
           <div className={`${plain.chips} mt-3`}>
@@ -105,7 +105,7 @@ export function ResummarizePanel({
           비교표와 단계 도식은 자료에 근거가 있을 때 함께 정리하고 PDF에도 담아요.
         </p>
         <div className="mt-5 flex items-center justify-between gap-3">
-          <p className="text-[14px] text-sub">{trimmed.length}/120</p>
+          <p className="text-[16px] text-sub">{trimmed.length}/120</p>
           <SummarizeNowButton
             materialId={materialId}
             summaryScope={summaryScope}

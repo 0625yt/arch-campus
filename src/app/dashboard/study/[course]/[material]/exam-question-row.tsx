@@ -93,7 +93,7 @@ export function ExamQuestionRow({
       data-question-id={q.id}
       className="max-w-[720px] border-t border-[var(--color-rule)] pt-7 pb-9"
     >
-      <div className="flex flex-wrap items-baseline gap-x-2.5 text-[15px] tracking-[-0.02em] text-sub">
+      <div className="flex flex-wrap items-baseline gap-x-2.5 text-[16px] tracking-[-0.02em] text-sub">
         <span>
           문제 {displayNumber ?? q.id}, {kindLabel(q.kind)}
           {multiple ? ", 복수 정답" : ""}
@@ -194,7 +194,7 @@ export function ExamQuestionRow({
         <div className="mt-6">
           {/* 본인 답 입력 안 했으면 안내 한 줄 — 객관식·서술형 둘 다 노출 */}
           {revealedWithoutAnswer && (
-            <p className="mb-3 text-[13px] wght-450 text-[var(--color-apple-muted)]">
+            <p className="mb-3 text-[16px] wght-450 text-[var(--color-apple-muted)]">
               본인 답 없이 정답을 봤어요. 다음엔 적어보고 비교하는 게 학습에 더 도움 돼요.
             </p>
           )}
@@ -217,14 +217,14 @@ export function ExamQuestionRow({
           {/* 객관식이면 현재 보기 순서의 정답, 그 외에는 원문 답안 */}
           {q.answer != null ? (
             <>
-              <p className="text-[15px] wght-620 text-accent">
+              <p className="text-[16px] wght-620 text-accent">
                 {isAiGuess ? "AI 추정 정답" : "정답"}
               </p>
               <p className="mt-1 text-[17px] leading-[27px] tracking-[-0.02em] wght-560 text-fg">
                 {displayAnswer}
                 {isMC && myAnswer && !judgement?.pending && (
                   <span
-                    className={`ml-2 text-[15px] wght-560 ${
+                    className={`ml-2 text-[16px] wght-560 ${
                       isCorrect
                         ? "text-[var(--color-apple-success)]"
                         : "text-[var(--color-urgent-strong)]"
@@ -240,7 +240,7 @@ export function ExamQuestionRow({
               </p>
             </>
           ) : (
-            <p className="text-[14px] wght-450 text-[var(--color-apple-muted)]">
+            <p className="text-[16px] wght-450 text-[var(--color-apple-muted)]">
               자료에 정답이 명시되어 있지 않아요. 본인이 자료를 다시 확인해 주세요.
             </p>
           )}
@@ -282,14 +282,14 @@ export function ExamQuestionRow({
             </div>
           )}
           {judgement && !judgement.pending && (
-            <p role="status" className="mb-3 text-[15px] text-sub">
+            <p role="status" className="mb-3 text-[16px] text-sub">
               {judgement.result.correct ? "정답으로 저장했어요." : "오답으로 저장했어요."}{" "}
               {judgement.result.gradingNote}
             </p>
           )}
           {q.explanation && (
             <>
-              <p className="mt-4 text-[15px] wght-620 text-sub">해설 (보기 번호는 원문 기준)</p>
+              <p className="mt-4 text-[16px] wght-620 text-sub">해설 (보기 번호는 원문 기준)</p>
               <p className="mt-1 whitespace-pre-wrap text-[17px] leading-[27px] tracking-[-0.02em] break-keep text-fg">
                 {q.explanation}
               </p>

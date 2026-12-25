@@ -47,7 +47,7 @@ export function JobsDock() {
     <div className="pointer-events-none fixed inset-x-0 bottom-[calc(80px+env(safe-area-inset-bottom))] z-40 flex justify-center px-4 sm:right-6 sm:bottom-6 sm:left-auto sm:justify-end sm:px-0">
       <div
         ref={dockRef}
-        className="pointer-events-auto w-full max-w-[360px] overflow-hidden rounded-[14px] border border-[var(--color-apple-hairline)] bg-white shadow-[0_8px_24px_rgba(0,0,0,0.08),0_2px_6px_rgba(0,0,0,0.04)]"
+        className="pointer-events-auto w-full max-w-[360px] overflow-hidden rounded-[20px] bg-group"
       >
         <button
           type="button"
@@ -57,16 +57,10 @@ export function JobsDock() {
           className="flex w-full items-center gap-2 border-b border-[var(--color-apple-hairline-soft)] px-4 py-2.5 text-left"
         >
           <Pulse />
-          <span
-            className="text-[12px] wght-560 text-[var(--color-apple-ink)]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
+          <span className="text-[15px] wght-560 text-[var(--color-apple-ink)]">
             진행 중 {jobs.length}건
           </span>
-          <span
-            className="ml-auto text-[10.5px] wght-450 text-[var(--color-apple-muted)]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
+          <span className="ml-auto text-[15px] wght-450 text-[var(--color-apple-muted)]">
             {expanded ? "접기" : "자세히 보기"}
           </span>
         </button>
@@ -81,7 +75,7 @@ export function JobsDock() {
             </li>
           ))}
           {jobs.length > 3 && (
-            <li className="px-4 py-2 text-[11px] wght-450 text-[var(--color-apple-muted)]">
+            <li className="px-4 py-2 text-[15px] wght-450 text-[var(--color-apple-muted)]">
               + {jobs.length - 3}건 더
             </li>
           )}
@@ -99,17 +93,11 @@ function JobRow({ job }: { job: ActiveJobRow }) {
     <div className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-[var(--color-apple-pearl)]">
       <Spinner />
       <div className="min-w-0 flex-1">
-        <p
-          className="truncate text-[12.5px] wght-560 text-[var(--color-apple-ink)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+        <p className="truncate text-[15px] wght-560 text-[var(--color-apple-ink)]">
           {job.toolLabel}
         </p>
         {subtitle && (
-          <p
-            className="truncate text-[11px] wght-450 text-[var(--color-apple-muted)]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
+          <p className="truncate text-[15px] wght-450 text-[var(--color-apple-muted)]">
             {subtitle}
           </p>
         )}
@@ -120,7 +108,7 @@ function JobRow({ job }: { job: ActiveJobRow }) {
           />
         </div>
       </div>
-      <span className="shrink-0 text-[10.5px] wght-560 text-[var(--color-apple-muted)]">
+      <span className="shrink-0 text-[15px] wght-560 text-[var(--color-apple-muted)]">
         {job.status === "pending" ? "대기" : "진행"}
       </span>
     </div>

@@ -187,14 +187,14 @@ export function ReplaceFailedMaterial({
           onClick={() => inputRef.current?.click()}
           className="flex min-w-0 items-center gap-3 text-left disabled:cursor-wait"
         >
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-[var(--color-tile)] text-fg">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[16px] bg-[var(--color-tile)] text-fg">
             {file ? <FileCheck2 size={17} /> : <CloudUpload size={17} />}
           </span>
           <span className="min-w-0">
             <span className="block break-keep text-[16px] tracking-[-0.03em] wght-560 text-fg [overflow-wrap:anywhere]">
               {file?.name ?? "끌어다 놓거나 새 파일 선택"}
             </span>
-            <span className="mt-0.5 block text-[13px] wght-450 text-[var(--color-apple-muted)]">
+            <span className="mt-0.5 block text-[16px] wght-450 text-[var(--color-apple-muted)]">
               PDF, Word, PPT, 엑셀, 이미지, 60MB까지
             </span>
           </span>
@@ -212,11 +212,11 @@ export function ReplaceFailedMaterial({
       </fieldset>
 
       {error && (
-        <p role="alert" className="mt-2 text-[13px] wght-500 text-[var(--color-urgent-strong)]">
+        <p role="alert" className="mt-2 text-[16px] wght-500 text-[var(--color-urgent-strong)]">
           {error}
         </p>
       )}
-      <p className="mt-2 text-[13px] wght-450 text-[var(--color-apple-muted)]">
+      <p className="mt-2 text-[16px] wght-450 text-[var(--color-apple-muted)]">
         새 자료가 등록되기 전에는 기존 자료를 삭제하지 않아요.
       </p>
     </div>

@@ -4,10 +4,12 @@ import { CalendarPlus, Download, FileUp, Link2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Modal } from "@/components/modal";
+import plain from "@/components/plain.module.css";
+import form from "@/components/tool-form.module.css";
 import { clientErrorMessage } from "@/lib/client-error";
 
 const rowClass =
-  "flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-sm wght-560 text-fg hover:bg-surface-strong";
+  "flex min-h-12 w-full items-center gap-3 rounded-[16px] px-3 text-left text-sm wght-560 text-fg hover:bg-surface-strong";
 
 export function CalendarLinksDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [subscription, setSubscription] = useState(false);
@@ -120,12 +122,12 @@ export function CalendarLinksDialog({ open, onClose }: { open: boolean; onClose:
                       value={address}
                       readOnly
                       onFocus={(event) => event.currentTarget.select()}
-                      className="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-base font-normal text-fg"
+                      className={`${form.field} mt-1 w-full`}
                     />
                   </label>
                   <button
                     type="button"
-                    className="min-h-11 rounded-lg bg-action px-4 font-semibold text-on-action"
+                    className={plain.main}
                     onClick={async () => {
                       try {
                         await navigator.clipboard.writeText(address);
@@ -148,13 +150,13 @@ export function CalendarLinksDialog({ open, onClose }: { open: boolean; onClose:
                     type="button"
                     onClick={() => void change("POST")}
                     disabled={loading}
-                    className="min-h-11 rounded-lg bg-action px-4 font-semibold text-on-action disabled:opacity-60"
+                    className={plain.main}
                   >
                     {issuedAt ? "새 주소 발급" : "구독 주소 만들기"}
                   </button>
                 </>
               )}
-              <div className="grid gap-2 rounded-lg bg-surface-strong p-3 text-fg">
+              <div className="grid gap-2 rounded-[16px] bg-surface-strong p-3 text-fg">
                 <p>
                   <strong>Google Calendar</strong> · 컴퓨터에서 다른 캘린더 → URL로 추가
                 </p>
@@ -167,7 +169,7 @@ export function CalendarLinksDialog({ open, onClose }: { open: boolean; onClose:
                   type="button"
                   onClick={() => void change("DELETE")}
                   disabled={loading}
-                  className="min-h-11 rounded-lg px-3 text-[var(--color-urgent-strong)] hover:bg-surface-strong disabled:opacity-60"
+                  className="min-h-11 rounded-[16px] px-3 text-[var(--color-urgent-strong)] hover:bg-surface-strong disabled:opacity-60"
                 >
                   구독 해제
                 </button>

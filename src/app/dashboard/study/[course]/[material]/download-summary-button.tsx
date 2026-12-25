@@ -63,7 +63,7 @@ export function DownloadSummaryButton({
       onClick={handle}
       className={
         className ??
-        "inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap text-[15px] tracking-[-0.02em] wght-560 text-fg"
+        "inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap text-[16px] tracking-[-0.02em] wght-560 text-fg"
       }
       aria-label="요약을 PDF로 저장"
     >

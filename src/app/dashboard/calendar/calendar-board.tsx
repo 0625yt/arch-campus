@@ -2284,7 +2284,7 @@ function CalendarInspector({
       {/* 데스크톱: 우측 float panel — Apple Inspector 톤. 그릇 그림자 최소화. */}
       <div className="pointer-events-none absolute inset-y-6 right-6 hidden w-[380px] md:block lg:w-[400px]">
         <div
-          className="pointer-events-auto h-full overflow-y-auto rounded-[14px] border border-[var(--color-apple-hairline)] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04),0_4px_12px_rgba(0,0,0,0.05)]"
+          className="pointer-events-auto h-full overflow-y-auto rounded-[16px] bg-group"
           style={{ animation: "calInspectorSlideInRight 220ms ease-out" }}
         >
           {children}
@@ -2307,13 +2307,13 @@ function CalendarInspector({
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
       >
-        <div className="max-h-[60vh] overflow-y-auto rounded-t-[18px] border-t border-[var(--color-apple-hairline)] bg-white shadow-[0_-4px_14px_rgba(0,0,0,0.06)]">
+        <div className="max-h-[60vh] overflow-y-auto rounded-t-[18px] border-t border-[var(--color-apple-hairline)] bg-white">
           {/* Grabber bar — swipe down affordance. 동그라미 점(●) 아니라 가로 bar이므로
               DESIGN.md §10 가드와 충돌 X (점 금지는 좌측 카테고리 점 패턴 한정). */}
           <div className="flex justify-center pt-2.5 pb-1">
             <span
               aria-hidden
-              className="block h-1 w-9 rounded-[4px] bg-[var(--color-apple-hairline)]"
+              className="block h-1 w-9 rounded-[16px] bg-[var(--color-apple-hairline)]"
             />
           </div>
           {children}
@@ -2499,7 +2499,7 @@ function EventDetailPanel({
               사용자 명시: "D-3 · 글로컬 영어 I 한 줄 헤드라인". */}
         {headline && (
           <p
-            className="text-[12px] wght-620 tabular-nums"
+            className="text-[14px] wght-620 tabular-nums"
             style={{ letterSpacing: "-0.006em", color: accent }}
           >
             {headline}
@@ -2517,7 +2517,7 @@ function EventDetailPanel({
         {/* 시간 — Apple Inspector 톤. 큰 타이포로 본 정보임을 표현. tabular-nums로 정렬. */}
         <div className="mt-5">
           <p
-            className="text-[14px] wght-450 text-[var(--color-apple-muted)]"
+            className="text-[15px] wght-450 text-[var(--color-apple-muted)]"
             style={{ letterSpacing: "-0.012em" }}
           >
             {dateLine}
@@ -2545,7 +2545,7 @@ function EventDetailPanel({
                 key={item.label}
                 type="button"
                 onClick={item.onClick}
-                className="min-h-11 rounded-lg border border-[var(--color-apple-hairline)] bg-white px-3 text-[13px] wght-560 text-[var(--color-apple-ink)]"
+                className="min-h-11 rounded-[16px] bg-group px-3 text-[15px] wght-560 text-[var(--color-apple-ink)]"
               >
                 {item.label}
               </button>
@@ -2558,7 +2558,7 @@ function EventDetailPanel({
           <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             {event.weightPercent != null && (
               <span
-                className="text-[13px] wght-560 tabular-nums text-[var(--color-apple-ink)]"
+                className="text-[15px] wght-560 tabular-nums text-[var(--color-apple-ink)]"
                 style={{ letterSpacing: "-0.012em" }}
               >
                 비중 {event.weightPercent}%
@@ -2567,7 +2567,7 @@ function EventDetailPanel({
             {event.courseName && (
               <Link
                 href={`/dashboard/study/${event.courseId ?? encodeURIComponent(event.courseName)}`}
-                className="text-[12.5px] wght-450 text-[var(--color-apple-action)] hover:underline"
+                className="text-[14px] wght-450 text-[var(--color-apple-action)] hover:underline"
                 style={{ letterSpacing: "-0.012em" }}
               >
                 {event.courseName} 자료 →
@@ -2577,7 +2577,7 @@ function EventDetailPanel({
         )}
 
         {event.reminderMinutes != null && (
-          <p className="mt-4 text-[12.5px] text-[var(--color-apple-muted)]">
+          <p className="mt-4 text-[14px] text-[var(--color-apple-muted)]">
             알림 {event.reminderMinutes === 0 ? "시작 시각" : `${event.reminderMinutes}분 전`}
           </p>
         )}
@@ -2585,7 +2585,7 @@ function EventDetailPanel({
         {action && (
           <Link
             href={action.href}
-            className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-line px-3 text-sm wght-620 text-[var(--color-apple-action)] hover:bg-surface-strong"
+            className="mt-3 inline-flex min-h-11 items-center rounded-[16px] px-3 text-sm wght-620 text-[var(--color-apple-action)] hover:bg-surface-strong"
           >
             {action.label} →
           </Link>
@@ -2595,7 +2595,7 @@ function EventDetailPanel({
         {event.kind === "class" && event.courseId && (
           <Link
             href={`/dashboard/study/${encodeURIComponent(event.courseId)}/lectures`}
-            className="mt-4 inline-flex min-h-11 items-center gap-1.5 self-start rounded-full bg-action px-4 text-sm wght-500 text-on-action transition-opacity hover:opacity-90"
+            className="mt-4 inline-flex min-h-11 items-center gap-1.5 self-start rounded-[16px] bg-action px-4 text-sm wght-500 text-on-action transition-opacity hover:opacity-90"
           >
             <Mic size={15} aria-hidden /> 이 수업 녹음 올리기
           </Link>
@@ -2605,7 +2605,7 @@ function EventDetailPanel({
         {event.location && (
           <ul className="mt-4 flex flex-col gap-1.5">
             <li
-              className="text-[12.5px] wght-450 text-[var(--color-apple-ink)]"
+              className="text-[14px] wght-450 text-[var(--color-apple-ink)]"
               style={{ letterSpacing: "-0.012em" }}
             >
               <span className="text-[var(--color-apple-muted)]">위치 </span>
@@ -2617,7 +2617,7 @@ function EventDetailPanel({
         {/* 메모 — 라벨·구분선 없이 공백으로 분리. Apple Notes 톤. */}
         {event.notes && (
           <p
-            className="mt-6 whitespace-pre-wrap text-[14px] leading-[1.6] wght-450 text-[var(--color-apple-ink)]"
+            className="mt-6 whitespace-pre-wrap text-[15px] leading-[1.6] wght-450 text-[var(--color-apple-ink)]"
             style={{ letterSpacing: "-0.012em" }}
           >
             {event.notes}
@@ -2625,9 +2625,9 @@ function EventDetailPanel({
         )}
 
         {(event.sourceMaterialId || event.sourceMaterialTitle || event.confidence != null) && (
-          <div className="mt-6 rounded-[12px] bg-[var(--color-apple-pearl)] px-4 py-4">
+          <div className="mt-6 rounded-[16px] bg-group px-4 py-4">
             <p
-              className="text-[11.5px] wght-600 text-[var(--color-apple-muted)]"
+              className="text-[13px] wght-600 text-[var(--color-apple-muted)]"
               style={{ letterSpacing: "-0.012em" }}
             >
               자료 근거
@@ -2718,13 +2718,13 @@ function EvidenceLine({ label, value, tone }: { label: string; value: string; to
   return (
     <div className="grid grid-cols-[48px_1fr] gap-3">
       <dt
-        className="text-[11.5px] wght-560 text-[var(--color-apple-muted)]"
+        className="text-[13px] wght-560 text-[var(--color-apple-muted)]"
         style={{ letterSpacing: "-0.012em" }}
       >
         {label}
       </dt>
       <dd
-        className="min-w-0 text-[12.5px] leading-[1.45] wght-560 text-[var(--color-apple-ink)]"
+        className="min-w-0 text-[14px] leading-[1.45] wght-560 text-[var(--color-apple-ink)]"
         style={{ letterSpacing: "-0.012em", color: tone }}
       >
         {value}
@@ -2756,8 +2756,8 @@ function InspectorIconButton({
       title={ariaLabel}
       className={
         destructive
-          ? "inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-urgent-soft)] hover:text-[var(--color-urgent-strong)]"
-          : "inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
+          ? "inline-flex h-11 w-11 items-center justify-center rounded-[16px] text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-urgent-soft)] hover:text-[var(--color-urgent-strong)]"
+          : "inline-flex h-11 w-11 items-center justify-center rounded-[16px] text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
       }
     >
       {children}
@@ -2814,7 +2814,7 @@ function DayDetailPanel({
           사용자 강요: "라벨 컬럼 만들지 마". 오직 정보 위계로. */}
       {dDayLabel && (
         <p
-          className="text-[12px] wght-620 tabular-nums text-[var(--color-apple-muted)]"
+          className="text-[14px] wght-620 tabular-nums text-[var(--color-apple-muted)]"
           style={{ letterSpacing: "-0.006em" }}
         >
           {dDayLabel}
@@ -2827,7 +2827,7 @@ function DayDetailPanel({
         {m}월 {d}일
       </h3>
       <p
-        className="mt-1 text-[13px] wght-450 text-[var(--color-apple-muted)]"
+        className="mt-1 text-[15px] wght-450 text-[var(--color-apple-muted)]"
         style={{ letterSpacing: "-0.012em" }}
       >
         {y}년 · {weekday}요일 · {sorted.length === 0 ? "일정 없음" : `${sorted.length}개 일정`}
@@ -2849,13 +2849,13 @@ function DayDetailPanel({
                 >
                   {/* 시간 — kind 컬러로 본문 텍스트. 닷·라벨 자리를 색이 대신함. */}
                   <span
-                    className="shrink-0 tabular-nums text-[12px] wght-620 w-[64px]"
+                    className="shrink-0 tabular-nums text-[14px] wght-620 w-[64px]"
                     style={{ letterSpacing: "-0.012em", color: accent }}
                   >
                     {tlabel}
                   </span>
                   <span
-                    className="min-w-0 flex-1 truncate text-[13.5px] wght-560 text-[var(--color-apple-ink)]"
+                    className="min-w-0 flex-1 truncate text-[15px] wght-560 text-[var(--color-apple-ink)]"
                     style={{ letterSpacing: "-0.012em" }}
                   >
                     {formatEventLabel(e)}
@@ -2871,10 +2871,10 @@ function DayDetailPanel({
       <button
         type="button"
         onClick={onAddOnDay}
-        className="mt-4 inline-flex min-h-11 items-center gap-1 pr-3 text-[13px] wght-560 text-[var(--color-apple-action)] transition-opacity hover:opacity-70"
+        className="mt-4 inline-flex min-h-11 items-center gap-1 pr-3 text-[15px] wght-560 text-[var(--color-apple-action)] transition-opacity hover:opacity-70"
         style={{ letterSpacing: "-0.012em" }}
       >
-        <span aria-hidden className="text-[15px] leading-none">
+        <span aria-hidden className="text-[16px] leading-none">
           +
         </span>
         이 날에 일정 추가
@@ -2911,7 +2911,7 @@ function RepeatScope({
       <span className="relative ml-auto">
         <select
           aria-label={`반복 일정 ${action}`}
-          className="min-h-11 appearance-none rounded-md bg-transparent pl-2 pr-6 text-right text-sm text-fg-muted outline-offset-2"
+          className="min-h-11 appearance-none rounded-[16px] bg-transparent pl-2 pr-6 text-right text-sm text-fg-muted outline-offset-2"
           value={value}
           onChange={(event) => onChange(event.currentTarget.value as EventChangeScope)}
         >
@@ -2955,7 +2955,7 @@ function RepeatField({
             aria-label="반복"
             value={frequency}
             onChange={(event) => onFrequencyChange(event.currentTarget.value as RepeatChoice)}
-            className="min-h-11 appearance-none rounded-md bg-transparent pl-2 pr-6 text-right text-sm text-fg-muted outline-offset-2"
+            className="min-h-11 appearance-none rounded-[16px] bg-transparent pl-2 pr-6 text-right text-sm text-fg-muted outline-offset-2"
           >
             <option value="">안 함</option>
             {frequency === "legacy" && (
@@ -2986,7 +2986,7 @@ function RepeatField({
             max={validate ? dates.max : undefined}
             required={validate}
             onChange={(event) => onUntilChange(event.currentTarget.value)}
-            className="min-h-11 max-w-full rounded-md bg-transparent px-1 text-sm tabular-nums text-fg-muted outline-offset-2"
+            className="min-h-11 max-w-full rounded-[16px] bg-transparent px-1 text-sm tabular-nums text-fg-muted outline-offset-2"
           />
         </label>
       )}
@@ -3163,7 +3163,7 @@ function EventEditForm({
           disabled={busy}
           aria-label="저장"
           title="저장"
-          className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--color-apple-action)] transition-colors hover:bg-[var(--color-apple-action-soft)] disabled:opacity-40"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-[16px] text-[var(--color-apple-action)] transition-colors hover:bg-[var(--color-apple-action-soft)] disabled:opacity-40"
         >
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
             <title>저장</title>
@@ -3182,7 +3182,7 @@ function EventEditForm({
           disabled={busy}
           aria-label="취소"
           title="취소"
-          className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] disabled:opacity-40"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-[16px] text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] disabled:opacity-40"
         >
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
             <title>취소</title>
@@ -3199,7 +3199,7 @@ function EventEditForm({
       <div className="flex flex-col px-6 pb-6 pt-6">
         {/* "편집 중" 헤드라인 — 인스펙터 상세의 headline 자리. action 컬러로 위계 1. */}
         <p
-          className="text-[12px] wght-620"
+          className="text-[14px] wght-620"
           style={{ letterSpacing: "-0.006em", color: "var(--color-apple-action)" }}
         >
           편집 중
@@ -3245,7 +3245,7 @@ function EventEditForm({
               }}
               required
               aria-label={allDay ? "시작 날짜" : "시작 시간"}
-              className="w-full border-0 bg-transparent py-3 text-[14px] tabular-nums text-[var(--color-apple-ink)] outline-none"
+              className="w-full border-0 bg-transparent py-3 text-[15px] tabular-nums text-[var(--color-apple-ink)] outline-none"
               style={{ letterSpacing: "-0.012em" }}
             />
           </div>
@@ -3264,7 +3264,7 @@ function EventEditForm({
               }}
               aria-label={allDay ? "종료 날짜" : "종료 시간"}
               placeholder="종료 시간 추가"
-              className="w-full border-0 bg-transparent py-3 text-[14px] tabular-nums text-[var(--color-apple-ink)] outline-none placeholder:wght-450 placeholder:text-[var(--color-apple-muted)]/55"
+              className="w-full border-0 bg-transparent py-3 text-[15px] tabular-nums text-[var(--color-apple-ink)] outline-none placeholder:wght-450 placeholder:text-[var(--color-apple-muted)]/55"
               style={{ letterSpacing: "-0.012em" }}
             />
           </div>
@@ -3276,7 +3276,7 @@ function EventEditForm({
               onChange={(e) => setLocation(e.target.value)}
               maxLength={200}
               placeholder="위치 — 강의실, 카페, 온라인 링크 등"
-              className="w-full border-0 bg-transparent py-3 text-[14px] wght-450 text-[var(--color-apple-ink)] outline-none placeholder:text-[var(--color-apple-muted)]/55"
+              className="w-full border-0 bg-transparent py-3 text-[15px] wght-450 text-[var(--color-apple-ink)] outline-none placeholder:text-[var(--color-apple-muted)]/55"
               style={{ letterSpacing: "-0.012em" }}
             />
           </div>
@@ -3327,7 +3327,7 @@ function EventEditForm({
               rows={3}
               maxLength={2000}
               placeholder="메모"
-              className="w-full resize-y border-0 bg-transparent py-3 text-[14px] leading-[1.55] wght-450 text-[var(--color-apple-ink)] outline-none placeholder:text-[var(--color-apple-muted)]/55"
+              className="w-full resize-y border-0 bg-transparent py-3 text-[15px] leading-[1.55] wght-450 text-[var(--color-apple-ink)] outline-none placeholder:text-[var(--color-apple-muted)]/55"
               style={{ letterSpacing: "-0.012em" }}
             />
           </div>
@@ -3335,13 +3335,13 @@ function EventEditForm({
 
         {!allDay && <EventConflictNotice start={startsAt} end={endsAt} ignoreId={event.id} />}
         {error && (
-          <p className="mt-4 rounded-[8px] bg-[var(--color-urgent-soft)] px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent-strong)]">
+          <p className="mt-4 rounded-[16px] bg-[var(--color-urgent-soft)] px-3 py-2 text-[14px] wght-560 text-[var(--color-urgent-strong)]">
             {error}
           </p>
         )}
 
         {busy && (
-          <p className="mt-3 text-[11.5px] wght-450 text-[var(--color-apple-muted)]">저장 중…</p>
+          <p className="mt-3 text-[13px] wght-450 text-[var(--color-apple-muted)]">저장 중…</p>
         )}
       </div>
     </form>
@@ -3434,10 +3434,10 @@ function AllDaySwitch({
       종일
       <span
         aria-hidden
-        className={`inline-flex h-5 w-8 items-center rounded-[4px] transition-colors ${checked ? "bg-[var(--color-apple-action)]" : "bg-[var(--color-apple-hairline)]"}`}
+        className={`inline-flex h-5 w-8 items-center rounded-[16px] transition-colors ${checked ? "bg-[var(--color-apple-action)]" : "bg-[var(--color-apple-hairline)]"}`}
       >
         <span
-          className={`h-4 w-4 rounded-[4px] bg-white shadow transition-transform motion-reduce:transition-none ${checked ? "translate-x-3.5" : "translate-x-0.5"}`}
+          className={`h-4 w-4 rounded-[16px] bg-white shadow transition-transform motion-reduce:transition-none ${checked ? "translate-x-3.5" : "translate-x-0.5"}`}
         />
       </span>
     </button>
@@ -3687,8 +3687,8 @@ function EventCreateForm({
                   aria-pressed={isActive}
                   className={
                     isActive
-                      ? "min-h-11 rounded-lg px-3 py-[5px] text-[12px] wght-620 text-white transition-colors"
-                      : "min-h-11 rounded-lg border border-[var(--color-apple-hairline)] bg-white px-3 py-[5px] text-[12px] wght-560 text-[var(--color-apple-muted)] transition-colors hover:border-[var(--color-apple-ink)]/30 hover:text-[var(--color-apple-ink)]"
+                      ? "min-h-11 rounded-[16px] px-3 py-[5px] text-[14px] wght-620 text-white transition-colors"
+                      : "min-h-11 rounded-[16px] bg-group px-3 py-[5px] text-[14px] wght-560 text-[var(--color-apple-muted)] transition-colors hover:text-[var(--color-apple-ink)]"
                   }
                   style={isActive ? { backgroundColor: c } : undefined}
                 >
@@ -3718,7 +3718,7 @@ function EventCreateForm({
                 }}
                 required
                 aria-label={allDay ? "시작 날짜" : "시작 시간"}
-                className="w-full border-0 bg-transparent py-2.5 text-[13.5px] tabular-nums text-[var(--color-apple-ink)] outline-none"
+                className="w-full border-0 bg-transparent py-2.5 text-[15px] tabular-nums text-[var(--color-apple-ink)] outline-none"
                 style={{ letterSpacing: "-0.012em" }}
               />
             </div>
@@ -3738,7 +3738,7 @@ function EventCreateForm({
                 }}
                 aria-label={allDay ? "종료 날짜" : "종료 시간"}
                 placeholder="종료 시간 추가"
-                className="w-full border-0 bg-transparent py-2.5 text-[13.5px] tabular-nums text-[var(--color-apple-ink)] outline-none placeholder:wght-450 placeholder:text-[var(--color-apple-muted)]/55"
+                className="w-full border-0 bg-transparent py-2.5 text-[15px] tabular-nums text-[var(--color-apple-ink)] outline-none placeholder:wght-450 placeholder:text-[var(--color-apple-muted)]/55"
                 style={{ letterSpacing: "-0.012em" }}
               />
             </div>
@@ -3750,7 +3750,7 @@ function EventCreateForm({
                 onChange={(e) => setLocation(e.target.value)}
                 maxLength={200}
                 placeholder="위치 — 강의실, 카페, 온라인 링크 등"
-                className="w-full border-0 bg-transparent py-2.5 text-[13.5px] wght-450 text-[var(--color-apple-ink)] outline-none placeholder:text-[var(--color-apple-muted)]/55"
+                className="w-full border-0 bg-transparent py-2.5 text-[15px] wght-450 text-[var(--color-apple-ink)] outline-none placeholder:text-[var(--color-apple-muted)]/55"
                 style={{ letterSpacing: "-0.012em" }}
               />
             </div>
@@ -3767,7 +3767,7 @@ function EventCreateForm({
                   value={courseId}
                   onChange={(e) => setCourseId(e.target.value)}
                   aria-label="강의"
-                  className="w-full appearance-none border-0 bg-transparent py-2.5 text-[13.5px] wght-450 text-[var(--color-apple-ink)] outline-none"
+                  className="w-full appearance-none border-0 bg-transparent py-2.5 text-[15px] wght-450 text-[var(--color-apple-ink)] outline-none"
                   style={{ letterSpacing: "-0.012em" }}
                 >
                   <option value="">강의 선택 (선택사항)</option>
@@ -3798,7 +3798,7 @@ function EventCreateForm({
                 rows={2}
                 maxLength={2000}
                 placeholder="메모 — 제출 형식·범위·페이지 수 등"
-                className="w-full resize-none border-0 bg-transparent py-2.5 text-[13.5px] leading-[1.5] wght-450 text-[var(--color-apple-ink)] outline-none placeholder:text-[var(--color-apple-muted)]/55"
+                className="w-full resize-none border-0 bg-transparent py-2.5 text-[15px] leading-[1.5] wght-450 text-[var(--color-apple-ink)] outline-none placeholder:text-[var(--color-apple-muted)]/55"
                 style={{ letterSpacing: "-0.012em" }}
               />
             </div>
@@ -3814,7 +3814,7 @@ function EventCreateForm({
           )}
 
           {error && (
-            <p className="rounded-[8px] bg-[var(--color-urgent-soft)] px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent-strong)]">
+            <p className="rounded-[16px] bg-[var(--color-urgent-soft)] px-3 py-2 text-[14px] wght-560 text-[var(--color-urgent-strong)]">
               {error}
             </p>
           )}
@@ -3830,7 +3830,7 @@ function EventCreateForm({
                 onClose();
               }}
               disabled={busy}
-              className="rounded-[6px] px-2 py-1 text-[13px] wght-450 text-[var(--color-apple-muted)] transition-colors hover:text-[var(--color-apple-ink)] disabled:opacity-50"
+              className="rounded-[16px] px-2 py-1 text-[15px] wght-450 text-[var(--color-apple-muted)] transition-colors hover:text-[var(--color-apple-ink)] disabled:opacity-50"
               style={{ letterSpacing: "-0.012em" }}
             >
               취소
@@ -3838,7 +3838,7 @@ function EventCreateForm({
             <button
               type="submit"
               disabled={busy || !title.trim()}
-              className="min-h-11 rounded-full bg-action px-4 py-1.5 text-[13px] wght-620 text-on-action transition-opacity hover:opacity-90 disabled:opacity-40"
+              className="min-h-11 rounded-[16px] bg-action px-4 py-1.5 text-[15px] wght-620 text-on-action transition-opacity hover:opacity-90 disabled:opacity-40"
               style={{ letterSpacing: "-0.012em" }}
             >
               {busy ? "추가 중…" : "추가"}

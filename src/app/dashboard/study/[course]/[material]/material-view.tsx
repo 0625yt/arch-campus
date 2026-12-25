@@ -282,7 +282,7 @@ export function MaterialView({
           onPointerCancel={endDrag}
           onDoubleClick={() => commitRatio(0.5)}
           title="드래그하거나 방향키로 너비 조절 · 더블클릭하면 5:5"
-          className={`group sticky top-4 z-20 h-[calc(100dvh-2rem)] w-4 shrink-0 cursor-col-resize touch-none select-none rounded-[6px] outline-none before:absolute before:inset-y-0 before:-left-2 before:-right-2 before:content-[''] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-apple-action)] ${
+          className={`group sticky top-4 z-20 h-[calc(100dvh-2rem)] w-4 shrink-0 cursor-col-resize touch-none select-none rounded-[16px] outline-none before:absolute before:inset-y-0 before:-left-2 before:-right-2 before:content-[''] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-apple-action)] ${
             view === "split" ? "hidden md:block" : "hidden"
           } ${ready ? "" : HIDE_ON_PORTRAIT}`}
         >
@@ -291,7 +291,7 @@ export function MaterialView({
           {/* grip — 옅게 상시, 호버/드래그 시 강조 */}
           <span
             aria-hidden
-            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[13px] wght-560 text-[var(--color-apple-muted)] opacity-40 transition-all group-hover:text-[var(--color-apple-action)] group-hover:opacity-100 group-active:text-[var(--color-apple-action)] group-active:opacity-100"
+            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[16px] wght-560 text-[var(--color-apple-muted)] opacity-40 transition-all group-hover:text-[var(--color-apple-action)] group-hover:opacity-100 group-active:text-[var(--color-apple-action)] group-active:opacity-100"
           >
             ⋮⋮
           </span>
@@ -371,7 +371,7 @@ export function PageChip({ page, onClick }: { page: number; onClick: () => void 
     <button
       type="button"
       onClick={onClick}
-      className="relative inline-flex items-center rounded-[9px] bg-group px-2 py-1 text-[15px] leading-[16px] wght-560 text-sub after:absolute after:-inset-2 hover:text-fg"
+      className="relative inline-flex items-center rounded-[9px] bg-group px-2 py-1 text-[16px] leading-[16px] wght-560 text-sub after:absolute after:-inset-2 hover:text-fg"
     >
       {page}쪽
     </button>

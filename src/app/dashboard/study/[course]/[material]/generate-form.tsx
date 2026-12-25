@@ -18,7 +18,6 @@ import {
   resolveQuizComposition,
 } from "@/lib/quiz-composition";
 import { type StudyWorkspace, studyQuizHref } from "@/lib/study-plan";
-import { cn } from "@/lib/utils";
 
 type Difficulty = "쉬움" | "보통" | "어려움";
 type Kind = "multiple-choice" | "short-answer" | "essay";
@@ -32,7 +31,7 @@ const PAPER_COUNT_MAX = 30;
 
 const KIND_OPTIONS: Array<{ value: Kind; label: string; subtitle: string }> = [
   { value: "multiple-choice", label: "객관식", subtitle: "4지선다" },
-  { value: "short-answer", label: "단답형", subtitle: "단어·구·수식" },
+  { value: "short-answer", label: "단답형", subtitle: "단어, 구, 수식" },
   { value: "essay", label: "서술형", subtitle: "모범답안 비교" },
 ];
 
@@ -357,13 +356,13 @@ export function GenerateForm({
         <FieldGroup
           label="출제 형식"
           hint={style === "paper" ? "풀이를 먼저 쓰고 정답을 두 번 확인해요" : undefined}
-          className="mb-7"
+          className="mb-9"
         >
-          <ul className="-mx-1 flex flex-wrap gap-x-1 gap-y-2">
+          <ul className={plain.chips}>
             {(
               [
-                ["classic", "일반 문제", "객관식·단답·서술"],
-                ["paper", "시험지 형식", "큰 문제·소문항·배점·그림"],
+                ["classic", "일반 문제", "객관식, 단답, 서술"],
+                ["paper", "시험지 형식", "큰 문제, 소문항, 배점"],
               ] as const
             ).map(([value, label, subtitle]) => {
               const active = style === value;
@@ -377,22 +376,10 @@ export function GenerateForm({
                       if (value === "paper") setCount((c) => Math.min(c, PAPER_COUNT_MAX));
                     }}
                     aria-pressed={active}
-                    className={cn(
-                      "inline-flex items-baseline gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] transition-colors",
-                      active
-                        ? "wght-560 bg-[var(--color-apple-ink)] text-white"
-                        : "wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]",
-                    )}
+                    className={plain.chip}
                   >
                     {label}
-                    <span
-                      className={cn(
-                        "text-[10.5px] wght-450",
-                        active ? "text-white/65" : "text-[var(--color-apple-muted)]",
-                      )}
-                    >
-                      {subtitle}
-                    </span>
+                    <span className="ml-1.5 text-[16px] opacity-70">{subtitle}</span>
                   </button>
                 </li>
               );
@@ -405,14 +392,14 @@ export function GenerateForm({
         <FieldGroup
           label="출제 방식"
           hint="아직 틀린 문제가 없으면 새 유형으로 내요"
-          className="mb-7"
+          className="mb-9"
         >
-          <ul className="-mx-1 flex flex-wrap gap-x-1 gap-y-2">
+          <ul className={plain.chips}>
             {(
               [
                 ["mix", "섞어서", "약점 6 : 새 유형 4"],
                 ["weak", "자주 틀린 개념", "같은 개념, 다른 문제"],
-                ["new", "새 유형", "안 풀어 본 단원·형식"],
+                ["new", "새 유형", "안 풀어 본 단원과 형식"],
               ] as const
             ).map(([value, label, subtitle]) => {
               const active = paperMode === value;
@@ -423,22 +410,10 @@ export function GenerateForm({
                     disabled={defaultsLoading || busy}
                     onClick={() => setPaperMode(value)}
                     aria-pressed={active}
-                    className={cn(
-                      "inline-flex items-baseline gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] transition-colors",
-                      active
-                        ? "wght-560 bg-[var(--color-apple-ink)] text-white"
-                        : "wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]",
-                    )}
+                    className={plain.chip}
                   >
                     {label}
-                    <span
-                      className={cn(
-                        "text-[10.5px] wght-450",
-                        active ? "text-white/65" : "text-[var(--color-apple-muted)]",
-                      )}
-                    >
-                      {subtitle}
-                    </span>
+                    <span className="ml-1.5 text-[16px] opacity-70">{subtitle}</span>
                   </button>
                 </li>
               );
@@ -449,7 +424,7 @@ export function GenerateForm({
 
       {!isExamMaterial && style === "classic" && (
         <FieldGroup label="빠른 설정" hint="나중에 아래에서 바꿀 수 있어요">
-          <ul className="-mx-1 flex flex-wrap gap-x-1 gap-y-2">
+          <ul className={plain.chips}>
             {QUICK_PRESETS.map((preset) => {
               const active =
                 difficulty === preset.difficulty &&
@@ -464,12 +439,7 @@ export function GenerateForm({
                     disabled={defaultsLoading || busy || compositionPending}
                     onClick={() => applyPreset(preset)}
                     aria-pressed={active}
-                    className={cn(
-                      "rounded-full px-3 py-1.5 text-[12.5px] transition-colors",
-                      active
-                        ? "wght-560 bg-action text-on-action"
-                        : "wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]",
-                    )}
+                    className={plain.chip}
                   >
                     {preset.label}
                   </button>
@@ -481,8 +451,8 @@ export function GenerateForm({
       )}
 
       {!isExamMaterial && (
-        <FieldGroup label="난이도" className="mt-7">
-          <ul className="-mx-1 flex flex-wrap gap-x-1 gap-y-2">
+        <FieldGroup label="난이도" className="mt-9">
+          <ul className={plain.chips}>
             {(["쉬움", "보통", "어려움"] as Difficulty[]).map((d) => {
               const active = difficulty === d;
               return (
@@ -490,12 +460,8 @@ export function GenerateForm({
                   <button
                     type="button"
                     onClick={() => setDifficulty(d)}
-                    className={cn(
-                      "rounded-full px-3 py-1.5 text-[12.5px] transition-colors",
-                      active
-                        ? "wght-560 bg-[var(--color-apple-ink)] text-white"
-                        : "wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]",
-                    )}
+                    aria-pressed={active}
+                    className={plain.chip}
                   >
                     {d}
                   </button>
@@ -507,8 +473,8 @@ export function GenerateForm({
       )}
 
       {!isExamMaterial && (style === "paper" || !composition) && (
-        <FieldGroup label="문제 수" hint={`${expectedGenerationTime(count)} 예상`} className="mt-7">
-          <ul className="-mx-1 flex flex-wrap gap-x-1 gap-y-2">
+        <FieldGroup label="문제 수" hint={`${expectedGenerationTime(count)} 예상`} className="mt-9">
+          <ul className={plain.chips}>
             {COUNT_OPTIONS.filter((n) => n <= maxCount).map((n) => {
               const active = count === n;
               return (
@@ -518,12 +484,7 @@ export function GenerateForm({
                     disabled={defaultsLoading || busy}
                     onClick={() => setCount(n)}
                     aria-pressed={active}
-                    className={cn(
-                      "rounded-full px-3 py-1.5 text-[12.5px] tabular-nums transition-colors",
-                      active
-                        ? "wght-560 bg-[var(--color-apple-ink)] text-white"
-                        : "wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]",
-                    )}
+                    className={plain.chip}
                   >
                     {n}문제
                   </button>
@@ -544,9 +505,9 @@ export function GenerateForm({
                 }}
                 disabled={defaultsLoading || busy}
                 aria-label={`문제 수 직접 입력 (1~${maxCount})`}
-                className={`${form.field} w-14`}
+                className={`${form.field} w-20! min-h-11! rounded-[16px]! px-4! py-2!`}
               />
-              <span className="text-[13px] wght-450 text-[var(--color-apple-muted)]">개 직접</span>
+              <span className="text-[16px] wght-450 text-[var(--color-apple-muted)]">개</span>
             </li>
           </ul>
         </FieldGroup>
@@ -555,15 +516,15 @@ export function GenerateForm({
       {(!composition || isExamMaterial) && style === "classic" && (
         <FieldGroup
           label="문제 종류"
-          hint={isExamMaterial ? "기출 자료 — 추출만 가능" : `${kinds.size}/3 선택`}
-          className={isExamMaterial ? undefined : "mt-7"}
+          hint={isExamMaterial ? "기출 자료는 추출만 돼요" : `${kinds.size}/3 선택`}
+          className={isExamMaterial ? undefined : "mt-9"}
         >
-          <ul className="-mx-1 flex flex-wrap gap-x-1 gap-y-2">
+          <ul className={plain.chips}>
             {isExamMaterial ? (
               <li>
-                <span className="inline-flex items-baseline gap-1.5 rounded-full bg-[var(--color-apple-ink)] px-3 py-1.5 text-[14px] wght-560 text-white">
+                <span className={plain.chip} aria-current="true">
                   기출문제
-                  <span className="text-[13px] wght-450 text-white/65">자료에 실린 그대로</span>
+                  <span className="ml-1.5 text-[16px] opacity-70">자료에 실린 그대로</span>
                 </span>
               </li>
             ) : (
@@ -576,22 +537,10 @@ export function GenerateForm({
                       disabled={defaultsLoading || busy}
                       onClick={() => toggleKind(value)}
                       aria-pressed={active}
-                      className={cn(
-                        "inline-flex items-baseline gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] transition-colors",
-                        active
-                          ? "wght-560 bg-[var(--color-apple-ink)] text-white"
-                          : "wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]",
-                      )}
+                      className={plain.chip}
                     >
                       {label}
-                      <span
-                        className={cn(
-                          "text-[10.5px] wght-450 tabular-nums",
-                          active ? "text-white/65" : "text-[var(--color-apple-muted)]/65",
-                        )}
-                      >
-                        {subtitle}
-                      </span>
+                      <span className="ml-1.5 text-[16px] opacity-70">{subtitle}</span>
                     </button>
                   </li>
                 );
@@ -599,7 +548,7 @@ export function GenerateForm({
             )}
           </ul>
           {isExamMaterial && (
-            <p className="mt-2.5 text-[13px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
+            <p className="mt-2.5 text-[16px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
               자료에 있는 문제만큼 그대로 제출됩니다. 새 문제는 만들지 않아요.
             </p>
           )}
@@ -607,7 +556,7 @@ export function GenerateForm({
       )}
       {/* A paper sets its own groups and formats, so the classic composition has no say. */}
       {!isExamMaterial && style === "classic" && (
-        <div className="mt-7">
+        <div className="mt-9">
           <QuizCompositionEditor
             value={composition}
             totalHint={count}
@@ -619,7 +568,7 @@ export function GenerateForm({
       )}
 
       {!isExamMaterial && (
-        <FieldGroup label="출제 범위" hint="선택 — 비워두면 자료 전체" className="mt-7">
+        <FieldGroup label="출제 범위" hint="비워 두면 자료 전체" className="mt-9">
           <input
             type="text"
             value={scope}
@@ -634,10 +583,10 @@ export function GenerateForm({
       {!isExamMaterial && examScopeRevision === undefined && eligibleSiblings.length > 0 && (
         <FieldGroup
           label="다른 자료 묶기"
-          hint={`선택 — ${extraMaterialIds.size}/${EXTRA_MAX} 묶음, 같은 강의 자료끼리 연결 문제`}
-          className="mt-7"
+          hint={`${extraMaterialIds.size}/${EXTRA_MAX}개, 같은 강의 자료끼리`}
+          className="mt-9"
         >
-          <ul className="-mx-1 flex flex-wrap gap-x-1 gap-y-2">
+          <ul className={plain.chips}>
             {eligibleSiblings.slice(0, 12).map((s) => {
               const active = extraMaterialIds.has(s.id);
               const reachedMax = !active && extraMaterialIds.size >= EXTRA_MAX;
@@ -656,31 +605,24 @@ export function GenerateForm({
                     }}
                     aria-pressed={active}
                     title={s.title}
-                    className={cn(
-                      "max-w-[200px] truncate rounded-full px-3 py-1.5 text-[12px] transition-colors",
-                      active
-                        ? "wght-560 bg-action text-on-action"
-                        : reachedMax
-                          ? "wght-450 cursor-not-allowed text-[var(--color-apple-muted)]/50"
-                          : "wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]",
-                    )}
+                    className={plain.chip}
                   >
-                    {active && "✓ "}
                     {s.title}
                   </button>
                 </li>
               );
             })}
           </ul>
-          <p className="mt-2 text-[13px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
-            여러 자료를 함께 묶으면 자료 간 연결·비교 문제가 나와요. 시험 범위 통합 점검에 좋아요.
+          <p className="mt-2 text-[16px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
+            여러 자료를 함께 묶으면 자료 간 연결하고 비교하는 문제가 나와요. 시험 범위 통합 점검에
+            좋아요.
           </p>
         </FieldGroup>
       )}
 
       {!isExamMaterial && (
-        <FieldGroup label="추가 요청" hint="선택 — 자료 안에서 강조 방향만" className="mt-7">
-          <ul className="-mx-1 flex flex-wrap gap-x-1 gap-y-2">
+        <FieldGroup label="추가 요청" hint="자료 안에서 강조할 방향" className="mt-9">
+          <ul className={plain.chips}>
             {INTENT_CHIPS.map((chip) => {
               const active = intentNote.trim() === chip;
               return (
@@ -689,12 +631,7 @@ export function GenerateForm({
                     type="button"
                     onClick={() => setIntentNote(active ? "" : chip)}
                     aria-pressed={active}
-                    className={cn(
-                      "rounded-full px-3 py-1.5 text-[12px] transition-colors",
-                      active
-                        ? "wght-560 bg-action text-on-action"
-                        : "wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]",
-                    )}
+                    className={plain.chip}
                   >
                     {chip}
                   </button>
@@ -718,12 +655,12 @@ export function GenerateForm({
                   : defaultRequest || "아직 설정하지 않았어요"}
               </p>
               <Link className="underline" href={`/dashboard/study/${courseId}/exam`}>
-                기본 요청 · 교수님 시험 안내 설정
+                기본 요청과 교수님 시험 안내 설정
               </Link>
             </div>
           )}
 
-          <p className="mt-2 text-[13px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
+          <p className="mt-2 text-[16px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
             자료 안에서 무엇을 강조할지만 조정해요. 자료에 없는 내용은 만들지 않아요.
           </p>
         </FieldGroup>
@@ -738,7 +675,7 @@ export function GenerateForm({
       {planScopeFailed && (
         <button
           type="button"
-          className="mt-3 min-h-11 text-[15px] text-[var(--color-apple-action)]"
+          className="mt-3 min-h-11 text-[16px] text-[var(--color-apple-action)]"
           onClick={() => {
             setPlanScopeFailed(false);
             setSubmitError(null);
@@ -748,11 +685,11 @@ export function GenerateForm({
         </button>
       )}
 
-      <div className="-mx-5 -mb-5 mt-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--color-apple-hairline)] bg-white px-5 py-4 sm:-mx-6 sm:-mb-6 sm:px-6 sm:py-5">
+      <div className="-mx-5 -mb-5 mt-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--color-rule)] bg-[var(--color-tile)] px-5 py-4 sm:-mx-6 sm:-mb-6 sm:px-6 sm:py-5">
         {doneQuizId && !isExamMaterial ? (
           <Link href={studyQuizHref(doneQuizId, studyPlanId, studyTaskId)} className={plain.main}>
             새 문제 풀러가기
-            <Arrow className="text-[14px] transition-transform group-hover:translate-x-0.5" />
+            <Arrow className="text-[16px] transition-transform group-hover:translate-x-0.5" />
           </Link>
         ) : (
           <button
@@ -766,12 +703,7 @@ export function GenerateForm({
               defaultFailed ||
               compositionInvalid
             }
-            className={cn(
-              "group inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[13.5px] wght-560 transition-all duration-[var(--duration-fast)]",
-              busy
-                ? "cursor-wait bg-[var(--color-apple-pearl)] text-[var(--color-apple-muted)]"
-                : "bg-action text-on-action hover:opacity-90",
-            )}
+            className={form.go}
           >
             {busy && <Spinner />}
             {planScopeLoading
@@ -783,19 +715,16 @@ export function GenerateForm({
                 : isExamMaterial
                   ? "기출문제 추출하기"
                   : `${count}문제 만들기`}
-            {!busy && (
-              <Arrow className="text-[14px] transition-transform group-hover:translate-x-0.5" />
-            )}
           </button>
         )}
 
         {busy ? (
-          <span className="ml-auto inline-flex items-center gap-1.5 text-[13px] wght-450 text-[var(--color-apple-muted)]">
+          <span className="ml-auto inline-flex items-center gap-1.5 text-[16px] wght-450 text-[var(--color-apple-muted)]">
             <span className="tabular-nums text-[var(--color-apple-ink)]">다른 메뉴 가도</span>{" "}
             이어집니다
           </span>
         ) : (
-          <span className="ml-auto hidden items-center gap-1.5 text-[13px] wght-450 text-[var(--color-apple-muted)] sm:inline-flex">
+          <span className="ml-auto hidden items-center gap-1.5 text-[16px] wght-450 text-[var(--color-apple-muted)] sm:inline-flex">
             평균{" "}
             <span className="tabular-nums text-[var(--color-apple-ink)]">
               {isExamMaterial ? "30~60초" : expectedGenerationTime(count)}
@@ -834,12 +763,8 @@ function FieldGroup({
   return (
     <div className={className}>
       <div className="flex items-baseline gap-2">
-        <h3 className="text-[13px] wght-700 tabular-nums text-[var(--color-apple-muted)]">
-          {label}
-        </h3>
-        {hint && (
-          <span className="text-[13px] wght-450 text-[var(--color-apple-muted)]">{hint}</span>
-        )}
+        <h3 className="text-[17px] tracking-[-0.03em] wght-620 text-fg">{label}</h3>
+        {hint && <span className="text-[16px] tracking-[-0.01em] text-sub">{hint}</span>}
       </div>
       <div className="mt-3">{children}</div>
     </div>

@@ -1,9 +1,9 @@
 import Link from "next/link";
+import plain from "./plain.module.css";
 
 /**
- * Apple 톤 빈 상태 카드 — orb·headline·sub·CTA 한 묶음.
+ * Apple 톤 빈 상태: 제목, 한 줄 설명, 버튼.
  *
- * 5곳 이상이 비슷한 패턴(elev-1 rounded-[18px] bg-white center)을 손으로 재구현하던 걸 단일화.
  * headline 사이즈(18/20/24)와 CTA 색상(ink·action·ghost)을 prop으로 변주.
  *
  * 사용:
@@ -21,7 +21,7 @@ import Link from "next/link";
 export interface AppleEmptyCta {
   href: string;
   label: string;
-  /** "primary" = 검은 ink 버튼, "action" = 파란 action 버튼, "ghost" = 외곽선만. */
+  /** "ghost"만 회색 버튼, 나머지는 파란 돌 버튼. */
   tone?: "primary" | "action" | "ghost";
 }
 
@@ -35,24 +35,16 @@ export interface AppleEmptyStateProps {
   size?: "sm" | "md" | "lg";
   ctaPrimary?: AppleEmptyCta;
   ctaSecondary?: AppleEmptyCta;
-  /** elev-1 + bg-white 카드 톤. fade-up도 자동. */
   className?: string;
 }
 
 const TITLE_SIZE = {
-  sm: "text-[18px]",
-  md: "text-[20px]",
+  sm: "text-[20px]",
+  md: "text-[22px]",
   lg: "text-[24px]",
 } as const;
 
-const CTA_CLASS = {
-  primary:
-    "inline-flex h-[44px] items-center rounded-full bg-action px-6 text-[14px] wght-560 text-on-action transition-opacity hover:opacity-90",
-  action:
-    "inline-flex h-[44px] items-center rounded-full bg-action px-6 text-[14px] wght-560 text-on-action transition-all hover:opacity-90",
-  ghost:
-    "inline-flex h-[44px] items-center rounded-full border border-[var(--color-apple-hairline)] bg-white px-6 text-[14px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:border-[var(--color-apple-action)]/40 hover:text-[var(--color-apple-action)]",
-} as const;
+const CTA_CLASS = { primary: plain.main, action: plain.main, ghost: plain.button } as const;
 
 export function AppleEmptyState({
   title,
@@ -74,48 +66,34 @@ export function AppleEmptyState({
   }
 
   return (
-    <section
-      className={`rounded-[24px] bg-group px-7 py-12 text-center fade-up sm:py-16 ${className}`}
-    >
+    <section className={`py-4 fade-up ${className}`}>
       {eyebrow && (
         <p
-          className="text-[12px] wght-560"
+          className="text-[15px] wght-560"
           style={{ color: `color-mix(in srgb, ${eyebrowColor} 60%, var(--color-fg))` }}
         >
           {eyebrow}
         </p>
       )}
       <p
-        className={`${TITLE_SIZE[size]} ${eyebrow ? "mt-4" : ""} wght-620 text-[var(--color-apple-ink)]`}
-        style={{ letterSpacing: "-0.012em" }}
+        className={`${TITLE_SIZE[size]} ${eyebrow ? "mt-1" : ""} wght-620 text-[var(--color-apple-ink)]`}
       >
         {title}
       </p>
       {sub && (
-        <p
-          className="mx-auto mt-3 max-w-[460px] text-[14px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]"
-          style={{ letterSpacing: "-0.022em" }}
-        >
+        <p className="mt-1.5 max-w-[460px] text-[16px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]">
           {sub}
         </p>
       )}
       {(ctaPrimary || ctaSecondary) && (
-        <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
+        <div className="mt-6 flex flex-wrap gap-2">
           {ctaPrimary && (
-            <Link
-              href={ctaPrimary.href}
-              className={CTA_CLASS[ctaPrimary.tone ?? "primary"]}
-              style={{ letterSpacing: "-0.012em" }}
-            >
+            <Link href={ctaPrimary.href} className={CTA_CLASS[ctaPrimary.tone ?? "primary"]}>
               {ctaPrimary.label}
             </Link>
           )}
           {ctaSecondary && (
-            <Link
-              href={ctaSecondary.href}
-              className={CTA_CLASS[ctaSecondary.tone ?? "ghost"]}
-              style={{ letterSpacing: "-0.012em" }}
-            >
+            <Link href={ctaSecondary.href} className={CTA_CLASS[ctaSecondary.tone ?? "ghost"]}>
               {ctaSecondary.label}
             </Link>
           )}

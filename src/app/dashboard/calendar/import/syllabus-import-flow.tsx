@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import plain from "@/components/plain.module.css";
 import { clientErrorMessage } from "@/lib/client-error";
 import { useJob } from "@/lib/hooks/use-job";
 
@@ -277,9 +278,9 @@ function ProgressBar({ phase }: { phase: Phase }) {
           return (
             <li key={s.id} className="flex flex-1 items-center gap-2">
               <span
-                className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] wght-700 tabular-nums transition-colors ${
+                className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[13px] wght-700 tabular-nums transition-colors ${
                   active
-                    ? "bg-[var(--color-apple-ink)] text-white"
+                    ? "bg-action text-on-action"
                     : done
                       ? "bg-action text-on-action"
                       : "bg-white text-[var(--color-apple-muted)]"
@@ -288,14 +289,13 @@ function ProgressBar({ phase }: { phase: Phase }) {
                 {done ? "✓" : idx + 1}
               </span>
               <span
-                className={`text-[12.5px] wght-560 ${
+                className={`text-[14px] wght-560 ${
                   active
                     ? "text-[var(--color-apple-ink)]"
                     : done
                       ? "text-[var(--color-apple-muted)]"
                       : "text-[var(--color-apple-muted)]"
                 }`}
-                style={{ letterSpacing: "-0.012em" }}
               >
                 {s.label}
               </span>
@@ -336,41 +336,17 @@ function UploadCard({
 
   return (
     <section className="mt-10 fade-up fade-up-3 sm:mt-12">
-      <div
-        className="relative overflow-hidden rounded-[18px] bg-white p-7 sm:p-10"
-        style={{
-          backgroundImage:
-            "radial-gradient(560px 220px at 0% 0%, rgba(0,113,227,0.05), transparent 70%), radial-gradient(420px 220px at 100% 100%, rgba(160,139,196,0.06), transparent 70%)",
-        }}
-      >
-        <h2
-          className="relative text-[20px] wght-620 text-[var(--color-apple-ink)] sm:text-[22px]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
-          강의계획서 파일을 올려주세요
-        </h2>
-        <p
-          className="mt-3 text-[14px] leading-[1.6] wght-450 text-[var(--color-apple-muted)] sm:text-[15px]"
-          style={{ letterSpacing: "-0.022em" }}
-        >
-          PDF, HWP, HWPX, DOCX, 이미지 다 받아요. 본문에서 시험·과제·발표 일정 후보를 정리해드려요.
-          학기는 따로 입력할 필요 없어요.
+      <div>
+        <h2 className={plain.title}>강의계획서 파일을 올려주세요</h2>
+        <p className="mt-3 text-[16px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]">
+          시험, 과제, 발표 날짜를 찾아 와요. 저장하기 전에 하나씩 확인할 수 있어요.
         </p>
 
         <label
           onDragOver={(e) => e.preventDefault()}
           onDrop={onDrop}
-          className="group relative mt-7 flex min-h-[180px] cursor-pointer flex-col items-center justify-center gap-3 overflow-hidden rounded-[14px] border border-dashed border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)] px-6 py-10 transition-colors hover:border-[var(--color-apple-action)]"
+          className="group relative mt-7 flex min-h-[180px] cursor-pointer flex-col items-center justify-center gap-3 overflow-hidden rounded-[20px] bg-group px-6 py-10 transition-colors"
         >
-          {/* 호버 시 옅은 블루 글로우 — 중앙에서 퍼져나감 */}
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-            style={{
-              background:
-                "radial-gradient(360px 180px at 50% 50%, rgba(0,113,227,0.08), transparent 70%)",
-            }}
-          />
           <input
             type="file"
             accept=".pdf,.docx,.xlsx,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp,.hwp,.hwpx"
@@ -380,26 +356,20 @@ function UploadCard({
           />
           {file ? (
             <div className="relative flex flex-col items-center gap-1">
-              <span
-                className="text-[15px] wght-560 text-[var(--color-apple-ink)]"
-                style={{ letterSpacing: "-0.012em" }}
-              >
+              <span className="text-[16px] wght-560 text-[var(--color-apple-ink)]">
                 {file.name}
               </span>
-              <span className="text-[12px] wght-450 tabular-nums text-[var(--color-apple-muted)]">
-                {formatSize(file.size)} · 다른 파일을 끌어다 놓으면 교체돼요
+              <span className="text-[15px] wght-450 tabular-nums text-[var(--color-apple-muted)]">
+                {formatSize(file.size)}, 다시 누르면 다른 파일로 바꿔요
               </span>
             </div>
           ) : (
             <div className="relative flex flex-col items-center gap-1.5">
-              <span
-                className="text-[15px] wght-560 text-[var(--color-apple-ink)]"
-                style={{ letterSpacing: "-0.012em" }}
-              >
-                여기에 끌어다 놓거나 클릭해서 선택
+              <span className="text-[16px] wght-560 text-[var(--color-apple-ink)]">
+                파일 고르기
               </span>
-              <span className="text-[12px] wght-450 text-[var(--color-apple-muted)]">
-                PDF · HWP · DOCX · 이미지
+              <span className="text-[15px] wght-450 text-[var(--color-apple-muted)]">
+                PDF, 한글, 워드, 사진
               </span>
             </div>
           )}
@@ -410,15 +380,13 @@ function UploadCard({
             type="button"
             onClick={onSubmit}
             disabled={!file || extracting}
-            className="inline-flex h-[48px] items-center rounded-full bg-action px-7 text-[15px] wght-560 text-on-action transition-all hover:opacity-90 active:scale-[0.97] disabled:opacity-50"
-            style={{ letterSpacing: "-0.012em" }}
+            className={plain.main}
           >
             {extracting ? "분석하고 있어요…" : "강의계획서 분석하기"}
-            {!extracting && <span className="ml-1.5">→</span>}
           </button>
 
           {extracting && (
-            <span className="text-[12.5px] wght-450 text-[var(--color-apple-muted)]">
+            <span className="text-[15px] wght-450 text-[var(--color-apple-muted)]">
               보통 15~40초 정도 걸려요
             </span>
           )}
@@ -484,34 +452,25 @@ function ReviewSection({
 
       <section className="mt-8">
         <div className="flex items-baseline justify-between gap-3">
-          <h2
-            className="text-[22px] wght-620 text-[var(--color-apple-ink)] sm:text-[24px]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
+          <h2 className="text-[22px] wght-620 text-[var(--color-apple-ink)] sm:text-[24px]">
             찾은 일정
           </h2>
-          <span
-            className="text-[12px] wght-450 tabular-nums text-[var(--color-apple-muted)]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
+          <span className="text-[15px] wght-450 tabular-nums text-[var(--color-apple-muted)]">
             {keepIds.size}/{editing.length} 선택됨
           </span>
         </div>
 
-        <p
-          className="mt-3 text-[13.5px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]"
-          style={{ letterSpacing: "-0.022em" }}
-        >
+        <p className="mt-3 text-[16px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]">
           잘못 잡힌 건 체크 풀고, 날짜·제목은 클릭해서 수정할 수 있어요.
         </p>
 
         {weekdayMismatches.length > 0 && (
-          <div className="mt-5 rounded-[14px] border border-[var(--color-tint-assign-ink)]/15 bg-[var(--color-tint-assign)] px-5 py-4 sm:flex sm:items-center sm:justify-between sm:gap-4">
+          <div className="mt-5 rounded-[20px] border-[var(--color-tint-assign-ink)]/15 bg-[var(--color-tint-assign)] px-5 py-4 sm:flex sm:items-center sm:justify-between sm:gap-4">
             <div>
-              <p className="text-[13px] wght-700 text-[var(--color-tint-assign-ink)]">
+              <p className="text-[16px] wght-700 text-[var(--color-tint-assign-ink)]">
                 강의 요일과 다른 일정이 {weekdayMismatches.length}개 있어요.
               </p>
-              <p className="mt-1 text-[12.5px] leading-[1.55] wght-450 text-[var(--color-tint-assign-ink)]/80">
+              <p className="mt-1 text-[15px] leading-[1.55] wght-450 text-[var(--color-tint-assign-ink)]/80">
                 주차표를 읽을 때 학기 시작일로 밀린 후보일 수 있어요. 저장하기 전에 강의 요일로 맞출
                 수 있습니다.
               </p>
@@ -519,8 +478,7 @@ function ReviewSection({
             <button
               type="button"
               onClick={onAlignCourseDay}
-              className="mt-3 inline-flex h-9 shrink-0 items-center rounded-full bg-white px-4 text-[12.5px] wght-700 text-[var(--color-tint-assign-ink)] shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-transform active:scale-[0.98] sm:mt-0"
-              style={{ letterSpacing: "-0.012em" }}
+              className="mt-3 inline-flex h-9 shrink-0 items-center rounded-[16px] bg-white px-4 text-[15px] wght-700 text-[var(--color-tint-assign-ink)] transition-transform active:scale-[0.98] sm:mt-0"
             >
               강의 요일로 맞추기
             </button>
@@ -529,35 +487,20 @@ function ReviewSection({
 
         {/* confidence 카운터·필터 — 6건 이상일 때만 표시(노이즈 방지) */}
         {editing.length >= 6 && (
-          <div
-            className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-full bg-white px-4 py-2.5 text-[12px] wght-450 text-[var(--color-apple-muted)]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 py-1 text-[15px] wght-450 text-[var(--color-apple-muted)]">
             <div className="flex items-center gap-3">
               {dist.high > 0 && (
                 <span className="inline-flex items-center gap-1.5 text-[var(--color-apple-success)]">
-                  <span
-                    aria-hidden
-                    className="inline-block h-3 w-[2px] rounded-full bg-[var(--color-apple-success)]"
-                  />
                   확실 {dist.high}
                 </span>
               )}
               {dist.mid > 0 && (
                 <span className="inline-flex items-center gap-1.5 text-[var(--color-apple-warn-ink)]">
-                  <span
-                    aria-hidden
-                    className="inline-block h-3 w-[2px] rounded-full bg-[var(--color-apple-warn-ink)]"
-                  />
                   확인 필요 {dist.mid}
                 </span>
               )}
               {dist.low > 0 && (
                 <span className="inline-flex items-center gap-1.5 text-[var(--color-urgent-strong)]">
-                  <span
-                    aria-hidden
-                    className="inline-block h-3 w-[2px] rounded-full bg-[var(--color-urgent)]"
-                  />
                   추정 {dist.low}
                 </span>
               )}
@@ -569,8 +512,8 @@ function ReviewSection({
                 aria-pressed={onlyLow}
                 className={
                   onlyLow
-                    ? "rounded-full bg-[var(--color-apple-ink)] px-3 py-1 text-[11.5px] wght-560 text-white"
-                    : "rounded-full border border-[var(--color-apple-hairline)] bg-white px-3 py-1 text-[11.5px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:bg-[var(--color-apple-pearl)]"
+                    ? "rounded-[16px] bg-action px-3 py-1 text-[13px] wght-560 text-on-action"
+                    : "rounded-[16px] bg-group px-3 py-1 text-[13px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:bg-[var(--color-apple-pearl)]"
                 }
               >
                 {onlyLow ? "전체 보기" : `검수 필요만 (${needsReview})`}
@@ -585,7 +528,7 @@ function ReviewSection({
           <div className="mt-7 flex flex-col gap-8">
             {grouped.map(({ month, events }) => (
               <div key={month}>
-                <p className="text-[11px] wght-560 text-[var(--color-apple-muted)]">{month}</p>
+                <p className="text-[15px] wght-560 text-[var(--color-apple-muted)]">{month}</p>
                 <ul className="mt-3 overflow-hidden rounded-[16px] bg-white">
                   {events.map(({ event, idx }, listIdx) => (
                     <li
@@ -639,34 +582,20 @@ function CourseCard({ course }: { course: ExtractedCourse }) {
   }
 
   return (
-    <section
-      className="relative overflow-hidden rounded-[18px] bg-white p-7 sm:p-9"
-      style={{
-        backgroundImage:
-          "radial-gradient(640px 260px at 100% 0%, rgba(122,166,214,0.10), transparent 70%), radial-gradient(420px 200px at 0% 100%, rgba(255,179,138,0.06), transparent 70%)",
-      }}
-    >
-      <p className="relative text-[11px] wght-560 text-[var(--color-apple-muted)]">과목</p>
-      <h3
-        className="relative mt-2 text-[26px] wght-620 text-[var(--color-apple-ink)] sm:text-[30px]"
-        style={{ letterSpacing: "-0.012em" }}
-      >
-        {course.name}.
+    <section>
+      <p className="relative text-[15px] wght-560 text-[var(--color-apple-muted)]">과목</p>
+      <h3 className="relative mt-2 text-[26px] wght-620 text-[var(--color-apple-ink)] sm:text-[30px]">
+        {course.name}
       </h3>
 
       {meta.length > 0 && (
         <dl className="relative mt-6 grid gap-x-8 gap-y-3 sm:grid-cols-2">
           {meta.map((item) => (
             <div key={item.label} className="flex items-baseline gap-3">
-              <dt className="w-16 shrink-0 text-[11px] wght-560 text-[var(--color-apple-muted)]">
+              <dt className="w-16 shrink-0 text-[15px] wght-560 text-[var(--color-apple-muted)]">
                 {item.label}
               </dt>
-              <dd
-                className="text-[13.5px] wght-450 text-[var(--color-apple-ink)]"
-                style={{ letterSpacing: "-0.012em" }}
-              >
-                {item.value}
-              </dd>
+              <dd className="text-[16px] wght-450 text-[var(--color-apple-ink)]">{item.value}</dd>
             </div>
           ))}
         </dl>
@@ -695,14 +624,14 @@ function EventRow({
       // 모바일(<sm): date column 72→56px·left padding 5→4·gap 4→3로 줄여 본문 폭 확보 (360px 기준 +28px 본문).
       // sm+: 종전 4열 grid 유지.
       className={`grid grid-cols-[20px_56px_1fr_auto] items-baseline gap-x-3 gap-y-1.5 px-4 py-4 transition-colors sm:grid-cols-[24px_88px_1fr_auto] sm:gap-x-4 sm:px-7 sm:py-5 ${
-        kept ? "bg-white" : "bg-[var(--color-apple-pearl)] opacity-60"
+        kept ? "bg-white" : "bg-group opacity-60"
       }`}
     >
       <button
         type="button"
         onClick={onToggle}
         aria-label={kept ? "이 일정 빼기" : "이 일정 등록"}
-        className={`mt-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-[11px] wght-700 transition-colors ${
+        className={`mt-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[16px] text-[13px] wght-700 transition-colors ${
           kept
             ? "border-action bg-action text-on-action"
             : "border-[var(--color-apple-hairline)] bg-white text-transparent"
@@ -716,17 +645,16 @@ function EventRow({
         value={isoToDate(event.startsAt)}
         onChange={(e) => onUpdate({ startsAt: dateToIso(e.target.value, event.startsAt) })}
         disabled={!kept}
-        className="self-start text-[13px] wght-560 tabular-nums text-[var(--color-apple-ink)] outline-none disabled:cursor-default"
-        style={{ letterSpacing: "-0.012em" }}
+        className="self-start text-[16px] wght-560 tabular-nums text-[var(--color-apple-ink)] outline-none disabled:cursor-default"
       />
 
       <div className="min-w-0 flex flex-col gap-1.5">
         <div className="flex flex-wrap items-baseline gap-2">
-          <span className="text-[10.5px] wght-700" style={{ color: KIND_TONE[event.kind] }}>
+          <span className="text-[15px] wght-700" style={{ color: KIND_TONE[event.kind] }}>
             {KIND_LABEL[event.kind]}
           </span>
           {event.weightPercent != null && (
-            <span className="text-[10.5px] wght-450 tabular-nums text-[var(--color-apple-muted)]">
+            <span className="text-[15px] wght-450 tabular-nums text-[var(--color-apple-muted)]">
               비중 {event.weightPercent}%
             </span>
           )}
@@ -736,27 +664,23 @@ function EventRow({
           value={event.title}
           onChange={(e) => onUpdate({ title: e.target.value })}
           disabled={!kept}
-          className="bg-transparent text-[14.5px] wght-560 text-[var(--color-apple-ink)] outline-none focus:bg-[var(--color-apple-pearl)] focus:px-2 focus:py-1 focus:rounded disabled:cursor-default"
-          style={{ letterSpacing: "-0.012em" }}
+          className="bg-transparent text-[16px] wght-560 text-[var(--color-apple-ink)] outline-none focus:bg-[var(--color-apple-pearl)] focus:px-2 focus:py-1 focus:rounded disabled:cursor-default"
         />
         {event.notes && (
-          <p
-            className="text-[12px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]"
-            style={{ letterSpacing: "-0.022em" }}
-          >
+          <p className="text-[15px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
             {event.notes}
           </p>
         )}
         {kept && weekdayMismatch && (
-          <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-[10px] bg-[var(--color-tint-assign)] px-3 py-2">
-            <span className="text-[11.5px] wght-560 text-[var(--color-tint-assign-ink)]">
+          <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-[16px] bg-[var(--color-tint-assign)] px-3 py-2">
+            <span className="text-[15px] wght-560 text-[var(--color-tint-assign-ink)]">
               강의는 {weekdayMismatch.expected}요일인데, 이 일정은 {weekdayMismatch.actual}
               요일이에요.
             </span>
             <button
               type="button"
               onClick={onAlignCourseDay}
-              className="rounded-full bg-white px-2.5 py-1 text-[11px] wght-700 text-[var(--color-tint-assign-ink)]"
+              className="rounded-[16px] bg-white px-2.5 py-1 text-[15px] wght-700 text-[var(--color-tint-assign-ink)]"
             >
               맞추기
             </button>
@@ -781,11 +705,11 @@ function ConfidenceBadge({ value }: { value: number }) {
         : "text-[var(--color-urgent-strong)]";
   const label = tone === "high" ? "확실" : tone === "mid" ? "확인 필요" : "추정";
   return (
-    <span className={`inline-flex items-center gap-1 text-[10.5px] wght-560 ${cls}`}>
+    <span className={`inline-flex items-center gap-1 text-[13px] wght-560 ${cls}`}>
       <span aria-hidden className="tabular-nums">
         {Math.round(value * 100)}%
       </span>
-      <span className="hidden sm:inline">·</span>
+
       <span className="hidden sm:inline">{label}</span>
     </span>
   );
@@ -794,16 +718,10 @@ function ConfidenceBadge({ value }: { value: number }) {
 function EmptyEvents() {
   return (
     <div className="mt-7 rounded-[18px] bg-white px-7 py-12 text-center sm:py-16">
-      <p
-        className="text-[16px] wght-620 text-[var(--color-apple-ink)]"
-        style={{ letterSpacing: "-0.012em" }}
-      >
+      <p className="text-[16px] wght-620 text-[var(--color-apple-ink)]">
         본문에서 일정을 못 찾았어요
       </p>
-      <p
-        className="mt-2 text-[13px] wght-450 text-[var(--color-apple-muted)]"
-        style={{ letterSpacing: "-0.022em" }}
-      >
+      <p className="mt-2 text-[16px] wght-450 text-[var(--color-apple-muted)]">
         다른 강의계획서를 올려주시거나, 캘린더에서 직접 추가해 주세요.
       </p>
     </div>
@@ -815,16 +733,11 @@ function ActionFooter({ keepCount, onConfirm }: { keepCount: number; onConfirm: 
     <div className="sticky bottom-[calc(80px+env(safe-area-inset-bottom)+var(--jobs-dock-h,0px))] mt-10 flex gap-3 md:bottom-[calc(24px+var(--jobs-dock-h,0px))]">
       <Link
         href="/dashboard/calendar"
-        className="inline-flex h-[48px] flex-1 items-center justify-center rounded-full bg-white px-6 text-[14px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:bg-[var(--color-apple-pearl)]"
+        className="inline-flex h-[48px] flex-1 items-center justify-center rounded-[16px] bg-white px-6 text-[16px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:bg-[var(--color-apple-pearl)]"
       >
         취소
       </Link>
-      <button
-        type="button"
-        onClick={onConfirm}
-        disabled={keepCount === 0}
-        className="inline-flex h-[48px] flex-[2] items-center justify-center gap-1.5 rounded-full bg-action px-6 text-[15px] wght-560 text-on-action transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-      >
+      <button type="button" onClick={onConfirm} disabled={keepCount === 0} className={plain.main}>
         {keepCount === 0 ? "등록할 일정을 골라주세요" : `${keepCount}개 일정 등록`}
         {keepCount > 0 && <span>→</span>}
       </button>
@@ -836,7 +749,7 @@ function ActionFooter({ keepCount, onConfirm }: { keepCount: number; onConfirm: 
 
 function ErrorBanner({ message }: { message: string }) {
   return (
-    <div className="mt-6 fade-up rounded-[14px] bg-[var(--color-urgent-soft)] px-5 py-4 text-[13px] wght-560 text-[var(--color-urgent-strong)]">
+    <div className="mt-6 fade-up rounded-[16px] bg-[var(--color-urgent-soft)] px-5 py-4 text-[16px] wght-560 text-[var(--color-urgent-strong)]">
       {message}
     </div>
   );
@@ -844,11 +757,8 @@ function ErrorBanner({ message }: { message: string }) {
 
 function SavingCard() {
   return (
-    <div className="mt-10 rounded-[18px] bg-white p-10 text-center fade-up fade-up-3">
-      <p
-        className="text-[16px] wght-560 text-[var(--color-apple-ink)]"
-        style={{ letterSpacing: "-0.012em" }}
-      >
+    <div className="mt-10 fade-up fade-up-3">
+      <p className="text-[16px] wght-560 text-[var(--color-apple-ink)]">
         일정을 캘린더에 박고 있어요…
       </p>
     </div>
@@ -870,29 +780,19 @@ function DoneCard({
 }) {
   const skippedTotal = skippedClassOverlap + skippedDuplicates;
   return (
-    <div
-      className="relative mt-10 overflow-hidden rounded-[18px] bg-white p-10 text-center fade-up fade-up-3 sm:p-14"
-      style={{
-        backgroundImage:
-          "radial-gradient(640px 320px at 50% 0%, rgba(52,199,89,0.10), transparent 70%), radial-gradient(420px 220px at 100% 100%, rgba(122,166,214,0.06), transparent 70%)",
-      }}
-    >
-      <span
-        aria-hidden
-        className="relative mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full bg-[var(--color-apple-success)] text-[20px] wght-700 text-white"
-      >
-        ✓
-      </span>
-      <p
-        className="relative mt-5 text-[20px] wght-620 text-[var(--color-apple-ink)] sm:text-[24px]"
-        style={{ letterSpacing: "-0.012em" }}
-      >
-        등록 완료.
+    <div className="mt-12 fade-up fade-up-3">
+      {/* biome-ignore lint/performance/noImgElement: small pre-sized local picture */}
+      <img
+        src="/arch/blue-s.webp"
+        alt=""
+        width={200}
+        height={200}
+        className="-ml-3 h-auto w-[160px]"
+      />
+      <p className="mt-3 text-[28px] wght-700 leading-9 tracking-[-0.045em] text-fg">
+        일정을 넣었어요
       </p>
-      <p
-        className="relative mt-2 text-[14px] wght-450 text-[var(--color-apple-muted)]"
-        style={{ letterSpacing: "-0.022em" }}
-      >
+      <p className="relative mt-2 text-[16px] wght-450 text-[var(--color-apple-muted)]">
         {courseName ? `"${courseName}"` : "강의"}에 일정{" "}
         <span className="wght-620 tabular-nums text-[var(--color-apple-ink)]">
           {insertedEvents}
@@ -900,10 +800,7 @@ function DoneCard({
         개를 캘린더에 넣었어요.
       </p>
       {skippedTotal > 0 && (
-        <p
-          className="relative mt-2 text-[12.5px] wght-560 text-[var(--color-apple-muted)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+        <p className="relative mt-2 text-[15px] wght-560 text-[var(--color-apple-muted)]">
           중복 정리로 {skippedTotal}개는 자동으로 제외했어요
           {skippedClassOverlap > 0 ? ` (수업 중복 ${skippedClassOverlap}개` : ""}
           {skippedClassOverlap > 0 && skippedDuplicates > 0 ? ", " : ""}
@@ -912,20 +809,13 @@ function DoneCard({
         </p>
       )}
 
-      <div className="relative mt-7 flex flex-wrap items-center justify-center gap-2">
-        <button
-          type="button"
-          onClick={onGoCalendar}
-          className="inline-flex h-10 items-center gap-1.5 rounded-full bg-action px-5 text-[13px] wght-620 text-on-action transition-colors hover:opacity-90"
-          style={{ letterSpacing: "-0.012em" }}
-        >
-          캘린더에서 보기
-          <span aria-hidden>→</span>
+      <div className="relative mt-7 flex flex-wrap items-center gap-2">
+        <button type="button" onClick={onGoCalendar} className={plain.main}>
+          일정 보기
         </button>
         <Link
           href="/dashboard/calendar/import"
-          className="inline-flex h-10 items-center rounded-full bg-white px-4 text-[13px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:bg-[var(--color-apple-pearl)]"
-          style={{ letterSpacing: "-0.012em" }}
+          className={`${plain.button} inline-flex items-center`}
         >
           다른 강의계획서 올리기
         </Link>

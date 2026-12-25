@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
+import plain from "@/components/plain.module.css";
 import { type RailStep, StepRail } from "@/components/step-rail";
 import {
   cancelLectureUpload,
@@ -75,7 +76,7 @@ export function LectureUploadCard({ upload }: { upload: LectureUploadState }) {
   const percent = percentOf(upload);
   const failed = upload.phase === "failed";
   return (
-    <section className="glass-card p-5 text-fg sm:p-8" aria-label="녹음 올리기 진행">
+    <section className="text-fg" aria-label="녹음 올리기 진행">
       <StepRail
         steps={lectureSteps("upload", upload.uploadAudio)}
         label="녹음 정리 단계"
@@ -117,18 +118,14 @@ export function LectureUploadCard({ upload }: { upload: LectureUploadState }) {
       {upload.phase !== "starting" ? (
         <div className="mt-4 flex flex-wrap gap-2">
           {failed ? (
-            <button
-              type="button"
-              onClick={retryLectureUpload}
-              className="inline-flex min-h-11 items-center rounded-lg bg-action px-4 text-sm font-semibold text-on-action"
-            >
+            <button type="button" onClick={retryLectureUpload} className={plain.main}>
               {upload.uploaded || !upload.uploadAudio ? "다시 시도" : "다시 올리기"}
             </button>
           ) : null}
           <button
             type="button"
             onClick={cancelLectureUpload}
-            className="min-h-11 rounded-lg px-3 text-sm text-fg-muted hover:bg-surface"
+            className="min-h-11 rounded-[16px] px-3 text-sm text-fg-muted hover:bg-surface"
           >
             {failed ? "그만두기" : "올리기 취소"}
           </button>

@@ -103,7 +103,7 @@ function JumpButton({
       className="group inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-full glass-lens text-fg transition-[transform,opacity] hover:bg-surface-strong active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-apple-action)] lg:w-auto lg:px-4"
     >
       {children}
-      <span className="hidden text-[15px] wght-620 lg:inline">{label}</span>
+      <span className="hidden text-[16px] wght-620 lg:inline">{label}</span>
     </button>
   );
 }

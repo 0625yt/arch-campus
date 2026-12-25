@@ -47,13 +47,12 @@ export default async function HistoryDetailPage({ params }: { params: Promise<{ 
         <header className="fade-up flex items-baseline justify-between gap-3">
           <Link
             href="/dashboard/history"
-            className="group inline-flex items-baseline gap-1 text-[12px] wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
-            style={{ letterSpacing: "-0.012em" }}
+            className="group inline-flex items-baseline gap-1 text-[15px] wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
           >
             <span className="transition-transform group-hover:-translate-x-0.5">‹</span>
             기록
           </Link>
-          <span className="text-[11px] wght-560 text-[var(--color-apple-muted)]">
+          <span className="text-[15px] wght-560 text-[var(--color-apple-muted)]">
             {createdAtLabel}
           </span>
         </header>

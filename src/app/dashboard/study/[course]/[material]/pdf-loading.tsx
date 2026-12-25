@@ -6,7 +6,7 @@ export function PdfLoading() {
         aria-hidden
         className="aspect-[1/1.414] max-h-[80%] w-full animate-pulse rounded-[8px] bg-group motion-reduce:animate-none"
       />
-      <p className="text-[15px] wght-450 text-[var(--color-apple-muted)]">PDF 불러오는 중…</p>
+      <p className="text-[16px] wght-450 text-[var(--color-apple-muted)]">PDF 불러오는 중…</p>
     </div>
   );
 }

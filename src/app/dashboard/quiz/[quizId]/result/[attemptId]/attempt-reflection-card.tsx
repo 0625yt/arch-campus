@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import plain from "@/components/plain.module.css";
+import form from "@/components/tool-form.module.css";
 import { clientErrorMessage } from "@/lib/client-error";
 import type { AttemptReflection, AttemptReflectionCause } from "@/lib/data/attempt-reflections";
 
@@ -60,31 +62,13 @@ export function AttemptReflectionCard({
   }
 
   return (
-    <section
-      id="reflection"
-      className="scroll-mt-24 mb-6 overflow-hidden rounded-[24px] border border-[color:rgba(57,92,160,0.18)] bg-[linear-gradient(135deg,rgba(238,244,255,0.96),rgba(255,255,255,0.96)_55%,rgba(238,250,246,0.94))] shadow-[0_24px_70px_rgba(32,67,128,0.08)] fade-up"
-    >
-      <div className="border-b border-[color:rgba(57,92,160,0.12)] p-6 sm:p-7">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-[11px] font-semibold text-[var(--color-apple-action)]">
-              After action review
-            </p>
-            <h2 className="mt-2 text-[21px] font-semibold tracking-[-0.025em] text-[var(--color-apple-ink)]">
-              다음 시험을 바꾸는 60초 회고
-            </h2>
-            <p className="mt-2 text-[13px] leading-6 text-[var(--color-apple-muted)]">
-              점수보다 원인을 남기면 다음 복습에서 같은 실수를 줄일 수 있어요.
-            </p>
-          </div>
-          <div className="flex gap-2">
-            <Metric label="정답률" value={`${ratio}%`} />
-            <Metric label="취약 주제" value={weakTopics[0] ?? "없음"} />
-          </div>
-        </div>
-      </div>
-
-      <div className="grid gap-6 p-6 sm:p-7 lg:grid-cols-2">
+    <section id="reflection" className="mb-10 scroll-mt-24 fade-up">
+      <h2 className={plain.title}>60초 회고</h2>
+      <p className={plain.lead}>
+        정답률 {ratio}%{weakTopics[0] && `, 약한 주제는 ${weakTopics[0]}`}. 틀린 이유를 남기면 다음
+        복습이 쉬워져요.
+      </p>
+      <div className="mt-7 grid gap-8 lg:grid-cols-2">
         <RatingField
           legend="풀기 전 준비됐다고 느꼈나요?"
           value={readiness}
@@ -107,10 +91,8 @@ export function AttemptReflectionCard({
         />
 
         <fieldset className="lg:col-span-2">
-          <legend className="text-[13px] font-semibold text-[var(--color-apple-ink)]">
-            막힌 이유를 골라주세요
-          </legend>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <legend className="text-[16px] wght-620 text-fg">막힌 이유</legend>
+          <div className={`${plain.chips} mt-3`}>
             {CAUSE_OPTIONS.map((option) => {
               const selected = causes.includes(option.value);
               return (
@@ -119,11 +101,7 @@ export function AttemptReflectionCard({
                   type="button"
                   aria-pressed={selected}
                   onClick={() => toggleCause(option.value)}
-                  className={`rounded-full border px-3.5 py-2 text-[12.5px] font-medium transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-apple-action)] ${
-                    selected
-                      ? "border-action bg-action text-on-action"
-                      : "border-[var(--color-apple-hairline)] bg-white/80 text-[var(--color-apple-muted)] hover:border-[color:rgba(37,99,235,0.35)] hover:text-[var(--color-apple-ink)]"
-                  }`}
+                  className={plain.chip}
                 >
                   {option.label}
                 </button>
@@ -133,9 +111,7 @@ export function AttemptReflectionCard({
         </fieldset>
 
         <label className="lg:col-span-2">
-          <span className="text-[13px] font-semibold text-[var(--color-apple-ink)]">
-            다음에 바꿀 한 가지
-          </span>
+          <span className="text-[16px] wght-620 text-fg">다음에 바꿀 한 가지</span>
           <input
             value={nextAction}
             maxLength={500}
@@ -144,12 +120,12 @@ export function AttemptReflectionCard({
               setStatus("idle");
             }}
             placeholder="예: 금요일 저녁에 2단원 오답 10개를 다시 푼다"
-            className="mt-3 h-12 w-full rounded-[15px] border border-[var(--color-apple-hairline)] bg-white/90 px-4 text-[13px] text-[var(--color-apple-ink)] outline-none transition focus:border-[var(--color-apple-action)] focus:ring-4 focus:ring-[color:rgba(37,99,235,0.08)]"
+            className={`${form.field} mt-3 w-full`}
           />
         </label>
 
         <label className="lg:col-span-2">
-          <span className="text-[13px] font-semibold text-[var(--color-apple-ink)]">짧은 메모</span>
+          <span className="text-[16px] wght-620 text-fg">짧은 메모</span>
           <textarea
             value={notes}
             maxLength={2000}
@@ -159,12 +135,12 @@ export function AttemptReflectionCard({
               setStatus("idle");
             }}
             placeholder="헷갈린 개념, 시험 중 느낀 점을 자유롭게 적어두세요."
-            className="mt-3 w-full resize-y rounded-[15px] border border-[var(--color-apple-hairline)] bg-white/90 px-4 py-3 text-[13px] leading-6 text-[var(--color-apple-ink)] outline-none transition focus:border-[var(--color-apple-action)] focus:ring-4 focus:ring-[color:rgba(37,99,235,0.08)]"
+            className={`${form.field} mt-3 w-full`}
           />
         </label>
 
         <div className="flex flex-wrap items-center justify-between gap-3 lg:col-span-2">
-          <p aria-live="polite" className="text-[12px] text-[var(--color-apple-muted)]">
+          <p aria-live="polite" className="text-[15px] text-[var(--color-apple-muted)]">
             {status === "saved" && "저장됐어요. 다음 복습 전에 다시 볼 수 있어요."}
             {status === "error" && (
               <span className="text-[var(--color-urgent-strong)]">{error}</span>
@@ -175,7 +151,7 @@ export function AttemptReflectionCard({
             type="button"
             disabled={status === "saving"}
             onClick={save}
-            className="inline-flex h-11 items-center justify-center rounded-full bg-action px-6 text-[13px] font-semibold text-on-action transition hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(15,23,42,0.2)] disabled:cursor-wait disabled:opacity-60"
+            className={plain.main}
           >
             {status === "saving"
               ? "저장 중…"
@@ -204,7 +180,7 @@ function RatingField({
 }) {
   return (
     <fieldset>
-      <legend className="text-[13px] font-semibold text-[var(--color-apple-ink)]">{legend}</legend>
+      <legend className="text-[16px] wght-620 text-fg">{legend}</legend>
       <div className="mt-3 grid grid-cols-5 gap-2">
         {[1, 2, 3, 4, 5].map((rating) => (
           <button
@@ -213,31 +189,16 @@ function RatingField({
             aria-pressed={value === rating}
             aria-label={`${rating}점`}
             onClick={() => onChange(rating)}
-            className={`h-10 rounded-[13px] border text-[13px] font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-apple-action)] ${
-              value === rating
-                ? "border-action bg-action text-on-action"
-                : "border-[var(--color-apple-hairline)] bg-white/80 text-[var(--color-apple-muted)] hover:border-[color:rgba(37,99,235,0.35)]"
-            }`}
+            className={`${form.choice} h-14 text-[19px] wght-620`}
           >
             {rating}
           </button>
         ))}
       </div>
-      <div className="mt-1.5 flex justify-between text-[10.5px] text-[var(--color-apple-muted)]">
+      <div className="mt-1.5 flex justify-between text-[15px] text-[var(--color-apple-muted)]">
         <span>{low}</span>
         <span>{high}</span>
       </div>
     </fieldset>
-  );
-}
-
-function Metric({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-[86px] rounded-[15px] border border-white/80 bg-white/72 px-3 py-2.5 backdrop-blur">
-      <p className="text-[9.5px] font-semibold text-[var(--color-apple-muted)]">{label}</p>
-      <p className="mt-1 max-w-[116px] truncate text-[13px] font-semibold text-[var(--color-apple-ink)]">
-        {value}
-      </p>
-    </div>
   );
 }

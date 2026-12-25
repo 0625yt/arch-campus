@@ -1,14 +1,5 @@
 "use client";
-import {
-  ArrowRight,
-  CalendarDays,
-  Check,
-  ChevronDown,
-  ClipboardList,
-  PencilLine,
-  Plus,
-  SlidersHorizontal,
-} from "lucide-react";
+import { Check, ChevronDown, Plus, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -372,7 +363,7 @@ export function ExamEditor({
             (formatComposition?.ok
               ? QUIZ_KINDS.filter((kind) => formatComposition.counts[kind] > 0)
                   .map((kind) => `${KIND_LABELS[kind]} ${formatComposition.counts[kind]}문항`)
-                  .join(" · ")
+                  .join(", ")
               : "");
           return (
             <>
@@ -433,7 +424,7 @@ export function ExamEditor({
                       }
                       onClick={save}
                     >
-                      설정 저장 <Check size={17} aria-hidden />
+                      설정 저장
                     </button>
                   )}
                   {!dirty && !needsImport && profile.items.length > 0 && (
@@ -442,7 +433,7 @@ export function ExamEditor({
                       className={styles.primary}
                       onClick={() => setPanel("practice")}
                     >
-                      연습 문제 준비하기 <ArrowRight size={16} aria-hidden />
+                      연습 문제 준비하기
                     </button>
                   )}
                   {!dirty && !needsImport && !profile.items.length && !materials.length && (
@@ -450,7 +441,7 @@ export function ExamEditor({
                       className={styles.primaryLink}
                       href={`/dashboard/study/${courseId}#upload-zone`}
                     >
-                      수업 자료 추가 <ArrowRight size={16} aria-hidden />
+                      수업 자료 추가
                     </Link>
                   )}
                 </div>
@@ -519,11 +510,11 @@ export function ExamEditor({
                       }
                       onClick={save}
                     >
-                      설정 저장 <Check size={17} aria-hidden />
+                      설정 저장
                     </button>
                   ) : scopeReady ? (
                     <Link className={styles.primaryLink} href={scopeHref}>
-                      연결 자료로 연습 문제 만들기 <ArrowRight size={16} aria-hidden />
+                      연결 자료로 연습 문제 만들기
                     </Link>
                   ) : null}
                 </>
@@ -638,8 +629,7 @@ export function ExamEditor({
             className={`${styles.section} ${styles.disclosure} ${styles.card} ${styles.manualCard}`}
           >
             <summary>
-              <PencilLine size={17} aria-hidden /> 조건 직접 입력·수정{" "}
-              <ChevronDown size={16} aria-hidden />
+              조건 직접 고치기 <ChevronDown size={16} aria-hidden />
             </summary>
             {showImport && (
               <details className={styles.disclosure}>
@@ -683,7 +673,7 @@ export function ExamEditor({
             )}
             <h3>기본 요청</h3>
             <label htmlFor="exam-default">
-              추가 요청 <span>선택 · 최대 2,000자</span>
+              추가 요청 <span>선택, 최대 2,000자</span>
             </label>
             <textarea
               id="exam-default"
@@ -752,8 +742,7 @@ export function ExamEditor({
             className={`${styles.section} ${styles.disclosure} ${styles.card} ${styles.manualCard}`}
           >
             <summary>
-              <ClipboardList size={17} aria-hidden /> 문항별 출제 조건{" "}
-              <ChevronDown size={16} aria-hidden />
+              문항별 출제 조건 <ChevronDown size={16} aria-hidden />
             </summary>
             <div className={styles.heading}>
               <p className={styles.muted}>
@@ -785,7 +774,7 @@ export function ExamEditor({
               <details data-exam-item key={item.id ?? item.number} className={styles.compactItem}>
                 <summary>
                   <strong>
-                    {item.number}번 · {item.label || "평가 내용 입력"}
+                    {item.number}번 {item.label || "평가 내용 입력"}
                   </strong>
                   <span>
                     {[
@@ -797,7 +786,7 @@ export function ExamEditor({
                         : "",
                     ]
                       .filter(Boolean)
-                      .join(" · ")}
+                      .join(", ")}
                   </span>
                 </summary>
                 <fieldset className={`${styles.item} ${styles.fields}`} disabled={working}>
@@ -859,7 +848,7 @@ export function ExamEditor({
                     />
                   </label>
                   <details open={item.materialIds.length === 0}>
-                    <summary>연결 자료 {item.materialIds.length}개 · 확인 / 변경</summary>
+                    <summary>연결 자료 {item.materialIds.length}개 확인하고 바꾸기</summary>
                     {materials.length === 0 && <p>먼저 과목에 자료를 올려주세요.</p>}
                     {materials.map((m) => (
                       <label key={m.id} className={styles.check}>
@@ -962,7 +951,7 @@ export function ExamEditor({
         {profile.items.length > 0 && (
           <div className={styles.section}>
             <p>
-              배점 합계 {coverage.sum} / {profile.totalPoints ?? "미정"}점 · 준비된 범위{" "}
+              배점 합계 {coverage.sum} / {profile.totalPoints ?? "미정"}점, 준비된 범위{" "}
               {coverage.ready.length}/{profile.items.length}문항, {coverage.points}점
             </p>
             {profile.items.length > 0 && !coverage.validTotal && (
@@ -1223,7 +1212,6 @@ function ExamCountdown({ nextExam }: { nextExam: NextExam | null }) {
   if (!nextExam) {
     return (
       <p className={styles.countdown} data-empty>
-        <CalendarDays size={16} aria-hidden />
         <span>시험 날짜를 일정에 넣으면 남은 날짜에 맞춰 준비할 수 있어요</span>
         <Link href="/dashboard/calendar">일정 추가</Link>
       </p>
@@ -1234,7 +1222,7 @@ function ExamCountdown({ nextExam }: { nextExam: NextExam | null }) {
     <p className={styles.countdown} data-urgent={urgent || undefined}>
       <strong className={styles.dday}>{nextExam.dday === 0 ? "오늘" : `D-${nextExam.dday}`}</strong>
       <span>
-        {nextExam.title} · {nextExam.when}
+        {nextExam.title}, {nextExam.when}
       </span>
     </p>
   );
@@ -1250,7 +1238,7 @@ function ExamProgress({
   practiceHref: string | null;
 }) {
   const steps = [
-    { label: "공지 정리", hint: "범위·형식·배점", done: noticeDone },
+    { label: "공지 정리", hint: "범위, 형식, 배점", done: noticeDone },
     { label: "범위 자료 연결", hint: "시험에 나올 자료", done: scopeDone },
     { label: "연습 문제", hint: "공지 기준으로 출제", done: false },
   ];
@@ -1261,12 +1249,7 @@ function ExamProgress({
         const state = step.done ? "done" : index === current ? "current" : "todo";
         const body = (
           <>
-            <span className={styles.progressLabel}>
-              <span className={styles.progressNumber}>
-                {step.done ? <Check size={12} strokeWidth={3} aria-hidden /> : index + 1}
-              </span>
-              {step.label}
-            </span>
+            <span className={styles.progressLabel}>{step.label}</span>
             <span className={styles.progressHint}>
               {state === "done" ? "완료" : state === "current" ? "지금 할 일" : step.hint}
             </span>

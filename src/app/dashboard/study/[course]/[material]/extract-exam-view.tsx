@@ -120,7 +120,7 @@ export function ExtractExamView({
         <h2 className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]">
           기출문제 {extracted.questions.length}개
         </h2>
-        <p className="text-[14px] wght-450 text-[var(--color-apple-muted)]">
+        <p className="text-[16px] wght-450 text-[var(--color-apple-muted)]">
           본인 답을 적은 후 정답을 봐주세요
         </p>
       </header>
@@ -141,7 +141,7 @@ export function ExtractExamView({
         </p>
       )}
       {recordProgress && (
-        <section aria-label="기출 오답 분석" className="mb-10 text-[15px] leading-[23px] text-sub">
+        <section aria-label="기출 오답 분석" className="mb-10 text-[16px] leading-[23px] text-sub">
           <h3 className={plain.title}>자주 틀리는 유형과 문제</h3>
           {progress?.historyTruncated && (
             <p className="mt-2">최근 5,000개 풀이 기록을 기준으로 집계했어요.</p>

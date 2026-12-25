@@ -628,7 +628,7 @@ export function UploadZone({
             <p className="mt-4 text-[16px] wght-560 text-[var(--color-apple-ink)]">
               {uploaded.length === 1 ? uploaded[0].filename : `자료 ${uploaded.length}개 올렸어요`}
               {failed.length > 0 && (
-                <span className="ml-1.5 text-[15px] wght-450 text-[var(--color-urgent-strong)]">
+                <span className="ml-1.5 text-[16px] wght-450 text-[var(--color-urgent-strong)]">
                   · {failed.length}개 실패
                 </span>
               )}
@@ -679,7 +679,7 @@ export function UploadZone({
             <p className="mt-1.5 max-w-[420px] text-[16px] wght-450 text-[var(--color-apple-muted)]">
               {errorMsg ?? "다시 시도해 주세요"}
             </p>
-            <p className="mt-3 text-[15px] wght-450 text-[var(--color-apple-muted)]">
+            <p className="mt-3 text-[16px] wght-450 text-[var(--color-apple-muted)]">
               클릭하면 다시 선택할 수 있어요
             </p>
           </>
@@ -701,7 +701,7 @@ export function UploadZone({
                 </span>
               </span>
             </span>
-            <p className="mt-2 hidden text-[15px] text-fg-muted sm:block">
+            <p className="mt-2 hidden text-[16px] text-fg-muted sm:block">
               파일당 60MB까지, 자료는 나만 볼 수 있어요. HWP는 변환 방법을 알려 드려요
             </p>
           </>
@@ -746,11 +746,7 @@ export function UploadZone({
         initialFocus="dialog"
         footer={
           <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={cancelType}
-              className="min-h-11 rounded-full px-4 text-[16px] wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
-            >
+            <button type="button" onClick={cancelType} className={plain.plainButton}>
               취소
             </button>
             <button type="button" onClick={confirmType} className={plain.main}>
@@ -780,13 +776,13 @@ export function UploadZone({
           )}
 
           {pendingFiles.length > 1 && (
-            <ul className="mt-3 space-y-0.5 text-[15px] wght-450 text-[var(--color-apple-muted)]/85">
+            <ul className="mt-3 space-y-0.5 text-[16px] wght-450 text-[var(--color-apple-muted)]/85">
               {keyedItems(pendingFiles.slice(0, 5)).map(({ item: f, key: contentKey0 }) => (
-                <li key={contentKey0} className="truncate">
-                  · {f.name}
+                <li key={contentKey0} className="[overflow-wrap:anywhere]">
+                  {f.name}
                 </li>
               ))}
-              {pendingFiles.length > 5 && <li>· 외 {pendingFiles.length - 5}개 더</li>}
+              {pendingFiles.length > 5 && <li>외 {pendingFiles.length - 5}개</li>}
             </ul>
           )}
 
@@ -806,14 +802,19 @@ export function UploadZone({
                     onClick={() => setPickedType(value)}
                     aria-pressed={active}
                     className={cn(
-                      "flex h-full w-full flex-col items-start gap-0.5 rounded-[16px] border px-3.5 py-3 text-left transition-colors",
-                      active
-                        ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)] shadow-[inset_0_0_0_1px_var(--color-accent)]"
-                        : "border-line hover:bg-surface-strong",
+                      "flex h-full w-full flex-col items-start gap-1 rounded-[20px] px-4 py-3.5 text-left transition-colors",
+                      active ? "bg-[#2f63f0] text-white" : "bg-group text-fg active:opacity-65",
                     )}
                   >
-                    <span className="text-[16px] wght-600 text-fg">{label}</span>
-                    <span className="text-[16px] leading-[1.4] text-fg-muted">{subtitle}</span>
+                    <span className="text-[17px] wght-620">{label}</span>
+                    <span
+                      className={cn(
+                        "text-[14px] leading-[1.4]",
+                        active ? "text-white/85" : "text-sub",
+                      )}
+                    >
+                      {subtitle}
+                    </span>
                   </button>
                 </li>
               );
@@ -832,10 +833,10 @@ export function UploadZone({
                     : "PDF와 다른 형식은 한 자료로 합칠 수 없어요. '각각 등록'만 가능해요.";
               return (
                 <div className="mt-6">
-                  <h4 className="text-[15px] wght-700 tabular-nums text-[var(--color-apple-muted)]">
+                  <h4 className="text-[16px] wght-700 tabular-nums text-[var(--color-apple-muted)]">
                     등록 방식
                   </h4>
-                  <ul className="mt-2.5 -mx-1 flex flex-wrap gap-x-1 gap-y-2">
+                  <ul className={`${plain.chips} mt-2.5`}>
                     {[
                       {
                         value: "separate" as const,
@@ -860,20 +861,13 @@ export function UploadZone({
                               if (!disabled) setMergeMode(value);
                             }}
                             aria-pressed={active}
-                            className={cn(
-                              "inline-flex items-baseline gap-1.5 rounded-full px-3.5 py-2 text-[13px] transition-colors",
-                              disabled
-                                ? "wght-450 cursor-not-allowed text-[var(--color-apple-muted)]/45"
-                                : active
-                                  ? "wght-560 bg-[var(--color-apple-ink)] text-white"
-                                  : "wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]",
-                            )}
+                            className={cn(plain.chip, disabled && "cursor-not-allowed opacity-45")}
                           >
                             {label}
                             <span
                               className={cn(
-                                "text-[11px] wght-450",
-                                active ? "text-white/65" : "text-[var(--color-apple-muted)]/65",
+                                "text-[13px] wght-450",
+                                active ? "text-white/85" : "text-sub",
                               )}
                             >
                               {subtitle}
@@ -883,7 +877,7 @@ export function UploadZone({
                       );
                     })}
                   </ul>
-                  <p className="mt-2 text-[15px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
+                  <p className="mt-2 text-[16px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
                     {mergeMode === "merge" && canMerge
                       ? mergeHint
                       : `${pendingFiles.length}개 파일이 각각 별도 자료로 등록돼요.`}
@@ -905,7 +899,7 @@ export function UploadZone({
           <div className="mt-6" hidden={pickedType === "exam"}>
             <label
               htmlFor="upload-intent-note"
-              className="block text-[15px] wght-700 text-[var(--color-apple-muted)]"
+              className="block text-[16px] wght-700 text-[var(--color-apple-muted)]"
             >
               요약 요청 <span className="wght-450 normal-case opacity-70">(선택)</span>
             </label>
@@ -921,7 +915,7 @@ export function UploadZone({
             />
             <p
               id="upload-intent-help"
-              className="mt-2 text-[15px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]"
+              className="mt-2 text-[16px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]"
             >
               자료 안에서 강조할 지점을 적어주세요.
             </p>

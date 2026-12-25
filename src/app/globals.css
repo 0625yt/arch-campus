@@ -31,8 +31,8 @@
   /* 액센트 — 코발트 블루 (학생 거부감 적음, AI 흔한 인디고/바이올렛 회피) */
   --color-accent: #1d4ed8;
   /* The one filled button per area: ink on paper, paper on ink. */
-  --color-action: var(--color-fg);
-  --color-on-action: var(--color-bg);
+  --color-action: #2f63f0;
+  --color-on-action: #ffffff;
   /* Shadowless groups on white paper, and the tiles and pills that sit inside them. */
   --color-group: #f6f6f7;
   --color-tile: #ffffff;
@@ -65,8 +65,8 @@
   --color-highlight: #e8efff;
 
   /* Apple 어휘 — /dashboard 한정 사용 (다른 라우트 영향 X) */
-  --color-apple-action: #0066cc;
-  --color-apple-action-hover: #005bb8;
+  --color-apple-action: #2458d8;
+  --color-apple-action-hover: #1c49b8;
   --color-apple-ink: #1d1d1f;
   --color-apple-pearl: #f5f5f7;
   --color-apple-muted: #636368;

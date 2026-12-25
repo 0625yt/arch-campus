@@ -165,7 +165,7 @@ export function MaterialActionsMenu({
       </button>
 
       {open && (
-        <div className="absolute right-0 top-11 z-30 min-w-[140px] rounded-[20px] bg-group py-1 shadow-[var(--shadow-lift)]">
+        <div className="absolute right-0 top-11 z-30 min-w-[140px] rounded-[20px] bg-group py-1">
           <MenuItem
             label="이름 변경"
             onClick={() => {
@@ -205,7 +205,7 @@ export function MaterialActionsMenu({
             className={`${form.field} w-full`}
           />
           {error && (
-            <p className="rounded-[8px] bg-[var(--color-urgent)]/10 px-3 py-2 text-[15px] wght-560 text-[var(--color-urgent-strong)]">
+            <p className="rounded-[16px] bg-[var(--color-urgent)]/10 px-3 py-2 text-[16px] wght-560 text-[var(--color-urgent-strong)]">
               {error}
             </p>
           )}
@@ -214,7 +214,7 @@ export function MaterialActionsMenu({
               type="button"
               onClick={() => setRenaming(false)}
               disabled={busy}
-              className="min-h-11 rounded-[8px] px-3.5 text-[16px] wght-560 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] disabled:opacity-50"
+              className="min-h-11 rounded-[16px] px-3.5 text-[16px] wght-560 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] disabled:opacity-50"
             >
               취소
             </button>
@@ -245,7 +245,7 @@ export function MaterialActionsMenu({
             ))}
           </select>
           {error && (
-            <p className="rounded-[8px] bg-[var(--color-urgent)]/10 px-3 py-2 text-[15px] wght-560 text-[var(--color-urgent-strong)]">
+            <p className="rounded-[16px] bg-[var(--color-urgent)]/10 px-3 py-2 text-[16px] wght-560 text-[var(--color-urgent-strong)]">
               {error}
             </p>
           )}
@@ -254,7 +254,7 @@ export function MaterialActionsMenu({
               type="button"
               onClick={() => setMoving(false)}
               disabled={busy}
-              className="min-h-11 rounded-[8px] px-3.5 text-[16px] wght-560 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] disabled:opacity-50"
+              className="min-h-11 rounded-[16px] px-3.5 text-[16px] wght-560 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] disabled:opacity-50"
             >
               취소
             </button>
@@ -293,8 +293,8 @@ function MenuItem({
       onClick={onClick}
       className={
         destructive
-          ? "block min-h-11 w-full px-3.5 py-1.5 text-left text-[12.5px] wght-560 text-[var(--color-urgent-strong)] hover:bg-[var(--color-urgent)]/10"
-          : "block min-h-11 w-full px-3.5 py-1.5 text-left text-[12.5px] wght-560 text-[var(--color-apple-ink)] hover:bg-[var(--color-apple-pearl)]"
+          ? "block min-h-11 w-full px-3.5 py-1.5 text-left text-[14px] wght-560 text-[var(--color-urgent-strong)] hover:bg-[var(--color-urgent)]/10"
+          : "block min-h-11 w-full px-3.5 py-1.5 text-left text-[14px] wght-560 text-[var(--color-apple-ink)] hover:bg-[var(--color-apple-pearl)]"
       }
     >
       {label}

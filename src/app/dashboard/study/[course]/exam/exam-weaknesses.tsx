@@ -45,9 +45,9 @@ export function ExamWeaknesses({
       <ul>
         {skills.map((s) => (
           <li key={s.number}>
-            {s.number}번 {s.label} · 채점 {s.answered}개 중 오답 {s.wrong}개
+            {s.number}번 {s.label}, 채점 {s.answered}개 중 오답 {s.wrong}개
             {s.missingCriteria.length > 0
-              ? ` · 보완할 기준: ${s.missingCriteria.map((c) => `${c.label} ${c.count}회`).join(", ")}`
+              ? `, 보완할 기준: ${s.missingCriteria.map((c) => `${c.label} ${c.count}회`).join(", ")}`
               : ""}
           </li>
         ))}

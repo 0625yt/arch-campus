@@ -3,6 +3,7 @@
 import { ArrowUp, Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import plain from "@/components/plain.module.css";
 import { SoftLoader } from "@/components/soft-loader";
 import { validateEventRange } from "@/lib/calendar-event-time";
 import type { CalendarRepeatFrequency } from "@/lib/calendar-repetition";
@@ -78,7 +79,7 @@ function weekToken(startsAt: string): string {
 }
 
 const TOKEN =
-  "inline-flex min-h-[28px] items-center rounded-full px-2.5 py-0.5 text-[13px] wght-600";
+  "inline-flex min-h-[28px] items-center rounded-[16px] px-2.5 py-0.5 text-[15px] wght-600";
 
 /** One sentence in, parsed events out. The draft API runs only when the user submits. */
 export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
@@ -251,7 +252,7 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
             <ul className="m-0 grid list-none gap-3 p-0">
               {drafts.map((d) => (
                 <li key={d.editorId} className="min-w-0">
-                  <p className="break-keep text-[15px] wght-600 [overflow-wrap:anywhere]">
+                  <p className="break-keep text-[16px] wght-600 [overflow-wrap:anywhere]">
                     {d.title}
                   </p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -310,7 +311,7 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
                   </div>
                   {d.week_choice && (
                     <fieldset className="mt-2 min-w-0">
-                      <legend className="text-[13px] wght-600 text-fg">
+                      <legend className="text-[16px] wght-600 text-fg">
                         {d.week_only ? "요일을 골라 주세요" : "요일"}
                       </legend>
                       <div className="mt-1.5 grid grid-cols-7 gap-1">
@@ -335,14 +336,14 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
                                 )
                               }
                               aria-label={`${dateToken(kstDateKeyToIso(key, "12:00"))}요일로 정하기`}
-                              className={`flex min-h-11 flex-col items-center justify-center rounded-xl disabled:opacity-35 ${picked ? "bg-action text-on-action" : "bg-surface-strong text-fg"}`}
+                              className={`flex min-h-11 flex-col items-center justify-center rounded-[16px] disabled:opacity-35 ${picked ? "bg-action text-on-action" : "bg-surface-strong text-fg"}`}
                             >
                               <span
-                                className={`text-[11px] wght-600 ${picked ? "text-on-action" : "text-fg-muted"}`}
+                                className={`text-[13px] wght-600 ${picked ? "text-on-action" : "text-fg-muted"}`}
                               >
                                 {WEEKDAY_KO[kstParts(kstDateKeyToIso(key, "12:00")).weekday]}
                               </span>
-                              <span className="text-[14px] tabular-nums wght-600">
+                              <span className="text-[16px] tabular-nums wght-600">
                                 {kstParts(kstDateKeyToIso(key, "12:00")).day}
                               </span>
                             </button>
@@ -359,7 +360,7 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
                 type="button"
                 onClick={save}
                 disabled={phase === "saving"}
-                className="inline-flex min-h-[48px] flex-1 basis-[140px] items-center justify-center rounded-full bg-fg px-5 text-[16px] wght-600 text-bg disabled:opacity-60"
+                className="inline-flex min-h-[48px] flex-1 basis-[140px] items-center justify-center rounded-[16px] bg-fg px-5 text-[16px] wght-600 text-bg disabled:opacity-60"
               >
                 {phase === "saving" ? "넣는 중" : "넣기"}
               </button>
@@ -370,7 +371,7 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
                   setPhase("idle");
                 }}
                 disabled={phase === "saving"}
-                className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-surface-strong px-5 text-[15px] wght-600 text-fg-muted"
+                className={plain.button}
               >
                 취소
               </button>
@@ -416,7 +417,7 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
 
       <div
         role="status"
-        className={`pointer-events-none fixed left-1/2 z-[60] -translate-x-1/2 rounded-[22px] bg-[rgb(29_29_31/0.92)] px-[18px] py-3 text-[14px] wght-600 text-white transition-all duration-300 bottom-[calc(160px+env(safe-area-inset-bottom))] ${toast ? "translate-y-0 opacity-100" : "translate-y-5 opacity-0"}`}
+        className={`pointer-events-none fixed left-1/2 z-[60] -translate-x-1/2 rounded-[22px] bg-[rgb(29_29_31/0.92)] px-[18px] py-3 text-[15px] wght-600 text-white transition-all duration-300 bottom-[calc(160px+env(safe-area-inset-bottom))] ${toast ? "translate-y-0 opacity-100" : "translate-y-5 opacity-0"}`}
       >
         {toast ? "넣었어요" : ""}
       </div>

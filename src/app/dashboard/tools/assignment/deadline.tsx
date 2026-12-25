@@ -3,6 +3,8 @@
 import { CalendarPlus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import plain from "@/components/plain.module.css";
+import form from "@/components/tool-form.module.css";
 import type { findAssignmentDeadline } from "@/lib/assignment-deadline";
 import { assignmentResponse } from "@/lib/assignment-workspace-client";
 import { clientErrorMessage } from "@/lib/client-error";
@@ -81,7 +83,7 @@ export function AssignmentDeadline({
               if (suggestion?.date && suggestion.time) void save(suggestion.date, suggestion.time);
               else openOptions();
             }}
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 text-sm wght-620 text-accent hover:bg-surface disabled:opacity-50"
+            className={plain.button}
           >
             <CalendarPlus size={16} aria-hidden />
             마감 일정 추가
@@ -99,7 +101,7 @@ export function AssignmentDeadline({
           )}
         </div>
       ) : (
-        <div className="space-y-3 rounded-lg border border-line bg-surface p-3">
+        <div className="space-y-3 rounded-[20px] bg-group p-3">
           {suggestion?.source && (
             <p className="break-words text-sm text-fg-muted">{suggestion.source}</p>
           )}
@@ -110,7 +112,7 @@ export function AssignmentDeadline({
                 type="date"
                 value={date}
                 onChange={(event) => setDate(event.target.value)}
-                className="min-h-11 min-w-0 rounded-lg border border-line bg-bg px-2"
+                className={`${form.field} min-w-0`}
               />
             </label>
             <label className="grid gap-1 text-sm">
@@ -119,7 +121,7 @@ export function AssignmentDeadline({
                 type="time"
                 value={time}
                 onChange={(event) => setTime(event.target.value)}
-                className="min-h-11 min-w-0 rounded-lg border border-line bg-bg px-2"
+                className={`${form.field} min-w-0`}
               />
             </label>
             {time && (
@@ -128,7 +130,7 @@ export function AssignmentDeadline({
                 <select
                   value={reminder}
                   onChange={(event) => setReminder(event.target.value)}
-                  className="min-h-11 rounded-lg border border-line bg-bg px-2"
+                  className={form.field}
                 >
                   <option value="">없음</option>
                   <option value="60">1시간 전</option>
@@ -142,7 +144,7 @@ export function AssignmentDeadline({
               type="button"
               onClick={() => void save(date, time)}
               disabled={busy || !date}
-              className="min-h-11 rounded-full bg-action px-3 text-sm wght-620 text-on-action disabled:opacity-50"
+              className={plain.main}
             >
               캘린더에 추가
             </button>
@@ -150,7 +152,7 @@ export function AssignmentDeadline({
               type="button"
               onClick={() => setEditing(false)}
               disabled={busy}
-              className="min-h-11 rounded-lg px-3 text-sm hover:bg-surface-strong"
+              className="min-h-11 rounded-[16px] px-3 text-sm hover:bg-surface-strong"
             >
               취소
             </button>

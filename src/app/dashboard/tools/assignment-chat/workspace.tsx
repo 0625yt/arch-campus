@@ -25,6 +25,7 @@ import {
   useState,
 } from "react";
 import { OwnWordsField, useOwnWords } from "@/components/own-words";
+import plain from "@/components/plain.module.css";
 import { SoftLoader } from "@/components/soft-loader";
 import { ToolHead } from "@/components/tool-form";
 import form from "@/components/tool-form.module.css";
@@ -69,7 +70,7 @@ import { AssignmentStartContext } from "../assignment/assignment-storage";
 // Both open only after the student acts (a saved job, or "hand off to the workspace"). Loading
 // them on demand keeps every wizard's result card and schemas out of each tool page's first load.
 const LazyLoading = () => (
-  <p role="status" className="flex items-center gap-2 py-3 text-[15px] text-fg-muted">
+  <p role="status" className="flex items-center gap-2 py-3 text-[16px] text-fg-muted">
     <SoftLoader size={16} /> 불러오는 중이에요.
   </p>
 );
@@ -128,20 +129,20 @@ class LazyPart extends Component<
       return <Suspense fallback={<LazyLoading />}>{this.props.render(attempt)}</Suspense>;
     }
     return (
-      <div className="space-y-2 py-3 text-[15px] text-fg-muted">
+      <div className="space-y-2 py-3 text-[16px] text-fg-muted">
         <p role="alert">이 부분을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.</p>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => this.setState({ error: null, attempt: attempt + 1 })}
-            className="inline-flex min-h-11 items-center px-1 text-[15px] wght-560 text-fg"
+            className="inline-flex min-h-11 items-center px-1 text-[16px] wght-560 text-fg"
           >
             다시 불러오기
           </button>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="inline-flex min-h-11 items-center rounded-lg px-3 text-[15px] text-fg-muted underline-offset-4 hover:underline"
+            className="inline-flex min-h-11 items-center rounded-[16px] px-3 text-[16px] text-fg-muted underline-offset-4 hover:underline"
           >
             페이지 새로고침(작성 중인 내용은 사라져요)
           </button>
@@ -654,13 +655,13 @@ export function AssignmentChat({
         className="min-w-0 space-y-2 border-line lg:sticky lg:top-4 lg:rounded-[24px] lg:bg-group lg:p-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="hidden text-[15px] wght-700 lg:block">대화 목록</h2>
+          <h2 className="hidden text-[16px] wght-700 lg:block">대화 목록</h2>
           <button
             type="button"
             aria-expanded={historyOpen}
             aria-controls={listId}
             onClick={() => setHistoryOpen((open) => !open)}
-            className="inline-flex min-h-11 items-center gap-1 text-[15px] wght-560 lg:hidden"
+            className="inline-flex min-h-11 items-center gap-1 text-[16px] wght-560 lg:hidden"
           >
             대화 목록{" "}
             <ChevronDown size={16} aria-hidden className={historyOpen ? "rotate-180" : ""} />
@@ -673,7 +674,7 @@ export function AssignmentChat({
                 setScreen("chat");
                 focusPanel();
               }}
-              className="ml-auto inline-flex min-h-11 items-center gap-1.5 px-1 text-[15px] wght-560 text-fg lg:hidden"
+              className="ml-auto inline-flex min-h-11 items-center gap-1.5 px-1 text-[16px] wght-560 text-fg lg:hidden"
             >
               <MessageSquare size={15} aria-hidden /> 질문하기
             </button>
@@ -681,7 +682,7 @@ export function AssignmentChat({
           <button
             type="button"
             onClick={() => startNew()}
-            className="inline-flex min-h-11 items-center gap-1.5 px-1 text-[15px] wght-560 text-fg"
+            className="inline-flex min-h-11 items-center gap-1.5 px-1 text-[16px] wght-560 text-fg"
           >
             <Plus size={15} aria-hidden /> 새 채팅
           </button>
@@ -695,7 +696,7 @@ export function AssignmentChat({
                     type="button"
                     aria-current={selectedThread?.id === thread.id ? "true" : undefined}
                     onClick={() => void openThread(thread.id)}
-                    className="min-h-11 w-full break-words rounded-[14px] px-3 py-2.5 text-left text-[14px] leading-relaxed hover:bg-surface-strong aria-[current=true]:bg-surface-strong aria-[current=true]:font-semibold"
+                    className="min-h-11 w-full break-words rounded-[16px] px-3 py-2.5 text-left text-[16px] leading-relaxed hover:bg-surface-strong aria-[current=true]:bg-surface-strong aria-[current=true]:font-semibold"
                   >
                     {thread.title}
                   </button>
@@ -704,11 +705,11 @@ export function AssignmentChat({
             </ul>
           ) : (
             !historyError && (
-              <p className="text-[14px] text-fg-muted">질문을 보내면 여기에 저장돼요.</p>
+              <p className="text-[16px] text-fg-muted">질문을 보내면 여기에 저장돼요.</p>
             )
           )}
           {historyError && (
-            <p role="alert" className="text-[14px] text-[var(--color-urgent-strong)]">
+            <p role="alert" className="text-[16px] text-[var(--color-urgent-strong)]">
               {historyError}
             </p>
           )}
@@ -716,7 +717,7 @@ export function AssignmentChat({
             {historyMore && (
               <button
                 type="button"
-                className="min-h-11 px-2 text-[14px] text-fg"
+                className="min-h-11 px-2 text-[16px] text-fg"
                 onClick={() => void reloadThreads(threads.length)}
               >
                 대화 더 보기
@@ -725,7 +726,7 @@ export function AssignmentChat({
             {historyError && (
               <button
                 type="button"
-                className="min-h-11 px-2 text-[14px] text-fg"
+                className="min-h-11 px-2 text-[16px] text-fg"
                 onClick={() => void reloadThreads()}
               >
                 목록 다시 불러오기
@@ -735,7 +736,7 @@ export function AssignmentChat({
           {initialWork && (
             <Link
               href="/dashboard/history"
-              className="inline-flex min-h-11 items-center px-2 text-[14px] text-fg-muted hover:underline"
+              className="inline-flex min-h-11 items-center px-2 text-[16px] text-fg-muted hover:underline"
             >
               이전 생성 결과
             </Link>
@@ -757,7 +758,7 @@ export function AssignmentChat({
                   setScreen("chat");
                   focusPanel();
                 }}
-                className="inline-flex min-h-11 items-center gap-2 px-1 text-[15px] wght-560 text-fg"
+                className="inline-flex min-h-11 items-center gap-2 px-1 text-[16px] wght-560 text-fg"
               >
                 <MessageSquare size={16} aria-hidden /> 질문하기
               </button>
@@ -769,7 +770,7 @@ export function AssignmentChat({
         )}
         {screen === "chat" &&
           (opening ? (
-            <p role="status" className="flex items-center gap-2 py-5 text-[15px] text-fg-muted">
+            <p role="status" className="flex items-center gap-2 py-5 text-[16px] text-fg-muted">
               <SoftLoader size={16} /> 대화를 불러오는 중이에요.
             </p>
           ) : handoff ? (
@@ -814,7 +815,7 @@ export function AssignmentChat({
                 />
                 {selectedThread && (
                   <a
-                    className="inline-flex min-h-11 items-center rounded-lg border border-line px-3 text-[15px] text-fg hover:bg-surface"
+                    className={plain.button}
                     href={`/api/tools/conversations/${selectedThread.id}/export?tool=${encodeURIComponent(scope)}`}
                     download
                   >
@@ -843,13 +844,13 @@ export function AssignmentChat({
                     className="space-y-2 rounded-[20px] bg-group px-5 py-4"
                     aria-label="저장된 도구 작업"
                   >
-                    <h2 className="text-[15px] wght-700">저장된 작업</h2>
+                    <h2 className="text-[16px] wght-700">저장된 작업</h2>
                     {job.request && (
                       <details>
-                        <summary className="cursor-pointer py-2 text-[15px] wght-620">
+                        <summary className="cursor-pointer py-2 text-[16px] wght-620">
                           입력한 내용
                         </summary>
-                        <p className="whitespace-pre-wrap break-words text-[15px] text-fg-muted">
+                        <p className="whitespace-pre-wrap break-words text-[16px] text-fg-muted">
                           {job.request}
                         </p>
                       </details>
@@ -865,16 +866,16 @@ export function AssignmentChat({
                       />
                     ) : job.status === "done" && (job.result || job.evidence.length > 0) ? (
                       <details>
-                        <summary className="cursor-pointer py-2 text-[15px] wght-620">
+                        <summary className="cursor-pointer py-2 text-[16px] wght-620">
                           생성 결과와 출처
                         </summary>
                         <AiDraftNotice className="mb-3" />
-                        <div className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">
+                        <div className="whitespace-pre-wrap break-words text-[16px] leading-relaxed">
                           {job.result}
                         </div>
                         <AiDraftNotice className="mt-3" />
                         {job.evidence.length > 0 && (
-                          <ul className="mt-3 space-y-2 text-[14px] text-fg-muted">
+                          <ul className="mt-3 space-y-2 text-[16px] text-fg-muted">
                             {job.evidence.map((ref) => (
                               <li key={ref}>{ref}</li>
                             ))}
@@ -882,7 +883,7 @@ export function AssignmentChat({
                         )}
                       </details>
                     ) : (
-                      <p className="text-[14px] text-fg-muted">
+                      <p className="text-[16px] text-fg-muted">
                         {job.status === "error" || job.status === "cancelled"
                           ? "이 작업은 결과를 완료하지 못했어요."
                           : job.status === "done"
@@ -908,7 +909,7 @@ export function AssignmentChat({
                       <li key={message.id}>
                         {message.role === "user" ? (
                           <div className="ml-auto max-w-[90%]">
-                            <p className="whitespace-pre-wrap break-words rounded-[22px] bg-[#2f63f0] px-5 py-3.5 text-[15px] leading-relaxed text-white">
+                            <p className="whitespace-pre-wrap break-words rounded-[22px] bg-[#2f63f0] px-5 py-3.5 text-[16px] leading-relaxed text-white">
                               {message.content}
                             </p>
                             {message.state === "error" && (
@@ -918,13 +919,13 @@ export function AssignmentChat({
                                 onClick={() =>
                                   void turn(message.mode ?? "chat", undefined, message)
                                 }
-                                className="min-h-11 px-2 text-[14px] text-fg"
+                                className="min-h-11 px-2 text-[16px] text-fg"
                               >
                                 이 질문 다시 시도
                               </button>
                             )}
                             {message.state === "answering" && (
-                              <p className="pt-2 text-[14px] text-fg-muted">
+                              <p className="pt-2 text-[16px] text-fg-muted">
                                 답변을 작성하는 중이에요.
                               </p>
                             )}
@@ -945,7 +946,7 @@ export function AssignmentChat({
 
                 {final && (
                   <section className="rounded-[24px] bg-group p-5" aria-label="과제 마무리 결과">
-                    <h2 className="mb-2 text-[15px] wght-700">마무리 정리</h2>
+                    <h2 className="mb-2 text-[16px] wght-700">마무리 정리</h2>
                     <DraftAnswer
                       key={final.heading}
                       reply={final}
@@ -957,7 +958,7 @@ export function AssignmentChat({
 
                 {finishing ? (
                   <section>
-                    <label className="block text-[15px] wght-620">
+                    <label className="block text-[16px] wght-620">
                       추가 요청 사항 (선택)
                       <textarea
                         ref={finishRef}
@@ -1008,7 +1009,7 @@ export function AssignmentChat({
                     }}
                     className="space-y-3"
                   >
-                    <label className="block text-[15px] wght-620">
+                    <label className="block text-[16px] wght-620">
                       과제 질문 또는 내 초안
                       <textarea
                         ref={inputRef}
@@ -1083,7 +1084,7 @@ export function AssignmentChat({
                   </button>
                 )}
                 {busy && (
-                  <p role="status" className="flex items-center gap-2 text-[15px]">
+                  <p role="status" className="flex items-center gap-2 text-[16px]">
                     <SoftLoader size={16} />
                     {busy}…
                   </p>
@@ -1091,7 +1092,7 @@ export function AssignmentChat({
                 {error && (
                   <p
                     role="alert"
-                    className="whitespace-pre-line text-[15px] text-[var(--color-urgent-strong)]"
+                    className="whitespace-pre-line text-[16px] text-[var(--color-urgent-strong)]"
                   >
                     {error}
                   </p>
@@ -1099,11 +1100,11 @@ export function AssignmentChat({
                 <div ref={endRef} />
               </section>
               <aside aria-label="과제 작업 정보" className="space-y-3 pt-6">
-                <h2 className="text-[15px] wght-700">연결한 PDF</h2>
+                <h2 className="text-[16px] wght-700">연결한 PDF</h2>
                 {files.length ? (
                   <ul className="space-y-2">
                     {files.map((file) => (
-                      <li key={file.source.id} className="flex items-start gap-2 text-[14px]">
+                      <li key={file.source.id} className="flex items-start gap-2 text-[16px]">
                         <FileText size={15} className="shrink-0" aria-hidden />
                         <div className="min-w-0 flex-1">
                           <span className="block break-words">
@@ -1115,7 +1116,7 @@ export function AssignmentChat({
                             aria-label={`${file.source.title} 용도`}
                             value={file.role}
                             disabled={!!busy}
-                            className="mt-1 max-w-full rounded border border-[var(--color-apple-hairline)] bg-transparent p-1"
+                            className={`${form.field} mt-1 max-w-full`}
                             onChange={(event) => {
                               const role = event.target.value === "brief" ? "brief" : "reading";
                               setFiles((current) =>
@@ -1151,15 +1152,15 @@ export function AssignmentChat({
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-[14px] text-[var(--color-apple-muted)]">
+                  <p className="text-[16px] text-[var(--color-apple-muted)]">
                     파일 없이 질문부터 시작할 수 있어요.
                   </p>
                 )}
                 {plan?.topic && (
                   <div className="border-t border-[var(--color-apple-hairline)] pt-3">
-                    <h2 className="mb-2 text-[15px] wght-700">과제 조건</h2>
-                    <p className="break-words text-[15px] wght-620">{plan.topic}</p>
-                    <p className="mt-1 text-[14px] text-[var(--color-apple-muted)]">
+                    <h2 className="mb-2 text-[16px] wght-700">과제 조건</h2>
+                    <p className="break-words text-[16px] wght-620">{plan.topic}</p>
+                    <p className="mt-1 text-[16px] text-[var(--color-apple-muted)]">
                       {[
                         planLabels[plan.kind],
                         plan.targetPages ? `${plan.targetPages}쪽` : "",
@@ -1170,11 +1171,11 @@ export function AssignmentChat({
                         .join(", ")}
                     </p>
                     {plan.confirmedConditions.length > 0 && (
-                      <details className="mt-2 rounded-lg bg-surface px-3">
-                        <summary className="cursor-pointer py-2.5 text-[15px] wght-620">
+                      <details className="mt-2 rounded-[16px] bg-surface px-3">
+                        <summary className="cursor-pointer py-2.5 text-[16px] wght-620">
                           확인한 조건 {plan.confirmedConditions.length}개
                         </summary>
-                        <ul className="list-disc space-y-1.5 break-words pb-3 pl-4 text-[15px] text-fg-muted">
+                        <ul className="list-disc space-y-1.5 break-words pb-3 pl-4 text-[16px] text-fg-muted">
                           {keyedItems(plan.confirmedConditions).map(({ item, key }) => (
                             <li key={key}>{item}</li>
                           ))}
@@ -1186,7 +1187,7 @@ export function AssignmentChat({
                 {tool !== "assignment" && (
                   <Link
                     href="/dashboard/tools/assignment"
-                    className="block text-[14px] wght-560 text-[var(--color-apple-action)] hover:underline"
+                    className="block text-[16px] wght-560 text-[var(--color-apple-action)] hover:underline"
                   >
                     과제 도우미 열기
                   </Link>
@@ -1209,10 +1210,10 @@ function AnswerFormatPicker({
   disabled: boolean;
 }) {
   return (
-    <label className="inline-flex min-h-[54px] items-center gap-2 rounded-[20px] bg-group px-4 text-[15px] text-sub">
+    <label className="inline-flex min-h-[54px] items-center gap-2 rounded-[20px] bg-group px-4 text-[16px] text-sub">
       <span>답변 형식</span>
       <select
-        className="min-h-10 bg-transparent pr-1 text-[15px] wght-620 text-fg"
+        className="min-h-10 bg-transparent pr-1 text-[16px] wght-620 text-fg"
         value={value}
         disabled={disabled}
         onChange={(event) => {
@@ -1257,7 +1258,7 @@ function DraftAnswer({
         {own.text !== null && (
           <button
             type="button"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line-strong px-4 text-[15px] wght-620 hover:bg-surface-strong"
+            className={plain.button}
             onClick={async () => {
               try {
                 await copyDraftText(
@@ -1272,7 +1273,7 @@ function DraftAnswer({
             <Copy size={14} aria-hidden /> 고친 글 복사
           </button>
         )}
-        <span role="status" className="text-[14px] text-fg-muted">
+        <span role="status" className="text-[16px] text-fg-muted">
           {copyStatus}
         </span>
       </div>
@@ -1303,11 +1304,11 @@ function Answer({
   const checklist = reply.format === "checklist";
   const List = reply.format === "steps" ? "ol" : "ul";
   return (
-    <div className="min-w-0 space-y-3 rounded-xl border border-line bg-surface p-4">
+    <div className="min-w-0 space-y-3 rounded-[20px] bg-group p-4">
       <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h3 className="min-w-0 break-words text-[15px] wght-700">{reply.heading}</h3>
+        <h3 className="min-w-0 break-words text-[16px] wght-700">{reply.heading}</h3>
         {reply.format && (
-          <p className="text-[14px] wght-620 text-accent">{ANSWER_FORMATS[reply.format]}</p>
+          <p className="text-[16px] wght-620 text-accent">{ANSWER_FORMATS[reply.format]}</p>
         )}
       </header>
       {table ? (
@@ -1318,14 +1319,14 @@ function Answer({
         >
           {table.headers.length > 2 && (
             <p
-              className={`mb-2 text-[14px] text-fg-muted ${table.headers.length > 3 ? "sm:hidden" : "min-[400px]:hidden"}`}
+              className={`mb-2 text-[15px] text-fg-muted ${table.headers.length > 3 ? "sm:hidden" : "min-[400px]:hidden"}`}
             >
               표가 잘리면 옆으로 밀어 나머지 열을 볼 수 있어요.
             </p>
           )}
           <table
             aria-label={reply.heading}
-            className="w-full table-fixed border-collapse text-left text-[15px] leading-relaxed"
+            className="w-full table-fixed border-collapse text-left text-[16px] leading-relaxed"
             style={{ minWidth: table.headers.length > 2 ? table.headers.length * 94 : undefined }}
           >
             <thead className="bg-surface-strong text-fg-muted">
@@ -1373,13 +1374,10 @@ function Answer({
           {entries.map(({ item, key }) => (
             <li
               key={key}
-              className={`text-[15px] leading-relaxed ${checklist ? "flex items-start gap-2.5" : ""}`}
+              className={`text-[16px] leading-relaxed ${checklist ? "flex items-start gap-2.5" : ""}`}
             >
               {checklist && (
-                <span
-                  aria-hidden
-                  className="mt-1 size-3.5 shrink-0 rounded-[3px] border border-line-strong"
-                />
+                <span aria-hidden className="mt-1 size-3.5 shrink-0 rounded-[3px] bg-group" />
               )}
               <div className="min-w-0">
                 {item.label && <p className="break-words wght-620">{item.label}</p>}
@@ -1391,14 +1389,14 @@ function Answer({
         </List>
       )}
       {reply.question && (
-        <p className="border-t border-[var(--color-apple-hairline)] pt-2 text-[15px] wght-560">
+        <p className="border-t border-[var(--color-apple-hairline)] pt-2 text-[16px] wght-560">
           {reply.question}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-x-2 border-t border-line pt-1">
         <button
           type="button"
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-1.5 text-[14px] wght-620 text-fg-muted hover:bg-surface-strong hover:text-fg"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-[16px] px-1.5 text-[16px] wght-620 text-fg-muted hover:bg-surface-strong hover:text-fg"
           onClick={async () => {
             try {
               await copyDraftText(formatChatReplyText(reply));
@@ -1410,7 +1408,7 @@ function Answer({
         >
           <Copy size={14} aria-hidden /> {copyLabel}
         </button>
-        <span role="status" className="text-[14px] text-fg-muted">
+        <span role="status" className="text-[16px] text-fg-muted">
           {copyStatus}
         </span>
       </div>

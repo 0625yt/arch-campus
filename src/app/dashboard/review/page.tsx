@@ -33,9 +33,9 @@ const dateFormat = new Intl.DateTimeFormat("ko-KR", {
 });
 
 const primaryAction =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-action px-4 text-sm wght-620 text-on-action hover:opacity-90";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-[16px] bg-action px-4 text-sm wght-620 text-on-action hover:opacity-90";
 const textAction =
-  "inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm wght-560 text-fg-muted hover:bg-surface-strong hover:text-fg";
+  "inline-flex min-h-11 items-center gap-1.5 rounded-[16px] px-2 text-sm wght-560 text-fg-muted hover:bg-surface-strong hover:text-fg";
 
 function reviewHref(term: string, course?: string) {
   const params = new URLSearchParams({ term });
@@ -52,7 +52,7 @@ function ReviewLoadError({ retryHref }: { retryHref: string }) {
     <AppleShell width="wide">
       <ReviewSectionTabs current="review" />
       <PageHeader title="복습" />
-      <section role="alert" className="mt-5 glass-card rounded-[18px] p-5 sm:p-6">
+      <section role="alert" className="mt-5">
         <h2 className="text-lg wght-620 text-fg">복습 목록을 불러오지 못했어요</h2>
         <p className="mt-1.5 text-sm text-fg-muted">
           복습할 문제가 없는 게 아니라 잠깐 연결이 끊긴 거예요. 잠시 후 다시 불러와 주세요.
@@ -293,7 +293,7 @@ export default async function ReviewPage({
           {!termKey && sortedTerms.length > 1 && (
             <nav
               aria-label="학기별로 보기"
-              className="mt-4 flex flex-wrap items-center gap-x-1 gap-y-1 px-1 text-[13px] text-fg-muted"
+              className="mt-4 flex flex-wrap items-center gap-x-1 gap-y-1 px-1 text-[16px] text-fg-muted"
             >
               <span className="mr-1">학기별로 보기</span>
               {sortedTerms.map((key) => (
@@ -311,17 +311,17 @@ export default async function ReviewPage({
       )}
       {selected && wrongGroups.length > 0 && (
         <section className="mt-7" aria-labelledby="remaining-mistakes">
-          <h2 id="remaining-mistakes" className="px-4 text-[14px] text-sub">
+          <h2 id="remaining-mistakes" className="px-4 text-[16px] text-sub">
             남은 오답
           </h2>
-          <ul className="glass-card mt-1.5 divide-y divide-line overflow-hidden rounded-[22px]">
+          <ul className="mt-1.5 divide-y divide-line">
             {wrongGroups.map((group) => (
               <li
                 key={group.quizId}
                 className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 sm:px-4"
               >
                 <div className="min-w-0 flex-1 basis-44 py-1">
-                  <h3 className="break-words text-[15px] wght-600 text-fg">{group.title}</h3>
+                  <h3 className="break-words text-[16px] wght-600 text-fg">{group.title}</h3>
                   <p className="mt-1 text-xs text-fg-muted">오답 {group.count}문제</p>
                 </div>
                 <div className="flex flex-wrap gap-0.5">
@@ -349,7 +349,7 @@ export default async function ReviewPage({
         <TopicNote topics={loopTopics} courseName={selected ? null : courseName} />
       )}
       {!hasItems && (
-        <section className="glass-card mt-6 rounded-[28px] px-5 py-9 sm:px-7">
+        <section className="mt-6">
           <h2 className="text-xl wght-600 text-fg">
             {termKey ? "이 폴더에서 복습할 문제가 없어요" : "복습할 문제가 아직 없어요"}
           </h2>
@@ -412,10 +412,10 @@ function QueueSection({
   const headingId = upcoming ? "upcoming-review" : "due-review";
   return (
     <section className="mt-7" aria-labelledby={headingId}>
-      <h2 id={headingId} className="px-4 text-[14px] text-sub">
+      <h2 id={headingId} className="px-4 text-[16px] text-sub">
         {title}
       </h2>
-      <ul className="glass-card mt-1.5 divide-y divide-line overflow-hidden rounded-[22px]">
+      <ul className="mt-1.5 divide-y divide-line">
         {groups.map((group) => (
           <li key={`${group.quizId}:${group.dueAt}`}>
             <Link
@@ -423,7 +423,7 @@ function QueueSection({
               className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 hover:bg-surface-strong"
             >
               <div className="min-w-0 flex-1 basis-44">
-                <h3 className="break-words text-[15px] wght-600 text-fg">{group.title}</h3>
+                <h3 className="break-words text-[16px] wght-600 text-fg">{group.title}</h3>
                 <p className="mt-1 text-xs text-fg-muted">
                   {upcoming && (
                     <>
@@ -480,24 +480,24 @@ function TopicNote({
   return (
     <section className="mt-7" aria-labelledby="topic-note">
       <div className="flex flex-wrap items-baseline gap-x-3">
-        <h2 id="topic-note" className="px-4 text-[14px] text-sub">
+        <h2 id="topic-note" className="px-4 text-[16px] text-sub">
           유형별 오답 노트
         </h2>
-        <span className="text-[13px] text-fg-muted">
+        <span className="text-[16px] text-fg-muted">
           같은 문제와 비슷한 새 문제를 연달아 맞히면 졸업해요
         </span>
       </div>
-      <ul className="glass-card mt-1.5 divide-y divide-line overflow-hidden rounded-[22px]">
+      <ul className="mt-1.5 divide-y divide-line">
         {topics.slice(0, 12).map((topic) => (
           <li
             key={`${topic.courseId ?? ""}:${topic.topic}`}
             className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3"
           >
             <div className="min-w-0 flex-1 basis-48">
-              <h3 className="flex flex-wrap items-center gap-2 break-words text-[15px] wght-600 text-fg">
+              <h3 className="flex flex-wrap items-center gap-2 break-words text-[16px] wght-600 text-fg">
                 {topic.topic}
                 {topic.inExam && (
-                  <span className="rounded-full bg-[var(--color-urgent-soft)] px-2 py-0.5 text-[11px] wght-560 text-[var(--color-urgent-strong)]">
+                  <span className="rounded-[16px] bg-[var(--color-urgent-soft)] px-2 py-0.5 text-[15px] wght-560 text-[var(--color-urgent-strong)]">
                     시험 범위
                   </span>
                 )}
