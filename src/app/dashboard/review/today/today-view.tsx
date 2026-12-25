@@ -24,7 +24,7 @@ const dateFormat = new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul",
 });
 const primaryAction =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-4 text-sm wght-620 text-on-accent hover:opacity-90";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-action px-4 text-sm wght-620 text-on-action hover:opacity-90";
 const _textAction =
   "inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm wght-560 text-fg-muted hover:bg-surface-strong hover:text-fg";
 
@@ -58,7 +58,7 @@ export function TodaySessionView({
       {session.waitingTwins > 0 && (
         <section
           aria-labelledby="twins-title"
-          className="glass-card home-glass mb-5 rounded-[22px] px-5 py-4 sm:px-6"
+          className="glass-card mb-5 rounded-[22px] px-5 py-4 sm:px-6"
         >
           <h2 id="twins-title" className="text-[16px] wght-620 text-fg">
             비슷한 새 문제를 풀 차례예요
@@ -94,7 +94,7 @@ export function TodaySessionView({
               <h2 id="next-blocks" className="px-1 text-[16px] wght-600 text-fg">
                 다음 묶음
               </h2>
-              <ul className="glass-card home-glass mt-2 divide-y divide-line overflow-hidden rounded-[18px]">
+              <ul className="glass-card mt-2 divide-y divide-line overflow-hidden rounded-[18px]">
                 {others.map((block) => (
                   <li key={blockKey(block)}>
                     <Link
@@ -120,7 +120,7 @@ export function TodaySessionView({
         </>
       ) : (
         session.waitingTwins === 0 && (
-          <section className="glass-card home-glass rounded-[24px] px-5 py-9 text-center sm:px-7">
+          <section className="glass-card rounded-[24px] px-5 py-9 text-center sm:px-7">
             <p className="text-[12px] wght-560 text-[var(--color-apple-success)]">오늘 몫 끝</p>
             <h2 className="mt-3 text-xl wght-620 text-fg">오늘 복습을 다 했어요</h2>
             <p className="mt-2 text-sm text-fg-muted">

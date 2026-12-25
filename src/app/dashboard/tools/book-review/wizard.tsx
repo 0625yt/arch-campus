@@ -238,7 +238,7 @@ export function BookReviewWizard({ ownerId }: { ownerId?: string }) {
             "min-h-11 shrink-0 whitespace-nowrap rounded-full px-5 py-2.5 text-[13.5px] wght-620 transition-all",
             !canSubmit || isRunning
               ? "cursor-not-allowed bg-[var(--color-apple-hairline)] text-[var(--color-apple-muted)]"
-              : "bg-accent text-on-accent hover:-translate-y-px hover:bg-accent hover:shadow-[0_8px_20px_-6px_rgba(0,0,0,0.3)] active:translate-y-0",
+              : "bg-action text-on-action hover:-translate-y-px hover:bg-action hover:shadow-[0_8px_20px_-6px_rgba(0,0,0,0.3)] active:translate-y-0",
           )}
         >
           {isRunning ? "초안 만드는 중…" : "초안 만들기"}

@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { AppleEmptyState } from "@/components/apple-empty";
 import { AppleShell } from "@/components/apple-shell";
-import { LearningFolderCard } from "@/components/learning-folder-card";
+import ui from "@/components/group.module.css";
+import { LearningFolderRow } from "@/components/learning-folder-row";
 import { ReviewSectionTabs } from "@/components/page-header";
 import {
   academicTermKey,
@@ -273,14 +274,11 @@ export default async function QuizIndexPage({
           )}
         </section>
       ) : (
-        <ul
-          aria-label={termLabel ? "과목 폴더" : "학기 폴더"}
-          className="mt-6 grid grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-2"
-        >
+        <ul aria-label={termLabel ? "과목 폴더" : "학기 폴더"} className={`${ui.group} mt-5`}>
           {termLabel ? (
             <>
               {visibleCourses.map((course) => (
-                <LearningFolderCard
+                <LearningFolderRow
                   key={course.id}
                   href={folderHref(termKey, course.id)}
                   name={course.name}
@@ -288,7 +286,7 @@ export default async function QuizIndexPage({
                 />
               ))}
               {termKey === PERSONAL && unassignedCount > 0 && (
-                <LearningFolderCard
+                <LearningFolderRow
                   href={folderHref(termKey, UNASSIGNED)}
                   name="과목 미지정"
                   detail={`문제 ${unassignedCount}세트`}
@@ -310,17 +308,17 @@ export default async function QuizIndexPage({
                 const key = academicTermKey(year, term);
                 const semesterCourses = courses.filter((course) => termOf(course) === key);
                 return (
-                  <LearningFolderCard
+                  <LearningFolderRow
                     key={key}
                     href={folderHref(key)}
                     term
                     name={academicTermLabel(year, term)}
-                    detail={`과목 ${semesterCourses.length}개 · 문제 ${semesterCourses.reduce((sum, course) => sum + course.count, 0)}세트`}
+                    detail={`과목 ${semesterCourses.length}개, 문제 ${semesterCourses.reduce((sum, course) => sum + course.count, 0)}세트`}
                   />
                 );
               })}
               {(courses.some((course) => termOf(course) === PERSONAL) || unassignedCount > 0) && (
-                <LearningFolderCard
+                <LearningFolderRow
                   href={folderHref(PERSONAL)}
                   term
                   name="학기 미지정"

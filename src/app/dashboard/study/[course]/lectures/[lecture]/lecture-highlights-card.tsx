@@ -34,10 +34,7 @@ export function LectureHighlightsCard({
   const [showAll, setShowAll] = useState(false);
   const all = showAll || highlights.length <= SHOWN_FIRST + 1 || (reelIndex ?? 0) >= SHOWN_FIRST;
   return (
-    <section
-      aria-labelledby="highlight-title"
-      className="glass-card home-glass overflow-hidden text-fg"
-    >
+    <section aria-labelledby="highlight-title" className="glass-card overflow-hidden text-fg">
       <div className="flex items-center gap-4 p-5 sm:p-6">
         <div className="min-w-0 flex-1">
           <h2
@@ -55,7 +52,7 @@ export function LectureHighlightsCard({
           type="button"
           onClick={() => (playing ? player.toggle() : player.playReel(ranges, 0))}
           aria-label={playing && player.playing ? "일시정지" : "중요한 곳만 이어 듣기"}
-          className="grid h-[60px] w-[60px] shrink-0 place-items-center rounded-full bg-accent text-on-accent transition-transform active:scale-95"
+          className="grid h-[60px] w-[60px] shrink-0 place-items-center rounded-full bg-action text-on-action transition-transform active:scale-95"
         >
           {playing && player.playing ? (
             <Pause size={24} fill="currentColor" strokeWidth={0} aria-hidden />

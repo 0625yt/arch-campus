@@ -335,10 +335,10 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
                                 )
                               }
                               aria-label={`${dateToken(kstDateKeyToIso(key, "12:00"))}요일로 정하기`}
-                              className={`flex min-h-11 flex-col items-center justify-center rounded-xl disabled:opacity-35 ${picked ? "bg-accent text-on-accent" : "bg-surface-strong text-fg"}`}
+                              className={`flex min-h-11 flex-col items-center justify-center rounded-xl disabled:opacity-35 ${picked ? "bg-action text-on-action" : "bg-surface-strong text-fg"}`}
                             >
                               <span
-                                className={`text-[11px] wght-600 ${picked ? "text-on-accent" : "text-fg-muted"}`}
+                                className={`text-[11px] wght-600 ${picked ? "text-on-action" : "text-fg-muted"}`}
                               >
                                 {WEEKDAY_KO[kstParts(kstDateKeyToIso(key, "12:00")).weekday]}
                               </span>

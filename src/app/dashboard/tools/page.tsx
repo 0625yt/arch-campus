@@ -1,5 +1,4 @@
 import {
-  ArrowRight,
   BookOpenText,
   CalendarCheck,
   FileCheck2,
@@ -17,7 +16,10 @@ import {
 import Link from "next/link";
 import { Suspense } from "react";
 import { AppleShell } from "@/components/apple-shell";
+import { Chevron, GlyphTile } from "@/components/group";
+import ui from "@/components/group.module.css";
 import { PageHeader } from "@/components/page-header";
+import { cn } from "@/lib/utils";
 import { TOOL_CATALOG } from "./tool-catalog";
 import { ToolsRecent } from "./tools-recent";
 
@@ -101,7 +103,7 @@ export default async function ToolsPage({
         actions={
           <Link
             href="/dashboard/chat"
-            className="glass-card home-glass inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-[14px] wght-600 text-fg"
+            className="glass-card inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-[14px] wght-600 text-fg"
           >
             <MessageSquareText aria-hidden size={15} strokeWidth={1.8} />
             AI 코치
@@ -110,25 +112,21 @@ export default async function ToolsPage({
       />
 
       {grouped && (
-        <section
-          aria-labelledby="tools-hero-title"
-          className="glass-card home-glass mt-5 rounded-[28px] px-5 pb-5 pt-5 sm:mt-6 sm:px-7 sm:pb-6 sm:pt-6"
-        >
-          <h2
-            id="tools-hero-title"
-            className="break-keep text-[22px] leading-[1.3] wght-600 tracking-[-0.025em] text-fg sm:text-[28px]"
-          >
-            과제 안내를 넣으면 제출 조건을 표로 정리해요
-          </h2>
-          <p className="mt-1.5 break-keep text-[14px] leading-relaxed text-fg-muted">
-            마감, 분량, 형식, 감점 조건을 정리하고 Word나 PPT 초안까지 이어서 준비해요
-          </p>
-          <div className="mt-5 flex flex-wrap gap-2">
-            <Link
-              href={START_HREF}
-              className="inline-flex min-h-[46px] items-center gap-1 rounded-full bg-accent pl-5 pr-4 text-[15px] wght-600 text-on-accent hover:opacity-90"
-            >
-              과제 공지 넣기 <ArrowRight aria-hidden size={16} />
+        <section aria-labelledby="tools-hero-title" className={cn(ui.panel, "mt-5")}>
+          <div className={ui.panelHead}>
+            <GlyphTile large>
+              <FileText size={21} strokeWidth={2} />
+            </GlyphTile>
+            <div className="min-w-0">
+              <h2 id="tools-hero-title" className={ui.panelTitle}>
+                과제 공지 정리
+              </h2>
+              <p className={ui.panelSub}>마감, 분량, 감점 조건을 표로 정리해요</p>
+            </div>
+          </div>
+          <div className={ui.actions}>
+            <Link href={START_HREF} className={ui.primary}>
+              과제 공지 넣기
             </Link>
           </div>
         </section>
@@ -142,7 +140,7 @@ export default async function ToolsPage({
 
       <section className="mt-6 sm:mt-8" aria-labelledby="tools-catalog-title">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <h2 id="tools-catalog-title" className="px-1 text-[20px] wght-600 tracking-tight text-fg">
+          <h2 id="tools-catalog-title" className="sr-only">
             작업 선택
           </h2>
           <nav aria-label="도구 분류">
@@ -156,7 +154,7 @@ export default async function ToolsPage({
                     className={
                       selected === option
                         ? "inline-flex min-h-11 min-w-11 items-center justify-center rounded-full bg-fg px-4 text-[14px] wght-600 text-bg"
-                        : "glass-card home-glass inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-4 text-[14px] wght-500 text-fg-muted transition-colors hover:text-fg"
+                        : "glass-card inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-4 text-[14px] wght-500 text-fg-muted transition-colors hover:text-fg"
                     }
                   >
                     {option}
@@ -182,11 +180,11 @@ export default async function ToolsPage({
               defaultValue={query}
               maxLength={100}
               placeholder="도구 이름이나 작업으로 검색"
-              className="glass-card home-glass min-h-[46px] min-w-0 flex-1 rounded-full px-4 text-[15px] focus-visible:ring-2 focus-visible:ring-accent"
+              className="glass-card min-h-[46px] min-w-0 flex-1 rounded-full px-4 text-[15px] focus-visible:ring-2 focus-visible:ring-accent"
             />
             <button
               type="submit"
-              className="glass-card home-glass min-h-[46px] rounded-full px-5 text-[14px] wght-600 text-fg"
+              className="glass-card min-h-[46px] rounded-full px-5 text-[14px] wght-600 text-fg"
             >
               검색
             </button>
@@ -207,12 +205,14 @@ export default async function ToolsPage({
         )}
 
         {grouped ? (
-          <div className="mt-5 grid items-start gap-x-5 gap-y-6 lg:grid-cols-2">
+          <div className="mt-5 grid items-start gap-x-8 gap-y-6 lg:grid-cols-2">
             {[groups.slice(0, 2), groups.slice(2)].map((column) => (
               <div key={column[0].title} className="grid min-w-0 gap-y-6">
                 {column.map(({ title, hrefs }) => (
                   <div key={title}>
-                    <h3 className="px-1 text-[16px] wght-600 text-fg">{title}</h3>
+                    <div className={ui.caption}>
+                      <h3>{title}</h3>
+                    </div>
                     <ToolList
                       label={title}
                       tools={hrefs.flatMap((href) => TOOL_CATALOG.filter((t) => t.href === href))}
@@ -224,7 +224,9 @@ export default async function ToolsPage({
           </div>
         ) : (
           tools.length > 0 && (
-            <ToolList label={query ? "도구 검색 결과" : `${selected} 도구`} tools={tools} />
+            <div className="mt-5">
+              <ToolList label={query ? "도구 검색 결과" : `${selected} 도구`} tools={tools} />
+            </div>
           )
         )}
       </section>
@@ -234,36 +236,22 @@ export default async function ToolsPage({
 
 function ToolList({ label, tools }: { label: string; tools: ReadonlyArray<Tool> }) {
   return (
-    <ul
-      aria-label={label}
-      className="glass-card home-glass mt-2.5 divide-y divide-line overflow-hidden rounded-[24px]"
-    >
+    <ul aria-label={label} className={ui.group}>
       {tools.map((tool) => {
         const Icon = icons[tool.href];
         return (
           <li key={tool.href}>
-            <Link
-              href={tool.href}
-              aria-label={tool.title}
-              className="group flex min-h-[68px] items-center gap-3 px-4 py-3 motion-safe:transition-colors hover:bg-surface-strong focus-visible:outline-offset-[-3px]"
-            >
-              <span className="grid size-10 shrink-0 place-items-center rounded-[13px] bg-[var(--color-accent-soft)] text-accent">
-                <Icon aria-hidden size={18} strokeWidth={1.75} />
+            <Link href={tool.href} aria-label={tool.title} className={ui.row}>
+              <GlyphTile>
+                <Icon size={18} strokeWidth={2} />
+              </GlyphTile>
+              <span className="min-w-0">
+                <span className={ui.rowTitle}>{tool.title}</span>
+                <span className={ui.rowSub}>{tool.output}</span>
               </span>
-              <span className="min-w-0 flex-1">
-                <span className="block break-keep text-[16px] leading-snug wght-600 text-fg">
-                  {tool.title}
-                </span>
-                <span className="mt-0.5 block break-keep text-[13px] leading-normal text-fg-muted">
-                  {tool.output}
-                </span>
+              <span className={ui.rowEnd}>
+                <Chevron />
               </span>
-              <ArrowRight
-                aria-hidden
-                size={16}
-                strokeWidth={1.7}
-                className="shrink-0 text-fg-muted group-hover:text-accent"
-              />
             </Link>
           </li>
         );

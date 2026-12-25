@@ -1,6 +1,6 @@
 import Link from "next/link";
+import ui from "@/components/group.module.css";
 import type { CourseMemory } from "@/lib/memory-curve";
-import { cn } from "@/lib/utils";
 import styles from "./home.module.css";
 
 /** How much of each course is still in the student's head, from review history. */
@@ -10,22 +10,20 @@ export function MemoryCard({ courses }: { courses: CourseMemory[] }) {
   const due = rows.reduce((sum, c) => sum + c.dueCount, 0);
 
   return (
-    <section aria-labelledby="memory-title" className={cn(styles.group, styles.memory)}>
+    <section aria-labelledby="memory-title" className={ui.panel}>
       <div className={styles.memoryHead}>
-        <h2 id="memory-title" className={styles.rowTitle}>
+        <h2 id="memory-title" className={ui.rowTitle}>
           기억하고 있는 양
         </h2>
-        <span className={styles.rowEnd}>
-          {due > 0 ? `카드 ${due}장 복습할 때` : "모두 복습했어요"}
-        </span>
+        <span className={ui.rowEnd}>{due > 0 ? `카드 ${due}장 복습할 때` : "모두 복습했어요"}</span>
       </div>
-      <ul className={styles.stats}>
+      <ul className={ui.stats}>
         {rows.map((course) => {
           const pct = course.retention ?? 0;
           const body = (
             <>
               <b data-low={pct < 50 || undefined}>{pct}%</b>
-              <span className={styles.rowSub}>{course.courseName}</span>
+              <span className={ui.rowSub}>{course.courseName}</span>
             </>
           );
           return (
@@ -34,12 +32,12 @@ export function MemoryCard({ courses }: { courses: CourseMemory[] }) {
                 <Link
                   href={`/dashboard/review?course=${encodeURIComponent(course.courseId)}`}
                   aria-label={`${course.courseName} ${pct}%, ${course.dueCount}장 복습하기`}
-                  className={styles.stat}
+                  className={ui.stat}
                 >
                   {body}
                 </Link>
               ) : (
-                <div className={styles.stat}>{body}</div>
+                <div className={ui.stat}>{body}</div>
               )}
             </li>
           );

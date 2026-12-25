@@ -128,7 +128,7 @@ export function YearView({
                   <span
                     className={
                       c.isToday
-                        ? "inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-[var(--color-apple-action)] px-1"
+                        ? "inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-action px-1"
                         : undefined
                     }
                   >

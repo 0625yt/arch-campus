@@ -5,7 +5,6 @@ import { DashboardScrollReset } from "@/components/dashboard-scroll-reset";
 import { GlobalTopbar } from "@/components/global-topbar";
 import { JobsDock } from "@/components/jobs-dock";
 import { LectureUploadStrip } from "@/components/lecture-upload-status";
-import { MenuSky } from "@/components/menu-sky";
 import { MobileTabBar, MobileTopbar } from "@/components/mobile-nav";
 import { NavigationProgress } from "@/components/navigation-progress";
 import { RouteMotion } from "@/components/soft-motion";
@@ -40,7 +39,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
         data-dashboard-scroll
         className="dashboard-canvas flex-1 overflow-y-auto overscroll-contain pb-[calc(84px+env(safe-area-inset-bottom)+var(--material-bar-h,0px)+var(--jobs-dock-h,0px))] md:pb-0"
       >
-        <MenuSky />
         <DashboardScrollReset />
         {children}
       </main>

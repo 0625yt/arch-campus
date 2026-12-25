@@ -57,7 +57,7 @@ export function AddPersonalButton({ variant = "primary" }: { variant?: "primary"
         onClick={() => setOpen(true)}
         className={
           variant === "primary"
-            ? "inline-flex min-h-11 items-center gap-1 rounded-full bg-accent px-4 text-sm wght-560 text-on-accent transition-opacity hover:opacity-90"
+            ? "inline-flex min-h-11 items-center gap-1 rounded-full bg-action px-4 text-sm wght-560 text-on-action transition-opacity hover:opacity-90"
             : "inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-xs wght-560 text-fg-muted transition-colors hover:bg-surface-strong hover:text-fg"
         }
         style={{ letterSpacing: "-0.012em" }}
@@ -103,7 +103,7 @@ export function AddPersonalButton({ variant = "primary" }: { variant?: "primary"
             type="button"
             onClick={handleCreate}
             disabled={!canSubmit}
-            className="inline-flex h-11 items-center justify-center rounded-full bg-[var(--color-apple-action)] px-5 text-[13px] wght-560 text-on-accent transition-all hover:bg-[var(--color-apple-action-hover)] disabled:opacity-40"
+            className="inline-flex h-11 items-center justify-center rounded-full bg-action px-5 text-[13px] wght-560 text-on-action transition-all hover:opacity-90 disabled:opacity-40"
             style={{ letterSpacing: "-0.012em" }}
           >
             {submitting ? "만드는 중…" : "주제 만들기 →"}

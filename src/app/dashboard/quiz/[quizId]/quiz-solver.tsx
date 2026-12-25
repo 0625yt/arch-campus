@@ -1043,7 +1043,7 @@ function SolveSection({
                   type="button"
                   onClick={onRequestExamSubmit}
                   disabled={completedCount === 0 || loading}
-                  className="inline-flex h-11 items-center whitespace-nowrap rounded-full bg-[var(--color-apple-action)] px-5 text-[14px] wght-560 text-on-accent hover:bg-[var(--color-apple-action-hover)] disabled:opacity-50"
+                  className="inline-flex h-11 items-center whitespace-nowrap rounded-full bg-action px-5 text-[14px] wght-560 text-on-action hover:opacity-90 disabled:opacity-50"
                 >
                   {loading ? "채점 중…" : "답안 제출"}
                 </button>
@@ -1053,7 +1053,7 @@ function SolveSection({
                 type="button"
                 onClick={onNext}
                 disabled={loading}
-                className="inline-flex h-[44px] items-center justify-center whitespace-nowrap rounded-full bg-[var(--color-apple-action)] px-5 text-[14px] wght-560 text-on-accent transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] disabled:opacity-50"
+                className="inline-flex h-[44px] items-center justify-center whitespace-nowrap rounded-full bg-action px-5 text-[14px] wght-560 text-on-action transition-all duration-150 hover:opacity-90 disabled:opacity-50"
               >
                 {loading
                   ? "채점 중…"
@@ -1068,7 +1068,7 @@ function SolveSection({
                 type="button"
                 onClick={onConfirm}
                 disabled={!canConfirm}
-                className="inline-flex h-[44px] items-center justify-center whitespace-nowrap rounded-full bg-[var(--color-apple-action)] px-5 text-[14px] wght-560 text-on-accent transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] disabled:bg-surface-strong disabled:text-fg-muted"
+                className="inline-flex h-[44px] items-center justify-center whitespace-nowrap rounded-full bg-action px-5 text-[14px] wght-560 text-on-action transition-all duration-150 hover:opacity-90 disabled:bg-surface-strong disabled:text-fg-muted"
               >
                 {confirming ? "채점 중…" : "확인"}
               </button>

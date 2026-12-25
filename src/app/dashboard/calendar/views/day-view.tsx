@@ -103,18 +103,14 @@ export function DayView({
       <div className="flex items-baseline justify-between gap-3 border-b border-[var(--color-line)] pb-3">
         <div className="flex items-baseline gap-2">
           <span
-            className={`text-[22px] leading-[1.1] wght-500 tabular-nums ${
-              isToday ? "text-[var(--color-apple-action)]" : "text-[var(--color-apple-ink)]"
-            }`}
+            className="text-[20px] leading-[1.2] wght-600 tabular-nums text-fg"
             style={{ letterSpacing: "-0.02em" }}
           >
             {year}년 {monthDay}
           </span>
           <span className="text-[14px] text-[var(--color-apple-muted)]">{WEEKDAYS_FULL[dow]}</span>
         </div>
-        {isToday && (
-          <span className="text-[13px] wght-500 text-[var(--color-apple-action)]">오늘</span>
-        )}
+        {isToday && <span className="text-[13px] wght-500 text-sub">오늘</span>}
       </div>
 
       {/* 종일 띠 */}
@@ -182,7 +178,7 @@ export function DayView({
             {isToday && nowMin >= startHour * 60 && (
               <div
                 aria-hidden
-                className="absolute right-1 -translate-y-1/2 rounded-full bg-[var(--color-apple-action)] px-1.5 py-[1px] text-[10px] wght-600 tabular-nums text-on-accent"
+                className="absolute right-1 -translate-y-1/2 rounded-full bg-action px-1.5 py-[1px] text-[10px] wght-600 tabular-nums text-on-action"
                 style={{
                   top: (nowMin / 60 - startHour) * HOUR_HEIGHT_PX,
                   letterSpacing: "-0.006em",
@@ -294,7 +290,7 @@ export function DayView({
                 className="pointer-events-none absolute inset-x-0 z-[1]"
                 style={{ top: (nowMin / 60 - startHour) * HOUR_HEIGHT_PX }}
               >
-                <div className="border-t-2 border-[var(--color-apple-action)]" />
+                <div className="border-t-2 border-fg" />
               </div>
             )}
           </div>

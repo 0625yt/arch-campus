@@ -60,7 +60,7 @@ export function ChatComposer({
           type="button"
           onClick={submit}
           disabled={disabled || !text.trim()}
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition-opacity hover:opacity-90 disabled:opacity-30"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-action text-on-action transition-opacity hover:opacity-90 disabled:opacity-30"
           aria-label="전송"
         >
           ↑

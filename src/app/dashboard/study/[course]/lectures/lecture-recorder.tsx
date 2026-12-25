@@ -342,10 +342,7 @@ export function LectureRecorder({
       "다른 학생의 목소리가 담길 수 있어요. 질문한 학생의 이름 같은 개인정보는 정리에서 가려요.",
     ];
     return (
-      <section
-        className="glass-card home-glass p-5 text-fg sm:p-8"
-        aria-labelledby={`${titleId}-consent`}
-      >
+      <section className="glass-card p-5 text-fg sm:p-8" aria-labelledby={`${titleId}-consent`}>
         <h2 id={`${titleId}-consent`} className="text-[24px] wght-600 tracking-[-0.02em]">
           녹음 전에 확인해 주세요
         </h2>
@@ -373,7 +370,7 @@ export function LectureRecorder({
           type="button"
           disabled={!agree.every(Boolean)}
           onClick={acceptConsent}
-          className="mt-5 inline-flex min-h-[50px] w-full items-center justify-center rounded-full bg-accent px-6 text-[16px] wght-600 text-on-accent disabled:cursor-not-allowed disabled:bg-fg-disabled sm:w-auto"
+          className="mt-5 inline-flex min-h-[50px] w-full items-center justify-center rounded-full bg-action px-6 text-[16px] wght-600 text-on-action disabled:cursor-not-allowed disabled:bg-fg-disabled sm:w-auto"
         >
           동의하고 계속하기
         </button>
@@ -391,7 +388,7 @@ export function LectureRecorder({
     const overLimit =
       minutes > usage.remainingMinutes || pending.durationSeconds > LECTURE_TRANSCRIBE_MAX_SECONDS;
     return (
-      <section className="glass-card home-glass p-5 text-fg sm:p-8" aria-label="녹음 정리 준비">
+      <section className="glass-card p-5 text-fg sm:p-8" aria-label="녹음 정리 준비">
         <p className="text-sm text-fg-muted">
           {pending.transcript
             ? `받아쓴 글 ${pending.live.length}문장`
@@ -485,7 +482,7 @@ export function LectureRecorder({
             type="button"
             onClick={submit}
             disabled={!pending.transcript && mode === "gemini" && overLimit}
-            className="inline-flex min-h-[50px] flex-1 items-center justify-center rounded-full bg-accent px-6 text-[16px] wght-600 text-on-accent disabled:cursor-not-allowed disabled:bg-fg-disabled"
+            className="inline-flex min-h-[50px] flex-1 items-center justify-center rounded-full bg-action px-6 text-[16px] wght-600 text-on-action disabled:cursor-not-allowed disabled:bg-fg-disabled"
           >
             {pending.transcript ? "정리하기" : "받아쓰고 정리하기"}
           </button>
@@ -523,7 +520,7 @@ export function LectureRecorder({
   return (
     <section
       aria-label={inApp ? "강의 녹음" : "강의 녹음 올리기"}
-      className="glass-card home-glass p-5 text-fg sm:p-8"
+      className="glass-card p-5 text-fg sm:p-8"
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
@@ -593,7 +590,7 @@ export function LectureRecorder({
         </div>
       ) : (
         <div className="flex flex-col items-center py-4 text-center sm:py-8">
-          <span className="grid h-[76px] w-[76px] place-items-center rounded-[22px] bg-accent text-on-accent">
+          <span className="grid h-[76px] w-[76px] place-items-center rounded-[22px] bg-action text-on-action">
             <AudioLines size={36} aria-hidden />
           </span>
           <h2 className="mt-5 break-keep text-[24px] leading-tight wght-600 tracking-[-0.02em]">
@@ -621,7 +618,7 @@ export function LectureRecorder({
           type="button"
           disabled={opening}
           onClick={() => fileRef.current?.click()}
-          className={`inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full px-6 text-[16px] wght-600 transition-transform active:scale-[0.97] disabled:opacity-60 ${inApp ? "bg-fg/[0.07] text-fg" : "w-full max-w-[340px] bg-accent text-on-accent"}`}
+          className={`inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full px-6 text-[16px] wght-600 transition-transform active:scale-[0.97] disabled:opacity-60 ${inApp ? "bg-fg/[0.07] text-fg" : "w-full max-w-[340px] bg-action text-on-action"}`}
         >
           {opening ? <SoftLoader size={18} /> : <Upload size={18} aria-hidden />}
           {opening ? "파일 여는 중" : "파일 고르기"}

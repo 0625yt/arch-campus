@@ -7,7 +7,8 @@
 }
 
 .topbar {
-  border-bottom: 1px solid color-mix(in srgb, var(--color-line) 70%, transparent);
+  background: var(--color-bg);
+  backdrop-filter: none;
 }
 
 .desktopInner {

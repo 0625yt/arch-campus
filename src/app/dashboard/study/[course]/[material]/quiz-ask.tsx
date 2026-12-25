@@ -51,7 +51,7 @@ export function QuizAsk({
   return (
     <section
       aria-labelledby="quiz-ask-title"
-      className={`glass-card home-glass rounded-[24px] px-5 py-5 sm:px-7 sm:py-6 ${className}`}
+      className={`glass-card rounded-[24px] px-5 py-5 sm:px-7 sm:py-6 ${className}`}
     >
       <p className="text-[13px] wght-600 text-[var(--color-apple-success)]">요약이 준비됐어요</p>
       <h2

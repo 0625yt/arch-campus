@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ContextMenu, type ContextMenuItem, useContextMenu } from "@/components/context-menu";
+import ui from "@/components/group.module.css";
 import { Modal } from "@/components/modal";
 import { Popover } from "@/components/popover";
 import {
@@ -870,7 +871,7 @@ export function CalendarBoard({
       <section aria-busy={rangeLoading} className="fade-up fade-up-1 px-1 pb-3 pt-4 sm:p-0">
         <div className="flex items-center gap-0.5 sm:flex-wrap sm:gap-x-2 sm:gap-y-1.5">
           <h1
-            className="min-w-0 flex-1 text-[18px] leading-[1.1] wght-600 min-[380px]:text-[20px] text-[var(--color-apple-ink)] sm:flex-none sm:basis-full sm:text-[44px] lg:basis-auto"
+            className={`min-w-0 flex-1 leading-[1.2] font-bold ${scale === "week" ? "text-[17px] min-[380px]:text-[20px]" : "text-[22px] min-[380px]:text-[24px]"} text-[var(--color-apple-ink)] sm:flex-none sm:basis-full sm:text-[34px] lg:basis-auto`}
             style={{ letterSpacing: "-0.03em" }}
           >
             {/* Phones: the title is the date jump, so the top stays one row. */}
@@ -898,7 +899,7 @@ export function CalendarBoard({
               type="button"
               onClick={() => jumpToDate(kstDateKey(new Date()))}
               title="오늘 (T)"
-              className="order-first inline-flex h-11 items-center rounded-full px-2.5 text-sm wght-500 text-[var(--color-apple-action)] hover:bg-[var(--color-apple-pearl)] sm:order-none sm:px-3"
+              className="order-first inline-flex h-11 items-center rounded-full px-3.5 text-sm wght-560 text-fg bg-group hover:opacity-80 sm:order-none sm:px-3"
             >
               오늘
             </button>
@@ -936,7 +937,7 @@ export function CalendarBoard({
               type="button"
               aria-label="일정 추가"
               onClick={openTextEntry}
-              className="ml-1 inline-flex h-11 w-11 items-center justify-center rounded-full bg-accent text-on-accent transition-opacity hover:opacity-90 sm:hidden"
+              className="ml-1 inline-flex h-11 w-11 items-center justify-center rounded-full bg-action text-on-action transition-opacity hover:opacity-90 sm:hidden"
             >
               <Plus size={20} aria-hidden />
             </button>
@@ -946,7 +947,7 @@ export function CalendarBoard({
             onClick={() =>
               openManualEntry(scale === "month" || scale === "year" ? dateInViewedMonth : focusDate)
             }
-            className="hidden min-h-[42px] items-center gap-1.5 rounded-full bg-accent px-5 text-sm wght-500 text-on-accent transition-opacity hover:opacity-90 sm:inline-flex"
+            className="hidden min-h-[42px] items-center gap-1.5 rounded-full bg-action px-5 text-sm wght-500 text-on-action transition-opacity hover:opacity-90 sm:inline-flex"
           >
             <Plus size={16} aria-hidden /> 일정 추가
           </button>
@@ -992,9 +993,9 @@ export function CalendarBoard({
             aria-label={`표시할 일정 고르기, ${allLayers ? "모두 표시 중" : `${layers.length}종류 표시 중`}`}
             aria-expanded={filterSheetOpen}
             onClick={() => setFilterSheetOpen(true)}
-            className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[12px] px-3 text-[13px] wght-500 sm:hidden ${
+            className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-[14px] wght-500 sm:hidden ${
               allLayers
-                ? "bg-[var(--color-apple-pearl)] text-[var(--color-apple-ink)]"
+                ? "bg-group text-fg"
                 : "bg-[var(--color-apple-action-soft,#f0f7ff)] text-[var(--color-apple-action)]"
             }`}
           >
@@ -1012,7 +1013,7 @@ export function CalendarBoard({
 
         {scale !== "agenda" && upcomingStudy.length > 0 && (
           <div
-            className={`mt-3 items-center gap-2 border-y border-line py-1 ${
+            className={`mt-3 items-center gap-1 rounded-full bg-group pl-2 pr-2 ${
               // Month view: the list under the grid (or the side column) carries deadlines.
               scale === "month" ? "hidden" : "flex"
             }`}
@@ -1024,7 +1025,7 @@ export function CalendarBoard({
               {upcomingStudy.map(({ event, daysLeft }) => {
                 const soon = daysLeft <= 3;
                 return (
-                  <li key={event.id} className="shrink-0">
+                  <li key={event.id} className="hidden shrink-0 first:block sm:block">
                     <button
                       type="button"
                       onClick={() => jumpToDate(kstDateKey(studyTargetTime(event)))}
@@ -1032,9 +1033,7 @@ export function CalendarBoard({
                     >
                       <span
                         className={`text-[13px] wght-600 tabular-nums ${
-                          soon
-                            ? "text-[var(--color-urgent-strong)]"
-                            : "text-[var(--color-apple-action)]"
+                          soon ? "text-[var(--color-urgent-strong)]" : "text-fg"
                         }`}
                       >
                         {daysLeft === 0 ? "오늘" : `D-${daysLeft}`}
@@ -1059,12 +1058,12 @@ export function CalendarBoard({
                 setScale("agenda", todayKey);
               }}
               aria-label="시험·마감 모아보기"
-              className="inline-flex min-h-11 shrink-0 items-center px-2 text-[13px] wght-500 text-[var(--color-apple-action)] hover:underline"
+              className="inline-flex min-h-11 shrink-0 items-center px-2 text-[13px] wght-450 text-sub hover:underline"
             >
               <span aria-hidden className="mr-1 hidden sm:inline">
                 시험·마감
               </span>
-              모아보기 →
+              모아보기
             </button>
           </div>
         )}
@@ -1081,8 +1080,8 @@ export function CalendarBoard({
         )}
 
         <div>
-          {/* The calendar is the screen's one hero: a glass sheet over the menu's light. */}
-          <div className="glass-card home-glass mt-3 min-w-0 rounded-[24px] px-1.5 pb-1 pt-0.5 sm:mt-5 sm:rounded-[28px] sm:px-4 sm:pb-3 sm:pt-1">
+          {/* The grid sits straight on the page, like the week on the home. */}
+          <div className="mt-2 min-w-0 sm:mt-4">
             {scale === "month" && (
               <>
                 <ul className="mt-3 grid grid-cols-7 text-[12px] text-[var(--color-apple-muted)] sm:mt-5 sm:text-[13px]">
@@ -1552,57 +1551,54 @@ function PhoneDayList({
     (a, b) => Number(b.allDay) - Number(a.allDay) || a.startsAt.localeCompare(b.startsAt),
   );
   return (
-    <section aria-label={`${month}월 ${day}일 일정`} className="pb-6">
+    <section aria-label={`${month}월 ${day}일 일정`} className="pb-6 pt-5">
       {nextDeadline && (
-        <div className="flex items-center border-b border-[var(--color-line)]">
+        <div className="mb-5 flex items-center rounded-full bg-group pl-4 pr-1.5">
           <button
             type="button"
             onClick={() => onJump(kstDateKey(studyTargetTime(nextDeadline.event)))}
-            className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-[14px]"
+            className="flex min-h-12 min-w-0 flex-1 items-center gap-2 py-2 text-left text-[14px] leading-[1.35]"
           >
             <span
               className={`shrink-0 wght-600 tabular-nums ${
-                nextDeadline.daysLeft <= 3
-                  ? "text-[var(--color-urgent-strong)]"
-                  : "text-[var(--color-apple-action)]"
+                nextDeadline.daysLeft <= 3 ? "text-[var(--color-urgent-strong)]" : "text-fg"
               }`}
             >
               {nextDeadline.daysLeft === 0 ? "오늘" : `D-${nextDeadline.daysLeft}`}
             </span>
-            <span className="shrink-0 text-[var(--color-apple-muted)]">
-              {STUDY_TAG[nextDeadline.event.kind]?.label ?? "마감"}
-            </span>
-            <span className="min-w-0 flex-1 truncate text-[var(--color-apple-ink)]">
-              {nextDeadline.event.title}
+            <span className="min-w-0 flex-1 break-keep text-fg">
+              {STUDY_TAG[nextDeadline.event.kind]?.label ?? "마감"} {nextDeadline.event.title}
             </span>
           </button>
           <button
             type="button"
             onClick={onShowDeadlines}
             aria-label="시험·마감 모아보기"
-            className="inline-flex min-h-11 shrink-0 items-center pl-3 text-[13px] wght-500 text-[var(--color-apple-action)]"
+            className="inline-flex min-h-11 shrink-0 items-center px-3 text-[14px] text-sub"
           >
             모아보기
           </button>
         </div>
       )}
-      <div className="flex items-center justify-between pt-3">
-        <h2 className="text-[17px] wght-600 text-[var(--color-apple-ink)]">
+      <div className={ui.caption}>
+        <h2>
           {month}월 {day}일 {WEEKDAYS[weekdayOfDateKey(dateKey)]}요일
         </h2>
         <button
           type="button"
           onClick={onAdd}
           aria-label={`${month}월 ${day}일에 일정 추가`}
-          className="-mr-2 inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--color-apple-action)] hover:bg-[var(--color-apple-pearl)]"
+          className="-mr-3 inline-flex h-11 w-11 items-center justify-center rounded-full text-fg"
         >
           <Plus size={20} aria-hidden />
         </button>
       </div>
       {sorted.length === 0 ? (
-        <p className="py-3 text-[15px] text-[var(--color-apple-muted)]">이날은 일정이 없어요.</p>
+        <div className={ui.group}>
+          <p className={ui.empty}>이날은 일정이 없어요</p>
+        </div>
       ) : (
-        <ul>
+        <ul className={ui.group}>
           {sorted.map((event) => {
             const tag = isStudyEvent(event) ? STUDY_TAG[event.kind] : null;
             const { start } = eventDateRange(event);
@@ -1612,13 +1608,13 @@ function PhoneDayList({
               event.kind === "class" ? null : event.courseName,
             ].filter(Boolean);
             return (
-              <li key={event.id} className="border-b border-[var(--color-line)] last:border-b-0">
+              <li key={event.id} className="border-t border-rule first:border-t-0">
                 <button
                   type="button"
                   onClick={(pointer) =>
                     onSelectEvent(event, pointer.currentTarget.getBoundingClientRect())
                   }
-                  className="flex min-h-14 w-full items-start gap-4 py-3 text-left active:bg-[var(--color-surface-cream)]"
+                  className="flex min-h-14 w-full items-start gap-4 py-3 text-left"
                 >
                   <span className="w-12 shrink-0 text-[14px] leading-[1.35] tabular-nums text-[var(--color-apple-ink)]">
                     {event.allDay ? "종일" : eventTimeOnDay(event, dateKey)}
@@ -1629,7 +1625,7 @@ function PhoneDayList({
                     )}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block break-words text-[16px] leading-[1.35] wght-500 text-[var(--color-apple-ink)]">
+                    <span className="block break-words text-[16px] leading-[1.35] wght-560 text-[var(--color-apple-ink)]">
                       {tag && (
                         <span className={`text-[14px] wght-600 ${tag.className}`}>
                           {tag.label}{" "}
@@ -1678,7 +1674,7 @@ function MonthAside({
       aria-label="고른 날과 다가오는 마감"
       className="mt-[18px] hidden items-start gap-[18px] lg:grid lg:grid-cols-2"
     >
-      <section className="glass-card home-glass rounded-[28px] px-5 pb-3 pt-5">
+      <section className="glass-card rounded-[28px] px-5 pb-3 pt-5">
         <h2 className="border-b border-[var(--color-line)] pb-3 text-[18px] wght-600 tracking-[-0.015em] text-[var(--color-apple-ink)]">
           {month}월 {day}일 {WEEKDAYS[weekdayOfDateKey(dateKey)]}요일
         </h2>
@@ -1713,7 +1709,7 @@ function MonthAside({
           </ul>
         )}
       </section>
-      <section className="glass-card home-glass rounded-[28px] px-5 pb-3 pt-5">
+      <section className="glass-card rounded-[28px] px-5 pb-3 pt-5">
         <div className="flex items-baseline justify-between border-b border-[var(--color-line)] pb-3">
           <h2 className="text-[18px] wght-600 tracking-[-0.015em] text-[var(--color-apple-ink)]">
             다가오는 시험과 마감
@@ -1722,7 +1718,7 @@ function MonthAside({
             type="button"
             onClick={onShowAll}
             aria-label="시험·마감 모아보기"
-            className="text-[13px] wght-500 text-[var(--color-apple-action)] hover:underline"
+            className="text-[13px] wght-450 text-sub hover:underline"
           >
             모아보기
           </button>
@@ -1793,7 +1789,7 @@ function ScaleToggle({
     <div
       role="tablist"
       aria-label="보기 스케일"
-      className="flex min-w-0 flex-1 items-center gap-0.5 rounded-[12px] bg-[var(--color-apple-pearl)] p-0.5 sm:inline-flex sm:flex-none sm:shrink-0"
+      className="flex min-w-0 flex-1 items-center gap-0.5 rounded-full bg-group p-0.5 sm:inline-flex sm:flex-none sm:shrink-0"
     >
       {opts.map((o) => {
         const active = scale === o.value;
@@ -1829,11 +1825,11 @@ function ScaleToggle({
               tabs[next]?.focus();
               tabs[next]?.click();
             }}
-            className={`inline-flex h-11 min-w-11 flex-1 items-center justify-center rounded-[10px] px-2 text-[13px] transition-colors sm:flex-none sm:text-[12px] ${
+            className={`inline-flex h-11 min-w-11 flex-1 items-center justify-center rounded-full px-2 text-[13px] transition-colors sm:flex-none sm:text-[12px] ${
               o.value === "year" ? "max-sm:hidden" : ""
             } ${
               active
-                ? "wght-620 bg-bg text-[var(--color-apple-ink)] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
+                ? "wght-620 bg-tile text-[var(--color-apple-ink)] shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
                 : "wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
             }`}
             style={{ letterSpacing: "-0.012em" }}
@@ -1856,11 +1852,11 @@ function LayerFilters({
   onChange: (next: CalendarLayer[] | null) => void;
 }) {
   const controlClass =
-    "min-h-11 rounded-[10px] px-2.5 text-xs font-semibold text-fg-muted transition-colors hover:text-fg aria-pressed:bg-bg aria-pressed:text-fg aria-pressed:shadow-[0_1px_2px_rgba(0,0,0,0.08)] sm:px-3";
+    "min-h-11 rounded-full px-2.5 text-xs font-semibold text-fg-muted transition-colors hover:text-fg aria-pressed:bg-tile aria-pressed:text-fg aria-pressed:shadow-[0_1px_2px_rgba(0,0,0,0.08)] sm:px-3";
   return (
     <fieldset
       aria-label="표시할 일정"
-      className="flex min-w-0 shrink-0 gap-0.5 rounded-[12px] border-0 bg-[var(--color-apple-pearl)] p-0.5 sm:flex-wrap"
+      className="flex min-w-0 shrink-0 gap-0.5 rounded-full border-0 bg-group p-0.5 sm:flex-wrap"
     >
       <button
         type="button"
@@ -1906,7 +1902,7 @@ function NavButton({
       type="button"
       onClick={onClick}
       {...rest}
-      className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[16px] text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] sm:text-[15px]"
+      className="inline-flex h-11 w-8 items-center justify-center rounded-lg text-[16px] min-[380px]:w-11 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] sm:text-[15px]"
     >
       {children}
     </button>
@@ -1996,7 +1992,7 @@ function DayCell({
   return (
     <div
       className={`relative flex min-h-[60px] min-w-0 flex-col border-l border-[var(--color-line)] px-px pb-1 first:border-l-0 sm:min-h-[96px] sm:px-1 lg:min-h-[116px] ${
-        isInDragRange ? "ring-2 ring-inset ring-[var(--color-apple-action)]" : ""
+        isInDragRange ? "ring-2 ring-inset ring-fg" : ""
       }`}
     >
       <button
@@ -2009,17 +2005,13 @@ function DayCell({
         onMouseEnter={handleMouseEnter}
         onMouseUp={handleMouseUp}
         className="absolute inset-0 z-0 cursor-pointer outline-none transition-colors hover:bg-[var(--color-surface-cream)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-apple-action)]"
-        style={
-          isInDragRange || isSelected
-            ? { backgroundColor: "var(--color-apple-action-soft, #f0f7ff)" }
-            : undefined
-        }
+        style={isInDragRange || isSelected ? { backgroundColor: "var(--color-group)" } : undefined}
       />
       <div className="pointer-events-none relative z-[1] flex h-7 items-center justify-start pl-0.5 sm:h-9 sm:pl-1.5">
         <span
           className={`inline-grid h-6 min-w-6 place-items-center rounded-full px-1 text-[12px] tabular-nums sm:text-[13px] ${
             cell.isToday
-              ? "bg-[var(--color-apple-action)] wght-620 text-on-accent"
+              ? "bg-action wght-620 text-on-action"
               : !cell.inMonth
                 ? "text-fg-muted opacity-55"
                 : cell.date.getUTCDay() === 0
@@ -2609,7 +2601,7 @@ function EventDetailPanel({
         {event.kind === "class" && event.courseId && (
           <Link
             href={`/dashboard/study/${encodeURIComponent(event.courseId)}/lectures`}
-            className="mt-4 inline-flex min-h-11 items-center gap-1.5 self-start rounded-full bg-accent px-4 text-sm wght-500 text-on-accent transition-opacity hover:opacity-90"
+            className="mt-4 inline-flex min-h-11 items-center gap-1.5 self-start rounded-full bg-action px-4 text-sm wght-500 text-on-action transition-opacity hover:opacity-90"
           >
             <Mic size={15} aria-hidden /> 이 수업 녹음 올리기
           </Link>
@@ -3852,7 +3844,7 @@ function EventCreateForm({
             <button
               type="submit"
               disabled={busy || !title.trim()}
-              className="min-h-11 rounded-full bg-accent px-4 py-1.5 text-[13px] wght-620 text-on-accent transition-opacity hover:opacity-90 disabled:opacity-40"
+              className="min-h-11 rounded-full bg-action px-4 py-1.5 text-[13px] wght-620 text-on-action transition-opacity hover:opacity-90 disabled:opacity-40"
               style={{ letterSpacing: "-0.012em" }}
             >
               {busy ? "추가 중…" : "추가"}

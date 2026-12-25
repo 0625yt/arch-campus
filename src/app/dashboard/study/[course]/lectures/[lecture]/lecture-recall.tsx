@@ -18,7 +18,7 @@ export function LectureRecall({
   const step = (delta: number) =>
     setIndex((i) => (i + delta + questions.length) % questions.length);
   return (
-    <section aria-labelledby="recall-title" className="glass-card home-glass p-5 text-fg sm:p-6">
+    <section aria-labelledby="recall-title" className="glass-card p-5 text-fg sm:p-6">
       <div className="flex items-center justify-between gap-3">
         <h2 id="recall-title" className="text-[20px] wght-600 tracking-[-0.02em]">
           떠올려 보기

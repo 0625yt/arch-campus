@@ -24,6 +24,8 @@ test("학기별 성적과 학점 가중 평점을 한눈에 관리한다", async
   ).toEqual([]);
 
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+  // Colours cross-fade when the theme changes; measure them once they have settled.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
   const darkResults = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
     .analyze();

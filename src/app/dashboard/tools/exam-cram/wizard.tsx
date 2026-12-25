@@ -197,7 +197,7 @@ function StepHeader({ step }: { step: Step }) {
             <span
               className={`inline-flex h-5 w-5 items-center justify-center rounded-full tabular-nums ${
                 done
-                  ? "bg-[var(--color-apple-action)] text-on-accent"
+                  ? "bg-action text-on-action"
                   : active
                     ? "border border-[var(--color-apple-ink)] text-[var(--color-apple-ink)]"
                     : "border border-[var(--color-apple-hairline)] text-[var(--color-apple-muted)]"
@@ -378,7 +378,7 @@ function StepTwo({
         </p>
         <a
           href="/dashboard/study"
-          className="inline-flex h-10 w-fit items-center rounded-full bg-[var(--color-apple-action)] px-5 text-[13px] wght-560 text-on-accent hover:bg-[var(--color-apple-action-hover)]"
+          className="inline-flex h-10 w-fit items-center rounded-full bg-action px-5 text-[13px] wght-560 text-on-action hover:opacity-90"
         >
           자료 올리러 가기 →
         </a>
@@ -780,7 +780,7 @@ function PrimaryButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-accent px-5 text-[13.5px] wght-560 text-on-accent transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-40"
+      className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-action px-5 text-[13.5px] wght-560 text-on-action transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-40"
       style={{ letterSpacing: "-0.012em" }}
     >
       {children}
@@ -816,7 +816,7 @@ function CheckBox({ checked }: { checked: boolean }) {
       aria-hidden
       className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border ${
         checked
-          ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-on-accent"
+          ? "border-action bg-action text-on-action"
           : "border-[var(--color-apple-hairline)] bg-white"
       }`}
     >

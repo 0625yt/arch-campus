@@ -2,7 +2,8 @@ import { ArrowRight, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppleShell } from "@/components/apple-shell";
-import { LearningFolderCard } from "@/components/learning-folder-card";
+import ui from "@/components/group.module.css";
+import { LearningFolderRow } from "@/components/learning-folder-row";
 import { PageHeader, ReviewSectionTabs } from "@/components/page-header";
 import {
   academicTermKey,
@@ -31,7 +32,7 @@ const dateFormat = new Intl.DateTimeFormat("ko-KR", {
 });
 
 const primaryAction =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-4 text-sm wght-620 text-on-accent hover:opacity-90";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-action px-4 text-sm wght-620 text-on-action hover:opacity-90";
 const textAction =
   "inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm wght-560 text-fg-muted hover:bg-surface-strong hover:text-fg";
 
@@ -76,7 +77,7 @@ function folderStatus(today: number, wrong: number, upcoming: number) {
       upcoming > 0 && `예정 ${upcoming}`,
     ]
       .filter(Boolean)
-      .join(" · ") || "오늘은 복습할 문제가 없어요"
+      .join(", ") || "오늘은 복습할 문제가 없어요"
   );
 }
 
@@ -118,7 +119,7 @@ export default async function ReviewPage({
   const { data: courses } = courseIds.length
     ? await getAdminSupabase()
         .from("courses")
-        .select("id, name, semester_year, semester_term")
+        .select("id, name, color, semester_year, semester_term")
         .eq("owner_id", ownerId)
         .in("id", courseIds)
     : { data: [] };
@@ -246,7 +247,7 @@ export default async function ReviewPage({
       />
 
       {hasItems && (selected || termKey) && (
-        <dl className="glass-card home-glass mt-5 grid grid-cols-3 divide-x divide-line rounded-[22px]">
+        <dl className="glass-card mt-5 grid grid-cols-3 divide-x divide-line rounded-[22px]">
           <ReviewStat label="오늘 복습" value={folderToday} />
           <ReviewStat label="복습 예정" value={upcomingItems.length} />
           <ReviewStat label="남은 오답" value={items.length} />
@@ -268,14 +269,11 @@ export default async function ReviewPage({
       )}
 
       {!selected && hasItems && (
-        <section className="mt-8" aria-labelledby="review-folders-title">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-1">
-            <h2 id="review-folders-title" className="text-[20px] wght-600 text-fg">
-              과목 골라 바로 복습
-            </h2>
-            <span className="text-[13px] text-fg-muted">지금 풀 문제가 많은 과목이 먼저 와요</span>
+        <section className="mt-7" aria-labelledby="review-folders-title">
+          <div className={ui.caption}>
+            <h2 id="review-folders-title">과목 골라 바로 복습</h2>
           </div>
-          <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+          <ul className={ui.group}>
             {[...courseFolders]
               .filter(([id]) => !termKey || termOf(id) === termKey)
               .sort(
@@ -285,10 +283,11 @@ export default async function ReviewPage({
                   courseName(a).localeCompare(courseName(b), "ko"),
               )
               .map(([id, stats]) => (
-                <LearningFolderCard
+                <LearningFolderRow
                   key={id}
                   href={reviewHref(termOf(id), id)}
                   name={courseName(id)}
+                  color={known.get(id)?.color}
                   detail={
                     termKey
                       ? folderStatus(stats.today, stats.wrong, stats.upcoming)
@@ -318,10 +317,10 @@ export default async function ReviewPage({
       )}
       {selected && wrongGroups.length > 0 && (
         <section className="mt-7" aria-labelledby="remaining-mistakes">
-          <h2 id="remaining-mistakes" className="px-1 text-[18px] wght-600 text-fg">
+          <h2 id="remaining-mistakes" className="px-4 text-[14px] text-sub">
             남은 오답
           </h2>
-          <ul className="glass-card home-glass mt-3 divide-y divide-line overflow-hidden rounded-[22px]">
+          <ul className="glass-card mt-1.5 divide-y divide-line overflow-hidden rounded-[22px]">
             {wrongGroups.map((group) => (
               <li
                 key={group.quizId}
@@ -356,7 +355,7 @@ export default async function ReviewPage({
         <TopicNote topics={loopTopics} courseName={selected ? null : courseName} />
       )}
       {!hasItems && (
-        <section className="glass-card home-glass mt-6 rounded-[28px] px-5 py-9 sm:px-7">
+        <section className="glass-card mt-6 rounded-[28px] px-5 py-9 sm:px-7">
           <h2 className="text-xl wght-600 text-fg">
             {termKey ? "이 폴더에서 복습할 문제가 없어요" : "복습할 문제가 아직 없어요"}
           </h2>
@@ -422,10 +421,10 @@ function QueueSection({
   const headingId = upcoming ? "upcoming-review" : "due-review";
   return (
     <section className="mt-7" aria-labelledby={headingId}>
-      <h2 id={headingId} className="px-1 text-[18px] wght-600 text-fg">
+      <h2 id={headingId} className="px-4 text-[14px] text-sub">
         {title}
       </h2>
-      <ul className="glass-card home-glass mt-3 divide-y divide-line overflow-hidden rounded-[22px]">
+      <ul className="glass-card mt-1.5 divide-y divide-line overflow-hidden rounded-[22px]">
         {groups.map((group) => (
           <li key={`${group.quizId}:${group.dueAt}`}>
             <Link
@@ -437,14 +436,14 @@ function QueueSection({
                 <p className="mt-1 text-xs text-fg-muted">
                   {upcoming && (
                     <>
-                      <time dateTime={group.dueAt}>{dateFormat.format(new Date(group.dueAt))}</time>{" "}
-                      ·{" "}
+                      <time dateTime={group.dueAt}>{dateFormat.format(new Date(group.dueAt))}</time>
+                      ,{" "}
                     </>
                   )}
                   {group.count}문제
                 </p>
               </div>
-              <span className="flex items-center gap-1.5 text-sm wght-560 text-accent">
+              <span className="flex items-center gap-1.5 text-sm wght-500 text-sub">
                 {upcoming ? "문제 모음" : "복습 시작"} <ArrowRight aria-hidden size={14} />
               </span>
             </Link>
@@ -489,15 +488,15 @@ function TopicNote({
 }) {
   return (
     <section className="mt-7" aria-labelledby="topic-note">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-1">
-        <h2 id="topic-note" className="text-[18px] wght-600 text-fg">
+      <div className="flex flex-wrap items-baseline gap-x-3">
+        <h2 id="topic-note" className="px-4 text-[14px] text-sub">
           유형별 오답 노트
         </h2>
         <span className="text-[13px] text-fg-muted">
           같은 문제와 비슷한 새 문제를 연달아 맞히면 졸업해요
         </span>
       </div>
-      <ul className="glass-card home-glass mt-3 divide-y divide-line overflow-hidden rounded-[22px]">
+      <ul className="glass-card mt-1.5 divide-y divide-line overflow-hidden rounded-[22px]">
         {topics.slice(0, 12).map((topic) => (
           <li
             key={`${topic.courseId ?? ""}:${topic.topic}`}
@@ -521,7 +520,7 @@ function TopicNote({
                   `틀린 횟수 ${topic.misses}`,
                 ]
                   .filter(Boolean)
-                  .join(" · ")}
+                  .join(", ")}
               </p>
             </div>
             {topic.dueNow > 0 && (

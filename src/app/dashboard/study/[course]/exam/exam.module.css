@@ -874,8 +874,8 @@
   min-block-size: 30px;
   padding: 2px 12px;
   border-radius: 999px;
-  background: var(--color-accent);
-  color: var(--color-on-accent);
+  background: var(--color-action);
+  color: var(--color-on-action);
   font-size: 15px;
   font-weight: 760;
   font-variant-numeric: tabular-nums;

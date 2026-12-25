@@ -281,7 +281,7 @@ function ProgressBar({ phase }: { phase: Phase }) {
                   active
                     ? "bg-[var(--color-apple-ink)] text-white"
                     : done
-                      ? "bg-[var(--color-apple-action)] text-on-accent"
+                      ? "bg-action text-on-action"
                       : "bg-white text-[var(--color-apple-muted)]"
                 }`}
               >
@@ -410,7 +410,7 @@ function UploadCard({
             type="button"
             onClick={onSubmit}
             disabled={!file || extracting}
-            className="inline-flex h-[48px] items-center rounded-full bg-[var(--color-apple-action)] px-7 text-[15px] wght-560 text-on-accent transition-all hover:bg-[var(--color-apple-action-hover)] active:scale-[0.97] disabled:opacity-50"
+            className="inline-flex h-[48px] items-center rounded-full bg-action px-7 text-[15px] wght-560 text-on-action transition-all hover:opacity-90 active:scale-[0.97] disabled:opacity-50"
             style={{ letterSpacing: "-0.012em" }}
           >
             {extracting ? "분석하고 있어요…" : "강의계획서 분석하기"}
@@ -704,7 +704,7 @@ function EventRow({
         aria-label={kept ? "이 일정 빼기" : "이 일정 등록"}
         className={`mt-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-[11px] wght-700 transition-colors ${
           kept
-            ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-on-accent"
+            ? "border-action bg-action text-on-action"
             : "border-[var(--color-apple-hairline)] bg-white text-transparent"
         }`}
       >
@@ -823,7 +823,7 @@ function ActionFooter({ keepCount, onConfirm }: { keepCount: number; onConfirm: 
         type="button"
         onClick={onConfirm}
         disabled={keepCount === 0}
-        className="inline-flex h-[48px] flex-[2] items-center justify-center gap-1.5 rounded-full bg-accent px-6 text-[15px] wght-560 text-on-accent transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+        className="inline-flex h-[48px] flex-[2] items-center justify-center gap-1.5 rounded-full bg-action px-6 text-[15px] wght-560 text-on-action transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
       >
         {keepCount === 0 ? "등록할 일정을 골라주세요" : `${keepCount}개 일정 등록`}
         {keepCount > 0 && <span>→</span>}
@@ -916,7 +916,7 @@ function DoneCard({
         <button
           type="button"
           onClick={onGoCalendar}
-          className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[var(--color-apple-action)] px-5 text-[13px] wght-620 text-on-accent transition-colors hover:bg-[var(--color-apple-action-hover)]"
+          className="inline-flex h-10 items-center gap-1.5 rounded-full bg-action px-5 text-[13px] wght-620 text-on-action transition-colors hover:opacity-90"
           style={{ letterSpacing: "-0.012em" }}
         >
           캘린더에서 보기

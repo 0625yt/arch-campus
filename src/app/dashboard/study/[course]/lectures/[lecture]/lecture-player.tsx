@@ -576,7 +576,7 @@ export function LecturePlayer({
             type="button"
             onClick={player.toggle}
             disabled={player.status === "loading"}
-            className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-accent text-on-accent transition-transform active:scale-95"
+            className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-action text-on-action transition-transform active:scale-95"
             aria-label={player.playing ? "일시정지" : "재생"}
           >
             {player.status === "loading" ? (

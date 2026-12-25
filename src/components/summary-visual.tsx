@@ -66,7 +66,7 @@ export function SummaryVisual({ block }: { block: Extract<Block, { type: "table"
             className="rounded-lg border border-[var(--color-apple-hairline)] bg-white p-4 text-sm"
           >
             <p className="flex items-center gap-2 font-semibold">
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-apple-action)] text-xs text-on-accent">
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-action text-xs text-on-action">
                 {i + 1}
               </span>
               {step.label.replace(/^\s*[1-8](?:[.)]\s*|\s*단계\s*)/u, "").trim() || "단계"}

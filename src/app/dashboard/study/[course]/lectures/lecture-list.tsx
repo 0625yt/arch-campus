@@ -37,7 +37,7 @@ export function LectureList({
       {[...months].map(([label, items]) => (
         <div key={label} className="mb-8">
           <h2 className="px-1 text-[20px] wght-600 tracking-[-0.02em] text-fg">{label}</h2>
-          <ul className="glass-card home-glass mt-3 overflow-hidden">
+          <ul className="glass-card mt-3 overflow-hidden">
             {items.map((item) => {
               const status = STATUS[item.status];
               return (

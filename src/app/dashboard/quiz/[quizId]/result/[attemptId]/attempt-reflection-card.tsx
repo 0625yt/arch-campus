@@ -121,7 +121,7 @@ export function AttemptReflectionCard({
                   onClick={() => toggleCause(option.value)}
                   className={`rounded-full border px-3.5 py-2 text-[12.5px] font-medium transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-apple-action)] ${
                     selected
-                      ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-on-accent shadow-[0_8px_20px_rgba(37,99,235,0.18)]"
+                      ? "border-action bg-action text-on-action"
                       : "border-[var(--color-apple-hairline)] bg-white/80 text-[var(--color-apple-muted)] hover:border-[color:rgba(37,99,235,0.35)] hover:text-[var(--color-apple-ink)]"
                   }`}
                 >
@@ -175,7 +175,7 @@ export function AttemptReflectionCard({
             type="button"
             disabled={status === "saving"}
             onClick={save}
-            className="inline-flex h-11 items-center justify-center rounded-full bg-accent px-6 text-[13px] font-semibold text-on-accent transition hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(15,23,42,0.2)] disabled:cursor-wait disabled:opacity-60"
+            className="inline-flex h-11 items-center justify-center rounded-full bg-action px-6 text-[13px] font-semibold text-on-action transition hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(15,23,42,0.2)] disabled:cursor-wait disabled:opacity-60"
           >
             {status === "saving"
               ? "저장 중…"
@@ -215,7 +215,7 @@ function RatingField({
             onClick={() => onChange(rating)}
             className={`h-10 rounded-[13px] border text-[13px] font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-apple-action)] ${
               value === rating
-                ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-on-accent shadow-[0_8px_20px_rgba(37,99,235,0.18)]"
+                ? "border-action bg-action text-on-action"
                 : "border-[var(--color-apple-hairline)] bg-white/80 text-[var(--color-apple-muted)] hover:border-[color:rgba(37,99,235,0.35)]"
             }`}
           >

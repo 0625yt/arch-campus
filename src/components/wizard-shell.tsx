@@ -62,7 +62,7 @@ export function RewriteInOwnWordsButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="min-h-12 rounded-full bg-accent px-6 text-[15px] wght-620 text-on-accent transition-all hover:-translate-y-px hover:shadow-[0_8px_20px_-6px_rgba(0,0,0,0.3)] active:translate-y-0 disabled:cursor-not-allowed disabled:bg-[var(--color-apple-hairline)] disabled:text-[var(--color-apple-muted)] disabled:hover:translate-y-0 disabled:hover:shadow-none"
+      className="min-h-12 rounded-full bg-action px-6 text-[15px] wght-620 text-on-action transition-all hover:-translate-y-px hover:shadow-[0_8px_20px_-6px_rgba(0,0,0,0.3)] active:translate-y-0 disabled:cursor-not-allowed disabled:bg-[var(--color-apple-hairline)] disabled:text-[var(--color-apple-muted)] disabled:hover:translate-y-0 disabled:hover:shadow-none"
       style={{ letterSpacing: "-0.012em" }}
     >
       {disabled && busyLabel ? busyLabel : "내 표현으로 다시 쓰기"}

@@ -678,7 +678,7 @@ export function UploadZone({
                   resetForNextUpload();
                   inputRef.current?.click();
                 }}
-                className="rounded-full bg-accent px-3 py-1.5 text-[12px] wght-560 text-on-accent hover:opacity-90"
+                className="rounded-full bg-action px-3 py-1.5 text-[12px] wght-560 text-on-action hover:opacity-90"
                 style={{ letterSpacing: "-0.012em" }}
               >
                 다른 자료 더 올리기
@@ -714,7 +714,7 @@ export function UploadZone({
             {/* Phones: one compact row (icon + text) instead of a tall drop target, and no
                 "drag" wording since there is nothing to drag on a touch screen. */}
             <span className="flex w-full items-center gap-3.5 text-left sm:flex-col sm:gap-0 sm:text-center">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-[var(--color-accent-soft)] text-[var(--color-accent)] sm:h-[52px] sm:w-[52px] sm:rounded-[18px]">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-tile text-fg sm:h-[52px] sm:w-[52px] sm:rounded-[18px]">
                 <CloudUpload size={22} strokeWidth={1.8} />
               </span>
               <span className="min-w-0 sm:mt-3">
@@ -786,7 +786,7 @@ export function UploadZone({
             <button
               type="button"
               onClick={confirmType}
-              className="min-h-11 rounded-full bg-accent px-4 text-[13px] wght-560 text-on-accent transition-opacity hover:opacity-90"
+              className="min-h-11 rounded-full bg-action px-4 text-[13px] wght-560 text-on-action transition-opacity hover:opacity-90"
             >
               {pendingFiles.length > 1
                 ? mergeMode === "merge" && detectCompatibility(pendingFiles) !== "incompatible"

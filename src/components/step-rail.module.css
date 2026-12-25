@@ -45,7 +45,7 @@
   color: var(--color-on-accent);
 }
 .now .dot {
-  background: var(--color-surface);
+  background: var(--color-tile);
   box-shadow: 0 0 0 2px var(--color-accent) inset;
 }
 .pulse {
@@ -123,7 +123,7 @@
 }
 /* Toned steps: one soft hue per step. Vivid fill for shapes, darker ink for text. */
 .toned {
-  --fill: linear-gradient(180deg, color-mix(in srgb, var(--tone) 82%, white), var(--tone));
+  --fill: var(--tone);
   --wash: color-mix(in srgb, var(--tone) 15%, transparent);
 }
 .step.toned::before {
@@ -146,10 +146,9 @@
 .toned.done .dot {
   background: var(--fill);
   color: #fff;
-  box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--tone) 80%, transparent);
 }
 .toned.now .dot {
-  background: var(--color-surface);
+  background: var(--color-tile);
   box-shadow:
     0 0 0 2px var(--tone) inset,
     0 0 0 5px var(--wash);
@@ -160,7 +159,7 @@
   color: var(--tone-ink);
 }
 .toned.now .label {
-  background: var(--wash);
+  background: var(--color-tile);
   font-weight: 700;
 }
 .miniStep.toned {
@@ -191,7 +190,7 @@
   border-radius: 999px;
 }
 .miniStep.toned.now .miniLabel {
-  background: var(--wash);
+  background: var(--color-tile);
   font-weight: 700;
 }
 @media (prefers-reduced-motion: reduce) {

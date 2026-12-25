@@ -247,7 +247,7 @@ function BackLink({
   return (
     <Link
       href={`/dashboard/study/${courseRouteKey}`}
-      className="glass-card home-glass fade-up inline-flex min-h-10 max-w-full items-center gap-0.5 rounded-full py-0 pl-2 pr-4 text-[15px] wght-600 text-accent"
+      className="glass-card fade-up inline-flex min-h-10 max-w-full items-center gap-0.5 rounded-full py-0 pl-2 pr-4 text-[15px] wght-600 text-accent"
     >
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <path
@@ -326,7 +326,7 @@ function Hero({
       </h1>
       <p className="mt-1.5 text-[14px] text-fg-muted">{meta}</p>
       {steps && (
-        <div className="glass-card home-glass mt-4 max-w-[560px] rounded-[22px] px-4 pb-3 pt-4 sm:px-6">
+        <div className="glass-card mt-4 max-w-[560px] rounded-[22px] px-4 pb-3 pt-4 sm:px-6">
           <StepRail steps={steps} label="이 자료 공부 단계" />
         </div>
       )}
@@ -341,7 +341,7 @@ function Keywords({ keywords, className }: { keywords: string[]; className?: str
       <ul className="mt-3 flex flex-wrap gap-1.5">
         {keywords.slice(0, 16).map((k) => (
           <li key={k}>
-            <span className="glass-card home-glass inline-block rounded-full px-3 py-1.5 text-[13px] wght-500 text-fg">
+            <span className="glass-card inline-block rounded-full px-3 py-1.5 text-[13px] wght-500 text-fg">
               {k}
             </span>
           </li>
@@ -687,7 +687,7 @@ function CtaCard({
       className="mt-8 fade-up fade-up-4 scroll-mt-[80px] sm:mt-10"
     >
       {/* 캘린더 EventChip 톤 — 좌측 컬러 ribbon + hover 시 살짝 글로우. dotColor가 카테고리 단서. */}
-      <div className="glass-card home-glass relative overflow-hidden rounded-[28px] px-5 py-7 sm:px-12 sm:py-12">
+      <div className="glass-card relative overflow-hidden rounded-[28px] px-5 py-7 sm:px-12 sm:py-12">
         <p
           className="text-[14px] wght-600"
           style={{ color: `color-mix(in srgb, ${dotColor} 70%, var(--color-fg))` }}

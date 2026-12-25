@@ -53,7 +53,7 @@ export function AiConnections() {
                   <Link
                     href={provider.loginPath}
                     prefetch={false}
-                    className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-accent px-4 text-[13px] wght-620 text-on-accent hover:opacity-90"
+                    className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-action px-4 text-[13px] wght-620 text-on-action hover:opacity-90"
                   >
                     {provider.loginLabel}
                   </Link>

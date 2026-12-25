@@ -254,7 +254,7 @@ export function MaterialView({
         {/* 좌: PDF — flex item. 드래그 중엔 transition off (style 직접 변경) */}
         <div
           ref={leftRef}
-          className={`sticky hidden min-w-0 ${portrait ? "top-16 h-[calc(100dvh-5rem)]" : "top-4 h-[calc(100dvh-2rem)]"} ${ready ? "" : HIDE_ON_PORTRAIT} shrink-0 overflow-hidden rounded-[18px] bg-[color-mix(in_srgb,var(--color-bg)_92%,transparent)] shadow-[var(--glass-shadow)] transition-[flex-basis] duration-300 ease-out md:block ${view === "summary-only" ? "invisible" : ""}`}
+          className={`sticky hidden min-w-0 ${portrait ? "top-16 h-[calc(100dvh-5rem)]" : "top-4 h-[calc(100dvh-2rem)]"} ${ready ? "" : HIDE_ON_PORTRAIT} shrink-0 overflow-hidden rounded-[18px] bg-group transition-[flex-basis] duration-300 ease-out md:block ${view === "summary-only" ? "invisible" : ""}`}
           style={{ flexBasis: leftBasis }}
         >
           <div className="h-full w-full" id="arch-pdf-wrap">
@@ -323,10 +323,10 @@ export function MaterialView({
           <>
             {phoneBarVisible && (
               // Phones: the two next moves stay in reach above the tab bar (and the jobs dock).
-              // No `home-glass` here: its unlayered `position: relative` beats Tailwind's `fixed`.
+              // No `` here: its unlayered `position: relative` beats Tailwind's `fixed`.
               <div
                 data-material-phone-bar
-                className="glass-card fixed inset-x-3 z-30 flex items-center gap-2 rounded-[24px] p-1.5 md:hidden print:hidden"
+                className="glass-lens fixed inset-x-3 z-30 flex items-center gap-2 rounded-[24px] p-1.5 md:hidden print:hidden"
                 style={{
                   bottom: "calc(80px + env(safe-area-inset-bottom, 0px) + var(--jobs-dock-h, 0px))",
                   height: PHONE_BAR_HEIGHT,
@@ -335,13 +335,13 @@ export function MaterialView({
                 <button
                   type="button"
                   onClick={() => setChatOpen(true)}
-                  className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full bg-[var(--color-accent-soft)] px-4 text-[15px] wght-600 text-accent"
+                  className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full bg-surface-strong px-4 text-[15px] wght-600 text-fg"
                 >
                   질문하기
                 </button>
                 <a
                   href="#generate"
-                  className="inline-flex min-h-11 flex-[1.4] items-center justify-center rounded-full bg-accent px-4 text-[15px] wght-600 text-on-accent"
+                  className="inline-flex min-h-11 flex-[1.4] items-center justify-center rounded-full bg-action px-4 text-[15px] wght-600 text-on-action"
                 >
                   이 자료로 문제 만들기
                 </a>

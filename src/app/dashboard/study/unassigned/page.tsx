@@ -70,7 +70,7 @@ export default async function UnassignedMaterialsPage({
           올린 자료
         </h2>
         {materials.length ? (
-          <ul className="glass-card home-glass mt-3 divide-y divide-line rounded-[22px]">
+          <ul className="glass-card mt-3 divide-y divide-line rounded-[22px]">
             {materials.slice(0, pageSize).map((item) => (
               <li key={item.id} className="flex items-center gap-1 pr-2">
                 <Link

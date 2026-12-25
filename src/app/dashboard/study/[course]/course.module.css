@@ -1,55 +1,32 @@
-/* Course detail — home glass language. One hero (지금 할 것), adding material
-   inside the course, and a plain list of materials. */
+/* Course detail: what to do now, adding material, and the material list. */
 .page {
   color: var(--color-fg);
 }
 .head {
-  margin-top: 14px;
-}
-.kicker {
-  font-size: 14px;
-  font-weight: 600;
-  color: color-mix(in srgb, var(--course-color) 70%, var(--color-fg));
+  margin-top: 16px;
 }
 .head h1 {
-  margin-top: 2px;
-  font-size: 32px;
-  font-weight: 600;
-  letter-spacing: -0.035em;
-  line-height: 1.15;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 30px;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-@media (min-width: 640px) {
-  .head h1 {
-    font-size: 44px;
-  }
-}
-.timeLine {
-  margin-top: 4px;
-  font-size: 14px;
-  color: var(--color-fg-muted);
-  overflow-wrap: anywhere;
-}
 .shortcuts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 14px;
+  max-width: 420px;
 }
 .shortcuts a {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 16px 0 13px;
-  border-radius: 20px;
-  font-size: 14px;
-  font-weight: 600;
+  justify-content: center;
+  gap: 7px;
+  min-height: 46px;
+  border-radius: 23px;
   color: var(--color-fg);
-}
-.shortcuts a svg {
-  color: var(--color-accent);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 .layout {
@@ -80,7 +57,7 @@
 .block {
   min-width: 0;
   padding: 18px 16px 16px;
-  border-radius: 26px;
+  border-radius: 24px;
 }
 @media (min-width: 640px) {
   .block {
@@ -120,7 +97,7 @@
   gap: 4px;
   margin: 12px 0 4px;
   padding: 3px;
-  border-radius: 14px;
+  border-radius: 21px;
   background: var(--color-surface-strong);
 }
 .periods a {
@@ -128,110 +105,25 @@
   display: grid;
   place-items: center;
   min-height: 36px;
-  border-radius: 11px;
+  border-radius: 18px;
   font-size: 14px;
   font-weight: 500;
   color: var(--color-fg-muted);
   white-space: nowrap;
 }
 .periods a[aria-current="page"] {
-  background: var(--color-bg);
+  background: var(--color-tile);
   color: var(--color-fg);
   font-weight: 600;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
 }
 
-/* 지금 할 것 — the hero */
-.now {
-  position: relative;
-  overflow: hidden;
-  padding: 20px 18px 18px;
-  border-radius: 28px;
-}
-@media (min-width: 640px) {
-  .now {
-    padding: 26px 26px 22px;
-  }
-}
-.nowTop {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.nowKick {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-accent);
-}
 .risk {
-  display: inline-flex;
-  align-items: center;
-  min-height: 26px;
-  padding: 0 10px;
-  border-radius: 13px;
-  font-size: 13px;
-  font-weight: 600;
-  background: var(--color-warn-soft);
   color: var(--color-warn);
-}
-.now h2 {
-  margin-top: 4px;
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1.3;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-}
-@media (min-width: 640px) {
-  .now h2 {
-    font-size: 28px;
-  }
-}
-.nowMeta {
-  margin-top: 4px;
-  font-size: 14px;
-  color: var(--color-fg-muted);
-  line-height: 1.5;
-  word-break: keep-all;
+  font-weight: 500;
 }
 .nowRail {
   margin-top: 20px;
-}
-.nowActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 18px;
-}
-.primary {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  min-height: 46px;
-  padding: 0 16px 0 20px;
-  border-radius: 23px;
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  font-size: 15px;
-  font-weight: 600;
-  transition: opacity 0.2s;
-}
-.primary:hover {
-  opacity: 0.9;
-}
-.secondary {
-  display: inline-flex;
-  align-items: center;
-  min-height: 46px;
-  padding: 0 18px;
-  border-radius: 23px;
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
-  font-size: 15px;
-  font-weight: 600;
 }
 
 /* Kept for the dev study preview */
@@ -390,7 +282,7 @@
 }
 .materialItem + .materialItem,
 .materialGrid > li + li {
-  border-top: 1px solid var(--color-line);
+  border-top: 1px solid var(--color-rule);
 }
 .materialItem:focus-within {
   z-index: 5;
@@ -422,12 +314,12 @@
 .documentIcon {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
-  border-radius: 13px;
-  color: var(--color-accent);
-  background: var(--color-accent-soft);
+  border-radius: 11px;
+  color: var(--color-fg);
+  background: var(--color-tile);
 }
 .materialBody {
   display: flex;
@@ -506,8 +398,8 @@
   height: 48px;
   flex-shrink: 0;
   border-radius: 16px;
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
+  background: var(--color-tile);
+  color: var(--color-fg);
 }
 .emptyDocument svg {
   width: 24px;

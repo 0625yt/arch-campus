@@ -4,8 +4,9 @@ import {
   ArrowUpRight,
   BookOpen,
   CalendarPlus,
-  ChevronRight,
+  ClipboardList,
   FileUp,
+  RotateCcw,
   Search,
   X,
 } from "lucide-react";
@@ -14,6 +15,8 @@ import { useRouter } from "next/navigation";
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { AppleShell } from "@/components/apple-shell";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { Chevron, CourseTile, GlyphTile } from "@/components/group";
+import ui from "@/components/group.module.css";
 import { pingSidebarCourses } from "@/components/sidebar";
 import { StepBars } from "@/components/step-rail";
 import {
@@ -27,6 +30,7 @@ import { clientErrorMessage } from "@/lib/client-error";
 import { type CourseStepInput, deriveCourseSteps } from "@/lib/course-steps";
 import type { Activity } from "@/lib/data/activity";
 import type { CourseListItem } from "@/lib/data/materials";
+import { cn } from "@/lib/utils";
 import { AddPersonalButton } from "./add-personal-button";
 import { CourseActionsMenu } from "./course-actions-menu";
 import { CourseContextWrapper } from "./course-context-wrapper";
@@ -34,6 +38,21 @@ import s from "./study.module.css";
 
 /** A first upload with no course; the page opens on its upload box. */
 const UPLOAD_WITHOUT_COURSE = "/dashboard/study/unassigned#upload-zone";
+
+const SHORTCUTS = [
+  {
+    href: "/dashboard/study/plans",
+    title: "시험 준비실",
+    detail: "교수님 공지로 범위와 계획 정리",
+    Icon: ClipboardList,
+  },
+  {
+    href: "/dashboard/review",
+    title: "오답 복습",
+    detail: "틀린 문제와 복습 카드",
+    Icon: RotateCcw,
+  },
+];
 
 const filters = [
   { id: "all", label: "전체" },
@@ -132,11 +151,10 @@ export function StudyWorkspace({
     <AppleShell width="wide" className={s.workspace}>
       <header className={s.hero}>
         <div className={s.heroCopy}>
-          <p className={s.heroCount}>
-            {activeTerm && filter !== "personal" ? `${activeTerm.label}, ` : ""}과목{" "}
-            {courses.length}개와 자료 {totalMaterials}개
-          </p>
           <h1>공부</h1>
+          <p className={s.heroCount}>
+            과목 {courses.length}개, 자료 {totalMaterials}개
+          </p>
         </div>
         <div className={s.heroTools}>
           <button
@@ -157,10 +175,9 @@ export function StudyWorkspace({
 
       <div className={s.layout}>
         <section id="study-library" className={s.library} aria-labelledby="study-library-title">
-          <div className={s.sectionHeading}>
-            <h2 id="study-library-title">공부할 과목</h2>
-            {hasToday && <span className={s.sectionHint}>오늘 수업 있는 과목이 먼저 와요</span>}
-          </div>
+          <h2 id="study-library-title" className="sr-only">
+            공부할 과목{hasToday ? ", 오늘 수업 있는 과목 먼저" : ""}
+          </h2>
           <div className={s.toolbar}>
             <div className={s.toolbarControls}>
               {termOptions.length > 0 && (
@@ -253,7 +270,7 @@ export function StudyWorkspace({
               ))}
             </div>
           ) : (
-            <div className={`glass-card home-glass ${s.empty}`}>
+            <div className={cn(ui.panel, s.empty)}>
               <BookOpen size={30} strokeWidth={1.2} aria-hidden />
               <h3>
                 {searchTerms.length > 0
@@ -335,51 +352,60 @@ export function StudyWorkspace({
 
         <aside className={s.side} aria-label="이어서 하기와 시험 준비">
           {latest && (
-            <Link href={latest.href} className={`glass-card home-glass ${s.resume}`}>
-              <span className={s.resumeLabel}>이어서 하기</span>
-              <strong>{latest.title}</strong>
-              {latest.detail && <span className={s.resumeDetail}>{latest.detail}</span>}
-              <span className={s.resumeFoot}>
-                {latest.kindLabel} 이어 보기 <ArrowUpRight size={16} aria-hidden />
-              </span>
-            </Link>
-          )}
-          <nav className={`glass-card home-glass ${s.quickLinks}`} aria-label="공부 바로가기">
-            <Link href="/dashboard/study/plans">
-              <span>
-                <strong>시험 준비실</strong>
-                <small>교수님 공지로 범위와 계획 정리</small>
-              </span>
-              <ArrowUpRight size={16} aria-hidden />
-            </Link>
-            <Link href="/dashboard/review">
-              <span>
-                <strong>오답 복습</strong>
-                <small>틀린 문제와 복습 카드</small>
-              </span>
-              <ArrowUpRight size={16} aria-hidden />
-            </Link>
-          </nav>
-          {activityHistory.length > 0 && (
-            <section
-              className={`glass-card home-glass ${s.activity}`}
-              aria-labelledby="recent-study-title"
-            >
-              <div className={s.activityHead}>
-                <h2 id="recent-study-title">최근 학습 기록</h2>
-                <Link className={s.textLink} href="/dashboard/history">
-                  전체 기록
+            <section aria-labelledby="study-resume-title">
+              <div className={ui.caption}>
+                <h2 id="study-resume-title">이어서 하기</h2>
+              </div>
+              <div className={ui.group}>
+                <Link href={latest.href} className={ui.row}>
+                  <GlyphTile>
+                    <BookOpen size={18} strokeWidth={2} />
+                  </GlyphTile>
+                  <span className="min-w-0">
+                    <strong className={ui.rowTitle}>{latest.title}</strong>
+                    <span className={ui.rowSub}>
+                      {[latest.kindLabel, latest.detail].filter(Boolean).join(", ")}
+                    </span>
+                  </span>
+                  <span className={ui.rowEnd}>
+                    <Chevron />
+                  </span>
                 </Link>
               </div>
-              <ul>
+            </section>
+          )}
+          <nav aria-label="공부 바로가기">
+            <ul className={ui.group}>
+              {SHORTCUTS.map(({ href, title, detail, Icon }) => (
+                <li key={href}>
+                  <Link href={href} className={ui.row}>
+                    <GlyphTile>
+                      <Icon size={18} strokeWidth={2} />
+                    </GlyphTile>
+                    <span className="min-w-0">
+                      <strong className={ui.rowTitle}>{title}</strong>
+                      <span className={ui.rowSub}>{detail}</span>
+                    </span>
+                    <span className={ui.rowEnd}>
+                      <Chevron />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          {activityHistory.length > 0 && (
+            <section className={s.activity} aria-labelledby="recent-study-title">
+              <div className={ui.caption}>
+                <h2 id="recent-study-title">최근 학습 기록</h2>
+                <Link href="/dashboard/history">전체 기록</Link>
+              </div>
+              <ul className={cn(ui.group, s.activityList)}>
                 {activityHistory.slice(0, 4).map((activity) => (
                   <li key={activity.id}>
                     <Link href={activity.href}>
-                      <span className={s.activityBody}>
-                        <strong>{activity.title}</strong>
-                        <small>{activity.kindLabel}</small>
-                      </span>
-                      <ArrowUpRight size={15} aria-hidden />
+                      <strong className={ui.rowTitle}>{activity.title}</strong>
+                      <span className={ui.rowSub}>{activity.kindLabel}</span>
                     </Link>
                   </li>
                 ))}
@@ -434,47 +460,37 @@ function CourseCard({
     },
   );
   const todaySlot = todayKey ? todaySchedule(course, todayKey) : null;
-  const kicker = todaySlot
-    ? `오늘 ${todaySlot}`
-    : isPersonal
-      ? "개인 공부"
-      : course.semesterYear && course.semesterTerm
-        ? academicTermLabel(course.semesterYear, course.semesterTerm)
-        : "학기 미지정";
   const meta = isPersonal
-    ? null
+    ? "개인 공부"
     : [course.professor, course.location].filter(Boolean).join(", ") || null;
   return (
     <CourseContextWrapper {...props}>
       <article
-        className={`glass-card home-glass ${s.courseCard}`}
-        style={
-          {
-            "--card-order": Math.min(index, 8),
-          } as CSSProperties
-        }
+        className={cn(ui.panel, s.courseCard)}
+        style={{ "--card-order": Math.min(index, 8) } as CSSProperties}
       >
         <div className={s.courseMenu}>
           <CourseActionsMenu {...props} />
         </div>
-        <Link className={s.courseLink} href={`/dashboard/study/${course.id}`}>
-          <span className={todaySlot ? `${s.courseKicker} ${s.courseToday}` : s.courseKicker}>
-            {kicker}
+        <Link className={cn(ui.panelHead, s.courseLink)} href={`/dashboard/study/${course.id}`}>
+          <CourseTile name={course.name} color={course.color} large />
+          <span className="min-w-0">
+            <h3 className={ui.panelTitle}>{course.name}</h3>
+            {(todaySlot || meta) && (
+              <span className={cn("block", ui.panelSub)}>
+                {todaySlot && <b>오늘 {todaySlot}</b>}
+                {todaySlot && meta && ", "}
+                {meta}
+              </span>
+            )}
           </span>
-          <h3>{course.name}</h3>
-          {meta && <p className={s.courseMeta}>{meta}</p>}
         </Link>
         <StepBars steps={flow.steps} className={s.courseBars} />
         <div className={s.courseNext}>
           <span>{flow.next}</span>
-          {/* Only the first card (today's class sorts first) gets the filled button; the rest
-              stay soft so the list has one clear next step instead of a column of blue. */}
-          <Link
-            href={flow.href}
-            className={index === 0 ? s.courseGo : `${s.courseGo} ${s.courseGoSoft}`}
-          >
+          {/* Only the first card (today's class sorts first) gets the filled button. */}
+          <Link href={flow.href} className={index === 0 ? ui.primary : ui.secondary}>
             {flow.cta}
-            <ChevronRight size={16} aria-hidden />
           </Link>
         </div>
       </article>

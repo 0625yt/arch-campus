@@ -16,11 +16,9 @@
 .termPicker select {
   min-height: 44px;
   padding: 0 34px 0 16px;
-  border: 1px solid var(--glass-border);
   border-radius: 22px;
   appearance: none;
-  background: var(--glass-bg);
-  box-shadow: var(--glass-shadow);
+  background: var(--color-group);
   color: var(--color-fg);
   font-size: 15px;
   font-weight: 600;
@@ -255,8 +253,8 @@
 }
 .formActions button:last-child,
 .empty button {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
+  background: var(--color-action);
+  color: var(--color-on-action);
 }
 .formError {
   color: var(--color-urgent-strong);

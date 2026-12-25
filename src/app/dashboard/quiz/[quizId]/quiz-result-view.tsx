@@ -243,7 +243,7 @@ export function QuizResultView({
         {continueHref && (
           <Link
             href={continueHref}
-            className="inline-flex h-[44px] shrink-0 items-center sm:flex-1 justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-on-accent transition-all hover:bg-[var(--color-apple-action-hover)]"
+            className="inline-flex h-[44px] shrink-0 items-center sm:flex-1 justify-center rounded-full bg-action px-6 text-[14px] wght-560 text-on-action transition-all hover:opacity-90"
           >
             오늘 남은 문제 이어서
           </Link>
@@ -262,7 +262,7 @@ export function QuizResultView({
         {materialId && courseName && (
           <Link
             href={`/dashboard/study/${encodeURIComponent(courseName)}/${materialId}`}
-            className="inline-flex h-[44px] shrink-0 items-center sm:flex-1 justify-center rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-on-accent transition-all hover:bg-[var(--color-apple-action-hover)]"
+            className="inline-flex h-[44px] shrink-0 items-center sm:flex-1 justify-center rounded-full bg-action px-6 text-[14px] wght-560 text-on-action transition-all hover:opacity-90"
           >
             자료로 돌아가기
           </Link>

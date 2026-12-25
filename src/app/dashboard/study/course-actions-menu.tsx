@@ -1,5 +1,6 @@
 "use client";
 
+import { Ellipsis } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -117,8 +118,8 @@ export function CourseActionsMenu({
         }}
         className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[14px] text-[var(--color-apple-muted)] transition-colors"
       >
-        <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/70 backdrop-blur-sm transition-colors hover:bg-white hover:text-[var(--color-apple-ink)]">
-          ⋯
+        <span className="inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors hover:bg-tile hover:text-[var(--color-apple-ink)]">
+          <Ellipsis size={18} aria-hidden />
         </span>
       </button>
 
@@ -221,7 +222,7 @@ export function CourseActionsMenu({
             <button
               type="submit"
               disabled={busy}
-              className="min-h-11 rounded-full bg-accent px-3.5 text-[13px] wght-620 text-on-accent transition-opacity hover:opacity-90 disabled:opacity-50"
+              className="min-h-11 rounded-full bg-action px-3.5 text-[13px] wght-620 text-on-action transition-opacity hover:opacity-90 disabled:opacity-50"
             >
               {busy ? "저장 중…" : "저장"}
             </button>

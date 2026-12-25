@@ -128,7 +128,7 @@ test("일정 종류를 한 개씩 켜고 여러 개를 겹쳐서 볼 수 있다"
   await expect(colourBar(classEvent)).not.toHaveCSS("background-color", schoolColour);
   await personal.click();
   await expect(personal).toHaveAttribute("aria-pressed", "true");
-  await expect(personal).toHaveCSS("border-top-left-radius", "10px");
+  await expect(personal).toHaveCSS("border-top-left-radius", /e\+07px|9999px/);
   await expect(personal.locator("span")).toHaveCount(0);
   await expect(personalEvent).toBeVisible();
   await expect(classEvent).toHaveCount(0);

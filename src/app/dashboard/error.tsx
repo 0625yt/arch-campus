@@ -58,7 +58,7 @@ export default function DashboardError({
           <button
             type="button"
             onClick={() => retry()}
-            className="rounded-full bg-accent px-3.5 py-2 text-[13px] wght-620 text-on-accent transition-opacity hover:opacity-90"
+            className="rounded-full bg-action px-3.5 py-2 text-[13px] wght-620 text-on-action transition-opacity hover:opacity-90"
           >
             다시 시도
           </button>

@@ -12,7 +12,7 @@ import { blockKey, TodaySessionView, todayPath } from "./today-view";
 export const dynamic = "force-dynamic";
 
 const primaryAction =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-4 text-sm wght-620 text-on-accent hover:opacity-90";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-action px-4 text-sm wght-620 text-on-action hover:opacity-90";
 
 /**
  * "오늘 복습" in one place: yesterday's misses again (options shuffled), the similar new

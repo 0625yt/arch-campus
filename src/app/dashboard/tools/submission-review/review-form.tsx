@@ -177,7 +177,7 @@ export function SubmissionReviewForm({
         <button
           type="submit"
           disabled={busy || !valid || !canReview}
-          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-4 text-sm wght-650 text-on-accent disabled:opacity-50"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-action px-4 text-sm wght-650 text-on-action disabled:opacity-50"
         >
           {busy ? <SoftLoader size={16} /> : <ClipboardCheck size={16} aria-hidden />}
           {busy ? "조건과 본문 대조 중…" : "제출 전 점검"}

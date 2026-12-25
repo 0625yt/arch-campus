@@ -168,10 +168,7 @@
   flex-direction: column;
   justify-content: center;
   min-height: 400px;
-  border: 1px solid var(--glass-border);
-  background: var(--glass-bg);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: blur(24px) saturate(170%);
+  background: var(--color-group);
   border-radius: 18px;
   overflow: hidden;
 }
@@ -207,8 +204,8 @@
   margin-top: 27px;
   padding: 0 20px;
   border-radius: 999px;
-  color: var(--color-on-accent);
-  background: var(--color-accent);
+  color: var(--color-on-action);
+  background: var(--color-action);
   font-size: 13px;
   font-weight: 650;
   transition:

@@ -30,6 +30,14 @@
 
   /* 액센트 — 코발트 블루 (학생 거부감 적음, AI 흔한 인디고/바이올렛 회피) */
   --color-accent: #1d4ed8;
+  /* The one filled button per area: ink on paper, paper on ink. */
+  --color-action: var(--color-fg);
+  --color-on-action: var(--color-bg);
+  /* Shadowless groups on white paper, and the tiles and pills that sit inside them. */
+  --color-group: #f6f6f7;
+  --color-tile: #ffffff;
+  --color-rule: rgb(0 0 0 / 0.07);
+  --color-sub: #6f6f75;
   --color-accent-strong: #1e40af;
   --color-accent-soft: #ebf1ff;
   --color-on-accent: #ffffff;
@@ -202,8 +210,8 @@ html[data-theme="dark"] {
    * 좁힌다. 깊이는 큰 그림자가 아니라 hairline, inset highlight, tonal overlay로 표현.
    */
   --color-bg: #0f1115;
-  --color-surface: #151821;
-  --color-surface-strong: #1b1f2a;
+  --color-surface: #16171a;
+  --color-surface-strong: #26272b;
   --color-line: rgba(255, 255, 255, 0.09);
   --color-line-strong: rgba(255, 255, 255, 0.16);
   --color-fg: #f4f6fb;
@@ -211,6 +219,10 @@ html[data-theme="dark"] {
   --color-fg-muted: #aeb4c0;
   --color-fg-subtle: #747c8a;
   --color-fg-disabled: #525a68;
+  --color-group: #1b1c1f;
+  --color-tile: #2a2b30;
+  --color-rule: rgb(255 255 255 / 0.08);
+  --color-sub: #98989f;
   --color-accent: #79b3ff;
   --color-accent-strong: #9bc7ff;
   --color-on-accent: #101622;
@@ -321,244 +333,29 @@ html[data-theme="dark"] .auth-light [class*="bg-white/"]:not(.dark-keep-white) {
 }
 
 /*
- * Dashboard 공통 캔버스 — Apple HIG Materials.
- * pearl(#f5f5f7) 위에 4-blob radial. 카메라로 찍어 비교해야 보이는 정도.
- * /dashboard/* 모든 페이지의 .dashboard-canvas 래퍼에 적용.
+ * Dashboard 공통 바탕 — 흰 종이 위에 그림자 없는 회색 묶음(피클)과 흰 타일.
+ * .glass-card는 이름만 남은 묶음 표면이다. 값은 docs/design/SOFT-MOTION.md.
  */
 .dashboard-canvas {
-  /* Frosted card surface: cards read as pastel glass over a soft colour field. */
-  --glass-bg: rgb(255 255 255 / 0.74);
-  --glass-border: rgb(255 255 255 / 0.9);
-  --glass-shadow: 0 1px 2px rgb(15 23 42 / 4%), 0 12px 32px -14px rgb(30 41 82 / 14%);
-  background-color: var(--color-surface);
-  /* Attachment stays with the scroll box, so the colour field holds still while content moves. */
-  background-image:
-    radial-gradient(42% 38% at 8% 0%, rgb(196 220 255 / 0.55), transparent 70%),
-    radial-gradient(36% 34% at 96% 6%, rgb(232 222 255 / 0.6), transparent 72%),
-    radial-gradient(40% 40% at 90% 100%, rgb(255 226 214 / 0.42), transparent 70%),
-    radial-gradient(38% 36% at 0% 96%, rgb(212 242 230 / 0.45), transparent 70%);
-}
-
-.glass-card {
-  border: 1px solid var(--glass-border);
-  background: var(--glass-bg);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: blur(24px) saturate(170%);
-}
-
-/*
- * 홈 배경 빛 — 대시보드 캔버스의 네 빛(하늘·라벤더·살구·민트)이 천천히 떠다닌다.
- * 장면(data-scene)이 바뀌면 색만 부드럽게 옮겨 가고, 모션 줄이기 설정이면 멈춘다.
- */
-.home-sky {
-  --b1: rgb(196 220 255 / 0.85);
-  --b2: rgb(232 222 255 / 0.9);
-  --b3: rgb(255 226 214 / 0.75);
-  --b4: rgb(212 242 230 / 0.8);
-  position: fixed;
-  inset: -10vmax;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-/* Wide screens show much more sky around the cards; a step softer there keeps
-   the content in front. Phones keep the full light (12/6 user review). */
-@media (min-width: 1024px) {
-  .home-sky {
-    opacity: 0.6;
-  }
-}
-.home-sky[data-scene="morning"] {
-  --b1: rgb(200 224 255 / 0.7);
-  --b2: rgb(255 232 214 / 0.95);
-  --b3: rgb(255 214 196 / 0.85);
-  --b4: rgb(212 242 230 / 0.9);
-}
-.home-sky[data-scene="class"] {
-  --b1: rgb(176 208 255 / 0.95);
-  --b2: rgb(222 210 255 / 0.95);
-  --b3: rgb(255 226 214 / 0.5);
-  --b4: rgb(200 236 230 / 0.6);
-}
-.home-sky[data-scene="after"] {
-  --b1: rgb(190 218 255 / 0.9);
-  --b2: rgb(232 222 255 / 0.8);
-  --b3: rgb(255 230 214 / 0.6);
-  --b4: rgb(200 242 224 / 0.95);
-}
-.home-sky[data-scene="gap"] {
-  --b1: rgb(205 228 255 / 0.7);
-  --b2: rgb(236 226 255 / 0.7);
-  --b3: rgb(255 222 200 / 0.9);
-  --b4: rgb(206 244 226 / 0.95);
-}
-.home-sky[data-scene="evening"] {
-  --b1: rgb(186 200 255 / 0.85);
-  --b2: rgb(226 204 255 / 0.9);
-  --b3: rgb(255 204 196 / 0.8);
-  --b4: rgb(198 224 240 / 0.7);
-}
-/* 메뉴별 빛 — 일정은 하늘, 공부는 라벤더, 복습은 살구, 도구는 민트가 앞에 선다. */
-.home-sky[data-scene="calendar"] {
-  --b1: rgb(176 210 255 / 0.95);
-  --b2: rgb(214 226 255 / 0.85);
-  --b3: rgb(255 232 220 / 0.5);
-  --b4: rgb(206 240 236 / 0.8);
-}
-.home-sky[data-scene="study"] {
-  --b1: rgb(205 214 255 / 0.85);
-  --b2: rgb(226 212 255 / 0.95);
-  --b3: rgb(255 228 216 / 0.6);
-  --b4: rgb(214 240 232 / 0.65);
-}
-.home-sky[data-scene="review"] {
-  --b1: rgb(200 222 255 / 0.7);
-  --b2: rgb(255 226 214 / 0.9);
-  --b3: rgb(255 208 192 / 0.85);
-  --b4: rgb(232 222 255 / 0.8);
-}
-.home-sky[data-scene="tools"] {
-  --b1: rgb(196 226 255 / 0.75);
-  --b2: rgb(232 222 255 / 0.65);
-  --b3: rgb(255 230 210 / 0.6);
-  --b4: rgb(196 244 222 / 0.95);
-}
-/* 홈 밖 메뉴: 빛을 캔버스 바로 위(z -1)에 두고 캔버스 바탕은 비워 빛이 보이게 한다. */
-.home-sky.menu-sky,
-.home-grain.menu-sky {
-  z-index: -1;
-}
-.dashboard-canvas:has(> .menu-sky) {
-  background: transparent;
-}
-/* The home is a plain page: no colour field, no bar behind the top buttons. */
-.dashboard-canvas:has([data-home]) {
   background: var(--color-bg);
 }
-body:has([data-home]) [data-app-topbar] {
-  border-color: transparent;
-  background: var(--color-bg);
-  backdrop-filter: none;
-}
-/* Reading, solving and form screens: a flat canvas with one faint top wash. */
-.dashboard-canvas:has(> .menu-quiet) {
-  background-image: linear-gradient(180deg, rgb(196 220 255 / 0.28), transparent 280px);
-}
-html[data-theme="dark"] .home-sky,
-html[data-theme="dark"] .home-sky[data-scene] {
-  --b1: rgb(70 110 220 / 0.32);
-  --b2: rgb(130 100 220 / 0.26);
-  --b3: rgb(200 110 150 / 0.12);
-  --b4: rgb(60 150 140 / 0.14);
-}
-.home-sky i {
-  position: absolute;
-  width: 62vmax;
-  height: 62vmax;
-  border-radius: 50%;
-  filter: blur(60px);
-  transition: background-color 1.4s ease;
-  will-change: transform;
-}
-.home-sky i:nth-child(1) {
-  left: -8vmax;
-  top: -12vmax;
-  background: var(--b1);
-  animation: home-drift-1 26s ease-in-out infinite alternate;
-}
-.home-sky i:nth-child(2) {
-  right: -14vmax;
-  top: -6vmax;
-  background: var(--b2);
-  animation: home-drift-2 31s ease-in-out infinite alternate;
-}
-.home-sky i:nth-child(3) {
-  right: -10vmax;
-  bottom: -18vmax;
-  background: var(--b3);
-  animation: home-drift-3 29s ease-in-out infinite alternate;
-}
-.home-sky i:nth-child(4) {
-  left: -16vmax;
-  bottom: -14vmax;
-  background: var(--b4);
-  animation: home-drift-4 34s ease-in-out infinite alternate;
-}
-@keyframes home-drift-1 {
-  to {
-    transform: translate(9vmax, 7vmax) scale(1.12);
-  }
-}
-@keyframes home-drift-2 {
-  to {
-    transform: translate(-8vmax, 10vmax) scale(0.92);
-  }
-}
-@keyframes home-drift-3 {
-  to {
-    transform: translate(-10vmax, -8vmax) scale(1.1);
-  }
-}
-@keyframes home-drift-4 {
-  to {
-    transform: translate(8vmax, -9vmax) scale(0.95);
-  }
-}
-.home-grain {
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  opacity: 0.07;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-@media (prefers-reduced-motion: reduce) {
-  .home-sky i {
-    animation: none;
-  }
-}
-
-/* 홈 유리 카드 — 포인터를 따라오는 부드러운 하이라이트 (--mx/--my는 dashboard-client가 갱신). */
-.home-glass {
-  position: relative;
-  border-radius: 28px;
-  transition:
-    background-color 0.9s,
-    border-color 0.9s;
-}
-@media (min-width: 1024px) {
-  .home-glass {
+@layer components {
+  .glass-card {
     border-radius: 24px;
+    background: var(--color-group);
   }
-}
-.home-glass::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: radial-gradient(
-    240px circle at var(--mx, 30%) var(--my, 0%),
-    rgb(255 255 255 / 0.9),
-    transparent 60%
-  );
-  opacity: 0.55;
-  mix-blend-mode: soft-light;
-}
-html[data-theme="dark"] .home-glass::after {
-  background: radial-gradient(
-    240px circle at var(--mx, 30%) var(--my, 0%),
-    rgb(255 255 255 / 0.14),
-    transparent 60%
-  );
-  mix-blend-mode: normal;
-  opacity: 0.8;
-}
-.home-glass-ink {
-  --glass-bg: rgb(20 21 26 / 0.88);
-  --glass-border: rgb(255 255 255 / 0.08);
-  color: #fff;
+  /* The recorder: a dark stage in either theme. */
+  .home-glass-ink {
+    background: #17181c;
+    color: #fff;
+  }
+  /* Only for controls that float over scrolling content. */
+  .glass-lens {
+    border: 1px solid var(--lens-rim);
+    background: var(--lens-bg);
+    box-shadow: var(--lens-shadow);
+    backdrop-filter: blur(24px) saturate(180%);
+  }
 }
 .home-warn {
   color: #c2410c;
@@ -573,29 +370,6 @@ html[data-theme="dark"] .home-warn {
 html[data-theme="dark"] .home-warn-soft {
   background: rgb(255 138 92 / 0.14);
   color: #ffb08f;
-}
-
-/*
- * 다크 모드 대시보드 — "깊은 잉크" 배경(#16161a). 순흑(#0a0a0c)이 "너무 어둡고
- * 이질적"이라는 호소를 받아 Linear/Notion 톤으로 올림(lum10→22). 카드(#202024)와
- * 명도차 10으로 좁혀 카드가 자연스럽게 얹힌다.
- *
- * blob은 상단 코발트 한 줄만 0.06으로 극히 옅게 — "보라 멍" 없이 미세한 깊이감만.
- */
-html[data-theme="dark"] .dashboard-canvas {
-  --glass-bg: rgb(30 32 40 / 0.66);
-  --glass-border: rgb(255 255 255 / 0.08);
-  --glass-shadow: 0 1px 0 rgb(255 255 255 / 4%) inset, 0 16px 36px -18px rgb(0 0 0 / 60%);
-  background-color: var(--color-bg);
-  background-image:
-    radial-gradient(40% 36% at 6% 0%, rgb(70 110 200 / 0.18), transparent 70%),
-    radial-gradient(36% 34% at 96% 8%, rgb(130 100 200 / 0.14), transparent 72%);
-}
-html[data-theme="dark"] .dashboard-canvas:has([data-home]) {
-  background-image: none;
-}
-html[data-theme="dark"] .dashboard-canvas:has(> .menu-quiet) {
-  background-image: linear-gradient(180deg, rgb(70 110 200 / 0.12), transparent 280px);
 }
 
 /*
@@ -1196,10 +970,6 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
-}
-/* Menu screens paint their own sky behind the page (MenuSky, z-index -1). */
-body:has(.menu-sky) {
-  background: transparent;
 }
 
 /* 가변폰트 weight 유틸 — Tailwind의 font-weight 대신 사용 가능.
@@ -1985,18 +1755,10 @@ html[data-theme="dark"] {
     inset 0 5px 8px -5px rgb(0 0 0 / 0.45), inset 0 -1px 1px rgb(255 255 255 / 0.08),
     0 14px 26px -14px rgb(0 0 0 / 0.6);
 }
-.glass-card:is(.rounded-full, [class~="rounded-full!"]) {
-  --glass-bg: var(--lens-bg);
-  --glass-border: var(--lens-rim);
-  --glass-shadow: var(--lens-shadow);
-}
 /* In the components layer, so shadow-* and ring-* utilities still win. */
 @layer components {
   :is(button, a).rounded-full:is(.bg-white, [class~="bg-white/70"]):not(:disabled) {
     box-shadow: var(--lens-shadow);
-  }
-  :is(button, a):is(.bg-accent, [class~="bg-[var(--color-apple-action)]"]):not(:disabled) {
-    box-shadow: 0 12px 22px -14px color-mix(in srgb, var(--color-accent) 75%, transparent);
   }
 }
 

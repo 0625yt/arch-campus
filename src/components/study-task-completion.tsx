@@ -73,7 +73,7 @@ export function StudyTaskCompletion({
         type="button"
         disabled={busy}
         onClick={() => void complete()}
-        className="min-h-11 rounded-lg bg-[var(--color-apple-action)] px-5 text-[14px] text-[var(--color-on-accent)] disabled:opacity-50"
+        className="min-h-11 rounded-lg bg-action px-5 text-[14px] text-on-action disabled:opacity-50"
       >
         {busy ? "기록 중…" : "공부 완료하고 Today로"}
       </button>

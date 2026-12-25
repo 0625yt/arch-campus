@@ -3,12 +3,13 @@
 import { CalendarPlus } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useMemo } from "react";
+import { Chevron, CourseTile, GlyphTile } from "@/components/group";
+import ui from "@/components/group.module.css";
 import { CalendarIcon, ReviewIcon } from "@/components/menu-icons";
 import { type GapCourseDue, type GapStudyPlan, recommendGapStudy } from "@/lib/gap-study";
 import { cn } from "@/lib/utils";
 import styles from "./home.module.css";
 import { formatKoreanClock, formatSpan, type NowState } from "./home-model";
-import { Chevron, CourseTile, GlyphTile } from "./home-parts";
 
 const courseHref = (id: string) => `/dashboard/study/${encodeURIComponent(id)}`;
 const lecturesHref = (id: string) => `${courseHref(id)}/lectures`;
@@ -42,41 +43,41 @@ export function NowCard(props: NowProps) {
   );
 
   return (
-    <section aria-label={sectionLabel(state)} className={cn(styles.group, styles.now)}>
-      <div className={styles.nowHead}>
+    <section aria-label={sectionLabel(state)} className={ui.panel}>
+      <div className={ui.panelHead}>
         {view.tile}
         <div className="min-w-0">
-          <h2 className={styles.nowTitle}>{view.title}</h2>
-          <p className={styles.nowSub}>
+          <h2 className={ui.panelTitle}>{view.title}</h2>
+          <p className={ui.panelSub}>
             {view.status && <b>{view.status}</b>}
             {view.status && view.detail && ", "}
             {view.detail}
           </p>
         </div>
       </div>
-      <div className={styles.actions}>
+      <div className={ui.actions}>
         {view.actions.map((action, index) => (
           <Link
             key={action.label}
             href={action.href}
-            className={index === 0 ? styles.primary : styles.secondary}
+            className={index === 0 ? ui.primary : ui.secondary}
           >
             {action.label}
           </Link>
         ))}
       </div>
       {view.plan && (
-        <Link href={reviewHref(view.plan.plan.courseId)} className={cn(styles.row, styles.plan)}>
+        <Link href={reviewHref(view.plan.plan.courseId)} className={cn(ui.row, styles.plan)}>
           <GlyphTile>
             <ReviewIcon />
           </GlyphTile>
           <span className="min-w-0">
-            <span className={styles.rowTitle}>
+            <span className={ui.rowTitle}>
               {view.plan.plan.courseName} {view.plan.plan.cards}문제
             </span>
-            <span className={styles.rowSub}>{view.plan.lead} 풀기 좋아요</span>
+            <span className={ui.rowSub}>{view.plan.lead} 풀기 좋아요</span>
           </span>
-          <span className={styles.rowEnd}>
+          <span className={ui.rowEnd}>
             약 {view.plan.plan.minutes}분
             <Chevron />
           </span>

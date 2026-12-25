@@ -465,7 +465,7 @@ export function GenerateForm({
                     className={cn(
                       "rounded-full px-3 py-1.5 text-[12.5px] transition-colors",
                       active
-                        ? "wght-560 bg-[var(--color-apple-action)] text-on-accent"
+                        ? "wght-560 bg-action text-on-action"
                         : "wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]",
                     )}
                   >
@@ -659,7 +659,7 @@ export function GenerateForm({
                     className={cn(
                       "max-w-[200px] truncate rounded-full px-3 py-1.5 text-[12px] transition-colors",
                       active
-                        ? "wght-560 bg-[var(--color-apple-action)] text-on-accent"
+                        ? "wght-560 bg-action text-on-action"
                         : reachedMax
                           ? "wght-450 cursor-not-allowed text-[var(--color-apple-muted)]/50"
                           : "wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]",
@@ -692,7 +692,7 @@ export function GenerateForm({
                     className={cn(
                       "rounded-full px-3 py-1.5 text-[12px] transition-colors",
                       active
-                        ? "wght-560 bg-[var(--color-apple-action)] text-on-accent"
+                        ? "wght-560 bg-action text-on-action"
                         : "wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]",
                     )}
                   >
@@ -760,7 +760,7 @@ export function GenerateForm({
         {doneQuizId && !isExamMaterial ? (
           <Link
             href={studyQuizHref(doneQuizId, studyPlanId, studyTaskId)}
-            className="group inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-[13.5px] wght-560 text-on-accent transition-opacity hover:opacity-90"
+            className="group inline-flex items-center gap-2 rounded-full bg-action px-5 py-2.5 text-[13.5px] wght-560 text-on-action transition-opacity hover:opacity-90"
             style={{ letterSpacing: "-0.012em" }}
           >
             새 문제 풀러가기
@@ -782,7 +782,7 @@ export function GenerateForm({
               "group inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[13.5px] wght-560 transition-all duration-[var(--duration-fast)]",
               busy
                 ? "cursor-wait bg-[var(--color-apple-pearl)] text-[var(--color-apple-muted)]"
-                : "bg-accent text-on-accent hover:opacity-90",
+                : "bg-action text-on-action hover:opacity-90",
             )}
           >
             {busy && <Spinner />}

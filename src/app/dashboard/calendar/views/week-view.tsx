@@ -151,12 +151,14 @@ export function WeekView({
                   key={key}
                   type="button"
                   onClick={() => onSelectDate?.(key)}
-                  className="flex min-h-12 flex-1 snap-start items-baseline gap-1.5 rounded-t-md px-2 pb-2.5 pt-1 text-left transition-colors hover:bg-[var(--color-surface-cream)] focus-visible:outline-2 focus-visible:outline-[var(--color-apple-action)]"
+                  className="flex min-h-12 flex-1 snap-start items-center gap-1.5 rounded-t-md px-2 pb-2.5 pt-1 text-left transition-colors hover:bg-[var(--color-surface-cream)] focus-visible:outline-2 focus-visible:outline-[var(--color-apple-action)]"
                   aria-label={`${Number(key.slice(5, 7))}월 ${day}일 ${WEEKDAYS_FULL[dow]}요일 보기`}
                 >
                   <span
                     className={`tabular-nums text-[19px] wght-500 sm:text-[22px] ${
-                      isToday ? "text-[var(--color-apple-action)]" : "text-[var(--color-apple-ink)]"
+                      isToday
+                        ? "inline-grid h-9 min-w-9 place-items-center rounded-full bg-action text-on-action"
+                        : "text-[var(--color-apple-ink)]"
                     }`}
                     style={{ letterSpacing: "-0.02em" }}
                   >
@@ -165,7 +167,7 @@ export function WeekView({
                   <span
                     className={`text-[12px] sm:text-[13px] ${
                       isToday
-                        ? "text-[var(--color-apple-action)]"
+                        ? "text-fg"
                         : dow === 0
                           ? "text-[var(--color-urgent-strong)]"
                           : "text-[var(--color-apple-muted)]"
@@ -198,7 +200,7 @@ export function WeekView({
                   type="button"
                   aria-expanded={expanded}
                   onClick={() => setExpandedWeek(expanded ? null : weekStart)}
-                  className="sticky left-11 mx-1 inline-flex min-h-11 items-center px-2 text-[13px] wght-500 text-[var(--color-apple-action)] hover:underline sm:left-14"
+                  className="sticky left-11 mx-1 inline-flex min-h-11 items-center px-2 text-[13px] wght-500 text-sub hover:underline sm:left-14"
                 >
                   {expanded ? "기간 일정 접기" : `기간 일정 ${hiddenCount}개 더 보기`}
                 </button>
@@ -230,7 +232,7 @@ export function WeekView({
             {dateKeys.includes(todayKey) && nowMin >= startHour * 60 && (
               <div
                 aria-hidden
-                className="absolute right-0.5 -translate-y-1/2 rounded-full bg-[var(--color-apple-action)] px-1.5 py-[1px] text-[10px] wght-600 tabular-nums text-on-accent sm:right-1"
+                className="absolute right-0.5 -translate-y-1/2 rounded-full bg-action px-1.5 py-[1px] text-[10px] wght-600 tabular-nums text-on-action sm:right-1"
                 style={{
                   top: (nowMin / 60 - startHour) * HOUR_HEIGHT_PX,
                   letterSpacing: "-0.006em",
@@ -253,9 +255,7 @@ export function WeekView({
                 key={key}
                 className="relative flex-1 snap-start border-l border-[var(--color-line)]"
                 style={{
-                  backgroundColor: isToday
-                    ? "color-mix(in srgb, var(--color-apple-action-soft) 60%, transparent)"
-                    : undefined,
+                  backgroundColor: isToday ? "var(--color-group)" : undefined,
                 }}
               >
                 {/* 시간 hairline */}
@@ -353,7 +353,7 @@ export function WeekView({
                     className="pointer-events-none absolute inset-x-0 z-[1]"
                     style={{ top: (nowMin / 60 - startHour) * HOUR_HEIGHT_PX }}
                   >
-                    <div className="border-t-2 border-[var(--color-apple-action)]" />
+                    <div className="border-t-2 border-fg" />
                   </div>
                 )}
               </div>

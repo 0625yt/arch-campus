@@ -17,7 +17,7 @@
   gap: 3px;
   min-height: 44px;
   align-content: center;
-  color: var(--sub);
+  color: var(--color-sub);
   font-size: 12px;
   font-weight: 500;
   line-height: 15px;
@@ -52,7 +52,7 @@
   right: 0;
   left: 0;
   height: 0;
-  color: var(--sub);
+  color: var(--color-sub);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   line-height: 0;
@@ -63,7 +63,7 @@
   right: 0;
   left: var(--gutter);
   height: 1px;
-  background: var(--rule);
+  background: var(--color-rule);
   content: "";
 }
 .column {

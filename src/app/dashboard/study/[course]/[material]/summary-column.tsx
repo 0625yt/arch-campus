@@ -95,10 +95,7 @@ export function SummaryPane({
           materialId={materialId}
         />
       ) : (
-        <section
-          className="rounded-[18px] border border-[var(--glass-border)] bg-[color-mix(in_srgb,var(--color-bg)_92%,transparent)] shadow-[var(--glass-shadow)] p-5 sm:p-7"
-          aria-busy={loading}
-        >
+        <section className="rounded-[18px] bg-bg" aria-busy={loading}>
           {loading ? (
             <p role="status" className="text-sm">
               저장된 요약을 읽고 핵심을 정리 중이에요.
@@ -117,7 +114,7 @@ export function SummaryPane({
               <button
                 type="button"
                 onClick={requestCore}
-                className="mt-4 min-h-11 rounded-full bg-[var(--color-apple-action)] px-4 text-sm wght-560 text-on-accent"
+                className="mt-4 min-h-11 rounded-full bg-action px-4 text-sm wght-560 text-on-action"
               >
                 {error ? "핵심 요약 다시 시도" : "핵심 요약 만들기"}
               </button>
@@ -141,10 +138,7 @@ function CoreSummaryArticle({
   materialId: string;
 }) {
   return (
-    <article
-      data-summary-view="core"
-      className="arch-print-target rounded-[18px] border border-[var(--glass-border)] bg-[color-mix(in_srgb,var(--color-bg)_92%,transparent)] shadow-[var(--glass-shadow)] p-5 sm:p-7"
-    >
+    <article data-summary-view="core" className="arch-print-target rounded-[18px] bg-bg">
       <p className="rounded-xl bg-[var(--color-apple-pearl)] px-4 py-3 text-[15px] wght-560 leading-relaxed">
         {core.overview}
       </p>
@@ -213,10 +207,7 @@ export function SummaryColumn({
   generationId?: string;
 }) {
   return (
-    <article
-      data-summary-view="full"
-      className="arch-print-target rounded-[18px] border border-[var(--glass-border)] bg-[color-mix(in_srgb,var(--color-bg)_92%,transparent)] shadow-[var(--glass-shadow)] p-5 sm:p-7"
-    >
+    <article data-summary-view="full" className="arch-print-target rounded-[18px] bg-bg">
       {materialId && (
         <div className="mb-2 flex justify-end print:hidden">
           <FeedbackTriggerButton

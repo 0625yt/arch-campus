@@ -199,17 +199,15 @@ export function RouteMotion() {
 
 /** Content rises a little and fades in. */
 function arrive(main: HTMLElement): Animation[] {
-  return Array.from(main.children)
-    .filter((child) => !child.matches(".menu-sky, .menu-quiet"))
-    .map((child) =>
-      child.animate(
-        [
-          { opacity: 0, translate: `0 ${ARRIVE.rise}px` },
-          { opacity: 1, translate: "0 0" },
-        ],
-        { duration: ARRIVE.ms, easing: pushEasing() },
-      ),
-    );
+  return Array.from(main.children).map((child) =>
+    child.animate(
+      [
+        { opacity: 0, translate: `0 ${ARRIVE.rise}px` },
+        { opacity: 1, translate: "0 0" },
+      ],
+      { duration: ARRIVE.ms, easing: pushEasing() },
+    ),
+  );
 }
 
 /** When the grey placeholder gives way to the real page, that page arrives instead of blinking in. */

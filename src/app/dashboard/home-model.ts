@@ -15,8 +15,6 @@ export interface DaySlot {
   endLabel: string;
 }
 
-export type SkyScene = "morning" | "class" | "after" | "gap" | "evening";
-
 export type NowState =
   | { kind: "before"; slot: DaySlot; minutesUntil: number }
   | {
@@ -115,21 +113,6 @@ export function deriveNowState(courses: SemesterCourse[], now: Date): NowState {
 
   const tomorrow = tomorrowSlots(courses, now)[0];
   return tomorrow ? { kind: "tomorrow", slot: tomorrow } : { kind: "none" };
-}
-
-export function skySceneFor(state: NowState, now: Date): SkyScene {
-  switch (state.kind) {
-    case "during":
-      return "class";
-    case "after":
-      return "after";
-    case "gap":
-      return "gap";
-    case "before":
-      return "morning";
-    default:
-      return kstParts(now).hour >= 17 || kstParts(now).hour < 5 ? "evening" : "morning";
-  }
 }
 
 /** "1:40" for an hour or more, "25분" below. */

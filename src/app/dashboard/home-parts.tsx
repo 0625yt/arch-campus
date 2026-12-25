@@ -1,7 +1,7 @@
-import { ChevronRight } from "lucide-react";
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
-import { courseHex } from "@/lib/course-palette";
+import type { ReactNode } from "react";
+import { Chevron, GlyphTile } from "@/components/group";
+import ui from "@/components/group.module.css";
 import { calendarDayHref } from "@/lib/format-event";
 import { kstDateKey, kstDateKeyToIso, kstParts } from "@/lib/kst";
 import { cn } from "@/lib/utils";
@@ -9,41 +9,6 @@ import styles from "./home.module.css";
 
 const WEEKDAY_KO = ["일", "월", "화", "수", "목", "금", "토"];
 const DAY_MS = 86_400_000;
-
-/** A course's own icon: its first letter on its colour. */
-export function CourseTile({
-  name,
-  color,
-  large = false,
-}: {
-  name: string;
-  color?: string | null;
-  large?: boolean;
-}) {
-  return (
-    <span
-      className={styles.tile}
-      data-course=""
-      data-size={large ? "large" : undefined}
-      style={{ "--c": courseHex(name, color) } as CSSProperties}
-      aria-hidden="true"
-    >
-      {name.trim().charAt(0)}
-    </span>
-  );
-}
-
-export function GlyphTile({ children, large = false }: { children: ReactNode; large?: boolean }) {
-  return (
-    <span className={styles.tile} data-size={large ? "large" : undefined} aria-hidden="true">
-      {children}
-    </span>
-  );
-}
-
-export function Chevron() {
-  return <ChevronRight size={16} strokeWidth={2.2} aria-hidden="true" />;
-}
 
 /** Today's date with the week around it; each day opens in the calendar. */
 export function DayHeader({
@@ -96,13 +61,13 @@ export function HomeLinks({
 }) {
   return (
     <nav aria-label="홈 바로가기">
-      <ul className={cn(styles.group, styles.compact)}>
+      <ul className={cn(ui.group, ui.compact)}>
         {links.map((link) => (
           <li key={link.label}>
-            <Link href={link.href} className={styles.row}>
+            <Link href={link.href} className={ui.row}>
               <GlyphTile>{link.icon}</GlyphTile>
-              <span className={styles.rowTitle}>{link.label}</span>
-              <span className={styles.rowEnd}>
+              <span className={ui.rowTitle}>{link.label}</span>
+              <span className={ui.rowEnd}>
                 <Chevron />
               </span>
             </Link>

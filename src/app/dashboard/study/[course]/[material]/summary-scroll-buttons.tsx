@@ -100,7 +100,7 @@ function JumpButton({
       aria-label={label}
       aria-controls={controls}
       title={label}
-      className="group inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-full border border-line bg-[var(--glass-bg)] text-fg shadow-[0_6px_16px_-8px_rgba(0,0,0,0.3)] backdrop-blur-xl transition-[transform,opacity] hover:bg-surface-strong active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-apple-action)] lg:w-auto lg:px-4"
+      className="group inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-full glass-lens text-fg transition-[transform,opacity] hover:bg-surface-strong active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-apple-action)] lg:w-auto lg:px-4"
     >
       {children}
       <span className="hidden text-[13px] wght-620 lg:inline">{label}</span>

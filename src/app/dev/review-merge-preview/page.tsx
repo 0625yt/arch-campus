@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { DailyReviewHero } from "@/app/dashboard/review/daily-review-hero";
 import { QuizAsk } from "@/app/dashboard/study/[course]/[material]/quiz-ask";
 import { AppleShell } from "@/components/apple-shell";
-import { LearningFolderCard } from "@/components/learning-folder-card";
+import ui from "@/components/group.module.css";
+import { LearningFolderRow } from "@/components/learning-folder-row";
 import { PageHeader, ReviewSectionTabs } from "@/components/page-header";
 import { TimetableDialogPreview } from "./timetable-dialog-preview";
 
@@ -31,7 +32,7 @@ export default async function ReviewMergePreviewPage({
           materialType="lecture"
           className="mt-6"
         />
-        <section className="glass-card home-glass mt-6 rounded-[24px] px-5 py-6 sm:px-7">
+        <section className="glass-card mt-6 rounded-[24px] px-5 py-6 sm:px-7">
           <h2 className="text-[18px] wght-620 text-fg">핵심 요약</h2>
           <ul className="mt-3 space-y-2 text-[15px] leading-relaxed text-fg">
             <li>• 스케줄러는 준비 큐의 프로세스 중 다음에 CPU를 쓸 것을 고른다.</li>
@@ -82,23 +83,25 @@ export default async function ReviewMergePreviewPage({
         upcomingHref={null}
         allCoursesNote={false}
       />
-      <section className="mt-8">
-        <h2 className="px-1 text-[20px] wght-600 text-fg">과목 골라 바로 복습</h2>
-        <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-          <LearningFolderCard
+      <section className="mt-7">
+        <div className={ui.caption}>
+          <h2>과목 골라 바로 복습</h2>
+        </div>
+        <ul className={ui.group}>
+          <LearningFolderRow
             href="#"
             name="이산수학"
-            detail="2026년 2학기, 오늘 복습 3문제 · 남은 오답 4 · 예정 6"
+            detail="2026년 2학기, 오늘 복습 3문제, 남은 오답 4, 예정 6"
           />
-          <LearningFolderCard
+          <LearningFolderRow
             href="#"
             name="운영체제"
-            detail="2026년 2학기, 오늘 복습 5문제 · 예정 12"
+            detail="2026년 2학기, 오늘 복습 5문제, 예정 12"
           />
-          <LearningFolderCard
+          <LearningFolderRow
             href="#"
             name="자료구조"
-            detail="2026년 2학기, 오늘 복습 1문제 · 남은 오답 2"
+            detail="2026년 2학기, 오늘 복습 1문제, 남은 오답 2"
           />
         </ul>
       </section>

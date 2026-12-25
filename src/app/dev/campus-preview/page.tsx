@@ -2,7 +2,6 @@ import { notFound } from "next/navigation";
 import { AppleShell } from "@/components/apple-shell";
 import { GlobalTopbar } from "@/components/global-topbar";
 import { LectureUploadStrip } from "@/components/lecture-upload-status";
-import { MenuSky } from "@/components/menu-sky";
 import { MobileTabBar, MobileTopbar } from "@/components/mobile-nav";
 import type { EventView } from "@/lib/data/events";
 import type { CourseListItem } from "@/lib/data/materials";
@@ -324,7 +323,6 @@ export default async function CampusPreviewPage({
       <>
         {params.chrome === "1" && <GlobalTopbar activePath="/dashboard/calendar" />}
         <main data-dashboard-scroll className="dashboard-canvas min-h-screen">
-          <MenuSky scene="calendar" />
           <div className="mx-auto w-full max-w-[1200px] px-3 pb-6 sm:px-8 sm:pb-40 sm:pt-10 md:px-12">
             <CalendarBoard
               initialDate={kstDateKey(new Date())}
@@ -394,7 +392,6 @@ export default async function CampusPreviewPage({
         <GlobalTopbar />
         <MobileTopbar />
         <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
-          <MenuSky scene="study" />
           {view === "study" ? (
             <StudyWorkspace
               progress={{
@@ -501,7 +498,6 @@ export default async function CampusPreviewPage({
         <GlobalTopbar />
         <MobileTopbar />
         <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
-          <MenuSky scene="tools" />
           {await ToolsPage({ searchParams: Promise.resolve({}) })}
         </main>
         <MobileTabBar />
@@ -514,7 +510,6 @@ export default async function CampusPreviewPage({
         <GlobalTopbar />
         <MobileTopbar />
         <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
-          <MenuSky quiet />
           <AppleShell pb="tall">
             <QuizSolver quiz={paperQuiz(params.step, params.sample)} />
           </AppleShell>
@@ -529,7 +524,6 @@ export default async function CampusPreviewPage({
         <GlobalTopbar />
         <MobileTopbar />
         <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
-          <MenuSky quiet />
           <AppleShell pb="tall">
             {view === "quiz" ? (
               <QuizSolver quiz={demoQuiz} />
@@ -557,7 +551,6 @@ export default async function CampusPreviewPage({
           data-dashboard-scroll
           className="dashboard-canvas flex-1 overflow-y-auto pb-24 md:pb-0"
         >
-          <MenuSky quiet />
           <AppleShell width="wide">
             <LectureView
               courseId="preview-structures"
@@ -583,7 +576,6 @@ export default async function CampusPreviewPage({
         <GlobalTopbar />
         <MobileTopbar />
         <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
-          <MenuSky scene="study" />
           <CourseSpace
             course={{
               id: "preview-structures",

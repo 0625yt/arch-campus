@@ -100,7 +100,7 @@ export function Gradebook({
       />
 
       {/* One sheet for the numbers: the semester GPA leads, the rest is a quiet row under it. */}
-      <section className={`glass-card home-glass ${styles.summary}`} aria-label="성적 요약">
+      <section className={`glass-card ${styles.summary}`} aria-label="성적 요약">
         <div className={styles.lead}>
           <p>학기 평점</p>
           <strong>{semester.gpa?.toFixed(2) ?? "아직 없음"}</strong>
@@ -129,7 +129,7 @@ export function Gradebook({
         />
       )}
 
-      <section className={`glass-card home-glass ${styles.sheet}`}>
+      <section className={`glass-card ${styles.sheet}`}>
         <div className={styles.sectionHead}>
           <h2>수강 과목 {termCourses.length}개</h2>
           {!adding && (
@@ -346,7 +346,7 @@ function SemesterGoalPanel({
   }
 
   return (
-    <section className={`glass-card home-glass ${styles.sheet} ${styles.goalPanel}`}>
+    <section className={`glass-card ${styles.sheet} ${styles.goalPanel}`}>
       <div className={styles.goalIntro}>
         <h2>이번 학기 목표</h2>
         <span>
@@ -468,7 +468,7 @@ function AddCourseForm({
   }
 
   return (
-    <form className={`glass-card home-glass ${styles.sheet} ${styles.addForm}`} onSubmit={submit}>
+    <form className={`glass-card ${styles.sheet} ${styles.addForm}`} onSubmit={submit}>
       <div>
         <h2>{academicTermLabel(year, term)} 과목 추가</h2>
       </div>

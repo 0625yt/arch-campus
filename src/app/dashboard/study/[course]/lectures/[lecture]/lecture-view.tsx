@@ -31,7 +31,7 @@ const WRAP = "break-keep [overflow-wrap:anywhere]";
 
 function NoteGroup({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} className="glass-card home-glass overflow-hidden">
+    <section aria-labelledby={id} className="glass-card overflow-hidden">
       <h2 id={id} className={`${HEADING} px-5 pt-5 pb-3 sm:px-6 sm:pt-6`}>
         {title}
       </h2>
@@ -205,7 +205,7 @@ export function LectureView({
       </header>
 
       {processing ? (
-        <div className="glass-card home-glass mt-5 px-4 pt-6 pb-5" role="status">
+        <div className="glass-card mt-5 px-4 pt-6 pb-5" role="status">
           <StepRail
             steps={lectureSteps(
               recording.stage === "organizing" ? "organize" : "transcribe",
@@ -246,7 +246,7 @@ export function LectureView({
       ) : null}
 
       <div
-        className="glass-card home-glass mt-5 grid grid-cols-2 gap-1 rounded-full! p-1 lg:hidden"
+        className="glass-card mt-5 grid grid-cols-2 gap-1 rounded-full! p-1 lg:hidden"
         role="tablist"
         aria-label="보기 전환"
       >
@@ -274,7 +274,7 @@ export function LectureView({
                 <LectureHighlightsCard highlights={highlights} player={player} />
               ) : null}
 
-              <section aria-labelledby="sum-title" className="glass-card home-glass p-5 sm:p-6">
+              <section aria-labelledby="sum-title" className="glass-card p-5 sm:p-6">
                 <h2 id="sum-title" className={HEADING}>
                   오늘 배운 것
                 </h2>
@@ -364,7 +364,7 @@ export function LectureView({
           ) : null}
 
           {materials.length && !processing && recording.transcript.length ? (
-            <details className="glass-card home-glass p-5 text-fg sm:p-6">
+            <details className="glass-card p-5 text-fg sm:p-6">
               <summary className="min-h-7 cursor-pointer text-[17px] wght-600">
                 다른 강의자료로 다시 정리
               </summary>

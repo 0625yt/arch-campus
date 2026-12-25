@@ -247,7 +247,7 @@ export function ChatView() {
               <button
                 type="submit"
                 disabled={!draft.trim() || submitting}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-apple-action)] text-on-accent transition-all duration-150 hover:bg-[var(--color-apple-action-hover)] active:scale-[0.95] disabled:opacity-30"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-action text-on-action transition-all duration-150 hover:opacity-90 active:scale-[0.95] disabled:opacity-30"
                 aria-label="전송"
               >
                 <SendIcon />

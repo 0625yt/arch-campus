@@ -117,7 +117,7 @@ const UNREACHABLE = "설치형 앱과 연결하지 못했어요. 앱을 다시 �
 
 const pill =
   "inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-[13px] wght-620 disabled:cursor-not-allowed disabled:opacity-50";
-const primary = `${pill} bg-accent text-on-accent hover:opacity-90`;
+const primary = `${pill} bg-action text-on-action hover:opacity-90`;
 const secondary = `${pill} border border-line text-[var(--color-apple-ink)] hover:bg-surface-strong`;
 
 /**

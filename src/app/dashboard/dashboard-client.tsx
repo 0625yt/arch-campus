@@ -75,7 +75,7 @@ export function DashboardClient({
 
   return (
     <>
-      <div className={styles.home} data-home="">
+      <div className={styles.home}>
         <DayHeader now={now} weekOnlyWide={hasWeek && currentTerm}>
           {hasWeek && (
             <div className="mt-3 lg:hidden">
