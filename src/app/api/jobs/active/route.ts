@@ -11,6 +11,7 @@ const TOOL_LABEL: Record<string, string> = {
   summarize: "요약",
   quiz: "문제",
   presentation: "발표 흐름",
+  "book-review": "독후감 초안",
   "wizard-cram": "벼락치기",
   "wizard-assignment": "과제 가이드",
   "wizard-exam": "시험 흐름",

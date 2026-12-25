@@ -11,7 +11,7 @@ vi.mock("@/lib/data/jobs", () => ({ enqueueJob: mocks.enqueue, findActiveJob: mo
 
 import { enqueueMeteredJob } from "./metered-jobs";
 
-const job = { ownerId: "owner", materialId: "material", tool: "quiz" };
+const job = { ownerId: "owner", materialId: "material", tool: "quiz" as const };
 const refused = { ok: false, status: 429 };
 
 beforeEach(() => {
