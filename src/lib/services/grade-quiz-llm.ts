@@ -29,8 +29,6 @@ import {
 interface AssistedResult extends GradedResult {
   llmPromoted?: boolean;
   llmGraded?: boolean;
-  /** Left to the plain answer check because this month's AI grading is used up. */
-  gradingSkipped?: boolean;
 }
 
 export interface LlmAssistedGraded {
@@ -293,6 +291,12 @@ export async function gradeWithLlmAssist(
       gradingNote: `표현은 다르지만 의미가 같아 정답으로 인정: ${verdict.reason}`,
     };
   });
+
+  // The model may leave items out or return feedback that cannot be used; those are given back.
+  const judged = results.filter(
+    (result) => result.llmGraded && result.rubricFeedback?.status !== "unavailable",
+  ).length;
+  if (quota?.ok && judged < candidates.length) await quota.claim.settle("grade", judged);
 
   return {
     score: results.filter((result) => result.correct).length,

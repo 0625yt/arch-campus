@@ -270,10 +270,12 @@ export async function POST(
     await rateUnratedDueCards({
       ownerId,
       quizId,
-      results: saved.results.map((result) => ({
-        questionId: result.questionId,
-        correct: result.correct || result.selfAssessment?.accepted === true,
-      })),
+      results: saved.results
+        .filter((result) => !result.gradingSkipped || result.selfAssessment)
+        .map((result) => ({
+          questionId: result.questionId,
+          correct: result.correct || result.selfAssessment?.accepted === true,
+        })),
       since: new Date(Date.now() - (body.durationMs ?? 0) - 60_000),
     }).catch(() => console.error("[submit] review auto-rate failed"));
   }

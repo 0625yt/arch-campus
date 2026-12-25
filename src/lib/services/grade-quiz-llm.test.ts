@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { GradedQuiz, GradedResult } from "./grade-quiz";
 
-const { generateMock, claimMock, releaseMock } = vi.hoisted(() => ({
+const { generateMock, claimMock, releaseMock, settleMock } = vi.hoisted(() => ({
   generateMock: vi.fn(),
   claimMock: vi.fn(),
   releaseMock: vi.fn(),
+  settleMock: vi.fn(),
 }));
 
 vi.mock("@/lib/plan-quota", () => ({ claimPlanUsage: claimMock }));
@@ -50,7 +51,7 @@ describe("AI grading allowance", () => {
   const left = (units: number) =>
     claimMock.mockResolvedValue({
       ok: true,
-      claim: { granted: () => units, release: releaseMock, settle: vi.fn() },
+      claim: { granted: () => units, release: releaseMock, settle: settleMock },
     });
   beforeEach(() => {
     vi.clearAllMocks();
@@ -76,6 +77,17 @@ describe("AI grading allowance", () => {
     const output = await gradeWithLlmAssist(two, questions, billing);
     expect(generateMock).not.toHaveBeenCalled();
     expect(output.results.every((item) => item.gradingSkipped)).toBe(true);
+  });
+
+  it("gives back the items the model left out", async () => {
+    left(2);
+    generateMock.mockResolvedValue({
+      text: JSON.stringify({ verdicts: [{ questionId: 1, correct: true, reason: "맞아요." }] }),
+      modelId: "gemini-3-flash",
+      usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheCreationTokens: 0 },
+    });
+    await gradeWithLlmAssist(two, questions, billing);
+    expect(settleMock).toHaveBeenCalledWith("grade", 1);
   });
 
   it("gives the allowance back when grading fails", async () => {

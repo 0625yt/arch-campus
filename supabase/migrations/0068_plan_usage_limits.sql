@@ -175,6 +175,11 @@ begin
   if auth.role() <> 'service_role' then
     raise exception 'forbidden' using errcode = '42501';
   end if;
+  -- Same lock as the claim: a refund sent after a timed-out claim waits for that claim to
+  -- commit instead of finding nothing to give back.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('plan-usage:' || p_owner_id::text, 0)
+  );
   if p_units > 0 then
     update public.plan_usage set units = least(units, p_units)
     where owner_id = p_owner_id and claim_id = p_claim_id and meter = p_meter;
@@ -246,6 +251,11 @@ revoke all on function public.plan_usage_totals(uuid, timestamptz, timestamptz)
   from public, anon, authenticated;
 grant execute on function public.plan_usage_totals(uuid, timestamptz, timestamptz) to service_role;
 revoke all on function public.settle_plan_usage_for_job() from public, anon, authenticated;
+
+-- The app writes these only through the server. A direct write with a user's own token could add
+-- materials past the limit, or plant a summary that uncounted AI routes would then work from.
+revoke insert, update, delete, truncate on table public.materials, public.quizzes
+  from public, anon, authenticated;
 
 comment on function public.claim_plan_usage(uuid, uuid, jsonb, boolean, timestamptz, timestamptz) is
   'service_role 전용. 사용자별 잠금 안에서 요금제 한도를 확인하고 사용량을 먼저 기록한다.';

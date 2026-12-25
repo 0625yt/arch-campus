@@ -18,9 +18,12 @@ const mocks = vi.hoisted(() => ({
   insertError: null as null | { code: string; message: string },
   claim: vi.fn(),
   release: vi.fn(),
+  keep: vi.fn(),
+  profile: vi.fn(),
   markDone: vi.fn(),
 }));
 vi.mock("@/lib/plan-quota", () => ({ claimPlanUsage: mocks.claim }));
+vi.mock("@/lib/data/course-exams", () => ({ getExamProfile: mocks.profile }));
 vi.mock("@/lib/auth", () => ({
   getOwnerId: mocks.owner,
   UnauthorizedError: class extends Error {},
@@ -99,6 +102,7 @@ const allowance = (left: Record<string, number>) =>
       claim: {
         granted: (meter: string) =>
           left[meter] ?? items.find((item) => item.meter === meter)?.units ?? 1,
+        keep: mocks.keep,
         release: mocks.release,
         settle: vi.fn(),
       },
@@ -113,6 +117,7 @@ beforeEach(() => {
   mocks.owner.mockResolvedValue(ownerId);
   mocks.guard.mockResolvedValue(null);
   allowance({});
+  mocks.profile.mockResolvedValue(null);
   mocks.enqueue.mockImplementation(async ({ tool }: { tool: string }) => ({
     job: { id: tool, status: "pending" },
     isNew: true,
@@ -264,6 +269,37 @@ describe("plan limits on upload", () => {
     expect(
       mocks.enqueue.mock.calls.find(([job]) => job.tool === "quiz")?.[0].inputParams.count,
     ).toBe(4);
+  });
+
+  it("counts and makes the course's saved composition, cut to what is left", async () => {
+    mocks.profile.mockResolvedValue({
+      questionComposition: {
+        mode: "counts",
+        total: 50,
+        values: { "multiple-choice": 40, "short-answer": 10, essay: 0 },
+      },
+    });
+    allowance({ question: 5 });
+    await POST(request({ count: 1 }));
+    expect(mocks.claim.mock.calls[0]?.[1]).toContainEqual(
+      expect.objectContaining({ meter: "question", units: 50 }),
+    );
+    const kindCounts = { "multiple-choice": 4, "short-answer": 1, essay: 0 };
+    expect(
+      mocks.enqueue.mock.calls.find(([job]) => job.tool === "quiz")?.[0].inputParams,
+    ).toMatchObject({ count: 5, kindCounts });
+    await mocks.callbacks[0]!();
+    expect(mocks.quiz).toHaveBeenCalledWith(
+      expect.objectContaining({ requestedCount: 5, kindCounts }),
+    );
+  });
+
+  it("records that the quiz was skipped, and keeps the saved file counted", async () => {
+    allowance({ question: 0 });
+    await POST(request({ count: 10 }));
+    expect(mocks.enqueue).toHaveBeenCalledOnce();
+    expect(mocks.enqueue.mock.calls[0]?.[0].inputParams).toMatchObject({ skipQuiz: "quota" });
+    expect(mocks.keep).toHaveBeenCalledWith("material");
   });
 
   it("gives the claim back when the material was already registered", async () => {

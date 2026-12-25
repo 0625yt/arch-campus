@@ -1,12 +1,20 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import type { NextResponse } from "next/server";
+import { getExamProfile } from "@/lib/data/course-exams";
 import {
   claimPlanUsage,
   type QuotaClaim,
   type QuotaErrBody,
   type QuotaItem,
 } from "@/lib/plan-quota";
+import {
+  allocateKindCounts,
+  type KindCounts,
+  QUIZ_KINDS,
+  resolveQuizComposition,
+} from "@/lib/quiz-composition";
+import { logServerError } from "@/lib/server-log";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export interface UploadQuota {
@@ -17,6 +25,21 @@ export interface UploadQuota {
   summaryAllowed: boolean;
   /** Questions this upload may make (0 = none asked or none left). */
   questionCount: number;
+  /** Exact split of questionCount from the course's saved composition, or null. */
+  kindCounts: KindCounts | null;
+}
+
+/** The course's saved composition decides how many questions an upload makes, not the request. */
+async function savedKindCounts(ownerId: string, courseId: string | undefined) {
+  if (!courseId) return null;
+  try {
+    const saved = (await getExamProfile(ownerId, courseId))?.questionComposition;
+    const composition = saved ? resolveQuizComposition(saved) : null;
+    return composition?.ok ? composition.counts : null;
+  } catch (error) {
+    logServerError("[upload-quota] composition read failed", error);
+    return null;
+  }
 }
 
 /**
@@ -27,6 +50,7 @@ export interface UploadQuota {
 export async function claimUpload(input: {
   ownerId: string;
   materialId: string;
+  courseId: string | undefined;
   isExam: boolean;
   requestedQuestions: number | undefined;
 }): Promise<
@@ -34,7 +58,11 @@ export async function claimUpload(input: {
 > {
   const summaryJobId = randomUUID();
   const quizJobId = randomUUID();
-  const questions = input.isExam ? 0 : (input.requestedQuestions ?? 0);
+  const requested = input.isExam ? 0 : (input.requestedQuestions ?? 0);
+  const savedCounts = requested > 0 ? await savedKindCounts(input.ownerId, input.courseId) : null;
+  const questions = savedCounts
+    ? QUIZ_KINDS.reduce((sum, kind) => sum + savedCounts[kind], 0)
+    : requested;
   const items: QuotaItem[] = [
     { meter: "material" },
     { meter: "summary", jobId: input.isExam ? quizJobId : summaryJobId, partial: true },
@@ -59,9 +87,11 @@ export async function claimUpload(input: {
         quizJobId,
         summaryAllowed: false,
         questionCount: 0,
+        kindCounts: null,
       },
     };
   }
+  const questionCount = questions > 0 ? quota.claim.granted("question") : 0;
   return {
     ok: true,
     upload: {
@@ -69,7 +99,9 @@ export async function claimUpload(input: {
       summaryJobId,
       quizJobId,
       summaryAllowed: quota.claim.granted("summary") > 0,
-      questionCount: questions > 0 ? quota.claim.granted("question") : 0,
+      questionCount,
+      kindCounts:
+        savedCounts && questionCount > 0 ? allocateKindCounts(savedCounts, questionCount) : null,
     },
   };
 }

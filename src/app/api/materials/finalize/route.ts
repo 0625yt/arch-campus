@@ -199,6 +199,7 @@ export async function POST(
   const quota = await claimUpload({
     ownerId,
     materialId: body.materialId,
+    courseId: body.courseId,
     isExam: type === "exam",
     requestedQuestions: body.count,
   });
@@ -283,6 +284,7 @@ export async function POST(
       { status: 500 },
     );
   }
+  upload.claim?.keep("material");
 
   // 감사 로그 (fire-and-forget) — PIPA 24h 대응
   const ctx = pickRequestContext(req);
@@ -314,6 +316,9 @@ export async function POST(
             summaryScope,
             uploadFingerprint,
             uploadQuiz: body.count !== undefined,
+            ...(body.count !== undefined && upload.questionCount === 0
+              ? { skipQuiz: "quota" }
+              : {}),
           },
         }),
     type === "exam" || upload.questionCount > 0
@@ -328,6 +333,7 @@ export async function POST(
             materialId: material.id,
             difficulty: body.difficulty ?? "보통",
             count: upload.questionCount || 10,
+            kindCounts: upload.kindCounts,
           },
         })
       : null,
@@ -429,6 +435,7 @@ export async function POST(
         parserWarnings: parsed.warnings,
         difficulty: (body.difficulty ?? "보통") as Difficulty,
         requestedCount: upload.questionCount || 10,
+        kindCounts: upload.kindCounts,
       });
   });
 

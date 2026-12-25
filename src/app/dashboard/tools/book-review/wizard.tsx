@@ -49,20 +49,20 @@ export function BookReviewWizard({ ownerId }: { ownerId?: string }) {
   const validNotes = notes.filter((n) => n.trim().length >= 5);
   const canSubmit = bookTitle.trim().length > 0 && validNotes.length > 0;
 
-  async function onGenerate(req: DraftRequest, paraphraseFrom?: BookReviewOutputT, seed?: string) {
+  async function onGenerate(req: DraftRequest | { sourceJobId: string }) {
     setSubmitError(null);
     setJobId(null);
-    if (paraphraseFrom) setOutput(null);
+    const rewriting = "sourceJobId" in req;
+    if (rewriting) setOutput(null);
 
     try {
-      const endpoint = paraphraseFrom
+      const endpoint = rewriting
         ? "/api/wizards/book-review/paraphrase"
         : "/api/wizards/book-review";
-      const body = paraphraseFrom ? { ...req, previous: paraphraseFrom, seed: seed ?? "" } : req;
       const r = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify(req),
       });
       const j = (await r.json()) as { ok: boolean; jobId?: string; error?: string };
       if (!j.ok || !j.jobId) {
@@ -88,17 +88,7 @@ export function BookReviewWizard({ ownerId }: { ownerId?: string }) {
   }
 
   function onParaphrase() {
-    if (!output) return;
-    onGenerate(
-      {
-        bookTitle: output.bookTitle,
-        bookAuthor: output.bookAuthor,
-        notes: validNotes,
-        lengthHint,
-      },
-      output,
-      output.paraphrasePromptSeed,
-    );
+    if (output && jobId) onGenerate({ sourceJobId: jobId });
   }
 
   function resetWizard() {

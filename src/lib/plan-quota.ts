@@ -33,7 +33,9 @@ export type QuotaErrBody = RateLimitErrBody;
 export interface QuotaClaim {
   /** Units this request may use. Equals the ask unless the item was partial. */
   granted(meter: PlanMeter): number;
-  /** Nothing was made: give everything back. */
+  /** This meter was used for good (the file is saved): a later release leaves it counted. */
+  keep(meter: PlanMeter): void;
+  /** Nothing was made: give back everything that was not kept. */
   release(): Promise<void>;
   /** Fewer were made than claimed. */
   settle(meter: PlanMeter, units: number): Promise<void>;
@@ -112,6 +114,7 @@ function unavailable() {
 function openClaim(items: readonly QuotaItem[]): QuotaClaim {
   return {
     granted: (meter) => items.find((item) => item.meter === meter)?.units ?? 1,
+    keep: () => {},
     release: async () => {},
     settle: async () => {},
   };
@@ -217,11 +220,18 @@ export async function claimPlanUsage(
   }
 
   const granted = result.granted ?? {};
+  const kept = new Set<PlanMeter>();
   return {
     ok: true,
     claim: {
       granted: (meter) => granted[meter] ?? 0,
-      release: () => settle(null, 0),
+      keep: (meter) => {
+        kept.add(meter);
+      },
+      release: async () => {
+        if (kept.size === 0) return settle(null, 0);
+        for (const { meter } of items) if (!kept.has(meter)) await settle(meter, 0);
+      },
       settle: (meter, units) => settle(meter, units),
     },
   };

@@ -107,6 +107,18 @@ describe("withPlanUsage", () => {
   });
 });
 
+it("still counts a kept meter when the rest is given back", async () => {
+  vi.clearAllMocks();
+  mocks.rpc.mockReturnValue({ data: { ok: true, granted: {} }, error: null });
+  await withPlanUsage("u", [{ meter: "material" }, { meter: "question" }], async (claim) => {
+    claim.keep("material");
+    return new Response("", { status: 422 });
+  });
+  expect(
+    mocks.rpc.mock.calls.filter(([name]) => name === "settle_plan_usage").map(([, a]) => a.p_meter),
+  ).toEqual(["question"]);
+});
+
 describe("limitMessage", () => {
   const base = { limit: 300, used: 296, resetsAt: "2027-01-20T00:00:00Z" };
   it("says how many are left when the request asked for more", () => {

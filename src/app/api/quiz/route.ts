@@ -226,6 +226,8 @@ export async function POST(
         { status: 500 },
       );
     }
+    // The file stays in the library even when the AI part fails.
+    claim.keep("material");
 
     if (safeType === "exam") {
       const extracted = await runExamExtract({

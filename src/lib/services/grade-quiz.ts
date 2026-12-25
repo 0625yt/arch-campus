@@ -63,6 +63,8 @@ export interface GradedResult {
   llmGraded?: boolean;
   /** DB 누적 결과에서 이 문제를 마지막으로 채점한 시각. API 응답에는 노출하지 않는다. */
   gradedAt?: string;
+  /** Left to the plain answer check because this month's AI grading is used up. */
+  gradingSkipped?: boolean;
   selfAssessment?: {
     accepted: boolean;
     originalCorrect: boolean;
