@@ -1,0 +1,106 @@
+import {
+  buildTimetable,
+  type CourseLike,
+  type CourseSlot,
+  layoutCourseSlots,
+  type Weekday,
+} from "@/lib/timetable-grid";
+
+const WEEK: Weekday[] = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+const SCHOOL_DAYS: Weekday[] = ["MON", "TUE", "WED", "THU", "FRI"];
+
+export const WEEK_GRID = {
+  /** Room for the hour numbers on the left. */
+  gutter: 24,
+  nameSize: 12,
+  nameLine: 15,
+  /** Space around the text of a block, top and bottom together. */
+  blockInset: 12,
+  minHour: 44,
+  maxHour: 76,
+  /** Grid width on the narrowest phone we support (360px). */
+  narrowest: 320,
+} as const;
+
+export interface WeekColumn {
+  weekday: Weekday;
+  /** Days from today's date to this column, within the Sunday-first week. */
+  offset: number;
+  blocks: Array<{ course: CourseSlot; lane: number; laneCount: number }>;
+}
+
+export interface WeekGrid {
+  columns: WeekColumn[];
+  hourStart: number;
+  hourEnd: number;
+  /** Pixels per hour, tall enough for every course name to show in full. */
+  hourHeight: number;
+}
+
+/** Advance widths in Pretendard at our letter spacing, rounded up. */
+function textWidth(text: string, size: number): number {
+  let em = 0;
+  for (const ch of text) em += /[ -~]/.test(ch) ? 0.55 : 0.86;
+  return em * size;
+}
+
+/** Lines a name takes when words wrap whole and only over-long words break. */
+export function nameLines(name: string, width: number, size: number = WEEK_GRID.nameSize): number {
+  let lines = 1;
+  let used = 0;
+  for (const word of name.trim().split(/\s+/)) {
+    const gap = used ? textWidth(" ", size) : 0;
+    if (used + gap + textWidth(word, size) <= width) {
+      used += gap + textWidth(word, size);
+      continue;
+    }
+    if (used) lines++;
+    used = 0;
+    for (const ch of word) {
+      const next = textWidth(ch, size);
+      if (used && used + next > width) {
+        lines++;
+        used = 0;
+      }
+      used += next;
+    }
+  }
+  return lines;
+}
+
+export function buildWeekGrid(
+  courses: Array<CourseLike & { category?: string }>,
+  todayIndex: number,
+): WeekGrid | null {
+  const data = buildTimetable(courses.filter((c) => !c.category || c.category === "semester"));
+  if (data.slots.length === 0) return null;
+
+  const shown = WEEK.filter((d) => SCHOOL_DAYS.includes(d) || data.activeWeekdays.includes(d));
+  const columns = shown.map((weekday) => ({
+    weekday,
+    offset: WEEK.indexOf(weekday) - todayIndex,
+    blocks: layoutCourseSlots(data.slots.filter((s) => s.slot.weekday === weekday)),
+  }));
+
+  const columnWidth = (WEEK_GRID.narrowest - WEEK_GRID.gutter) / columns.length;
+  let hourHeight: number = WEEK_GRID.minHour;
+  for (const { blocks } of columns) {
+    for (const { course, laneCount } of blocks) {
+      const lines = nameLines(
+        course.courseName,
+        columnWidth / laneCount - (laneCount > 1 ? 7 : 11),
+      );
+      const hours = (course.slot.endMinute - course.slot.startMinute) / 60;
+      hourHeight = Math.max(
+        hourHeight,
+        (lines * WEEK_GRID.nameLine + WEEK_GRID.blockInset) / hours,
+      );
+    }
+  }
+  return {
+    columns,
+    hourStart: data.hourStart,
+    hourEnd: data.hourEnd,
+    hourHeight: Math.min(WEEK_GRID.maxHour, Math.ceil(hourHeight)),
+  };
+}

@@ -46,7 +46,16 @@ export function Chevron() {
 }
 
 /** Today's date with the week around it; each day opens in the calendar. */
-export function DayHeader({ now }: { now: Date }) {
+export function DayHeader({
+  now,
+  weekOnlyWide = false,
+  children,
+}: {
+  now: Date;
+  /** The timetable below already carries this week's dates on smaller screens. */
+  weekOnlyWide?: boolean;
+  children?: ReactNode;
+}) {
   const noon = new Date(kstDateKeyToIso(kstDateKey(now), "12:00")).getTime();
   const today = kstParts(now);
   const days = WEEKDAY_KO.map((name, i) => {
@@ -58,7 +67,7 @@ export function DayHeader({ now }: { now: Date }) {
       <h1 className={styles.title}>
         {today.month}월 {today.day}일 <span>{WEEKDAY_KO[today.weekday]}요일</span>
       </h1>
-      <ul className={styles.week} aria-label="이번 주">
+      <ul className={cn(styles.week, weekOnlyWide && styles.weekWide)} aria-label="이번 주">
         {days.map(({ name, date, day, month }, i) => (
           <li key={name}>
             <Link
@@ -74,6 +83,7 @@ export function DayHeader({ now }: { now: Date }) {
           </li>
         ))}
       </ul>
+      {children}
     </header>
   );
 }

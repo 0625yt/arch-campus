@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test.use({ serviceWorkers: "block" });
 
-test("홈은 지금 칸, 오늘 흐름, 다가오는 마감을 한 화면 흐름으로 보여준다", async ({ page }) => {
+test("홈은 시간표, 지금 칸, 다가오는 마감을 한 화면 흐름으로 보여준다", async ({ page }) => {
   const width = page.viewportSize()?.width ?? 1280;
   // Monday 10:00 KST: 자료구조 (09:00–10:30) is on, 확률과 통계 (13:00) comes later.
   await page.clock.setFixedTime(new Date("2026-12-07T01:00:00Z"));
@@ -15,18 +15,46 @@ test("홈은 지금 칸, 오늘 흐름, 다가오는 마감을 한 화면 흐름
 
   await expect(page.getByRole("textbox", { name: /일정이나 할 일을 문장으로 적기/ })).toBeVisible();
 
-  const flow = page.getByRole("list", { name: "오늘 수업과 마감" });
-  await expect(flow.getByRole("link", { name: /자료구조.*공학관 302/ })).toBeVisible();
-  await expect(flow.getByRole("link", { name: /확률과 통계/ })).toBeVisible();
-
   await expect(page.getByRole("region", { name: "학기 성적 요약" })).toHaveCount(0);
   const deadlines = page.getByRole("list", { name: "다가오는 시험과 마감" });
   await expect(deadlines.getByRole("link").first()).toBeVisible();
 
-  // The weekly timetable only joins the home on wide screens.
-  const timetable = page.getByRole("region", { name: "시간표 시간대" });
-  if (width >= 1024) await expect(timetable).toBeVisible();
-  else await expect(timetable).toBeHidden();
+  // Phones and tablets open on the whole week; wide screens keep the larger timetable.
+  const week = page.getByRole("region", { name: "이번 주 시간표" });
+  const wide = page.getByRole("region", { name: "시간표 시간대" });
+  if (width >= 1024) {
+    await expect(wide).toBeVisible();
+    await expect(week).toBeHidden();
+  } else {
+    await expect(week).toBeInViewport();
+    await expect(wide).toBeHidden();
+    await expect(week.getByRole("link", { name: "12월 7일 월요일 일정" })).toHaveAttribute(
+      "aria-current",
+      "date",
+    );
+    await expect(
+      week.getByRole("button", { name: "자료구조, 09:00부터 10:30까지, 공학관 302, 지금 수업" }),
+    ).toBeVisible();
+    // Every course name shows in full.
+    const cut = await week.locator("button").evaluateAll((blocks) =>
+      blocks
+        .filter((block) => {
+          const name = block.querySelector("span span") as HTMLElement;
+          return (
+            name.getBoundingClientRect().bottom > block.getBoundingClientRect().bottom ||
+            name.scrollWidth > name.clientWidth
+          );
+        })
+        .map((block) => block.textContent),
+    );
+    expect(cut).toEqual([]);
+    await week
+      .getByRole("button", { name: /확률과 통계/ })
+      .first()
+      .click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     width,

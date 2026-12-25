@@ -1,0 +1,149 @@
+/* Apple Calendar's week, sized so five days and every course name fit a 360px phone. */
+.timetable {
+  min-width: 0;
+}
+.head,
+.body {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  padding-left: var(--gutter);
+}
+.head {
+  padding-bottom: 10px;
+}
+.day {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-height: 44px;
+  align-content: center;
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 15px;
+}
+.day b {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--color-fg);
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.day[aria-current] {
+  color: var(--color-fg);
+}
+.day[aria-current] b {
+  background: var(--color-fg);
+  color: var(--color-bg);
+  font-weight: 600;
+}
+
+.body {
+  position: relative;
+  margin-bottom: 8px;
+}
+.hour {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 0;
+  color: var(--sub);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 0;
+}
+.hour::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: var(--gutter);
+  height: 1px;
+  background: var(--rule);
+  content: "";
+}
+.column {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.column > li {
+  position: absolute;
+  padding: 2px 1.5px 1px;
+}
+
+.block {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 4px;
+  border-radius: 9px;
+  background: oklch(from var(--c) 0.935 0.045 h);
+  color: oklch(from var(--c) 0.4 0.1 h);
+  text-align: left;
+}
+.block[data-narrow] {
+  padding-inline: 2px;
+}
+/* Text that has no room wraps into a second, clipped column, so a room never shows cut in half. */
+.text {
+  display: flex;
+  flex-flow: column wrap;
+  align-content: flex-start;
+  height: 100%;
+  overflow: hidden;
+}
+.name,
+.room {
+  width: 100%;
+  letter-spacing: -0.03em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.name {
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 15px;
+}
+.room {
+  margin-top: 1px;
+  font-size: 11px;
+  font-weight: 450;
+  line-height: 14px;
+}
+html[data-theme="dark"] .block {
+  background: oklch(from var(--c) 0.33 0.06 h);
+  color: oklch(from var(--c) 0.9 0.05 h);
+}
+.block[data-current],
+html[data-theme="dark"] .block[data-current] {
+  background: oklch(from var(--c) 0.53 0.15 h);
+  color: #fff;
+}
+.column > .nowLine {
+  right: 0;
+  left: 0;
+  height: 2px;
+  padding: 0;
+  border-radius: 1px;
+  background: var(--color-fg);
+  pointer-events: none;
+}
+@media (min-width: 640px) {
+  .block {
+    padding: 8px 10px;
+    border-radius: 12px;
+  }
+  .name {
+    font-size: 14px;
+    line-height: 18px;
+  }
+  .room {
+    font-size: 12px;
+  }
+}

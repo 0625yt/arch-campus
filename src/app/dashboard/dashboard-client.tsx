@@ -17,6 +17,8 @@ import { MemoryCard } from "./memory-card";
 import { NowCard } from "./now-card";
 import { QuickCapture } from "./quick-capture";
 import { TimetableHero } from "./timetable-hero";
+import { WeekTimetable } from "./week-timetable";
+import { buildWeekGrid } from "./week-timetable-model";
 
 /**
  * 대시보드 단일 타이머 — NowCard·DayFlow·TimetableHero가 같은 "지금"을 공유.
@@ -62,6 +64,7 @@ export function DashboardClient({
   const now = useNow(initialNow);
 
   const state = useMemo(() => deriveNowState(courses, now), [courses, now]);
+  const hasWeek = useMemo(() => buildWeekGrid(courses, 0) !== null, [courses]);
   const upcoming = useMemo(
     () =>
       buildDeadlines(events, now, 6)
@@ -73,7 +76,18 @@ export function DashboardClient({
   return (
     <>
       <div className={styles.home} data-home="">
-        <DayHeader now={now} />
+        <DayHeader now={now} weekOnlyWide={hasWeek && currentTerm}>
+          {hasWeek && (
+            <div className="mt-3 lg:hidden">
+              <WeekTimetable
+                courses={courses}
+                now={now}
+                currentTerm={currentTerm}
+                onPickCourse={setOpenCourse}
+              />
+            </div>
+          )}
+        </DayHeader>
         <div className={styles.columns}>
           <div className={styles.column}>
             <NowCard

@@ -56,6 +56,11 @@ html[data-theme="dark"] .home {
   padding: 0;
   list-style: none;
 }
+@media (max-width: 1023px) {
+  .weekWide {
+    display: none;
+  }
+}
 .day {
   display: grid;
   justify-items: center;
