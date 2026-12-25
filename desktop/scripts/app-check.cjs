@@ -64,6 +64,15 @@ cat >/dev/null; echo '{"type":"result","is_error":false,"result":"요약 결과"
     window.archDesktop.ai.run({ task: "summarize", material: "" }),
   );
   assert.equal(bad.code, "empty_material");
+  assert.deepEqual(await page.evaluate(() => window.archDesktop.capabilities), ["generate"]);
+  const generated = await page.evaluate(() =>
+    window.archDesktop.ai.generate({ prompt: "광합성을 설명해 줘", tier: "light" }),
+  );
+  assert.equal(generated.ok && generated.data.text, "요약 결과");
+  const tooLong = await page.evaluate(() =>
+    window.archDesktop.ai.generate({ prompt: "a".repeat(300_000) }),
+  );
+  assert.equal(tooLong.code, "material_too_long");
   // A page on any other origin gets refused.
   await page.goto("http://127.0.0.2:3000/");
   const foreign = await page.evaluate(() => window.archDesktop?.ai.status());

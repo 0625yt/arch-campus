@@ -55,29 +55,7 @@ export async function verifyQuizQuestions(opts: {
       dropped: opts.questions.map((q) => drop(q, "검수 입력의 문항 번호가 중복됨")),
     };
   }
-  const locate = createSourceLocator(opts.sourceText);
-  const locateExact = opts.questions.some((q) => q.visual)
-    ? createSourceLocator(normalizeQuizPassage(opts.sourceText), "exact")
-    : null;
-  const grounded: Array<{ question: QuizQuestionT; sourceContext: string }> = [];
-  const missingSource: QuizVerificationResult["dropped"] = [];
-  for (const q of opts.questions) {
-    if (q.visual === "network" && (!q.passage || !readQuizVisual(q.passage, q.visual))) {
-      missingSource.push(drop(q, "가상 그래프의 간선 형식을 확인하지 못함"));
-      continue;
-    }
-    const radius = q.kind === "essay" ? 4000 : 500;
-    const source =
-      q.visual && locateExact
-        ? locateExact(normalizeQuizPassage(q.evidence).trim(), 10, radius)
-        : locate(q.evidence ?? "", 8, radius);
-    if (!source) missingSource.push(drop(q, "인용의 실제 자료 위치를 확인하지 못함"));
-    else
-      grounded.push({
-        question: { ...q, evidencePage: source.page },
-        sourceContext: source.context,
-      });
-  }
+  const { grounded, dropped: missingSource } = groundQuizQuestions(opts.questions, opts.sourceText);
   const batches: Array<typeof grounded> = [];
   for (let i = 0; i < grounded.length; i += BATCH_SIZE)
     batches.push(grounded.slice(i, i + BATCH_SIZE));
@@ -99,6 +77,111 @@ export async function verifyQuizQuestions(opts: {
   };
 }
 
+export interface GroundedQuizQuestion {
+  question: QuizQuestionT;
+  sourceContext: string;
+}
+
+export const QUIZ_VERIFY_BATCH = BATCH_SIZE;
+
+/** Finds each question's citation in the source; a question without one never reaches the verifier. */
+export function groundQuizQuestions(
+  questions: QuizQuestionT[],
+  sourceText: string,
+): { grounded: GroundedQuizQuestion[]; dropped: QuizVerificationResult["dropped"] } {
+  const locate = createSourceLocator(sourceText);
+  const locateExact = questions.some((q) => q.visual)
+    ? createSourceLocator(normalizeQuizPassage(sourceText), "exact")
+    : null;
+  const grounded: GroundedQuizQuestion[] = [];
+  const missingSource: QuizVerificationResult["dropped"] = [];
+  for (const q of questions) {
+    if (q.visual === "network" && (!q.passage || !readQuizVisual(q.passage, q.visual))) {
+      missingSource.push(drop(q, "가상 그래프의 간선 형식을 확인하지 못함"));
+      continue;
+    }
+    const radius = q.kind === "essay" ? 4000 : 500;
+    const source =
+      q.visual && locateExact
+        ? locateExact(normalizeQuizPassage(q.evidence).trim(), 10, radius)
+        : locate(q.evidence ?? "", 8, radius);
+    if (!source) missingSource.push(drop(q, "인용의 실제 자료 위치를 확인하지 못함"));
+    else
+      grounded.push({
+        question: { ...q, evidencePage: source.page },
+        sourceContext: source.context,
+      });
+  }
+  return { grounded, dropped: missingSource };
+}
+
+export function quizVerifyItems(batch: GroundedQuizQuestion[]) {
+  return batch.map(({ question: q, sourceContext }) => ({
+    questionId: q.id,
+    kind: q.kind ?? "multiple-choice",
+    difficulty: q.difficulty,
+    sourceContext,
+    evidence: q.evidence,
+    stem: q.stem,
+    passage: q.visual === "network" ? null : (q.passage ?? null),
+    hypotheticalScenario: q.visual === "network" ? q.passage : undefined,
+    visual: q.visual ?? null,
+    choices: q.choices ?? null,
+    answer: q.answer,
+    explanation: q.explanation,
+  }));
+}
+
+export function quizVerifyContext(batch: GroundedQuizQuestion[], scope?: string): string {
+  return `허용 questionId: ${batch.map(({ question }) => question.id).join(", ")}\n각 문항을 한 번씩 판정한다.${scope?.trim() ? `\n범위 데이터: <user_scope>${sanitizePromptField(scope, 200)}</user_scope>` : ""}`;
+}
+
+/** Applies a verifier answer. Throws when the answer is not the expected JSON. */
+export function applyQuizVerdicts(
+  batch: GroundedQuizQuestion[],
+  text: string,
+): Pick<QuizVerificationResult, "kept" | "dropped"> {
+  const parsed = parseModelJson(Verdicts, text);
+  const allowedIds = new Set(batch.map(({ question: q }) => q.id));
+  const byId = new Map<number, z.infer<typeof Verdicts>["verdicts"][number]>();
+  const duplicateIds = new Set<number>();
+  for (const verdict of parsed.verdicts) {
+    if (!allowedIds.has(verdict.questionId)) continue;
+    if (byId.has(verdict.questionId)) duplicateIds.add(verdict.questionId);
+    else byId.set(verdict.questionId, verdict);
+  }
+  const kept: QuizQuestionT[] = [];
+  const dropped: QuizVerificationResult["dropped"] = [];
+  for (const { question: q } of batch) {
+    const verdict = byId.get(q.id);
+    const mcqMatches =
+      (q.kind ?? "multiple-choice") !== "multiple-choice" ||
+      (verdict?.correctChoiceKeys.length === 1 && verdict.correctChoiceKeys[0] === q.answer);
+    if (duplicateIds.has(q.id))
+      dropped.push(drop(q, "2차 품질 검수에 중복 판정이 있어 문항을 보류함"));
+    else if (
+      verdict?.valid &&
+      verdict.citationSupported &&
+      verdict.answerSupported &&
+      verdict.explanationSupported &&
+      mcqMatches
+    )
+      kept.push(q);
+    else
+      dropped.push(
+        drop(
+          q,
+          !verdict
+            ? "2차 품질 검수 응답에서 문항 판정이 누락됨"
+            : !mcqMatches
+              ? "검수자가 직접 판정한 유일한 정답과 생성 답안이 일치하지 않음"
+              : verdict.reason,
+        ),
+      );
+  }
+  return { kept, dropped };
+}
+
 async function verifyBatch(
   batch: Array<{ question: QuizQuestionT; sourceContext: string }>,
   scope?: string,
@@ -106,69 +189,19 @@ async function verifyBatch(
   let usage = zeroUsage();
   let modelId: string | null = null;
   try {
-    const items = batch.map(({ question: q, sourceContext }) => ({
-      questionId: q.id,
-      kind: q.kind ?? "multiple-choice",
-      difficulty: q.difficulty,
-      sourceContext,
-      evidence: q.evidence,
-      stem: q.stem,
-      passage: q.visual === "network" ? null : (q.passage ?? null),
-      hypotheticalScenario: q.visual === "network" ? q.passage : undefined,
-      visual: q.visual ?? null,
-      choices: q.choices ?? null,
-      answer: q.answer,
-      explanation: q.explanation,
-    }));
+    const items = quizVerifyItems(batch);
     const generated = await generate({
       tool: "quiz-verify",
       rulePrompt: loadPrompt("quiz-verify"),
       responseSchema: Verdicts,
-      dynamicContext: `허용 questionId: ${items.map((item) => item.questionId).join(", ")}\n각 문항을 한 번씩 판정한다.${scope?.trim() ? `\n범위 데이터: <user_scope>${sanitizePromptField(scope, 200)}</user_scope>` : ""}`,
+      dynamicContext: quizVerifyContext(batch, scope),
       userInput: JSON.stringify({ items }),
       temperature: 0,
       maxTokens: 700 + items.length * 250,
     });
     usage = generated.usage ?? zeroUsage();
     modelId = generated.modelId ?? null;
-    const parsed = parseModelJson(Verdicts, generated.text);
-    const allowedIds = new Set(batch.map(({ question: q }) => q.id));
-    const byId = new Map<number, z.infer<typeof Verdicts>["verdicts"][number]>();
-    const duplicateIds = new Set<number>();
-    for (const verdict of parsed.verdicts) {
-      if (!allowedIds.has(verdict.questionId)) continue;
-      if (byId.has(verdict.questionId)) duplicateIds.add(verdict.questionId);
-      else byId.set(verdict.questionId, verdict);
-    }
-    const kept: QuizQuestionT[] = [];
-    const dropped: QuizVerificationResult["dropped"] = [];
-    for (const { question: q } of batch) {
-      const verdict = byId.get(q.id);
-      const mcqMatches =
-        (q.kind ?? "multiple-choice") !== "multiple-choice" ||
-        (verdict?.correctChoiceKeys.length === 1 && verdict.correctChoiceKeys[0] === q.answer);
-      if (duplicateIds.has(q.id))
-        dropped.push(drop(q, "2차 품질 검수에 중복 판정이 있어 문항을 보류함"));
-      else if (
-        verdict?.valid &&
-        verdict.citationSupported &&
-        verdict.answerSupported &&
-        verdict.explanationSupported &&
-        mcqMatches
-      )
-        kept.push(q);
-      else
-        dropped.push(
-          drop(
-            q,
-            !verdict
-              ? "2차 품질 검수 응답에서 문항 판정이 누락됨"
-              : !mcqMatches
-                ? "검수자가 직접 판정한 유일한 정답과 생성 답안이 일치하지 않음"
-                : verdict.reason,
-          ),
-        );
-    }
+    const { kept, dropped } = applyQuizVerdicts(batch, generated.text);
     return { kept, dropped, technicalFailure: false, modelId, usage };
   } catch (error) {
     if (error instanceof ProviderBillingError) throw error;

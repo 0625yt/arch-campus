@@ -5,6 +5,8 @@ const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("archDesktop", {
   version: 1,
   platform: process.platform,
+  // Features added after version 1. Older apps have no list.
+  capabilities: ["generate"],
   ai: {
     // Which AIs this app can run. Older apps have no list and run Claude only.
     providers: ["claude", "codex", "gemini"],
@@ -17,6 +19,14 @@ contextBridge.exposeInMainWorld("archDesktop", {
         task: input?.task,
         material: typeof input?.material === "string" ? input.material.slice(0, 200_000) : "",
         question: typeof input?.question === "string" ? input.question.slice(0, 4_000) : "",
+      }),
+    // Runs a complete prompt the page built; the extra character lets main see it was too long.
+    generate: (input) =>
+      ipcRenderer.invoke("ai:generate", {
+        provider: input?.provider,
+        tier: input?.tier === "light" ? "light" : "standard",
+        json: input?.json === true,
+        prompt: typeof input?.prompt === "string" ? input.prompt.slice(0, 200_001) : "",
       }),
     cancel: () => ipcRenderer.invoke("ai:cancel"),
     openInstallGuide: (provider) => ipcRenderer.invoke("ai:install-guide", { provider }),

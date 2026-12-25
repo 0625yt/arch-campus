@@ -19,13 +19,15 @@ const { existsSync } = require("node:fs");
 const { mkdtemp, realpath, rm } = require("node:fs/promises");
 const { homedir, tmpdir } = require("node:os");
 const { join } = require("node:path");
-const { buildStudyPrompt, PromptInputError } = require("./prompts.cjs");
+const { buildStudyPrompt, checkPromptInput } = require("./prompts.cjs");
 const {
   RunnerError,
   collect,
   killTree,
   fromLoginShell,
   quoteForCmd,
+  checkedInput,
+  PROMPT_TIMEOUT_MS,
 } = require("./claude-runner.cjs");
 
 const RUN_TIMEOUT_MS = 240_000;
@@ -44,6 +46,9 @@ const TASK_EFFORT = Object.freeze({
   summarize: "medium",
   quiz: "medium",
 });
+
+/** A ready-made prompt borrows the effort of the matching study task. */
+const TIER_EFFORT = Object.freeze({ light: TASK_EFFORT.ask, standard: TASK_EFFORT.quiz });
 
 /** Flags our run depends on. An older Codex without them must be updated first. */
 const REQUIRED_EXEC_FLAGS = Object.freeze([
@@ -142,12 +147,16 @@ function spawnCodex(bin, args, { cwd, timeoutMs, stdin = "pipe" }) {
 }
 
 /** Reads stdout and stderr together, each capped; settles even if the pipe never closes. */
-function collectBoth(child, limit, deadlineMs) {
+function collectBoth(child, limit, deadlineMs, { keepTail = false } = {}) {
   const errChunks = [];
   let errSize = 0;
   child.stderr.on("data", (chunk) => {
     errSize += chunk.length;
-    if (errSize <= MAX_STDERR_BYTES) errChunks.push(chunk);
+    if (keepTail) {
+      // A long echoed prompt must not push Codex's closing error lines out.
+      errChunks.push(chunk);
+      while (errSize - errChunks[0].length >= MAX_STDERR_BYTES) errSize -= errChunks.shift().length;
+    } else if (errSize <= MAX_STDERR_BYTES) errChunks.push(chunk);
   });
   return collect(child, limit, deadlineMs).then((out) => ({
     ...out,
@@ -323,19 +332,8 @@ function classifyFailure(text) {
   return new RunnerError("run_failed", "GPT가 답을 만들지 못했어요. 잠시 후 다시 시도해 주세요.");
 }
 
-/**
- * @param {{task: string, material: string, question?: string}} input
- * @returns {Promise<{text: string, durationMs: number|null}>}
- */
-async function runStudyTask(input, options = {}) {
-  let prompt;
-  try {
-    prompt = buildStudyPrompt(input);
-  } catch (error) {
-    if (error instanceof PromptInputError) throw new RunnerError(error.code, error.message);
-    throw error;
-  }
-
+/** The one path every Codex run takes. */
+async function execute(prompt, { effort, timeoutMs, keepTail }, options) {
   const bin = options.bin ?? (await findCodex(options));
   if (!bin) throw new RunnerError("not_installed", "Codex가 설치되어 있지 않아요.");
   if (options.signal?.aborted) throw new RunnerError("cancelled", "취소했어요.");
@@ -359,13 +357,12 @@ async function runStudyTask(input, options = {}) {
   const cwd = await mkdtemp(join(tmpdir(), "arch-campus-ai-"));
   const started = Date.now();
   try {
-    const timeoutMs = options.timeoutMs ?? RUN_TIMEOUT_MS;
-    const child = spawnCodex(bin, execArgs({ effort: effortForTask(input.task), known }), {
+    const child = spawnCodex(bin, execArgs({ effort, known }), {
       cwd,
       timeoutMs,
     });
     // Codex prints its progress to stderr and only the final answer to stdout.
-    const collected = collectBoth(child, MAX_ANSWER_BYTES, timeoutMs + 10_000);
+    const collected = collectBoth(child, MAX_ANSWER_BYTES, timeoutMs + 10_000, { keepTail });
     if (options.signal?.aborted) killTree(child);
     else options.signal?.addEventListener("abort", () => killTree(child), { once: true });
     child.stdin.end(prompt);
@@ -395,6 +392,28 @@ async function runStudyTask(input, options = {}) {
   }
 }
 
+/**
+ * @param {{task: string, material: string, question?: string}} input
+ * @returns {Promise<{text: string, durationMs: number|null}>}
+ */
+async function runStudyTask(input, options = {}) {
+  const prompt = checkedInput(() => buildStudyPrompt(input));
+  const timeoutMs = options.timeoutMs ?? RUN_TIMEOUT_MS;
+  return execute(prompt, { effort: effortForTask(input.task), timeoutMs }, options);
+}
+
+/**
+ * Runs a complete prompt built by the arch-campus web app. `codex exec` takes no
+ * system prompt, so `json` changes nothing here: the prompt itself asks for JSON.
+ * @param {{prompt: string, tier?: "light"|"standard", json?: boolean}} input
+ * @returns {Promise<{text: string, durationMs: number|null}>}
+ */
+async function runPrompt(input, options = {}) {
+  const { prompt, tier } = checkedInput(() => checkPromptInput(input));
+  const timeoutMs = options.timeoutMs ?? PROMPT_TIMEOUT_MS;
+  return execute(prompt, { effort: TIER_EFFORT[tier], timeoutMs, keepTail: true }, options);
+}
+
 module.exports = {
   candidatePaths,
   findCodex,
@@ -402,6 +421,7 @@ module.exports = {
   startLogin,
   stopLogin,
   runStudyTask,
+  runPrompt,
   execArgs,
   effortForTask,
   hasManagedConfig,
