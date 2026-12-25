@@ -858,7 +858,7 @@ export function ReportStructureResultCard({
                             </ul>
                           </div>
                           {s.citationHint && (
-                            <div className="mt-3 rounded-[8px] bg-[var(--color-apple-pearl)] px-3 py-2">
+                            <div className="mt-3 rounded-[8px] border border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)] px-3 py-2">
                               <p className="text-[10.5px] wght-700 text-[var(--color-apple-muted)]">
                                 인용 단서
                               </p>

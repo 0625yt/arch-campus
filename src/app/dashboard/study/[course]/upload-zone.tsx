@@ -640,7 +640,7 @@ export function UploadZone({
               {uploaded.length === 1 ? uploaded[0].filename : `자료 ${uploaded.length}개 올렸어요`}
               {failed.length > 0 && (
                 <span className="ml-1.5 text-[12px] wght-450 text-[var(--color-urgent-strong)]">
-                  · {failed.length}개 실패
+                  {failed.length}개 실패
                 </span>
               )}
             </p>

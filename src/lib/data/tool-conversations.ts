@@ -231,7 +231,7 @@ export function toolJob(job: JobView): ToolJob {
         ),
       ];
       const points = Array.isArray(row.points) ? row.points.map(keyText).filter(Boolean) : [];
-      const content = [label, ...detail, ...points].filter(Boolean).join("\n");
+      const content = [label, ...detail, points.join("\n\n")].filter(Boolean).join("\n");
       if (content) sections.add(content);
       // Book review paragraphs carry their quotes as `citations`.
       for (const citation of Array.isArray(row.citations) ? row.citations : []) {

@@ -332,7 +332,7 @@ function Field({
 function RunningBar({ status }: { status: string }) {
   const label = status === "running" ? "쓰는 중" : "대기 중";
   return (
-    <div className="mt-5 flex items-center gap-2 rounded-[10px] bg-[var(--color-apple-pearl)] px-3 py-2.5">
+    <div className="mt-5 flex items-center gap-2 rounded-[10px] border border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)] px-3 py-2.5">
       <LoaderCircle
         aria-hidden
         size={14}
@@ -442,7 +442,7 @@ export function BookReviewResultView({
             {sources.length > 0 && (
               <section
                 aria-label="인용 출처"
-                className="mt-4 space-y-1.5 rounded-[8px] bg-[var(--color-apple-pearl)] px-3 py-2"
+                className="mt-4 space-y-1.5 rounded-[8px] border border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)] px-3 py-2"
               >
                 {sources.map((line, i) => (
                   <p
@@ -517,7 +517,7 @@ function Paragraph({ paragraph }: { paragraph: BookReviewOutputT["paragraphs"][n
         {paragraph.text}
       </p>
       {paragraph.citations.length > 0 && (
-        <div className="mt-2 space-y-1.5 rounded-[8px] bg-[var(--color-apple-pearl)] px-3 py-2">
+        <div className="mt-2 space-y-1.5 rounded-[8px] border border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)] px-3 py-2">
           {paragraph.citations.map((c, i) => (
             <p
               // biome-ignore lint/suspicious/noArrayIndexKey: 같은 sourceLabel 인용이 여러 번 가능

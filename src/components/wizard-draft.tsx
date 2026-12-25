@@ -70,7 +70,7 @@ function WizardReference({
   return (
     <>
       <p className="break-words wght-560">{label}</p>
-      <blockquote className="mt-1 whitespace-pre-wrap break-words rounded-lg bg-[var(--color-apple-pearl)] px-3 py-2 text-fg-muted">
+      <blockquote className="mt-1 whitespace-pre-wrap break-words rounded-lg border border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)] px-3 py-2 text-fg-muted">
         {item.quote}
       </blockquote>
       <div className="flex flex-wrap gap-x-3">
