@@ -16,6 +16,7 @@ import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
 import { logServerError } from "@/lib/server-log";
 import { dispatchMaterialJob } from "@/lib/services/dispatch-material-job";
 import type { Difficulty } from "@/lib/services/quiz";
+import { finishWithoutSummary } from "@/lib/services/skip-summary";
 import { downloadMaterialFile } from "@/lib/storage";
 import { studentMessage } from "@/lib/student-error";
 import { SUMMARY_SCOPES } from "@/lib/summary-scope";
@@ -55,6 +56,8 @@ const Body = z.object({
   /** 업로드 모달에서 사용자가 입력한 한 줄 요약 요청. 120자 cap. */
   intentNote: z.string().max(120).optional(),
   summaryScope: z.enum(SUMMARY_SCOPES).optional(),
+  /** The desktop app will write the summary with the student's own AI once the text is stored. */
+  ownAiSummary: z.boolean().optional(),
 });
 
 interface PipelineOk {
@@ -301,6 +304,7 @@ export async function POST(
             summaryScope,
             uploadFingerprint,
             uploadQuiz: body.count !== undefined,
+            ...(body.ownAiSummary ? { skipSummary: "own-ai" } : {}),
           },
         }),
     type === "exam" || body.count !== undefined
@@ -366,7 +370,14 @@ export async function POST(
 
     // Slow OCR must not consume the generation jobs' entire function lifetime.
     const [summaryDispatched, quizDispatched] = await Promise.all([
-      summaryJob ? dispatchMaterialJob({ ownerId, jobId: summaryJob.job.id }) : true,
+      summaryJob
+        ? body.ownAiSummary
+          ? finishWithoutSummary({ jobId: summaryJob.job.id, ownerId, reason: "own-ai" })
+              // A stale job is cleaned up later; it must not fall back to the paid model here.
+              .catch((error) => logServerError("[materials.finalize] summary skip failed", error))
+              .then(() => true)
+          : dispatchMaterialJob({ ownerId, jobId: summaryJob.job.id })
+        : true,
       quizEnqueue ? dispatchMaterialJob({ ownerId, jobId: quizEnqueue.job.id }) : true,
     ]);
     if (summaryJob && !summaryDispatched)

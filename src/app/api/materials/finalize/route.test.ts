@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   summarize: vi.fn(),
   quiz: vi.fn(),
   markError: vi.fn(),
+  markDone: vi.fn(),
   update: vi.fn(),
   insert: vi.fn(),
   callbacks: [] as Array<() => Promise<void>>,
@@ -23,7 +24,11 @@ vi.mock("@/lib/auth", () => ({
 }));
 vi.mock("@/lib/ratelimit", () => ({ guardRateLimit: mocks.guard }));
 vi.mock("@/lib/audit", () => ({ pickRequestContext: () => ({}), recordAudit: vi.fn() }));
-vi.mock("@/lib/data/jobs", () => ({ enqueueJob: mocks.enqueue, markJobError: mocks.markError }));
+vi.mock("@/lib/data/jobs", () => ({
+  enqueueJob: mocks.enqueue,
+  markJobError: mocks.markError,
+  markJobDone: mocks.markDone,
+}));
 vi.mock("@/lib/storage", () => ({ downloadMaterialFile: mocks.download }));
 vi.mock("@/lib/services/dispatch-material-job", () => ({ dispatchMaterialJob: mocks.dispatch }));
 vi.mock("@/lib/data/material-registrations", async (original) => ({
@@ -131,6 +136,25 @@ describe("direct upload finalization", () => {
     expect((await POST(request())).status).toBe(401);
     expect((await POST(request({ storagePath: "someone-else/private.pdf" }))).status).toBe(403);
     expect(mocks.insert).not.toHaveBeenCalled();
+  });
+  it("stores the text but leaves the summary to the student's own AI when asked", async () => {
+    mocks.markDone.mockResolvedValue(undefined);
+    expect((await POST(request({ ownAiSummary: true }))).status).toBe(200);
+    expect(mocks.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tool: "summarize",
+        inputParams: expect.objectContaining({ skipSummary: "own-ai" }),
+      }),
+    );
+    await mocks.callbacks[0]();
+    expect(mocks.update).toHaveBeenCalledWith(
+      expect.objectContaining({ full_text: "CSS는 HTML의 모양을 꾸민다." }),
+    );
+    expect(mocks.markDone).toHaveBeenCalledWith(
+      expect.objectContaining({ result: { skippedSummary: "own-ai" }, costUsd: 0 }),
+    );
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+    expect(mocks.summarize).not.toHaveBeenCalled();
   });
   it("returns only a summary job by default and saves content before starting it", async () => {
     const response = await POST(request());

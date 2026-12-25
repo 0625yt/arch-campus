@@ -16,6 +16,7 @@ import { ExactKindCounts, resolveQuizComposition } from "@/lib/quiz-composition"
 import { runCourseExamJob } from "@/lib/services/course-exam";
 import { runExamExtract } from "@/lib/services/exam-extract";
 import { runQuizGeneration } from "@/lib/services/quiz";
+import { finishWithoutSummary, readSkipSummary } from "@/lib/services/skip-summary";
 import { runSummarize } from "@/lib/services/summarize";
 import { studentMessage } from "@/lib/student-error";
 import { readSummaryScope } from "@/lib/summary-scope";
@@ -72,6 +73,14 @@ export async function runRecoveredMaterialJob(job: JobView): Promise<void> {
     if (error || !data) throw new Error("재시도할 자료를 불러오지 못했어요.");
     const primary = data.find((item) => item.id === job.materialId);
     if (!primary?.full_text?.trim()) throw new Error("재시도할 자료 본문이 비어 있어요.");
+
+    // The text is stored; the summary was never meant to be made on the server.
+    const skipSummary =
+      job.tool === "summarize" ? readSkipSummary(job.inputParams.skipSummary) : null;
+    if (skipSummary) {
+      await finishWithoutSummary({ ...execution, reason: skipSummary });
+      return;
+    }
 
     // The initial upload already reserved budget; only automatic retries reserve again.
     const reservation =

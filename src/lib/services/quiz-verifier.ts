@@ -25,7 +25,7 @@ export interface QuizVerificationResult {
 }
 
 const BATCH_SIZE = 20;
-const Verdicts = z.object({
+export const QuizVerdicts = z.object({
   verdicts: z
     .array(
       z.object({
@@ -141,9 +141,9 @@ export function applyQuizVerdicts(
   batch: GroundedQuizQuestion[],
   text: string,
 ): Pick<QuizVerificationResult, "kept" | "dropped"> {
-  const parsed = parseModelJson(Verdicts, text);
+  const parsed = parseModelJson(QuizVerdicts, text);
   const allowedIds = new Set(batch.map(({ question: q }) => q.id));
-  const byId = new Map<number, z.infer<typeof Verdicts>["verdicts"][number]>();
+  const byId = new Map<number, z.infer<typeof QuizVerdicts>["verdicts"][number]>();
   const duplicateIds = new Set<number>();
   for (const verdict of parsed.verdicts) {
     if (!allowedIds.has(verdict.questionId)) continue;
@@ -193,7 +193,7 @@ async function verifyBatch(
     const generated = await generate({
       tool: "quiz-verify",
       rulePrompt: loadPrompt("quiz-verify"),
-      responseSchema: Verdicts,
+      responseSchema: QuizVerdicts,
       dynamicContext: quizVerifyContext(batch, scope),
       userInput: JSON.stringify({ items }),
       temperature: 0,
