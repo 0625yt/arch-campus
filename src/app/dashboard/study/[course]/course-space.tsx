@@ -1,11 +1,11 @@
 import { ClipboardList, Mic } from "lucide-react";
 import Link from "next/link";
 import { AppleShell } from "@/components/apple-shell";
-import { CourseTile } from "@/components/group";
+import { CourseArch } from "@/components/course-arch";
 import ui from "@/components/group.module.css";
 import { BackLink } from "@/components/page-header";
-import { StepRail } from "@/components/step-rail";
 import { academicTermKey } from "@/lib/academic";
+import { archStage } from "@/lib/course-arch";
 import { type CourseStepInput, deriveCourseSteps } from "@/lib/course-steps";
 import type { getCourseByRouteKey } from "@/lib/data/materials";
 import type { getCourseSafetyDetail } from "@/lib/data/semester-safety";
@@ -48,31 +48,10 @@ export function CourseSpace({
     <AppleShell width="wide" className={styles.page}>
       <BackLink href="/dashboard/study" label="공부" />
 
-      <header className={cn(ui.panelHead, styles.head)}>
-        <CourseTile name={course.name} color={course.color} large />
-        <div className="min-w-0">
-          <h1>{course.name}</h1>
-          <p className={ui.panelSub}>
-            {course.category === "personal"
-              ? "개인 공부"
-              : (course.professor ?? "교수 정보 미등록")}
-            {timeLine && `, ${timeLine}`}
-          </p>
-        </div>
-      </header>
-      <nav className={cn(ui.actions, styles.shortcuts)} aria-label="과목 바로가기">
-        <Link href={`/dashboard/study/${course.id}/exam`} className="glass-card">
-          <ClipboardList size={18} aria-hidden /> 시험 준비
-        </Link>
-        <Link href={`/dashboard/study/${course.id}/lectures`} className="glass-card">
-          <Mic size={18} aria-hidden /> 강의 녹음
-        </Link>
-      </nav>
-
       <div className={styles.layout}>
         <div className={styles.col}>
-          <NowCard course={course} safety={safety} progress={progress} />
-          <section aria-labelledby="course-upload-title" className={`glass-card ${styles.block}`}>
+          <NowCard course={course} safety={safety} progress={progress} timeLine={timeLine} />
+          <section aria-labelledby="course-upload-title" className={styles.block}>
             <div className={styles.blockHead}>
               <h2 id="course-upload-title">
                 {uploadPeriod ? `${studyPeriodLabels[uploadPeriod]} 자료 추가` : "자료 추가"}
@@ -87,7 +66,7 @@ export function CourseSpace({
 
         <section
           aria-labelledby="course-materials-title"
-          className={`glass-card ${styles.block} ${styles.library}`}
+          className={`${styles.block} ${styles.library}`}
         >
           <div className={styles.blockHead}>
             <h2 id="course-materials-title">자료</h2>
@@ -129,10 +108,12 @@ function NowCard({
   course,
   safety,
   progress,
+  timeLine,
 }: {
   course: Course;
   safety: CourseSafety;
   progress: CourseStepInput;
+  timeLine: string;
 }) {
   const flow = deriveCourseSteps(course.id, progress);
   const unreadMaterial = safety.unreadMaterials[0] ?? null;
@@ -180,10 +161,35 @@ function NowCard({
     safety.reasons[0] ?? (recentMaterial ? flow.next : "강의자료를 넣으면 요약부터 시작해요");
 
   return (
-    <section className={ui.panel} aria-label={`${course.name} 지금 할 것`}>
-      <h2 className={ui.panelTitle}>{title}</h2>
+    <section className={styles.hero} aria-label={`${course.name} 지금 할 것`}>
+      <CourseArch
+        name={course.name}
+        color={course.color}
+        stage={archStage(course.id, progress)}
+        courseId={course.id}
+        className={styles.arch}
+      />
+      <h1>{course.name}</h1>
+      <p className={styles.place}>
+        {course.category === "personal" ? "개인 공부" : (course.professor ?? "교수 정보 미등록")}
+        {timeLine && `, ${timeLine}`}
+      </p>
+      <ol className={styles.steps} aria-label={`${course.name} 공부 단계`}>
+        {flow.steps.map((step) => (
+          <li
+            key={step.label}
+            data-state={step.state}
+            aria-current={step.state === "now" ? "step" : undefined}
+          >
+            {step.label}
+            <span className="sr-only">{step.state === "done" ? ", 끝남" : ""}</span>
+            <small>{step.sub}</small>
+          </li>
+        ))}
+      </ol>
+      <h2>{title}</h2>
       {(meta !== title || safety.risk !== "safe") && (
-        <p className={ui.panelSub}>
+        <p className={styles.reason}>
           {safety.risk !== "safe" && (
             <span className={styles.risk} data-risk={safety.risk}>
               {safety.risk === "danger" ? "우선 확인" : "살펴볼 것 있음"}
@@ -193,8 +199,7 @@ function NowCard({
           {meta !== title && meta}
         </p>
       )}
-      <StepRail steps={flow.steps} className={styles.nowRail} label={`${course.name} 공부 단계`} />
-      <div className={ui.actions}>
+      <div className={cn(ui.actions, styles.actions)}>
         <Link href={primary.href} className={ui.primary}>
           {primary.label}
         </Link>
@@ -204,6 +209,14 @@ function NowCard({
           </Link>
         )}
       </div>
+      <nav className={styles.shortcuts} aria-label="과목 바로가기">
+        <Link href={`/dashboard/study/${course.id}/exam`}>
+          <ClipboardList size={18} aria-hidden /> 시험 준비
+        </Link>
+        <Link href={`/dashboard/study/${course.id}/lectures`}>
+          <Mic size={18} aria-hidden /> 강의 녹음
+        </Link>
+      </nav>
     </section>
   );
 }

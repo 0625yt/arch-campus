@@ -1,9 +1,9 @@
 import { ChevronRight } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
-import { courseHex } from "@/lib/course-palette";
+import type { ReactNode } from "react";
+import { CourseArch } from "./course-arch";
 import ui from "./group.module.css";
 
-/** A course's own icon: its first letter on its colour. */
+/** A course's own icon: its finished arch. */
 export function CourseTile({
   name,
   color,
@@ -14,14 +14,8 @@ export function CourseTile({
   large?: boolean;
 }) {
   return (
-    <span
-      className={ui.tile}
-      data-course=""
-      data-size={large ? "large" : undefined}
-      style={{ "--c": courseHex(name, color) } as CSSProperties}
-      aria-hidden="true"
-    >
-      {name.trim().charAt(0)}
+    <span className={ui.courseTile} data-size={large ? "large" : undefined} aria-hidden="true">
+      <CourseArch name={name} color={color} stage={4} small />
     </span>
   );
 }

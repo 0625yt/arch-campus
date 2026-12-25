@@ -290,6 +290,37 @@ function paperQuiz(step?: string, sample?: string): QuizSolveView {
 }
 
 /** UI fixtures with fictional IDs. Never served in production. */
+const previewProgress = {
+  "preview-algorithms": {
+    materials: 3,
+    summarized: 1,
+    quizzes: 0,
+    dueCards: 0,
+    retention: null,
+  },
+  "preview-structures": {
+    materials: 4,
+    summarized: 4,
+    quizzes: 2,
+    dueCards: 6,
+    retention: 72,
+  },
+  "preview-design": {
+    materials: 2,
+    summarized: 2,
+    quizzes: 0,
+    dueCards: 0,
+    retention: null,
+  },
+  "preview-personal": {
+    materials: 2,
+    summarized: 2,
+    quizzes: 1,
+    dueCards: 0,
+    retention: 91,
+  },
+};
+
 export default async function CampusPreviewPage({
   searchParams,
 }: {
@@ -394,36 +425,7 @@ export default async function CampusPreviewPage({
         <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
           {view === "study" ? (
             <StudyWorkspace
-              progress={{
-                "preview-algorithms": {
-                  materials: 3,
-                  summarized: 1,
-                  quizzes: 0,
-                  dueCards: 0,
-                  retention: null,
-                },
-                "preview-structures": {
-                  materials: 4,
-                  summarized: 4,
-                  quizzes: 2,
-                  dueCards: 6,
-                  retention: 72,
-                },
-                "preview-design": {
-                  materials: 2,
-                  summarized: 2,
-                  quizzes: 0,
-                  dueCards: 0,
-                  retention: null,
-                },
-                "preview-personal": {
-                  materials: 2,
-                  summarized: 2,
-                  quizzes: 1,
-                  dueCards: 0,
-                  retention: 91,
-                },
-              }}
+              progress={previewProgress}
               courses={[
                 ...courses,
                 {
@@ -684,6 +686,7 @@ export default async function CampusPreviewPage({
             <DashboardClient
               initialNow={new Date().toISOString()}
               courses={courses}
+              progress={previewProgress}
               hasTimetable
               events={demo ? homeDemoEvents() : []}
               memory={demo ? homeDemoMemory : { courses: [], totalCards: 0, totalDue: 0 }}

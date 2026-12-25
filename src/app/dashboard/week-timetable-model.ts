@@ -15,7 +15,7 @@ export const WEEK_GRID = {
   nameSize: 12,
   nameLine: 15,
   /** Space around the text of a block, top and bottom together. */
-  blockInset: 12,
+  blockInset: 16,
   minHour: 44,
   maxHour: 76,
   /** Grid width on the narrowest phone we support (360px). */
@@ -88,7 +88,7 @@ export function buildWeekGrid(
     for (const { course, laneCount } of blocks) {
       const lines = nameLines(
         course.courseName,
-        columnWidth / laneCount - (laneCount > 1 ? 7 : 11),
+        columnWidth / laneCount - (laneCount > 1 ? 7 : 13),
       );
       const hours = (course.slot.endMinute - course.slot.startMinute) / 60;
       hourHeight = Math.max(

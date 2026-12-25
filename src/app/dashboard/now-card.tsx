@@ -1,11 +1,14 @@
 "use client";
 
-import { CalendarPlus } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useMemo } from "react";
-import { Chevron, CourseTile, GlyphTile } from "@/components/group";
+import { CourseArch } from "@/components/course-arch";
+import { Chevron, GlyphTile } from "@/components/group";
 import ui from "@/components/group.module.css";
-import { CalendarIcon, ReviewIcon } from "@/components/menu-icons";
+import { ReviewIcon } from "@/components/menu-icons";
+import { type ArchStage, archStage } from "@/lib/course-arch";
+import type { CourseStepInput } from "@/lib/course-steps";
+import type { CourseListItem } from "@/lib/data/materials";
 import { type GapCourseDue, type GapStudyPlan, recommendGapStudy } from "@/lib/gap-study";
 import { cn } from "@/lib/utils";
 import styles from "./home.module.css";
@@ -16,7 +19,8 @@ const lecturesHref = (id: string) => `${courseHref(id)}/lectures`;
 const reviewHref = (courseId: string) => `/dashboard/review?course=${encodeURIComponent(courseId)}`;
 
 interface NowView {
-  tile: ReactNode;
+  /** The course whose arch stands beside the title, or a plain one. */
+  arch: { id: string } | ArchStage;
   title: string;
   /** The live part of the second line, in the accent colour. */
   status?: string;
@@ -32,30 +36,58 @@ interface NowProps {
   dueCourses?: GapCourseDue[];
   hasTimetable: boolean;
   timetableImportHref: string;
+  courses: CourseListItem[];
+  progress: Record<string, CourseStepInput>;
+  /** Sits between the headline and its actions; phones put the timetable here. */
+  children?: ReactNode;
 }
 
 /** What is going on right now, and the one or two things to do about it. */
 export function NowCard(props: NowProps) {
-  const { state, dueReviewCount, dueCourses, hasTimetable, timetableImportHref } = props;
+  const {
+    state,
+    dueReviewCount,
+    dueCourses,
+    hasTimetable,
+    timetableImportHref,
+    courses,
+    progress,
+  } = props;
   const view = useMemo(
     () => viewFor({ state, dueReviewCount, dueCourses, hasTimetable, timetableImportHref }),
     [state, dueReviewCount, dueCourses, hasTimetable, timetableImportHref],
   );
 
+  const archId = typeof view.arch === "object" ? view.arch.id : null;
+  const course = courses.find((c) => c.id === archId);
+  const stage =
+    typeof view.arch === "number"
+      ? view.arch
+      : course
+        ? archStage(course.id, progress[course.id] ?? firstSteps(course.materialCount))
+        : 4;
+
   return (
-    <section aria-label={sectionLabel(state)} className={ui.panel}>
-      <div className={ui.panelHead}>
-        {view.tile}
+    <section aria-label={sectionLabel(state)} className={styles.now}>
+      <div className={styles.nowHead}>
         <div className="min-w-0">
-          <h2 className={ui.panelTitle}>{view.title}</h2>
-          <p className={ui.panelSub}>
+          <h2>{view.title}</h2>
+          <p>
             {view.status && <b>{view.status}</b>}
-            {view.status && view.detail && ", "}
-            {view.detail}
+            {view.detail && <span>{view.detail}</span>}
           </p>
         </div>
+        <CourseArch
+          name={course?.name}
+          color={course?.color}
+          tone={course ? undefined : "blue"}
+          stage={stage}
+          courseId={course?.id}
+          className={styles.nowArch}
+        />
       </div>
-      <div className={ui.actions}>
+      {props.children}
+      <div className={cn(ui.actions, styles.nowActions)}>
         {view.actions.map((action, index) => (
           <Link
             key={action.label}
@@ -87,11 +119,22 @@ export function NowCard(props: NowProps) {
   );
 }
 
+/** Before the counts load, a course with material has its first stone. */
+const firstSteps = (materials: number): CourseStepInput => ({
+  materials,
+  summarized: 0,
+  quizzes: 0,
+  dueCards: 0,
+  retention: null,
+});
+
 function sectionLabel(state: NowState): string {
   if (state.kind === "during") return "지금 수업";
   if (state.kind === "before") return "다음 수업";
   return "지금 할 일";
 }
+
+type ViewInput = Omit<NowProps, "courses" | "progress" | "children">;
 
 function viewFor({
   state,
@@ -99,20 +142,13 @@ function viewFor({
   dueCourses = [],
   hasTimetable,
   timetableImportHref,
-}: NowProps): NowView {
+}: ViewInput): NowView {
   const planFor = (minutesFree: number, nextCourseId: string) =>
     recommendGapStudy({ minutesFree, nextCourseId, courses: dueCourses });
   const materials = (id: string) => ({ label: "과목 자료", href: courseHref(id) });
-  const course = (slot: { courseName: string; color: string | null }) => (
-    <CourseTile name={slot.courseName} color={slot.color} large />
-  );
-  const reviewTile = (
-    <GlyphTile large>
-      <ReviewIcon />
-    </GlyphTile>
-  );
+  const mostDue = [...dueCourses].sort((a, b) => b.dueCount - a.dueCount)[0];
   const review = {
-    tile: reviewTile,
+    arch: mostDue ? { id: mostDue.courseId } : (3 as const),
     title: `오늘 복습 ${dueReviewCount}문제`,
     detail: "틀린 문제와 다시 볼 때가 된 문제",
   };
@@ -121,7 +157,7 @@ function viewFor({
   switch (state.kind) {
     case "during":
       return {
-        tile: course(state.slot),
+        arch: { id: state.slot.courseId },
         title: state.slot.courseName,
         status: `수업 중, ${formatSpan(state.remaining)} 남음`,
         detail: state.slot.location,
@@ -133,7 +169,7 @@ function viewFor({
     case "before": {
       const plan = planFor(state.minutesUntil, state.slot.courseId);
       return {
-        tile: course(state.slot),
+        arch: { id: state.slot.courseId },
         title: state.slot.courseName,
         status: `${formatSpan(state.minutesUntil)} 뒤 시작`,
         detail: state.slot.location,
@@ -150,7 +186,7 @@ function viewFor({
           ? planFor(state.minutesUntilNext, state.next.courseId)
           : null;
       return {
-        tile: course(state.slot),
+        arch: { id: state.slot.courseId },
         title: state.slot.courseName,
         status: `${state.minutesSince}분 전에 끝남`,
         detail: "지금 복습하면 오래 남아요",
@@ -167,7 +203,7 @@ function viewFor({
       const plan = planFor(state.minutesFree, state.next.courseId);
       if (plan)
         return {
-          tile: reviewTile,
+          arch: { id: plan.courseId },
           title: `${plan.courseName} 복습 ${plan.cards}문제`,
           status: free,
           detail: `약 ${plan.minutes}분 걸려요`,
@@ -177,7 +213,7 @@ function viewFor({
           ],
         };
       return {
-        tile: course(state.next),
+        arch: { id: state.next.courseId },
         title: state.next.courseName,
         status: `${formatSpan(state.minutesFree)} 뒤 시작`,
         detail: state.next.location,
@@ -188,7 +224,7 @@ function viewFor({
       if (dueReviewCount > 0)
         return { ...review, actions: [startReview, materials(state.slot.courseId)] };
       return {
-        tile: course(state.slot),
+        arch: { id: state.slot.courseId },
         title: state.slot.courseName,
         detail: ["내일", formatKoreanClock(state.slot.startMinute), state.slot.location]
           .filter(Boolean)
@@ -198,11 +234,7 @@ function viewFor({
     default:
       if (!hasTimetable)
         return {
-          tile: (
-            <GlyphTile large>
-              <CalendarPlus size={22} strokeWidth={2} />
-            </GlyphTile>
-          ),
+          arch: 0,
           title: "시간표 등록하기",
           detail: "사진 한 장이면 수업이 채워져요",
           actions: [
@@ -216,11 +248,7 @@ function viewFor({
           actions: [startReview, { label: "일정 보기", href: "/dashboard/calendar" }],
         };
       return {
-        tile: (
-          <GlyphTile large>
-            <CalendarIcon />
-          </GlyphTile>
-        ),
+        arch: 4,
         title: "남은 수업이 없어요",
         detail: "다가오는 일정을 확인해 두세요",
         actions: [{ label: "일정 보기", href: "/dashboard/calendar" }],

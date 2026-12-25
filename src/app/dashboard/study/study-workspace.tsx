@@ -12,13 +12,12 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AppleShell } from "@/components/apple-shell";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { Chevron, CourseTile, GlyphTile } from "@/components/group";
+import { Chevron, GlyphTile } from "@/components/group";
 import ui from "@/components/group.module.css";
 import { pingSidebarCourses } from "@/components/sidebar";
-import { StepBars } from "@/components/step-rail";
 import {
   academicTermKey,
   academicTermLabel,
@@ -27,13 +26,12 @@ import {
   type SemesterTerm,
 } from "@/lib/academic";
 import { clientErrorMessage } from "@/lib/client-error";
-import { type CourseStepInput, deriveCourseSteps } from "@/lib/course-steps";
+import type { CourseStepInput } from "@/lib/course-steps";
 import type { Activity } from "@/lib/data/activity";
 import type { CourseListItem } from "@/lib/data/materials";
 import { cn } from "@/lib/utils";
 import { AddPersonalButton } from "./add-personal-button";
-import { CourseActionsMenu } from "./course-actions-menu";
-import { CourseContextWrapper } from "./course-context-wrapper";
+import { CourseStage } from "./course-stage";
 import s from "./study.module.css";
 
 /** A first upload with no course; the page opens on its upload box. */
@@ -94,7 +92,6 @@ export function StudyWorkspace({
   const activeTerm = termOptions.find((option) => option.key === selectedTermKey) ?? termOptions[0];
   const activeTermKey = activeTerm?.key ?? "";
   const selectedTerm = parseAcademicTermKey(activeTermKey);
-  const totalMaterials = courses.reduce((sum, course) => sum + course.materialCount, 0);
   const searchTerms = searchText(query).split(/\s+/u).filter(Boolean);
   const semesterCourses = courses.filter(
     (course) => course.category === "semester" && courseTermKey(course) === activeTermKey,
@@ -152,11 +149,26 @@ export function StudyWorkspace({
       <header className={s.hero}>
         <div className={s.heroCopy}>
           <h1>공부</h1>
-          <p className={s.heroCount}>
-            과목 {courses.length}개, 자료 {totalMaterials}개
-          </p>
         </div>
         <div className={s.heroTools}>
+          {termOptions.length > 0 && (
+            <label className={s.termPicker}>
+              <span className="sr-only">공부할 학기</span>
+              <select
+                value={activeTermKey}
+                onChange={(event) => {
+                  setSelectedTermKey(event.target.value);
+                  if (filter === "personal") setFilter("semester");
+                }}
+              >
+                {termOptions.map(({ key, label }) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <button
             ref={searchToggleRef}
             type="button"
@@ -179,47 +191,31 @@ export function StudyWorkspace({
             공부할 과목{hasToday ? ", 오늘 수업 있는 과목 먼저" : ""}
           </h2>
           <div className={s.toolbar}>
-            <div className={s.toolbarControls}>
-              {termOptions.length > 0 && (
-                <label className={s.termPicker}>
-                  <span className="sr-only">공부할 학기</span>
-                  <select
-                    value={activeTermKey}
-                    onChange={(event) => {
-                      setSelectedTermKey(event.target.value);
-                      if (filter === "personal") setFilter("semester");
-                    }}
-                  >
-                    {termOptions.map(({ key, label }) => (
-                      <option key={key} value={key}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <fieldset className={s.filters} aria-label="과목 분류">
-                {filters.map((item) => {
-                  const count =
-                    item.id === "personal"
-                      ? personalCount
-                      : item.id === "semester"
-                        ? visibleSemesterCount
-                        : visibleSemesterCount + personalCount;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      aria-pressed={filter === item.id}
-                      onClick={() => setFilter(item.id)}
-                    >
-                      {item.label}
-                      <span>{count}</span>
-                    </button>
-                  );
-                })}
-              </fieldset>
-            </div>
+            {personalCount > 0 && (
+              <div className={s.toolbarControls}>
+                <fieldset className={s.filters} aria-label="과목 분류">
+                  {filters.map((item) => {
+                    const count =
+                      item.id === "personal"
+                        ? personalCount
+                        : item.id === "semester"
+                          ? visibleSemesterCount
+                          : visibleSemesterCount + personalCount;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-pressed={filter === item.id}
+                        onClick={() => setFilter(item.id)}
+                      >
+                        {item.label}
+                        <span>{count}</span>
+                      </button>
+                    );
+                  })}
+                </fieldset>
+              </div>
+            )}
             {(searchOpen || query) && (
               <div className={s.search}>
                 <Search size={16} aria-hidden />
@@ -258,17 +254,19 @@ export function StudyWorkspace({
             </p>
           )}
           {ordered.length > 0 ? (
-            <div className={s.courseGrid}>
-              {ordered.map((course, index) => (
-                <CourseCard
-                  key={course.id}
-                  course={course}
-                  index={index}
-                  todayKey={todayKey}
-                  progress={progress[course.id]}
-                />
-              ))}
-            </div>
+            <CourseStage
+              items={ordered.map((course) => ({
+                course,
+                progress: progress[course.id] ?? {
+                  materials: course.materialCount,
+                  summarized: course.materialCount,
+                  quizzes: 0,
+                  dueCards: 0,
+                  retention: null,
+                },
+                today: todayKey ? todayLabel(course, todayKey) : null,
+              }))}
+            />
           ) : (
             <div className={cn(ui.panel, s.empty)}>
               <BookOpen size={30} strokeWidth={1.2} aria-hidden />
@@ -430,80 +428,17 @@ export function StudyWorkspace({
   );
 }
 
-function CourseCard({
-  course,
-  index,
-  todayKey,
-  progress,
-}: {
-  course: CourseListItem;
-  index: number;
-  todayKey: string | null;
-  progress?: CourseStepInput;
-}) {
-  const isPersonal = course.category === "personal";
-  const props = {
-    courseId: course.id,
-    initialName: course.name,
-    initialProfessor: course.professor,
-    initialColor: course.color,
-    isPersonal,
-  };
-  const flow = deriveCourseSteps(
-    course.id,
-    progress ?? {
-      materials: course.materialCount,
-      summarized: course.materialCount,
-      quizzes: 0,
-      dueCards: 0,
-      retention: null,
-    },
-  );
-  const todaySlot = todayKey ? todaySchedule(course, todayKey) : null;
-  const meta = isPersonal
-    ? "개인 공부"
-    : [course.professor, course.location].filter(Boolean).join(", ") || null;
-  return (
-    <CourseContextWrapper {...props}>
-      <article
-        className={cn(ui.panel, s.courseCard)}
-        style={{ "--card-order": Math.min(index, 8) } as CSSProperties}
-      >
-        <div className={s.courseMenu}>
-          <CourseActionsMenu {...props} />
-        </div>
-        <Link className={cn(ui.panelHead, s.courseLink)} href={`/dashboard/study/${course.id}`}>
-          <CourseTile name={course.name} color={course.color} large />
-          <span className="min-w-0">
-            <h3 className={ui.panelTitle}>{course.name}</h3>
-            {(todaySlot || meta) && (
-              <span className={cn("block", ui.panelSub)}>
-                {todaySlot && <b>오늘 {todaySlot}</b>}
-                {todaySlot && meta && ", "}
-                {meta}
-              </span>
-            )}
-          </span>
-        </Link>
-        <StepBars steps={flow.steps} className={s.courseBars} />
-        <div className={s.courseNext}>
-          <span>{flow.next}</span>
-          {/* Only the first card (today's class sorts first) gets the filled button. */}
-          <Link href={flow.href} className={index === 0 ? ui.primary : ui.secondary}>
-            {flow.cta}
-          </Link>
-        </div>
-      </article>
-    </CourseContextWrapper>
-  );
-}
-
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"] as const;
 
 function todaySchedule(course: CourseListItem, todayKey: string) {
   const slot = course.schedule?.find((entry) => entry.trim().startsWith(todayKey));
   if (!slot) return null;
   return slot.trim().slice(todayKey.length).trim().split("-")[0] || null;
+}
+
+function todayLabel(course: CourseListItem, todayKey: string) {
+  const start = todaySchedule(course, todayKey);
+  return start && `오늘 ${start}`;
 }
 
 function isToday(course: CourseListItem, todayKey: string) {

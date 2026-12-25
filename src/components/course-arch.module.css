@@ -1,0 +1,11 @@
+/* The renders keep room for the shadow, so callers pull neighbours in with negative margins. */
+.arch {
+  display: block;
+  aspect-ratio: 1;
+  background: var(--light) center / contain no-repeat;
+  pointer-events: none;
+  transform-origin: 50% 78%;
+}
+html[data-theme="dark"] .arch {
+  background-image: var(--dark);
+}

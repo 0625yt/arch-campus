@@ -3,6 +3,7 @@
 import { BarChart3, CalendarPlus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { GpaSummary } from "@/lib/academic";
+import type { CourseStepInput } from "@/lib/course-steps";
 import type { EventView } from "@/lib/data/events";
 import type { CourseListItem } from "@/lib/data/materials";
 import type { SafetySignal } from "@/lib/data/semester-safety";
@@ -40,6 +41,7 @@ export function DashboardClient({
   initialNow,
   memory,
   todayReviewCount,
+  progress = {},
   currentTerm = true,
   timetableImportHref = "/dashboard/calendar/import?kind=timetable",
   gradesHref = "/dashboard/grades",
@@ -56,6 +58,8 @@ export function DashboardClient({
   memory: MemorySummary;
   /** Questions in today's review; falls back to the due cards when it could not load. */
   todayReviewCount?: number;
+  /** Per-course study counts, for the arches. */
+  progress?: Record<string, CourseStepInput>;
   currentTerm?: boolean;
   timetableImportHref?: string;
   gradesHref?: string;
@@ -76,18 +80,7 @@ export function DashboardClient({
   return (
     <>
       <div className={styles.home}>
-        <DayHeader now={now} weekOnlyWide={hasWeek && currentTerm}>
-          {hasWeek && (
-            <div className="mt-3 lg:hidden">
-              <WeekTimetable
-                courses={courses}
-                now={now}
-                currentTerm={currentTerm}
-                onPickCourse={setOpenCourse}
-              />
-            </div>
-          )}
-        </DayHeader>
+        <DayHeader now={now} onlyWide={hasWeek && currentTerm} />
         <div className={styles.columns}>
           <div className={styles.column}>
             <NowCard
@@ -96,7 +89,20 @@ export function DashboardClient({
               dueCourses={memory.dueCourses}
               hasTimetable={hasTimetable && currentTerm}
               timetableImportHref={timetableImportHref}
-            />
+              courses={courses}
+              progress={progress}
+            >
+              {hasWeek && (
+                <div className="lg:hidden">
+                  <WeekTimetable
+                    courses={courses}
+                    now={now}
+                    currentTerm={currentTerm}
+                    onPickCourse={setOpenCourse}
+                  />
+                </div>
+              )}
+            </NowCard>
             <DayFlow courses={courses} events={events} now={now} />
             <DeadlinesCard items={upcoming} />
           </div>

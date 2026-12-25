@@ -85,9 +85,67 @@
   font-weight: 600;
 }
 
+/* What is on now: the course's arch on white paper, like an object on a table. */
+.now {
+  min-width: 0;
+}
+.nowHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 128px;
+}
+.nowHead h2 {
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 32px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.nowHead p {
+  margin-top: 6px;
+  color: var(--color-sub);
+  font-size: 15px;
+  letter-spacing: -0.02em;
+  line-height: 21px;
+  word-break: keep-all;
+}
+.nowActions {
+  margin-top: 16px;
+}
+.nowActions > a {
+  min-height: 50px;
+  font-size: 16px;
+}
+.nowActions > a + a {
+  background: var(--color-group);
+}
+.nowHead p > * {
+  display: block;
+  font-weight: 450;
+}
+.nowHead p > b {
+  color: var(--color-fg);
+  font-weight: 600;
+}
+.nowArch {
+  flex: none;
+  width: 212px;
+  margin: -46px -36px -38px -38px;
+}
+@media (max-width: 374px) {
+  .nowHead h2 {
+    font-size: 24px;
+    line-height: 29px;
+  }
+  .nowArch {
+    width: 184px;
+    margin: -34px -32px -30px -34px;
+  }
+}
 .plan {
   margin-top: 14px;
-  margin-bottom: -9px;
 }
 
 .memoryHead {

@@ -1,23 +1,16 @@
-/* Study index: one card per course with its four study steps. */
+/* Study index: one course's arch at a time, with every course on the shelf below. */
 .workspace {
   color: var(--color-apple-ink);
 }
 .hero {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
   color: var(--color-fg);
 }
 .heroCopy {
   min-width: 0;
-}
-.heroCount {
-  margin-top: 2px;
-  color: var(--color-sub);
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
 }
 .hero h1 {
   font-size: 28px;
@@ -33,6 +26,7 @@
 }
 .heroTools {
   display: flex;
+  align-items: center;
   gap: 8px;
 }
 .iconButton {
@@ -52,8 +46,8 @@
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
-  margin-top: 20px;
+  gap: 28px;
+  margin-top: 4px;
 }
 @media (min-width: 1100px) {
   .layout {
@@ -71,10 +65,14 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin: 10px 0 12px;
+  margin: 8px 0 0;
+}
+.toolbar:empty {
+  display: none;
 }
 .toolbarControls {
   display: flex;
+  justify-content: safe center;
   min-width: 0;
   align-items: center;
   gap: 6px;
@@ -89,8 +87,8 @@
 }
 .termPicker select,
 .filters button {
-  min-height: 36px;
-  border-radius: 18px;
+  min-height: 44px;
+  border-radius: 22px;
   background: var(--color-group);
   color: var(--color-fg);
   font-size: 13px;
@@ -106,7 +104,7 @@
 }
 .filters {
   display: flex;
-  gap: 6px;
+  gap: 0;
   flex-shrink: 0;
   border: 0;
   margin: 0;
@@ -115,8 +113,10 @@
 .filters button {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 13px;
+  gap: 5px;
+  padding: 0 11px;
+  background: none;
+  font-size: 14px;
   color: var(--color-fg-muted);
   cursor: pointer;
   white-space: nowrap;
@@ -125,10 +125,8 @@
     color 0.2s;
 }
 .filters button[aria-pressed="true"] {
-  border-color: transparent;
-  background: var(--color-fg);
-  color: var(--color-bg);
-  font-weight: 600;
+  color: var(--color-fg);
+  font-weight: 700;
 }
 .filters span {
   font-variant-numeric: tabular-nums;
@@ -174,64 +172,6 @@
   overflow-wrap: anywhere;
 }
 
-.courseGrid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-}
-@media (min-width: 600px) {
-  .courseGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.courseGrid > div {
-  min-width: 0;
-}
-.courseCard {
-  position: relative;
-  display: flex;
-  height: 100%;
-  flex-direction: column;
-  animation: card-arrive 0.4s var(--spring-soft) calc(var(--card-order) * 30ms) backwards;
-}
-.courseMenu {
-  position: absolute;
-  right: 6px;
-  top: 6px;
-  z-index: 2;
-}
-.courseLink {
-  padding-right: 32px;
-  border-radius: 13px;
-}
-.courseLink:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 4px;
-}
-.courseBars {
-  margin: 16px 0 14px;
-}
-.courseNext {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: auto;
-}
-.courseNext > a {
-  flex: none;
-  min-height: 44px;
-  padding: 0 18px;
-}
-.courseNext > span {
-  min-width: 0;
-  color: var(--color-sub);
-  font-size: 14px;
-  letter-spacing: -0.01em;
-  line-height: 19px;
-  word-break: keep-all;
-}
-
 .emptyActions > a.emptyQuiet {
   padding: 0 6px;
   background: transparent;
@@ -242,8 +182,9 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 2px 14px;
-  margin-top: 10px;
+  justify-content: center;
+  gap: 2px 18px;
+  margin-top: 16px;
   padding: 0 4px;
 }
 .libraryActions > a {
@@ -256,9 +197,6 @@
 }
 .libraryActions > a:hover {
   color: var(--color-accent);
-}
-.management {
-  margin-left: auto;
 }
 .management summary {
   cursor: pointer;
@@ -339,19 +277,4 @@
   color: var(--color-on-action);
   font-size: 14px;
   font-weight: 600;
-}
-@keyframes card-arrive {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .courseCard {
-    animation: none;
-  }
 }

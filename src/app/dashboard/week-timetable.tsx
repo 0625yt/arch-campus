@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { type CSSProperties, useMemo } from "react";
-import { courseHex } from "@/lib/course-palette";
+import { archHex } from "@/lib/course-arch";
 import type { CourseListItem } from "@/lib/data/materials";
 import { calendarDayHref } from "@/lib/format-event";
 import { kstDateKey, kstDateKeyToIso, kstParts } from "@/lib/kst";
@@ -94,6 +94,8 @@ export function WeekTimetable({
                 const { slot, location } = course;
                 const current =
                   isToday && nowMinute >= slot.startMinute && nowMinute < slot.endMinute;
+                const past =
+                  currentTerm && (offset < 0 || (isToday && nowMinute >= slot.endMinute));
                 return (
                   <li
                     key={`${course.courseId}-${slot.startMinute}`}
@@ -108,8 +110,9 @@ export function WeekTimetable({
                       type="button"
                       className={styles.block}
                       data-current={current || undefined}
+                      data-past={past || undefined}
                       data-narrow={laneCount > 1 || undefined}
-                      style={{ "--c": courseHex(course.courseName, course.color) } as CSSProperties}
+                      style={{ "--c": archHex(course.courseName, course.color) } as CSSProperties}
                       onClick={() => {
                         const picked = courses.find((c) => c.id === course.courseId);
                         if (picked) onPickCourse(picked);

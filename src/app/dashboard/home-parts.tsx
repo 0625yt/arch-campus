@@ -13,13 +13,11 @@ const DAY_MS = 86_400_000;
 /** Today's date with the week around it; each day opens in the calendar. */
 export function DayHeader({
   now,
-  weekOnlyWide = false,
-  children,
+  onlyWide = false,
 }: {
   now: Date;
-  /** The timetable below already carries this week's dates on smaller screens. */
-  weekOnlyWide?: boolean;
-  children?: ReactNode;
+  /** The timetable already carries this week's dates on smaller screens. */
+  onlyWide?: boolean;
 }) {
   const noon = new Date(kstDateKeyToIso(kstDateKey(now), "12:00")).getTime();
   const today = kstParts(now);
@@ -28,11 +26,11 @@ export function DayHeader({
     return { name, date, day: kstParts(date).day, month: kstParts(date).month };
   });
   return (
-    <header>
+    <header className={onlyWide ? "max-lg:sr-only" : undefined}>
       <h1 className={styles.title}>
         {today.month}월 {today.day}일 <span>{WEEKDAY_KO[today.weekday]}요일</span>
       </h1>
-      <ul className={cn(styles.week, weekOnlyWide && styles.weekWide)} aria-label="이번 주">
+      <ul className={cn(styles.week, onlyWide && styles.weekWide)} aria-label="이번 주">
         {days.map(({ name, date, day, month }, i) => (
           <li key={name}>
             <Link
@@ -48,7 +46,6 @@ export function DayHeader({
           </li>
         ))}
       </ul>
-      {children}
     </header>
   );
 }

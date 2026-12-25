@@ -98,7 +98,7 @@ html[data-theme="dark"] .rowEnd[data-soon] {
   color: var(--color-sub);
   font-weight: 500;
 }
-.past .tile {
+.past :is(.tile, .courseTile) {
   opacity: 0.45;
 }
 .compact .row {
@@ -121,10 +121,22 @@ html[data-theme="dark"] .rowEnd[data-soon] {
   font-size: 16px;
   font-weight: 700;
 }
-/* A course is its first letter on its own colour, like an app icon. */
-.tile[data-course] {
-  background: oklch(from var(--c) 0.56 0.15 h);
-  color: #fff;
+.courseTile {
+  display: block;
+  width: 36px;
+  height: 36px;
+}
+.courseTile > * {
+  width: 56px;
+  margin: -10px;
+}
+.courseTile[data-size="large"] {
+  width: 48px;
+  height: 48px;
+}
+.courseTile[data-size="large"] > * {
+  width: 72px;
+  margin: -12px;
 }
 .tile[data-size="large"] {
   width: 44px;
