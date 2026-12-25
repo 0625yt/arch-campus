@@ -566,16 +566,14 @@ function SolveSection({
   const [stepError, setStepError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
 
-  const hasRenderedStep = useRef(false);
+  const shownQuestion = useRef(currentQuestion?.id);
 
   // 현재 step이 바뀌면 오류를 지우고 새 문제의 시작점으로 이동한다.
   // 정답 근거를 읽고 아래쪽에서 "다음"을 누른 뒤 같은 스크롤 위치에 남는 문제를 막는다.
   useEffect(() => {
     setStepError(null);
-    if (!hasRenderedStep.current) {
-      hasRenderedStep.current = true;
-      return;
-    }
+    if (shownQuestion.current === currentQuestion?.id) return;
+    shownQuestion.current = currentQuestion?.id;
     const frame = window.requestAnimationFrame(() => {
       const target = currentQuestion ? questionRefs.current[currentQuestion.id] : null;
       const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
