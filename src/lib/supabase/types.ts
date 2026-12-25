@@ -271,7 +271,7 @@ export interface Database {
         }>;
       };
       unused_material_files: {
-        Args: { p_min_age?: string; p_limit?: number };
+        Args: { p_limit?: number };
         Returns: Array<{ name: string; size_bytes: number; uploaded_at: string }>;
       };
       owner_storage_bytes: {

@@ -58,6 +58,25 @@ export async function storeMaterialFile(opts: {
   };
 }
 
+const MAX_REGISTRABLE_AGE_MS = 6 * 24 * 60 * 60 * 1000;
+
+/** The upload waited too long to be registered. The message is safe to show. */
+export class UploadExpiredError extends Error {}
+
+/**
+ * Refuses to register a file uploaded more than 6 days ago. Cleanup (0069) deletes unregistered
+ * files from day 7, so a file it has listed can no longer turn into a material.
+ */
+export async function assertRegistrableUploads(paths: string[]): Promise<void> {
+  const bucket = getAdminSupabase().storage.from(BUCKET);
+  const files = await Promise.all(paths.map((path) => bucket.info(path)));
+  for (const { data } of files) {
+    // A lookup error is left to the background download, which reports a missing file.
+    if (data && Date.now() - Date.parse(data.createdAt) > MAX_REGISTRABLE_AGE_MS)
+      throw new UploadExpiredError("올린 지 오래된 파일이에요. 파일을 다시 올려 주세요.");
+  }
+}
+
 export async function downloadMaterialFile(
   storagePath: string,
   ownerId: string,

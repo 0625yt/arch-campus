@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   enqueue: vi.fn(),
   parse: vi.fn(),
   download: vi.fn(),
+  expiredPath: "",
   summarize: vi.fn(),
   quiz: vi.fn(),
   markError: vi.fn(),
@@ -24,7 +25,16 @@ vi.mock("@/lib/auth", () => ({
 vi.mock("@/lib/ratelimit", () => ({ guardRateLimit: mocks.guard }));
 vi.mock("@/lib/audit", () => ({ pickRequestContext: () => ({}), recordAudit: vi.fn() }));
 vi.mock("@/lib/data/jobs", () => ({ enqueueJob: mocks.enqueue, markJobError: mocks.markError }));
-vi.mock("@/lib/storage", () => ({ downloadMaterialFile: mocks.download }));
+vi.mock("@/lib/storage", () => {
+  class UploadExpiredError extends Error {}
+  return {
+    downloadMaterialFile: mocks.download,
+    UploadExpiredError,
+    assertRegistrableUploads: async ([path]: string[]) => {
+      if (path === mocks.expiredPath) throw new UploadExpiredError("올린 지 오래된 파일이에요.");
+    },
+  };
+});
 vi.mock("@/lib/services/dispatch-material-job", () => ({ dispatchMaterialJob: mocks.dispatch }));
 vi.mock("@/lib/data/material-registrations", async (original) => ({
   ...(await original<typeof import("@/lib/data/material-registrations")>()),
@@ -131,6 +141,16 @@ describe("direct upload finalization", () => {
     expect((await POST(request())).status).toBe(401);
     expect((await POST(request({ storagePath: "someone-else/private.pdf" }))).status).toBe(403);
     expect(mocks.insert).not.toHaveBeenCalled();
+  });
+  it("asks for a new upload when the file waited too long to be registered", async () => {
+    mocks.expiredPath = `${ownerId}/${materialId}.pdf`;
+    try {
+      const response = await POST(request());
+      expect(response.status).toBe(410);
+      expect(mocks.insert).not.toHaveBeenCalled();
+    } finally {
+      mocks.expiredPath = "";
+    }
   });
   it("returns only a summary job by default and saves content before starting it", async () => {
     const response = await POST(request());

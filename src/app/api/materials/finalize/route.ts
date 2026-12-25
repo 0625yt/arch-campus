@@ -16,7 +16,7 @@ import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
 import { logServerError } from "@/lib/server-log";
 import { dispatchMaterialJob } from "@/lib/services/dispatch-material-job";
 import type { Difficulty } from "@/lib/services/quiz";
-import { downloadMaterialFile } from "@/lib/storage";
+import { assertRegistrableUploads, downloadMaterialFile, UploadExpiredError } from "@/lib/storage";
 import { studentMessage } from "@/lib/student-error";
 import { SUMMARY_SCOPES } from "@/lib/summary-scope";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -143,6 +143,13 @@ export async function POST(
       },
       { status: 422 },
     );
+  }
+
+  try {
+    await assertRegistrableUploads([body.storagePath]);
+  } catch (e) {
+    if (!(e instanceof UploadExpiredError)) throw e;
+    return NextResponse.json({ ok: false, error: e.message }, { status: 410 });
   }
 
   const mimeType = body.mimeType ?? "application/octet-stream";

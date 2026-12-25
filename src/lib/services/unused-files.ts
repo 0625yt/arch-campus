@@ -1,5 +1,6 @@
 import "server-only";
 import { recordAudit } from "@/lib/audit";
+import { logServerError } from "@/lib/server-log";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 const BATCH = 100;
@@ -11,22 +12,22 @@ export function unusedFileCleanupEnabled(raw = process.env.UNUSED_FILE_CLEANUP):
 
 /**
  * Deletes uploaded files that no screen can open but that still fill a student's storage quota.
- * The rule for "unused" lives in 0069 `unused_material_files`. One small batch per run, removed
- * right after the list is read, so a file registered in the meantime is unlikely to be hit.
+ * The rule for "unused" lives in 0069 `unused_material_files`. A listed file is
+ * past the age at which `assertRegistrableUploads` lets it become a material.
  */
 export async function removeUnusedMaterialFiles(): Promise<number> {
   if (!unusedFileCleanupEnabled()) return 0;
   const admin = getAdminSupabase();
   const { data, error } = await admin.rpc("unused_material_files", { p_limit: BATCH });
   if (error) {
-    console.error("[unused-files] lookup failed", { code: error.code });
+    logServerError("[unused-files] lookup failed", error);
     return 0;
   }
   if (!data.length) return 0;
 
   const removal = await admin.storage.from("materials").remove(data.map((file) => file.name));
   if (removal.error) {
-    console.error("[unused-files] removal failed", { error: removal.error.message });
+    logServerError("[unused-files] removal failed", removal.error);
     return 0;
   }
 
