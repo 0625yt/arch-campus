@@ -270,6 +270,10 @@ export interface Database {
           cost_usd: number;
         }>;
       };
+      unused_material_files: {
+        Args: { p_limit?: number };
+        Returns: Array<{ name: string; size_bytes: number; uploaded_at: string }>;
+      };
       owner_storage_bytes: {
         Args: { p_owner_id: string };
         Returns: number;
