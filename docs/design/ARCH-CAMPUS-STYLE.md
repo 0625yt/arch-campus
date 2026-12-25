@@ -1,380 +1,140 @@
-> **2026-12-06 시간표·캘린더 파스텔 톤:** 시간표 셀과 캘린더 일정은 입력 색의 hue만 쓰고 채도·명도는 고정한 같은 밝기의 파스텔 면으로 칠한다(`hexPastel`·`courseScheduleBackground`, 기본 명도 93%, 옅은 면 96%). 면 위에는 왼쪽은 과목 색, 오른쪽으로 갈수록 흰빛으로 풀리는 그라데이션과 얇은 같은 hue 테두리, 위쪽 흰 하이라이트를 얹는다. 글자는 같은 hue의 진한 잉크(`hexPastelInk`)다. 주·일 보기의 왼쪽 색 막대는 없앴다. 주·일 보기 블록은 `calendarEventSurface()` 하나로 그린다. 다크 모드는 기존 톤(중립 면에 hue 10%)을 유지한다.
-
-> **2026-12-05 애플 톤 정리(PR #17, 당시 상태):** 랜딩은 `src/app/landing/home.module.css` 하나로 구성한다(히어로 → 고정 스크롤 장면 → 오늘 할 일 → 실제 화면 모음 → 약속 → 마무리). 로그인 상태로 `/`에 오면 proxy가 `/dashboard`로 보낸다. 앱 안 다섯 메뉴(홈·공부·복습·일정·도구)는 같은 1200px 폭과 왼쪽 선을 쓰고, 상단바도 같은 폭(56px, 유리 효과)이다. 당시 페이지 제목은 32→44px·760·-0.04em이었다. 현재 제목은 위 12월 6일 기준을 따른다. 로고는 `BrandMark` 하나만 쓴다.
-
-> **2026-12-05 통일 규칙(이전 상태):** 주 메뉴는 `홈 · 공부 · 복습 · 일정 · 도구` 5개다. `내 문제`는 복습 안의 탭이고 성적은 홈 링크와 계정 메뉴로 들어간다. 당시 기록된 PageHeader 굵기·홈 구성은 현재 구현과 다를 수 있으므로 위 최신 메모를 따른다. 기본 테두리 색은 `@layer base`에 있으므로 테두리 색 유틸리티를 그대로 쓰면 된다. Pretendard는 `src/app/fonts/pretendard/`에서 자체 호스팅한다. 랜딩 캡처는 `node scripts/capture-landing.mjs`로 다시 만든다.
-
-# Arch Campus Style Command
-
-> **2026-12-06 현재 구현 기준(PR #30~#31):** 대시보드 홈과 메뉴 화면은 `MenuSky`의 부드러운 배경 빛 위에 반투명 유리 카드를 둔다. 일정은 하늘색, 공부는 라벤더, 복습은 살구, 도구는 민트 계열로 구분한다. `PageHeader` 제목은 모바일 34px·넓은 화면 44px, 굵기 600이다. 공부 과정은 `StepRail`/`StepBars`로 표시하고 과목 카드에는 4단계 막대를 쓴다. 홈은 시간대별 지금 수업, 오늘의 수업·마감, 문장 일정 입력, FSRS 기억률을 보여준다. 시간표·일정 캘린더의 과목 색은 파스텔 면과 같은 색 계열의 진한 글자로 표시한다. 아래의 과거 규칙은 실제 공통 컴포넌트와 다를 경우 이 메모를 우선한다.
-
-> **2026-09-15 공부 공간 갱신:** 공부 인덱스는 그래파이트 배경과 코발트 포인트, CSS 3D 문서 레이어를 사용한다. 과목·교수·강의실 검색과 분류 필터, 최근 공부 이어가기를 제공한다. 시간표는 강의실을 표시하고 요일별 목록 보기를 지원한다. `/dashboard/today`에서 실제 우선순위와 다음 일정을 확인한다. 자료함은 제목 검색·요약 필터·선택 삭제를 유지하며 모바일·다크 모드·동작 줄이기를 함께 검증한다. 진입 애니메이션은 완료 후 호버 transform을 덮지 않도록 구성한다.
-
-> **2026-09-10 갱신 — 현재 구현 우선 사항:** 랜딩은 큰 한국어 타이포와 종이 메모를 닮은 직접 조작 가능한 체험으로 표현한다. 제품 내부는 따뜻한 중립색 캔버스와 코발트 액션을 사용한다. 시간표가 있는 홈은 시간표 중심으로, 첫 방문은 시간표 등록·자료 학습·복습의 세 진입점으로 구성한다. 데스크톱 메뉴는 밑줄로 현재 위치를 표시하고, 검색과 계정 메뉴는 모든 기기에서 접근할 수 있다. 아래 초기 가이드와 다를 경우 이 갱신 사항 및 실제 공통 컴포넌트를 우선한다.
->
-> 모션은 짧은 순차 등장·탭 전환·호버 반응에 사용하고 자동 재생 체험은 넣지 않는다. `prefers-reduced-motion`에서는 지연까지 제거한다. 강조색 위 글자는 `--color-on-accent`로 테마별 대비를 유지한다. 빈 화면을 고정 높이로 잘라내거나, 동작하지 않는 홈 링크를 상태 카드에 연결하지 않는다.
-
----
-version: alpha
-name: Arch Campus
-description: A quiet campus operating tool for Korean college students. The interface is dense enough to show schedule, assignments, study flow, and source intake at a glance, but calm enough to feel usable every day. It favors thin separators, warm neutral surfaces, precise Korean typography, small status signals, and a single cobalt action color. The product is not a marketing gallery; it is a working desk.
-
-colors:
-  canvas: "#ffffff"
-  surface: "#fafaf8"
-  surface-strong: "#f4f3ef"
-  line: "#ececea"
-  line-strong: "#d8d6d2"
-  ink: "#1c1c1a"
-  ink-strong: "#0c0c0b"
-  ink-muted: "#6f6e6a"
-  ink-subtle: "#a3a19c"
-  ink-disabled: "#c8c6c1"
-  primary: "#1d4ed8"
-  primary-strong: "#1e40af"
-  primary-soft: "#ebf1ff"
-  urgent: "#e0445e"
-  urgent-strong: "#c2364c"
-  urgent-soft: "#ffeef1"
-  warn: "#b45309"
-  warn-soft: "#fef3c7"
-  success: "#047857"
-  highlight: "#e8efff"
-  on-primary: "#ffffff"
-
-typography:
-  family: "Pretendard Variable, Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Segoe UI, sans-serif"
-  page-title:
-    fontSize: 30px
-    fontWeight: 700
-    lineHeight: 1.2
-    letterSpacing: -0.022em
-  page-title-mobile:
-    fontSize: 26px
-    fontWeight: 700
-    lineHeight: 1.2
-    letterSpacing: -0.022em
-  section-label:
-    fontSize: 10.5px
-    fontWeight: 700
-    lineHeight: 1
-    letterSpacing: 0.08em
-    textTransform: uppercase
-  card-title:
-    fontSize: 15px
-    fontWeight: 700
-    lineHeight: 1.3
-    letterSpacing: -0.022em
-  row-title:
-    fontSize: 14px
-    fontWeight: 700
-    lineHeight: 1.35
-    letterSpacing: -0.022em
-  body:
-    fontSize: 13.5px
-    fontWeight: 450
-    lineHeight: 1.6
-    letterSpacing: -0.011em
-  meta:
-    fontSize: 11.5px
-    fontWeight: 450
-    lineHeight: 1.4
-    letterSpacing: -0.022em
-  micro:
-    fontSize: 10.5px
-    fontWeight: 560
-    lineHeight: 1.2
-    letterSpacing: -0.011em
-  number-md:
-    fontSize: 24px
-    fontWeight: 560
-    lineHeight: 1
-    letterSpacing: -0.022em
-    fontVariantNumeric: tabular-nums
-
-rounded:
-  xs: 4px
-  sm: 6px
-  md: 8px
-  lg: 10px
-  xl: 12px
-  panel: 8px
-  pill: 9999px
-  full: 9999px
-
-spacing:
-  hairline: 1px
-  xxs: 4px
-  xs: 8px
-  sm: 12px
-  md: 16px
-  lg: 20px
-  xl: 24px
-  xxl: 32px
-  page-x-mobile: 20px
-  page-x-tablet: 28px
-  page-x-desktop: 48px
-  section-gap: 32px
-
-shadows:
-  soft: "0 1px 2px rgba(20, 20, 20, 0.04)"
-  lift: "0 1px 2px rgba(20, 20, 20, 0.04), 0 8px 24px -8px rgba(20, 20, 20, 0.08)"
-
-components:
-  # 페이지 컨테이너 = AppleShell (2026-07-16 통일). PageShell은 dead.
-  app-shell:
-    maxWidthNarrow: 820px
-    maxWidthDefault: 1080px
-    maxWidthWide: 1200px
-    maxWidthHero: 1440px
-    padding: "px-6 pt-8 sm:px-10 sm:pt-12 md:px-12"
-    paddingBottom: "pb-24 sm:pb-28 (default) / pb-32 sm:pb-40 (tall)"
-  # 좌측 사이드바는 2026-05-31 제거 → 상단바(GlobalTopbar)로 대체.
-  topbar:
-    backgroundColor: "{colors.surface}"
-    borderColor: "{colors.line}"
-    breakpoint: "md:block (md 미만은 MobileTopbar + MobileTabBar 4탭)"
-  panel:
-    backgroundColor: "{colors.canvas}"
-    borderColor: "{colors.line}"
-    rounded: "{rounded.panel}"
-    shadow: "{shadows.soft}"
-    padding: 16px
-  quiet-section:
-    backgroundColor: transparent
-    borderTop: "1px solid {colors.line}"
-    paddingTop: 16px
-  task-row:
-    backgroundColor: transparent
-    borderBottom: "1px solid {colors.line}"
-    minHeight: 58px
-    padding: 14px 0
-  event-chip:
-    backgroundColor: "color mixed from course/event color at 10-14%"
-    borderColor: "same color at 20-24%"
-    rounded: "{rounded.sm}"
-    typography: "{typography.micro}"
-    height: 22px
-  button-primary:
-    backgroundColor: "{colors.ink-strong}"
-    textColor: "{colors.on-primary}"
-    rounded: "{rounded.md}"
-    minHeight: 40px
-    padding: 10px 14px
-  button-accent:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.on-primary}"
-    rounded: "{rounded.md}"
-    minHeight: 40px
-    padding: 10px 14px
-  button-ghost:
-    backgroundColor: transparent
-    textColor: "{colors.ink-muted}"
-    rounded: "{rounded.md}"
-    minHeight: 36px
-    padding: 8px 10px
-  upload-intake:
-    backgroundColor: "{colors.canvas}"
-    borderColor: "{colors.line-strong}"
-    rounded: "{rounded.md}"
-    shadow: "{shadows.soft}"
-  command-palette:
-    backgroundColor: "{colors.canvas}"
-    borderColor: "{colors.line-strong}"
-    rounded: "{rounded.xl}"
-    shadow: "{shadows.lift}"
-  empty-state:
-    backgroundColor: "{colors.surface}"
-    borderColor: "{colors.line-strong}"
-    borderStyle: dashed
-    rounded: "{rounded.xl}"
----
-
-## Overview
-
-Arch Campus is a working surface, not a landing page. A student should open the dashboard and immediately understand three things: what is due, what is scheduled, and what source material can be turned into action.
-
-The visual language is quiet and slightly warm. It uses off-white surfaces, soft ink, thin dividers, and compact rows. The page should feel like a well-kept study desk: everything has a place, nothing performs for attention, and the urgent items are visible without shouting.
-
-## Design Principles
-
-### 1. Show The Flow First
-
-Every primary screen should expose a path through the student's day:
-
-- Source material enters through upload or chat.
-- Extracted tasks become today items.
-- Dated tasks become calendar events.
-- Study work links back to a course and deadline.
-
-Avoid isolated widgets that look useful but do not answer "what should I do next?"
-
-### 2. Dense, Not Cramped
-
-Use compact typography and row layouts, but keep enough vertical rhythm for scanning. A dashboard section should usually fit 3-6 useful rows before the fold. If a card needs more than 4 facts, split it or convert it into a list.
-
-Default rhythm:
-
-- Page header to first surface: 28-32px.
-- Section to section: 32-40px.
-- Row height: 56-64px.
-- Panel padding: 16-20px.
-- Metadata gap: 4-8px.
-
-### 3. One Action Color, Small Status Colors
-
-Cobalt marks selected state, primary links, upload focus, and navigation. Express status with short text, thin lines, or event backgrounds. Use course color as a readable tint on the calendar entry.
-
-Never paint a large surface urgent red or course green. Large colored panels make the app feel like a toy dashboard instead of a campus tool.
-
-### 4. Separation Comes From Lines
-
-Prefer hairlines and surface changes over shadows. Shadows are allowed for modal/palette elevation and the occasional important intake panel, but they must remain almost invisible. Regular cards should not look like floating tiles.
-
-### 5. Korean Text Leads The System
-
-Pretendard Variable is the canonical face. Use the local `wght-*` utilities instead of arbitrary font weights when working in code. Korean UI copy should be compact, concrete, and calm.
-
-Good:
-
-- "자료에서 뽑힌 할 일"
-- "제출 조건 확인"
-- "오늘 자정"
-- "확인이 필요해요"
-
-Avoid:
-
-- "지금 바로 시작하기!"
-- "완벽한 대학 생활을 위한 AI"
-- "주의! 마감 임박!"
-
-## Layout
-
-### Page Widths
-
-Use `AppleShell` widths (PageShell is dead — do not use):
-
-- `narrow` (820): wizards, focused reading.
-- `default` (1080): study, quiz, history, review, tools hub.
-- `wide` (1200): course detail, multi-panel.
-- `hero` (1440): dashboard hero.
-
-Special layouts (calendar full-bleed, dashboard home flex, material 920→1400) stay hand-rolled — see DESIGN.md §13-3. Do not create full-bleed marketing sections inside the app shell.
-
-### Composition Recipes
-
-Dashboard:
-
-1. Short page header.
-2. Intake surface.
-3. Extracted task list.
-4. Schedule or course flow.
-
-Calendar:
-
-1. Month/week controls.
-2. Calendar grid.
-3. Extracted candidate list.
-4. Event detail or source confirmation.
-
-Study:
-
-1. Course overview.
-2. Next study block.
-3. Recent source/history.
-4. Practice or review queue.
-
-Today:
-
-1. Current priority.
-2. Short action list.
-3. Deadline context.
-4. Recovery/empty state if no tasks.
-
-## Components
-
-### Panels
-
-Use panels for real grouped tools: upload intake, command palette, settings-like controls, and repeated item cards. Do not put a panel inside another panel. If content needs hierarchy inside a panel, use a divider, label, or row grouping.
-
-### Rows
-
-Rows are the main grammar for academic work. A row should usually contain:
-
-- Status text where the status changes what the user can do.
-- Title.
-- One metadata line.
-- Optional right action revealed on hover.
-
-Rows should be easy to scan vertically. Avoid putting paragraph-length text inside rows.
-
-### Buttons
-
-Primary button is dark ink, not blue. This keeps the interface calm. Blue is reserved for accent actions and selection. Use icon-only buttons for tool actions when a clear lucide icon exists.
-
-Button rules:
-
-- Minimum touch target: 40px visually, 44px when isolated.
-- One primary action per local surface.
-- Avoid three same-weight buttons in one row.
-- Use `rounded-lg` or 8px for actions and filters. Use the border, background, and visible label for selection.
-
-### Event Chips
-
-Calendar chips may use course/event color, but only as tint. Text must remain readable and subdued. Chipped events should not resize the calendar cell on hover.
-
-### Upload Intake
-
-Upload is a primary workflow, not a decorative hero. It may be the largest surface on the dashboard, but it should stay operational: file target, type, course, goal, and action must all be visible without explanatory marketing copy.
-
-## Do
-
-- Use current CSS variables in `src/app/globals.css` before adding new tokens.
-- Keep information above the fold useful, not theatrical.
-- Use dividers and row alignment for hierarchy.
-- Keep urgent signals short and specific.
-- Make empty states suggest the next input.
-- Test desktop and mobile because students move between laptop and phone.
-
-## Don't
-
-- Do not make a landing page inside the dashboard.
-- Do not use decorative gradients, orbs, bokeh, or oversized illustrative heroes.
-- Do not add card shadows for ordinary hierarchy.
-- Do not create nested cards.
-- Do not use pure black `#000000`.
-- Do not let more than one accent color compete for actions.
-- Do not use large red/orange/green backgrounds for status.
-- Do not make the UI dominated by one hue family.
-- Do not let Korean button text overflow or squeeze.
-
-## Responsive Behavior
-
-Breakpoints:
-
-- Phone: <= 640px. Single column, bottom navigation, dense rows, no sidebar.
-- Tablet: 641-1023px. One primary column with selective two-column panels.
-- Desktop: >= 1024px. Sidebar plus centered content shell.
-- Wide desktop: >= 1440px. Content remains locked; margins absorb space.
-
-Mobile rules:
-
-- Keep the first actionable item visible without scrolling when possible.
-- Avoid two-column controls below 640px unless each label is very short.
-- Horizontal overflow is a bug except for intentional tab strips.
-
-## Implementation Notes
-
-Use these existing primitives first:
-
-- `AppleShell` (컨테이너), `PageTitle`, `SectionLabel`, `MetaLine`, `EmptyState`
-- `Numeral`, `Dot`, `ProgressLine`, `Divider`, `HighlightText`
-- `cn` for stateful class composition
-
-Use these existing token classes:
-
-- `wght-380`, `wght-450`, `wght-560`, `wght-700`
-- `kerning-tight`, `kerning-normal`, `kerning-mono`
-- `tabular-nums`
-
-When a page feels visually weak, improve information structure before adding decoration.
+# Arch Campus 디자인 기준
+
+> 마지막 갱신: 2026-12-25, `main` 8dedf2d(PR #67)의 코드 기준.
+> 화면 디자인의 1차 기준 문서다. 문서와 코드가 다르면 `src/app/globals.css`와 공통 컴포넌트를 확인하고 이 문서를 고친다.
+> 금지 패턴과 반응형 상세는 [DESIGN.md](DESIGN.md) §10, §13.
+
+## 1. 방향
+
+- 애플식으로 깔끔하게, 홈 시안의 톤(부드러운 배경 빛 + 유리 카드)을 모든 메뉴에 쓴다.
+- 화면마다 주인공은 하나다. 나머지는 작고 조용하게 둔다.
+- 다음에 할 일과 누를 버튼이 한눈에 보여야 한다.
+- 휴대폰이 기준 화면이다. 컴퓨터, 아이패드도 같은 급으로 확인한다.
+
+## 2. 하지 않는 것 (사용자 결정)
+
+1. **장식용 동그라미와 점을 쓰지 않는다.** 과목 색 점, 상태 배지 앞 점, 목록 머리 점, 캘린더 일정 점 모두 해당한다.
+2. **왼쪽 색 세로 막대를 쓰지 않는다.** 카드, 행, 일정 칸, 인용 상자 모두 해당한다.
+3. **막대를 뺄 때 점으로 바꾸지 않는다.** 그냥 뺀다. 구분이 꼭 필요하면 면 색, 글자 색, 글자 라벨, 아이콘을 쓴다.
+4. 일정 제목과 시간을 말줄임으로 자르지 않는다. 줄바꿈하거나 보기 방식을 바꾼다.
+5. 카드 안에 카드를 넣지 않는다. 안쪽 위계는 여백, 구분선, 행 묶음으로 만든다.
+6. 반복 애니메이션(자동 재생 체험, 깜박임)과 가운뎃점으로 이어 붙인 메타 문구를 새로 만들지 않는다.
+7. 영문 대문자 라벨, 제목 속 한 단어만 파랗게 칠하기 같은 "AI가 만든 티"를 내지 않는다.
+
+## 3. 바탕과 표면
+
+| 화면 | 바탕 |
+|---|---|
+| 홈 | `HomeSky`. 네 빛(하늘, 라벤더, 살구, 민트)이 천천히 움직이고 시간대(아침, 수업 중, 직후, 공강, 저녁)에 따라 색이 바뀐다 |
+| 메뉴 화면 | `MenuSky`. 일정은 하늘, 공부는 라벤더, 복습은 살구, 도구는 민트 |
+| 읽기·풀기·입력 화면 | 평평한 바탕에 위쪽 옅은 빛 하나(`isFocusPath`: 도구 상세, 문제 풀이, 자료 보기, 시험 준비, 강의 녹음, 설정) |
+
+- `MenuSky`는 대시보드 layout이 경로를 보고 그린다. 페이지에서 따로 넣지 않는다.
+- 빛은 1024px 이상에서 옅게(`opacity: 0.6`) 하고, 휴대폰은 그대로 둔다. 동작 줄이기 설정이면 멈춘다.
+- 카드: `glass-card home-glass`. 모서리는 1023px 이하 28px, 1024px 이상 24px.
+- 다크 모드는 순흑이 아닌 깊은 잉크 바탕(`#0f1115`)이다. 흰색을 직접 쓰지 말고 토큰을 써서 다크에서 글자가 묻히지 않게 한다.
+- 유리 효과는 표준 `backdrop-filter`만 적는다. `-webkit-` 줄을 함께 적으면 빌드에서 표준 속성이 빠진다.
+
+## 4. 색
+
+값은 `globals.css` 토큰을 쓴다. 새 색을 만들기 전에 있는 토큰을 먼저 찾는다.
+
+| 용도 | 토큰 | 라이트 / 다크 |
+|---|---|---|
+| 본문 글자 | `--color-fg` | `#1d1d1f` / `#f4f6fb` |
+| 보조 글자 | `--color-fg-muted` | `#636368` / `#aeb4c0` |
+| 주 버튼, 링크, 선택 | `--color-accent` | `#1d4ed8` / `#79b3ff` |
+| 강조색 위 글자 | `--color-on-accent` | `#ffffff` / `#101622` |
+| 경고 | `--color-warn` | `#b45309` / `#ffb866` |
+| 긴급 | `--color-urgent` | `#e0445e` / `#ff5a6e` |
+
+- 누를 수 있는 것의 색은 코발트 하나다. 배경 빛과 아래의 단계·과목 색은 구분용이며 버튼 색이 아니다.
+- **공부 4단계 색**(`--color-step-*`, 글자는 `-ink`): 넣기 하늘, 요약 라벤더, 문제 살구, 복습 민트.
+- **시간표·캘린더 과목 색**: 입력 색의 색상(hue)만 쓰고 같은 밝기의 파스텔 면으로 칠한다(`hexPastel`, `courseScheduleBackground`, `calendarEventSurface`). 글자는 같은 색의 진한 잉크(`hexPastelInk`).
+
+## 5. 글자
+
+Pretendard 자체 호스팅. 굵기는 `wght-*` 유틸리티를 쓰고 400~620 범위에 머문다.
+
+| 용도 | 크기 |
+|---|---|
+| 페이지 제목(`PageHeader`) | 34px, 640px 이상 44px, 600, 자간 -0.035em |
+| 홈 제목 "오늘" | 32~44px(화면 폭에 맞춰), 600 |
+| 카드의 큰 문장·숫자 | 22~28px 문장, 핵심 숫자 48px(`tabular-nums`) |
+| 구역 제목 | 17~20px, 600 |
+| 본문 | 14~15px |
+| 보조 | 13~14px |
+
+- 휴대폰에서 14px 미만 본문을 새로 만들지 않는다.
+- 터치 화면의 입력칸 글자는 16px이다(아이폰 자동 확대 방지).
+- 한국어는 `break-keep`으로 단어 중간에서 끊기지 않게 한다. 달력 칸보다 긴 단어만 `splitBalancedWords`로 가운데에서 나눈다.
+
+## 6. 공통 부품
+
+| 부품 | 쓰는 곳 |
+|---|---|
+| `AppleShell` | 페이지 폭. narrow 820, default 1080, wide 1200, hero 1440. 메뉴 화면은 wide를 많이 쓴다 |
+| `PageHeader` | 복습, 도구, 성적, 설정 등의 화면 제목. 공부와 일정은 자체 제목을 쓴다 |
+| `BackLink` | 하위 화면의 뒤로 가기. 유리 알약, 44px, 상위 화면 이름 |
+| `ReviewSectionTabs` | 복습 · 내 문제 전환 |
+| `StepRail` / `StepBars` | 공부 단계 |
+| `ConfirmDialog` | 되돌리기 어려운 동작 확인. 새 코드에서 `window.confirm`을 쓰지 않는다 |
+| `AiDraftNotice`, `RewriteInOwnWordsButton` | 글을 대신 써 주는 도구의 경고와 다시 쓰기([CLAUDE.md](../../CLAUDE.md) §4) |
+
+**버튼**
+
+- 주 버튼: 코발트 알약(`rounded-full bg-accent text-on-accent`), 높이 44px 이상. 한 구역에 하나.
+- 보조 버튼: 옅은 면이나 글자만. 목록에 같은 버튼이 반복되면 첫 항목만 채운다.
+- 터치 영역은 44px 이상.
+
+## 7. 화면 구성
+
+**이동**: 컴퓨터·아이패드(768px 이상)는 상단바, 휴대폰은 하단 탭바. 둘 다 홈, 공부, 복습, 일정, 도구 5개다. 내 문제는 복습 안의 탭이다.
+
+| 화면 | 구성 |
+|---|---|
+| 홈 | 날짜와 "오늘" → 지금 칸(수업 중이면 녹음 시작) → 문장으로 일정 적기 → 오늘 흐름 → 마감. 복습 기록이 있으면 기억률. 1024px 이상은 두 줄로 나누고 오른쪽에 주간 시간표(그 아래 폭에서는 숨김) |
+| 공부 | 과목 카드마다 4단계 막대와 다음 할 일. 오늘 수업 있는 과목 먼저. 과목 없이 올리기 입구 |
+| 과목 | "지금 할 것" 카드 → 과목 안에서 자료 올리기 → 자료 목록. 전체 삭제는 선택 모드 안 |
+| 자료 | 요약과 원문 PDF. 아이패드 세로는 요약만으로 열고, 쪽 표시를 누르면 PDF를 전체 폭으로 연다. 휴대폰은 하단에 질문하기·문제 만들기 |
+| 문제 풀이 | 두 번째 문제부터 머리를 한 줄로 접는다. 확인과 다음 버튼은 같은 자리 |
+| 복습 | "오늘 복습" 하나(큰 숫자 + 시작 버튼). 과목 골라 복습 |
+| 일정 | 월 보기가 기본. 휴대폰·아이패드 세로는 달력 아래에 고른 날 목록. 휴대폰 주 보기는 3일씩 옆으로 넘긴다 |
+| 도구 | 과제 공지 넣기 카드 → 과제 쓰기, 발표 준비, 시험 공부, 내가 만든 도구 묶음 |
+| 강의 녹음 | 올리는 동안 단계, 퍼센트, 남은 시간 표시. 결과에서 중요한 곳만 듣기, 떠올려 보기 |
+| 성적 | 평점 하나를 크게, 나머지 숫자는 한 줄. 과목마다 학점·목표·성적을 라벨과 함께, 바꾸면 바로 저장 |
+| 랜딩 휴대폰 첫 화면 | 제목, 한 문장, 버튼, 무료 안내, 읽을 수 있는 크기의 휴대폰 화면 |
+
+랜딩은 `src/app/landing/home.module.css`로 따로 구성한다.
+
+## 8. 문구와 상태
+
+- 정중한 평어, 짧고 구체적으로. 느낌표를 남발하지 않는다.
+- 영어·DB 오류 원문을 학생에게 보여 주지 않는다. 무엇이 안 됐고 무엇을 하면 되는지 한국어로 적는다.
+- 빈 화면은 다음 행동(올리기, 시간표 등록 등)을 바로 누를 수 있게 한다.
+
+## 9. 끝내기 전 확인
+
+- 휴대폰 360·390px, 아이패드 820·834px, 컴퓨터 1280px에서 가로 넘침과 글자 잘림이 없는가
+- 라이트와 다크 둘 다 확인했는가
+- §2의 점, 왼쪽 막대가 없는가
+- 사용자에게 보여 줄 때는 부품 조각이 아니라 휴대폰 전체 화면을 라이트·다크로 찍는다
+- 로그인 없이 볼 수 있는 화면: `/dev/campus-preview`(일정, 공부, 과목, 도구), `/dev/grades-preview`, `/dev/review-merge-preview`, `/dev/review-today-preview`
+- 실제 자료 화면은 `fade-up`의 transform 때문에 안쪽 `position: fixed`가 영역 기준이 된다. 고정 바와 패널은 `body`로 portal한다
+
+## 10. 아직 기준과 다른 코드 (2026-12-25)
+
+새 화면에서 따라 하지 않는다. 그 화면을 고칠 때 함께 정리한다.
+
+- 왼쪽 막대
+  - 홈 시간표 "목록" 보기의 과목 색 막대(`timetable-hero.module.css`의 `.agendaCourse::before`)
+  - 가져오기 화면의 신뢰도 표시 막대(`syllabus-import-flow.tsx`, `timetable-import-flow.tsx`)
+  - `border-l` 인용 상자: 독후감·발표·보고서·제출 점검 위저드, `wizard-draft.tsx`, `tools/assignment/workspace.tsx`, 시험 준비의 `.reviewHint`
+- 점
+  - 색 없는 `StepRail`의 지금 단계 점(파일 올리기, 강의 녹음 업로드·정리 화면)
+  - 작업 알림·독후감 생성 중 표시와 채팅 입력 중 점(진행 상태 표시)
+  - 목록 머리 점: 요약(`summary-column.tsx`), 발표 위저드, 시간표 가져오기, `list-disc`를 쓰는 요약·과제·문제 화면
+- 일정 제목 말줄임: 주 보기와 일 보기의 `line-clamp`·`truncate`. 월 칸의 3줄 제한은 의도한 것이다
+- 옛 파랑 `--color-apple-action`을 링크와 버튼에 쓰는 곳이 많다. 새 코드는 `--color-accent`를 쓴다
+- `window.confirm`: 가져오기 화면 3곳, 녹음 삭제
+- 설정 화면과 일부 도구 상세의 폭·글자 크기
