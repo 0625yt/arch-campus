@@ -13,7 +13,7 @@ const state = vi.hoisted(() => ({
       id: string;
       tool: string;
       status: string;
-      input_params: { uploadFingerprint?: string; uploadQuiz?: boolean };
+      input_params: { uploadFingerprint?: string; uploadQuiz?: boolean; skipQuiz?: string };
     }>
   >,
   filters: [] as Array<[string, unknown]>,
@@ -90,6 +90,20 @@ it("reuses a summary-only registration without waiting for a quiz", async () => 
   });
   expect(await reuseMaterialRegistration({ ...input, expectQuiz: true })).toEqual({
     kind: "conflict",
+  });
+});
+it("reuses an upload whose quiz was skipped at the monthly limit", async () => {
+  state.batches = [
+    [
+      {
+        ...jobs[0],
+        input_params: { uploadFingerprint: "digest", uploadQuiz: true, skipQuiz: "quota" },
+      },
+    ],
+  ];
+  expect(await reuseMaterialRegistration({ ...input, expectQuiz: true })).toMatchObject({
+    kind: "reused",
+    jobs: { summarize: { id: "summarize" } },
   });
 });
 it("keeps an unfinished registration pending instead of fabricating job IDs", async () => {

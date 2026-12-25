@@ -67,6 +67,12 @@ export async function reuseMaterialRegistration(input: {
     );
     const summary = matching.find((j) => j.tool === "summarize"),
       quiz = matching.find((j) => j.tool === "quiz");
+    // The first registration made no quiz job because this month's questions were used up.
+    const quizSkipped =
+      !!summary?.input_params &&
+      typeof summary.input_params === "object" &&
+      !Array.isArray(summary.input_params) &&
+      summary.input_params.skipQuiz === "quota";
     if (
       quiz?.input_params &&
       typeof quiz.input_params === "object" &&
@@ -89,7 +95,7 @@ export async function reuseMaterialRegistration(input: {
       summary.input_params.uploadQuiz === false
     )
       return { kind: "conflict" as const };
-    if (summary && (quiz || !input.expectQuiz))
+    if (summary && (quiz || quizSkipped || !input.expectQuiz))
       return {
         kind: "reused" as const,
         pageCount: m.data.page_count,

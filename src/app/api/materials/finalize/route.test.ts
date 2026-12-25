@@ -17,14 +17,25 @@ const mocks = vi.hoisted(() => ({
   dispatch: vi.fn(),
   reuse: vi.fn(),
   insertError: null as null | { code: string; message: string },
+  claim: vi.fn(),
+  release: vi.fn(),
+  keep: vi.fn(),
+  profile: vi.fn(),
+  markDone: vi.fn(),
 }));
+vi.mock("@/lib/plan-quota", () => ({ claimPlanUsage: mocks.claim }));
+vi.mock("@/lib/data/course-exams", () => ({ getExamProfile: mocks.profile }));
 vi.mock("@/lib/auth", () => ({
   getOwnerId: mocks.owner,
   UnauthorizedError: class extends Error {},
 }));
 vi.mock("@/lib/ratelimit", () => ({ guardRateLimit: mocks.guard }));
 vi.mock("@/lib/audit", () => ({ pickRequestContext: () => ({}), recordAudit: vi.fn() }));
-vi.mock("@/lib/data/jobs", () => ({ enqueueJob: mocks.enqueue, markJobError: mocks.markError }));
+vi.mock("@/lib/data/jobs", () => ({
+  enqueueJob: mocks.enqueue,
+  markJobError: mocks.markError,
+  markJobDone: mocks.markDone,
+}));
 vi.mock("@/lib/storage", () => {
   class UploadNotRegistrableError extends Error {
     status = 410;
@@ -96,6 +107,20 @@ const request = (overrides = {}) =>
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ ...body, ...overrides }),
   });
+/** Grants what was asked, except for the meters given here. */
+const allowance = (left: Record<string, number>) =>
+  mocks.claim.mockImplementation(
+    async (_owner: string, items: Array<{ meter: string; units?: number }>) => ({
+      ok: true,
+      claim: {
+        granted: (meter: string) =>
+          left[meter] ?? items.find((item) => item.meter === meter)?.units ?? 1,
+        keep: mocks.keep,
+        release: mocks.release,
+        settle: vi.fn(),
+      },
+    }),
+  );
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.callbacks.length = 0;
@@ -104,6 +129,8 @@ beforeEach(() => {
   mocks.dispatch.mockResolvedValue(false);
   mocks.owner.mockResolvedValue(ownerId);
   mocks.guard.mockResolvedValue(null);
+  allowance({});
+  mocks.profile.mockResolvedValue(null);
   mocks.enqueue.mockImplementation(async ({ tool }: { tool: string }) => ({
     job: { id: tool, status: "pending" },
     isNew: true,
@@ -228,4 +255,80 @@ it("queues one extraction job for an exam upload and never starts a summary", as
   await mocks.callbacks[0]();
   expect(mocks.summarize).not.toHaveBeenCalled();
   expect(mocks.quiz).toHaveBeenCalledWith(expect.objectContaining({ type: "exam" }));
+});
+
+describe("plan limits on upload", () => {
+  it("saves the file without calling AI when this month's summaries are used up", async () => {
+    allowance({ summary: 0 });
+    expect((await POST(request())).status).toBe(200);
+    expect(mocks.enqueue.mock.calls[0]?.[0]).toMatchObject({
+      tool: "summarize",
+      inputParams: { skipSummary: "quota" },
+    });
+    await mocks.callbacks[0]!();
+    expect(mocks.update).toHaveBeenCalledWith(
+      expect.objectContaining({ full_text: "CSS는 HTML의 모양을 꾸민다." }),
+    );
+    expect(mocks.markDone).toHaveBeenCalledWith(
+      expect.objectContaining({ result: { skippedSummary: "quota" } }),
+    );
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+    expect(mocks.summarize).not.toHaveBeenCalled();
+  });
+
+  it("explains a past exam that could not be extracted, and keeps the file", async () => {
+    allowance({ summary: 0 });
+    expect((await POST(request({ type: "exam" }))).status).toBe(200);
+    await mocks.callbacks[0]!();
+    expect(mocks.markError).toHaveBeenCalledWith(
+      expect.objectContaining({ errorMessage: expect.stringContaining("한도") }),
+    );
+    expect(mocks.quiz).not.toHaveBeenCalled();
+  });
+
+  it("makes only as many questions as are left", async () => {
+    allowance({ question: 4 });
+    await POST(request({ count: 10 }));
+    expect(
+      mocks.enqueue.mock.calls.find(([job]) => job.tool === "quiz")?.[0].inputParams.count,
+    ).toBe(4);
+  });
+
+  it("counts and makes the course's saved composition, cut to what is left", async () => {
+    mocks.profile.mockResolvedValue({
+      questionComposition: {
+        mode: "counts",
+        total: 50,
+        values: { "multiple-choice": 40, "short-answer": 10, essay: 0 },
+      },
+    });
+    allowance({ question: 5 });
+    await POST(request({ count: 1 }));
+    expect(mocks.claim.mock.calls[0]?.[1]).toContainEqual(
+      expect.objectContaining({ meter: "question", units: 50 }),
+    );
+    const kindCounts = { "multiple-choice": 4, "short-answer": 1, essay: 0 };
+    expect(
+      mocks.enqueue.mock.calls.find(([job]) => job.tool === "quiz")?.[0].inputParams,
+    ).toMatchObject({ count: 5, kindCounts });
+    await mocks.callbacks[0]!();
+    expect(mocks.quiz).toHaveBeenCalledWith(
+      expect.objectContaining({ requestedCount: 5, kindCounts }),
+    );
+  });
+
+  it("records that the quiz was skipped, and keeps the saved file counted", async () => {
+    allowance({ question: 0 });
+    await POST(request({ count: 10 }));
+    expect(mocks.enqueue).toHaveBeenCalledOnce();
+    expect(mocks.enqueue.mock.calls[0]?.[0].inputParams).toMatchObject({ skipQuiz: "quota" });
+    expect(mocks.keep).toHaveBeenCalledWith("material");
+  });
+
+  it("gives the claim back when the material was already registered", async () => {
+    mocks.insertError = { code: "23505", message: "duplicate key" };
+    mocks.reuse.mockResolvedValue({ kind: "reused", pageCount: 1, jobs: {} });
+    expect((await POST(request())).status).toBe(200);
+    expect(mocks.release).toHaveBeenCalledOnce();
+  });
 });

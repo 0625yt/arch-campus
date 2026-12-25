@@ -184,7 +184,7 @@ function RequestMoreDialog({
         setSubmitting(false);
         setError(
           res.status === 429
-            ? "요청이 잠시 많아요. 1분 뒤 다시 시도해주세요."
+            ? (json.error ?? "요청이 잠시 많아요. 1분 뒤 다시 시도해주세요.")
             : res.status >= 500
               ? `서버 일시 오류 (${res.status}). 잠시 후 다시 시도해주세요.`
               : json.error || "요청을 시작하지 못했어요.",

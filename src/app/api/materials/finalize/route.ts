@@ -16,6 +16,7 @@ import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
 import { logServerError } from "@/lib/server-log";
 import { dispatchMaterialJob } from "@/lib/services/dispatch-material-job";
 import type { Difficulty } from "@/lib/services/quiz";
+import { finishWithoutSummary } from "@/lib/services/skip-summary";
 import {
   assertRegistrableUploads,
   downloadMaterialFile,
@@ -25,6 +26,7 @@ import { studentMessage } from "@/lib/student-error";
 import { SUMMARY_SCOPES } from "@/lib/summary-scope";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import { isOwnedMaterialPath } from "@/lib/upload-policy";
+import { claimUpload } from "@/lib/upload-quota";
 
 /** 현재 파서가 읽지 못하는 구형 Office/HWP 계열. 최신 OOXML은 직접 추출한다. */
 const REJECT_EXTENSIONS = new Set(["ppt", "doc", "xls", "hwp", "hwpx", "odt", "odp", "rtf"]);
@@ -209,6 +211,15 @@ export async function POST(
   //    parse를 응답 전에 돌리면 5~15초 걸려 사용자가 dock을 못 보고 페이지 이동 시
   //    fetch가 abort되어 after()가 등록조차 안 됨. INSERT만 먼저 박고 빨리 응답한 뒤
   //    Storage download + parse + 잡 실행은 after()에 위임.
+  const quota = await claimUpload({
+    ownerId,
+    materialId: body.materialId,
+    courseId: body.courseId,
+    isExam: type === "exam",
+    requestedQuestions: body.count,
+  });
+  if (!quota.ok) return quota.response;
+  const { upload } = quota;
   const { data: material, error: materialErr } = await admin
     .from("materials")
     .insert({
@@ -228,6 +239,7 @@ export async function POST(
     .single();
 
   if (materialErr || !material) {
+    await upload.claim?.release();
     if (materialErr?.code === "23505") {
       try {
         const existing = await reuseMaterialRegistration({
@@ -287,6 +299,7 @@ export async function POST(
       { status: 500 },
     );
   }
+  upload.claim?.keep("material");
 
   // 감사 로그 (fire-and-forget) — PIPA 24h 대응
   const ctx = pickRequestContext(req);
@@ -305,10 +318,12 @@ export async function POST(
     type === "exam"
       ? Promise.resolve(null)
       : enqueueJob({
+          id: upload.summaryJobId,
           ownerId,
           materialId: material.id,
           tool: "summarize",
           inputParams: {
+            ...(upload.summaryAllowed ? {} : { skipSummary: "quota" }),
             materialId: material.id,
             title,
             type,
@@ -316,10 +331,14 @@ export async function POST(
             summaryScope,
             uploadFingerprint,
             uploadQuiz: body.count !== undefined,
+            ...(body.count !== undefined && upload.questionCount === 0
+              ? { skipQuiz: "quota" }
+              : {}),
           },
         }),
-    type === "exam" || body.count !== undefined
+    type === "exam" || upload.questionCount > 0
       ? enqueueJob({
+          id: upload.quizJobId,
           ownerId,
           materialId: material.id,
           tool: "quiz",
@@ -328,11 +347,15 @@ export async function POST(
             ...(type === "exam" ? { mode: "extract-exam" } : {}),
             materialId: material.id,
             difficulty: body.difficulty ?? "보통",
-            count: body.count ?? 10,
+            count: upload.questionCount || 10,
+            kindCounts: upload.kindCounts,
           },
         })
       : null,
-  ]);
+  ]).catch(async (error: unknown) => {
+    await upload.claim?.release();
+    throw error;
+  });
   const uploadJobs = [summaryJob, quizEnqueue].filter((entry) => entry !== null);
 
   // 3) 무거운 작업 전부 백그라운드: download → parseDocument → summarize/quiz
@@ -380,11 +403,25 @@ export async function POST(
     }
 
     // Slow OCR must not consume the generation jobs' entire function lifetime.
+    if (!upload.summaryAllowed) {
+      if (summaryJob)
+        await finishWithoutSummary({ jobId: summaryJob.job.id, ownerId, reason: "quota" });
+      if (type === "exam" && quizEnqueue) {
+        await markJobError({
+          jobId: quizEnqueue.job.id,
+          ownerId,
+          errorMessage:
+            "이번 달 AI 요약 한도를 다 써서 기출문제를 가져오지 못했어요. 자료는 저장했어요.",
+        });
+        return;
+      }
+    }
+    const runSummary = summaryJob && upload.summaryAllowed;
     const [summaryDispatched, quizDispatched] = await Promise.all([
-      summaryJob ? dispatchMaterialJob({ ownerId, jobId: summaryJob.job.id }) : true,
+      runSummary ? dispatchMaterialJob({ ownerId, jobId: summaryJob.job.id }) : true,
       quizEnqueue ? dispatchMaterialJob({ ownerId, jobId: quizEnqueue.job.id }) : true,
     ]);
-    if (summaryJob && !summaryDispatched)
+    if (runSummary && !summaryDispatched)
       await runSummarizeJob({
         jobId: summaryJob.job.id,
         ownerId,
@@ -412,7 +449,8 @@ export async function POST(
         mimeType: parsed.mimeType,
         parserWarnings: parsed.warnings,
         difficulty: (body.difficulty ?? "보통") as Difficulty,
-        requestedCount: body.count ?? 10,
+        requestedCount: upload.questionCount || 10,
+        kindCounts: upload.kindCounts,
       });
   });
 
