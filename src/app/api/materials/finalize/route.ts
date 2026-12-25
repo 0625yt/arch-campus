@@ -10,7 +10,7 @@ import {
   reuseMaterialRegistration,
 } from "@/lib/data/material-registrations";
 import { recordUploadFailure } from "@/lib/data/operation-incidents";
-import { parseDocument } from "@/lib/parsers";
+import { parseDocument, parserUsesModel } from "@/lib/parsers";
 import { assertDocumentContent } from "@/lib/parsers/content";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
 import { logServerError } from "@/lib/server-log";
@@ -112,8 +112,6 @@ export async function POST(
   // ★ direct-upload 동선도 Sonnet × 2를 트리거 — POST /api/materials와 동일하게 두 버킷 가드.
   const uploadBlock = await guardRateLimit("upload", ownerId);
   if (uploadBlock) return uploadBlock;
-  const aiBlock = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.material });
-  if (aiBlock) return aiBlock;
 
   let body: z.infer<typeof Body>;
   try {
@@ -130,6 +128,17 @@ export async function POST(
       },
       { status: 400 },
     );
+  }
+
+  // Text files whose summary comes from the student's own AI never reach a paid model.
+  const usesOurAi =
+    !body.ownAiSummary ||
+    body.type === "exam" ||
+    body.count !== undefined ||
+    [body].some((file) => parserUsesModel(file));
+  if (usesOurAi) {
+    const aiBlock = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.material });
+    if (aiBlock) return aiBlock;
   }
 
   // storagePath가 본인 영역인지 확인 — admin.ts §4-1 storage 가드

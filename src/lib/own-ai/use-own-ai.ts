@@ -12,10 +12,10 @@ import { type OwnAiKind, type OwnAiTask, ownAiTasks, subscribeOwnAiTasks } from 
 
 export interface OwnAiState {
   /**
-   * none: a browser, or not checked yet. update: the app is too old to save results.
+   * none: a browser. checking: the first answer from the app is still on its way. update: the app is too old to save results.
    * disconnected: no AI signed in on this PC. ready: can be used now.
    */
-  status: "none" | "update" | "disconnected" | "ready";
+  status: "none" | "checking" | "update" | "disconnected" | "ready";
   label: string;
   /** The student's choice: their own AI (default) or ours. */
   preferred: boolean;
@@ -60,6 +60,7 @@ export async function refreshOwnAi(): Promise<void> {
     set({ ...state, label, status: "update" });
     return;
   }
+  if (state.status === "none") set({ ...state, label, status: "checking" });
   const result = await bridge.ai.status(provider).catch(() => null);
   if (check !== checks) return;
   const ready = result?.ok && result.data.installed && result.data.loggedIn;
@@ -81,12 +82,17 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-export function useOwnAi(): OwnAiState & { active: boolean } {
+export function useOwnAi(): OwnAiState & { active: boolean; checking: boolean } {
   const current = useSyncExternalStore(subscribe, ownAiState, () => INITIAL);
   useEffect(() => {
     if (Date.now() - checkedAt > FRESH_MS) void refreshOwnAi();
   }, []);
-  return { ...current, active: current.status === "ready" && current.preferred };
+  return {
+    ...current,
+    active: current.status === "ready" && current.preferred,
+    // Starting now would spend our AI although the student chose their own, so buttons wait.
+    checking: current.status === "checking" && current.preferred,
+  };
 }
 
 const NO_TASKS: OwnAiTask[] = [];

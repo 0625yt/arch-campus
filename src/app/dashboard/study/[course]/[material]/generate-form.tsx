@@ -837,6 +837,7 @@ export function GenerateForm({
             onClick={handleGenerate}
             disabled={
               busy ||
+              (canUseOwnAi && ownAi.checking) ||
               planScopeLoading ||
               planScopeFailed ||
               defaultsLoading ||

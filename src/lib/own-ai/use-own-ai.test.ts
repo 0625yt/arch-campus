@@ -23,6 +23,7 @@ describe("own AI preference", () => {
     });
     const { ownAiState, preferOwnAi, refreshOwnAi } = await import("./use-own-ai");
     const checking = refreshOwnAi();
+    expect(ownAiState().status).toBe("checking");
     preferOwnAi(false);
     answer({ ok: true, data: { installed: true, loggedIn: true } });
     await checking;

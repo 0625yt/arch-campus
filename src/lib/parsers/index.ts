@@ -62,6 +62,12 @@ export function detectParser(input: { filename: string; mimeType?: string }): Pa
   return EXT_MAP[ext] ?? "rejected";
 }
 
+/** PDFs and pictures are read by our AI; the other formats are read by code alone. */
+export function parserUsesModel(input: { filename: string; mimeType?: string }): boolean {
+  const kind = detectParser(input);
+  return kind === "pdf" || kind === "image";
+}
+
 export interface ParseResult extends ParsedDocument {
   sanitizedText: string;
 }

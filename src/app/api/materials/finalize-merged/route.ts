@@ -11,6 +11,7 @@ import {
 } from "@/lib/data/material-registrations";
 import { recordUploadFailure } from "@/lib/data/operation-incidents";
 import { detectMergeMode, mergeAsText, mergePdfs } from "@/lib/merge-files";
+import { parserUsesModel } from "@/lib/parsers";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
 import { logServerError } from "@/lib/server-log";
 import { dispatchMaterialJob } from "@/lib/services/dispatch-material-job";
@@ -118,8 +119,6 @@ export async function POST(
 
   const uploadBlock = await guardRateLimit("upload", ownerId);
   if (uploadBlock) return uploadBlock;
-  const aiBlock = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.material });
-  if (aiBlock) return aiBlock;
 
   let body: z.infer<typeof Body>;
   try {
@@ -137,6 +136,17 @@ export async function POST(
       },
       { status: 400 },
     );
+  }
+
+  // Text files whose summary comes from the student's own AI never reach a paid model.
+  const usesOurAi =
+    !body.ownAiSummary ||
+    body.type === "exam" ||
+    body.count !== undefined ||
+    body.sources.some((file) => parserUsesModel(file));
+  if (usesOurAi) {
+    const aiBlock = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.material });
+    if (aiBlock) return aiBlock;
   }
 
   // 모든 storagePath가 본인 영역인지 검증

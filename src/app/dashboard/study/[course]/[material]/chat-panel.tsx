@@ -11,7 +11,7 @@ import {
   ownAiTasks,
   startOwnAiTask,
 } from "@/lib/own-ai/tasks";
-import { useOwnAi, useOwnAiTask } from "@/lib/own-ai/use-own-ai";
+import { useOwnAi, useOwnAiTasks } from "@/lib/own-ai/use-own-ai";
 import { ChatComposer } from "./chat-composer";
 import { ChatEmptyState } from "./chat-empty-state";
 import { type ChatBubble, ChatMessageList } from "./chat-message-list";
@@ -51,7 +51,6 @@ export function ChatPanel({
   const [pendingAssistant, setPendingAssistant] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const ownAi = useOwnAi();
-  const ownTask = useOwnAiTask("chat", materialId);
   const [error, setError] = useState<string | null>(null);
   // hydrated unlocks the composer after the first list attempt, even a failed one.
   const [hydrated, setHydrated] = useState(false);
@@ -131,15 +130,21 @@ export function ChatPanel({
   }, [open, materialId, listLoaded]);
 
   // The panel that asked may be gone: when its answer is saved, load it into this one.
-  const answeringThreadId = ownTask?.status === "active" ? ownTask.threadId : null;
-  const lastAnsweringRef = useRef<string | null>(null);
+  const activeQuestions = useOwnAiTasks().filter(
+    (task) => task.kind === "chat" && task.materialId === materialId && task.status === "active",
+  );
+  const answeringThreads = activeQuestions.map((task) => task.threadId).join(",");
+  const lastAnsweringRef = useRef("");
   useEffect(() => {
-    const finished = lastAnsweringRef.current;
-    lastAnsweringRef.current = answeringThreadId;
-    if (!finished || finished === answeringThreadId || busyRef.current) return;
-    if (finished === threadIdRef.current) void loadMessagesFor(finished);
-  }, [answeringThreadId, loadMessagesFor]);
-  const answering = busy || (answeringThreadId !== null && answeringThreadId === threadId);
+    const before = lastAnsweringRef.current.split(",");
+    lastAnsweringRef.current = answeringThreads;
+    const current = threadIdRef.current;
+    if (!current || busyRef.current || !before.includes(current)) return;
+    if (!answeringThreads.split(",").includes(current)) void loadMessagesFor(current);
+  }, [answeringThreads, loadMessagesFor]);
+  const ownTask = activeQuestions.find((task) => task.threadId === threadId);
+  // A second question must wait: it would be asked without the answer still being written.
+  const answering = busy || ownTask !== undefined;
 
   // thread 선택 — 다른 대화로 전환
   const selectThread = useCallback(
@@ -218,7 +223,7 @@ export function ChatPanel({
 
   const send = useCallback(
     async (text: string) => {
-      if (busy || !hydrated) return;
+      if (answering || ownAi.checking || !hydrated) return;
       setError(null);
       setBusy(true);
 
@@ -332,7 +337,7 @@ export function ChatPanel({
         setBusy(false);
       }
     },
-    [busy, hydrated, materialId, threadId, ownAi.active],
+    [answering, hydrated, materialId, threadId, ownAi.active, ownAi.checking],
   );
 
   if (!open) return null;
@@ -411,8 +416,8 @@ export function ChatPanel({
           )}
           {answering && !pendingAssistant && (
             <p role="status" className="mt-4 text-[12px] text-[var(--color-apple-muted)]">
-              {ownTask?.status === "active" ? ownAiStageLabel(ownTask) : "자료를 살펴보고 있어요…"}
-              {ownTask?.status === "active" && (
+              {ownTask ? ownAiStageLabel(ownTask) : "자료를 살펴보고 있어요…"}
+              {ownTask && (
                 <button
                   type="button"
                   onClick={() => cancelOwnAiTask(ownTask.id)}
@@ -440,7 +445,7 @@ export function ChatPanel({
         )}
 
         <AiSourceToggle disabled={busy} className="px-5 pb-2" />
-        <ChatComposer disabled={busy || !hydrated} onSubmit={send} />
+        <ChatComposer disabled={answering || ownAi.checking || !hydrated} onSubmit={send} />
       </aside>
     </>
   );

@@ -841,7 +841,8 @@ export function UploadZone({
             <button
               type="button"
               onClick={confirmType}
-              className="min-h-11 rounded-full bg-accent px-4 text-[13px] wght-560 text-on-accent transition-opacity hover:opacity-90"
+              disabled={pickedType !== "exam" && ownAi.checking}
+              className="min-h-11 rounded-full bg-accent px-4 text-[13px] wght-560 text-on-accent transition-opacity hover:opacity-90 disabled:opacity-60"
             >
               {pendingFiles.length > 1
                 ? mergeMode === "merge" && detectCompatibility(pendingFiles) !== "incompatible"

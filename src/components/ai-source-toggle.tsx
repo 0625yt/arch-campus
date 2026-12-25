@@ -16,7 +16,7 @@ export function AiSourceToggle({
 }) {
   const own = useOwnAi();
   if (own.status === "none") return null;
-  if (own.status !== "ready")
+  if (own.status !== "ready" && own.status !== "checking")
     return (
       <p
         className={cn(
@@ -64,9 +64,11 @@ export function AiSourceToggle({
         ))}
       </div>
       <p className="mt-2 text-[11.5px] leading-[1.5] wght-450 text-[var(--color-apple-muted)]">
-        {own.preferred
-          ? "내 계정 사용량으로 만들고 arch 한도는 줄지 않아요. 끝날 때까지 앱을 켜 두세요."
-          : "arch 한도에서 빠져요."}
+        {own.checking
+          ? "내 AI 연결을 확인하고 있어요. 잠깐만 기다려 주세요."
+          : own.preferred
+            ? "내 계정 사용량으로 만들고 arch 한도는 줄지 않아요. 끝날 때까지 앱을 켜 두세요."
+            : "arch 한도에서 빠져요."}
       </p>
     </fieldset>
   );
