@@ -18,7 +18,7 @@ import type { Difficulty } from "@/lib/services/quiz";
 import {
   assertRegistrableUploads,
   downloadMaterialFile,
-  UploadExpiredError,
+  UploadNotRegistrableError,
   uploadMergedPdf,
 } from "@/lib/storage";
 import { studentMessage } from "@/lib/student-error";
@@ -173,12 +173,16 @@ export async function POST(
   }
 
   try {
-    await assertRegistrableUploads(body.sources.map((s) => s.storagePath));
+    await assertRegistrableUploads({
+      ownerId,
+      materialId: body.materialId,
+      paths: body.sources.map((s) => s.storagePath),
+    });
   } catch (e) {
-    if (!(e instanceof UploadExpiredError)) throw e;
+    if (!(e instanceof UploadNotRegistrableError)) throw e;
     return NextResponse.json(
       { ok: false, error: e.message, reason: "validation" },
-      { status: 410 },
+      { status: e.status },
     );
   }
 

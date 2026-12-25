@@ -26,12 +26,15 @@ vi.mock("@/lib/ratelimit", () => ({ guardRateLimit: mocks.guard }));
 vi.mock("@/lib/audit", () => ({ pickRequestContext: () => ({}), recordAudit: vi.fn() }));
 vi.mock("@/lib/data/jobs", () => ({ enqueueJob: mocks.enqueue, markJobError: mocks.markError }));
 vi.mock("@/lib/storage", () => {
-  class UploadExpiredError extends Error {}
+  class UploadNotRegistrableError extends Error {
+    status = 410;
+  }
   return {
     downloadMaterialFile: mocks.download,
-    UploadExpiredError,
-    assertRegistrableUploads: async ([path]: string[]) => {
-      if (path === mocks.expiredPath) throw new UploadExpiredError("올린 지 오래된 파일이에요.");
+    UploadNotRegistrableError,
+    assertRegistrableUploads: async ({ paths }: { paths: string[] }) => {
+      if (paths[0] === mocks.expiredPath)
+        throw new UploadNotRegistrableError("올린 지 오래된 파일이에요.");
     },
   };
 });

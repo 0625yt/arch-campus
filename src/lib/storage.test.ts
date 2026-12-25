@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const admin = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/supabase/admin", () => ({ getAdminSupabase: admin }));
@@ -8,7 +8,6 @@ import {
   createSignedReadUrl,
   deleteMaterialFile,
   downloadMaterialFile,
-  UploadExpiredError,
 } from "./storage";
 
 it("does not read, sign or delete a foreign object even from an owner-scoped forged row", async () => {
@@ -40,18 +39,41 @@ it("keeps the signed token and encodes the attachment name exactly once", async 
   expect(url.searchParams.get("token")).toBe("a.b_c-d");
 });
 
-it("refuses to register a file cleanup may already have listed", async () => {
-  const days = (n: number) => new Date(Date.now() - n * 24 * 60 * 60 * 1000).toISOString();
-  const info = vi.fn();
-  admin.mockReturnValue({ storage: { from: () => ({ info }) } });
-  info.mockResolvedValueOnce({ data: { createdAt: days(5.9) }, error: null });
-  await expect(assertRegistrableUploads(["o/a.pdf"])).resolves.toBeUndefined();
-  info.mockResolvedValueOnce({ data: null, error: new Error("not found") });
-  await expect(assertRegistrableUploads(["o/a.pdf"])).resolves.toBeUndefined();
-  info
-    .mockResolvedValueOnce({ data: { createdAt: days(0) }, error: null })
-    .mockResolvedValueOnce({ data: { createdAt: days(6.1) }, error: null });
-  await expect(assertRegistrableUploads(["o/a.pdf", "o/b.pdf"])).rejects.toThrow(
-    UploadExpiredError,
-  );
+describe("registering an uploaded file", () => {
+  const list = vi.fn();
+  const row = vi.fn();
+  const days = (n: number, name = "a.pdf") => ({
+    data: [
+      { name: "a.pdf.bak", created_at: new Date(0).toISOString() },
+      { name, created_at: new Date(Date.now() - n * 24 * 60 * 60 * 1000).toISOString() },
+    ],
+    error: null,
+  });
+  const check = (...paths: string[]) =>
+    assertRegistrableUploads({ ownerId: "o", materialId: "m", paths });
+  beforeEach(() => {
+    list.mockReset();
+    row.mockReset().mockResolvedValue({ data: null, error: null });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const query = { select: () => query, eq: () => query, maybeSingle: row };
+    admin.mockReturnValue({ storage: { from: () => ({ list }) }, from: () => query });
+  });
+
+  it("accepts a recent file and refuses one cleanup may already have listed", async () => {
+    list.mockResolvedValueOnce(days(5.9));
+    await expect(check("o/a.pdf")).resolves.toBeUndefined();
+    list.mockResolvedValueOnce(days(0)).mockResolvedValueOnce(days(6.1, "b.pdf"));
+    await expect(check("o/a.pdf", "o/b.pdf")).rejects.toMatchObject({ status: 410 });
+  });
+  it("refuses when the age is unknown: retry on an outage, upload again when it is gone", async () => {
+    list.mockResolvedValueOnce({ data: null, error: new Error("down") });
+    await expect(check("o/a.pdf")).rejects.toMatchObject({ status: 503 });
+    list.mockResolvedValueOnce({ data: [], error: null });
+    await expect(check("o/a.pdf")).rejects.toMatchObject({ status: 410 });
+  });
+  it("lets a repeat of a finished registration through at any age", async () => {
+    list.mockResolvedValueOnce(days(30));
+    row.mockResolvedValueOnce({ data: { id: "m" }, error: null });
+    await expect(check("o/a.pdf")).resolves.toBeUndefined();
+  });
 });
