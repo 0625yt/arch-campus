@@ -23,3 +23,14 @@ html[data-theme="dark"] .block[data-current="true"] {
   background: linear-gradient(oklch(from var(--c) 0.55 0.17 h), oklch(from var(--c) 0.52 0.17 h));
   color: #fff;
 }
+/* The home's timetable gives colour to what is left of one day; every other class is plain stone. */
+.block[data-stone],
+html[data-theme="dark"] .block[data-stone] {
+  background: linear-gradient(var(--fill), color-mix(in oklab, var(--fill), black 9%));
+  color: var(--ink);
+}
+.block[data-plain],
+html[data-theme="dark"] .block[data-plain] {
+  background: var(--color-group);
+  color: var(--color-fg-muted);
+}

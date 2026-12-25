@@ -21,12 +21,8 @@ test("등록된 시간표를 펼치고 과목 자료 진입을 확인할 수 있
     "href",
     "/dashboard/study/preview-design",
   );
-  // The weekly timetable joins the home at 1024px and up.
-  if ((page.viewportSize()?.width ?? 1280) < 1024) return;
-  const clock = await page.getByTitle("현재 시각 · 한국 시간").boundingBox();
-  const grid = await page.getByRole("region", { name: "시간표 시간대" }).boundingBox();
-  expect(clock && grid && clock.y + clock.height <= grid.y).toBe(true);
-  const classButton = page.getByRole("button", { name: /^자료구조 09:00/ }).first();
+  const week = page.getByRole("region", { name: "이번 주 시간표" });
+  const classButton = week.getByRole("button", { name: /^자료구조, 09:00/ }).first();
   await expect(classButton).toBeVisible();
   const bounds = await classButton.boundingBox();
   expect(bounds?.height).toBeGreaterThan(24);
@@ -39,13 +35,6 @@ test("등록된 시간표를 펼치고 과목 자료 진입을 확인할 수 있
   );
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
-  const today = page.getByRole("button", { name: "오늘만", exact: true });
-  await today.click();
-  await expect(today).toHaveAttribute("aria-pressed", "true");
-  await expect(classButton).toBeHidden();
-  await expect(page.getByRole("button", { name: /^인터랙션 디자인 10:00/ })).toBeVisible();
-  await page.getByRole("button", { name: "한 주", exact: true }).click();
-  await expect(classButton).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     page.viewportSize()!.width + 1,
   );

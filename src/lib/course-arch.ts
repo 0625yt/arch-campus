@@ -19,8 +19,8 @@ const ARCH_BUTTONS: Record<ArchTone, [fill: string, ink: string]> = {
   red: ["#d92f45", "#ffffff"],
   orange: ["#ffa733", "#3a1f00"],
   yellow: ["#ffcb33", "#352700"],
-  green: ["#0a7f5a", "#ffffff"],
-  teal: ["#0b7f92", "#ffffff"],
+  green: ["#1cc08a", "#03291c"],
+  teal: ["#22bcd3", "#03272e"],
   blue: ["#2f63f0", "#ffffff"],
   purple: ["#7c4fe8", "#ffffff"],
   pink: ["#d0337c", "#ffffff"],
@@ -82,6 +82,13 @@ export function archFull(tone: ArchTone, small = false, loose = false): string {
 /** All four places still empty. */
 export function archEmpty(theme: "light" | "dark", small = false): string {
   return file(theme, small);
+}
+
+export type PileSize = "thin" | "mid" | "thick";
+
+/** One stone of the review pile. Its picture has no perspective, so stones stack at any height. */
+export function pileStone(tone: ArchTone, size: PileSize): string {
+  return file(`pile-${tone}-${size}`, false);
 }
 
 /** Uncovers the first `stage` stones of a finished arch. */

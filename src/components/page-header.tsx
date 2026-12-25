@@ -69,7 +69,7 @@ const REVIEW_TABS = [
 /** 복습 메뉴 안의 두 화면(복습 · 내 문제)을 오가는 탭. */
 export function ReviewSectionTabs({ current }: { current: "review" | "quiz" }) {
   return (
-    <nav aria-label="복습 화면" className="glass-card mb-4 inline-flex gap-1 rounded-full p-1">
+    <nav aria-label="복습 화면" className="mb-4 inline-flex gap-1 rounded-[20px] bg-group p-1">
       {REVIEW_TABS.map(({ key, href, label }) => {
         const active = key === current;
         return (
@@ -78,8 +78,10 @@ export function ReviewSectionTabs({ current }: { current: "review" | "quiz" }) {
             href={href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "inline-flex min-h-10 items-center rounded-full px-4 text-[14px]",
-              active ? "bg-fg wght-600 text-bg" : "wght-500 text-fg-muted hover:text-fg",
+              "inline-flex min-h-11 items-center rounded-[16px] px-4 text-[15px]",
+              active
+                ? "bg-[var(--color-tile)] wght-620 text-fg"
+                : "wght-500 text-sub hover:text-fg",
             )}
           >
             {label}

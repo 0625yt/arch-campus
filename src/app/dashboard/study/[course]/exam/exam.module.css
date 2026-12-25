@@ -171,7 +171,7 @@
 }
 .section .primary,
 .primaryLink {
-  background: linear-gradient(#4a78f3, #2f63f0);
+  background: linear-gradient(#2f63f0, #2a59dc);
   color: #fff;
 }
 .section .primary:disabled {

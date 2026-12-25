@@ -11,26 +11,30 @@ const SCHOOL_DAYS: Weekday[] = ["MON", "TUE", "WED", "THU", "FRI"];
 
 export const WEEK_GRID = {
   /** Room for the hour numbers on the left. */
-  gutter: 24,
+  gutter: 26,
+  /** The open day is this many times as wide as a closed one. */
+  open: 1.6,
   nameSize: 12,
   nameLine: 15,
   /** Space around the text of a block, top and bottom together. */
   blockInset: 16,
-  minHour: 44,
-  maxHour: 76,
+  minHour: 50,
+  maxHour: 84,
   /** Grid width on the narrowest phone we support (360px). */
   narrowest: 320,
 } as const;
 
 export interface WeekColumn {
   weekday: Weekday;
-  /** Days from today's date to this column, within the Sunday-first week. */
+  /** Days from today's date to this column. Past the last class day, the next week shows. */
   offset: number;
   blocks: Array<{ course: CourseSlot; lane: number; laneCount: number }>;
 }
 
 export interface WeekGrid {
   columns: WeekColumn[];
+  /** The day to open first: today, or the next day with a class. */
+  focus: Weekday;
   hourStart: number;
   hourEnd: number;
   /** Pixels per hour, tall enough for every course name to show in full. */
@@ -76,19 +80,22 @@ export function buildWeekGrid(
   if (data.slots.length === 0) return null;
 
   const shown = WEEK.filter((d) => SCHOOL_DAYS.includes(d) || data.activeWeekdays.includes(d));
+  const last = WEEK.indexOf(shown[shown.length - 1]);
+  const week = last < todayIndex ? 7 : 0;
   const columns = shown.map((weekday) => ({
     weekday,
-    offset: WEEK.indexOf(weekday) - todayIndex,
+    offset: WEEK.indexOf(weekday) - todayIndex + week,
     blocks: layoutCourseSlots(data.slots.filter((s) => s.slot.weekday === weekday)),
   }));
 
-  const columnWidth = (WEEK_GRID.narrowest - WEEK_GRID.gutter) / columns.length;
+  const columnWidth =
+    (WEEK_GRID.narrowest - WEEK_GRID.gutter) / (columns.length - 1 + WEEK_GRID.open);
   let hourHeight: number = WEEK_GRID.minHour;
   for (const { blocks } of columns) {
     for (const { course, laneCount } of blocks) {
       const lines = nameLines(
         course.courseName,
-        columnWidth / laneCount - (laneCount > 1 ? 7 : 13),
+        columnWidth / laneCount - (laneCount > 1 ? 10 : 11),
       );
       const hours = (course.slot.endMinute - course.slot.startMinute) / 60;
       hourHeight = Math.max(
@@ -97,8 +104,11 @@ export function buildWeekGrid(
       );
     }
   }
+  const withClass = columns.filter((column) => column.blocks.length > 0);
+  const focus = withClass.find((column) => column.offset >= 0) ?? withClass[0];
   return {
     columns,
+    focus: focus.weekday,
     hourStart: data.hourStart,
     hourEnd: data.hourEnd,
     hourHeight: Math.min(WEEK_GRID.maxHour, Math.ceil(hourHeight)),

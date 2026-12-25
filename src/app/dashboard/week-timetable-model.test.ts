@@ -37,6 +37,16 @@ describe("buildWeekGrid", () => {
     expect(saturday?.columns.at(-1)?.weekday).toBe("SAT");
   });
 
+  it("opens today, or the next day with a class", () => {
+    const courses = [course("자료구조", ["월 09:00-10:30", "목 09:00-10:30"])];
+    expect(buildWeekGrid(courses, 1)?.focus).toBe("MON");
+    expect(buildWeekGrid(courses, 2)?.focus).toBe("THU");
+    expect(buildWeekGrid(courses, 5)?.focus).toBe("MON");
+    // On a Saturday without classes the coming week shows.
+    const saturday = buildWeekGrid(courses, 6);
+    expect([saturday?.focus, saturday?.columns[0].offset]).toEqual(["MON", 2]);
+  });
+
   it("grows the hour so a long name in a short class still fits", () => {
     const short = buildWeekGrid([course("자료구조", ["월 09:00-10:30"])], 1);
     expect(short?.hourHeight).toBe(WEEK_GRID.minHour);

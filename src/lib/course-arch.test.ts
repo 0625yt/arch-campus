@@ -10,6 +10,7 @@ import {
   archMask,
   archStage,
   archTone,
+  pileStone,
   shelfColumns,
   stoneMask,
 } from "./course-arch";
@@ -25,6 +26,12 @@ describe("course arch", () => {
     expect(archTone("x", "#9ebbaf")).toBe("green");
     expect(archTone("x", "#b0a2c7")).toBe("purple");
     expect(archTone("x", "#808080")).toBe("blue");
+  });
+
+  it("has a pile stone for every colour and size", () => {
+    for (const tone of Object.keys(ARCH_TONES) as ArchTone[])
+      for (const size of ["thin", "mid", "thick"] as const)
+        expect(existsSync(join("public", pileStone(tone, size)))).toBe(true);
   });
 
   it("keeps its own colours", () => {

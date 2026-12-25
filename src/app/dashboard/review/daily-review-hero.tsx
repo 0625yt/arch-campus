@@ -5,6 +5,8 @@ import ui from "@/components/group.module.css";
 import { archButton, archTone } from "@/lib/course-arch";
 import type { DailyReview } from "@/lib/daily-review";
 import styles from "./review.module.css";
+import type { ReviewCourse } from "./review-courses";
+import { ReviewPile } from "./review-pile";
 
 const dateFormat = new Intl.DateTimeFormat("ko-KR", {
   month: "long",
@@ -30,14 +32,17 @@ export function dailyMix(
 /** The one entry to "오늘 복습" at the top of the review page. */
 export function DailyReviewHero({
   course,
+  pile,
   daily,
   wrongCount,
   nextWrong,
   upcomingHref,
   allCoursesNote,
 }: {
-  /** The course with the most to review; its arch is the one missing a stone. */
+  /** The course with the most to review lends its colour. */
   course: { name: string; color?: string | null } | null;
+  /** Courses with questions today, the most first. */
+  pile: ReviewCourse[];
   daily: DailyReview;
   wrongCount: number;
   nextWrong: { title: string; quizId: string } | null;
@@ -56,7 +61,12 @@ export function DailyReviewHero({
         : null;
   return (
     <section aria-labelledby="daily-review-title" className={styles.hero}>
-      <CourseArch tone={tone} stage={4} loose={due || !!nextWrong} className={styles.arch} />
+      {due && pile.length > 0 ? (
+        <ReviewPile courses={pile} />
+      ) : (
+        // With the pile cleared, the stones stand as an arch again.
+        <CourseArch tone={tone} stage={4} loose={due || !!nextWrong} className={styles.arch} />
+      )}
       <h2 id="daily-review-title">
         {due ? `오늘 복습 ${daily.total}문제` : nextWrong ? nextWrong.title : "오늘 복습 끝"}
       </h2>

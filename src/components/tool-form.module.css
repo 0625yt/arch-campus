@@ -135,8 +135,8 @@ textarea.field {
   padding: 0 28px;
   border-radius: 20px;
   background: linear-gradient(
-    color-mix(in oklab, var(--fill, #2f63f0), white 7%),
-    var(--fill, #2f63f0)
+    var(--fill, #2f63f0),
+    color-mix(in oklab, var(--fill, #2f63f0), black 7%)
   );
   color: var(--ink, #fff);
   font-size: 17px;

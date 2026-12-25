@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { AppleShell } from "@/components/apple-shell";
 import { CourseArch } from "@/components/course-arch";
 import { PageHeader, ReviewSectionTabs } from "@/components/page-header";
+import plain from "@/components/plain.module.css";
 import {
   academicTermKey,
   academicTermLabel,
@@ -20,7 +21,8 @@ import { getAdminSupabase } from "@/lib/supabase/admin";
 import { groupLoopByTopic, type LoopTopic } from "@/lib/wrong-loop";
 import { DailyReviewHero } from "./daily-review-hero";
 import styles from "./review.module.css";
-import { ReviewShelf } from "./review-shelf";
+import { ReviewCourses } from "./review-courses";
+import { PILE_MAX } from "./review-pile";
 
 export const dynamic = "force-dynamic";
 
@@ -194,15 +196,27 @@ export default async function ReviewPage({
     return a && b ? compareAcademicTerms(a, b) : Number(!a) - Number(!b);
   });
 
-  /** Most to do today first; the first one lends its arch to the page. */
-  const folders = [...courseFolders]
-    .filter(([id]) => !termKey || termOf(id) === termKey)
-    .sort(
-      ([a, sa], [b, sb]) =>
-        sb.today - sa.today ||
-        sb.wrong - sa.wrong ||
-        courseName(a).localeCompare(courseName(b), "ko"),
-    );
+  /** Most to do today first. */
+  const folders = [...courseFolders].sort(
+    ([a, sa], [b, sb]) =>
+      sb.today - sa.today ||
+      sb.wrong - sa.wrong ||
+      courseName(a).localeCompare(courseName(b), "ko"),
+  );
+
+  const folderCourses = folders.map(([id, stats]) => ({
+    id,
+    href: reviewHref(termOf(id), id),
+    name: courseName(id),
+    color: known.get(id)?.color,
+    term: !termKey && sortedTerms.length > 1 ? termName(termOf(id)) : null,
+    ...stats,
+  }));
+  // Like the number above it, the pile holds every course, whichever term is open.
+  const pile = folderCourses.filter((course) => course.today > 0).slice(0, PILE_MAX);
+  const resting = folderCourses.filter(
+    (course) => !pile.includes(course) && matchesFolder(course.id),
+  );
 
   return (
     <AppleShell width="wide">
@@ -258,11 +272,8 @@ export default async function ReviewPage({
 
       {hasItems && !selected && (
         <DailyReviewHero
-          course={
-            folders[0]
-              ? { name: courseName(folders[0][0]), color: known.get(folders[0][0])?.color }
-              : null
-          }
+          course={folderCourses[0] ?? null}
+          pile={pile}
           daily={daily}
           wrongCount={items.length}
           nextWrong={nextWrong ? { title: nextWrong.title, quizId: nextWrong.quizId } : null}
@@ -275,35 +286,26 @@ export default async function ReviewPage({
         />
       )}
 
-      {!selected && hasItems && (
-        <section className="mt-7" aria-labelledby="review-folders-title">
-          <h2 id="review-folders-title" className="sr-only">
-            과목 골라 바로 복습
+      {!selected && resting.length > 0 && (
+        <section className={plain.section} aria-labelledby="review-folders-title">
+          <h2 id="review-folders-title" className={plain.title}>
+            {pile.length > 0 ? "다른 과목" : "과목"}
           </h2>
-          <ReviewShelf
-            items={folders.map(([id, stats]) => ({
-              id,
-              href: reviewHref(termOf(id), id),
-              name: courseName(id),
-              color: known.get(id)?.color,
-              term: !termKey && sortedTerms.length > 1 ? termName(termOf(id)) : null,
-              ...stats,
-            }))}
-          />
-          {!termKey && sortedTerms.length > 1 && (
-            <nav
-              aria-label="학기별로 보기"
-              className="mt-4 flex flex-wrap items-center gap-x-1 gap-y-1 px-1 text-[16px] text-fg-muted"
-            >
-              <span className="mr-1">학기별로 보기</span>
-              {sortedTerms.map((key) => (
-                <Link key={key} href={reviewHref(key)} className={textAction}>
-                  {termName(key)}
-                </Link>
-              ))}
-            </nav>
-          )}
+          <ReviewCourses courses={resting} />
         </section>
+      )}
+      {hasItems && !termKey && sortedTerms.length > 1 && (
+        <nav
+          aria-label="학기별로 보기"
+          className="mt-6 flex flex-wrap items-center gap-x-1 gap-y-1 px-1 text-[16px] text-fg-muted"
+        >
+          <span className="mr-1">학기별로 보기</span>
+          {sortedTerms.map((key) => (
+            <Link key={key} href={reviewHref(key)} className={textAction}>
+              {termName(key)}
+            </Link>
+          ))}
+        </nav>
       )}
 
       {selected && dueGroups.length > 0 && (

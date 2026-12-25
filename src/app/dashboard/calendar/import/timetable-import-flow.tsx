@@ -545,7 +545,7 @@ export function TimetableImportFlow({
               {savedSummary.courses}과목, 매주 반복 일정{" "}
               <span className="wght-620 text-[var(--color-apple-ink)]">
                 {savedSummary.events}개
-              </span>{" "}
+              </span>
               를 만들었어요
             </p>
           )}

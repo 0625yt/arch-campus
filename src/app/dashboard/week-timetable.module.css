@@ -1,92 +1,125 @@
-/* Apple Calendar's week, sized so five days and every course name fit a 360px phone. */
+/* Five days on a 360px phone: the open one is wide enough for a time and a room. */
 .timetable {
+  --hour: var(--hour-min);
+  --ease: 420ms cubic-bezier(0.32, 0.72, 0, 1);
   min-width: 0;
 }
 .head,
 .body {
   display: grid;
-  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  grid-template-columns: var(--days);
   padding-left: var(--gutter);
+  transition: grid-template-columns var(--ease);
 }
 .head {
-  padding-bottom: 10px;
+  padding-bottom: 8px;
 }
 .day {
-  display: grid;
-  justify-items: center;
-  gap: 3px;
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 4px;
+  min-width: 0;
   min-height: 44px;
-  align-content: center;
+  padding: 11px 0 0 6px;
   color: var(--color-sub);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 15px;
+  font-size: 14px;
+  font-weight: 450;
+  letter-spacing: -0.02em;
+  line-height: 24px;
+  white-space: nowrap;
 }
 .day b {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  color: var(--color-fg);
-  font-size: 17px;
+  color: inherit;
+  font-size: 15px;
   font-variant-numeric: tabular-nums;
-  font-weight: 500;
-  letter-spacing: -0.02em;
+  font-weight: 450;
 }
-.day[aria-current] {
+/* With a weekend class the date goes under the day. */
+.timetable[data-many] .day {
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  min-height: 52px;
+  padding: 0;
+}
+.day[aria-pressed="true"],
+.day[aria-pressed="true"] b {
   color: var(--color-fg);
+  font-weight: 700;
 }
+.day[aria-pressed="true"] {
+  font-size: 18px;
+  letter-spacing: -0.04em;
+}
+.day[aria-pressed="true"] b {
+  font-size: 18px;
+}
+.day[aria-current],
 .day[aria-current] b {
-  background: var(--color-fg);
-  color: var(--color-bg);
-  font-weight: 600;
+  color: var(--color-apple-action);
 }
 
 .body {
   position: relative;
-  margin-bottom: 8px;
+  height: calc(var(--hours) * var(--hour));
+  margin: 4px 0 16px;
 }
-.hour {
+.hour,
+.clock {
   position: absolute;
-  right: 0;
+  top: calc(var(--at) * var(--hour));
   left: 0;
-  height: 0;
   color: var(--color-sub);
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
-  line-height: 0;
+  letter-spacing: -0.02em;
+  line-height: 12px;
+  translate: 0 -50%;
 }
-.hour::after {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: var(--gutter);
-  height: 1px;
-  background: var(--color-rule);
-  content: "";
+.clock {
+  z-index: 1;
+  color: var(--color-apple-action);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: -0.06em;
 }
 .column {
   position: relative;
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .column > li {
   position: absolute;
-  padding: 2px 1.5px 1px;
+  top: calc(var(--at) * var(--hour));
+  height: calc(var(--long) * var(--hour));
+  padding: 2px;
 }
 
 .block {
   display: block;
   width: 100%;
   height: 100%;
-  padding: 6px 5px;
-  border-radius: 13px;
+  padding: 6px 3px 6px 4px;
+  border-radius: 14px;
   text-align: left;
+  transition:
+    transform 200ms,
+    opacity 200ms;
+}
+.block:active {
+  opacity: 0.65;
+  transform: scale(0.97);
+  transition-duration: 0s;
+}
+.block[data-open] {
+  padding: 8px 3px 8px 9px;
+  border-radius: 18px;
 }
 .block[data-narrow] {
-  padding-inline: 2px;
+  padding-inline: 3px;
 }
 .block[data-narrow] .name {
   font-size: 11px;
@@ -101,7 +134,7 @@
   overflow: hidden;
 }
 .name,
-.room {
+.meta {
   width: 100%;
   letter-spacing: -0.03em;
   word-break: keep-all;
@@ -109,34 +142,64 @@
 }
 .name {
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 560;
   line-height: 15px;
 }
-.room {
-  margin-top: 1px;
-  font-size: 11px;
+.block[data-open]:not([data-narrow]) .name {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.055em;
+  line-height: 18px;
+}
+.meta {
+  font-size: 12px;
   font-weight: 450;
-  line-height: 14px;
+  letter-spacing: -0.045em;
+  line-height: 16px;
 }
 .column > .nowLine {
-  right: 0;
-  left: 0;
+  right: -2px;
+  left: -2px;
   height: 2px;
   padding: 0;
   border-radius: 1px;
   background: var(--color-fg);
+  box-shadow: 0 0 0 1.5px var(--color-bg);
   pointer-events: none;
 }
+@media (max-width: 379px) {
+  .block[data-open]:not([data-narrow]) .name {
+    font-size: 14px;
+  }
+}
+.end {
+  display: none;
+}
 @media (min-width: 640px) {
+  .end {
+    display: inline;
+  }
+  .timetable {
+    --hour: max(var(--hour-min), 60px);
+  }
   .block {
-    padding: 8px 10px;
-    border-radius: 12px;
+    padding: 10px 11px;
+    border-radius: 18px;
+  }
+  .block[data-open] {
+    padding: 12px 15px;
+    border-radius: 22px;
   }
   .name {
     font-size: 14px;
     line-height: 18px;
   }
-  .room {
-    font-size: 12px;
+  .block[data-open]:not([data-narrow]) .name {
+    font-size: 18px;
+    line-height: 23px;
+  }
+  .meta {
+    font-size: 14px;
+    line-height: 19px;
   }
 }

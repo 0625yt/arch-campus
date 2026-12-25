@@ -11,13 +11,13 @@ import type { MemorySummary } from "@/lib/memory-curve";
 import { CourseSheet } from "./course-sheet";
 import { DayFlow } from "./day-flow";
 import { DeadlinesCard } from "./deadlines-card";
+import { EmptyTimetable } from "./empty-timetable";
 import styles from "./home.module.css";
 import { buildDeadlines, deriveNowState } from "./home-model";
 import { DayHeader, HomeLinks } from "./home-parts";
 import { MemoryCard } from "./memory-card";
 import { NowCard } from "./now-card";
 import { QuickCapture } from "./quick-capture";
-import { TimetableHero } from "./timetable-hero";
 import { WeekTimetable } from "./week-timetable";
 import { buildWeekGrid } from "./week-timetable-model";
 
@@ -108,14 +108,17 @@ export function DashboardClient({
           </div>
 
           <div className={styles.column}>
-            <div className="hidden h-[min(640px,calc(100vh-220px))] min-h-[480px] min-w-0 flex-col overflow-hidden lg:flex">
-              <TimetableHero
-                courses={courses}
-                now={now}
-                onPickCourse={setOpenCourse}
-                currentTerm={currentTerm}
-                timetableImportHref={timetableImportHref}
-              />
+            <div className="hidden min-w-0 lg:block">
+              {hasWeek ? (
+                <WeekTimetable
+                  courses={courses}
+                  now={now}
+                  currentTerm={currentTerm}
+                  onPickCourse={setOpenCourse}
+                />
+              ) : (
+                <EmptyTimetable importHref={timetableImportHref} />
+              )}
             </div>
             <MemoryCard courses={memory.courses} />
             <div className="sm:hidden">
