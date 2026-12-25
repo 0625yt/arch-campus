@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { SoftLoader } from "@/components/soft-loader";
 import { validateEventRange } from "@/lib/calendar-event-time";
 import {
   type CalendarRepeatFrequency,
@@ -950,20 +951,7 @@ function MicIcon({ active }: { active: boolean }) {
 }
 
 function Spinner() {
-  return (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 16 16"
-      fill="none"
-      aria-hidden
-      className="animate-spin"
-    >
-      <title>아이콘</title>
-      <circle cx="8" cy="8" r="6" stroke="currentColor" strokeOpacity="0.3" strokeWidth="2" />
-      <path d="M14 8a6 6 0 0 0-6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
+  return <SoftLoader size={13} />;
 }
 
 /** 자유 문장에 "글로컬 영어" 같은 강의명이 포함되면 자동 매칭. */

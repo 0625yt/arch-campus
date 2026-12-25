@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { OperationReport } from "@/components/operation-report";
 import { Arrow } from "@/components/primitives";
 import { QuizCompositionEditor } from "@/components/quiz-composition-editor";
+import { SoftLoader } from "@/components/soft-loader";
 import { clientErrorMessage } from "@/lib/client-error";
 import { effectiveExamComposition, effectiveExamRequest } from "@/lib/course-exam";
 import { useJob } from "@/lib/hooks/use-job";
@@ -828,12 +829,7 @@ function expectedGenerationTime(count: number): string {
 }
 
 function Spinner() {
-  return (
-    <span
-      aria-hidden="true"
-      className="inline-block h-3 w-3 animate-spin rounded-full border-[1.5px] border-[var(--color-apple-muted)]/40 border-t-[var(--color-apple-ink)]"
-    />
-  );
+  return <SoftLoader size={12} className="text-[var(--color-apple-ink)]" />;
 }
 
 function FieldGroup({

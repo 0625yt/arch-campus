@@ -1,9 +1,10 @@
 "use client";
 
-import { CloudUpload, FileCheck2, LoaderCircle } from "lucide-react";
+import { CloudUpload, FileCheck2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type ChangeEvent, type DragEvent, useRef, useState } from "react";
 import { pingSidebarCourses } from "@/components/sidebar";
+import { SoftLoader } from "@/components/soft-loader";
 import { pingActiveJobs } from "@/lib/hooks/use-active-jobs";
 import { MATERIAL_EXTENSIONS, validateMaterialUpload } from "@/lib/upload-policy";
 import { cn } from "@/lib/utils";
@@ -208,7 +209,7 @@ export function ReplaceFailedMaterial({
           onClick={replaceFile}
           className="mt-3 inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-full bg-accent px-3.5 text-[12px] wght-620 text-on-accent transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35 sm:mt-0"
         >
-          {busy && <LoaderCircle size={14} className="animate-spin" />}
+          {busy && <SoftLoader size={14} />}
           {busy ? "교체하는 중" : "새 파일로 교체"}
         </button>
       </fieldset>

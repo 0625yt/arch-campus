@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
+import { SoftLoader } from "@/components/soft-loader";
 import { friendlyAuthError } from "@/lib/auth-errors";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
@@ -93,7 +94,7 @@ export function ForgotPanel() {
         style={{ letterSpacing: "-0.012em" }}
       >
         {status === "sending" ? (
-          <span className="inline-block h-4 w-4 animate-spin rounded-full border-[1.5px] border-white/30 border-t-white" />
+          <SoftLoader size={16} className="text-white" />
         ) : (
           "재설정 링크 보내기"
         )}

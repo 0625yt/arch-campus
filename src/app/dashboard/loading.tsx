@@ -24,14 +24,14 @@ export default function DashboardLoading() {
       {/* 통계 4칸 */}
       <div className="mt-10 grid grid-cols-2 gap-3 sm:mt-12 sm:grid-cols-4">
         {["first", "second", "third", "fourth"].map((slot) => (
-          <SkeletonBlock key={slot} className="h-[88px] rounded-[14px]" />
+          <SkeletonBlock key={slot} className="h-[88px] rounded-[22px]" />
         ))}
       </div>
 
       {/* 카드 그리드 */}
       <div className="mt-10 grid gap-3 sm:mt-12 sm:grid-cols-2">
         {["first", "second", "third", "fourth"].map((slot) => (
-          <SkeletonBlock key={slot} className="h-[180px] rounded-[18px]" />
+          <SkeletonBlock key={slot} className="h-[180px] rounded-[28px]" />
         ))}
       </div>
     </div>
@@ -41,7 +41,7 @@ export default function DashboardLoading() {
 function SkeletonBlock({ className }: { className: string }) {
   return (
     <div
-      className={`animate-pulse rounded-md bg-[var(--color-apple-pearl)] ${className}`}
+      className={`soft-skeleton rounded-[14px] bg-[var(--color-apple-pearl)] ${className}`}
       aria-hidden
     />
   );

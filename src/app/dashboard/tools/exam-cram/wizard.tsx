@@ -1,6 +1,7 @@
 "use client";
 
 import { cloneElement, isValidElement, type ReactElement, useId, useMemo, useState } from "react";
+import { SoftLoader } from "@/components/soft-loader";
 import { WizardWatermark } from "@/components/wizard-shell";
 import { clientErrorMessage } from "@/lib/client-error";
 import { useJob } from "@/lib/hooks/use-job";
@@ -837,12 +838,7 @@ function CheckBox({ checked }: { checked: boolean }) {
 }
 
 function Spinner() {
-  return (
-    <span
-      aria-hidden
-      className="inline-block h-3 w-3 animate-spin rounded-full border-[1.5px] border-white/40 border-t-white"
-    />
-  );
+  return <SoftLoader size={12} className="text-white" />;
 }
 
 function PriorityBadge({ priority }: { priority: "high" | "mid" | "low" }) {

@@ -1,17 +1,9 @@
 "use client";
 
-import {
-  ArrowRight,
-  Check,
-  ChevronDown,
-  FileText,
-  LoaderCircle,
-  Paperclip,
-  Presentation,
-  X,
-} from "lucide-react";
+import { ArrowRight, Check, ChevronDown, FileText, Paperclip, Presentation, X } from "lucide-react";
 import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { SoftLoader } from "@/components/soft-loader";
 import type { ChatPlanT } from "@/lib/assignment-chat";
 import { findAssignmentDeadline } from "@/lib/assignment-deadline";
 import { REPORT_TYPES, type ReportType } from "@/lib/assignment-types";
@@ -50,7 +42,6 @@ import {
   saveAssignment,
   syncAssignmentState,
 } from "./assignment-storage";
-
 import { AssignmentDeadline } from "./deadline";
 
 type Role = AssignmentPdfWithRole["role"];
@@ -1401,7 +1392,7 @@ export function AssignmentWorkspace({
         )}
         {busy && (
           <p role="status" className="mt-4 flex items-center gap-2 text-sm">
-            <LoaderCircle className="motion-safe:animate-spin" size={16} aria-hidden />
+            <SoftLoader size={16} />
             {busy}…
           </p>
         )}
@@ -1603,9 +1594,7 @@ function AssignmentJob({
         {file} {extension}
       </h3>
       <p className="mt-1 flex items-center gap-2 break-words text-sm text-fg-muted" role="status">
-        {!error && !stopped && job?.status !== "done" && (
-          <LoaderCircle className="motion-safe:animate-spin" size={14} aria-hidden />
-        )}
+        {!error && !stopped && job?.status !== "done" && <SoftLoader size={14} />}
         {status}
       </p>
       {stopped ? (

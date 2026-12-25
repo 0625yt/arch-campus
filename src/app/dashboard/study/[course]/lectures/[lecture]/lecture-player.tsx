@@ -1,7 +1,8 @@
 "use client";
 
-import { FileAudio, Loader2, Pause, Play } from "lucide-react";
+import { FileAudio, Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { SoftLoader } from "@/components/soft-loader";
 import { formatClock, type LectureBookmarkT, type LectureNotes } from "@/lib/lecture-recording";
 import { loadLectureAudio, loadLecturePeaks, saveLectureAudio } from "@/lib/lecture-store";
 
@@ -579,7 +580,7 @@ export function LecturePlayer({
             aria-label={player.playing ? "일시정지" : "재생"}
           >
             {player.status === "loading" ? (
-              <Loader2 size={20} className="animate-spin" aria-hidden />
+              <SoftLoader size={20} />
             ) : player.playing ? (
               <Pause size={20} fill="currentColor" strokeWidth={0} aria-hidden />
             ) : (

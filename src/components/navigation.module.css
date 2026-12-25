@@ -56,6 +56,7 @@
 }
 
 .desktopNav {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -67,6 +68,7 @@
 
 .desktopTab {
   position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -79,10 +81,7 @@
   font-weight: 560;
   letter-spacing: -0.02em;
   white-space: nowrap;
-  transition:
-    color 180ms ease-out,
-    background 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 220ms ease-out;
+  transition: color 180ms ease-out;
 }
 
 /* Keep a 44px hit area while the visible pill stays compact. */
@@ -96,16 +95,53 @@
   color: var(--color-fg);
 }
 
-.desktopTab.activeTab {
+.desktopTab[data-lit] {
+  color: var(--color-fg);
+}
+
+/* The leading edge springs ahead and the trailing edge follows: the pill stretches as it moves. */
+.desktopPill,
+.mobilePill {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.desktopPill[data-ready],
+.mobilePill[data-ready] {
+  opacity: 1;
+  transition:
+    left 520ms var(--spring-soft),
+    right 520ms var(--spring-soft),
+    opacity 180ms ease-out;
+}
+
+.desktopPill[data-toward="right"],
+.mobilePill[data-toward="right"] {
+  transition-duration: 620ms, 400ms, 180ms;
+}
+
+.desktopPill[data-toward="left"],
+.mobilePill[data-toward="left"] {
+  transition-duration: 400ms, 620ms, 180ms;
+}
+
+.desktopPill[data-hidden],
+.mobilePill[data-hidden] {
+  opacity: 0;
+}
+
+.desktopPill {
+  top: 3px;
+  bottom: 3px;
+  border-radius: 999px;
   background: var(--color-bg);
   box-shadow:
     0 1px 2px rgb(0 0 0 / 6%),
-    0 2px 8px rgb(0 0 0 / 5%);
-  color: var(--color-fg);
-  font-weight: 680;
+    0 3px 10px rgb(0 0 0 / 7%);
 }
 
-html[data-theme="dark"] .desktopTab.activeTab {
+html[data-theme="dark"] .desktopPill {
   background: rgb(255 255 255 / 12%);
 }
 
@@ -175,7 +211,7 @@ html[data-theme="dark"] .desktopTab.activeTab {
   border-radius: 12px;
   background: var(--color-bg);
   box-shadow: 0 8px 28px -12px rgb(20 20 20 / 18%);
-  animation: menu-reveal 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: menu-reveal 420ms var(--spring-soft) both;
   transform-origin: top right;
 }
 
@@ -264,19 +300,19 @@ html[data-theme="dark"] .desktopTab.activeTab {
   right: 12px;
   bottom: calc(10px + env(safe-area-inset-bottom));
   left: 12px;
-  border: 1px solid color-mix(in srgb, var(--color-line-strong) 60%, transparent);
-  border-radius: 28px;
-  background: color-mix(in srgb, var(--color-bg) 84%, transparent);
+  border: 1px solid var(--lens-rim);
+  border-radius: 31px;
+  background: var(--lens-bg);
   backdrop-filter: blur(28px) saturate(190%);
-  box-shadow:
-    0 10px 30px -12px rgb(0 0 0 / 22%),
-    0 1px 0 rgb(255 255 255 / 40%) inset;
+  box-shadow: var(--lens-shadow);
 }
 
 .mobileTabs {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: stretch;
-  height: 60px;
+  height: 62px;
   padding: 5px;
 }
 
@@ -287,7 +323,7 @@ html[data-theme="dark"] .desktopTab.activeTab {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 2px;
   min-height: 44px;
   height: 100%;
   color: var(--color-fg-muted);
@@ -297,40 +333,22 @@ html[data-theme="dark"] .desktopTab.activeTab {
   transition: color 180ms ease-out;
 }
 
-.mobileTab::before {
-  position: absolute;
-  inset: 0 2px;
-  z-index: -1;
-  border-radius: 22px;
-  background: var(--color-accent-soft);
-  content: "";
-  opacity: 0;
-  transform: scale(0.85);
-  transition:
-    opacity 200ms ease-out,
-    transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+.mobilePill {
+  z-index: 0;
+  top: 5px;
+  bottom: 5px;
+  border-radius: 26px;
+  background: color-mix(in srgb, var(--color-fg) 7%, transparent);
 }
 
-.mobileTab svg {
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.mobileTab[aria-current="page"] {
+.mobileTab[data-lit] {
   color: var(--color-accent);
   font-weight: 700;
 }
 
-.mobileTab[aria-current="page"]::before {
-  opacity: 1;
-  transform: scale(1);
-}
-
-.mobileTab[aria-current="page"] svg {
-  transform: translateY(-1px);
-}
-
-.mobileTab:active {
-  transform: scale(0.96);
+/* The icon hops once when its menu is chosen. */
+.mobileTab[data-lit] svg {
+  animation: icon-hop 520ms ease-out;
 }
 
 @media (min-width: 1024px) {
@@ -362,18 +380,37 @@ html[data-theme="dark"] .desktopTab.activeTab {
   .desktopTab::after,
   .avatar,
   .profilePanel,
+  .desktopPill,
+  .mobilePill,
   .mobileTab,
-  .mobileTab::before,
   .mobileTab svg {
     animation: none;
     transition: none;
   }
 }
 
+@keyframes icon-hop {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  22% {
+    transform: translateY(1.5px) scale(1.14, 0.84);
+  }
+  50% {
+    transform: translateY(-3px) scale(0.93, 1.1);
+  }
+  74% {
+    transform: translateY(0) scale(1.06, 0.95);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
 @keyframes menu-reveal {
   from {
     opacity: 0;
-    transform: translateY(-5px) scale(0.985);
+    transform: translateY(-6px) scale(0.94);
   }
   to {
     opacity: 1;

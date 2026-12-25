@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef } from "react";
+import { SoftLoader } from "@/components/soft-loader";
 import { useActiveJobs } from "@/lib/hooks/use-active-jobs";
 
 /**
@@ -48,10 +49,7 @@ export function SummaryLoading({
     <section className={className}>
       <div className="elev-1 rounded-[18px] bg-white px-7 py-12 sm:px-10 sm:py-16">
         <div className="flex items-center gap-3">
-          <span
-            aria-hidden
-            className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--color-apple-hairline)] border-t-[var(--color-apple-action)]"
-          />
+          <SoftLoader size={20} className="text-[var(--color-apple-action)]" />
           <p className="text-[13px] wght-560 text-[var(--color-apple-muted)]">요약 만드는 중</p>
         </div>
         <p

@@ -14,6 +14,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { BrandMark } from "@/components/brand-mark";
 import { SearchTrigger } from "@/components/search-trigger";
+import { SoftIndicator, useTappedPath } from "@/components/soft-indicator";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 import styles from "./navigation.module.css";
@@ -50,6 +51,8 @@ export function isNavActive(pathname: string, href: string) {
 export function GlobalTopbar({ activePath }: { activePath?: string } = {}) {
   const routePath = usePathname();
   const pathname = activePath ?? routePath;
+  const { path, onTap } = useTappedPath(pathname);
+  const lit = NAV.findIndex(({ href }) => isNavActive(path, href));
 
   return (
     <header
@@ -59,19 +62,20 @@ export function GlobalTopbar({ activePath }: { activePath?: string } = {}) {
       <div className={styles.desktopInner}>
         <BrandLink />
         <nav aria-label="주 메뉴" className={styles.desktopNav}>
-          {NAV.map(({ href, label }) => {
-            const active = isNavActive(pathname, href);
-            return (
-              <Link
-                key={href}
-                href={href}
-                aria-current={active ? "page" : undefined}
-                className={cn(styles.desktopTab, active && styles.activeTab)}
-              >
-                {label}
-              </Link>
-            );
-          })}
+          {NAV.map(({ href, label }, index) => (
+            <Link
+              key={href}
+              href={href}
+              aria-current={isNavActive(pathname, href) ? "page" : undefined}
+              data-soft-tab
+              data-lit={index === lit || undefined}
+              onClick={onTap(href)}
+              className={styles.desktopTab}
+            >
+              {label}
+            </Link>
+          ))}
+          <SoftIndicator index={lit} className={styles.desktopPill} />
         </nav>
         <div className={styles.actions}>
           <SearchTrigger variant="compact" />

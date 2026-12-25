@@ -101,8 +101,8 @@
 }
 .miniBar {
   display: block;
-  height: 5px;
-  border-radius: 3px;
+  height: 8px;
+  border-radius: 4px;
   background: var(--rail-track, rgb(127 127 127 / 0.16));
 }
 .miniStep.done {

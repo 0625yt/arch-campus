@@ -12,7 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
  *   2) pathname/searchParams가 바뀌면 complete (전환 끝)
  *   3) 같은 URL이거나 modifier+click이면 무시
  *
- * 디자인 — Apple 톤: 코발트 그라데이션, 2px 두께, 위에서 stick.
+ * 디자인 — 도톰한 알약 막대가 스프링으로 차오른다. 120ms 안에 끝나는 이동에는 보이지 않는다.
  */
 export function NavigationProgress() {
   const pathname = usePathname();
@@ -54,7 +54,7 @@ export function NavigationProgress() {
     fadeTimerRef.current = setTimeout(() => {
       setVisible(false);
       setProgress(0);
-    }, 240);
+    }, 420);
   }, [clearTimers]);
 
   // 1) 클릭 캡처 — 같은 origin, 새 URL이면 start
@@ -109,20 +109,8 @@ export function NavigationProgress() {
   if (!visible && progress === 0) return null;
 
   return (
-    <div
-      aria-hidden
-      className="pointer-events-none fixed inset-x-0 top-0 z-[100] h-[2px]"
-      style={{ opacity: visible ? 1 : 0, transition: "opacity 180ms var(--ease-out)" }}
-    >
-      <div
-        className="h-full origin-left"
-        style={{
-          width: `${progress}%`,
-          background: "linear-gradient(90deg, #0071e3 0%, #4f7be8 60%, #8e7ee0 100%)",
-          boxShadow: "0 0 8px rgba(0, 113, 227, 0.4)",
-          transition: "width 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms var(--ease-out)",
-        }}
-      />
+    <div aria-hidden className="route-progress" data-visible={visible || undefined}>
+      <span style={{ translate: `${progress - 100}% 0` }} />
     </div>
   );
 }

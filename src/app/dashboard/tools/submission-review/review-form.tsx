@@ -1,7 +1,8 @@
 "use client";
 
-import { ClipboardCheck, FileUp, LoaderCircle } from "lucide-react";
+import { ClipboardCheck, FileUp } from "lucide-react";
 import { useId, useState } from "react";
+import { SoftLoader } from "@/components/soft-loader";
 import { downloadAssignment } from "@/lib/assignment-export";
 import {
   MAX_SUBMISSION_CHARS,
@@ -178,11 +179,7 @@ export function SubmissionReviewForm({
           disabled={busy || !valid || !canReview}
           className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-4 text-sm wght-650 text-on-accent disabled:opacity-50"
         >
-          {busy ? (
-            <LoaderCircle className="motion-safe:animate-spin" size={16} aria-hidden />
-          ) : (
-            <ClipboardCheck size={16} aria-hidden />
-          )}
+          {busy ? <SoftLoader size={16} /> : <ClipboardCheck size={16} aria-hidden />}
           {busy ? "조건과 본문 대조 중…" : "제출 전 점검"}
         </button>
       </form>

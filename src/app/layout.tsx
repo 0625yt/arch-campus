@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { PwaStatus } from "@/components/pwa-status";
+import { SoftPress } from "@/components/soft-motion";
 // Self-hosted Pretendard (OFL 1.1, license in the file header): unicode-range
 // subsets load on demand, with no third-party CDN on the critical path.
 import "./fonts/pretendard/pretendard.css";
@@ -108,6 +109,7 @@ export default function RootLayout({
       <body className="min-h-full">
         {children}
         <PwaStatus />
+        <SoftPress />
       </body>
     </html>
   );

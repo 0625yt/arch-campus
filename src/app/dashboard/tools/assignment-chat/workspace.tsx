@@ -5,7 +5,6 @@ import {
   ChevronDown,
   Copy,
   FileText,
-  LoaderCircle,
   MessageSquare,
   Paperclip,
   Plus,
@@ -26,6 +25,7 @@ import {
   useState,
 } from "react";
 import { OwnWordsField, useOwnWords } from "@/components/own-words";
+import { SoftLoader } from "@/components/soft-loader";
 import { WizardReferences } from "@/components/wizard-draft";
 import { AiDraftNotice, RewriteInOwnWordsButton } from "@/components/wizard-shell";
 import {
@@ -68,7 +68,7 @@ import { AssignmentStartContext } from "../assignment/assignment-storage";
 // them on demand keeps every wizard's result card and schemas out of each tool page's first load.
 const LazyLoading = () => (
   <p role="status" className="flex items-center gap-2 py-3 text-sm text-fg-muted">
-    <LoaderCircle size={16} aria-hidden className="motion-safe:animate-spin" /> 불러오는 중이에요.
+    <SoftLoader size={16} /> 불러오는 중이에요.
   </p>
 );
 type LazyLoader<P> = () => Promise<ComponentType<P>>;
@@ -772,8 +772,7 @@ export function AssignmentChat({
               role="status"
               className="native-card flex items-center gap-2 p-5 text-sm text-fg-muted"
             >
-              <LoaderCircle size={16} aria-hidden className="motion-safe:animate-spin" /> 대화를
-              불러오는 중이에요.
+              <SoftLoader size={16} /> 대화를 불러오는 중이에요.
             </p>
           ) : handoff ? (
             <div>
@@ -1089,7 +1088,7 @@ export function AssignmentChat({
                 )}
                 {busy && (
                   <p role="status" className="flex items-center gap-2 text-sm">
-                    <LoaderCircle size={16} className="motion-safe:animate-spin" aria-hidden />
+                    <SoftLoader size={16} />
                     {busy}…
                   </p>
                 )}

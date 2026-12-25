@@ -1,9 +1,10 @@
 "use client";
 
-import { AudioLines, Loader2, Mic, Upload } from "lucide-react";
+import { AudioLines, Mic, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { LectureUploadCard, useLectureUpload } from "@/components/lecture-upload-status";
+import { SoftLoader } from "@/components/soft-loader";
 import {
   type FinishedRecording,
   liveTranscriptSupported,
@@ -562,7 +563,7 @@ export function LectureRecorder({
           >
             <span className="grid h-[92px] w-[92px] place-items-center rounded-full bg-[#FF3B30] text-white">
               {recorder.state === "starting" ? (
-                <Loader2 size={34} className="animate-spin" aria-hidden />
+                <SoftLoader size={34} />
               ) : (
                 <Mic size={36} aria-hidden />
               )}
@@ -622,11 +623,7 @@ export function LectureRecorder({
           onClick={() => fileRef.current?.click()}
           className={`inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full px-6 text-[16px] wght-600 transition-transform active:scale-[0.97] disabled:opacity-60 ${inApp ? "bg-fg/[0.07] text-fg" : "w-full max-w-[340px] bg-accent text-on-accent"}`}
         >
-          {opening ? (
-            <Loader2 size={18} className="animate-spin" aria-hidden />
-          ) : (
-            <Upload size={18} aria-hidden />
-          )}
+          {opening ? <SoftLoader size={18} /> : <Upload size={18} aria-hidden />}
           {opening ? "파일 여는 중" : "파일 고르기"}
         </button>
         {!inApp ? (

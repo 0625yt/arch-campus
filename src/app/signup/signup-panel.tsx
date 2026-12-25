@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import { SoftLoader } from "@/components/soft-loader";
 import { friendlyAuthError } from "@/lib/auth-errors";
 import { safeAuthRedirect } from "@/lib/auth-redirect";
 import { getDesktopBridge } from "@/lib/desktop-bridge";
@@ -289,14 +290,10 @@ function GoogleIcon() {
 
 function Spinner({ light = false }: { light?: boolean }) {
   return (
-    <span
-      role="status"
-      aria-label="처리 중"
-      className={`inline-block h-4 w-4 animate-spin rounded-full border-[1.5px] ${
-        light
-          ? "border-white/30 border-t-white"
-          : "border-[var(--color-apple-hairline)] border-t-[var(--color-apple-ink)]"
-      }`}
+    <SoftLoader
+      size={16}
+      label="처리 중"
+      className={light ? "text-white" : "text-[var(--color-apple-ink)]"}
     />
   );
 }

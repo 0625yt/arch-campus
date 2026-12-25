@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { OperationReport } from "@/components/operation-report";
+import { SoftLoader } from "@/components/soft-loader";
 import { clientErrorMessage } from "@/lib/client-error";
 import { useJob } from "@/lib/hooks/use-job";
 import type { SummaryStyle } from "@/lib/material-policy";
@@ -123,11 +124,5 @@ export function SummarizeNowButton({
 }
 
 function Spinner() {
-  return (
-    <span
-      role="status"
-      aria-label="진행 중"
-      className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-[1.5px] border-white/40 border-t-white"
-    />
-  );
+  return <SoftLoader size={14} label="진행 중" className="text-white" />;
 }

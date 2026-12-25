@@ -1,6 +1,7 @@
 "use client";
 
 import { cloneElement, isValidElement, type ReactElement, useId, useState } from "react";
+import { SoftLoader } from "@/components/soft-loader";
 import { WizardWatermark } from "@/components/wizard-shell";
 import { clientErrorMessage } from "@/lib/client-error";
 import { useJob } from "@/lib/hooks/use-job";
@@ -586,12 +587,7 @@ function SecondaryButton({
 }
 
 function Spinner() {
-  return (
-    <span
-      aria-hidden
-      className="inline-block h-3 w-3 animate-spin rounded-full border-[1.5px] border-white/40 border-t-white"
-    />
-  );
+  return <SoftLoader size={12} className="text-white" />;
 }
 
 function WeightBadge({ weight }: { weight: ChecklistRequirementT["weight"] }) {

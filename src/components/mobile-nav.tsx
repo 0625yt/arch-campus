@@ -1,20 +1,21 @@
 "use client";
 
-import { BookOpen, CalendarDays, Home, RotateCcw, Wrench } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BrandLink, isNavActive, ProfileMenu } from "@/components/global-topbar";
+import { CalendarIcon, HomeIcon, ReviewIcon, StudyIcon, ToolsIcon } from "@/components/menu-icons";
 import { SearchTrigger } from "@/components/search-trigger";
+import { SoftIndicator, useTappedPath } from "@/components/soft-indicator";
 import { cn } from "@/lib/utils";
 import styles from "./navigation.module.css";
 
 // Same five destinations as the desktop bar; 내 문제 is a tab inside 복습.
 const NAV = [
-  { href: "/dashboard", label: "홈", Icon: Home },
-  { href: "/dashboard/study", label: "공부", Icon: BookOpen },
-  { href: "/dashboard/review", label: "복습", Icon: RotateCcw },
-  { href: "/dashboard/calendar", label: "일정", Icon: CalendarDays },
-  { href: "/dashboard/tools", label: "도구", Icon: Wrench },
+  { href: "/dashboard", label: "홈", Icon: HomeIcon },
+  { href: "/dashboard/study", label: "공부", Icon: StudyIcon },
+  { href: "/dashboard/review", label: "복습", Icon: ReviewIcon },
+  { href: "/dashboard/calendar", label: "일정", Icon: CalendarIcon },
+  { href: "/dashboard/tools", label: "도구", Icon: ToolsIcon },
 ] as const;
 
 export function MobileTopbar() {
@@ -36,26 +37,28 @@ export function MobileTopbar() {
 
 export function MobileTabBar() {
   const pathname = usePathname();
+  const { path, onTap } = useTappedPath(pathname);
+  const lit = NAV.findIndex(({ href }) => isNavActive(path, href));
 
   return (
     <nav aria-label="주 메뉴" className={cn(styles.mobileTabBar, "z-30 md:hidden")}>
       <ul className={styles.mobileTabs}>
-        {NAV.map(({ href, label, Icon }) => {
-          const active = isNavActive(pathname, href);
-          return (
-            <li key={href} className="min-w-0 flex-1">
-              <Link
-                href={href}
-                className={styles.mobileTab}
-                aria-current={active ? "page" : undefined}
-              >
-                <Icon aria-hidden size={20} strokeWidth={active ? 2.1 : 1.7} />
-                <span>{label}</span>
-              </Link>
-            </li>
-          );
-        })}
+        {NAV.map(({ href, label, Icon }, index) => (
+          <li key={href} className="min-w-0 flex-1" data-soft-tab>
+            <Link
+              href={href}
+              className={styles.mobileTab}
+              aria-current={isNavActive(pathname, href) ? "page" : undefined}
+              data-lit={index === lit || undefined}
+              onClick={onTap(href)}
+            >
+              <Icon />
+              <span>{label}</span>
+            </Link>
+          </li>
+        ))}
       </ul>
+      <SoftIndicator index={lit} className={styles.mobilePill} />
     </nav>
   );
 }

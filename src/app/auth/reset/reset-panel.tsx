@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
+import { SoftLoader } from "@/components/soft-loader";
 import { friendlyAuthError } from "@/lib/auth-errors";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
@@ -55,7 +56,7 @@ export function ResetPanel() {
   if (sessionReady === "checking") {
     return (
       <div className="mt-10 flex justify-center">
-        <span className="inline-block h-5 w-5 animate-spin rounded-full border-[1.5px] border-[var(--color-apple-hairline)] border-t-[var(--color-apple-ink)]" />
+        <SoftLoader size={20} className="text-[var(--color-apple-ink)]" />
       </div>
     );
   }
@@ -121,11 +122,7 @@ export function ResetPanel() {
         className="mt-2 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-accent text-[15px] wght-620 text-on-accent shadow-[0_2px_8px_rgba(29,78,216,0.18)] transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-60"
         style={{ letterSpacing: "-0.012em" }}
       >
-        {loading ? (
-          <span className="inline-block h-4 w-4 animate-spin rounded-full border-[1.5px] border-white/30 border-t-white" />
-        ) : (
-          "비밀번호 바꾸고 들어가기"
-        )}
+        {loading ? <SoftLoader size={16} className="text-white" /> : "비밀번호 바꾸고 들어가기"}
       </button>
 
       {errorMsg && (

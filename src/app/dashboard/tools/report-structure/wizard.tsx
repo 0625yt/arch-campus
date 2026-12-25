@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Kbd } from "@/components/primitives";
+import { SoftLoader } from "@/components/soft-loader";
 import {
   type AssignmentEditor,
   WizardDraft,
@@ -1164,12 +1165,7 @@ function CheckBox({ checked }: { checked: boolean }) {
 }
 
 function Spinner() {
-  return (
-    <span
-      aria-hidden
-      className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-[1.5px] border-[var(--color-apple-action)]/30 border-t-[var(--color-apple-action)]"
-    />
-  );
+  return <SoftLoader size={14} className="text-[var(--color-apple-action)]" />;
 }
 
 function CheckIcon() {

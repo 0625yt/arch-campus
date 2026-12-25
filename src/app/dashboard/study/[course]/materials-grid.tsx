@@ -1,20 +1,12 @@
 "use client";
 
-import {
-  Check,
-  CheckCheck,
-  ChevronRight,
-  FileText,
-  LoaderCircle,
-  Plus,
-  Search,
-  X,
-} from "lucide-react";
+import { Check, CheckCheck, ChevronRight, FileText, Plus, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { pingSidebarCourses } from "@/components/sidebar";
+import { SoftLoader } from "@/components/soft-loader";
 import { clientErrorMessage } from "@/lib/client-error";
 import type { CourseMaterialItem } from "@/lib/data/materials";
 import { useActiveJobs } from "@/lib/hooks/use-active-jobs";
@@ -472,7 +464,7 @@ function PendingCard({ title }: { title: string }) {
   return (
     <div aria-busy="true" className={styles.pendingCard}>
       <div className={styles.pendingLabel}>
-        <LoaderCircle size={17} aria-hidden /> 생성 중
+        <SoftLoader size={17} /> 생성 중
       </div>
       <h3>{title}</h3>
       <p>자료를 분석하고 있어요</p>

@@ -8,6 +8,7 @@ import { LectureUploadStrip } from "@/components/lecture-upload-status";
 import { MenuSky } from "@/components/menu-sky";
 import { MobileTabBar, MobileTopbar } from "@/components/mobile-nav";
 import { NavigationProgress } from "@/components/navigation-progress";
+import { RouteMotion } from "@/components/soft-motion";
 import { tryGetOwnerId } from "@/lib/auth";
 import { ensureConsent } from "@/lib/data/consent";
 import { getProfile } from "@/lib/data/profile";
@@ -31,6 +32,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <Suspense fallback={null}>
         <NavigationProgress />
       </Suspense>
+      <RouteMotion />
       <GlobalTopbar />
       <MobileTopbar />
       <LectureUploadStrip />

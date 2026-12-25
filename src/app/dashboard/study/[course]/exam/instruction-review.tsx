@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, LoaderCircle, Paperclip } from "lucide-react";
+import { ArrowRight, Paperclip } from "lucide-react";
 import {
   type FormEvent,
   type ReactNode,
@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 import { QuizCompositionEditor } from "@/components/quiz-composition-editor";
+import { SoftLoader } from "@/components/soft-loader";
 import { TypeInText } from "@/components/type-in-text";
 import { clientErrorMessage } from "@/lib/client-error";
 import { ANSWER_FORMATS, type ExamMaterial } from "@/lib/course-exam";
@@ -233,11 +234,7 @@ export function InstructionReview({
       <div className={styles.importActions}>
         <button type="submit" className={styles.primary} disabled={disabled || busy}>
           {busy ? "분석 중…" : "공지 분석하기"}
-          {busy ? (
-            <LoaderCircle size={16} className="motion-safe:animate-spin" aria-hidden />
-          ) : (
-            <ArrowRight size={16} aria-hidden />
-          )}
+          {busy ? <SoftLoader size={16} /> : <ArrowRight size={16} aria-hidden />}
         </button>
         <label htmlFor={fileId} className={styles.fileUpload}>
           <Paperclip size={16} aria-hidden /> <span className="sr-only">파일 첨부</span>

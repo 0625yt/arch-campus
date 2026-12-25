@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { SoftLoader } from "@/components/soft-loader";
 import { type ActiveJobRow, useActiveJobs } from "@/lib/hooks/use-active-jobs";
 
 /**
@@ -161,10 +162,5 @@ function Pulse() {
 }
 
 function Spinner() {
-  return (
-    <span
-      aria-hidden
-      className="inline-block h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-[1.5px] border-[var(--color-apple-hairline)] border-t-[var(--color-apple-action)]"
-    />
-  );
+  return <SoftLoader size={14} className="text-[var(--color-apple-action)]" />;
 }

@@ -7,6 +7,7 @@ import { type DragEvent, useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/modal";
 import { OperationReport } from "@/components/operation-report";
 import { pingSidebarCourses } from "@/components/sidebar";
+import { SoftLoader } from "@/components/soft-loader";
 import { type RailStep, StepRail } from "@/components/step-rail";
 import { SummaryScopePicker } from "@/components/summary-scope-picker";
 import { clientErrorMessage } from "@/lib/client-error";
@@ -605,10 +606,7 @@ export function UploadZone({
         {busy ? (
           <>
             <StepRail steps={uploadRail(3)} className="mb-5 w-full max-w-[420px]" />
-            <span
-              aria-hidden
-              className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--color-apple-hairline)] border-t-[var(--color-apple-action)]"
-            />
+            <SoftLoader size={36} className="text-[var(--color-apple-action)]" />
             <p
               className="mt-4 text-[15px] wght-560 text-[var(--color-apple-ink)]"
               style={{ letterSpacing: "-0.012em" }}
