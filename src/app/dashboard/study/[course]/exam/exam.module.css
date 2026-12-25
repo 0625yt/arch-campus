@@ -616,9 +616,13 @@
 .warningList {
   font-size: 13px;
   padding-inline-start: 0;
+  /* Empty marker keeps list semantics in Safari/VoiceOver. */
+  list-style-type: "";
 }
 .notice ul {
   padding-inline-start: 0;
+  /* Empty marker keeps list semantics in Safari/VoiceOver. */
+  list-style-type: "";
 }
 .settingsCard,
 .section[id] {

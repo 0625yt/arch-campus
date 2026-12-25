@@ -1035,7 +1035,7 @@ export function AssignmentWorkspace({
             {!!brief?.uncertainties.length && (
               <div className="mt-4 rounded-xl bg-[var(--color-apple-pearl)] p-3 text-sm">
                 <p className="wght-620">직접 확인할 조건</p>
-                <ul className="mt-1 space-y-1.5">
+                <ul className="mt-1 list-[''] space-y-1.5">
                   {keyedItems(brief.uncertainties).map(({ item, key }) => (
                     <li key={key}>{item}</li>
                   ))}

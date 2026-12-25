@@ -133,7 +133,7 @@ export function WizardReview({
       {notes?.length ? (
         <div className="mt-4 border-t border-[var(--color-apple-hairline)] pt-3 text-sm">
           <h4 className="wght-620">더 확인할 근거</h4>
-          <ul className="mt-2 space-y-1.5">
+          <ul className="mt-2 list-[''] space-y-1.5">
             {keyedItems(notes).map(({ item, key }) => (
               <li key={key}>{item}</li>
             ))}
