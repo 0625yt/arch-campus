@@ -13,8 +13,6 @@
   flex: 1;
   flex-direction: column;
   overflow: hidden;
-  border-top: 1px solid var(--color-line);
-  border-bottom: 1px solid var(--color-line);
 }
 
 .card[hidden] {
@@ -26,7 +24,6 @@
   flex-shrink: 0;
   overflow-y: hidden;
   scrollbar-gutter: stable;
-  border-bottom: 1px solid var(--color-line);
 }
 
 .clockHeader,
@@ -38,28 +35,41 @@
 }
 
 .clock {
-  padding: 3px 4px;
-  border-radius: 999px;
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  font-size: 11px;
-  font-weight: 600;
+  color: var(--color-fg);
+  font-size: 12px;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
 }
 
 .dayHeader {
-  gap: 4px;
-  justify-content: flex-start;
-  padding-inline-start: 10px;
-  border-inline-start: 1px solid var(--color-line);
-  color: var(--color-fg-muted);
-  font-size: 13px;
+  gap: 7px;
+  color: var(--color-sub);
+  font-size: 14px;
   font-weight: 500;
 }
 
+.dayHeader a {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: var(--color-fg);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
 .dayHeader[data-today="true"] {
-  color: var(--color-accent);
+  color: var(--color-fg);
+}
+
+.dayHeader[data-today="true"] a {
+  background: var(--color-fg);
+  color: var(--color-bg);
+  font-weight: 600;
 }
 
 .scrollBody {
@@ -90,25 +100,20 @@
 .hourLine {
   position: absolute;
   inset-inline: 0;
-  border-block-start: 1px solid var(--color-line);
+  border-block-start: 1px solid var(--color-rule);
   pointer-events: none;
 }
 
 .dayColumn {
   position: relative;
   min-width: 0;
-  border-inline-start: 1px solid var(--color-line);
-}
-
-.dayColumn[data-today="true"] {
-  background: color-mix(in srgb, var(--color-accent-soft) 45%, transparent);
 }
 
 .nowLine {
   position: absolute;
   inset-inline: 0;
   z-index: 3;
-  border-block-start: 2px solid var(--color-accent);
+  border-block-start: 2px solid var(--color-fg);
   pointer-events: none;
 }
 
@@ -121,27 +126,9 @@
   justify-content: flex-start;
   gap: 3px;
   overflow: hidden;
-  padding: 7px 9px;
-  border: 1px solid transparent;
-  border-radius: 9px;
-  /* Flat course tint (calendar tone). Dark mode overrides this in globals.css (.tt-cell). */
-  color: var(--tt-ink, var(--color-fg));
+  padding: 9px 11px;
+  border-radius: 14px;
   text-align: left;
-  transition:
-    border-color 160ms ease,
-    box-shadow 160ms ease;
-}
-
-.cell[data-current="true"] {
-  border-color: rgb(var(--tt-accent-rgb) / 0.55);
-}
-
-.cell[data-past="true"] {
-  opacity: 0.6;
-}
-
-.cell[data-past="true"] .cellTitle {
-  color: var(--color-fg-muted);
 }
 
 .cell[data-compact="true"] {
@@ -162,13 +149,14 @@
 
 .cellTitle {
   color: inherit;
-  font-size: 13px;
-  font-weight: 560;
-  line-height: 1.25;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.28;
 }
 
 .cellTime {
-  color: var(--tt-meta, var(--color-fg-muted));
+  color: inherit;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
@@ -281,7 +269,7 @@
   width: 100%;
   align-items: flex-start;
   gap: 16px;
-  padding: 14px 4px 14px 14px;
+  padding: 14px 4px;
   overflow: hidden;
   border-bottom: 1px solid var(--color-line);
   text-align: left;
@@ -290,15 +278,6 @@
 
 .agendaCourse:hover {
   background: var(--color-surface-cream);
-}
-
-.agendaCourse::before {
-  position: absolute;
-  inset: 16px auto 16px 0;
-  width: 3px;
-  border-radius: 4px;
-  background: rgb(var(--tt-accent-rgb));
-  content: "";
 }
 
 .agendaTime {
@@ -370,10 +349,6 @@
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .cell:hover {
-    border-color: rgb(var(--tt-accent-rgb) / 0.4);
-  }
-
   .agendaCourse:hover .agendaArrow {
     transform: translate(2px, -2px);
   }

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
-import { AppleHero, AppleHeroTopBar } from "@/components/apple-hero";
+import { AppleHeroTopBar } from "@/components/apple-hero";
 import { AppleShell } from "@/components/apple-shell";
+import { ToolHead } from "@/components/tool-form";
 import { tryGetOwnerId } from "@/lib/auth";
 import { ToolWorkbench } from "../tool-workbench";
 import { ReportChecklistWizard } from "./wizard";
@@ -13,13 +14,14 @@ export default async function ReportChecklistPage() {
 
   return (
     <AppleShell width="wide">
-      <AppleHeroTopBar back={{ href: "/dashboard/tools", label: "도구" }} chip="과제 · 2단계" />
+      <AppleHeroTopBar back={{ href: "/dashboard/tools", label: "도구" }} />
       <ToolWorkbench tool="report-checklist">
-        <AppleHero
+        <ToolHead
+          tool="report-checklist"
           title="교수 요구사항 체크"
-          sub="과제 공지에서 분량, 형식, 인용, 마감, 제출 방식을 체크리스트로 뽑아요. 본문은 직접 써요"
+          sub="공지에서 분량, 형식, 마감을 뽑아요. 본문은 직접 써요"
         />
-        <div className="mt-6 fade-up fade-up-3 sm:mt-8">
+        <div className="fade-up">
           <ReportChecklistWizard />
         </div>
       </ToolWorkbench>

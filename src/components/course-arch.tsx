@@ -1,11 +1,34 @@
 "use client";
 
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { type ArchStage, type ArchTone, archImage, archTone } from "@/lib/course-arch";
+import {
+  type ArchStage,
+  type ArchTone,
+  archEmpty,
+  archFull,
+  archMask,
+  archTone,
+  stoneMask,
+} from "@/lib/course-arch";
 import { cn } from "@/lib/utils";
 import styles from "./course-arch.module.css";
 
 const seenKey = (courseId: string) => `arch-stage:${courseId}`;
+const url = (path: string) => `url(${path})`;
+
+/** The arch gives a little under the stone that has just landed. */
+const SETTLE: Keyframe[] = [
+  { scale: "1", easing: "ease-out" },
+  { scale: "1.035 0.95", offset: 0.28, easing: "ease-in-out" },
+  { scale: "0.985 1.022", offset: 0.62, easing: "ease-in-out" },
+  { scale: "1" },
+];
+const FALL: Keyframe[] = [
+  { translate: "0 -26%", rotate: "-5deg", opacity: 0, easing: "cubic-bezier(0.3, 0, 0.8, 0.4)" },
+  { translate: "0 -17%", rotate: "-4deg", opacity: 1, offset: 0.35 },
+  { translate: "0 0", rotate: "0deg", opacity: 1 },
+];
+const FALL_MS = 340;
 
 /** A course as an arch of four stones, one placed for each finished study step. */
 export function CourseArch({
@@ -13,6 +36,7 @@ export function CourseArch({
   color,
   tone = archTone(name ?? "", color),
   stage,
+  loose = false,
   small = false,
   courseId,
   className,
@@ -21,67 +45,91 @@ export function CourseArch({
   color?: string | null;
   tone?: ArchTone;
   stage: ArchStage;
+  /** A finished arch with one stone lifted out: something here is due for review. */
+  loose?: boolean;
   small?: boolean;
   /** Remembers the last stage seen here, and drops the new stone in when it has grown. */
   courseId?: string;
   className?: string;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const [shown, setShown] = useState(stage);
+  const dropRef = useRef<HTMLSpanElement>(null);
+  /** The stone on its way down, while the arch still shows the stage before it. */
+  const [landing, setLanding] = useState<1 | 2 | 3 | 4 | null>(null);
 
   useEffect(() => {
-    setShown(stage);
-    if (!courseId) return;
-    let before = stage;
+    setLanding(null);
+    if (!courseId || stage === 0) return;
     try {
       const saved = localStorage.getItem(seenKey(courseId));
-      if (saved !== null) before = Math.min(4, Math.max(0, Number(saved) || 0)) as ArchStage;
       localStorage.setItem(seenKey(courseId), String(stage));
+      if (saved === null || Number(saved) >= stage) return;
     } catch {
       return; // Storage can be blocked; the arch simply appears finished.
     }
-    if (before >= stage || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    setShown(before);
-    // Decode first so the stone never lands on an empty frame.
-    const next = new Image();
-    let timer: ReturnType<typeof setTimeout>;
-    const land = () => {
-      timer = setTimeout(() => {
-        setShown(stage);
-        ref.current?.animate(
-          [
-            { scale: "1.05 0.93" },
-            { scale: "0.97 1.05", offset: 0.4 },
-            { scale: "1.01 0.99", offset: 0.7 },
-            { scale: "1" },
-          ],
-          { duration: 520, easing: "ease-out" },
-        );
-      }, 450);
-    };
-    next.onload = land;
-    next.onerror = land;
-    const theme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-    next.src = archImage(tone, stage, theme, small);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    setLanding(stage);
+  }, [courseId, stage]);
+
+  useEffect(() => {
+    const drop = dropRef.current;
+    if (!landing || !drop) return;
+    let stopped = false;
+    const timer = setTimeout(async () => {
+      // Decode first so the stone never falls as an empty frame.
+      await Promise.all(
+        [archFull(tone, small), stoneMask(landing, small)].map((src) => {
+          const image = new Image();
+          image.src = src;
+          return image.decode().catch(() => {});
+        }),
+      );
+      if (stopped) return;
+      const fall = drop.animate(FALL, { duration: FALL_MS, fill: "both" });
+      fall.onfinish = () => {
+        setLanding(null);
+        ref.current?.animate(SETTLE, { duration: 460 });
+      };
+    }, 420);
     return () => {
-      next.onload = null;
-      next.onerror = null;
+      stopped = true;
       clearTimeout(timer);
     };
-  }, [courseId, stage, tone, small]);
+  }, [landing, tone, small]);
 
+  const placed = loose ? 4 : landing ? ((landing - 1) as ArchStage) : stage;
+  const full = url(archFull(tone, small, loose));
   return (
     <span
       ref={ref}
       aria-hidden="true"
       className={cn(styles.arch, className)}
-      data-stage={shown}
+      data-stage={placed}
       style={
-        {
-          "--light": `url(${archImage(tone, shown, "light", small)})`,
-          "--dark": `url(${archImage(tone, shown, "dark", small)})`,
-        } as CSSProperties
+        placed < 4
+          ? ({
+              "--light": url(archEmpty("light", small)),
+              "--dark": url(archEmpty("dark", small)),
+            } as CSSProperties)
+          : undefined
       }
-    />
+    >
+      {placed > 0 && (
+        <span
+          className={styles.stones}
+          style={{
+            backgroundImage: full,
+            maskImage: placed < 4 ? url(archMask(placed as 1 | 2 | 3, small)) : undefined,
+          }}
+        />
+      )}
+      {landing && (
+        <span
+          ref={dropRef}
+          className={cn(styles.stones, styles.landing)}
+          style={{ backgroundImage: full, maskImage: url(stoneMask(landing, small)) }}
+        />
+      )}
+    </span>
   );
 }

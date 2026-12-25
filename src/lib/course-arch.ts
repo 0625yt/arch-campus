@@ -14,6 +14,24 @@ export const ARCH_TONES = {
   pink: "#f25fa8",
 } as const;
 
+/** A main button in the course's colour. Light stones carry dark text so both read at 4.5:1. */
+const ARCH_BUTTONS: Record<ArchTone, [fill: string, ink: string]> = {
+  red: ["#d92f45", "#ffffff"],
+  orange: ["#ffa733", "#3a1f00"],
+  yellow: ["#ffcb33", "#352700"],
+  green: ["#0a7f5a", "#ffffff"],
+  teal: ["#0b7f92", "#ffffff"],
+  blue: ["#2f63f0", "#ffffff"],
+  purple: ["#7c4fe8", "#ffffff"],
+  pink: ["#d0337c", "#ffffff"],
+};
+
+/** CSS variables for `.stone` buttons (group.module.css). */
+export function archButton(tone: ArchTone): Record<"--fill" | "--ink", string> {
+  const [fill, ink] = ARCH_BUTTONS[tone];
+  return { "--fill": fill, "--ink": ink };
+}
+
 export type ArchTone = keyof typeof ARCH_TONES;
 /** How many of the four stones are in place. */
 export type ArchStage = 0 | 1 | 2 | 3 | 4;
@@ -53,13 +71,30 @@ export function archStage(courseId: string, progress: CourseStepInput): ArchStag
     .length as ArchStage;
 }
 
-/** An unstarted arch has no colour; a finished one looks the same on dark paper. */
-export function archImage(
-  tone: ArchTone,
-  stage: ArchStage,
-  theme: "light" | "dark",
-  small = false,
-): string {
-  const file = stage === 0 ? `${theme}-0` : stage === 4 ? `${tone}-4` : `${theme}-${tone}-${stage}`;
-  return `/arch/${file}${small ? "-s" : ""}.webp`;
+const ARCH_DIR = "/arch";
+const file = (name: string, small: boolean) => `${ARCH_DIR}/${name}${small ? "-s" : ""}.webp`;
+
+/** Every stone in place. On `loose` ones a stone has lifted out, waiting to be reviewed. */
+export function archFull(tone: ArchTone, small = false, loose = false): string {
+  return file(loose ? `${tone}-loose` : tone, small);
+}
+
+/** All four places still empty. */
+export function archEmpty(theme: "light" | "dark", small = false): string {
+  return file(theme, small);
+}
+
+/** Uncovers the first `stage` stones of a finished arch. */
+export function archMask(stage: 1 | 2 | 3, small = false): string {
+  return file(`upto-${stage}`, small);
+}
+
+/** Uncovers only stone `n`, for the moment it lands. */
+export function stoneMask(n: 1 | 2 | 3 | 4, small = false): string {
+  return file(n === 1 ? "upto-1" : `stone-${n}`, small);
+}
+
+/** Arches in one row: at most `most`, filled evenly so none is left alone on the last row. */
+export function shelfColumns(count: number, most = 5): number {
+  return Math.ceil(count / Math.max(1, Math.ceil(count / most)));
 }

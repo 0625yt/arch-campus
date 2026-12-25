@@ -65,7 +65,7 @@ export function StudyTaskCompletion({
     }
   }
   return (
-    <div className="rounded-xl border border-[var(--color-apple-hairline)] p-5">
+    <div className="rounded-[24px] bg-group p-5">
       <p className="mb-3 text-[13px] text-[var(--color-apple-muted)]">
         이번 문제 점검을 시험 준비 계획에 기록할 수 있어요.
       </p>
@@ -73,7 +73,7 @@ export function StudyTaskCompletion({
         type="button"
         disabled={busy}
         onClick={() => void complete()}
-        className="min-h-11 rounded-lg bg-action px-5 text-[14px] text-on-action disabled:opacity-50"
+        className="min-h-12 rounded-[18px] bg-action px-5 text-[14px] text-on-action disabled:opacity-50"
       >
         {busy ? "기록 중…" : "공부 완료하고 Today로"}
       </button>

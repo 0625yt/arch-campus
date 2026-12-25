@@ -297,6 +297,17 @@ html[data-theme="dark"] .desktopPill {
   box-shadow: var(--lens-shadow);
 }
 
+/* The page fades out behind the bar, so text never shows through or below it. */
+.mobileFoot {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: calc(84px + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, var(--color-bg) 40px);
+  pointer-events: none;
+}
+
 .mobileTabs {
   position: relative;
   z-index: 1;

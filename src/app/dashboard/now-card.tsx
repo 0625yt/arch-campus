@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { type ReactNode, useMemo } from "react";
+import { type CSSProperties, type ReactNode, useMemo } from "react";
 import { CourseArch } from "@/components/course-arch";
 import { Chevron, GlyphTile } from "@/components/group";
 import ui from "@/components/group.module.css";
 import { ReviewIcon } from "@/components/menu-icons";
-import { type ArchStage, archStage } from "@/lib/course-arch";
+import { type ArchStage, archButton, archStage, archTone } from "@/lib/course-arch";
 import type { CourseStepInput } from "@/lib/course-steps";
 import type { CourseListItem } from "@/lib/data/materials";
 import { type GapCourseDue, type GapStudyPlan, recommendGapStudy } from "@/lib/gap-study";
@@ -38,7 +38,7 @@ interface NowProps {
   timetableImportHref: string;
   courses: CourseListItem[];
   progress: Record<string, CourseStepInput>;
-  /** Sits between the headline and its actions; phones put the timetable here. */
+  /** Follows the headline; phones put the timetable here. */
   children?: ReactNode;
 }
 
@@ -67,6 +67,8 @@ export function NowCard(props: NowProps) {
         ? archStage(course.id, progress[course.id] ?? firstSteps(course.materialCount))
         : 4;
 
+  const tone = course ? archTone(course.name, course.color) : "blue";
+
   return (
     <section aria-label={sectionLabel(state)} className={styles.now}>
       <div className={styles.nowHead}>
@@ -76,28 +78,29 @@ export function NowCard(props: NowProps) {
             {view.status && <b>{view.status}</b>}
             {view.detail && <span>{view.detail}</span>}
           </p>
+          <div className={styles.nowActions}>
+            {view.actions.map((action, index) => (
+              <Link
+                key={action.label}
+                href={action.href}
+                className={index === 0 ? ui.stone : ui.quiet}
+                style={index === 0 ? (archButton(tone) as CSSProperties) : undefined}
+              >
+                {action.label}
+              </Link>
+            ))}
+          </div>
         </div>
         <CourseArch
           name={course?.name}
           color={course?.color}
-          tone={course ? undefined : "blue"}
+          tone={tone}
           stage={stage}
           courseId={course?.id}
           className={styles.nowArch}
         />
       </div>
       {props.children}
-      <div className={cn(ui.actions, styles.nowActions)}>
-        {view.actions.map((action, index) => (
-          <Link
-            key={action.label}
-            href={action.href}
-            className={index === 0 ? ui.primary : ui.secondary}
-          >
-            {action.label}
-          </Link>
-        ))}
-      </div>
       {view.plan && (
         <Link href={reviewHref(view.plan.plan.courseId)} className={cn(ui.row, styles.plan)}>
           <GlyphTile>
@@ -191,7 +194,7 @@ function viewFor({
         status: `${state.minutesSince}분 전에 끝남`,
         detail: "지금 복습하면 오래 남아요",
         actions: [
-          { label: "녹음·자료 보기", href: lecturesHref(state.slot.courseId) },
+          { label: "녹음과 자료", href: lecturesHref(state.slot.courseId) },
           { label: "복습하기", href: "/dashboard/review" },
         ],
         plan: plan &&

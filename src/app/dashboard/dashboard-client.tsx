@@ -80,7 +80,7 @@ export function DashboardClient({
   return (
     <>
       <div className={styles.home}>
-        <DayHeader now={now} onlyWide={hasWeek && currentTerm} />
+        <DayHeader now={now} timetableBelow={hasWeek && currentTerm} />
         <div className={styles.columns}>
           <div className={styles.column}>
             <NowCard

@@ -3,11 +3,15 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   ARCH_TONES,
-  type ArchStage,
   type ArchTone,
-  archImage,
+  archButton,
+  archEmpty,
+  archFull,
+  archMask,
   archStage,
   archTone,
+  shelfColumns,
+  stoneMask,
 } from "./course-arch";
 
 const base = { materials: 0, summarized: 0, quizzes: 0, dueCards: 0, retention: null };
@@ -37,13 +41,40 @@ describe("course arch", () => {
     expect(archStage("c", { ...base, materials: 2, summarized: 2, quizzes: 1 })).toBe(4);
   });
 
-  it("has a picture for every colour, stage and theme", () => {
-    for (const tone of Object.keys(ARCH_TONES) as ArchTone[])
-      for (const stage of [0, 1, 2, 3, 4] as ArchStage[])
-        for (const theme of ["light", "dark"] as const)
-          for (const small of [false, true])
-            expect(
-              existsSync(join(process.cwd(), "public", archImage(tone, stage, theme, small))),
-            ).toBe(true);
+  it("has a picture for every colour, place and theme", () => {
+    for (const small of [false, true]) {
+      const files = [
+        archEmpty("light", small),
+        archEmpty("dark", small),
+        ...([1, 2, 3] as const).map((n) => archMask(n, small)),
+        ...([1, 2, 3, 4] as const).map((n) => stoneMask(n, small)),
+        ...(Object.keys(ARCH_TONES) as ArchTone[]).flatMap((tone) => [
+          archFull(tone, small),
+          archFull(tone, small, true),
+        ]),
+      ];
+      for (const path of files)
+        expect(existsSync(join(process.cwd(), "public", path)), path).toBe(true);
+    }
+  });
+
+  it("keeps button text readable on every colour", () => {
+    const light = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => {
+        const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    for (const tone of Object.keys(ARCH_TONES) as ArchTone[]) {
+      const { "--fill": fill, "--ink": ink } = archButton(tone);
+      const [a, b] = [light(fill), light(ink)].sort((x, y) => y - x);
+      expect((a + 0.05) / (b + 0.05), tone).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("fills shelf rows evenly", () => {
+    expect([1, 4, 5, 6, 7, 8, 11].map((n) => shelfColumns(n))).toEqual([1, 4, 5, 3, 4, 4, 4]);
+    expect(shelfColumns(0)).toBe(0);
   });
 });

@@ -1,18 +1,19 @@
-import { ClipboardList, Mic } from "lucide-react";
+import { ClipboardList, Mic, PencilLine, RotateCcw } from "lucide-react";
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { AppleShell } from "@/components/apple-shell";
 import { CourseArch } from "@/components/course-arch";
 import ui from "@/components/group.module.css";
 import { BackLink } from "@/components/page-header";
 import { academicTermKey } from "@/lib/academic";
-import { archStage } from "@/lib/course-arch";
+import { archButton, archStage, archTone } from "@/lib/course-arch";
 import { type CourseStepInput, deriveCourseSteps } from "@/lib/course-steps";
 import type { getCourseByRouteKey } from "@/lib/data/materials";
 import type { getCourseSafetyDetail } from "@/lib/data/semester-safety";
 import { formatEventLabel } from "@/lib/format-event";
 import { kstDateKey } from "@/lib/kst";
 import { matchesStudyPeriod, type StudyPeriodView, studyPeriodLabels } from "@/lib/study-period";
-import { cn } from "@/lib/utils";
+import { scheduleSummary } from "@/lib/timetable-grid";
 import styles from "./course.module.css";
 import { MaterialsGrid } from "./materials-grid";
 import { UploadZone } from "./upload-zone";
@@ -41,7 +42,7 @@ export function CourseSpace({
     matchesStudyPeriod(period, material.period),
   );
   const dotColor = course.color ?? "#7aa6d6";
-  const timeLine = [course.schedule?.join(", "), course.location].filter(Boolean).join(", ");
+  const timeLine = [scheduleSummary(course.schedule), course.location].filter(Boolean).join(", ");
   const uploadPeriod = period === "midterm" || period === "final" ? period : undefined;
 
   return (
@@ -188,32 +189,35 @@ function NowCard({
         ))}
       </ol>
       <h2>{title}</h2>
-      {(meta !== title || safety.risk !== "safe") && (
+      {(meta !== title || safety.risk === "danger") && (
         <p className={styles.reason}>
-          {safety.risk !== "safe" && (
-            <span className={styles.risk} data-risk={safety.risk}>
-              {safety.risk === "danger" ? "우선 확인" : "살펴볼 것 있음"}
-            </span>
-          )}
-          {safety.risk !== "safe" && meta !== title && ", "}
+          {safety.risk === "danger" && <b>먼저 확인해요</b>}
+          {safety.risk === "danger" && meta !== title && ", "}
           {meta !== title && meta}
         </p>
       )}
-      <div className={cn(ui.actions, styles.actions)}>
-        <Link href={primary.href} className={ui.primary}>
-          {primary.label}
-        </Link>
+      <Link
+        href={primary.href}
+        className={`${ui.stone} ${styles.go}`}
+        style={archButton(archTone(course.name, course.color)) as CSSProperties}
+      >
+        {primary.label}
+      </Link>
+      <nav className={styles.shortcuts} aria-label="과목 바로가기">
         {secondary && (
-          <Link href={secondary.href} className={ui.secondary}>
+          <Link href={secondary.href} className={ui.quiet}>
+            {secondary.label === "문제 만들기" ? (
+              <PencilLine size={18} aria-hidden />
+            ) : (
+              <RotateCcw size={18} aria-hidden />
+            )}
             {secondary.label}
           </Link>
         )}
-      </div>
-      <nav className={styles.shortcuts} aria-label="과목 바로가기">
-        <Link href={`/dashboard/study/${course.id}/exam`}>
+        <Link href={`/dashboard/study/${course.id}/exam`} className={ui.quiet}>
           <ClipboardList size={18} aria-hidden /> 시험 준비
         </Link>
-        <Link href={`/dashboard/study/${course.id}/lectures`}>
+        <Link href={`/dashboard/study/${course.id}/lectures`} className={ui.quiet}>
           <Mic size={18} aria-hidden /> 강의 녹음
         </Link>
       </nav>

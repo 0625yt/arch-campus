@@ -1,10 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { CourseArch } from "@/components/course-arch";
 import ui from "@/components/group.module.css";
-import { archStage } from "@/lib/course-arch";
+import { archButton, archStage, archTone, shelfColumns } from "@/lib/course-arch";
 import { type CourseStepInput, deriveCourseSteps } from "@/lib/course-steps";
 import type { CourseListItem } from "@/lib/data/materials";
 import { CourseActionsMenu } from "./course-actions-menu";
@@ -19,7 +26,17 @@ export interface StageCourse {
 }
 
 /** One course at a time: its arch, its name and the next thing to do. Swipe or pick from the shelf. */
-export function CourseStage({ items }: { items: StageCourse[] }) {
+export function CourseStage({
+  items,
+  toolbar,
+  empty,
+}: {
+  items: StageCourse[];
+  /** Filters and search. They act on the shelf, so they sit right above it. */
+  toolbar: ReactNode;
+  /** Shown in place of the shelf when nothing matches. */
+  empty: ReactNode;
+}) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
   const order = items.map(({ course }) => course.id).join();
@@ -45,15 +62,21 @@ export function CourseStage({ items }: { items: StageCourse[] }) {
 
   return (
     <div className={s.stage}>
-      <div ref={trackRef} className={s.track} onScroll={onScroll}>
+      <div ref={trackRef} className={s.track} onScroll={onScroll} hidden={items.length === 0}>
         {items.map((item, index) => (
           <div key={item.course.id} className={s.slot}>
             <Slide {...item} first={index === 0} />
           </div>
         ))}
       </div>
+      {toolbar}
+      {items.length === 0 && empty}
       {items.length > 1 && (
-        <ul className={s.shelf} aria-label="과목 고르기">
+        <ul
+          className={s.shelf}
+          aria-label="과목 고르기"
+          style={{ "--per-row": shelfColumns(items.length) } as CSSProperties}
+        >
           {items.map(({ course, progress }, index) => (
             <li key={course.id}>
               <button type="button" aria-pressed={index === current} onClick={() => show(index)}>
@@ -103,7 +126,11 @@ function Slide({ course, progress, today, first }: StageCourse & { first: boolea
             <span>{flow.next}</span>
           </p>
         </Link>
-        <Link href={flow.href} className={`${ui.primary} ${s.go}`}>
+        <Link
+          href={flow.href}
+          className={`${ui.stone} ${s.go}`}
+          style={archButton(archTone(course.name, course.color)) as CSSProperties}
+        >
           {flow.cta}
         </Link>
       </article>

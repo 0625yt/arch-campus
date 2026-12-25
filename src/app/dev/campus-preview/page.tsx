@@ -36,7 +36,7 @@ const courses: CourseListItem[] = [
     name: "알고리즘 기초",
     professor: "한교수",
     color: "#8aa6c1",
-    schedule: ["수 13:00-14:30"],
+    schedule: ["금 13:00-14:30"],
     location: "공학관 401",
     materialCount: 3,
     category: "semester",
@@ -568,7 +568,7 @@ export default async function CampusPreviewPage({
   }
   if (view === "course") {
     const materials = [
-      ["m1", "04. 트리와 그래프", 32, false, "final"],
+      ["m1", "04. 트리와 그래프", 32, true, "final"],
       ["m2", "03. 스택과 큐, 데이터가 흐르는 방식", 28, true, "midterm"],
       ["m3", "02. 배열과 연결 리스트", 24, true, "midterm"],
       ["m4", "중간고사 기출문제", 8, true, "midterm"],
@@ -606,22 +606,14 @@ export default async function CampusPreviewPage({
             safety={{
               risk: "watch",
               score: 20,
-              reasons: ["아직 정리 안 된 자료 1개"],
+              reasons: ["틀린 문제 3개"],
               nextCritical: null,
-              unreadCount: 1,
-              unreadMaterials: [
-                {
-                  id: "m1",
-                  title: "04. 트리와 그래프",
-                  type: "lecture",
-                  uploadedAt: "2026-12-05T00:00:00Z",
-                  hasSummary: false,
-                },
-              ],
+              unreadCount: 0,
+              unreadMaterials: [],
               wrongCount: 3,
               unconfirmedCount: 0,
             }}
-            progress={{ materials: 3, summarized: 2, quizzes: 2, dueCards: 6, retention: 72 }}
+            progress={previewProgress["preview-structures"]}
             period="all"
             moveTargets={[]}
           />

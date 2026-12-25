@@ -42,24 +42,27 @@ export function MobileTabBar() {
   const lit = NAV.findIndex(({ href }) => isNavActive(path, href));
 
   return (
-    <nav aria-label="주 메뉴" className={cn(styles.mobileTabBar, "z-30 md:hidden")}>
-      <ul className={styles.mobileTabs}>
-        {NAV.map(({ href, label, Icon }, index) => (
-          <li key={href} className="min-w-0 flex-1" data-soft-tab>
-            <Link
-              href={href}
-              className={styles.mobileTab}
-              aria-current={isNavActive(pathname, href) ? "page" : undefined}
-              data-lit={index === lit || undefined}
-              onClick={onTap(href)}
-            >
-              <Icon />
-              <span>{label}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      <SoftIndicator index={lit} className={styles.mobilePill} />
-    </nav>
+    <>
+      <div aria-hidden="true" className={cn(styles.mobileFoot, "z-20 md:hidden")} />
+      <nav aria-label="주 메뉴" className={cn(styles.mobileTabBar, "z-30 md:hidden")}>
+        <ul className={styles.mobileTabs}>
+          {NAV.map(({ href, label, Icon }, index) => (
+            <li key={href} className="min-w-0 flex-1" data-soft-tab>
+              <Link
+                href={href}
+                className={styles.mobileTab}
+                aria-current={isNavActive(pathname, href) ? "page" : undefined}
+                data-lit={index === lit || undefined}
+                onClick={onTap(href)}
+              >
+                <Icon />
+                <span>{label}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <SoftIndicator index={lit} className={styles.mobilePill} />
+      </nav>
+    </>
   );
 }

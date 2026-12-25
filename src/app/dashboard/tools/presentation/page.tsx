@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { AppleHeroTopBar } from "@/components/apple-hero";
 import { AppleShell } from "@/components/apple-shell";
+import { ToolHead } from "@/components/tool-form";
 import { tryGetOwnerId } from "@/lib/auth";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import { ToolWorkbench } from "../tool-workbench";
@@ -44,15 +45,14 @@ export default async function PresentationWizardPage() {
 
   return (
     <AppleShell width="wide">
-      <AppleHeroTopBar back={{ href: "/dashboard/tools", label: "도구" }} chip="발표 · PPTX" />
+      <AppleHeroTopBar back={{ href: "/dashboard/tools", label: "도구" }} />
       <ToolWorkbench tool="presentation" materials={materials} ownerId={ownerId}>
-        <header className="pt-2">
-          <h1 className="text-3xl wght-700 tracking-tight text-fg sm:text-4xl">발표 준비</h1>
-          <p className="mt-2 max-w-2xl break-keep text-sm leading-relaxed text-fg-muted">
-            발표 시간과 슬라이드 수를 정하고, PPTX·발표자 노트·예상 질문을 확인하세요.
-          </p>
-        </header>
-        <div className="mt-4 sm:mt-5">
+        <ToolHead
+          tool="presentation"
+          title="발표 준비"
+          sub="슬라이드, 발표자 노트, 예상 질문을 준비해요"
+        />
+        <div className="fade-up">
           <Wizard courses={courses} materials={materials} ownerId={ownerId} />
         </div>
       </ToolWorkbench>

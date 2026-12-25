@@ -75,7 +75,7 @@ export function AppleEmptyState({
 
   return (
     <section
-      className={`elev-1 rounded-[18px] bg-white px-7 py-12 text-center fade-up sm:py-16 ${className}`}
+      className={`rounded-[24px] bg-group px-7 py-12 text-center fade-up sm:py-16 ${className}`}
     >
       {eyebrow && (
         <p

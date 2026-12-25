@@ -89,7 +89,7 @@ export function ExamQuestionRow({
   return (
     <article
       data-question-id={q.id}
-      className="elev-1 rounded-[12px] bg-white p-5 sm:p-6"
+      className="rounded-[24px] bg-group p-5 sm:p-6"
       style={{
         ["--ribbon-color" as string]: q.needsManualCheck
           ? "var(--color-apple-muted)"

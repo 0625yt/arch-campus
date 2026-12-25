@@ -2,8 +2,7 @@ import { ArrowRight, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppleShell } from "@/components/apple-shell";
-import ui from "@/components/group.module.css";
-import { LearningFolderRow } from "@/components/learning-folder-row";
+import { CourseArch } from "@/components/course-arch";
 import { PageHeader, ReviewSectionTabs } from "@/components/page-header";
 import {
   academicTermKey,
@@ -20,6 +19,8 @@ import { kstDateKey } from "@/lib/kst";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import { groupLoopByTopic, type LoopTopic } from "@/lib/wrong-loop";
 import { DailyReviewHero } from "./daily-review-hero";
+import styles from "./review.module.css";
+import { ReviewShelf } from "./review-shelf";
 
 export const dynamic = "force-dynamic";
 
@@ -67,18 +68,6 @@ function ReviewLoadError({ retryHref }: { retryHref: string }) {
 function termName(key: string) {
   const term = parseAcademicTermKey(key);
   return term ? academicTermLabel(term.year, term.term) : "학기 미지정";
-}
-
-function folderStatus(today: number, wrong: number, upcoming: number) {
-  return (
-    [
-      today > 0 && `오늘 복습 ${today}문제`,
-      wrong > 0 && `남은 오답 ${wrong}`,
-      upcoming > 0 && `예정 ${upcoming}`,
-    ]
-      .filter(Boolean)
-      .join(", ") || "오늘은 복습할 문제가 없어요"
-  );
 }
 
 export default async function ReviewPage({
@@ -205,6 +194,16 @@ export default async function ReviewPage({
     return a && b ? compareAcademicTerms(a, b) : Number(!a) - Number(!b);
   });
 
+  /** Most to do today first; the first one lends its arch to the page. */
+  const folders = [...courseFolders]
+    .filter(([id]) => !termKey || termOf(id) === termKey)
+    .sort(
+      ([a, sa], [b, sb]) =>
+        sb.today - sa.today ||
+        sb.wrong - sa.wrong ||
+        courseName(a).localeCompare(courseName(b), "ko"),
+    );
+
   return (
     <AppleShell width="wide">
       <ReviewSectionTabs current="review" />
@@ -236,18 +235,21 @@ export default async function ReviewPage({
       )}
 
       <PageHeader
-        eyebrow={
-          selected
-            ? termName(termOf(selected))
-            : hasItems
-              ? `과목 ${courseFolders.size}개의 틀린 문제와 복습 카드`
-              : undefined
-        }
+        eyebrow={selected ? termName(termOf(selected)) : undefined}
         title={selected ? courseName(selected) : "복습"}
       />
 
+      {hasItems && selected && (
+        <CourseArch
+          name={courseName(selected)}
+          color={known.get(selected)?.color}
+          stage={4}
+          loose={folderToday > 0 || items.length > 0}
+          className={styles.arch}
+        />
+      )}
       {hasItems && (selected || termKey) && (
-        <dl className="glass-card mt-5 grid grid-cols-3 divide-x divide-line rounded-[22px]">
+        <dl className={styles.facts}>
           <ReviewStat label="오늘 복습" value={folderToday} />
           <ReviewStat label="복습 예정" value={upcomingItems.length} />
           <ReviewStat label="남은 오답" value={items.length} />
@@ -256,6 +258,11 @@ export default async function ReviewPage({
 
       {hasItems && !selected && (
         <DailyReviewHero
+          course={
+            folders[0]
+              ? { name: courseName(folders[0][0]), color: known.get(folders[0][0])?.color }
+              : null
+          }
           daily={daily}
           wrongCount={items.length}
           nextWrong={nextWrong ? { title: nextWrong.title, quizId: nextWrong.quizId } : null}
@@ -270,32 +277,19 @@ export default async function ReviewPage({
 
       {!selected && hasItems && (
         <section className="mt-7" aria-labelledby="review-folders-title">
-          <div className={ui.caption}>
-            <h2 id="review-folders-title">과목 골라 바로 복습</h2>
-          </div>
-          <ul className={ui.group}>
-            {[...courseFolders]
-              .filter(([id]) => !termKey || termOf(id) === termKey)
-              .sort(
-                ([a, sa], [b, sb]) =>
-                  sb.today - sa.today ||
-                  sb.wrong - sa.wrong ||
-                  courseName(a).localeCompare(courseName(b), "ko"),
-              )
-              .map(([id, stats]) => (
-                <LearningFolderRow
-                  key={id}
-                  href={reviewHref(termOf(id), id)}
-                  name={courseName(id)}
-                  color={known.get(id)?.color}
-                  detail={
-                    termKey
-                      ? folderStatus(stats.today, stats.wrong, stats.upcoming)
-                      : `${termName(termOf(id))}, ${folderStatus(stats.today, stats.wrong, stats.upcoming)}`
-                  }
-                />
-              ))}
-          </ul>
+          <h2 id="review-folders-title" className="sr-only">
+            과목 골라 바로 복습
+          </h2>
+          <ReviewShelf
+            items={folders.map(([id, stats]) => ({
+              id,
+              href: reviewHref(termOf(id), id),
+              name: courseName(id),
+              color: known.get(id)?.color,
+              term: !termKey && sortedTerms.length > 1 ? termName(termOf(id)) : null,
+              ...stats,
+            }))}
+          />
           {!termKey && sortedTerms.length > 1 && (
             <nav
               aria-label="학기별로 보기"
@@ -373,12 +367,9 @@ export default async function ReviewPage({
 
 function ReviewStat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="min-w-0 px-3 py-3 sm:px-5 sm:py-4">
-      <dt className="text-xs wght-560 text-fg-muted">{label}</dt>
-      <dd className="mt-1 flex items-baseline gap-1 text-fg">
-        <span className="text-2xl leading-none wght-600 tabular-nums">{value}</span>
-        <span className="text-xs text-fg-muted">문제</span>
-      </dd>
+    <div className="flex min-w-0 flex-col-reverse">
+      <dt>{label}</dt>
+      <dd>{value}</dd>
     </div>
   );
 }

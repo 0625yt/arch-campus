@@ -572,38 +572,6 @@ html[data-theme="dark"] .dark-surface-card::after {
  *   - 검정 오버레이를 32%로 낮춰 강의 색조가 살아남
  *   - 셀 가장자리에 미세 화이트 hairline + 위쪽 inset highlight (글래스 표면)
  */
-/* 다크 시간표 셀 — 배경색은 JS courseTintDark()가 불투명 색으로 직접 준다
-   (alpha 합성 진흙기 원천 차단, Saturn·Notion 톤). 여기선 글래스 표면감만. */
-html[data-theme="dark"] .tt-cell {
-  color: var(--color-fg);
-  background-image:
-    radial-gradient(
-      120% 90% at 0% 0%,
-      rgb(var(--tt-accent-rgb, 98 168 255) / 0.11),
-      transparent 62%
-    ),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 42%);
-  box-shadow:
-    inset 0 0 0 1px rgb(var(--tt-accent-rgb, 98 168 255) / 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.085),
-    0 10px 24px -20px rgba(0, 0, 0, 0.9);
-}
-/* 진행 중 강의 — 다크에서 코발트 글로우가 더 살게 (Notion/Saturn 톤). */
-html[data-theme="dark"] .tt-cell.now-glow {
-  background-image:
-    radial-gradient(
-      120% 90% at 0% 0%,
-      rgb(var(--tt-accent-rgb, 98 168 255) / 0.16),
-      transparent 62%
-    ),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.05), transparent 44%);
-  box-shadow:
-    inset 0 0 0 1px rgb(var(--tt-accent-rgb, 98 168 255) / 0.2),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 0 0 1px rgba(98, 168, 255, 0.38),
-    0 14px 34px -18px rgba(98, 168, 255, 0.42);
-}
-
 /*
  * Primary "ink" 버튼 — bg-apple-ink는 다크에서 ink 토큰이 흰색으로 뒤집혀
  * "흰 버튼 + 흰 글씨"로 깨진다. primary 버튼은 양쪽 테마에서 어두운 게 자연스러우므로
@@ -1742,14 +1710,14 @@ html[data-theme="dark"] .now-glow {
  * Used by controls that float over the page. Main actions stay flat and solid.
  */
 :root {
-  --lens-bg: rgb(255 255 255 / 0.86);
+  --lens-bg: rgb(255 255 255 / 0.94);
   --lens-rim: rgb(0 0 0 / 0.08);
   --lens-shadow:
     inset 0 4px 7px -4px rgb(0 0 0 / 0.07), inset 0 -1px 1px rgb(255 255 255 / 0.9),
     0 2px 8px rgb(0 0 0 / 0.06);
 }
 html[data-theme="dark"] {
-  --lens-bg: rgb(34 35 39 / 0.86);
+  --lens-bg: rgb(34 35 39 / 0.94);
   --lens-rim: rgb(255 255 255 / 0.13);
   --lens-shadow:
     inset 0 5px 8px -5px rgb(0 0 0 / 0.45), inset 0 -1px 1px rgb(255 255 255 / 0.08),

@@ -47,7 +47,7 @@ export function SummaryLoading({
 
   return (
     <section className={className}>
-      <div className="elev-1 rounded-[18px] bg-white px-7 py-12 sm:px-10 sm:py-16">
+      <div className="rounded-[24px] bg-group px-7 py-12 sm:px-10 sm:py-16">
         <div className="flex items-center gap-3">
           <SoftLoader size={20} className="text-[var(--color-apple-action)]" />
           <p className="text-[13px] wght-560 text-[var(--color-apple-muted)]">요약 만드는 중</p>

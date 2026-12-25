@@ -236,7 +236,7 @@ export function NumericChoice({
       <p id={hintId} className="mt-2 text-xs text-fg-muted">
         {min}~{max}
         {unit}
-        {emptyByDefault && " · 자동은 발표 시간에 맞춰 추천해요."}
+        {emptyByDefault && ", 자동은 발표 시간에 맞춰 추천해요."}
       </p>
     </fieldset>
   );

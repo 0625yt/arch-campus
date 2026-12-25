@@ -150,7 +150,7 @@ export function PushSettings() {
     "mt-4 min-h-11 rounded-full bg-action px-5 text-[13px] wght-600 text-on-action disabled:opacity-50";
   return (
     <section className="mt-5 fade-up fade-up-3">
-      <div className="elev-1 rounded-[18px] bg-white px-6 py-7 sm:px-8">
+      <div className="rounded-[24px] bg-group px-6 py-7 sm:px-8">
         <div className="flex items-start gap-3.5">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#edf4ff] text-[var(--color-apple-action)]">
             <Bell aria-hidden size={20} />

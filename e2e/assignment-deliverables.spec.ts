@@ -140,8 +140,8 @@ test("과제 조건과 요청한 형식을 그대로 사용해 Word와 PPTX를 �
     "href",
     /date=2030-11-27/,
   );
-  await page.getByRole("button", { name: /리포트 · Word/ }).click();
-  await page.getByRole("button", { name: /발표 · PowerPoint/ }).click();
+  await page.getByRole("button", { name: /리포트, Word/ }).click();
+  await page.getByRole("button", { name: /발표, PowerPoint/ }).click();
   await page.getByRole("spinbutton", { name: "목표 쪽수" }).fill("2");
   await page.getByRole("spinbutton", { name: "발표 시간 (분)" }).fill("5");
   await page.getByRole("spinbutton", { name: "슬라이드 수 (선택)" }).fill("4");
@@ -192,7 +192,7 @@ test("과제 조건과 요청한 형식을 그대로 사용해 Word와 PPTX를 �
   expect(wordFile.suggestedFilename()).toMatch(/\.docx$/);
   await wordFile.saveAs(testInfo.outputPath("guide.docx"));
 
-  await page.getByRole("button", { name: /발표 · PowerPoint/ }).click();
+  await page.getByRole("button", { name: /발표, PowerPoint/ }).click();
   await expect(page.getByRole("tab", { name: "슬라이드 흐름" })).toBeVisible();
   await page.getByRole("tab", { name: "편집·다운로드" }).click();
   const deck = page.waitForEvent("download");
@@ -207,7 +207,7 @@ test("과제 조건과 요청한 형식을 그대로 사용해 Word와 PPTX를 �
   await expect.poll(() => saved.get(`projects/${projectId}`)?.snapshot.activeResult).toBe("slides");
   await page.evaluate(() => localStorage.clear());
   await page.goto(`/dashboard/tools/assignment?project=${projectId}`);
-  await page.getByRole("button", { name: /리포트 · Word/ }).click();
+  await page.getByRole("button", { name: /리포트, Word/ }).click();
   await page.getByRole("tab", { name: "편집·다운로드" }).click();
   await expect(page.getByRole("textbox", { name: /비교 기준/ })).toHaveValue(
     "내가 수정한 비교 기준과 관찰 기록",

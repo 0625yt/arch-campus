@@ -13,15 +13,12 @@ import {
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import tone from "@/components/class-block.module.css";
 import type { GpaSummary } from "@/lib/academic";
-import {
-  courseAccentRgb,
-  courseHex,
-  courseScheduleBackground,
-  hexPastelInk,
-  hexPastelMeta,
-} from "@/lib/course-palette";
+import { archHex } from "@/lib/course-arch";
 import type { CourseListItem } from "@/lib/data/materials";
+import { calendarDayHref } from "@/lib/format-event";
+import { kstDateKey, kstDateKeyToIso, kstParts } from "@/lib/kst";
 import {
   buildTimetable,
   type CourseSlot,
@@ -31,7 +28,7 @@ import {
 } from "@/lib/timetable-grid";
 import styles from "./campus.module.css";
 import timetableStyles from "./timetable-hero.module.css";
-import { useIsDark, useIsMobile } from "./use-mobile";
+import { useIsMobile } from "./use-mobile";
 
 const DAY_LABELS_KO: Record<Weekday, string> = {
   MON: "월",
@@ -43,9 +40,11 @@ const DAY_LABELS_KO: Record<Weekday, string> = {
   SUN: "일",
 };
 
-const HEADER_PX = 36;
+const HEADER_PX = 48;
 const GUTTER_PX_MOBILE = 45;
-const GUTTER_PX_DESKTOP = 54;
+const GUTTER_PX_DESKTOP = 52;
+const WEEK: Weekday[] = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+const DAY_MS = 86_400_000;
 /** 첫(09:00)·끝 시간 라벨이 헤더/하단 경계에 안 먹히게 콘텐츠 상하 여백. */
 const BODY_PAD_PX = 10;
 /** 강의명·강의실이 들어가는 최소 높이. 짧은 화면에서는 읽기 가능한 크기로 스크롤. */
@@ -186,7 +185,6 @@ function TimetableGrid({
   // 모바일에서 오늘만 보고 싶으면 사용자가 "오늘만"으로 직접 전환.
   const [view, setView] = useState<View>("week");
   const isMobile = useIsMobile();
-  const isDark = useIsDark();
 
   const displayWeekdays = useMemo<Weekday[]>(() => {
     const activeWeekend = data.activeWeekdays.filter(
@@ -208,6 +206,11 @@ function TimetableGrid({
     if (view === "today" && todayWeekday) return [todayWeekday];
     return displayWeekdays;
   }, [view, todayWeekday, displayWeekdays]);
+
+  /** Days from today within the Sunday-first week; 0 when another term is shown. */
+  const todayIndex = kstParts(now).weekday;
+  const dayOffset = (day: Weekday) => (currentTerm ? WEEK.indexOf(day) - todayIndex : 0);
+  const noon = new Date(kstDateKeyToIso(kstDateKey(now), "12:00")).getTime();
 
   const hourStart = data.hourStart;
   const hourEnd = data.hourEnd;
@@ -260,7 +263,7 @@ function TimetableGrid({
     <section className={timetableStyles.timetable} aria-label="내 강의 시간표">
       {/* Toggle row */}
       <div className="mb-2 flex items-center justify-between">
-        <div className="inline-flex items-center gap-0.5 rounded-lg bg-surface-strong p-0.5">
+        <div className="-ml-3 inline-flex items-center">
           <ViewButton active={view === "week"} onClick={() => setView("week")} label="한 주" />
           {currentTerm && (
             <ViewButton
@@ -274,10 +277,10 @@ function TimetableGrid({
         </div>
         <Link
           href="/dashboard/calendar"
-          className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-3 text-[12px] wght-560 text-fg-muted transition-colors hover:bg-surface-strong hover:text-fg"
+          className="inline-flex min-h-11 shrink-0 items-center rounded-lg text-[14px] wght-500 text-fg-muted transition-colors hover:text-fg"
           style={{ letterSpacing: "-0.012em" }}
         >
-          캘린더 ›
+          일정에서 보기
         </Link>
       </div>
 
@@ -304,10 +307,16 @@ function TimetableGrid({
           </div>
           {shownDays.map((day) => {
             const today = day === todayWeekday;
+            const date = new Date(noon + dayOffset(day) * DAY_MS);
             return (
               <div key={day} className={timetableStyles.dayHeader} data-today={today}>
                 {DAY_LABELS_KO[day]}
                 {today && <span className="sr-only">요일, 오늘</span>}
+                {currentTerm && (
+                  <Link href={calendarDayHref(date)} aria-label={`${DAY_LABELS_KO[day]}요일 일정`}>
+                    {kstParts(date).day}
+                  </Link>
+                )}
               </div>
             );
           })}
@@ -328,7 +337,7 @@ function TimetableGrid({
                   className={timetableStyles.hourLabel}
                   style={{ top: `${BODY_PAD_PX + (hour - hourStart) * hourPx}px` }}
                 >
-                  {String(hour).padStart(2, "0")}:00
+                  {hour}
                 </span>
               ))}
             </div>
@@ -366,42 +375,27 @@ function TimetableGrid({
                     const height = ((slot.endMinute - slot.startMinute) / 60) * hourPx;
                     const isNow =
                       day === todayWeekday && nowMin >= slot.startMinute && nowMin < slot.endMinute;
-                    const isPast = day === todayWeekday && nowMin >= slot.endMinute;
+                    const isPast =
+                      dayOffset(day) < 0 || (day === todayWeekday && nowMin >= slot.endMinute);
                     const cellH = Math.max(2, height - 4);
                     const tiny = cellH < 42;
                     const fullTime = cellH >= 66;
-                    const accent = courseAccentRgb(course.courseName, course.color);
                     const laneWidth = 100 / laneCount;
                     const inset = isMobile || laneCount > 1 ? 1.5 : 3;
-                    const cellStyle: CSSProperties & {
-                      "--tt-accent-rgb": string;
-                      "--tt-ink": string;
-                      "--tt-meta": string;
-                    } = {
+                    const cellStyle = {
+                      "--c": archHex(course.courseName, course.color),
                       top: `${top + 2}px`,
                       height: `${cellH}px`,
                       left: `calc(${lane * laneWidth}% + ${inset}px)`,
                       width: `calc(${laneWidth}% - ${inset * 2}px)`,
-                      backgroundColor: courseScheduleBackground(
-                        course.courseName,
-                        course.color,
-                        isDark,
-                      ),
-                      "--tt-accent-rgb": `${accent.r} ${accent.g} ${accent.b}`,
-                      "--tt-ink": isDark
-                        ? "var(--color-fg)"
-                        : hexPastelInk(courseHex(course.courseName, course.color)),
-                      "--tt-meta": isDark
-                        ? "var(--color-fg-muted)"
-                        : hexPastelMeta(courseHex(course.courseName, course.color)),
-                    };
+                    } as CSSProperties;
                     const location = course.location?.trim();
                     return (
                       <button
                         key={`${course.courseId}-${slot.startMinute}-${slot.endMinute}-${lane}`}
                         type="button"
                         onClick={() => onPickCourse(course)}
-                        className={`tt-cell ${timetableStyles.cell}`}
+                        className={`${tone.block} ${timetableStyles.cell}`}
                         style={cellStyle}
                         data-current={isNow}
                         data-past={isPast}
@@ -485,16 +479,11 @@ function TimetableList({
             ) : (
               <ul className={timetableStyles.agendaCourses}>
                 {slots.map((slot) => {
-                  const accent = courseAccentRgb(slot.courseName, slot.color);
-                  const style = {
-                    "--tt-accent-rgb": `${accent.r} ${accent.g} ${accent.b}`,
-                  } as CSSProperties;
                   return (
                     <li key={`${slot.courseId}-${slot.slot.startMinute}`}>
                       <button
                         type="button"
                         className={timetableStyles.agendaCourse}
-                        style={style}
                         onClick={() => onPickCourse(slot)}
                       >
                         <span className={timetableStyles.agendaTime}>
@@ -549,7 +538,7 @@ function ViewButton({
       onClick={onClick}
       disabled={disabled}
       aria-pressed={active}
-      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md px-3 text-xs wght-560 text-fg-muted transition-colors hover:text-fg aria-pressed:bg-bg aria-pressed:text-fg disabled:opacity-50"
+      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 text-[14px] wght-500 text-fg-muted transition-colors hover:text-fg aria-pressed:text-fg aria-pressed:wght-700 disabled:opacity-50"
     >
       {label}
     </button>

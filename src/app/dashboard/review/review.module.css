@@ -1,0 +1,104 @@
+/* Review: a stone has slipped out of the arch, and today's questions put it back. */
+.hero {
+  text-align: center;
+}
+.arch {
+  --width: min(380px, 106%);
+  width: var(--width);
+  margin: -34px calc(50% - var(--width) / 2) -60px;
+}
+.hero h2 {
+  position: relative;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 36px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.hero p {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 14px;
+  margin-top: 6px;
+  color: var(--color-sub);
+  font-size: 15px;
+  letter-spacing: -0.02em;
+  line-height: 22px;
+  word-break: keep-all;
+}
+.hero b {
+  color: var(--color-fg);
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.go {
+  min-width: 208px;
+  margin-top: 18px;
+}
+
+/* Every course's arch; the ones missing a stone have something due today. */
+.shelf {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 0;
+  margin: 26px auto 0;
+  padding: 0;
+  list-style: none;
+}
+.shelf li {
+  width: calc(100% / var(--per-row));
+}
+.shelf a {
+  display: block;
+  padding: 0 4px 6px;
+  border-radius: 20px;
+  color: var(--color-fg);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 18px;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.shelf small {
+  display: block;
+  margin-top: 1px;
+  color: var(--color-sub);
+  font-size: 13px;
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+}
+.thumb {
+  width: 108px;
+  margin: -8px calc(50% - 54px) -14px;
+}
+@media (min-width: 640px) {
+  .shelf li {
+    width: 140px;
+  }
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 380px;
+  margin: 16px auto 0;
+  text-align: center;
+}
+.facts dt {
+  color: var(--color-sub);
+  font-size: 13px;
+  letter-spacing: -0.02em;
+}
+.facts dd {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 28px;
+}

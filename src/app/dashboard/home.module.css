@@ -46,11 +46,6 @@
   padding: 0;
   list-style: none;
 }
-@media (max-width: 1023px) {
-  .weekWide {
-    display: none;
-  }
-}
 .day {
   display: grid;
   justify-items: center;
@@ -93,7 +88,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 128px;
+  position: relative;
+  margin-bottom: 14px;
 }
 .nowHead h2 {
   font-size: 27px;
@@ -111,15 +107,23 @@
   line-height: 21px;
   word-break: keep-all;
 }
+/* Above the arch's own margins, so a long label never sits under the picture. */
 .nowActions {
-  margin-top: 16px;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 14px;
 }
-.nowActions > a {
-  min-height: 50px;
-  font-size: 16px;
+.nowActions > a:first-child {
+  min-height: 44px;
+  padding-inline: 18px;
+  border-radius: 16px;
+  font-size: 15px;
 }
 .nowActions > a + a {
-  background: var(--color-group);
+  color: var(--color-sub);
 }
 .nowHead p > * {
   display: block;
@@ -131,8 +135,8 @@
 }
 .nowArch {
   flex: none;
-  width: 212px;
-  margin: -46px -36px -38px -38px;
+  width: 230px;
+  margin: -48px -42px -40px -60px;
 }
 @media (max-width: 374px) {
   .nowHead h2 {
@@ -140,8 +144,8 @@
     line-height: 29px;
   }
   .nowArch {
-    width: 184px;
-    margin: -34px -32px -30px -34px;
+    width: 196px;
+    margin: -36px -36px -30px -56px;
   }
 }
 .plan {

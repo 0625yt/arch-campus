@@ -13,11 +13,11 @@ const DAY_MS = 86_400_000;
 /** Today's date with the week around it; each day opens in the calendar. */
 export function DayHeader({
   now,
-  onlyWide = false,
+  timetableBelow = false,
 }: {
   now: Date;
-  /** The timetable already carries this week's dates on smaller screens. */
-  onlyWide?: boolean;
+  /** The timetable already carries this week's dates, and on small screens today's too. */
+  timetableBelow?: boolean;
 }) {
   const noon = new Date(kstDateKeyToIso(kstDateKey(now), "12:00")).getTime();
   const today = kstParts(now);
@@ -26,26 +26,28 @@ export function DayHeader({
     return { name, date, day: kstParts(date).day, month: kstParts(date).month };
   });
   return (
-    <header className={onlyWide ? "max-lg:sr-only" : undefined}>
+    <header className={timetableBelow ? "max-lg:sr-only" : undefined}>
       <h1 className={styles.title}>
         {today.month}월 {today.day}일 <span>{WEEKDAY_KO[today.weekday]}요일</span>
       </h1>
-      <ul className={cn(styles.week, onlyWide && styles.weekWide)} aria-label="이번 주">
-        {days.map(({ name, date, day, month }, i) => (
-          <li key={name}>
-            <Link
-              href={calendarDayHref(date)}
-              className={styles.day}
-              data-off={i === 0 || i === 6 || undefined}
-              aria-current={i === today.weekday ? "date" : undefined}
-              aria-label={`${month}월 ${day}일 ${name}요일 일정`}
-            >
-              <span className={styles.dayName}>{name}</span>
-              <span className={styles.dayNumber}>{day}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {!timetableBelow && (
+        <ul className={styles.week} aria-label="이번 주">
+          {days.map(({ name, date, day, month }, i) => (
+            <li key={name}>
+              <Link
+                href={calendarDayHref(date)}
+                className={styles.day}
+                data-off={i === 0 || i === 6 || undefined}
+                aria-current={i === today.weekday ? "date" : undefined}
+                aria-label={`${month}월 ${day}일 ${name}요일 일정`}
+              >
+                <span className={styles.dayName}>{name}</span>
+                <span className={styles.dayNumber}>{day}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </header>
   );
 }

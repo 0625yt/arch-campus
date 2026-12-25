@@ -1,7 +1,11 @@
-import { ArrowRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { AppleShell } from "@/components/apple-shell";
+import { CourseArch } from "@/components/course-arch";
+import ui from "@/components/group.module.css";
 import { BackLink } from "@/components/page-header";
+import { archButton } from "@/lib/course-arch";
 import type { DailyReview, DailyReviewBlock } from "@/lib/daily-review";
 import { dailyBlockKey } from "@/lib/daily-review";
 import type { QuizSolveView } from "@/lib/data/quizzes";
@@ -23,10 +27,7 @@ const dateFormat = new Intl.DateTimeFormat("ko-KR", {
   weekday: "short",
   timeZone: "Asia/Seoul",
 });
-const primaryAction =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-action px-4 text-sm wght-620 text-on-action hover:opacity-90";
-const _textAction =
-  "inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm wght-560 text-fg-muted hover:bg-surface-strong hover:text-fg";
+const BLUE = archButton("blue") as CSSProperties;
 
 /** Today's review session without data loading, so a preview can render it with fixtures. */
 export function TodaySessionView({
@@ -44,27 +45,25 @@ export function TodaySessionView({
       <header className="mb-5 fade-up">
         <BackLink href="/dashboard/review" label="복습" />
         <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h1 className="text-[24px] wght-620 text-fg sm:text-[28px]">오늘 복습</h1>
+          <h1 className="text-[30px] wght-700 tracking-[-0.04em] text-fg">오늘 복습</h1>
           {session.total > 0 && (
-            <p className="text-[14px] wght-560 tabular-nums text-accent">{session.total}문제</p>
+            <p className="text-[17px] wght-560 tabular-nums text-sub">{session.total}문제</p>
           )}
         </div>
-        <p className="mt-1 text-[13px] leading-relaxed text-fg-muted">
-          어제 틀린 문제, 비슷한 새 문제, 잊을 때가 된 문제를 한 번에 풀어요. 틀린 문제는 같은
-          문제와 비슷한 새 문제를 모두 맞히면 졸업이에요.
-        </p>
+        {quiz && (
+          <p className="mt-1 break-keep text-[15px] leading-relaxed text-sub">
+            같은 문제와 비슷한 새 문제를 모두 맞히면 졸업이에요.
+          </p>
+        )}
       </header>
 
       {session.waitingTwins > 0 && (
-        <section
-          aria-labelledby="twins-title"
-          className="glass-card mb-5 rounded-[22px] px-5 py-4 sm:px-6"
-        >
-          <h2 id="twins-title" className="text-[16px] wght-620 text-fg">
+        <section aria-labelledby="twins-title" className="mb-6 rounded-[24px] bg-group px-5 py-5">
+          <h2 id="twins-title" className="text-[17px] wght-620 text-fg">
             비슷한 새 문제를 풀 차례예요
           </h2>
-          <p className="mt-1 mb-3 text-[13px] text-fg-muted">
-            며칠 전 다시 맞힌 {session.waitingTwins}문제를 숫자·조건만 바꿔 새로 내요. 정답만 외운
+          <p className="mt-1 mb-4 break-keep text-[15px] leading-relaxed text-sub">
+            며칠 전 다시 맞힌 {session.waitingTwins}문제를 숫자와 조건만 바꿔 새로 내요. 정답만 외운
             건지 확인하는 단계예요.
           </p>
           <MakeTwinsButton count={session.waitingTwins} refreshAfter={!current} />
@@ -73,16 +72,12 @@ export function TodaySessionView({
 
       {current && quiz ? (
         <>
-          <div className="mb-4 flex flex-wrap items-center gap-2 text-[12px] wght-560">
-            <span className="rounded-full bg-surface-strong px-2.5 py-1 text-fg">
-              {blockLabel[current.block.kind]}
-            </span>
+          <p className="mb-2 flex flex-wrap gap-x-3 text-[15px] wght-620">
+            <span className="text-fg">{blockLabel[current.block.kind]}</span>
             {current.block.inExam && (
-              <span className="rounded-full bg-[var(--color-urgent-soft)] px-2.5 py-1 text-[var(--color-urgent-strong)]">
-                시험 범위
-              </span>
+              <span className="text-[var(--color-urgent-strong)]">시험 범위</span>
             )}
-          </div>
+          </p>
           <QuizSolver
             key={blockKey(current.block)}
             quiz={quiz}
@@ -90,26 +85,25 @@ export function TodaySessionView({
             continueHref={todayPath}
           />
           {others.length > 0 && (
-            <section aria-labelledby="next-blocks" className="mt-8">
-              <h2 id="next-blocks" className="px-1 text-[16px] wght-600 text-fg">
+            <section aria-labelledby="next-blocks" className="mt-12">
+              <h2 id="next-blocks" className="text-[20px] wght-700 tracking-[-0.03em] text-fg">
                 다음 묶음
               </h2>
-              <ul className="glass-card mt-2 divide-y divide-line overflow-hidden rounded-[18px]">
+              <ul className="mt-2 divide-y divide-[var(--color-rule)]">
                 {others.map((block) => (
                   <li key={blockKey(block)}>
                     <Link
                       href={`${todayPath}?block=${encodeURIComponent(blockKey(block))}`}
-                      className="flex min-h-14 items-center justify-between gap-3 px-4 py-2.5 hover:bg-surface-strong"
+                      className="flex min-h-16 items-center justify-between gap-3 py-3"
                     >
-                      <span className="min-w-0 break-words text-[14px] wght-560 text-fg">
-                        <span className="mr-1.5 text-[12px] wght-560 text-fg-muted">
+                      <span className="min-w-0 break-words text-[16px] wght-560 text-fg">
+                        <span className="block text-[14px] wght-400 text-sub">
                           {blockLabel[block.kind]}
-                          <span className="sr-only"> · </span>
                         </span>
                         {block.title}
                       </span>
-                      <span className="flex shrink-0 items-center gap-1 text-[13px] text-fg-muted">
-                        {block.questionIds.length}문제 <ArrowRight aria-hidden size={14} />
+                      <span className="flex shrink-0 items-center gap-1 text-[15px] text-sub">
+                        {block.questionIds.length}문제 <ChevronRight aria-hidden size={16} />
                       </span>
                     </Link>
                   </li>
@@ -120,16 +114,18 @@ export function TodaySessionView({
         </>
       ) : (
         session.waitingTwins === 0 && (
-          <section className="glass-card rounded-[24px] px-5 py-9 text-center sm:px-7">
-            <p className="text-[12px] wght-560 text-[var(--color-apple-success)]">오늘 몫 끝</p>
-            <h2 className="mt-3 text-xl wght-620 text-fg">오늘 복습을 다 했어요</h2>
-            <p className="mt-2 text-sm text-fg-muted">
+          <section className="grid justify-items-center pt-6 text-center">
+            <CourseArch tone="blue" stage={4} className="w-[min(300px,76vw)]" />
+            <h2 className="text-[28px] wght-700 tracking-[-0.04em] text-fg">
+              오늘 복습을 다 했어요
+            </h2>
+            <p className="mt-2 max-w-[30ch] break-keep text-[16px] leading-relaxed text-sub">
               {session.nextDueAt
                 ? `다음 문제는 ${dateFormat.format(new Date(session.nextDueAt))}에 나와요.`
                 : "문제를 풀면 틀린 문제와 다시 볼 문제가 다음 날부터 여기에 모여요."}
             </p>
-            <Link className={`${primaryAction} mt-5`} href="/dashboard/review">
-              복습 목록 보기 <ArrowRight aria-hidden size={15} />
+            <Link className={`${ui.stone} mt-7`} style={BLUE} href="/dashboard/review">
+              복습 목록 보기
             </Link>
           </section>
         )

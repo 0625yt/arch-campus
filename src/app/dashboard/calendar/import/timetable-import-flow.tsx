@@ -1002,7 +1002,7 @@ function CourseRow({
       </div>
 
       <ul className="relative flex flex-wrap gap-1.5">
-        <li className="rounded-full bg-[color-mix(in_srgb,var(--color-apple-action)_10%,white)] px-2.5 py-1 text-[11.5px] wght-650 text-[var(--color-apple-action)]">
+        <li className="rounded-full bg-[color-mix(in_srgb,var(--color-apple-action)_10%,white)] px-2.5 py-1 text-[11.5px] wght-620 text-[var(--color-apple-action)]">
           {course.credits == null ? "학점 미확인 (신규 과목 기본 3)" : `${course.credits}학점`}
         </li>
         {sortedSlots.map((s) => (

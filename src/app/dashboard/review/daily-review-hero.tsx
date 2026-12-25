@@ -1,9 +1,10 @@
-import { RotateCcw } from "lucide-react";
 import Link from "next/link";
-import { GlyphTile } from "@/components/group";
+import type { CSSProperties } from "react";
+import { CourseArch } from "@/components/course-arch";
 import ui from "@/components/group.module.css";
+import { archButton, archTone } from "@/lib/course-arch";
 import type { DailyReview } from "@/lib/daily-review";
-import { cn } from "@/lib/utils";
+import styles from "./review.module.css";
 
 const dateFormat = new Intl.DateTimeFormat("ko-KR", {
   month: "long",
@@ -28,12 +29,15 @@ export function dailyMix(
 
 /** The one entry to "오늘 복습" at the top of the review page. */
 export function DailyReviewHero({
+  course,
   daily,
   wrongCount,
   nextWrong,
   upcomingHref,
   allCoursesNote,
 }: {
+  /** The course with the most to review; its arch is the one missing a stone. */
+  course: { name: string; color?: string | null } | null;
   daily: DailyReview;
   wrongCount: number;
   nextWrong: { title: string; quizId: string } | null;
@@ -42,66 +46,49 @@ export function DailyReviewHero({
   allCoursesNote: boolean;
 }) {
   const due = daily.total > 0;
+  const tone = course ? archTone(course.name, course.color) : "blue";
+  const action = due
+    ? { href: "/dashboard/review/today", label: "오늘 복습 시작" }
+    : nextWrong
+      ? { href: `/dashboard/quiz/${nextWrong.quizId}/wrong`, label: "오답 다시 풀기" }
+      : upcomingHref
+        ? { href: upcomingHref, label: "예정 목록 보기" }
+        : null;
   return (
-    <section aria-labelledby="daily-review-title" className={cn(ui.panel, "mt-5")}>
-      <div className={ui.panelHead}>
-        <GlyphTile large>
-          <RotateCcw size={21} strokeWidth={2.2} />
-        </GlyphTile>
-        <div className="min-w-0">
-          <h2 id="daily-review-title" className={ui.panelTitle}>
-            {due ? `오늘 복습 ${daily.total}문제` : nextWrong ? nextWrong.title : "오늘 복습 끝"}
-          </h2>
-          <p className={ui.panelSub}>
-            {due ? (
-              allCoursesNote ? (
-                "모든 과목이 함께 나와요"
-              ) : (
-                "틀린 문제와 다시 볼 때가 된 문제"
-              )
-            ) : nextWrong ? (
-              `다시 풀 오답 ${wrongCount}문제`
-            ) : daily.nextDueAt ? (
-              <>
-                다음 복습{" "}
-                <time dateTime={daily.nextDueAt}>
-                  {dateFormat.format(new Date(daily.nextDueAt))}
-                </time>
-              </>
-            ) : (
-              "새로 틀린 문제가 생기면 여기에 모여요"
-            )}
-          </p>
-        </div>
-      </div>
-      {due && (
-        <ul className={ui.stats}>
-          {dailyMix(daily).map((part) => (
-            <li key={part.label} className={ui.stat}>
-              <b>{part.count}</b>
-              <span className={ui.rowSub}>{part.label}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {(due || nextWrong || upcomingHref) && (
-        <div className={ui.actions}>
-          {due ? (
-            <Link href="/dashboard/review/today" className={ui.primary}>
-              오늘 복습 시작
-            </Link>
-          ) : nextWrong ? (
-            <Link href={`/dashboard/quiz/${nextWrong.quizId}/wrong`} className={ui.primary}>
-              오답 다시 풀기
-            </Link>
-          ) : (
-            upcomingHref && (
-              <Link href={upcomingHref} className={ui.secondary}>
-                예정 목록 보기
-              </Link>
-            )
-          )}
-        </div>
+    <section aria-labelledby="daily-review-title" className={styles.hero}>
+      <CourseArch tone={tone} stage={4} loose={due || !!nextWrong} className={styles.arch} />
+      <h2 id="daily-review-title">
+        {due ? `오늘 복습 ${daily.total}문제` : nextWrong ? nextWrong.title : "오늘 복습 끝"}
+      </h2>
+      <p>
+        {due ? (
+          <>
+            {dailyMix(daily).map((part) => (
+              <span key={part.label}>
+                {part.label} <b>{part.count}</b>
+              </span>
+            ))}
+            {allCoursesNote && <span>모든 과목이 함께 나와요</span>}
+          </>
+        ) : nextWrong ? (
+          `다시 풀 오답 ${wrongCount}문제`
+        ) : daily.nextDueAt ? (
+          <>
+            다음 복습{" "}
+            <time dateTime={daily.nextDueAt}>{dateFormat.format(new Date(daily.nextDueAt))}</time>
+          </>
+        ) : (
+          "새로 틀린 문제가 생기면 여기에 모여요"
+        )}
+      </p>
+      {action && (
+        <Link
+          href={action.href}
+          className={`${ui.stone} ${styles.go}`}
+          style={archButton(tone) as CSSProperties}
+        >
+          {action.label}
+        </Link>
       )}
     </section>
   );

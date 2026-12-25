@@ -57,7 +57,7 @@ export function ResummarizePanel({
 
   return (
     <section className={className}>
-      <div className="elev-1 rounded-[18px] bg-white px-7 py-7 sm:px-10 sm:py-8">
+      <div className="rounded-[24px] bg-group px-7 py-7 sm:px-10 sm:py-8">
         <h3 className="text-[12px] wght-700 text-[var(--color-apple-muted)]">요약 다시 요청</h3>
         <p className="mt-2 text-[14px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]">
           원하시는 방향에 맞게 요청해주세요. 자료 안에서 강조할 지점만 적어주세요.

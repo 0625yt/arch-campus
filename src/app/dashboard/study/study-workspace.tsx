@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   BookOpen,
   CalendarPlus,
+  ChevronDown,
   ClipboardList,
   FileUp,
   RotateCcw,
@@ -54,7 +55,7 @@ const SHORTCUTS = [
 
 const filters = [
   { id: "all", label: "전체" },
-  { id: "semester", label: "선택 학기" },
+  { id: "semester", label: "학기 과목" },
   { id: "personal", label: "개인 공부" },
 ] as const;
 
@@ -167,21 +168,9 @@ export function StudyWorkspace({
                   </option>
                 ))}
               </select>
+              <ChevronDown size={16} strokeWidth={2.2} aria-hidden />
             </label>
           )}
-          <button
-            ref={searchToggleRef}
-            type="button"
-            className={s.iconButton}
-            aria-label="과목 검색"
-            aria-expanded={searchOpen || Boolean(query)}
-            onClick={() => {
-              setSearchOpen((open) => !open);
-              requestAnimationFrame(() => searchRef.current?.focus());
-            }}
-          >
-            <Search size={19} aria-hidden />
-          </button>
         </div>
       </header>
 
@@ -190,61 +179,6 @@ export function StudyWorkspace({
           <h2 id="study-library-title" className="sr-only">
             공부할 과목{hasToday ? ", 오늘 수업 있는 과목 먼저" : ""}
           </h2>
-          <div className={s.toolbar}>
-            {personalCount > 0 && (
-              <div className={s.toolbarControls}>
-                <fieldset className={s.filters} aria-label="과목 분류">
-                  {filters.map((item) => {
-                    const count =
-                      item.id === "personal"
-                        ? personalCount
-                        : item.id === "semester"
-                          ? visibleSemesterCount
-                          : visibleSemesterCount + personalCount;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        aria-pressed={filter === item.id}
-                        onClick={() => setFilter(item.id)}
-                      >
-                        {item.label}
-                        <span>{count}</span>
-                      </button>
-                    );
-                  })}
-                </fieldset>
-              </div>
-            )}
-            {(searchOpen || query) && (
-              <div className={s.search}>
-                <Search size={16} aria-hidden />
-                <input
-                  ref={searchRef}
-                  aria-label="과목 검색어"
-                  placeholder="과목, 교수님, 강의실 검색"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                />
-                <button
-                  type="button"
-                  aria-label="검색 닫기"
-                  onClick={() => {
-                    setQuery("");
-                    setSearchOpen(false);
-                    searchToggleRef.current?.focus();
-                  }}
-                >
-                  <X size={15} aria-hidden />
-                </button>
-              </div>
-            )}
-          </div>
-          {searchTerms.length > 0 && (
-            <p role="status" className={s.resultCount}>
-              “{query.trim()}” 검색 결과 {visible.length}개
-            </p>
-          )}
           {semesterNotice && (
             <p
               role={semesterNotice.error ? "alert" : "status"}
@@ -253,69 +187,141 @@ export function StudyWorkspace({
               {semesterNotice.text}
             </p>
           )}
-          {ordered.length > 0 ? (
-            <CourseStage
-              items={ordered.map((course) => ({
-                course,
-                progress: progress[course.id] ?? {
-                  materials: course.materialCount,
-                  summarized: course.materialCount,
-                  quizzes: 0,
-                  dueCards: 0,
-                  retention: null,
-                },
-                today: todayKey ? todayLabel(course, todayKey) : null,
-              }))}
-            />
-          ) : (
-            <div className={cn(ui.panel, s.empty)}>
-              <BookOpen size={30} strokeWidth={1.2} aria-hidden />
-              <h3>
-                {searchTerms.length > 0
-                  ? "찾는 과목이 없어요"
-                  : filter === "personal"
-                    ? "개인 공부 주제를 추가해 보세요"
-                    : courses.length === 0
-                      ? "첫 공부 공간을 만들어 보세요"
-                      : "이번 학기 과목을 불러오세요"}
-              </h3>
-              <p>
-                {searchTerms.length > 0
-                  ? "과목 이름이나 강의실을 짧게 입력해 보세요."
-                  : filter === "personal"
-                    ? "자격증이나 관심 분야 자료를 주제별로 모을 수 있어요."
-                    : courses.length === 0
-                      ? "시간표를 올리면 과목이 한 번에 만들어져요. 과목 없이 강의자료부터 올려도 바로 요약해요."
-                      : "시간표를 올리면 과목이 한 번에 만들어져요. 개인 공부는 주제를 직접 추가할 수 있어요."}
-              </p>
-              {searchTerms.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuery("");
-                    setFilter("all");
-                    searchRef.current?.focus();
-                  }}
-                >
-                  검색 초기화
-                </button>
-              ) : (
-                <div className={s.emptyActions}>
-                  {filter !== "personal" && (
-                    <Link href={timetableHref}>
-                      시간표로 시작하기 <ArrowUpRight size={15} aria-hidden />
-                    </Link>
-                  )}
-                  <AddPersonalButton variant={filter === "personal" ? "primary" : "ghost"} />
-                  {courses.length === 0 && filter !== "personal" && (
-                    <Link href={UPLOAD_WITHOUT_COURSE} className={s.emptyQuiet}>
-                      자료부터 올리기
-                    </Link>
+          <CourseStage
+            toolbar={
+              <>
+                {" "}
+                <div className={s.toolbar}>
+                  <div className={s.toolbarControls}>
+                    {personalCount > 0 && (
+                      <fieldset className={s.filters} aria-label="과목 분류">
+                        {filters.map((item) => {
+                          const count =
+                            item.id === "personal"
+                              ? personalCount
+                              : item.id === "semester"
+                                ? visibleSemesterCount
+                                : visibleSemesterCount + personalCount;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              aria-pressed={filter === item.id}
+                              onClick={() => setFilter(item.id)}
+                            >
+                              {item.label}
+                              <span>{count}</span>
+                            </button>
+                          );
+                        })}
+                      </fieldset>
+                    )}
+                    <button
+                      ref={searchToggleRef}
+                      type="button"
+                      className={s.iconButton}
+                      aria-label="과목 검색"
+                      aria-expanded={searchOpen || Boolean(query)}
+                      onClick={() => {
+                        setSearchOpen((open) => !open);
+                        requestAnimationFrame(() => searchRef.current?.focus());
+                      }}
+                    >
+                      <Search size={19} aria-hidden />
+                    </button>
+                  </div>
+                  {(searchOpen || query) && (
+                    <div className={s.search}>
+                      <Search size={16} aria-hidden />
+                      <input
+                        ref={searchRef}
+                        aria-label="과목 검색어"
+                        placeholder="과목, 교수님, 강의실 검색"
+                        value={query}
+                        onChange={(event) => setQuery(event.target.value)}
+                      />
+                      <button
+                        type="button"
+                        aria-label="검색 닫기"
+                        onClick={() => {
+                          setQuery("");
+                          setSearchOpen(false);
+                          searchToggleRef.current?.focus();
+                        }}
+                      >
+                        <X size={15} aria-hidden />
+                      </button>
+                    </div>
                   )}
                 </div>
-              )}
-            </div>
-          )}
+                {searchTerms.length > 0 && (
+                  <p role="status" className={s.resultCount}>
+                    “{query.trim()}” 검색 결과 {visible.length}개
+                  </p>
+                )}
+              </>
+            }
+            items={ordered.map((course) => ({
+              course,
+              progress: progress[course.id] ?? {
+                materials: course.materialCount,
+                summarized: course.materialCount,
+                quizzes: 0,
+                dueCards: 0,
+                retention: null,
+              },
+              today: todayKey ? todayLabel(course, todayKey) : null,
+            }))}
+            empty={
+              <div className={cn(ui.panel, s.empty)}>
+                <BookOpen size={30} strokeWidth={1.2} aria-hidden />
+                <h3>
+                  {searchTerms.length > 0
+                    ? "찾는 과목이 없어요"
+                    : filter === "personal"
+                      ? "개인 공부 주제를 추가해 보세요"
+                      : courses.length === 0
+                        ? "첫 공부 공간을 만들어 보세요"
+                        : "이번 학기 과목을 불러오세요"}
+                </h3>
+                <p>
+                  {searchTerms.length > 0
+                    ? "과목 이름이나 강의실을 짧게 입력해 보세요."
+                    : filter === "personal"
+                      ? "자격증이나 관심 분야 자료를 주제별로 모을 수 있어요."
+                      : courses.length === 0
+                        ? "시간표를 올리면 과목이 한 번에 만들어져요. 과목 없이 강의자료부터 올려도 바로 요약해요."
+                        : "시간표를 올리면 과목이 한 번에 만들어져요. 개인 공부는 주제를 직접 추가할 수 있어요."}
+                </p>
+                {searchTerms.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery("");
+                      setFilter("all");
+                      searchRef.current?.focus();
+                    }}
+                  >
+                    검색 초기화
+                  </button>
+                ) : (
+                  <div className={s.emptyActions}>
+                    {filter !== "personal" && (
+                      <Link href={timetableHref}>
+                        시간표로 시작하기 <ArrowUpRight size={15} aria-hidden />
+                      </Link>
+                    )}
+                    <AddPersonalButton variant={filter === "personal" ? "primary" : "ghost"} />
+                    {courses.length === 0 && filter !== "personal" && (
+                      <Link href={UPLOAD_WITHOUT_COURSE} className={s.emptyQuiet}>
+                        자료부터 올리기
+                      </Link>
+                    )}
+                  </div>
+                )}
+              </div>
+            }
+          />
           <div className={s.libraryActions}>
             <Link href={timetableHref}>
               <CalendarPlus size={15} aria-hidden />

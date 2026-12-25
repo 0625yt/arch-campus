@@ -1,23 +1,17 @@
 import type { CSSProperties } from "react";
-import {
-  courseHex,
-  courseScheduleBackground,
-  hexPastel,
-  hexPastelBorder,
-  hexPastelInk,
-  hexTintDark,
-} from "@/lib/course-palette";
+import { ARCH_TONES, archHex } from "@/lib/course-arch";
+import { hexTintDark } from "@/lib/course-palette";
 import type { EventView } from "@/lib/data/events";
 
 export const ACADEMIC_EVENT_COLOR = "#64748b";
 export const ACADEMIC_EVENT_BACKGROUND = "color-mix(in srgb, #64748b 19%, var(--color-bg))";
 
 export const KIND_FALLBACK_COLOR: Record<EventView["kind"], string> = {
-  exam: "#e0445e",
-  assignment: "#cca06b",
-  presentation: "#7aa6d6",
-  class: "#7fb38c",
-  etc: "#a08bc4",
+  exam: ARCH_TONES.red,
+  assignment: ARCH_TONES.orange,
+  presentation: ARCH_TONES.blue,
+  class: ARCH_TONES.green,
+  etc: ARCH_TONES.purple,
 };
 
 export function eventColor(event: EventView): string {
@@ -31,54 +25,39 @@ export function eventColorThemed(event: EventView, isDark: boolean): string {
   return isDark ? hexTintDark(color, false) : color;
 }
 
-export function calendarEventBackground(
-  event: EventView,
-  isDark: boolean,
-  fallbackOpacity: number,
-) {
+/**
+ * Fills are the same flat stones as the timetable (class-block.module.css): the event keeps its
+ * hue, and lightness is fixed so every colour carries the same text. `min(c, …)` keeps greys grey.
+ */
+const tint = (hex: string, lightness: number, chroma: number) =>
+  `oklch(from ${hex} ${lightness} min(c, ${chroma}) h)`;
+
+/** `strength` 0 is no fill, up to 25 a quiet one, above that the full stone. */
+export function calendarEventBackground(event: EventView, isDark: boolean, strength: number) {
   if (event.academicSource) return ACADEMIC_EVENT_BACKGROUND;
-  if (event.courseName && (event.kind === "class" || !event.color))
-    return courseScheduleBackground(event.courseName, event.courseColor, isDark);
-  const strength = event.color ? Math.max(17, fallbackOpacity) : fallbackOpacity;
   if (!strength) return "transparent";
-  if (!isDark) return hexPastel(eventColor(event), strength < 15 ? 96 : strength >= 25 ? 89 : 93);
-  return `color-mix(in srgb, ${eventColorThemed(event, isDark)} ${strength}%, var(--color-bg))`;
+  const hex = toneHex(event);
+  if (isDark) return tint(hex, strength > 25 ? 0.46 : 0.38, strength > 25 ? 0.115 : 0.09);
+  return tint(hex, strength > 25 ? 0.81 : 0.87, strength > 25 ? 0.12 : 0.085);
 }
 
-/** The hex that drives an event's tone (course color for course events). */
+/** The hex that drives an event's tone (the arch colour for course events). */
 function toneHex(event: EventView): string {
   if (event.academicSource) return ACADEMIC_EVENT_COLOR;
   if (event.courseName && (event.kind === "class" || !event.color))
-    return courseHex(event.courseName, event.courseColor);
+    return archHex(event.courseName, event.courseColor);
   return eventColor(event);
 }
 
-/**
- * Timed event block on the week/day grid — flat pastel fill (calendar tone).
- * Light: hue-harmonized pastel with matching ink, no border or highlight.
- * Dark keeps the tonal surface with a hairline.
- */
+/** Timed event block on the week and day grid. */
 export function calendarEventSurface(event: EventView, isDark: boolean): CSSProperties {
-  const backgroundColor = calendarEventBackground(event, isDark, 28);
-  if (isDark) {
-    const accent = eventColorThemed(event, true);
-    return {
-      backgroundColor,
-      boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${accent} 28%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.06)`,
-      color: "var(--color-apple-ink)",
-    };
-  }
-  const hex = toneHex(event);
-  return { backgroundColor, color: hexPastelInk(hex) };
+  return {
+    backgroundColor: calendarEventBackground(event, isDark, 28),
+    color: calendarEventInk(event, isDark),
+  };
 }
 
-/** Hairline border color for compact chips (month spans). */
-export function calendarEventBorder(event: EventView, isDark: boolean): string {
-  if (isDark) return `color-mix(in srgb, ${eventColorThemed(event, true)} 45%, transparent)`;
-  return hexPastelBorder(toneHex(event));
-}
-
-/** Text ink for pastel chips (light) — falls back to the app ink in dark mode. */
+/** Text on any of the fills above. */
 export function calendarEventInk(event: EventView, isDark: boolean): string {
-  return isDark ? "var(--color-apple-ink)" : hexPastelInk(toneHex(event));
+  return isDark ? tint(toneHex(event), 0.97, 0.02) : tint(toneHex(event), 0.27, 0.07);
 }

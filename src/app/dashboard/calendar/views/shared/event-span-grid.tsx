@@ -1,8 +1,4 @@
-import {
-  calendarEventBackground,
-  calendarEventBorder,
-  calendarEventInk,
-} from "@/lib/calendar-event-style";
+import { calendarEventBackground, calendarEventInk } from "@/lib/calendar-event-style";
 import type { EventView } from "@/lib/data/events";
 import { formatEventCompact } from "@/lib/format-event";
 import { type EventSpan, eventDateRange, shortDate } from "./time-grid";
@@ -43,7 +39,6 @@ export function EventSpanGrid({
           dark,
           selectedId === event.id ? 29 : 18,
         );
-        const borderColor = calendarEventBorder(event, dark);
         const color = calendarEventInk(event, dark);
         const clipPath =
           left || right
@@ -58,7 +53,7 @@ export function EventSpanGrid({
               title={label}
               aria-label={label}
               tabIndex={-1}
-              className="pointer-events-none mx-px block h-[15px] min-w-0 overflow-hidden whitespace-nowrap rounded-[3px] px-[3px] text-left text-[10px] leading-[15px] wght-500"
+              className="pointer-events-none mx-px block h-[15px] min-w-0 overflow-hidden whitespace-nowrap rounded-[6px] px-[3px] text-left text-[10px] leading-[15px] wght-500"
               style={{
                 gridColumn: `${first + 1} / ${last + 2}`,
                 gridRow: lane + 1,
@@ -94,7 +89,7 @@ export function EventSpanGrid({
                     .join(" · ")
                 : undefined
             }
-            className={`pointer-events-auto relative isolate mx-px my-px flex min-w-0 items-center gap-0.5 overflow-hidden rounded-[4px] text-left text-[11px] wght-620 text-fg outline-offset-[-2px] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-[var(--color-apple-action)] sm:text-xs ${left ? "pl-2" : "pl-1.5"} ${right ? "pr-2" : "pr-1"}`}
+            className={`pointer-events-auto relative isolate mx-px my-px flex min-w-0 items-center gap-0.5 overflow-hidden rounded-[8px] text-left text-[11px] wght-620 text-fg outline-offset-[-2px] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-[var(--color-apple-action)] sm:text-xs ${left ? "pl-2" : "pl-1.5"} ${right ? "pr-2" : "pr-1"}`}
             style={{
               gridColumn: `${first + 1} / ${last + 2}`,
               gridRow: lane + 1,
@@ -104,9 +99,7 @@ export function EventSpanGrid({
                 : {
                     backgroundColor,
                     boxShadow:
-                      selectedId === event.id
-                        ? `inset 0 0 0 1.5px var(--color-accent)`
-                        : `inset 0 0 0 1px ${borderColor}`,
+                      selectedId === event.id ? `inset 0 0 0 1.5px var(--color-accent)` : undefined,
                   }),
             }}
           >

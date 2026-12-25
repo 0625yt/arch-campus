@@ -79,7 +79,7 @@ export function LocalChatGptSettings({ ownerId }: { ownerId: string }) {
   return (
     <section
       aria-labelledby="local-chatgpt-heading"
-      className="elev-1 mt-5 rounded-[18px] bg-white px-6 py-7 sm:px-8"
+      className="mt-5 rounded-[24px] bg-group px-6 py-7 sm:px-8"
     >
       <h2 id="local-chatgpt-heading" className="text-lg font-semibold">
         ChatGPT 연결 (로컬 개발용)

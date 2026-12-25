@@ -94,7 +94,7 @@ export function AssignmentDeadline({
               disabled={busy}
               className="min-h-11 text-sm text-fg-muted hover:underline"
             >
-              {suggestion.date} {suggestion.time} · 수정
+              {suggestion.date} {suggestion.time} 수정
             </button>
           )}
         </div>

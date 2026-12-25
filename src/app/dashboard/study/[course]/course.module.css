@@ -7,8 +7,9 @@
   text-align: center;
 }
 .arch {
-  width: min(360px, 100%);
-  margin: -46px auto -48px;
+  width: min(380px, 106%);
+  margin: -62px 50% -62px;
+  translate: -50%;
 }
 .hero h1 {
   position: relative;
@@ -69,32 +70,16 @@
   line-height: 25px;
   word-break: keep-all;
 }
-.actions {
-  max-width: 420px;
-  margin-inline: auto;
-}
-.actions > a {
-  min-height: 52px;
-  font-size: 16px;
-}
-.actions > a + a {
-  background: var(--color-group);
+.go {
+  min-width: 208px;
+  margin-top: 16px;
 }
 .shortcuts {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  gap: 28px;
-  margin-top: 8px;
-}
-.shortcuts a {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 48px;
-  color: var(--color-fg);
-  font-size: 15px;
-  font-weight: 550;
-  letter-spacing: -0.02em;
+  gap: 0 22px;
+  margin-top: 10px;
 }
 
 .layout {
@@ -179,9 +164,9 @@
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
 }
 
-.risk {
+.reason b {
   color: var(--color-warn);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 /* Kept for the dev study preview */

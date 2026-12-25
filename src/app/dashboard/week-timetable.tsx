@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { type CSSProperties, useMemo } from "react";
+import tone from "@/components/class-block.module.css";
 import { archHex } from "@/lib/course-arch";
 import type { CourseListItem } from "@/lib/data/materials";
 import { calendarDayHref } from "@/lib/format-event";
 import { kstDateKey, kstDateKeyToIso, kstParts } from "@/lib/kst";
 import { weekdayKoShort } from "@/lib/timetable-grid";
+import { cn } from "@/lib/utils";
 import { kstMinuteOfDay } from "./home-model";
 import styles from "./week-timetable.module.css";
 import { buildWeekGrid, WEEK_GRID } from "./week-timetable-model";
@@ -108,7 +110,7 @@ export function WeekTimetable({
                   >
                     <button
                       type="button"
-                      className={styles.block}
+                      className={cn(tone.block, styles.block)}
                       data-current={current || undefined}
                       data-past={past || undefined}
                       data-narrow={laneCount > 1 || undefined}

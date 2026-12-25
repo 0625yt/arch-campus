@@ -22,6 +22,7 @@ import {
   ACADEMIC_EVENT_COLOR,
   calendarEventBackground,
   calendarEventInk,
+  calendarEventSurface,
   eventColor,
   KIND_FALLBACK_COLOR,
 } from "@/lib/calendar-event-style";
@@ -1088,7 +1089,7 @@ export function CalendarBoard({
                   {WEEKDAYS.map((d, index) => (
                     <li
                       key={d}
-                      className={`pb-2 pl-1.5 sm:pl-2 ${index === 0 ? "text-[var(--color-urgent-strong)]" : ""}`}
+                      className={`pb-2 text-center ${index === 0 ? "text-[var(--color-urgent-strong)]" : ""}`}
                     >
                       {d}
                     </li>
@@ -1097,7 +1098,7 @@ export function CalendarBoard({
 
                 <section
                   aria-label="월간 달력"
-                  className="grid border-b border-[var(--color-line)]"
+                  className="grid"
                   style={{ touchAction: "pan-y" }}
                   onTouchCancel={() => {
                     swipeStart.current = null;
@@ -1146,7 +1147,7 @@ export function CalendarBoard({
                     return (
                       <div
                         key={dates[0]}
-                        className="relative grid grid-cols-7 border-t border-[var(--color-line)]"
+                        className="relative grid grid-cols-7 border-t border-rule"
                       >
                         {week.map((cell, column) => {
                           const dayEvents = byDate.get(cell.iso) ?? [];
@@ -1546,6 +1547,7 @@ function PhoneDayList({
   onJump: (dateKey: string) => void;
   onShowDeadlines: () => void;
 }) {
+  const isDark = useIsDark();
   const [, month, day] = dateKey.split("-").map(Number);
   const sorted = [...events].sort(
     (a, b) => Number(b.allDay) - Number(a.allDay) || a.startsAt.localeCompare(b.startsAt),
@@ -1598,7 +1600,7 @@ function PhoneDayList({
           <p className={ui.empty}>이날은 일정이 없어요</p>
         </div>
       ) : (
-        <ul className={ui.group}>
+        <ul className="grid gap-2">
           {sorted.map((event) => {
             const tag = isStudyEvent(event) ? STUDY_TAG[event.kind] : null;
             const { start } = eventDateRange(event);
@@ -1608,33 +1610,30 @@ function PhoneDayList({
               event.kind === "class" ? null : event.courseName,
             ].filter(Boolean);
             return (
-              <li key={event.id} className="border-t border-rule first:border-t-0">
+              <li key={event.id}>
                 <button
                   type="button"
                   onClick={(pointer) =>
                     onSelectEvent(event, pointer.currentTarget.getBoundingClientRect())
                   }
-                  className="flex min-h-14 w-full items-start gap-4 py-3 text-left"
+                  className="flex min-h-16 w-full items-start gap-4 rounded-[20px] px-4 py-3.5 text-left"
+                  style={calendarEventSurface(event, isDark)}
                 >
-                  <span className="w-12 shrink-0 text-[14px] leading-[1.35] tabular-nums text-[var(--color-apple-ink)]">
+                  <span className="w-12 shrink-0 text-[15px] leading-[21px] wght-620 tabular-nums">
                     {event.allDay ? "종일" : eventTimeOnDay(event, dateKey)}
                     {showsRange && event.endsAt && (
-                      <span className="block text-[13px] text-[var(--color-apple-muted)]">
+                      <span className="block text-[13px] leading-[18px] wght-450">
                         {kstTimeLabel(event.endsAt)}
                       </span>
                     )}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block break-words text-[16px] leading-[1.35] wght-560 text-[var(--color-apple-ink)]">
-                      {tag && (
-                        <span className={`text-[14px] wght-600 ${tag.className}`}>
-                          {tag.label}{" "}
-                        </span>
-                      )}
+                    <span className="block break-words text-[17px] leading-[21px] wght-620 tracking-[-0.03em]">
+                      {tag && <>{tag.label} </>}
                       {event.title}
                     </span>
                     {detail.length > 0 && (
-                      <span className="mt-0.5 block break-words text-[13px] text-[var(--color-apple-muted)]">
+                      <span className="mt-0.5 block break-words text-[13px] leading-[18px]">
                         {detail.join(", ")}
                       </span>
                     )}
@@ -1991,7 +1990,7 @@ function DayCell({
 
   return (
     <div
-      className={`relative flex min-h-[60px] min-w-0 flex-col border-l border-[var(--color-line)] px-px pb-1 first:border-l-0 sm:min-h-[96px] sm:px-1 lg:min-h-[116px] ${
+      className={`relative flex min-h-[60px] min-w-0 flex-col px-[1.5px] pb-1.5 sm:min-h-[96px] sm:px-1 lg:min-h-[116px] ${
         isInDragRange ? "ring-2 ring-inset ring-fg" : ""
       }`}
     >
@@ -2004,12 +2003,12 @@ function DayCell({
         onMouseDown={handleMouseDown}
         onMouseEnter={handleMouseEnter}
         onMouseUp={handleMouseUp}
-        className="absolute inset-0 z-0 cursor-pointer outline-none transition-colors hover:bg-[var(--color-surface-cream)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-apple-action)]"
+        className="absolute inset-x-px inset-y-0.5 z-0 cursor-pointer rounded-[14px] outline-none transition-colors hover:bg-[var(--color-surface-cream)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-apple-action)]"
         style={isInDragRange || isSelected ? { backgroundColor: "var(--color-group)" } : undefined}
       />
-      <div className="pointer-events-none relative z-[1] flex h-7 items-center justify-start pl-0.5 sm:h-9 sm:pl-1.5">
+      <div className="pointer-events-none relative z-[1] flex h-7 items-center justify-center sm:h-9">
         <span
-          className={`inline-grid h-6 min-w-6 place-items-center rounded-full px-1 text-[12px] tabular-nums sm:text-[13px] ${
+          className={`inline-grid h-[26px] min-w-[26px] place-items-center rounded-full px-1 text-[14px] wght-500 tabular-nums sm:text-[15px] ${
             cell.isToday
               ? "bg-action wght-620 text-on-action"
               : !cell.inMonth
@@ -2023,7 +2022,7 @@ function DayCell({
         </span>
       </div>
       <ul
-        className="pointer-events-none relative z-[1] flex min-w-0 flex-col gap-px"
+        className="pointer-events-none relative z-[1] flex min-w-0 flex-col gap-[2px]"
         style={{ marginTop: spanRows * (interactiveEvents ? 24 : 16) }}
       >
         {singleDay.map((e) => (
@@ -2082,19 +2081,14 @@ function EventChip({
   onContext?: (pos: { x: number; y: number }) => void;
 }) {
   const isDark = useIsDark();
-  const opacity = selected ? 18 : 0;
+  const opacity = selected ? 29 : 18;
   const backgroundColor = calendarEventBackground(event, isDark, opacity);
-  const ink =
-    backgroundColor === "transparent" ? "var(--color-apple-ink)" : calendarEventInk(event, isDark);
+  const ink = calendarEventInk(event, isDark);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Exams and deadlines carry a short kind tag and heavier text so they stand out from classes.
   const studyTag = isStudyEvent(event) ? STUDY_TAG[event.kind] : null;
   const weight = selected || studyTag ? "wght-600" : "wght-450";
-  const tag = studyTag ? (
-    <span className={`mr-1 text-[10px] wght-600 sm:text-[11px] ${studyTag.className}`}>
-      {studyTag.label}
-    </span>
-  ) : null;
+  const tag = studyTag ? <span className="mr-1 wght-700">{studyTag.label}</span> : null;
   const btnRef = useRef<HTMLButtonElement>(null);
 
   function handleContext(e: React.MouseEvent) {
@@ -2141,7 +2135,7 @@ function EventChip({
         // Up to three wrapped lines instead of a clipped one: users asked for titles they can read.
         // A word wider than the cell has to break; splitBalancedWords offers a break in its
         // middle ("데이터/베이스") instead of leaving a lone syllable ("데이터베이/스").
-        className={`line-clamp-3 break-keep rounded-[3px] px-[3px] text-[10px] leading-[13px] [overflow-wrap:anywhere] ${
+        className={`line-clamp-3 break-keep rounded-[6px] px-[4px] py-px text-[10px] leading-[13px] [overflow-wrap:anywhere] ${
           studyTag ? "wght-600" : "wght-500"
         }`}
         style={{
@@ -2167,7 +2161,7 @@ function EventChip({
       onTouchCancel={handleTouchEnd}
       onTouchMove={handleTouchEnd}
       title={title}
-      className={`group relative block w-full rounded-[3px] px-1 py-px text-left text-[11px] leading-[1.35] transition-all duration-150 hover:bg-[var(--color-apple-pearl)] active:scale-[0.98] sm:rounded-[4px] sm:text-[12px] sm:leading-[1.4] ${
+      className={`group relative block w-full rounded-[7px] px-1.5 py-[2px] text-left text-[11px] leading-[1.35] transition-[filter] duration-150 hover:brightness-95 sm:rounded-[8px] sm:text-[12px] sm:leading-[1.4] ${
         weight
       }`}
       style={{

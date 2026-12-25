@@ -100,7 +100,7 @@ export function DayView({
   return (
     <div className="mt-4">
       {/* 헤더 — macOS 톤 두 줄: 큰 "5월 23일" + 다음 줄 "토요일" */}
-      <div className="flex items-baseline justify-between gap-3 border-b border-[var(--color-line)] pb-3">
+      <div className="flex items-baseline justify-between gap-3 border-b border-rule pb-3">
         <div className="flex items-baseline gap-2">
           <span
             className="text-[20px] leading-[1.2] wght-600 tabular-nums text-fg"
@@ -115,7 +115,7 @@ export function DayView({
 
       {/* 종일 띠 */}
       {allDay.length > 0 && (
-        <div className="flex border-b border-[var(--color-line)]">
+        <div className="flex border-b border-rule">
           <div
             style={{ width: TIME_AXIS_WIDTH_DAY }}
             className="flex shrink-0 items-start justify-end pr-3 pt-2 text-[11px] text-[var(--color-apple-muted)]"
@@ -134,7 +134,7 @@ export function DayView({
                     onSelectEvent?.(e, rect);
                   }}
                   title={formatEventLabel(e)}
-                  className="mb-[2px] block w-full max-w-[480px] truncate rounded-[6px] px-2 py-[3px] text-left text-[12px] wght-500 transition-opacity hover:brightness-105"
+                  className="mb-[2px] block w-full max-w-[480px] truncate rounded-[8px] px-2.5 py-[4px] text-left text-[12px] wght-500 transition-opacity hover:brightness-105"
                   style={{
                     ...calendarEventSurface(e, isDark),
                     letterSpacing: "-0.012em",
@@ -157,10 +157,7 @@ export function DayView({
       <div ref={scrollRef} className="relative max-h-[640px] overflow-y-auto">
         <div className="flex" style={{ height: gridHeight }}>
           {/* 시간축 — startHour부터, 현재 시각 슬롯엔 빨간 박스 */}
-          <div
-            style={{ width: TIME_AXIS_WIDTH_DAY }}
-            className="relative shrink-0 border-r border-[var(--color-line)]"
-          >
+          <div style={{ width: TIME_AXIS_WIDTH_DAY }} className="relative shrink-0 ">
             {Array.from({ length: visibleHours }, (_, i) => startHour + i).map((h) => {
               const nowInSlot = nowMin >= h * 60 && nowMin < (h + 1) * 60;
               if (nowInSlot && isToday) return null;
@@ -195,15 +192,8 @@ export function DayView({
             {Array.from({ length: visibleHours }, (_, i) => startHour + i).map((h) => (
               <div
                 key={h}
-                className="absolute inset-x-0 border-t border-[var(--color-line)]"
+                className="absolute inset-x-0 border-t border-rule"
                 style={{ top: (h - startHour) * HOUR_HEIGHT_PX }}
-              />
-            ))}
-            {Array.from({ length: visibleHours }, (_, i) => startHour + i).map((h) => (
-              <div
-                key={`half-${h}`}
-                className="absolute inset-x-0 border-t border-[var(--color-line)] opacity-40"
-                style={{ top: (h - startHour) * HOUR_HEIGHT_PX + HOUR_HEIGHT_PX / 2 }}
               />
             ))}
 
@@ -239,7 +229,7 @@ export function DayView({
                     onSelectEvent?.(event, rect);
                   }}
                   title={formatEventLabel(event)}
-                  className="absolute z-[2] overflow-hidden rounded-[8px] px-2.5 py-1.5 text-left transition-[filter] hover:z-10 hover:brightness-95"
+                  className="absolute z-[2] overflow-hidden rounded-[14px] px-3 py-2 text-left transition-[filter] hover:z-10 hover:brightness-95"
                   style={{
                     top: Math.max(0, adjustedTop),
                     height: heightPx + Math.min(0, adjustedTop),

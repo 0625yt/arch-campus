@@ -196,6 +196,35 @@ html[data-theme="dark"] .leaf small {
   background: var(--color-tile);
   color: var(--color-fg);
 }
+/* The one action beside an arch is a stone too, in the same colour (archButton in lib/course-arch). */
+.stone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 54px;
+  padding: 0 30px;
+  border-radius: 20px;
+  background: linear-gradient(color-mix(in oklab, var(--fill), white 7%), var(--fill));
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  text-align: center;
+  word-break: keep-all;
+}
+/* Everything else you can do from here: an icon and a word, no box. */
+.quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  color: var(--color-fg);
+  font-size: 15px;
+  font-weight: 550;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
 .stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));

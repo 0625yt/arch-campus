@@ -580,11 +580,11 @@ export function UploadZone({
         onDrop={onDrop}
         aria-busy={busy}
         className={cn(
-          "relative flex min-h-[84px] scroll-mt-24 sm:min-h-[176px] cursor-pointer flex-col items-center justify-center rounded-[22px] border-[1.5px] border-dashed px-4 py-4 sm:px-5 sm:py-6 text-center transition-colors focus-within:ring-2 focus-within:ring-[var(--color-accent)]",
+          "relative flex min-h-[84px] scroll-mt-24 sm:min-h-[176px] cursor-pointer flex-col items-center justify-center rounded-[24px] px-4 py-4 sm:px-5 sm:py-6 text-center transition-colors focus-within:ring-2 focus-within:ring-[var(--color-accent)]",
           busy && "cursor-wait opacity-90",
           over
-            ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)]"
-            : "border-[color-mix(in_srgb,var(--color-accent)_45%,transparent)] bg-transparent hover:bg-[var(--color-accent-soft)]",
+            ? "bg-[var(--color-accent-soft)] ring-2 ring-[var(--color-accent)]"
+            : "bg-group hover:bg-surface-strong",
         )}
       >
         <input

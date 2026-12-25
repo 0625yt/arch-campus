@@ -140,7 +140,7 @@ export function WeekView({
         {/* Only the weekday/date row is pinned. The all-day band scrolls away with the grid,
             so an expanded band with many lanes can never cover the timed hours. */}
         <div className={`sticky top-0 z-[6] ${pinnedSurface}`}>
-          <div className="flex border-b border-[var(--color-line)]">
+          <div className="flex border-b border-rule">
             <div className={`sticky left-0 z-[7] shrink-0 ${axisWidth} ${pinnedSurface}`} />
             {dateKeys.map((key) => {
               const day = Number(key.slice(8, 10));
@@ -182,7 +182,7 @@ export function WeekView({
         </div>
 
         {spans.length > 0 && (
-          <div className="flex border-b border-[var(--color-line)] py-1">
+          <div className="flex border-b border-rule py-1">
             <div
               className={`sticky left-0 z-[7] shrink-0 pr-2 pt-1.5 text-right text-[11px] text-[var(--color-apple-muted)] ${axisWidth} ${pinnedSurface}`}
             >
@@ -251,30 +251,15 @@ export function WeekView({
             );
             const isToday = key === todayKey;
             return (
-              <div
-                key={key}
-                className="relative flex-1 snap-start border-l border-[var(--color-line)]"
-                style={{
-                  backgroundColor: isToday ? "var(--color-group)" : undefined,
-                }}
-              >
+              <div key={key} className="relative flex-1 snap-start">
                 {/* 시간 hairline */}
                 {Array.from({ length: visibleHours }, (_, i) => startHour + i).map((h) => (
                   <div
                     key={h}
-                    className="absolute inset-x-0 border-t border-[var(--color-line)]"
+                    className="absolute inset-x-0 border-t border-rule"
                     style={{ top: (h - startHour) * HOUR_HEIGHT_PX }}
                   />
                 ))}
-                {/* 30분 hairline (옅게) */}
-                {Array.from({ length: visibleHours }, (_, i) => startHour + i).map((h) => (
-                  <div
-                    key={`half-${h}`}
-                    className="absolute inset-x-0 border-t border-[var(--color-line)] opacity-40"
-                    style={{ top: (h - startHour) * HOUR_HEIGHT_PX + HOUR_HEIGHT_PX / 2 }}
-                  />
-                ))}
-
                 {/* 빈 시간 클릭 → 새 일정 (시간 분 단위 prefill) */}
                 {onSelectEmpty && (
                   <button
@@ -308,7 +293,7 @@ export function WeekView({
                         onSelectEvent?.(event, rect);
                       }}
                       title={formatEventLabel(event)}
-                      className="absolute z-[2] overflow-hidden rounded-[8px] px-1.5 py-1 text-left sm:px-2 transition-[filter] hover:z-[4] hover:brightness-95"
+                      className="absolute z-[2] overflow-hidden rounded-[13px] px-2 py-1.5 text-left sm:px-2.5 transition-[filter] hover:z-[4] hover:brightness-95"
                       style={{
                         top: Math.max(0, adjustedTop),
                         height: heightPx + Math.min(0, adjustedTop),
@@ -322,7 +307,7 @@ export function WeekView({
                         {/* Room permitting, two title lines; words never split mid-syllable
                             unless a single word is wider than the whole column. */}
                         <span
-                          className={`block min-w-0 break-keep wrap-anywhere text-[12px] wght-560 leading-[1.3] ${
+                          className={`block min-w-0 break-keep wrap-anywhere text-[13px] wght-620 leading-[1.3] tracking-[-0.03em] ${
                             heightPx >= 44 ? "line-clamp-2" : "line-clamp-1"
                           }`}
                         >
