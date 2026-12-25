@@ -103,6 +103,7 @@
   overflow-wrap: anywhere;
 }
 .focusTitle[data-size="count"] {
+  white-space: nowrap;
   font-size: 46px;
   line-height: 1.05;
 }
