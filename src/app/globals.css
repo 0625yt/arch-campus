@@ -1028,7 +1028,11 @@ body {
 *:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 3px;
-  border-radius: 4px;
+}
+/* A dialog panel only takes focus so the focus trap has a start; the ring belongs to what is
+   inside it. */
+[role="dialog"]:focus-visible {
+  outline: none;
 }
 /* 텍스트 입력 필드만 outline 제거 — 컨테이너에서 focus 표현
    button/a/role=button은 키보드 사용자 식별 위해 outline 유지 (WCAG 2.4.7) */

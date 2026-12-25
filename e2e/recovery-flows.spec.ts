@@ -282,9 +282,11 @@ test("첫 업로드에서 전체 요약이 기본이고 선택한 핵심 요약�
   await chooser.setInputFiles(file("first.txt"));
   await expect(full).toBeChecked();
   await expect(core).not.toBeChecked();
-  await core.check();
+  await dialog.getByText("핵심 요약", { exact: true }).click();
+  await expect(core).toBeChecked();
   await expect(full).toBeChecked();
-  await full.uncheck();
+  await dialog.getByText("전체 요약", { exact: true }).click();
+  await expect(full).not.toBeChecked();
   const single = page.waitForRequest("**/api/materials/finalize");
   await dialog.getByRole("button", { name: "올리기", exact: true }).click();
   expect((await single).postDataJSON().summaryScope).toBe("core");
@@ -293,7 +295,8 @@ test("첫 업로드에서 전체 요약이 기본이고 선택한 핵심 요약�
   await chooser.setInputFiles([file("second.txt"), file("third.txt")]);
   await expect(full).toBeChecked();
   await expect(core).not.toBeChecked();
-  await core.check();
+  await dialog.getByText("핵심 요약", { exact: true }).click();
+  await expect(core).toBeChecked();
   await dialog.getByRole("button", { name: /하나로 합치기/ }).click();
   const merged = page.waitForRequest("**/api/materials/finalize-merged");
   await dialog.getByRole("button", { name: "2개 합치기", exact: true }).click();
