@@ -605,8 +605,9 @@
   overflow-wrap: anywhere;
 }
 .reviewHint {
-  border-inline-start: 2px solid var(--color-line-strong);
-  padding-inline-start: 9px;
+  border-radius: 8px;
+  background: var(--color-surface-strong);
+  padding: 8px 10px;
 }
 .reviewHint p,
 .draft > div:first-child p {
@@ -614,12 +615,10 @@
 }
 .warningList {
   font-size: 13px;
-  padding-inline-start: 20px;
-  list-style: disc;
+  padding-inline-start: 0;
 }
 .notice ul {
-  padding-inline-start: 19px;
-  list-style: disc;
+  padding-inline-start: 0;
 }
 .settingsCard,
 .section[id] {

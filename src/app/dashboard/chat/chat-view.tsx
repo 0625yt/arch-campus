@@ -1,6 +1,6 @@
 "use client";
 
-import { Sparkles } from "lucide-react";
+import { LoaderCircle, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -336,7 +336,7 @@ function AssistantBubble({ m }: { m: Message }) {
       <AssistantAvatar />
       <div className="min-w-0 flex-1 pt-0.5">
         {m.pending && !m.text ? (
-          <TypingDots />
+          <TypingIndicator />
         ) : m.text ? (
           <p
             className="whitespace-pre-wrap break-words text-[15px] leading-[1.65] wght-450 text-[var(--color-apple-ink)] sm:text-[15.5px]"
@@ -377,17 +377,13 @@ function AssistantAvatar() {
   );
 }
 
-function TypingDots() {
+function TypingIndicator() {
   return (
-    <span role="status" aria-label="답변 작성 중" className="inline-flex items-center gap-1 py-2">
-      <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-apple-muted)] pulse-dot" />
-      <span
-        className="h-1.5 w-1.5 rounded-full bg-[var(--color-apple-muted)] pulse-dot"
-        style={{ animationDelay: "200ms" }}
-      />
-      <span
-        className="h-1.5 w-1.5 rounded-full bg-[var(--color-apple-muted)] pulse-dot"
-        style={{ animationDelay: "400ms" }}
+    <span role="status" aria-label="답변 작성 중" className="inline-flex items-center py-2">
+      <LoaderCircle
+        aria-hidden
+        size={16}
+        className="animate-spin text-[var(--color-apple-muted)] motion-reduce:animate-none"
       />
     </span>
   );

@@ -47,7 +47,7 @@ export default async function QuizSolvePage({ params }: { params: Promise<{ quiz
             {quiz.examReport.missing.length > 0 && (
               <>
                 <p className="mt-3 font-medium">이번 연습에 포함하지 않은 문항</p>
-                <ul className="list-disc pl-5">
+                <ul className="space-y-1.5">
                   {quiz.examReport.missing.map((i) => (
                     <li key={i.number}>
                       {i.number}번 {i.label} ({i.points}점) · {i.reason ?? "자료 확인 필요"} ·{" "}
@@ -75,13 +75,13 @@ export default async function QuizSolvePage({ params }: { params: Promise<{ quiz
                       <h3 className="font-semibold">
                         {q.exam?.number}번 · {q.exam?.label}
                       </h3>
-                      <ul className="my-2 list-disc pl-5">
+                      <ul className="my-2 space-y-1.5">
                         {q.exam?.focus.map((f) => (
                           <li key={f}>{f}</li>
                         ))}
                       </ul>
                       <p className="font-medium">답안 점검</p>
-                      <ul className="my-2 list-disc pl-5">
+                      <ul className="my-2 space-y-1.5">
                         {q.exam?.checks.map((f) => (
                           <li key={f}>{f}</li>
                         ))}

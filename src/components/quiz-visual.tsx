@@ -182,7 +182,7 @@ export function QuizVisualView({ data }: { data: QuizVisualData }) {
           <summary className="cursor-pointer py-1 font-semibold">
             {network ? "연결과 가중치 보기" : "그래프 값 보기"}
           </summary>
-          <ul className="list-disc pl-5">
+          <ul className="space-y-1">
             {network
               ? data.edges.map(({ from, to, weight }) => (
                   <li key={from + to}>

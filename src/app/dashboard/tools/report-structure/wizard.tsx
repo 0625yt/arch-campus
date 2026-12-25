@@ -534,11 +534,6 @@ function StepMaterials({
               return (
                 <section key={courseId ?? "none"}>
                   <header className="mb-2 flex items-center gap-2">
-                    <span
-                      aria-hidden
-                      className="inline-block h-3 w-0.5 rounded-sm"
-                      style={{ backgroundColor: course?.color ?? "#a5a5a8" }}
-                    />
                     <h3
                       className="text-[12px] wght-620 text-[var(--color-apple-ink)]"
                       style={{ letterSpacing: "-0.012em" }}
@@ -863,7 +858,7 @@ export function ReportStructureResultCard({
                             </ul>
                           </div>
                           {s.citationHint && (
-                            <div className="mt-3 rounded-[8px] border-l-2 border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)] px-3 py-2">
+                            <div className="mt-3 rounded-[8px] bg-[var(--color-apple-pearl)] px-3 py-2">
                               <p className="text-[10.5px] wght-700 text-[var(--color-apple-muted)]">
                                 인용 단서
                               </p>

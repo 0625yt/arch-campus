@@ -87,15 +87,7 @@ export function ExamQuestionRow({
   const displaySubmitted = isMC ? selectedKeys.map(displayKey).join(", ") : myAnswer;
 
   return (
-    <article
-      data-question-id={q.id}
-      className="elev-1 rounded-[12px] bg-white p-5 sm:p-6"
-      style={{
-        ["--ribbon-color" as string]: q.needsManualCheck
-          ? "var(--color-apple-muted)"
-          : "var(--color-urgent)",
-      }}
-    >
+    <article data-question-id={q.id} className="elev-1 rounded-[12px] bg-white p-5 sm:p-6">
       <div className="flex items-baseline gap-3">
         <span className="text-[11px] wght-620 text-[var(--color-apple-muted)]">
           문제 {displayNumber ?? q.id} · {kindLabel(q.kind)}
