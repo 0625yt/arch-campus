@@ -275,9 +275,13 @@ function materialSteps(
         label: "요약 읽기",
         state: "now",
         tone: "summary",
-        // "done" without a summary: the upload left it to the student's own AI.
+        // No active job and no summary: the upload left it to the student's own AI.
         sub:
-          jobStatus === "error" ? "다시 요청" : jobStatus === "done" ? "아직 없어요" : "만드는 중",
+          jobStatus === "error"
+            ? "다시 요청"
+            : jobStatus === "pending" || jobStatus === "running"
+              ? "만드는 중"
+              : "아직 없어요",
       };
   return [
     summary,

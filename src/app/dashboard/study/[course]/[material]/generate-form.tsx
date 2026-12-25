@@ -200,6 +200,7 @@ export function GenerateForm({
   // Exam files and exam papers stay on our AI: they need steps the student's AI does not run.
   const ownAi = useOwnAi();
   const canUseOwnAi = !isExamMaterial && style === "classic";
+  const ownActive = ownAi.active && canUseOwnAi;
   const ownTask = useOwnAiTask("quiz", materialId);
   const ownRunning = ownTask?.status === "active";
   const ownResult =
@@ -303,7 +304,7 @@ export function GenerateForm({
           : eligibleSiblings.map((s) => s.id),
       examScopeRevision,
     };
-    if (ownAi.active && canUseOwnAi) {
+    if (ownActive) {
       void startOwnAiTask({
         kind: "quiz",
         materialId,
@@ -548,7 +549,11 @@ export function GenerateForm({
       )}
 
       {!isExamMaterial && (style === "paper" || !composition) && (
-        <FieldGroup label="문제 수" hint={`${expectedGenerationTime(count)} 예상`} className="mt-7">
+        <FieldGroup
+          label="문제 수"
+          hint={ownActive ? undefined : `${expectedGenerationTime(count)} 예상`}
+          className="mt-7"
+        >
           <ul className="-mx-1 flex flex-wrap gap-x-1 gap-y-2">
             {COUNT_OPTIONS.filter((n) => n <= maxCount).map((n) => {
               const active = count === n;
@@ -881,11 +886,17 @@ export function GenerateForm({
           </span>
         ) : (
           <span className="ml-auto hidden items-center gap-1.5 text-[11px] wght-450 text-[var(--color-apple-muted)] sm:inline-flex">
-            평균{" "}
-            <span className="tabular-nums text-[var(--color-apple-ink)]">
-              {isExamMaterial ? "30~60초" : expectedGenerationTime(count)}
-            </span>{" "}
-            소요
+            {ownActive ? (
+              "걸리는 시간은 내 AI에 따라 달라요"
+            ) : (
+              <>
+                평균{" "}
+                <span className="tabular-nums text-[var(--color-apple-ink)]">
+                  {isExamMaterial ? "30~60초" : expectedGenerationTime(count)}
+                </span>{" "}
+                소요
+              </>
+            )}
           </span>
         )}
       </div>
