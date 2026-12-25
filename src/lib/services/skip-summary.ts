@@ -1,14 +1,14 @@
 import "server-only";
 import { markJobDone } from "@/lib/data/jobs";
 
-/** Why an upload's summarize job only reads the file and never calls arch's AI. */
-export type SkipSummaryReason = "quota";
+/** Why an upload ends without a server-made summary. */
+export type SkipSummaryReason = "own-ai" | "quota";
 
 export function readSkipSummary(value: unknown): SkipSummaryReason | null {
-  return value === "quota" ? value : null;
+  return value === "own-ai" || value === "quota" ? value : null;
 }
 
-/** Closes the job after its text is saved. The material stays readable without a summary. */
+/** Closes the upload's summary job once the text is stored, without calling a paid model. */
 export async function finishWithoutSummary(opts: {
   jobId: string;
   ownerId: string;

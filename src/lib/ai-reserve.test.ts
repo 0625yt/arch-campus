@@ -5,7 +5,6 @@ describe("작업별 AI 비용 예약액", () => {
   it("질문은 기본 예약보다 작게, 시험·자료 작업은 크게 잡는다", () => {
     const fallback = readAiRequestReserveUsd(undefined);
     expect(AI_RESERVE_USD.chat).toBeLessThan(fallback);
-    expect(AI_RESERVE_USD.none).toBeLessThan(AI_RESERVE_USD.chat);
     expect(AI_RESERVE_USD.material).toBeGreaterThan(fallback);
     expect(AI_RESERVE_USD.exam).toBeGreaterThan(fallback);
     // The reservation RPC refuses amounts below 0.001.

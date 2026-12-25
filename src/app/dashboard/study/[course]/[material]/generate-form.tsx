@@ -2,13 +2,21 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AiSourceToggle } from "@/components/ai-source-toggle";
 import { OperationReport } from "@/components/operation-report";
 import { Arrow } from "@/components/primitives";
 import { QuizCompositionEditor } from "@/components/quiz-composition-editor";
 import { clientErrorMessage } from "@/lib/client-error";
 import { effectiveExamComposition, effectiveExamRequest } from "@/lib/course-exam";
 import { useJob } from "@/lib/hooks/use-job";
+import {
+  cancelOwnAiTask,
+  dismissOwnAiTask,
+  ownAiStageLabel,
+  startOwnAiTask,
+} from "@/lib/own-ai/tasks";
+import { useOwnAi, useOwnAiTask } from "@/lib/own-ai/use-own-ai";
 import {
   allocateKindCounts,
   type QuizCompositionT,
@@ -189,6 +197,17 @@ export function GenerateForm({
   );
   const [planScopeFailed, setPlanScopeFailed] = useState(false);
   const { job, error: pollError } = useJob(jobId);
+  // Exam files and exam papers stay on our AI: they need steps the student's AI does not run.
+  const ownAi = useOwnAi();
+  const canUseOwnAi = !isExamMaterial && style === "classic";
+  const ownActive = ownAi.active && canUseOwnAi;
+  const ownTask = useOwnAiTask("quiz", materialId);
+  const ownRunning = ownTask?.status === "active";
+  const ownResult =
+    ownTask?.status === "done" && ownTask.result && "quizId" in ownTask.result
+      ? ownTask.result
+      : null;
+  const ownShort = ownResult !== null && ownResult.generated < ownResult.requested;
   const EXTRA_MAX = 5;
   // siblings에서 현재 자료·기출은 제외 (기출은 별도 추출 흐름)
   const eligibleSiblings = (siblingMaterials ?? []).filter(
@@ -255,7 +274,7 @@ export function GenerateForm({
   }
 
   const isReal = UUID_RE.test(materialId);
-  const busy = jobId !== null && job?.status !== "done" && job?.status !== "error";
+  const busy = ownRunning || (jobId !== null && job?.status !== "done" && job?.status !== "error");
 
   async function handleGenerate() {
     if (defaultsLoading || defaultFailed || compositionInvalid) return;
@@ -269,6 +288,33 @@ export function GenerateForm({
 
     setSubmitError(null);
     setJobId(null);
+    const request = {
+      composition: style === "paper" ? null : composition,
+      examId,
+      difficulty,
+      count,
+      kinds: Array.from(kinds),
+      scope: scope.trim(),
+      intentNote: intentNote.trim(),
+      style,
+      paperMode,
+      extraMaterialIds:
+        examScopeRevision === undefined
+          ? Array.from(extraMaterialIds)
+          : eligibleSiblings.map((s) => s.id),
+      examScopeRevision,
+    };
+    if (ownActive) {
+      void startOwnAiTask({
+        kind: "quiz",
+        materialId,
+        title: `${count}문제`,
+        courseId,
+        body: { materialId, request },
+      });
+      return;
+    }
+    if (ownTask) dismissOwnAiTask(ownTask.id);
     try {
       const endpoint = isExamMaterial
         ? `/api/materials/${materialId}/exam-extract`
@@ -276,24 +322,7 @@ export function GenerateForm({
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: isExamMaterial
-          ? undefined
-          : JSON.stringify({
-              composition: style === "paper" ? null : composition,
-              examId,
-              difficulty,
-              count,
-              kinds: Array.from(kinds),
-              scope: scope.trim(),
-              intentNote: intentNote.trim(),
-              style,
-              paperMode,
-              extraMaterialIds:
-                examScopeRevision === undefined
-                  ? Array.from(extraMaterialIds)
-                  : eligibleSiblings.map((s) => s.id),
-              examScopeRevision,
-            }),
+        body: isExamMaterial ? undefined : JSON.stringify(request),
       });
       // 응답 body가 비거나(서버 timeout·콜드스타트·502) 비-JSON이면 res.json()이 throw —
       // 그대로 catch로 떨어지면 "Unexpected end of JSON input"이 그대로 보임. text로 먼저 받고 안전 파싱.
@@ -339,12 +368,28 @@ export function GenerateForm({
     if (quizId) router.push(studyQuizHref(quizId, studyPlanId, studyTaskId));
   }, [job?.status, job?.result, router, isExamMaterial, studyPlanId, studyTaskId]);
 
-  const errorMsg = submitError ?? pollError ?? (job?.status === "error" ? job.errorMessage : null);
+  // Go to the new quiz only if this form saw it being made, and nothing is missing from it.
+  const sawOwnRun = useRef(false);
+  const ownTaskId = ownTask?.id;
+  const ownQuizId = ownResult?.quizId;
+  useEffect(() => {
+    if (ownRunning) sawOwnRun.current = true;
+    if (!ownTaskId || !ownQuizId || ownShort || !sawOwnRun.current) return;
+    dismissOwnAiTask(ownTaskId);
+    router.push(studyQuizHref(ownQuizId, studyPlanId, studyTaskId));
+  }, [ownRunning, ownTaskId, ownQuizId, ownShort, router, studyPlanId, studyTaskId]);
+
+  const errorMsg =
+    submitError ??
+    (ownTask?.status === "error" ? ownTask.error : null) ??
+    pollError ??
+    (job?.status === "error" ? job.errorMessage : null);
 
   // 새 퀴즈 done 상태인데 자동 navigate가 실패했을 때 (브라우저 prefetch 취소·focus 잃음 등)
   // 사용자가 직접 클릭할 수 있는 Link도 박는다.
   const doneQuizId =
-    job?.status === "done" ? ((job.result as { quizId?: string } | null)?.quizId ?? null) : null;
+    ownQuizId ??
+    (job?.status === "done" ? ((job.result as { quizId?: string } | null)?.quizId ?? null) : null);
 
   void courseSlug; // future: log course context
 
@@ -504,7 +549,11 @@ export function GenerateForm({
       )}
 
       {!isExamMaterial && (style === "paper" || !composition) && (
-        <FieldGroup label="문제 수" hint={`${expectedGenerationTime(count)} 예상`} className="mt-7">
+        <FieldGroup
+          label="문제 수"
+          hint={ownActive ? undefined : `${expectedGenerationTime(count)} 예상`}
+          className="mt-7"
+        >
           <ul className="-mx-1 flex flex-wrap gap-x-1 gap-y-2">
             {COUNT_OPTIONS.filter((n) => n <= maxCount).map((n) => {
               const active = count === n;
@@ -729,6 +778,22 @@ export function GenerateForm({
         </FieldGroup>
       )}
 
+      {canUseOwnAi && <AiSourceToggle disabled={busy} className="mt-7" />}
+      {!isExamMaterial && style === "paper" && ownAi.active && (
+        <p className="mt-7 text-[12px] leading-[1.55] text-[var(--color-apple-muted)]">
+          시험지 형식은 arch AI로 만들어요. arch 한도에서 빠져요.
+        </p>
+      )}
+      {ownShort && ownResult && (
+        <p
+          role="status"
+          className="mt-6 text-[12.5px] leading-[1.55] text-[var(--color-apple-ink)]"
+        >
+          {ownResult.requested}문제 중 {ownResult.generated}문제를 저장했어요. 나머지는 자료 근거나
+          정답 확인을 통과하지 못해 뺐어요.
+        </p>
+      )}
+
       {errorMsg && (
         <p
           className="mt-6 text-[12.5px] wght-450 text-[var(--color-urgent-strong)]"
@@ -759,6 +824,7 @@ export function GenerateForm({
         {doneQuizId && !isExamMaterial ? (
           <Link
             href={studyQuizHref(doneQuizId, studyPlanId, studyTaskId)}
+            onClick={() => ownTaskId && dismissOwnAiTask(ownTaskId)}
             className="group inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-[13.5px] wght-560 text-on-accent transition-opacity hover:opacity-90"
             style={{ letterSpacing: "-0.012em" }}
           >
@@ -771,6 +837,7 @@ export function GenerateForm({
             onClick={handleGenerate}
             disabled={
               busy ||
+              (canUseOwnAi && ownAi.checking) ||
               planScopeLoading ||
               planScopeFailed ||
               defaultsLoading ||
@@ -787,31 +854,50 @@ export function GenerateForm({
             {busy && <Spinner />}
             {planScopeLoading
               ? "시험 범위를 불러오는 중…"
-              : busy
-                ? isExamMaterial
-                  ? "기출문제를 추출하고 있어요…"
-                  : "문제지를 만들고 있어요…"
-                : isExamMaterial
-                  ? "기출문제 추출하기"
-                  : `${count}문제 만들기`}
+              : ownRunning && ownTask
+                ? ownAiStageLabel(ownTask)
+                : busy
+                  ? isExamMaterial
+                    ? "기출문제를 추출하고 있어요…"
+                    : "문제지를 만들고 있어요…"
+                  : isExamMaterial
+                    ? "기출문제 추출하기"
+                    : `${count}문제 만들기`}
             {!busy && (
               <Arrow className="text-[12px] transition-transform group-hover:translate-x-0.5" />
             )}
           </button>
         )}
 
-        {busy ? (
+        {ownRunning && ownTask ? (
+          <span className="ml-auto inline-flex items-center gap-2 text-[11.5px] wght-450 text-[var(--color-apple-muted)]">
+            다른 메뉴로 가도 이어져요
+            <button
+              type="button"
+              onClick={() => cancelOwnAiTask(ownTask.id)}
+              className="min-h-10 px-2 text-[12.5px] wght-560 text-[var(--color-apple-action)]"
+            >
+              취소
+            </button>
+          </span>
+        ) : busy ? (
           <span className="ml-auto inline-flex items-center gap-1.5 text-[11px] wght-450 text-[var(--color-apple-muted)]">
             <span className="tabular-nums text-[var(--color-apple-ink)]">다른 메뉴 가도</span>{" "}
             이어집니다
           </span>
         ) : (
           <span className="ml-auto hidden items-center gap-1.5 text-[11px] wght-450 text-[var(--color-apple-muted)] sm:inline-flex">
-            평균{" "}
-            <span className="tabular-nums text-[var(--color-apple-ink)]">
-              {isExamMaterial ? "30~60초" : expectedGenerationTime(count)}
-            </span>{" "}
-            소요
+            {ownActive ? (
+              "걸리는 시간은 내 AI에 따라 달라요"
+            ) : (
+              <>
+                평균{" "}
+                <span className="tabular-nums text-[var(--color-apple-ink)]">
+                  {isExamMaterial ? "30~60초" : expectedGenerationTime(count)}
+                </span>{" "}
+                소요
+              </>
+            )}
           </span>
         )}
       </div>

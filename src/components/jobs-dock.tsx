@@ -3,6 +3,14 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { type ActiveJobRow, useActiveJobs } from "@/lib/hooks/use-active-jobs";
+import {
+  cancelOwnAiTask,
+  dismissOwnAiTask,
+  type OwnAiTask,
+  ownAiStageLabel,
+  retryOwnAiTask,
+} from "@/lib/own-ai/tasks";
+import { useOwnAiTasks } from "@/lib/own-ai/use-own-ai";
 
 /**
  * 진행 중인 비동기 AI 작업 (요약·문제·위저드 등)을 어디서든 보여주는 도크.
@@ -16,7 +24,11 @@ export function JobsDock() {
   const { jobs } = useActiveJobs();
   const [expanded, setExpanded] = useState(false);
   const dockRef = useRef<HTMLDivElement>(null);
-  const visible = jobs.length > 0;
+  // Questions show their progress in the conversation itself.
+  const ownTasks = useOwnAiTasks().filter((task) => task.kind !== "chat");
+  const visible = jobs.length + ownTasks.length > 0;
+  const activeCount = jobs.length + ownTasks.filter((task) => task.status === "active").length;
+  const failed = ownTasks.some((task) => task.status === "error");
 
   // Sticky action bars (quiz, calendar import) sit above the tab bar at the same height as this
   // dock. Publish the dock height so they can lift above it instead of hiding under it.
@@ -55,12 +67,16 @@ export function JobsDock() {
           onClick={() => setExpanded((v) => !v)}
           className="flex w-full items-center gap-2 border-b border-[var(--color-apple-hairline-soft)] px-4 py-2.5 text-left"
         >
-          <Pulse />
+          {activeCount > 0 && <Pulse />}
           <span
             className="text-[12px] wght-560 text-[var(--color-apple-ink)]"
             style={{ letterSpacing: "-0.012em" }}
           >
-            진행 중 {jobs.length}건
+            {failed
+              ? "내 AI 작업이 멈췄어요"
+              : activeCount > 0
+                ? `진행 중 ${activeCount}건`
+                : "내 AI 작업이 끝났어요"}
           </span>
           <span
             className="ml-auto text-[10.5px] wght-450 text-[var(--color-apple-muted)]"
@@ -74,6 +90,11 @@ export function JobsDock() {
           hidden={!expanded}
           className="max-h-[min(50dvh,320px,max(48px,calc(100dvh_-_260px)))] overflow-y-auto"
         >
+          {ownTasks.map((task) => (
+            <li key={task.id}>
+              <OwnAiRow task={task} />
+            </li>
+          ))}
           {jobs.slice(0, 3).map((j) => (
             <li key={j.id}>
               <JobRow job={j} />
@@ -86,6 +107,68 @@ export function JobsDock() {
           )}
         </ul>
       </div>
+    </div>
+  );
+}
+
+const rowAction =
+  "inline-flex min-h-10 shrink-0 items-center px-1.5 text-[11.5px] wght-560 text-[var(--color-apple-action)]";
+
+function OwnAiRow({ task }: { task: OwnAiTask }) {
+  const name = task.kind === "quiz" ? "문제 만들기" : "요약";
+  const materialHref = `/dashboard/study/${encodeURIComponent(task.courseId ?? "unassigned")}/${task.materialId}`;
+  const href =
+    task.result && "quizId" in task.result ? `/dashboard/quiz/${task.result.quizId}` : materialHref;
+  const progress = Math.round((100 * task.progress.done) / Math.max(task.progress.total, 1));
+  return (
+    <div className="flex items-center gap-3 px-4 py-2.5">
+      {task.status === "active" && <Spinner />}
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[12.5px] wght-560 text-[var(--color-apple-ink)]">
+          내 AI · {name}
+        </p>
+        <p
+          className={`text-[11px] leading-[1.45] wght-450 ${
+            task.status === "error"
+              ? "text-[var(--color-urgent-strong)]"
+              : "truncate text-[var(--color-apple-muted)]"
+          }`}
+        >
+          {task.status === "active"
+            ? ownAiStageLabel(task)
+            : task.status === "error"
+              ? task.error
+              : "저장했어요"}
+        </p>
+        {task.status === "active" && (
+          <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[var(--color-apple-hairline-soft)]">
+            <div
+              className="h-full rounded-full bg-[var(--color-apple-action)] transition-[width] duration-500"
+              style={{ width: `${Math.max(progress, 6)}%` }}
+            />
+          </div>
+        )}
+      </div>
+      {task.status === "active" && (
+        <button type="button" className={rowAction} onClick={() => cancelOwnAiTask(task.id)}>
+          취소
+        </button>
+      )}
+      {task.status === "error" && (
+        <button type="button" className={rowAction} onClick={() => retryOwnAiTask(task.id)}>
+          이어서 하기
+        </button>
+      )}
+      {task.status === "done" && (
+        <Link href={href} className={rowAction} onClick={() => dismissOwnAiTask(task.id)}>
+          보기
+        </Link>
+      )}
+      {task.status !== "active" && (
+        <button type="button" className={rowAction} onClick={() => dismissOwnAiTask(task.id)}>
+          닫기
+        </button>
+      )}
     </div>
   );
 }

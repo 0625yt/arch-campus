@@ -54,7 +54,10 @@ vi.mock("@/lib/data/material-registrations", async (original) => ({
   ...(await original<typeof import("@/lib/data/material-registrations")>()),
   reuseMaterialRegistration: mocks.reuse,
 }));
-vi.mock("@/lib/parsers", () => ({ parseDocument: mocks.parse }));
+vi.mock("@/lib/parsers", async (original) => ({
+  ...(await original<typeof import("@/lib/parsers")>()),
+  parseDocument: mocks.parse,
+}));
 vi.mock("@/app/api/materials/route", () => ({
   runSummarizeJob: mocks.summarize,
   runQuizJob: mocks.quiz,
@@ -171,6 +174,38 @@ describe("direct upload finalization", () => {
     expect((await POST(request())).status).toBe(401);
     expect((await POST(request({ storagePath: "someone-else/private.pdf" }))).status).toBe(403);
     expect(mocks.insert).not.toHaveBeenCalled();
+  });
+  it("stores the text but leaves the summary to the student's own AI when asked", async () => {
+    mocks.markDone.mockResolvedValue(undefined);
+    expect((await POST(request({ ownAiSummary: true }))).status).toBe(200);
+    expect(mocks.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tool: "summarize",
+        inputParams: expect.objectContaining({ skipSummary: "own-ai" }),
+      }),
+    );
+    // The upload counts as a material, but no summary is taken from the plan.
+    expect(mocks.claim.mock.calls[0][1]).toEqual([{ meter: "material" }]);
+    await mocks.callbacks[0]();
+    expect(mocks.update).toHaveBeenCalledWith(
+      expect.objectContaining({ full_text: "CSS는 HTML의 모양을 꾸민다." }),
+    );
+    expect(mocks.markDone).toHaveBeenCalledWith(
+      expect.objectContaining({ result: { skippedSummary: "own-ai" }, costUsd: 0 }),
+    );
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+    expect(mocks.summarize).not.toHaveBeenCalled();
+  });
+  it("spends no AI budget on a text file summarised by the student's own AI", async () => {
+    const budgetUsed = async (kind: string) =>
+      kind === "ai" ? new Response(null, { status: 429 }) : null;
+    mocks.guard.mockImplementation(budgetUsed);
+    const text = { filename: "notes.txt", mimeType: "text/plain", ownAiSummary: true };
+    expect((await POST(request(text))).status).toBe(200);
+    const picture = { filename: "scan.png", mimeType: "image/png" };
+    expect((await POST(request({ ...text, ...picture }))).status).toBe(429);
+    expect((await POST(request({ ...text, ownAiSummary: false }))).status).toBe(429);
+    expect((await POST(request({ ...text, count: 10 }))).status).toBe(429);
   });
   it("asks for a new upload when the file waited too long to be registered", async () => {
     mocks.expiredPath = `${ownerId}/${materialId}.pdf`;

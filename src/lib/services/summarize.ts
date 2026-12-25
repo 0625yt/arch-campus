@@ -129,7 +129,7 @@ export async function runSummarize(input: SummarizeInput): Promise<SummarizeResu
   return chunks.length > 1 ? runSummarizeChunked(input, chunks) : runSummarizeSingle(input, true);
 }
 
-function withCoverage(
+export function withCoverage(
   summary: SummarizeOutputT,
   input: SummarizeInput,
   chunks: number,
@@ -207,7 +207,7 @@ async function runSummarizeSingle(
   });
   const dynamicContext =
     chunkContext +
-    buildDynamicContext({
+    buildSummaryContext({
       title: input.title,
       type: input.type,
       pageCount: input.pageCount ?? undefined,
@@ -480,7 +480,7 @@ async function runSummarizeSingle(
  * 해결: 검증 직전 한도(keywords 100·blocks 100·reviewSpots 8) 초과분을 잘라낸다.
  * 안의 다른 검증(타입·내용 길이)은 그대로 zod로.
  */
-function parseSummarizeWithCap(raw: string): SummarizeOutputT {
+export function parseSummarizeWithCap(raw: string): SummarizeOutputT {
   // 2026-05-31: 사용자 결정으로 cap 5배 — keywords 100→500, blocks 100→500.
   // Gemini 64K 출력 한도 안에서 충분히 담김. 합본·강의 슬라이드 자료가 길어도 안 잘림.
   const body = extractJsonBodyForCap(raw);
@@ -511,7 +511,7 @@ function extractJsonBodyForCap(raw: string): string {
   return trimmed;
 }
 
-function buildDynamicContext(meta: {
+export function buildSummaryContext(meta: {
   title: string;
   type: string;
   pageCount?: number;
@@ -611,6 +611,10 @@ function buildDynamicContext(meta: {
   return lines.join("\n");
 }
 
+export function summaryRegionNote(index: number, total: number): string {
+  return `현재 입력은 전체 ${total}개 중 ${index + 1}번째 구간입니다. 다른 구간은 별도로 처리 후 합칩니다. 이 분할 때문에 자료가 누락되었다거나 다른 쪽을 받지 못했다는 안내를 blocks/reviewSpots에 쓰지 마세요. 이 구간의 학습 내용만 정리하세요.\n`;
+}
+
 /** All chunks must succeed before replacing the previous summary. No thinning or tail truncation. */
 async function runSummarizeChunked(
   input: SummarizeInput,
@@ -647,7 +651,7 @@ async function runSummarizeChunked(
     Array.from({ length: Math.min(4, chunks.length) }, async () => {
       while (next < chunks.length && !stop.signal.aborted) {
         const i = next++;
-        const context = `현재 입력은 전체 ${chunks.length}개 중 ${i + 1}번째 구간입니다. 다른 구간은 별도로 처리 후 합칩니다. 이 분할 때문에 자료가 누락되었다거나 다른 쪽을 받지 못했다는 안내를 blocks/reviewSpots에 쓰지 마세요. 이 구간의 학습 내용만 정리하세요.\n`;
+        const context = summaryRegionNote(i, chunks.length);
         const source = chunks[i];
         const result = await runChunk(source, context);
         const attempts = [{ source, result }];
@@ -774,7 +778,10 @@ async function runSummarizeChunked(
   };
 }
 
-function mergePartialSummaries(partials: SummarizeOutputT[], chunks: string[]): SummarizeOutputT {
+export function mergePartialSummaries(
+  partials: SummarizeOutputT[],
+  chunks: string[],
+): SummarizeOutputT {
   const blocks: SummarizeOutputT["blocks"] = [];
   partials.forEach((part, i) => {
     const pages = sourcePages(chunks[i]);

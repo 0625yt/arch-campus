@@ -74,7 +74,8 @@ export async function runRecoveredMaterialJob(job: JobView): Promise<void> {
     const primary = data.find((item) => item.id === job.materialId);
     if (!primary?.full_text?.trim()) throw new Error("재시도할 자료 본문이 비어 있어요.");
 
-    // This month's summaries were used up at upload: the text is saved and nothing else runs.
+    // The student's own AI makes this summary, or this month's summaries were used up at upload:
+    // the text is saved and nothing else runs.
     const skipSummary =
       job.tool === "summarize" ? readSkipSummary(job.inputParams.skipSummary) : null;
     if (skipSummary) {
