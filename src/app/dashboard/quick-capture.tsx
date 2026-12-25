@@ -1,8 +1,9 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
+import { ArrowUp, Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import { SoftLoader } from "@/components/soft-loader";
 import { validateEventRange } from "@/lib/calendar-event-time";
 import type { CalendarRepeatFrequency } from "@/lib/calendar-repetition";
 import type { CourseListItem } from "@/lib/data/materials";
@@ -233,52 +234,20 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
   const busy = phase === "parsing" || phase === "saving";
 
   return (
-    <section aria-label="무엇이든 적기">
-      <form onSubmit={parse} className={styles.capture}>
-        <span className={styles.captureTile} aria-hidden="true">
-          <Plus size={22} strokeWidth={2.4} />
-        </span>
-        <label htmlFor={inputId} className="sr-only">
-          일정이나 할 일을 문장으로 적기
-        </label>
-        <input
-          id={inputId}
-          value={text}
-          readOnly={phase === "parsing" || phase === "saving"}
-          onChange={(e) => {
-            setText(e.target.value);
-            if (phase === "review") {
-              setPhase("idle");
-              setDrafts([]);
-            }
-          }}
-          autoComplete="off"
-          maxLength={500}
-          placeholder="예: 목요일 3시 시험"
-          className={styles.captureField}
-        />
-        {text.trim() && phase !== "review" && (
-          <button
-            type="submit"
-            disabled={busy}
-            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-accent px-4 text-[15px] wght-600 text-on-accent disabled:opacity-60"
-          >
-            {phase === "parsing" ? "정리하는 중" : "정리"}
-          </button>
-        )}
-      </form>
-
-      <div aria-live="polite" className="px-1.5">
+    <section aria-label="무엇이든 적기" className={styles.composer}>
+      <div aria-live="polite">
         {error && (
-          <p role="alert" className="mt-2 break-keep text-[14px] text-urgent-strong">
+          <p role="alert" className={`${styles.result} break-keep text-[14px] text-urgent-strong`}>
             {error}
           </p>
         )}
         {phase === "parsing" && !error && (
-          <p className="mt-2 text-[14px] text-fg-muted">문장에서 날짜와 시간을 찾고 있어요</p>
+          <p className={`${styles.result} text-[14px] text-fg-muted`}>
+            문장에서 날짜와 시간을 찾고 있어요
+          </p>
         )}
         {(phase === "review" || phase === "saving") && drafts.length > 0 && (
-          <div className="glass-card home-glass mt-3 p-4">
+          <div className={styles.result}>
             <ul className="m-0 grid list-none gap-3 p-0">
               {drafts.map((d) => (
                 <li key={d.editorId} className="min-w-0">
@@ -390,7 +359,7 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
                 type="button"
                 onClick={save}
                 disabled={phase === "saving"}
-                className="inline-flex min-h-[48px] flex-1 basis-[140px] items-center justify-center rounded-full bg-accent px-5 text-[16px] wght-600 text-on-accent disabled:opacity-60"
+                className="inline-flex min-h-[48px] flex-1 basis-[140px] items-center justify-center rounded-full bg-fg px-5 text-[16px] wght-600 text-bg disabled:opacity-60"
               >
                 {phase === "saving" ? "넣는 중" : "넣기"}
               </button>
@@ -410,9 +379,44 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
         )}
       </div>
 
+      <form onSubmit={parse} className={styles.field}>
+        <Plus size={20} strokeWidth={2.1} aria-hidden className="shrink-0" />
+        <label htmlFor={inputId} className="sr-only">
+          일정이나 할 일을 문장으로 적기
+        </label>
+        <input
+          id={inputId}
+          value={text}
+          readOnly={busy}
+          onChange={(e) => {
+            setText(e.target.value);
+            if (phase === "review") {
+              setPhase("idle");
+              setDrafts([]);
+            }
+          }}
+          autoComplete="off"
+          enterKeyHint="send"
+          maxLength={500}
+          placeholder="일정이나 할 일 적기"
+        />
+        <button
+          type="submit"
+          disabled={busy || phase === "review" || !text.trim()}
+          aria-label={phase === "parsing" ? "정리하는 중" : "정리"}
+          className={styles.send}
+        >
+          {phase === "parsing" ? (
+            <SoftLoader size={18} />
+          ) : (
+            <ArrowUp size={20} strokeWidth={2.4} aria-hidden />
+          )}
+        </button>
+      </form>
+
       <div
         role="status"
-        className={`pointer-events-none fixed left-1/2 z-[60] -translate-x-1/2 rounded-[22px] bg-[rgb(29_29_31/0.92)] px-[18px] py-3 text-[14px] wght-600 text-white transition-all duration-300 bottom-[calc(96px+env(safe-area-inset-bottom))] ${toast ? "translate-y-0 opacity-100" : "translate-y-5 opacity-0"}`}
+        className={`pointer-events-none fixed left-1/2 z-[60] -translate-x-1/2 rounded-[22px] bg-[rgb(29_29_31/0.92)] px-[18px] py-3 text-[14px] wght-600 text-white transition-all duration-300 bottom-[calc(160px+env(safe-area-inset-bottom))] ${toast ? "translate-y-0 opacity-100" : "translate-y-5 opacity-0"}`}
       >
         {toast ? "넣었어요" : ""}
       </div>

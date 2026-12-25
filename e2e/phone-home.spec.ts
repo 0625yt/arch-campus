@@ -7,9 +7,7 @@ test("홈은 지금 칸, 오늘 흐름, 다가오는 마감을 한 화면 흐름
   // Monday 10:00 KST: 자료구조 (09:00–10:30) is on, 확률과 통계 (13:00) comes later.
   await page.clock.setFixedTime(new Date("2026-12-07T01:00:00Z"));
   await page.goto("/dev/campus-preview?demo=1");
-  await expect(
-    page.getByRole("heading", { level: 1, name: /수업이 30분\s*남았어요/ }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /12월 7일/ })).toBeVisible();
 
   const now = page.getByRole("region", { name: "지금 수업", exact: true });
   await expect(now.getByRole("heading", { name: "자료구조" })).toBeVisible();

@@ -1,24 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { pressDepth, releaseKeyframes, routeDirection } from "./soft-motion";
+import { PRESS, releaseMotion, routeDirection } from "./soft-motion";
 
-describe("pressDepth", () => {
-  it("sinks wide rows by about the same pixels as short buttons", () => {
-    const button = pressDepth(120, 44);
-    const row = pressDepth(360, 72);
-    expect((1 - button.x) * 120).toBeCloseTo((1 - row.x) * 360, 5);
+describe("releaseMotion", () => {
+  it("holds a quick tap long enough to be seen, then eases back to rest", () => {
+    const { frames, duration } = releaseMotion(20);
+    expect(duration).toBe(PRESS.releaseMs + PRESS.holdMs - 20);
+    expect(frames[1]).toMatchObject({ scale: "0.97", offset: 80 / duration });
+    expect(frames.at(-1)).toMatchObject({ scale: "1", opacity: 1 });
   });
 
-  it("caps the squeeze on small icons", () => {
-    expect(pressDepth(20, 20)).toEqual({ x: 0.92, y: 0.9 });
-    expect(pressDepth(0, 0)).toEqual({ x: 0.92, y: 0.9 });
+  it("lets go at once after a long press", () => {
+    expect(releaseMotion(900).duration).toBe(PRESS.releaseMs);
+    expect(releaseMotion(900).frames[1].offset).toBe(0);
   });
-});
 
-describe("releaseKeyframes", () => {
-  it("starts where the finger left it and settles at rest", () => {
-    const frames = releaseKeyframes("0.97 0.95", 120, 44);
-    expect(frames[0].scale).toBe("0.97 0.95");
-    expect(frames.at(-1)?.scale).toBe("1 1");
+  it("never passes the resting size", () => {
+    for (const frame of releaseMotion(0).frames) expect(Number(frame.scale)).toBeLessThanOrEqual(1);
   });
 });
 

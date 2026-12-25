@@ -1,121 +1,61 @@
 "use client";
 
+import { CalendarPlus } from "lucide-react";
 import Link from "next/link";
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
+import { CalendarIcon, ReviewIcon } from "@/components/menu-icons";
 import { type GapCourseDue, type GapStudyPlan, recommendGapStudy } from "@/lib/gap-study";
-import { FocusArt, type FocusArtKind } from "./focus-art";
+import { cn } from "@/lib/utils";
 import styles from "./home.module.css";
-import { type Deadline, formatKoreanClock, formatSpan, type NowState } from "./home-model";
+import { formatKoreanClock, formatSpan, type NowState } from "./home-model";
+import { Chevron, CourseTile, GlyphTile } from "./home-parts";
 
 const courseHref = (id: string) => `/dashboard/study/${encodeURIComponent(id)}`;
 const lecturesHref = (id: string) => `${courseHref(id)}/lectures`;
 const reviewHref = (courseId: string) => `/dashboard/review?course=${encodeURIComponent(courseId)}`;
-const join = (...parts: Array<string | null | undefined>) => parts.filter(Boolean).join(", ");
 
-/** The opening sentence of the home: where the student is in the day right now. */
-export function nowHeadline(
-  state: NowState,
-  options: { hasTimetable: boolean; hadClass: boolean; dueToday: Deadline | undefined },
-): { title: string; lead: string | null } {
-  switch (state.kind) {
-    case "during":
-      return {
-        title: `수업이 ${formatSpan(state.remaining)}\n남았어요`,
-        lead: `${state.elapsed}분째 듣고 있어요`,
-      };
-    case "before":
-      return {
-        title: `다음 수업까지\n${formatSpan(state.minutesUntil)} 남았어요`,
-        lead: join(`${state.slot.startLabel} ${state.slot.courseName}`, state.slot.location),
-      };
-    case "after":
-      return {
-        title: `${state.slot.courseName},\n지금 복습하기 좋아요`,
-        lead: `수업이 ${state.minutesSince}분 전에 끝났어요`,
-      };
-    case "gap":
-      return {
-        title: `다음 수업까지\n${formatSpan(state.minutesFree)} 비어요`,
-        lead: join(`${state.next.startLabel} ${state.next.courseName}`, state.next.location),
-      };
-    default: {
-      if (state.kind === "none" && !options.hasTimetable)
-        return {
-          title: "시간표를 넣고\n시작해 보세요",
-          lead: "수업 시간에 맞춰 홈이 바뀌어요",
-        };
-      const title = options.hadClass ? "오늘 수업은\n다 끝났어요" : "오늘은\n수업이 없어요";
-      if (options.dueToday)
-        return { title, lead: `${options.dueToday.title}, 오늘 ${options.dueToday.time} 마감` };
-      return {
-        title,
-        lead:
-          state.kind === "tomorrow"
-            ? `내일 첫 수업은 ${formatKoreanClock(state.slot.startMinute)} ${state.slot.courseName}`
-            : "남는 시간에 일정을 정리해 두세요",
-      };
-    }
-  }
-}
-
-interface Focus {
-  label: string;
+interface NowView {
+  tile: ReactNode;
   title: string;
-  count?: boolean;
-  meta: string | null;
-  art: FocusArtKind;
-  ink?: boolean;
-  progress?: number;
+  /** The live part of the second line, in the accent colour. */
+  status?: string;
+  detail?: string | null;
   actions: Array<{ label: string; href: string }>;
   plan?: { lead: string; plan: GapStudyPlan } | null;
 }
 
-/** The one coloured block: a single thing worth doing at this point of the day. */
-export function NowCard({
-  state,
-  dueReviewCount,
-  dueCourses = [],
-  hasTimetable,
-  timetableImportHref,
-}: {
+interface NowProps {
   state: NowState;
   /** Questions in today's review (wrong-answer loop and due cards together). */
   dueReviewCount: number;
   dueCourses?: GapCourseDue[];
   hasTimetable: boolean;
   timetableImportHref: string;
-}) {
-  const focus = useMemo(
-    () => focusFor(state, { dueReviewCount, dueCourses, hasTimetable, timetableImportHref }),
+}
+
+/** What is going on right now, and the one or two things to do about it. */
+export function NowCard(props: NowProps) {
+  const { state, dueReviewCount, dueCourses, hasTimetable, timetableImportHref } = props;
+  const view = useMemo(
+    () => viewFor({ state, dueReviewCount, dueCourses, hasTimetable, timetableImportHref }),
     [state, dueReviewCount, dueCourses, hasTimetable, timetableImportHref],
   );
 
   return (
-    <section
-      aria-label={sectionLabel(state)}
-      className={styles.focus}
-      data-tone={focus.ink ? "ink" : undefined}
-    >
-      <FocusArt kind={focus.art} className={styles.art} />
-      <p className={styles.focusLabel}>{focus.label}</p>
-      <h2 className={styles.focusTitle} data-size={focus.count ? "count" : undefined}>
-        {focus.title}
-      </h2>
-      <p className={styles.focusMeta}>{focus.meta}</p>
-      {focus.progress !== undefined && (
-        <div
-          role="progressbar"
-          aria-label="수업 진행"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(focus.progress * 100)}
-          className={styles.meter}
-        >
-          <div style={{ width: `${Math.round(focus.progress * 100)}%` }} />
+    <section aria-label={sectionLabel(state)} className={cn(styles.group, styles.now)}>
+      <div className={styles.nowHead}>
+        {view.tile}
+        <div className="min-w-0">
+          <h2 className={styles.nowTitle}>{view.title}</h2>
+          <p className={styles.nowSub}>
+            {view.status && <b>{view.status}</b>}
+            {view.status && view.detail && ", "}
+            {view.detail}
+          </p>
         </div>
-      )}
+      </div>
       <div className={styles.actions}>
-        {focus.actions.map((action, index) => (
+        {view.actions.map((action, index) => (
           <Link
             key={action.label}
             href={action.href}
@@ -125,16 +65,21 @@ export function NowCard({
           </Link>
         ))}
       </div>
-      {focus.plan && (
-        <Link href={reviewHref(focus.plan.plan.courseId)} className={styles.planLine}>
-          <span>
-            {focus.plan.lead}{" "}
-            <b>
-              {focus.plan.plan.courseName} {focus.plan.plan.cards}문제
-            </b>
-            , 약 {focus.plan.plan.minutes}분
+      {view.plan && (
+        <Link href={reviewHref(view.plan.plan.courseId)} className={cn(styles.row, styles.plan)}>
+          <GlyphTile>
+            <ReviewIcon />
+          </GlyphTile>
+          <span className="min-w-0">
+            <span className={styles.rowTitle}>
+              {view.plan.plan.courseName} {view.plan.plan.cards}문제
+            </span>
+            <span className={styles.rowSub}>{view.plan.lead} 풀기 좋아요</span>
           </span>
-          <span className={styles.planGo}>풀기</span>
+          <span className={styles.rowEnd}>
+            약 {view.plan.plan.minutes}분
+            <Chevron />
+          </span>
         </Link>
       )}
     </section>
@@ -147,41 +92,38 @@ function sectionLabel(state: NowState): string {
   return "지금 할 일";
 }
 
-function focusFor(
-  state: NowState,
-  {
-    dueReviewCount,
-    dueCourses,
-    hasTimetable,
-    timetableImportHref,
-  }: {
-    dueReviewCount: number;
-    dueCourses: GapCourseDue[];
-    hasTimetable: boolean;
-    timetableImportHref: string;
-  },
-): Focus {
+function viewFor({
+  state,
+  dueReviewCount,
+  dueCourses = [],
+  hasTimetable,
+  timetableImportHref,
+}: NowProps): NowView {
   const planFor = (minutesFree: number, nextCourseId: string) =>
     recommendGapStudy({ minutesFree, nextCourseId, courses: dueCourses });
   const materials = (id: string) => ({ label: "과목 자료", href: courseHref(id) });
-  const review: Omit<Focus, "actions"> = {
-    label: "오늘 복습",
-    title: `${dueReviewCount}문제`,
-    count: true,
-    meta: "틀렸거나 잊을 때가 됐어요",
-    art: "cards",
+  const course = (slot: { courseName: string; color: string | null }) => (
+    <CourseTile name={slot.courseName} color={slot.color} large />
+  );
+  const reviewTile = (
+    <GlyphTile large>
+      <ReviewIcon />
+    </GlyphTile>
+  );
+  const review = {
+    tile: reviewTile,
+    title: `오늘 복습 ${dueReviewCount}문제`,
+    detail: "틀린 문제와 다시 볼 때가 된 문제",
   };
   const startReview = { label: "복습 시작", href: "/dashboard/review/today" };
 
   switch (state.kind) {
     case "during":
       return {
-        label: "지금 수업",
+        tile: course(state.slot),
         title: state.slot.courseName,
-        meta: join(state.slot.location, `${state.slot.endLabel}까지`),
-        art: "mic",
-        ink: true,
-        progress: state.progress,
+        status: `수업 중, ${formatSpan(state.remaining)} 남음`,
+        detail: state.slot.location,
         actions: [
           { label: "녹음 올리기", href: lecturesHref(state.slot.courseId) },
           materials(state.slot.courseId),
@@ -190,10 +132,10 @@ function focusFor(
     case "before": {
       const plan = planFor(state.minutesUntil, state.slot.courseId);
       return {
-        label: "다음 수업",
+        tile: course(state.slot),
         title: state.slot.courseName,
-        meta: join(`${state.slot.startLabel}부터`, state.slot.location),
-        art: "book",
+        status: `${formatSpan(state.minutesUntil)} 뒤 시작`,
+        detail: state.slot.location,
         actions: [
           materials(state.slot.courseId),
           { label: "녹음 준비", href: lecturesHref(state.slot.courseId) },
@@ -207,41 +149,37 @@ function focusFor(
           ? planFor(state.minutesUntilNext, state.next.courseId)
           : null;
       return {
-        label: "방금 끝난 수업",
+        tile: course(state.slot),
         title: state.slot.courseName,
-        meta: "녹음과 자료를 지금 묶어 두면 복습이 쉬워요",
-        art: "book",
+        status: `${state.minutesSince}분 전에 끝남`,
+        detail: "지금 복습하면 오래 남아요",
         actions: [
           { label: "녹음·자료 보기", href: lecturesHref(state.slot.courseId) },
           { label: "복습하기", href: "/dashboard/review" },
         ],
         plan: plan &&
-          state.next && {
-            lead: `${state.next.courseName} ${state.next.startLabel} 전까지`,
-            plan,
-          },
+          state.next && { lead: `${state.next.courseName} ${state.next.startLabel} 전까지`, plan },
       };
     }
     case "gap": {
+      const free = `${formatSpan(state.minutesFree)} 뒤 ${state.next.courseName}`;
       const plan = planFor(state.minutesFree, state.next.courseId);
       if (plan)
         return {
-          label: `${plan.courseName} 복습`,
-          title: `${plan.cards}문제`,
-          count: true,
-          meta: `약 ${plan.minutes}분, ${plan.reason === "next-class" ? "다음 수업 과목이에요" : "복습할 카드가 가장 많아요"}`,
-          art: "cards",
+          tile: reviewTile,
+          title: `${plan.courseName} 복습 ${plan.cards}문제`,
+          status: free,
+          detail: `약 ${plan.minutes}분 걸려요`,
           actions: [
             { label: "지금 풀기", href: reviewHref(plan.courseId) },
             { label: "다른 과목", href: "/dashboard/review" },
           ],
         };
-      if (dueReviewCount > 0) return { ...review, actions: [startReview] };
       return {
-        label: "다음 수업",
+        tile: course(state.next),
         title: state.next.courseName,
-        meta: join(`${state.next.startLabel}부터`, state.next.location),
-        art: "book",
+        status: `${formatSpan(state.minutesFree)} 뒤 시작`,
+        detail: state.next.location,
         actions: [materials(state.next.courseId), { label: "복습하기", href: "/dashboard/review" }],
       };
     }
@@ -249,22 +187,26 @@ function focusFor(
       if (dueReviewCount > 0)
         return { ...review, actions: [startReview, materials(state.slot.courseId)] };
       return {
-        label: "내일 첫 수업",
+        tile: course(state.slot),
         title: state.slot.courseName,
-        meta: join(formatKoreanClock(state.slot.startMinute), state.slot.location),
-        art: "book",
+        detail: ["내일", formatKoreanClock(state.slot.startMinute), state.slot.location]
+          .filter(Boolean)
+          .join(" "),
         actions: [materials(state.slot.courseId)],
       };
     default:
       if (!hasTimetable)
         return {
-          label: "시작하기",
-          title: "내 시간표",
-          meta: "사진 한 장이면 수업이 채워져요",
-          art: "calendar",
+          tile: (
+            <GlyphTile large>
+              <CalendarPlus size={22} strokeWidth={2} />
+            </GlyphTile>
+          ),
+          title: "시간표 등록하기",
+          detail: "사진 한 장이면 수업이 채워져요",
           actions: [
             { label: "시간표 등록", href: timetableImportHref },
-            { label: "자료부터 올리기", href: "/dashboard/study/unassigned#upload-zone" },
+            { label: "자료 올리기", href: "/dashboard/study/unassigned#upload-zone" },
           ],
         };
       if (dueReviewCount > 0)
@@ -273,10 +215,13 @@ function focusFor(
           actions: [startReview, { label: "일정 보기", href: "/dashboard/calendar" }],
         };
       return {
-        label: "이번 주",
-        title: "일정 정리",
-        meta: "다가오는 시험과 마감을 확인해 두세요",
-        art: "calendar",
+        tile: (
+          <GlyphTile large>
+            <CalendarIcon />
+          </GlyphTile>
+        ),
+        title: "남은 수업이 없어요",
+        detail: "다가오는 일정을 확인해 두세요",
         actions: [{ label: "일정 보기", href: "/dashboard/calendar" }],
       };
   }

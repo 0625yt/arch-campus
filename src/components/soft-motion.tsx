@@ -2,7 +2,15 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { pressDepth, releaseKeyframes, routeDirection } from "@/lib/soft-motion";
+import {
+  ARRIVE,
+  PRESS,
+  PUSH,
+  PUSH_EASING,
+  PUSH_EASING_FALLBACK,
+  releaseMotion,
+  routeDirection,
+} from "@/lib/soft-motion";
 
 const PRESSABLE = 'button, a[href], [role="button"], [role="tab"], summary, label:has(input)';
 
@@ -10,43 +18,43 @@ function prefersStill() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
+function pushEasing() {
+  return CSS.supports("transition-timing-function", "linear(0, 1)")
+    ? PUSH_EASING
+    : PUSH_EASING_FALLBACK;
+}
+
 /**
- * One listener gives every control the same soft press. It animates the `scale` property, so
- * it neither fights Tailwind transitions nor overwrites a `transform` used for placement.
+ * One listener gives every control the same press: it dips and dims at once, then eases back.
+ * It animates the `scale` property, so it never overwrites a `transform` used for placement.
  */
 export function SoftPress() {
   useEffect(() => {
-    let pressed: { element: HTMLElement; animation: Animation } | null = null;
+    let pressed: { element: HTMLElement; animation: Animation; at: number } | null = null;
 
     function onDown(event: PointerEvent) {
       if (event.button !== 0 || !event.isPrimary || prefersStill()) return;
       const element = (event.target as Element | null)?.closest<HTMLElement>(PRESSABLE);
       if (!element?.animate || element.matches(':disabled, [aria-disabled="true"], [data-still]'))
         return;
-      const { width, height } = element.getBoundingClientRect();
-      // Full cards that happen to be links should not wobble as a whole.
-      if (height > 220) return;
+      // Full cards that happen to be links should not dim as a whole.
+      if (element.getBoundingClientRect().height > 220) return;
       release();
-      const depth = pressDepth(width, height);
-      const animation = element.animate([{ scale: `${depth.x} ${depth.y}` }], {
-        duration: 130,
-        easing: "cubic-bezier(0.2, 0, 0, 1)",
+      const animation = element.animate([{ scale: `${PRESS.scale}`, opacity: PRESS.opacity }], {
+        duration: 1,
         fill: "forwards",
       });
-      pressed = { element, animation };
+      pressed = { element, animation, at: performance.now() };
     }
 
     function release() {
       if (!pressed) return;
-      const { element, animation } = pressed;
+      const { element, animation, at } = pressed;
       pressed = null;
-      const current = getComputedStyle(element).scale;
       animation.cancel();
       if (!element.isConnected) return;
-      const { width, height } = element.getBoundingClientRect();
-      element.animate(releaseKeyframes(current === "none" ? "1 1" : current, width, height), {
-        duration: 560,
-      });
+      const { frames, duration } = releaseMotion(performance.now() - at);
+      element.animate(frames, { duration });
     }
 
     const options = { capture: true, passive: true } as const;
@@ -69,22 +77,57 @@ export function SoftPress() {
   return null;
 }
 
+/** A still copy of the page on screen, so it can stay underneath while the next one arrives. */
+function snapshot(main: HTMLElement): HTMLElement {
+  const page = main.cloneNode(true) as HTMLElement;
+  page.removeAttribute("data-dashboard-scroll");
+  page.inert = true;
+  page.setAttribute("aria-hidden", "true");
+  for (const media of page.querySelectorAll("video, audio, iframe")) media.remove();
+  Object.assign(page.style, {
+    position: "absolute",
+    top: `${main.offsetTop}px`,
+    left: `${main.offsetLeft}px`,
+    width: `${main.offsetWidth}px`,
+    height: `${main.offsetHeight}px`,
+    overflow: "hidden",
+    backgroundColor: "var(--color-bg)",
+    pointerEvents: "none",
+  });
+  return page;
+}
+
 /**
- * Brings the next page in from the side it lives on. Text stays fully opaque. The browser's own
- * back and forward are left alone, because iPhone already slides the page for a swipe back.
+ * Slides the next page over the current one, as a phone does: deeper and next menus come from
+ * the right, the way back uncovers the page below. The browser's own back and forward are left
+ * alone, because iPhone already slides the page for a swipe back.
  */
 export function RouteMotion() {
   const pathname = usePathname();
   const previous = useRef(pathname);
   const fromHistory = useRef(false);
+  const leaving = useRef<{ page: HTMLElement; scroll: number } | null>(null);
 
   useEffect(() => {
     const onPop = () => {
       // Query and hash changes keep the page, so they must not mute the next real move.
       fromHistory.current = window.location.pathname !== previous.current;
     };
+    // The old page is gone once the route changes, so it is copied when its link is tapped.
+    const onClick = (event: MouseEvent) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || prefersStill())
+        return;
+      const link = (event.target as Element | null)?.closest<HTMLAnchorElement>("a[href]");
+      if (!link || link.origin !== location.origin || link.pathname === location.pathname) return;
+      const main = document.querySelector<HTMLElement>("[data-dashboard-scroll]");
+      leaving.current = main && { page: snapshot(main), scroll: main.scrollTop };
+    };
     window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
+    document.addEventListener("click", onClick, { capture: true });
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      document.removeEventListener("click", onClick, { capture: true });
+    };
   }, []);
 
   useLayoutEffect(() => {
@@ -93,37 +136,90 @@ export function RouteMotion() {
     previous.current = pathname;
     const skip = fromHistory.current;
     fromHistory.current = false;
+    const left = leaving.current;
+    leaving.current = null;
     const main = document.querySelector<HTMLElement>("[data-dashboard-scroll]");
-    if (skip || !main || prefersStill()) return;
+    const frame = main?.parentElement;
+    if (skip || !main || !frame || prefersStill()) return;
 
     const direction = routeDirection(from, pathname);
-    const distance = main.clientWidth < 768 ? 44 : 28;
-    const start = direction === 0 ? "0 18px" : `${direction * distance}px 0`;
-    const past = direction === 0 ? "0 -3px" : `${direction * -5}px 0`;
-    main.style.overflowX = "clip";
-    const running = Array.from(main.children)
-      .filter((child) => !child.matches(".menu-sky, .menu-quiet"))
-      .map((child) =>
-        child.animate(
-          [
-            { translate: start, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" },
-            { translate: past, offset: 0.58, easing: "ease-in-out" },
-            { translate: "0 0" },
-          ],
-          { duration: 440 },
+    const timing = { duration: PUSH.ms, easing: pushEasing(), fill: "both" } as const;
+    const running: Animation[] = [];
+    const stopArrival = watchArrival(main);
+
+    if (direction === 0 || !left) {
+      running.push(...arrive(main));
+    } else {
+      const { page, scroll } = left;
+      const forward = direction === 1;
+      const [above, below] = forward ? [main, page] : [page, main];
+      frame.style.position = "relative";
+      main.style.position = "relative";
+      // While it moves, the page holds its fixed backdrop, which is wider than the screen.
+      main.style.overflowX = "clip";
+      main.style.backgroundColor = "var(--color-bg)";
+      above.style.zIndex = "2";
+      below.style.zIndex = "1";
+      frame.append(page);
+      page.scrollTop = scroll;
+      const cover = ["100% 0", "0 0"];
+      const drift = [`${-PUSH.under * 100}% 0`, "0 0"];
+      const dim = [`brightness(${1 - PUSH.dim})`, "brightness(1)"];
+      running.push(
+        above.animate({ translate: forward ? cover : cover.toReversed() }, timing),
+        below.animate(
+          {
+            translate: forward ? drift.toReversed() : drift,
+            filter: forward ? dim.toReversed() : dim,
+          },
+          timing,
         ),
       );
-    let replaced = false;
-    const settle = () => {
-      if (!replaced) main.style.removeProperty("overflow-x");
-    };
-    Promise.allSettled(running.map((animation) => animation.finished)).then(settle);
-    return () => {
-      replaced = true;
-      main.style.removeProperty("overflow-x");
+    }
+
+    let done = false;
+    const clear = () => {
+      if (done) return;
+      done = true;
       for (const animation of running) animation.cancel();
+      left?.page.remove();
+      frame.style.removeProperty("position");
+      for (const name of ["position", "background-color", "z-index", "overflow-x"])
+        main.style.removeProperty(name);
+    };
+    Promise.allSettled(running.map((animation) => animation.finished)).then(clear);
+    return () => {
+      stopArrival();
+      clear();
     };
   }, [pathname]);
 
   return null;
+}
+
+/** Content rises a little and fades in. */
+function arrive(main: HTMLElement): Animation[] {
+  return Array.from(main.children)
+    .filter((child) => !child.matches(".menu-sky, .menu-quiet"))
+    .map((child) =>
+      child.animate(
+        [
+          { opacity: 0, translate: `0 ${ARRIVE.rise}px` },
+          { opacity: 1, translate: "0 0" },
+        ],
+        { duration: ARRIVE.ms, easing: pushEasing() },
+      ),
+    );
+}
+
+/** When the grey placeholder gives way to the real page, that page arrives instead of blinking in. */
+function watchArrival(main: HTMLElement): () => void {
+  if (!main.querySelector("[data-page-loading]")) return () => {};
+  const observer = new MutationObserver(() => {
+    if (main.querySelector("[data-page-loading]")) return;
+    observer.disconnect();
+    arrive(main);
+  });
+  observer.observe(main, { childList: true, subtree: true });
+  return () => observer.disconnect();
 }

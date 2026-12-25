@@ -99,7 +99,6 @@
   color: var(--color-fg);
 }
 
-/* The leading edge springs ahead and the trailing edge follows: the pill stretches as it moves. */
 .desktopPill,
 .mobilePill {
   position: absolute;
@@ -111,19 +110,9 @@
 .mobilePill[data-ready] {
   opacity: 1;
   transition:
-    left 520ms var(--spring-soft),
-    right 520ms var(--spring-soft),
+    left 420ms var(--spring-soft),
+    right 420ms var(--spring-soft),
     opacity 180ms ease-out;
-}
-
-.desktopPill[data-toward="right"],
-.mobilePill[data-toward="right"] {
-  transition-duration: 620ms, 400ms, 180ms;
-}
-
-.desktopPill[data-toward="left"],
-.mobilePill[data-toward="left"] {
-  transition-duration: 400ms, 620ms, 180ms;
 }
 
 .desktopPill[data-hidden],
@@ -342,13 +331,8 @@ html[data-theme="dark"] .desktopPill {
 }
 
 .mobileTab[data-lit] {
-  color: var(--color-accent);
+  color: var(--color-fg);
   font-weight: 700;
-}
-
-/* The icon hops once when its menu is chosen. */
-.mobileTab[data-lit] svg {
-  animation: icon-hop 520ms ease-out;
 }
 
 @media (min-width: 1024px) {
@@ -394,24 +378,6 @@ html[data-theme="dark"] .desktopPill {
   .desktopPill,
   .mobilePill {
     border: 2px solid Highlight;
-  }
-}
-
-@keyframes icon-hop {
-  0% {
-    transform: translateY(0) scale(1);
-  }
-  22% {
-    transform: translateY(1.5px) scale(1.14, 0.84);
-  }
-  50% {
-    transform: translateY(-3px) scale(0.93, 1.1);
-  }
-  74% {
-    transform: translateY(0) scale(1.06, 0.95);
-  }
-  100% {
-    transform: translateY(0) scale(1);
   }
 }
 

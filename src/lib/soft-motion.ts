@@ -9,30 +9,36 @@ const MENU_ORDER = [
 ] as const;
 
 /**
- * How far a control sinks under a finger. The edge moves about the same number of pixels on
- * every control, so a small icon and a full-width row feel like the same material.
+ * Timings read frame by frame (60fps) from a recording of the app this feel is modelled on.
+ * A press lands at once, holds for a tap's length and lets go without a wobble; a page slides
+ * in on a critically damped spring while the one below drifts back and dims.
  */
-export function pressDepth(width: number, height: number): { x: number; y: number } {
-  const x = Math.min(0.08, 7 / Math.max(width, 1));
-  const y = Math.min(0.1, 5 / Math.max(height, 1));
-  return { x: 1 - x, y: 1 - y };
-}
+export const PRESS = { scale: 0.97, opacity: 0.65, holdMs: 100, releaseMs: 200 } as const;
+export const PUSH = { ms: 420, under: 0.3, dim: 0.12 } as const;
+export const ARRIVE = { ms: 400, rise: 16 } as const;
 
-/** Release keyframes: width and height swing against each other, like jelly settling. */
-export function releaseKeyframes(from: string, width: number, height: number): Keyframe[] {
-  const depth = pressDepth(width, height);
-  const x = 1 - depth.x;
-  const y = 1 - depth.y;
-  const at = (sx: number, sy: number) => `${(1 + sx * x).toFixed(4)} ${(1 + sy * y).toFixed(4)}`;
-  return [
-    { scale: from, offset: 0, easing: "ease-out" },
-    // A quick tap may not have sunk yet, so it always passes through the pressed shape.
-    { scale: at(-0.9, -0.9), offset: 0.14, easing: "ease-in-out" },
-    { scale: at(0.55, -0.3), offset: 0.38, easing: "ease-in-out" },
-    { scale: at(-0.2, 0.35), offset: 0.6, easing: "ease-in-out" },
-    { scale: at(0.08, -0.12), offset: 0.8, easing: "ease-in-out" },
-    { scale: "1 1", offset: 1 },
-  ];
+/** Share of the way travelled at each sixtieth of a second. */
+const PUSH_FRAMES = [
+  0, 0.2, 0.41, 0.53, 0.63, 0.72, 0.78, 0.83, 0.87, 0.9, 0.93, 0.945, 0.958, 0.969, 0.976, 0.982,
+  0.987, 0.991, 0.993, 0.995, 0.996, 0.997, 0.998, 0.999, 1,
+];
+export const PUSH_EASING = `linear(${PUSH_FRAMES.join(", ")})`;
+/** For browsers without linear(): the closest single curve. */
+export const PUSH_EASING_FALLBACK = "cubic-bezier(0.32, 0.72, 0, 1)";
+
+/** Let-go keyframes and length. A quick tap still shows its press for `holdMs`. */
+export function releaseMotion(heldMs: number): { frames: Keyframe[]; duration: number } {
+  const hold = Math.max(0, PRESS.holdMs - heldMs);
+  const duration = hold + PRESS.releaseMs;
+  const pressed = { scale: `${PRESS.scale}`, opacity: PRESS.opacity };
+  return {
+    duration,
+    frames: [
+      { ...pressed, offset: 0 },
+      { ...pressed, offset: hold / duration, easing: "ease-in-out" },
+      { scale: "1", opacity: 1, offset: 1 },
+    ],
+  };
 }
 
 function depthOf(pathname: string) {
@@ -45,7 +51,7 @@ function menuIndex(pathname: string) {
 
 /**
  * Which way the next page comes from: 1 = right (next menu, one level deeper),
- * -1 = left (previous menu, back up), 0 = no clear order, so it only rises.
+ * -1 = left (previous menu, back up), 0 = no clear order, so it only fades up.
  */
 export function routeDirection(from: string, to: string): -1 | 0 | 1 {
   const fromMenu = menuIndex(from);

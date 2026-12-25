@@ -80,6 +80,7 @@ export default async function DashboardHomePage({
           currentTerm={currentTerm}
           timetableImportHref={timetableImportHref}
           todayReviewCount={dailyReview?.total}
+          gradesHref={`/dashboard/grades?term=${selectedKey}`}
         />
       </div>
     </div>
@@ -99,7 +100,7 @@ function TopChrome({
   timetableImportHref: string;
 }) {
   return (
-    <header className={`${styles.topline} relative z-[3]`}>
+    <header className={`${styles.topline} max-sm:hidden`}>
       <div className="max-sm:hidden">
         <SemesterSwitcher terms={terms} selectedKey={selectedKey} />
       </div>

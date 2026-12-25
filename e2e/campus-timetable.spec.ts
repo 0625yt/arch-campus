@@ -7,8 +7,13 @@ test("등록된 시간표를 펼치고 과목 자료 진입을 확인할 수 있
   });
   await page.clock.setFixedTime(new Date("2026-09-10T00:30:00Z"));
   await page.goto("/dev/campus-preview");
-  // The home leads with where the day stands at every width.
-  await expect(page.getByRole("heading", { level: 1, name: /다음 수업까지/ })).toBeVisible();
+  // The home leads with the date at every width.
+  await expect(
+    page.getByRole("heading", {
+      level: 1,
+      name: /월요일|화요일|수요일|목요일|금요일|토요일|일요일/,
+    }),
+  ).toBeVisible();
   const next = page.getByRole("region", { name: "다음 수업", exact: true });
   await expect(next.getByRole("heading", { name: "인터랙션 디자인" })).toBeVisible();
   await expect(next.getByText("디자인관 201")).toBeVisible();
