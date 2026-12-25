@@ -80,7 +80,8 @@ export function RouteMotion() {
 
   useEffect(() => {
     const onPop = () => {
-      fromHistory.current = true;
+      // Query and hash changes keep the page, so they must not mute the next real move.
+      fromHistory.current = window.location.pathname !== previous.current;
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -112,9 +113,14 @@ export function RouteMotion() {
           { duration: 440 },
         ),
       );
-    const settle = () => main.style.removeProperty("overflow-x");
+    let replaced = false;
+    const settle = () => {
+      if (!replaced) main.style.removeProperty("overflow-x");
+    };
     Promise.allSettled(running.map((animation) => animation.finished)).then(settle);
     return () => {
+      replaced = true;
+      main.style.removeProperty("overflow-x");
       for (const animation of running) animation.cancel();
     };
   }, [pathname]);

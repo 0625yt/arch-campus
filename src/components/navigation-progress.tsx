@@ -106,8 +106,6 @@ export function NavigationProgress() {
   // unmount cleanup
   useEffect(() => clearTimers, [clearTimers]);
 
-  if (!visible && progress === 0) return null;
-
   return (
     <div aria-hidden className="route-progress" data-visible={visible || undefined}>
       <span style={{ translate: `${progress - 100}% 0` }} />

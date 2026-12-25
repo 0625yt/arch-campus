@@ -43,6 +43,10 @@ export function useTappedPath(routePath: string) {
   const [tapped, setTapped] = useState<{ href: string; from: string } | null>(null);
   const waiting = tapped !== null && tapped.from === livePath;
 
+  // Arriving anywhere ends the wait, so coming back here later does not light the old tap.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the route changes.
+  useEffect(() => setTapped(null), [livePath]);
+
   useEffect(() => {
     if (!waiting) return;
     // A navigation that never lands must not leave the wrong tab lit.

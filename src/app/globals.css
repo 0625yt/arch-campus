@@ -1979,7 +1979,7 @@ html[data-theme="dark"] {
 }
 /* In the components layer, so shadow-* and ring-* utilities still win. */
 @layer components {
-  :is(button, a).rounded-full:is(.bg-white, [class*="bg-white/"]):not(:disabled) {
+  :is(button, a).rounded-full:is(.bg-white, [class~="bg-white/70"]):not(:disabled) {
     box-shadow: var(--lens-shadow);
   }
   :is(button, a):is(.bg-accent, [class~="bg-[var(--color-apple-action)]"]):not(:disabled) {

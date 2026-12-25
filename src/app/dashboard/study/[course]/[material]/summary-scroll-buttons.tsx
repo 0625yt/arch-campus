@@ -2,6 +2,7 @@
 
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 // Show a button only once the reader is this far from the edge it jumps to.
 const EDGE_GAP = 480;
@@ -60,7 +61,8 @@ export function SummaryScrollButtons({ bottomTargetId }: { bottomTargetId: strin
     });
   }
 
-  return (
+  // On body: a moving page wrapper would otherwise become the frame for `fixed`.
+  return createPortal(
     <nav
       aria-label="요약 빠른 이동"
       className="fixed right-3 bottom-[calc(88px+env(safe-area-inset-bottom,0px)+var(--jobs-dock-h,0px)+var(--material-bar-h,0px))] z-30 flex flex-col gap-1.5 md:right-6 md:bottom-6 lg:right-8 lg:bottom-8 print:hidden"
@@ -75,7 +77,8 @@ export function SummaryScrollButtons({ bottomTargetId }: { bottomTargetId: strin
           <ArrowDown size={20} strokeWidth={2.4} aria-hidden />
         </JumpButton>
       )}
-    </nav>
+    </nav>,
+    document.body,
   );
 }
 

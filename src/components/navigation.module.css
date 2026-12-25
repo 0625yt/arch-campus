@@ -389,6 +389,14 @@ html[data-theme="dark"] .desktopPill {
   }
 }
 
+/* High-contrast mode drops backgrounds, so the chosen menu gets an outline there. */
+@media (forced-colors: active) {
+  .desktopPill,
+  .mobilePill {
+    border: 2px solid Highlight;
+  }
+}
+
 @keyframes icon-hop {
   0% {
     transform: translateY(0) scale(1);
