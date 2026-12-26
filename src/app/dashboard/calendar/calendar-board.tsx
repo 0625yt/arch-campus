@@ -54,7 +54,7 @@ import {
   leadingWords,
   splitBalancedWords,
 } from "@/lib/format-event";
-import { useDialogFocus } from "@/lib/hooks/use-dialog-focus";
+import { isCoveredByModal, useDialogFocus } from "@/lib/hooks/use-dialog-focus";
 import {
   addDaysToDateKey,
   dateKeyToDayNumber,
@@ -2231,7 +2231,9 @@ function CalendarInspector({
   useEffect(() => {
     if (!open) return;
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key !== "Escape") return;
+      if (sheetRef.current && isCoveredByModal(sheetRef.current)) return;
+      onClose();
     }
     window.addEventListener("keydown", onKey);
     // 데스크톱은 사이드 패널이라 body 스크롤 잠금. 모바일은 시트가 화면 절반만
