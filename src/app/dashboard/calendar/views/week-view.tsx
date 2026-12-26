@@ -4,7 +4,7 @@ import { Repeat2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { calendarEventSurface } from "@/lib/calendar-event-style";
 import type { EventView } from "@/lib/data/events";
-import { formatEventCompact, formatEventLabel } from "@/lib/format-event";
+import { formatEventCompact, formatEventHeading } from "@/lib/format-event";
 import { weekdayOfDateKey } from "@/lib/kst";
 import { useIsDark } from "../../use-mobile";
 import { EventSpanGrid } from "./shared/event-span-grid";
@@ -292,7 +292,7 @@ export function WeekView({
                         const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
                         onSelectEvent?.(event, rect);
                       }}
-                      title={formatEventLabel(event)}
+                      title={formatEventHeading(event)}
                       className="absolute z-[2] overflow-hidden rounded-[13px] px-2 py-1.5 text-left sm:px-2.5 transition-[filter] hover:z-[4] hover:brightness-95"
                       style={{
                         top: Math.max(0, adjustedTop),

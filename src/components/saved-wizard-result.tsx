@@ -103,7 +103,7 @@ function asReportAudience(v: unknown): "교수님" | "조교" | "학우 발표�
 
 function UnavailableNotice({ tool }: { tool: string }) {
   return (
-    <div className="rounded-[18px] bg-white px-7 py-12 text-center">
+    <div className="px-2 py-12 text-center">
       <p className="text-[18px] wght-620 text-[var(--color-apple-ink)]">
         이 기록은 다시 열 수 없어요
       </p>
@@ -116,7 +116,7 @@ function UnavailableNotice({ tool }: { tool: string }) {
         href={tool === "chat-free" ? "/dashboard/chat" : "/dashboard/tools"}
         className={`${plain.main} mt-7`}
       >
-        {tool === "chat-free" ? "코치 챗 열기" : "도구로 가기"} →
+        {tool === "chat-free" ? "코치 챗 열기" : "도구로 가기"}
       </Link>
     </div>
   );

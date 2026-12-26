@@ -963,7 +963,7 @@ export function ExamEditor({
                 <ul>
                   {coverage.missing.map((i) => (
                     <li key={i.number}>
-                      {i.number}번 {i.label} ({i.points}점) — {i.sourceRequirement}
+                      {i.number}번 {i.label} ({i.points}점): {i.sourceRequirement}
                     </li>
                   ))}
                 </ul>
@@ -1032,10 +1032,10 @@ export function ExamEditor({
                         {row.status === "supported"
                           ? "근거 확인"
                           : row.status === "partial"
-                            ? "일부 확인·보완 필요"
+                            ? "일부 확인하고 보완할 곳 있음"
                             : "자료 필요"}
                       </strong>{" "}
-                      — {row.reason}
+                      {row.reason}
                       {row.quote && <blockquote className="my-2 text-sm">“{row.quote}”</blockquote>}
                       {row.status === "supported" && (
                         <label className={styles.check}>
@@ -1213,7 +1213,9 @@ function ExamCountdown({ nextExam }: { nextExam: NextExam | null }) {
     return (
       <p className={styles.countdown} data-empty>
         <span>시험 날짜를 일정에 넣으면 남은 날짜에 맞춰 준비할 수 있어요</span>
-        <Link href="/dashboard/calendar">일정 추가</Link>
+        <Link href="/dashboard/calendar" className="inline-flex min-h-11 items-center">
+          일정 추가
+        </Link>
       </p>
     );
   }

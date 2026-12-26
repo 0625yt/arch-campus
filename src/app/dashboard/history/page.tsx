@@ -23,7 +23,7 @@ export default async function HistoryPage() {
         {activities.length === 0 ? (
           <Empty className="mt-10 fade-up fade-up-1 sm:mt-14" />
         ) : (
-          <ActivityList activities={activities} className="mt-10 fade-up fade-up-2 sm:mt-14" />
+          <ActivityList activities={activities} className="mt-8 fade-up fade-up-2 sm:mt-10" />
         )}
       </AppleShell>
     </div>

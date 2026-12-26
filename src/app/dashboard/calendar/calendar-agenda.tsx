@@ -3,7 +3,7 @@
 import { Search } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { eventColorThemed } from "@/lib/calendar-event-style";
+import { calendarEventBackground, calendarEventInk } from "@/lib/calendar-event-style";
 import type { EventView } from "@/lib/data/events";
 import {
   addDaysToDateKey,
@@ -95,7 +95,7 @@ export function AgendaView({
           <input
             type="search"
             aria-label="목록 일정 검색"
-            placeholder="제목·과목·장소 검색"
+            placeholder="제목, 과목, 장소 검색"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             className="min-h-11 min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-muted"
@@ -108,7 +108,7 @@ export function AgendaView({
           className="min-h-11 rounded-lg border border-line bg-white px-2 text-sm text-fg"
         >
           <option value="all">모든 유형</option>
-          <option value="study">시험·마감</option>
+          <option value="study">시험과 마감</option>
           <option value="exam">시험</option>
           <option value="assignment">과제</option>
           <option value="presentation">발표</option>
@@ -140,7 +140,7 @@ export function AgendaView({
             : search.trim() || activeCourse
               ? "검색 조건에 맞는 일정이 없어요."
               : studyMode
-                ? "이 기간에 예정된 시험·과제·발표가 없어요."
+                ? "이 기간에 예정된 시험, 과제, 발표가 없어요."
                 : "이 기간에 예정된 일정이 없어요."}
         </p>
       )}
@@ -178,11 +178,12 @@ export function AgendaView({
                       className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-md px-1 text-left transition-colors hover:bg-[var(--color-surface-cream)] focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
                     >
                       <span
-                        aria-hidden
-                        className="h-5 w-[3px] shrink-0 rounded-full"
-                        style={{ backgroundColor: eventColorThemed(event, dark) }}
-                      />
-                      <span className="w-12 shrink-0 text-[13px] tabular-nums text-fg-muted">
+                        className="min-w-[54px] shrink-0 px-1.5 rounded-[10px] py-1 text-center text-[13px] tabular-nums wght-600"
+                        style={{
+                          backgroundColor: calendarEventBackground(event, dark, 24),
+                          color: calendarEventInk(event, dark),
+                        }}
+                      >
                         {timeLabel}
                       </span>
                       <span className="min-w-0 break-words py-2.5 text-[15px] wght-500 text-fg">

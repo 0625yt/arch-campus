@@ -408,10 +408,10 @@ export function WizardDraft({
           <p className="wght-620">파일 저장 전 점검</p>
           <p className="mt-1 text-fg-muted">
             {parts.length - review.missing.length}/{parts.length}개{" "}
-            {format === "pptx" ? "대본" : "본문"} 작성 · 확인된 원문 근거 {review.sourceCount}개
+            {format === "pptx" ? "대본" : "본문"} 작성, 확인된 원문 근거 {review.sourceCount}개
           </p>
           {review.missing.length > 0 && (
-            <p className="mt-2 break-words">작성할 부분 · {review.missing.join(", ")}</p>
+            <p className="mt-2 break-words">작성할 부분: {review.missing.join(", ")}</p>
           )}
           {review.unknownReferences.length > 0 && (
             <ul className="mt-2 space-y-1 text-[var(--color-urgent-strong)]">

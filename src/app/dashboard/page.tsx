@@ -1,4 +1,4 @@
-import { ArrowUpRight, BarChart3, CalendarPlus } from "lucide-react";
+import { BarChart3, CalendarPlus, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
@@ -105,20 +105,16 @@ function TopChrome({
   timetableImportHref: string;
 }) {
   return (
-    <header className={`${styles.topline} max-sm:hidden`}>
-      <div className="max-sm:hidden">
-        <SemesterSwitcher terms={terms} selectedKey={selectedKey} />
-      </div>
+    <header className={styles.topline}>
+      <SemesterSwitcher terms={terms} selectedKey={selectedKey} />
       <Link href={timetableImportHref} className={styles.editTimetable}>
         <CalendarPlus size={15} aria-hidden />
         {hasTimetable ? "시간표 수정" : "시간표 등록"}
       </Link>
       <div className={styles.topActions}>
-        <div className="max-sm:hidden">
-          <Link href="/dashboard/study/plans" className={styles.todayLink}>
-            시험 준비실 <ArrowUpRight size={14} aria-hidden />
-          </Link>
-        </div>
+        <Link href="/dashboard/study/plans" className={styles.todayLink}>
+          시험 준비실 <ChevronRight size={14} aria-hidden />
+        </Link>
         <Link href={`/dashboard/grades?term=${selectedKey}`} className={styles.todayLink}>
           <BarChart3 size={14} aria-hidden /> 성적
         </Link>

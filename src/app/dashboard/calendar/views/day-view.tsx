@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { calendarEventSurface } from "@/lib/calendar-event-style";
 import type { EventView } from "@/lib/data/events";
-import { formatEventLabel } from "@/lib/format-event";
+import { formatEventHeading } from "@/lib/format-event";
 import { kstParts, weekdayOfDateKey } from "@/lib/kst";
 import { useIsDark } from "../../use-mobile";
 import {
@@ -133,7 +133,7 @@ export function DayView({
                     const rect = (ev.currentTarget as HTMLElement).getBoundingClientRect();
                     onSelectEvent?.(e, rect);
                   }}
-                  title={formatEventLabel(e)}
+                  title={formatEventHeading(e)}
                   className="mb-[2px] block w-full max-w-[480px] truncate rounded-[8px] px-2.5 py-[4px] text-left text-[12px] wght-500 transition-opacity hover:brightness-105"
                   style={{
                     ...calendarEventSurface(e, isDark),
@@ -145,7 +145,7 @@ export function DayView({
                       {shortDate(start)}–{shortDate(end)}
                     </span>
                   )}
-                  {formatEventLabel(e)}
+                  {formatEventHeading(e)}
                 </button>
               );
             })}
@@ -228,7 +228,7 @@ export function DayView({
                     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
                     onSelectEvent?.(event, rect);
                   }}
-                  title={formatEventLabel(event)}
+                  title={formatEventHeading(event)}
                   className="absolute z-[2] overflow-hidden rounded-[14px] px-3 py-2 text-left transition-[filter] hover:z-10 hover:brightness-95"
                   style={{
                     top: Math.max(0, adjustedTop),
@@ -242,7 +242,7 @@ export function DayView({
                 >
                   <div className="flex items-start justify-between gap-1">
                     <span className="block truncate text-[13px] wght-560 leading-[1.3]">
-                      {formatEventLabel(event)}
+                      {formatEventHeading(event)}
                     </span>
                     {isRecurring && (
                       <svg

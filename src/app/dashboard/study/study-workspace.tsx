@@ -1,10 +1,10 @@
 "use client";
 
 import {
-  ArrowUpRight,
   BookOpen,
   CalendarPlus,
   ChevronDown,
+  ChevronRight,
   ClipboardList,
   FileUp,
   RotateCcw,
@@ -309,7 +309,7 @@ export function StudyWorkspace({
                   <div className={s.emptyActions}>
                     {filter !== "personal" && (
                       <Link href={timetableHref}>
-                        시간표로 시작하기 <ArrowUpRight size={15} aria-hidden />
+                        시간표로 시작하기 <ChevronRight size={15} aria-hidden />
                       </Link>
                     )}
                     <AddPersonalButton variant={filter === "personal" ? "primary" : "ghost"} />

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { tell } from "@/components/ask";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ContextMenu, type ContextMenuItem, useContextMenu } from "@/components/context-menu";
 import { Modal } from "@/components/modal";
@@ -43,7 +44,7 @@ export function CourseContextWrapper({
 
   const items: ContextMenuItem[] = [
     {
-      label: isPersonal ? "이름·색상 수정" : "이름·교수·색상 수정",
+      label: isPersonal ? "주제 수정" : "강의 수정",
       onClick: () => {
         setName(initialName);
         setProfessor(initialProfessor ?? "");
@@ -85,7 +86,7 @@ export function CourseContextWrapper({
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
-        setError(json.error ?? "수정 실패");
+        setError(json.error ?? "고치지 못했어요. 다시 시도해 주세요.");
         return;
       }
       setEditing(false);
@@ -99,7 +100,8 @@ export function CourseContextWrapper({
     const res = await fetch(`/api/courses/${courseId}`, { method: "DELETE" });
     const json = await res.json();
     if (!res.ok || !json.ok) {
-      alert(json.error ?? "삭제 실패");
+      setConfirmDelete(false);
+      void tell("삭제하지 못했어요", json.error);
       return;
     }
     setConfirmDelete(false);

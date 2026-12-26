@@ -4,6 +4,7 @@ import { AppleShell } from "@/components/apple-shell";
 import { GlobalTopbar } from "@/components/global-topbar";
 import { LectureUploadStrip } from "@/components/lecture-upload-status";
 import { MobileTabBar, MobileTopbar } from "@/components/mobile-nav";
+import { DASHBOARD_SCROLL } from "@/lib/dashboard-scroll";
 import type { EventView } from "@/lib/data/events";
 import type { CourseListItem } from "@/lib/data/materials";
 import type { QuizSolveView } from "@/lib/data/quizzes";
@@ -490,7 +491,7 @@ export default async function CampusPreviewPage({
       <div className="flex h-screen-safe flex-col overflow-hidden">
         <GlobalTopbar />
         <MobileTopbar />
-        <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
+        <main data-dashboard-scroll className={DASHBOARD_SCROLL}>
           {view === "study" ? (
             <StudyWorkspace
               progress={previewProgress}
@@ -546,7 +547,7 @@ export default async function CampusPreviewPage({
                   tone: "urgent",
                   label: "과제 마감",
                   title: "스택 실습 보고서",
-                  reason: "D-1 · 9월 11일 23:59",
+                  reason: "D-1, 9월 11일 23:59",
                   evidence: "",
                   href: "/dashboard/study/preview-structures",
                   cta: "과목 자료",
@@ -567,7 +568,7 @@ export default async function CampusPreviewPage({
       <div className="flex h-screen-safe flex-col overflow-hidden">
         <GlobalTopbar />
         <MobileTopbar />
-        <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
+        <main data-dashboard-scroll className={DASHBOARD_SCROLL}>
           {await ToolsPage({ searchParams: Promise.resolve({}) })}
         </main>
         <MobileTabBar />
@@ -579,7 +580,7 @@ export default async function CampusPreviewPage({
       <div className="flex h-screen-safe flex-col overflow-hidden">
         <GlobalTopbar />
         <MobileTopbar />
-        <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
+        <main data-dashboard-scroll className={DASHBOARD_SCROLL}>
           <AppleShell pb="tall">
             <QuizSolver quiz={paperQuiz(params.step, params.sample)} />
           </AppleShell>
@@ -593,7 +594,7 @@ export default async function CampusPreviewPage({
       <div className="flex h-screen-safe flex-col overflow-hidden">
         <GlobalTopbar />
         <MobileTopbar />
-        <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
+        <main data-dashboard-scroll className={DASHBOARD_SCROLL}>
           <AppleShell pb="tall">
             {view === "quiz" ? (
               <QuizSolver quiz={demoQuiz} />
@@ -645,7 +646,7 @@ export default async function CampusPreviewPage({
       <div className="flex h-screen-safe flex-col overflow-hidden">
         <GlobalTopbar />
         <MobileTopbar />
-        <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
+        <main data-dashboard-scroll className={DASHBOARD_SCROLL}>
           <CourseSpace
             course={{
               id: "preview-structures",
@@ -737,7 +738,7 @@ export default async function CampusPreviewPage({
     <div className="flex h-screen-safe flex-col overflow-hidden">
       <GlobalTopbar />
       <MobileTopbar />
-      <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
+      <main data-dashboard-scroll className={DASHBOARD_SCROLL}>
         <div className={styles.page}>
           <div className={styles.container}>
             {/* Out of sight, so the home is measured at its real height. */}

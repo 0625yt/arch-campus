@@ -250,7 +250,7 @@ function StepOne({
           </div>
         </fieldset>
       )}
-      <Field label="과목·시험 이름" required>
+      <Field label="과목이나 시험 이름" required>
         <input
           type="text"
           value={subject}
@@ -334,7 +334,7 @@ function StepTwo({
           href="/dashboard/study"
           className="inline-flex h-10 w-fit items-center rounded-full bg-action px-5 text-[13px] wght-560 text-on-action hover:opacity-90"
         >
-          자료 올리러 가기 →
+          자료 올리러 가기
         </a>
       </div>
     );
@@ -494,7 +494,7 @@ function StepThree({
         </SecondaryButton>
         <PrimaryButton onClick={onSubmit} disabled={isRunning}>
           {isRunning && <Spinner />}
-          {isRunning ? "단원·시간 짜고 있어요…" : "벼락치기 짜기"}
+          {isRunning ? "단원과 시간을 짜고 있어요…" : "벼락치기 짜기"}
         </PrimaryButton>
       </div>
 
@@ -675,9 +675,6 @@ export function ExamCramResultCard({
               className="flex gap-2 text-[15px] wght-450 leading-[1.6] text-[var(--color-apple-ink)]"
               style={{ letterSpacing: "-0.012em" }}
             >
-              <span aria-hidden className="text-[var(--color-apple-action)]">
-                →
-              </span>
               <span>{t}</span>
             </li>
           ))}

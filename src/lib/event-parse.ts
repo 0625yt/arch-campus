@@ -159,10 +159,10 @@ export const REMINDER_LABELS: Record<number, string> = {
   10080: "7일 전 알림",
 };
 
-/** "매주 반복 · 2월 12일까지": the end date is shown so a clamped one is never a surprise. */
+/** "매주 반복, 2월 12일까지": the end date is shown so a clamped one is never a surprise. */
 export function repeatSummary(repeat: ParsedRepeat): string {
   const [, month, day] = repeat.until.split("-").map(Number);
-  return `${calendarRepeatLabels[repeat.frequency]} 반복 · ${month}월 ${day}일까지`;
+  return `${calendarRepeatLabels[repeat.frequency]} 반복, ${month}월 ${day}일까지`;
 }
 
 /** Reminder minutes the event form can show; anything else is dropped rather than guessed. */

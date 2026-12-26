@@ -499,7 +499,7 @@ export async function runCourseExamJob(job: JobView) {
         owner_id: job.ownerId,
         material_id: job.materialId,
         course_id: courseId,
-        title: `${sources.course.name} · ${profile.examName} 대비${built.report.missing.length ? ` (일부 범위 ${built.report.generatedPoints}/${built.report.totalPoints}점)` : ` (${built.report.totalPoints}점)`}`,
+        title: `${sources.course.name} ${profile.examName} 대비${built.report.missing.length ? ` (일부 범위 ${built.report.generatedPoints}/${built.report.totalPoints}점)` : ` (${built.report.totalPoints}점)`}`,
         difficulty: "보통",
         question_count: built.questions.length,
         questions: built.questions,

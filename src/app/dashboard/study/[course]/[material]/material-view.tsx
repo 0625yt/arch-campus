@@ -281,7 +281,7 @@ export function MaterialView({
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
           onDoubleClick={() => commitRatio(0.5)}
-          title="드래그하거나 방향키로 너비 조절 · 더블클릭하면 5:5"
+          title="드래그하거나 방향키로 너비 조절, 더블클릭하면 5:5"
           className={`group sticky top-4 z-20 h-[calc(100dvh-2rem)] w-4 shrink-0 cursor-col-resize touch-none select-none rounded-[16px] outline-none before:absolute before:inset-y-0 before:-left-2 before:-right-2 before:content-[''] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-apple-action)] ${
             view === "split" ? "hidden md:block" : "hidden"
           } ${ready ? "" : HIDE_ON_PORTRAIT}`}

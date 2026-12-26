@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, NotebookPen, Plus } from "lucide-react";
+import { ChevronRight, NotebookPen, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ToolHead, toolTone } from "@/components/tool-form";
 import ui from "@/components/tool-form.module.css";
@@ -21,7 +21,7 @@ const templates = [
       "통제 변인, 재현 절차, 측정 단위, 횟수, 불확실성을 확인하고, 위험한 해석부터 수정 순서를 정해 줘.",
   },
   {
-    name: "팀플 역할·회의 정리",
+    name: "팀플 역할과 회의 정리",
     starter: "내 회의 메모에서 결정과 남은 일을 정리해 줘.",
     instructions:
       "합의한 내용과 미합의 사항을 분리하고, 실제로 정해진 담당자와 마감만 적어 줘. 미정이라면 확인 질문을 남겨 줘.",
@@ -217,7 +217,7 @@ export function CustomTools({
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <button type="button" className={primary} onClick={() => setRunning(tool)}>
-                  실행 <ArrowRight size={15} aria-hidden />
+                  실행 <ChevronRight size={15} aria-hidden />
                 </button>
                 <button type="button" className={secondary} onClick={() => openEditor(tool)}>
                   수정

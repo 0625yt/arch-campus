@@ -45,11 +45,9 @@ export default async function QuizReviewPage({
 
   return (
     <AppleShell pb="tall">
-      <header className="mb-6 flex items-baseline justify-between gap-3 fade-up">
-        <BackLink href="/dashboard/review" label="오늘의 복습" />
-        <span className="text-[13px] wght-620 text-[var(--color-apple-action)]">
-          지금 {quiz.questions.length}문제
-        </span>
+      <header className="mb-6 flex items-center justify-between gap-3 fade-up">
+        <BackLink href="/dashboard/review" label="복습" />
+        <h1 className="text-[17px] wght-620 text-fg">오늘 복습 {quiz.questions.length}문제</h1>
       </header>
       <QuizSolver quiz={quiz} scope="review" />
     </AppleShell>

@@ -89,7 +89,7 @@ export function SummarizeNowButton({
       : job?.status === "done"
         ? "요약 다시 만들기"
         : job?.status === "error" || pollError
-          ? "요약 실패 — 다시 시도"
+          ? "요약 다시 시도"
           : "요약 만드는 중… 다른 메뉴 가도 돼요";
 
   const errorMsg = submitError ?? pollError ?? (job?.status === "error" ? job.errorMessage : null);

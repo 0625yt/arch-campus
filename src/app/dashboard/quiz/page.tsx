@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -161,7 +161,7 @@ export default async function QuizIndexPage({
               className="inline-flex min-h-11 items-center gap-1.5 hover:underline"
               href="/dashboard/quiz"
             >
-              <ArrowLeft size={14} aria-hidden /> 전체 학기
+              <ChevronLeft size={16} aria-hidden /> 전체 학기
             </Link>
           ) : null}
           {termLabel && <ChevronRight aria-hidden size={13} />}
@@ -189,8 +189,8 @@ export default async function QuizIndexPage({
             {courseName
               ? `문제 ${total}세트`
               : termLabel
-                ? `${termLabel} · 과목을 선택하세요`
-                : "학기를 선택하세요"}
+                ? `${termLabel} 과목을 골라 주세요`
+                : "학기를 골라 주세요"}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -274,7 +274,7 @@ export default async function QuizIndexPage({
           )}
         </section>
       ) : (
-        <ul aria-label={termLabel ? "과목 폴더" : "학기 폴더"} className={`${ui.group} mt-5`}>
+        <ul aria-label={termLabel ? "과목 폴더" : "학기 폴더"} className={`${ui.group} mt-7`}>
           {termLabel ? (
             <>
               {visibleCourses.map((course) => (

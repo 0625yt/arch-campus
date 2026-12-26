@@ -41,7 +41,7 @@ const INTENT_CHIPS = [
   "함정 선택지 강화",
   "개념 비교 중심",
   "계산 과정 강조",
-  "정의·용어 위주",
+  "정의와 용어 위주",
   "예문은 원어 그대로",
 ];
 
@@ -64,7 +64,7 @@ const QUICK_PRESETS: Array<{
     difficulty: "쉬움",
     count: 5,
     kinds: ["multiple-choice"],
-    intentNote: "정의·용어 위주",
+    intentNote: "정의와 용어 위주",
   },
   {
     label: "함정 점검",

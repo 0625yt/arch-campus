@@ -2,34 +2,6 @@ import type { EventView } from "@/lib/data/events";
 import { addDaysToDateKey, dateKeyToDayNumber, kstDateKey, weekdayOfDateKey } from "@/lib/kst";
 
 /**
- * 일정 표기 규칙 — 어디서든 같은 룰로 보여야 헷갈리지 않음.
- *
- * 시간표 수업 (kind=class): "[N주차] 글로컬 영어"
- *   - 학기 시작일 기준 같은 요일이 몇 번째인지로 주차 계산
- *   - termStart 없으면 "[수업]"으로 fallback
- *
- * 시험·과제·발표 (kind=exam/assignment/presentation):
- *   - "[시험] 글로컬 영어" (title이 과목명을 포함하면 그대로)
- *   - "[시험] 운영체제 · 중간고사" (title이 다른 일정 이름이면 과목명 + " · " + title)
- *
- * etc: "[기타] ..."
- */
-
-const KIND_BRACKET: Record<EventView["kind"], string> = {
-  class: "수업",
-  exam: "시험",
-  assignment: "과제",
-  presentation: "발표",
-  etc: "기타",
-};
-
-export function formatEventLabel(event: EventView): string {
-  const bracket = formatBracket(event);
-  const body = formatBody(event);
-  return `[${bracket}] ${body}`;
-}
-
-/**
  * 캘린더 월 그리드 셀처럼 좁은 공간 전용 — 대괄호·prefix 다 떼고 본문만.
  * 색상이 kind를 구분하니까 텍스트는 과목명 중심으로 짧게.
  */
@@ -43,9 +15,9 @@ export function formatEventCompact(event: EventView): string {
 }
 
 /**
- * 큰 hero·헤딩에서 쓰는 라벨 — 대괄호 없이 자연스럽게.
+ * The one name of an event, the same everywhere: no brackets, no separators.
  *   - class: "글로컬 영어 N주차"
- *   - exam/assignment/...: "운영체제 중간고사" 또는 title 그대로 (과목명 포함 시)
+ *   - exam/assignment/...: "운영체제 중간고사", or the title alone when it names the course
  */
 export function formatEventHeading(event: EventView): string {
   if (event.kind === "class") {
@@ -54,15 +26,6 @@ export function formatEventHeading(event: EventView): string {
     return week != null ? `${name} ${week}주차` : name;
   }
   return formatBody(event);
-}
-
-function formatBracket(event: EventView): string {
-  if (event.academicSource) return "학사 일정";
-  if (event.kind === "class") {
-    const week = computeWeekNumber(event);
-    if (week != null) return `${week}주차`;
-  }
-  return KIND_BRACKET[event.kind];
 }
 
 function formatBody(event: EventView): string {
@@ -79,7 +42,7 @@ function formatBody(event: EventView): string {
       return title;
     }
     // title이 단순한 일정 이름 ("중간고사", "과제 1")이면 과목명 + 일정 이름
-    return `${courseName} · ${title}`;
+    return `${courseName} ${title}`;
   }
 
   return event.title;

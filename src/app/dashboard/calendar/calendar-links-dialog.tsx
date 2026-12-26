@@ -81,7 +81,7 @@ export function CalendarLinksDialog({ open, onClose }: { open: boolean; onClose:
     <Modal
       open={open}
       onClose={close}
-      title={subscription ? "외부 캘린더 구독" : "가져오기·연동"}
+      title={subscription ? "외부 캘린더 구독" : "가져오기"}
       initialFocus="dialog"
       size="sm"
     >
@@ -94,7 +94,7 @@ export function CalendarLinksDialog({ open, onClose }: { open: boolean; onClose:
             <FileUp size={19} aria-hidden /> 강의계획서에서 일정 가져오기
           </Link>
           <button type="button" onClick={() => setSubscription(true)} className={rowClass}>
-            <Link2 size={19} aria-hidden /> Google·Apple 캘린더에 연결
+            <Link2 size={19} aria-hidden /> Google, Apple 캘린더에 연결
           </button>
           <a href="/api/export/calendar" download className={rowClass}>
             <Download size={19} aria-hidden /> 일정 파일 내려받기 (.ics)
@@ -158,10 +158,10 @@ export function CalendarLinksDialog({ open, onClose }: { open: boolean; onClose:
               )}
               <div className="grid gap-2 rounded-[16px] bg-surface-strong p-3 text-fg">
                 <p>
-                  <strong>Google Calendar</strong> · 컴퓨터에서 다른 캘린더 → URL로 추가
+                  <strong>Google Calendar</strong>: 컴퓨터에서 “다른 캘린더”의 “URL로 추가”
                 </p>
                 <p>
-                  <strong>Apple 캘린더</strong> · 캘린더 → 캘린더 추가 → 구독 캘린더 추가
+                  <strong>Apple 캘린더</strong>: “캘린더 추가”의 “구독 캘린더 추가”
                 </p>
               </div>
               {issuedAt && (

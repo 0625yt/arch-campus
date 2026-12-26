@@ -1,7 +1,9 @@
 "use client";
 
+import { Ellipsis } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { tell } from "@/components/ask";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Modal } from "@/components/modal";
 import plain from "@/components/plain.module.css";
@@ -87,7 +89,7 @@ export function MaterialActionsMenu({
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
-        setError(json.error ?? "수정 실패");
+        setError(json.error ?? "고치지 못했어요. 다시 시도해 주세요.");
         return;
       }
       setRenaming(false);
@@ -106,14 +108,17 @@ export function MaterialActionsMenu({
       const json = await res.json();
       if (!res.ok || !json.ok) {
         onDeleteFailed?.(materialId);
-        alert(json.error ?? "삭제 실패");
+        void tell("자료를 삭제하지 못했어요", json.error);
         return;
       }
       pingSidebarCourses();
       router.refresh();
     } catch (e) {
       onDeleteFailed?.(materialId);
-      alert(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
+      void tell(
+        "자료를 삭제하지 못했어요",
+        clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."),
+      );
     }
   }
 
@@ -135,7 +140,7 @@ export function MaterialActionsMenu({
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
-        setError(json.error ?? "이동 실패");
+        setError(json.error ?? "옮기지 못했어요. 다시 시도해 주세요.");
         return;
       }
       setMoving(false);
@@ -160,7 +165,7 @@ export function MaterialActionsMenu({
         className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[16px] text-[var(--color-apple-muted)] transition-colors"
       >
         <span className="inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]">
-          ⋯
+          <Ellipsis size={18} aria-hidden />
         </span>
       </button>
 

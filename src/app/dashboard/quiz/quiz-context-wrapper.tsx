@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { tell } from "@/components/ask";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ContextMenu, type ContextMenuItem, useContextMenu } from "@/components/context-menu";
 import { Modal } from "@/components/modal";
@@ -79,13 +80,19 @@ export function QuizContextWrapper({
         | null;
       if (!res.ok || !json || json.ok === false) {
         onUnhide?.(quizId);
-        alert((json && json.ok === false && json.error) || "삭제 실패");
+        void tell(
+          "문제를 삭제하지 못했어요",
+          (json && json.ok === false && json.error) || undefined,
+        );
         return;
       }
       router.refresh();
     } catch (e) {
       onUnhide?.(quizId);
-      alert(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
+      void tell(
+        "문제를 삭제하지 못했어요",
+        clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."),
+      );
     }
   }
 
@@ -212,9 +219,7 @@ function RequestMoreDialog({
     >
       <div className="w-full max-w-[420px] rounded-t-[20px] bg-white p-5 shadow-[0_20px_60px_rgba(0,0,0,0.18)] sm:rounded-[20px]">
         <p className="text-[13px] wght-700 text-[var(--color-apple-action)]">추가 요청</p>
-        <h2 className="mt-1.5 line-clamp-1 text-[17px] wght-620 text-[var(--color-apple-ink)]">
-          {quizTitle}
-        </h2>
+        <h2 className="mt-1.5 text-[17px] wght-620 text-[var(--color-apple-ink)]">{quizTitle}</h2>
         <p className="mt-1 text-[14px] wght-450 text-[var(--color-apple-muted)]">
           이 자료로 새 문제 세트를 만들어요. 기존 문제는 그대로 남아요.
         </p>

@@ -4,6 +4,7 @@ import { Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { ask } from "@/components/ask";
 import { lectureSteps } from "@/components/lecture-upload-status";
 import plain from "@/components/plain.module.css";
 import { StepRail } from "@/components/step-rail";
@@ -144,7 +145,12 @@ export function LectureView({
 
   async function remove() {
     if (
-      !window.confirm("이 녹음과 받아쓰기, 정리를 모두 지울까요? 이 기기의 녹음 파일도 지워져요.")
+      !(await ask({
+        title: "이 강의를 지울까요?",
+        description: "녹음과 받아쓰기, 정리를 모두 지워요. 이 기기의 녹음 파일도 지워져요.",
+        confirmLabel: "지우기",
+        destructive: true,
+      }))
     )
       return;
     setBusy(true);
@@ -427,11 +433,7 @@ export function LectureView({
           />
         </section>
       </div>
-      {wide ? null : (
-        <div className="sticky bottom-[calc(4px+var(--jobs-dock-h,0px))] z-20 mt-6 md:bottom-5">
-          {playerBar}
-        </div>
-      )}
+      {wide ? null : <div className="sticky bottom-1 z-20 mt-6 md:bottom-5">{playerBar}</div>}
     </div>
   );
 }

@@ -145,7 +145,7 @@ function PendingQuizCard({
         />
         <div className="relative flex items-baseline justify-between gap-2">
           <p
-            className="min-w-0 flex-1 truncate text-[15px] wght-700"
+            className="min-w-0 flex-1 break-keep text-[15px] wght-700"
             style={{ color: `light-dark(${inkColor}, ${inkColorDark})` }}
           >
             {pending.courseName ?? "자료"}
@@ -208,7 +208,7 @@ function QuizCard({
       >
         <div className="relative flex items-baseline justify-between gap-2">
           <p
-            className="min-w-0 flex-1 truncate text-[15px] wght-700"
+            className="min-w-0 flex-1 break-keep text-[15px] wght-700"
             style={{ color: `light-dark(${inkColor}, ${inkColorDark})` }}
           >
             {quiz.courseName ?? "자료"}
@@ -221,7 +221,7 @@ function QuizCard({
             {formatRelative(quiz.createdAt)}
           </span>
         </div>
-        <p className="mt-2 line-clamp-2 text-[16px] leading-[1.3] wght-620 text-[var(--color-apple-ink)]">
+        <p className="mt-2 break-keep text-[16px] leading-[1.3] wght-620 text-[var(--color-apple-ink)]">
           {quiz.title}
         </p>
         <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] wght-450 text-[var(--color-apple-muted)]">
@@ -254,7 +254,7 @@ function QuizCard({
             href={`/dashboard/quiz/${quiz.id}/wrong`}
             className="inline-flex min-h-11 items-center text-[15px] wght-620 text-[var(--color-urgent-strong)] hover:underline"
           >
-            오답 {wrongCount}문제 복습 →
+            오답 {wrongCount}문제 복습
           </Link>
           <Link
             href={`/dashboard/quiz/${quiz.id}`}

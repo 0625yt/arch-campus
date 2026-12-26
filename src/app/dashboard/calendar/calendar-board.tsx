@@ -49,7 +49,7 @@ import {
 import { clientErrorMessage } from "@/lib/client-error";
 import type { EventView } from "@/lib/data/events";
 import { inferEventKind } from "@/lib/event-parse";
-import { formatEventCompact, formatEventLabel, splitBalancedWords } from "@/lib/format-event";
+import { formatEventCompact, formatEventHeading, splitBalancedWords } from "@/lib/format-event";
 import {
   addDaysToDateKey,
   dateKeyToDayNumber,
@@ -631,7 +631,7 @@ export function CalendarBoard({
   }, [loadVisibleRange]);
   const monthLabel = useMemo(() => {
     if (scale === "year") return `${view.year}년`;
-    if (scale === "month") return `${view.year}년 ${view.month + 1}월`;
+    if (scale === "month") return `${view.year % 100}년 ${view.month + 1}월`;
     const [year, month, day] = focusDate.split("-").map(Number);
     if (scale === "day") return `${year}년 ${month}월 ${day}일`;
     if (scale === "agenda") {
@@ -661,18 +661,18 @@ export function CalendarBoard({
     const thisYear = Number(todayKey.slice(0, 4));
     if (scale === "year") return `${view.year}년`;
     if (scale === "month")
-      return view.year === thisYear ? `${view.month + 1}월` : `${view.year}년 ${view.month + 1}월`;
+      return view.year === thisYear
+        ? `${view.month + 1}월`
+        : `${view.year % 100}년 ${view.month + 1}월`;
     const [year, month, day] = focusDate.split("-").map(Number);
-    if (scale === "day")
-      return year === thisYear ? `${month}월 ${day}일` : `${year}.${month}.${day}`;
-    // Another year shows as a short "27년" prefix; a week across New Year names both years.
+    if (scale === "day" || scale === "agenda")
+      return year === thisYear ? `${month}월 ${day}일` : `${year % 100}.${month}.${day}`;
+    // Another year shows as a short "27년" prefix; a week across New Year needs none.
     const yearPrefix = (y: number) => (y === thisYear ? "" : `${y % 100}년 `);
-    if (scale === "agenda") return `${yearPrefix(year)}${month}월 ${day}일~`;
     const startKey = startOfWeekDateKey(focusDate);
     const [startYear, startMonth, startDay] = startKey.split("-").map(Number);
     const [endYear, endMonth, endDay] = addDaysToDateKey(startKey, 6).split("-").map(Number);
-    if (startYear !== endYear)
-      return `${startYear % 100}.${startMonth}.${startDay}–${endYear % 100}.${endMonth}.${endDay}`;
+    if (startYear !== endYear) return `${startMonth}.${startDay}–${endMonth}.${endDay}`;
     return startMonth === endMonth
       ? `${yearPrefix(startYear)}${startMonth}월 ${startDay}–${endDay}`
       : `${yearPrefix(startYear)}${startMonth}.${startDay}–${endMonth}.${endDay}`;
@@ -856,7 +856,7 @@ export function CalendarBoard({
     setFocusDate(date);
     setView({ year, month: month - 1 });
     if (!layers.includes("personal")) updateLayers([...layers, "personal"]);
-    setSaveNotice(`${month}월 ${day}일 · 일정 ${count}개를 캘린더에 추가했어요.`);
+    setSaveNotice(`${month}월 ${day}일에 일정 ${count}개를 캘린더에 추가했어요.`);
   }
 
   const academicStatus = academicInfo ? (
@@ -928,12 +928,12 @@ export function CalendarBoard({
             </button>
             <button
               type="button"
-              aria-label="가져오기·연동"
+              aria-label="가져오기"
               onClick={() => setLinksOpen(true)}
               className="ml-1 hidden h-11 items-center justify-center gap-1.5 rounded-lg border border-line px-2.5 text-sm wght-500 text-fg hover:bg-surface-strong sm:inline-flex"
             >
               <ArrowDownUp size={16} aria-hidden />
-              <span aria-hidden>가져오기·연동</span>
+              <span aria-hidden>가져오기</span>
             </button>
             {/* Phones: one round add button; sentence entry opens first, manual form is inside. */}
             <button
@@ -1022,7 +1022,7 @@ export function CalendarBoard({
             }`}
           >
             <ul
-              aria-label="다가오는 시험·마감"
+              aria-label="다가오는 시험과 마감"
               className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-1 [scrollbar-width:none]"
             >
               {upcomingStudy.map(({ event, daysLeft }) => {
@@ -1060,11 +1060,11 @@ export function CalendarBoard({
                 setAgendaKindFilter("study");
                 setScale("agenda", todayKey);
               }}
-              aria-label="시험·마감 모아보기"
+              aria-label="시험과 마감 모아보기"
               className="inline-flex min-h-11 shrink-0 items-center px-2 text-[13px] wght-450 text-sub hover:underline"
             >
               <span aria-hidden className="mr-1 hidden sm:inline">
-                시험·마감
+                시험과 마감
               </span>
               모아보기
             </button>
@@ -1469,7 +1469,7 @@ export function CalendarBoard({
               className="mt-4 flex min-h-12 w-full items-center gap-2 border-t border-[var(--color-line)] pt-3 text-left text-[15px] text-[var(--color-apple-ink)]"
             >
               <ArrowDownUp size={16} aria-hidden className="text-[var(--color-apple-muted)]" />
-              가져오기·연동
+              가져오기
             </button>
           </div>
         </CalendarInspector>
@@ -1577,7 +1577,7 @@ function PhoneDayList({
           <button
             type="button"
             onClick={onShowDeadlines}
-            aria-label="시험·마감 모아보기"
+            aria-label="시험과 마감 모아보기"
             className="inline-flex min-h-11 shrink-0 items-center px-3 text-[14px] text-sub"
           >
             모아보기
@@ -1718,7 +1718,7 @@ function MonthAside({
           <button
             type="button"
             onClick={onShowAll}
-            aria-label="시험·마감 모아보기"
+            aria-label="시험과 마감 모아보기"
             className="text-[13px] wght-450 text-sub hover:underline"
           >
             모아보기
@@ -2033,7 +2033,7 @@ function DayCell({
               event={e}
               selected={selectedEventId === e.id}
               label={formatEventCompact(e)}
-              title={formatEventLabel(e)}
+              title={formatEventHeading(e)}
               interactive={interactiveEvents}
               onClick={(rect) => onSelectEvent?.(e, rect)}
               onContext={e.academicSource ? undefined : (pos) => onContextEvent?.(e, pos)}
@@ -2415,7 +2415,7 @@ function EventDetailPanel({
           rel="noreferrer"
           className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-accent)] hover:underline"
         >
-          학교 공식 일정 보기 ↗
+          학교 공식 일정 보기
         </a>
       </article>
     );
@@ -2513,7 +2513,7 @@ function EventDetailPanel({
           className="mt-2 text-[22px] leading-[1.2] wght-600 text-[var(--color-apple-ink)] pr-16"
           style={{ letterSpacing: "-0.018em" }}
         >
-          {event.title || formatEventLabel(event)}
+          {event.title || formatEventHeading(event)}
         </h3>
 
         {/* 시간 — Apple Inspector 톤. 큰 타이포로 본 정보임을 표현. tabular-nums로 정렬. */}
@@ -2566,13 +2566,12 @@ function EventDetailPanel({
                 비중 {event.weightPercent}%
               </span>
             )}
-            {event.courseName && (
+            {event.courseName && action?.label !== "과목 자료" && (
               <Link
                 href={`/dashboard/study/${event.courseId ?? encodeURIComponent(event.courseName)}`}
-                className="text-[14px] wght-450 text-[var(--color-apple-action)] hover:underline"
-                style={{ letterSpacing: "-0.012em" }}
+                className="inline-flex min-h-11 items-center gap-0.5 text-[15px] wght-560 text-[var(--color-accent)]"
               >
-                {event.courseName} 자료 →
+                {event.courseName} 자료 <ChevronRight size={15} aria-hidden />
               </Link>
             )}
           </div>
@@ -2587,9 +2586,9 @@ function EventDetailPanel({
         {action && (
           <Link
             href={action.href}
-            className="mt-3 inline-flex min-h-11 items-center rounded-[16px] px-3 text-sm wght-620 text-[var(--color-apple-action)] hover:bg-surface-strong"
+            className="mt-3 inline-flex min-h-11 items-center gap-0.5 self-start text-[15px] wght-560 text-[var(--color-accent)]"
           >
-            {action.label} →
+            {action.label} <ChevronRight size={15} aria-hidden />
           </Link>
         )}
 
@@ -2698,7 +2697,7 @@ function CalendarDeleteDialog({
     <ConfirmDialog
       open
       title={classSeries ? "수업 일정 삭제" : recurring ? "반복 일정 삭제" : "일정 삭제"}
-      description={`"${formatEventLabel(event)}"\n\n${recurring ? "어떤 일정을 삭제할까요?" : "이 일정을 지울까요? 되돌릴 수 없어요."}`}
+      description={`"${formatEventHeading(event)}"\n\n${recurring ? "어떤 일정을 삭제할까요?" : "이 일정을 지울까요? 되돌릴 수 없어요."}`}
       confirmLabel={recurring ? `${affected} 삭제` : "삭제"}
       destructive
       onConfirm={onConfirm}
@@ -2860,7 +2859,7 @@ function DayDetailPanel({
                     className="min-w-0 flex-1 truncate text-[15px] wght-560 text-[var(--color-apple-ink)]"
                     style={{ letterSpacing: "-0.012em" }}
                   >
-                    {formatEventLabel(e)}
+                    {formatEventHeading(e)}
                   </span>
                 </button>
               </li>
@@ -3277,7 +3276,7 @@ function EventEditForm({
               value={location}
               onChange={(e) => setLocation(e.target.value)}
               maxLength={200}
-              placeholder="위치 — 강의실, 카페, 온라인 링크 등"
+              placeholder="위치, 예: 강의실, 카페, 온라인 링크"
               className="w-full border-0 bg-transparent py-3 text-[15px] wght-450 text-[var(--color-apple-ink)] outline-none placeholder:text-[var(--color-apple-muted)]/55"
               style={{ letterSpacing: "-0.012em" }}
             />
@@ -3751,7 +3750,7 @@ function EventCreateForm({
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 maxLength={200}
-                placeholder="위치 — 강의실, 카페, 온라인 링크 등"
+                placeholder="위치, 예: 강의실, 카페, 온라인 링크"
                 className="w-full border-0 bg-transparent py-2.5 text-[15px] wght-450 text-[var(--color-apple-ink)] outline-none placeholder:text-[var(--color-apple-muted)]/55"
                 style={{ letterSpacing: "-0.012em" }}
               />
@@ -3799,7 +3798,7 @@ function EventCreateForm({
                 onChange={(e) => setNotes(e.target.value)}
                 rows={2}
                 maxLength={2000}
-                placeholder="메모 — 제출 형식·범위·페이지 수 등"
+                placeholder="메모, 예: 제출 형식, 범위, 쪽수"
                 className="w-full resize-none border-0 bg-transparent py-2.5 text-[15px] leading-[1.5] wght-450 text-[var(--color-apple-ink)] outline-none placeholder:text-[var(--color-apple-muted)]/55"
                 style={{ letterSpacing: "-0.012em" }}
               />

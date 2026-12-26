@@ -52,7 +52,7 @@ export function CalendarSearchDialog({
             type="search"
             aria-label="저장한 일정 검색어"
             className="min-h-11 min-w-0 flex-1 bg-transparent text-sm text-fg outline-none"
-            placeholder="제목·과목·장소"
+            placeholder="제목, 과목, 장소"
             value={query}
             maxLength={100}
             onChange={(event) => {

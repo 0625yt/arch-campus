@@ -78,11 +78,11 @@ export default async function AttemptReviewPage({
 
   return (
     <div>
-      <div className="mx-auto w-full max-w-[760px] px-6 pb-32 pt-8 sm:px-10 sm:pb-40 sm:pt-12">
-        <header className="mb-6 flex items-baseline justify-between gap-3 fade-up">
-          <BackLink href="/dashboard" label="오늘" />
+      <div className="mx-auto w-full max-w-[760px] px-5 pb-24 pt-6 sm:px-10 sm:pb-40 sm:pt-12">
+        <header className="mb-6 flex items-center justify-between gap-3 fade-up">
+          <BackLink href="/dashboard/review" label="복습" />
           <p
-            className="text-[13px] wght-450 tabular-nums text-[var(--color-apple-muted)]"
+            className="text-[14px] wght-450 tabular-nums text-[var(--color-apple-muted)]"
             style={{ letterSpacing: "-0.012em" }}
           >
             {formatDateTime(attemptedAt)} 풀이
@@ -114,7 +114,7 @@ export default async function AttemptReviewPage({
               weakTopics={weakTopics}
             />
             <QuizResultView
-              title={`다시보기 · ${summary.quizTitle}`}
+              title={`${summary.quizTitle} 다시보기`}
               score={summary.score}
               total={summary.total}
               questions={questions}

@@ -199,11 +199,11 @@ export function SubmissionReviewForm({
                     " " +
                     kstTimeLabel(result.checkedAt) +
                     " (한국 시간)",
-                  `도구 · ${result.modelId}`,
-                  "활용 목적 · 학생이 작성한 문서와 과제 조건 대조",
+                  `도구: ${result.modelId}`,
+                  "활용 목적: 학생이 작성한 문서와 과제 조건 대조",
                   ...result.checks.map((item) =>
                     [
-                      `${labels[item.status]} · ${item.requirement}`,
+                      `${labels[item.status]}: ${item.requirement}`,
                       item.page ? `문서 ${item.page}쪽` : "",
                       item.quote,
                       item.next,

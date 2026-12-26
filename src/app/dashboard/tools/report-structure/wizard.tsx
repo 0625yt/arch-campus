@@ -67,7 +67,7 @@ const TYPE_HINT: Record<ReportType, string> = {
 const PAGE_PRESETS = [1, 2, 3, 4, 6, 8] as const;
 const AUDIENCE_OPTIONS: Audience[] = ["교수님", "조교", "학우 발표용"];
 const AUDIENCE_HINT: Record<Audience, string> = {
-  교수님: "비판 수용·반론 자세",
+  교수님: "비판 수용과 반론 자세",
   조교: "채점 기준 충족 우선",
   "학우 발표용": "짧고 명확하게",
 };
@@ -411,7 +411,7 @@ function StepAudienceConstraints({
     <>
       <StepQuestion
         question="누가 읽나요? 평가 기준은요?"
-        hint="청중으로 톤·깊이가, 제약으로 가점 포인트가 정해져요"
+        hint="청중으로 톤과 깊이가, 제약으로 가점 포인트가 정해져요"
       />
       <div className="mt-6 flex flex-col gap-6">
         <FieldGroup label="청중">
@@ -428,7 +428,7 @@ function StepAudienceConstraints({
           </div>
         </FieldGroup>
 
-        <FieldGroup label="제출 양식·평가 기준 (선택)">
+        <FieldGroup label="제출 양식과 평가 기준 (선택)">
           <textarea
             ref={constraintsInputRef}
             aria-label="제출 양식과 평가 기준"
@@ -755,7 +755,7 @@ export function ReportStructureResultCard({
         onActiveChange={rewrite.setTab}
         panels={[
           {
-            label: "목차·작성 가이드",
+            label: "목차와 작성 가이드",
             content: (
               <>
                 {/* Thesis */}
@@ -828,7 +828,7 @@ export function ReportStructureResultCard({
             ),
           },
           {
-            label: "편집·다운로드",
+            label: "편집하고 받기",
             content: (
               <div ref={rewrite.editorRef} tabIndex={-1} className="outline-none">
                 <WizardDraft
@@ -866,9 +866,6 @@ export function ReportStructureResultCard({
                         key={contentKey1}
                         className="flex gap-2 text-[16px] wght-450 leading-[1.6] text-[var(--color-apple-ink)]"
                       >
-                        <span aria-hidden className="text-[var(--color-apple-action)]">
-                          →
-                        </span>
                         <span>{c}</span>
                       </li>
                     ))}

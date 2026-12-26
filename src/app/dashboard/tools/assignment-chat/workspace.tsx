@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  ArrowRight,
   ChevronDown,
+  ChevronRight,
   Copy,
   FileText,
   MessageSquare,
@@ -533,7 +533,7 @@ export function AssignmentChat({
           setFiles((current) => [...current, { ...result, role: "reading" }]);
         } catch (cause) {
           if (!isCurrent()) return;
-          errors.push(`${pdf.name} · ${clientErrorMessage(cause, "읽지 못했어요.")}`);
+          errors.push(`${pdf.name}: ${clientErrorMessage(cause, "읽지 못했어요.")}`);
         }
       }
       if (errors.length) setError(errors.join("\n"));
@@ -1080,7 +1080,7 @@ export function AssignmentChat({
                     disabled={!!busy}
                     onClick={() => setHandoff(true)}
                   >
-                    Word·PPT 작업으로 <ArrowRight size={15} aria-hidden />
+                    Word·PPT 작업으로 <ChevronRight size={15} aria-hidden />
                   </button>
                 )}
                 {busy && (

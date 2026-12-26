@@ -1,4 +1,4 @@
-import { ArrowRight, RotateCcw } from "lucide-react";
+import { ChevronRight, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppleShell } from "@/components/apple-shell";
@@ -312,19 +312,16 @@ export default async function ReviewPage({
         <QueueSection title="오늘 다시 볼 문제" groups={dueGroups} />
       )}
       {selected && wrongGroups.length > 0 && (
-        <section className="mt-7" aria-labelledby="remaining-mistakes">
-          <h2 id="remaining-mistakes" className="px-4 text-[16px] text-sub">
+        <section className="mt-10" aria-labelledby="remaining-mistakes">
+          <h2 id="remaining-mistakes" className="text-[20px] wght-680 tracking-[-0.03em] text-fg">
             남은 오답
           </h2>
           <ul className="mt-1.5 divide-y divide-line">
             {wrongGroups.map((group) => (
-              <li
-                key={group.quizId}
-                className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 sm:px-4"
-              >
+              <li key={group.quizId} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
                 <div className="min-w-0 flex-1 basis-44 py-1">
                   <h3 className="break-words text-[16px] wght-600 text-fg">{group.title}</h3>
-                  <p className="mt-1 text-xs text-fg-muted">오답 {group.count}문제</p>
+                  <p className="mt-1 text-[14px] text-sub">오답 {group.count}문제</p>
                 </div>
                 <div className="flex flex-wrap gap-0.5">
                   {group.materialId && (
@@ -336,7 +333,7 @@ export default async function ReviewPage({
                     </Link>
                   )}
                   <Link href={`/dashboard/quiz/${group.quizId}/wrong`} className={textAction}>
-                    다시 풀기 <ArrowRight aria-hidden size={14} />
+                    다시 풀기 <ChevronRight aria-hidden size={14} />
                   </Link>
                 </div>
               </li>
@@ -359,7 +356,7 @@ export default async function ReviewPage({
             문제를 풀고 틀린 문제가 생기면 여기에 모여요.
           </p>
           <Link className={`${primaryAction} mt-5`} href="/dashboard/study">
-            자료에서 문제 만들기 <ArrowRight aria-hidden size={15} />
+            자료에서 문제 만들기 <ChevronRight aria-hidden size={15} />
           </Link>
         </section>
       )}
@@ -413,8 +410,8 @@ function QueueSection({
 }) {
   const headingId = upcoming ? "upcoming-review" : "due-review";
   return (
-    <section className="mt-7" aria-labelledby={headingId}>
-      <h2 id={headingId} className="px-4 text-[16px] text-sub">
+    <section className="mt-10" aria-labelledby={headingId}>
+      <h2 id={headingId} className="text-[20px] wght-680 tracking-[-0.03em] text-fg">
         {title}
       </h2>
       <ul className="mt-1.5 divide-y divide-line">
@@ -422,11 +419,11 @@ function QueueSection({
           <li key={`${group.quizId}:${group.dueAt}`}>
             <Link
               href={`/dashboard/quiz/${group.quizId}${upcoming ? "" : "/review"}`}
-              className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 hover:bg-surface-strong"
+              className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3"
             >
               <div className="min-w-0 flex-1 basis-44">
                 <h3 className="break-words text-[16px] wght-600 text-fg">{group.title}</h3>
-                <p className="mt-1 text-xs text-fg-muted">
+                <p className="mt-1 text-[14px] text-sub">
                   {upcoming && (
                     <>
                       <time dateTime={group.dueAt}>{dateFormat.format(new Date(group.dueAt))}</time>
@@ -437,7 +434,7 @@ function QueueSection({
                 </p>
               </div>
               <span className="flex items-center gap-1.5 text-sm wght-500 text-sub">
-                {upcoming ? "문제 모음" : "복습 시작"} <ArrowRight aria-hidden size={14} />
+                {upcoming ? "문제 모음" : "복습 시작"} <ChevronRight aria-hidden size={14} />
               </span>
             </Link>
           </li>
@@ -480,12 +477,12 @@ function TopicNote({
   courseName: ((id: string) => string) | null;
 }) {
   return (
-    <section className="mt-7" aria-labelledby="topic-note">
+    <section className="mt-10" aria-labelledby="topic-note">
       <div className="flex flex-wrap items-baseline gap-x-3">
-        <h2 id="topic-note" className="px-4 text-[16px] text-sub">
+        <h2 id="topic-note" className="text-[20px] wght-680 tracking-[-0.03em] text-fg">
           유형별 오답 노트
         </h2>
-        <span className="text-[16px] text-fg-muted">
+        <span className="text-[15px] text-sub">
           같은 문제와 비슷한 새 문제를 연달아 맞히면 졸업해요
         </span>
       </div>
@@ -493,7 +490,7 @@ function TopicNote({
         {topics.slice(0, 12).map((topic) => (
           <li
             key={`${topic.courseId ?? ""}:${topic.topic}`}
-            className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3"
+            className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3"
           >
             <div className="min-w-0 flex-1 basis-48">
               <h3 className="flex flex-wrap items-center gap-2 break-words text-[16px] wght-600 text-fg">
@@ -504,7 +501,7 @@ function TopicNote({
                   </span>
                 )}
               </h3>
-              <p className="mt-1 text-xs text-fg-muted">
+              <p className="mt-1 text-[14px] text-sub">
                 {[
                   courseName && topic.courseId ? courseName(topic.courseId) : null,
                   topic.remaining > 0 ? `남은 ${topic.remaining}문제` : "모두 졸업",
@@ -518,7 +515,7 @@ function TopicNote({
             </div>
             {topic.dueNow > 0 && (
               <Link href="/dashboard/review/today" className={textAction}>
-                오늘 {topic.dueNow}문제 <ArrowRight aria-hidden size={14} />
+                오늘 {topic.dueNow}문제 <ChevronRight aria-hidden size={14} />
               </Link>
             )}
           </li>

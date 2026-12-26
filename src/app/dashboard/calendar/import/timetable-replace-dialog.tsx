@@ -23,7 +23,7 @@ export function TimetableReplaceDialog({
       title="이 학기 시간표를 새 시간표로 바꿀까요?"
       description={
         removed?.length
-          ? "새 시간표에 없는 과목은 수업 일정이 빠져요. 과목의 자료·요약·문제는 그대로 남아요."
+          ? "새 시간표에 없는 과목은 수업 일정이 빠져요. 과목의 자료, 요약, 문제는 그대로 남아요."
           : "선택한 과목으로 이 학기 수업 일정을 다시 만들어요. 빠지는 과목은 없어요."
       }
       confirmLabel="시간표 바꾸기"

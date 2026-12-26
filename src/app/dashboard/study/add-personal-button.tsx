@@ -10,7 +10,7 @@ import { clientErrorMessage } from "@/lib/client-error";
 import { isImeComposing } from "@/lib/ime";
 
 /**
- * 개인 공부 주제 (자격증·시험·개인 공부) 직접 생성 트리거.
+ * 개인 공부 주제 (자격증, 시험, 개인 공부) 직접 생성 트리거.
  *
  * 의도: 정규 강의는 시간표 한 번 올리면 자동 등록되니까 이 버튼이 필요 없고,
  * 학생이 자기 의지로 추가하는 건 정보처리기사·토익·공무원처럼 시간표에
@@ -72,7 +72,7 @@ export function AddPersonalButton({ variant = "primary" }: { variant?: "primary"
         open={open}
         onClose={() => setOpen(false)}
         title="개인 공부 주제 추가"
-        description="시간표에 없는 자격증·시험·개인 공부 주제를 따로 관리해요. 자료 업로드·문제 점검·오답 복습은 정규 강의와 똑같이 동작합니다."
+        description="시간표에 없는 자격증, 시험, 개인 공부 주제를 따로 관리해요. 자료 업로드, 문제 점검, 오답 복습은 정규 강의와 똑같이 동작합니다."
       >
         <label className="flex flex-col gap-2">
           <span className="text-[15px] wght-560 text-[var(--color-apple-muted)]">주제 이름</span>

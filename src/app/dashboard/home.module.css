@@ -168,7 +168,7 @@
 }
 @media (max-width: 767px) {
   .composer {
-    bottom: calc(84px + env(safe-area-inset-bottom));
+    bottom: 0;
   }
   .composer::before {
     position: absolute;

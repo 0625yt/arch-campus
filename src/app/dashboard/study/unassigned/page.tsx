@@ -2,7 +2,7 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppleShell } from "@/components/apple-shell";
-import { PageHeader } from "@/components/page-header";
+import { BackLink, PageHeader } from "@/components/page-header";
 import { tryGetOwnerId } from "@/lib/auth";
 import { listCoursesWithMaterialCount, listOrphanMaterials } from "@/lib/data/materials";
 import { MaterialActionsMenu } from "../[course]/material-actions-menu";
@@ -43,14 +43,9 @@ export default async function UnassignedMaterialsPage({
 
   return (
     <AppleShell width="wide" className="py-6">
-      <Link
-        href="/dashboard/study"
-        className="inline-flex min-h-11 items-center text-sm text-fg-muted hover:text-fg"
-      >
-        ← 공부
-      </Link>
+      <BackLink href="/dashboard/study" label="공부" />
       <PageHeader
-        className="mt-2"
+        className="mt-3"
         title="과목 없이 올리기"
         description={
           courses.length
@@ -81,7 +76,7 @@ export default async function UnassignedMaterialsPage({
                     <span className="block break-words text-[15px] wght-600">{item.title}</span>
                     <span className="mt-0.5 block text-xs text-fg-muted">
                       {dateLabel.format(new Date(item.uploadedAt))}
-                      {item.hasSummary ? " · 요약 완료" : " · 요약 전"}
+                      {item.hasSummary ? ", 요약 완료" : ", 요약 전"}
                     </span>
                   </span>
                   <ChevronRight aria-hidden size={17} className="shrink-0 text-fg-muted" />

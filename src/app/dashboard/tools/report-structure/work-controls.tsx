@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, FileText, ListTree } from "lucide-react";
+import { ChevronRight, FileText, ListTree } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 import plain from "@/components/plain.module.css";
 import { cn } from "@/lib/utils";
@@ -152,7 +152,7 @@ export function RequestReview({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm wght-620 text-fg">요청 확인</h3>
         <span className="inline-flex items-center gap-1.5 text-xs wght-620 text-accent">
-          <ArrowRight size={14} aria-hidden />
+          <ChevronRight size={14} aria-hidden />
           {file}
         </span>
       </div>

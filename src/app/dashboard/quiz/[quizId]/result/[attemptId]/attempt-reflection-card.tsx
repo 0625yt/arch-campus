@@ -9,7 +9,7 @@ import type { AttemptReflection, AttemptReflectionCause } from "@/lib/data/attem
 const CAUSE_OPTIONS: Array<{ value: AttemptReflectionCause; label: string }> = [
   { value: "concept-gap", label: "개념이 비었음" },
   { value: "confused", label: "비슷한 개념 혼동" },
-  { value: "careless", label: "실수·조건 누락" },
+  { value: "careless", label: "실수나 조건 누락" },
   { value: "time-pressure", label: "시간 부족" },
   { value: "guessed", label: "찍거나 감으로 품" },
   { value: "memory", label: "기억이 안 남" },

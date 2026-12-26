@@ -4,7 +4,6 @@ import { buildDailyReview } from "@/lib/daily-review";
 import {
   calendarDayHref,
   formatEventHeading,
-  formatEventLabel,
   isStudyEvent,
   studyAction,
   studyTargetTime,
@@ -90,7 +89,7 @@ export async function getCourseSafetyDetail(
     else if (d <= 3) score += 28;
     else if (d <= 7) score += 18;
     else if (d <= 14) score += 10;
-    reasons.push(`${formatDday(d)} ${formatEventLabel(nextCritical)}`);
+    reasons.push(`${formatDday(d)}, ${formatWhen(nextCritical)}`);
   }
   if (unreadMaterials.length > 0) {
     score += Math.min(30, unreadMaterials.length * 7);
@@ -164,7 +163,7 @@ function buildSignals({
             ? "과제 마감"
             : "발표 준비",
       title: formatEventHeading(event),
-      reason: `${formatDday(d)} · ${formatWhen(event)}`,
+      reason: `${formatDday(d)}, ${formatWhen(event)}`,
       evidence: event.notes?.trim() ?? "",
       href: action?.href ?? calendarDayHref(studyTargetTime(event)),
       cta: action?.label ?? "일정 확인",
@@ -177,7 +176,7 @@ function buildSignals({
       id: `confirm:${unconfirmed.id}`,
       tone: "warn",
       label: "확인 필요",
-      title: formatEventLabel(unconfirmed),
+      title: formatEventHeading(unconfirmed),
       reason: unconfirmed.sourceMaterialTitle
         ? `${unconfirmed.sourceMaterialTitle}에서 찾은 일정`
         : "자료에서 찾은 일정",

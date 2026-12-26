@@ -645,7 +645,7 @@ export function UploadZone({
                   onClick={(e) => e.stopPropagation()}
                   className={plain.button}
                 >
-                  자료 보기 →
+                  자료 보기
                 </Link>
               ) : (
                 <Link

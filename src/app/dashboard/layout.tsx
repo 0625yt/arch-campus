@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { AskHost } from "@/components/ask";
 import { CommandPalette } from "@/components/command-palette";
 import { DashboardScrollReset } from "@/components/dashboard-scroll-reset";
 import { GlobalTopbar } from "@/components/global-topbar";
@@ -9,6 +10,7 @@ import { MobileTabBar, MobileTopbar } from "@/components/mobile-nav";
 import { NavigationProgress } from "@/components/navigation-progress";
 import { RouteMotion } from "@/components/soft-motion";
 import { tryGetOwnerId } from "@/lib/auth";
+import { DASHBOARD_SCROLL } from "@/lib/dashboard-scroll";
 import { ensureConsent } from "@/lib/data/consent";
 import { getProfile } from "@/lib/data/profile";
 
@@ -35,15 +37,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <GlobalTopbar />
       <MobileTopbar />
       <LectureUploadStrip />
-      <main
-        data-dashboard-scroll
-        className="dashboard-canvas flex-1 overflow-y-auto overscroll-contain pb-[calc(84px+env(safe-area-inset-bottom)+var(--material-bar-h,0px)+var(--jobs-dock-h,0px))] md:pb-0"
-      >
+      <main data-dashboard-scroll className={DASHBOARD_SCROLL}>
         <DashboardScrollReset />
         {children}
       </main>
       <MobileTabBar />
       <CommandPalette />
+      <AskHost />
       <JobsDock />
     </div>
   );

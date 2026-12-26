@@ -10,7 +10,6 @@ import { archButton, archStage, archTone } from "@/lib/course-arch";
 import { type CourseStepInput, deriveCourseSteps } from "@/lib/course-steps";
 import type { getCourseByRouteKey } from "@/lib/data/materials";
 import type { getCourseSafetyDetail } from "@/lib/data/semester-safety";
-import { formatEventLabel } from "@/lib/format-event";
 import { kstDateKey } from "@/lib/kst";
 import { matchesStudyPeriod, type StudyPeriodView, studyPeriodLabels } from "@/lib/study-period";
 import { scheduleSummary } from "@/lib/timetable-grid";
@@ -126,7 +125,7 @@ function NowCard({
       : "personal";
   const reviewHref = `/dashboard/review?term=${reviewTerm}&course=${course.id}`;
   const title = safety.nextCritical
-    ? `${formatEventLabel(safety.nextCritical)} 준비`
+    ? `${safety.nextCritical.title} 준비`
     : unreadMaterial
       ? `${unreadMaterial.title} 요약 보기`
       : safety.wrongCount > 0

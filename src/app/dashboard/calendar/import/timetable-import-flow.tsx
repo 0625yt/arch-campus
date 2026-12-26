@@ -4,6 +4,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { ask } from "@/components/ask";
 import plain from "@/components/plain.module.css";
 import form from "@/components/tool-form.module.css";
 import {
@@ -237,7 +238,7 @@ export function TimetableImportFlow({
         course.slots.some((slot) => !isValidTimeRange(slot.startTime, slot.endTime)),
       )
     ) {
-      setError("시각이 비어 있는 수업은 수정 버튼에서 시작·종료 시간을 먼저 입력해 주세요.");
+      setError("시각이 비어 있는 수업은 수정 버튼에서 시작과 끝 시간을 먼저 입력해 주세요.");
       return;
     }
     if (manual) {
@@ -284,12 +285,11 @@ export function TimetableImportFlow({
     // 노란(<0.9) 까지 dialog 띄우면 너무 잦아 피로 — 빨간만.
     const lowConfidence = courses.filter((c) => (c.confidence ?? 0.7) < 0.7);
     if (lowConfidence.length > 0) {
-      const ok = window.confirm(
-        `추정 신뢰도가 낮은 강의 ${lowConfidence.length}개가 포함됐어요.\n` +
-          `학교 시간표와 다를 수 있으니 한 번 더 확인했나요?\n\n` +
-          lowConfidence.map((c) => `  • ${c.name}`).join("\n") +
-          `\n\n계속 등록할까요?`,
-      );
+      const ok = await ask({
+        title: "수업을 한 번 더 확인했나요?",
+        description: `학교 시간표와 다를 수 있는 강의가 ${lowConfidence.length}개 있어요.\n\n${lowConfidence.map((c) => c.name).join("\n")}`,
+        confirmLabel: "확인했어요, 등록하기",
+      });
       if (!ok) return;
     }
 
@@ -601,7 +601,7 @@ function UploadCard({
   return (
     <section className="mt-10 fade-up fade-up-3 sm:mt-12">
       <div>
-        <h2 className={plain.title}>학교 포털 시간표를 올려주세요</h2>
+        <h2 className={plain.title}>학교 포털 시간표를 올려 주세요</h2>
         <p className="relative mt-3 text-[16px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]">
           한 학기 수업을 한 번에 넣어요. 요일과 시간, 강의실은 저장하기 전에 확인할 수 있어요.
         </p>
@@ -792,7 +792,7 @@ function ReviewSection({
               본문에서 강의를 못 찾았어요
             </p>
             <p className="mt-2 text-[16px] wght-450 text-[var(--color-apple-muted)]">
-              학교 포털에서 출력한 시간표 PDF·이미지가 맞나요? 다른 파일을 올려주세요.
+              학교 포털에서 출력한 시간표 PDF·이미지가 맞나요? 다른 파일을 올려 주세요.
             </p>
           </div>
         ) : (
@@ -815,7 +815,7 @@ function ReviewSection({
         )}
       </section>
 
-      <div className="sticky bottom-[calc(80px+env(safe-area-inset-bottom)+var(--jobs-dock-h,0px))] mt-10 flex gap-3 md:bottom-[calc(24px+var(--jobs-dock-h,0px))]">
+      <div className="sticky bottom-0 mt-10 flex gap-3 md:bottom-[calc(24px+var(--jobs-dock-h,0px))]">
         <Link
           href="/dashboard/calendar"
           className="inline-flex h-[48px] flex-1 items-center justify-center rounded-[16px] bg-white px-6 text-[16px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:bg-[var(--color-apple-pearl)]"

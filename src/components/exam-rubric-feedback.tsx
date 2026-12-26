@@ -9,7 +9,7 @@ export function ExamRubricFeedback({ feedback }: { feedback?: RubricFeedbackT })
     >
       <h3 className="font-semibold">평가 기준별 연습 피드백</h3>
       <p>
-        {feedback.origin === "teacher" ? "교수님 제공으로 입력한 기준" : "직접 작성한 연습 기준"} ·{" "}
+        {feedback.origin === "teacher" ? "교수님 제공으로 입력한 기준" : "직접 작성한 연습 기준"},{" "}
         {feedback.status === "reviewed"
           ? `${feedback.earned}/${feedback.maximum}점`
           : "세부 배점 검토 보류"}

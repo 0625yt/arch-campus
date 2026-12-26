@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Check, FileText } from "lucide-react";
+import { BookOpen, CalendarDays, Check, ChevronRight, FileText } from "lucide-react";
 import Link from "next/link";
 import styles from "./campus.module.css";
 
@@ -16,7 +16,7 @@ export function EmptyTimetable({ importHref }: { importHref: string }) {
             시간표 이미지를 올리거나 직접 입력해 수업 시간과 강의실을 확인하세요.
           </p>
           <Link href={importHref} className={styles.primaryAction}>
-            시간표 등록 시작 <ArrowRight size={17} aria-hidden />
+            시간표 등록 시작 <ChevronRight size={17} aria-hidden />
           </Link>
         </div>
         <div className={styles.scheduleArt} aria-hidden="true">
@@ -88,7 +88,7 @@ function StartStep({
         </span>
         <span className={styles.stepDescription}>{description}</span>
       </div>
-      <ArrowUpRight className={styles.stepArrow} size={17} aria-hidden />
+      <ChevronRight className={styles.stepArrow} size={17} aria-hidden />
     </Link>
   );
 }

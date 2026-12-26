@@ -31,7 +31,7 @@ function plainLabel(value: string): string {
 function ChartPlot({ chart }: { chart: Chart }) {
   const [xLabel, yLabel] = chart.table.headers.map(plainLabel);
   const yValues = chart.points.map((point) => point.y);
-  const alt = `${yLabel} · ${chart.points.map((p) => `${plainLabel(p.label)} ${plainLabel(p.printedValue)}`).join(", ")}`;
+  const alt = `${yLabel}, ${chart.points.map((p) => `${plainLabel(p.label)} ${plainLabel(p.printedValue)}`).join(", ")}`;
   if (chart.type === "bar-chart") {
     const min = Math.min(0, ...yValues);
     const max = Math.max(0, ...yValues);

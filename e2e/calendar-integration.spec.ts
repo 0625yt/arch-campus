@@ -60,10 +60,10 @@ test("터치로 일정 목록을 열고 연동 메뉴에서 구독 주소를 발
   expect((await event.boundingBox())?.height).toBeGreaterThanOrEqual(44);
 
   await openFilterSheet(page);
-  const integration = page.getByRole("button", { name: "가져오기·연동" });
+  const integration = page.getByRole("button", { name: "가져오기" });
   expect((await integration.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await integration.click();
-  const menu = page.getByRole("dialog", { name: "가져오기·연동" });
+  const menu = page.getByRole("dialog", { name: "가져오기" });
   await expect(menu.getByRole("link", { name: "시간표 가져오기" })).toBeVisible();
   await expect(menu.getByRole("link", { name: "일정 파일 내려받기 (.ics)" })).toBeVisible();
   await menu.getByRole("button", { name: "Google·Apple 캘린더에 연결" }).click();
@@ -388,7 +388,7 @@ test("새 반복 일정의 겹침을 미리 확인하고 과거 일정을 검색
   await expect(form.getByText("겹치는 일정 1개")).toBeVisible();
   await expect(form.getByText("운영체제 강의")).toBeVisible();
   await form.getByRole("button", { name: "추가", exact: true }).click();
-  await expect(page.getByText("11월 24일 · 일정 3개를 캘린더에 추가했어요.")).toBeVisible();
+  await expect(page.getByText("11월 24일에 일정 3개를 캘린더에 추가했어요.")).toBeVisible();
 
   await page.getByRole("button", { name: "저장한 일정 검색", exact: true }).click();
   const search = page.getByRole("dialog", { name: "저장한 일정 검색" });
@@ -440,7 +440,7 @@ test("시험과 마감으로 바로 들어가 과목별 일정과 자료를 찾�
     route.fulfill({ json: { ok: true, events: fixtures } }),
   );
   await page.goto("/dev/campus-preview?view=calendar&scale=month");
-  await page.getByRole("button", { name: /시험·마감 모아보기/ }).click();
+  await page.getByRole("button", { name: /시험과 마감 모아보기/ }).click();
   await expect(page.getByRole("combobox", { name: "목록 일정 유형" })).toHaveValue("study");
   await expect(page.getByRole("link", { name: "시험 준비", exact: true })).toHaveAttribute(
     "href",
@@ -642,7 +642,7 @@ test("휴대폰 월 보기는 칸 안 제목과 고른 날 목록을 누르지 �
 
   const list = page.getByRole("region", { name: /일 일정$/ });
   await expect(list.getByRole("button", { name: /09:00.*운영체제.*공학관 301/ })).toBeVisible();
-  await expect(list.getByRole("button", { name: /시험·마감 모아보기/ })).toBeVisible();
+  await expect(list.getByRole("button", { name: /시험과 마감 모아보기/ })).toBeVisible();
 
   await grid
     .getByRole("button", { name: new RegExp(`${Number(tomorrow.slice(8))}일, 일정 1개`) })

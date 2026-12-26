@@ -166,30 +166,9 @@ export function ChatView() {
   };
 
   return (
-    <div className="relative min-h-full bg-group">
-      <div className="mx-auto flex w-full max-w-[820px] flex-col px-4 sm:px-10 md:px-12">
-        {/* 자료 인용까지 필요한 경우 안내 — 자유 챗은 학생 컨텍스트 기반, 인용은 자료 챗. */}
-        <div className="mt-8 rounded-[20px] bg-group px-4 py-3 sm:mt-10">
-          <p className="text-[15px] leading-[1.5] wght-450 text-[var(--color-apple-muted)]">
-            자료 본문 인용·페이지 점프가 필요하면{" "}
-            <Link
-              href="/dashboard/study"
-              className="wght-560 text-[var(--color-apple-action)] hover:underline"
-            >
-              공부 → 강의 → 자료
-            </Link>{" "}
-            안의 자료 챗에서 열어 주세요. 과제 문항이나 초안을 검토하려면{" "}
-            <Link
-              href="/dashboard/tools/assignment-chat"
-              className="wght-560 text-[var(--color-apple-action)] hover:underline"
-            >
-              과제 채팅
-            </Link>
-            에서 시작할 수 있어요.
-          </p>
-        </div>
-
-        <div className="flex-1 pb-[200px] pt-6 sm:pt-8">
+    <div className="relative flex min-h-full flex-col">
+      <div className="mx-auto flex w-full max-w-[820px] flex-1 flex-col px-5 sm:px-10 md:px-12">
+        <div className="flex flex-1 flex-col pb-6 pt-6 sm:pt-8">
           {messages.length === 0 ? (
             <EmptyHint
               onPick={(q) => {
@@ -216,10 +195,10 @@ export function ChatView() {
         {/* 하단 고정 입력창. iOS 키보드 가림 대응 — keyboardOffset만큼 위로 올림. */}
         <form
           onSubmit={onSubmit}
-          className="pointer-events-none sticky bottom-0 left-0 right-0 -mx-6 transition-transform sm:-mx-10 md:-mx-12"
+          className="pointer-events-none sticky bottom-0 left-0 right-0 -mx-5 transition-transform sm:-mx-10 md:-mx-12"
           style={{ transform: keyboardOffset > 0 ? `translateY(-${keyboardOffset}px)` : undefined }}
         >
-          <div className="pointer-events-auto bg-bg px-6 pb-6 pt-3 sm:px-10 md:px-12">
+          <div className="pointer-events-auto bg-bg px-5 pb-2 pt-3 md:pb-6 sm:px-10 md:px-12">
             <div className="mx-auto flex w-full items-end gap-2 rounded-[24px] bg-group p-2 pl-4 transition-colors focus-within:border-[var(--color-apple-action)]">
               <textarea
                 ref={inputRef}
@@ -238,7 +217,7 @@ export function ChatView() {
                 autoCorrect="off"
                 spellCheck={false}
                 placeholder="무엇이든 물어보세요"
-                className="flex-1 resize-none self-center bg-transparent px-0 py-1 text-[16px] wght-450 text-[var(--color-apple-ink)] placeholder:text-[var(--color-apple-muted)] focus:outline-none focus-visible:outline-none"
+                className="flex-1 resize-none self-center bg-transparent px-0 py-2.5 text-[16px] wght-450 text-[var(--color-apple-ink)] placeholder:text-[var(--color-apple-muted)] focus:outline-none focus-visible:outline-none"
               />
               <button
                 type="submit"
@@ -258,7 +237,7 @@ export function ChatView() {
                 {inputError}
               </p>
             )}
-            <p className="mt-3 text-center text-[15px] wght-450 text-[var(--color-apple-muted)]">
+            <p className="mt-2 text-center text-[13px] wght-450 text-[var(--color-apple-muted)]">
               학습을 돕는 AI예요. 답은 직접 확인하고 고쳐서 쓰세요.
             </p>
           </div>
@@ -277,7 +256,7 @@ const STARTER_QUESTIONS = [
 
 function EmptyHint({ onPick }: { onPick: (q: string) => void }) {
   return (
-    <div className="flex min-h-[56vh] flex-col justify-end pb-4">
+    <div className="flex flex-1 flex-col justify-center pb-4">
       <h1 className="text-[30px] leading-[1.2] wght-700 tracking-[-0.045em] text-[var(--color-apple-ink)] sm:text-[36px]">
         무엇이 궁금한가요?
       </h1>
@@ -295,6 +274,20 @@ function EmptyHint({ onPick }: { onPick: (q: string) => void }) {
           </li>
         ))}
       </ul>
+      <p className="mt-6 max-w-[520px] break-keep text-[15px] leading-[1.6] text-sub">
+        자료의 어느 쪽인지까지 보며 물으려면{" "}
+        <Link href="/dashboard/study" className="wght-560 text-accent underline underline-offset-4">
+          공부에서 자료를 열고
+        </Link>{" "}
+        질문하세요. 과제 문항이나 초안은{" "}
+        <Link
+          href="/dashboard/tools/assignment-chat"
+          className="wght-560 text-accent underline underline-offset-4"
+        >
+          과제 채팅
+        </Link>
+        에서 봐 드려요.
+      </p>
     </div>
   );
 }

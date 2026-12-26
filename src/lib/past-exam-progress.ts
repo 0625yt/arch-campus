@@ -9,8 +9,8 @@ export function pastExamCategory(q: ExamExtractedQuestionT): string {
     if (/매칭|연결|짝|짝지|기호/.test(q.stem)) return "연결·기호형";
     return "단답·빈칸형";
   }
-  if (pastExamAnswerKeys(q.answer).length > 1) return "객관식 · 복수 정답";
-  return /옳지|적절하지|잘못|아닌|틀린/.test(q.stem) ? "객관식 · 오류 찾기" : "객관식 · 개념 이해";
+  if (pastExamAnswerKeys(q.answer).length > 1) return "객관식, 복수 정답";
+  return /옳지|적절하지|잘못|아닌|틀린/.test(q.stem) ? "객관식, 오류 찾기" : "객관식, 개념 이해";
 }
 export interface PastQuestionProgress {
   questionId: number;

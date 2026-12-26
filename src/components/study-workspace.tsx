@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { clientErrorMessage } from "@/lib/client-error";
@@ -398,7 +398,7 @@ function PlanForm({
       <div className={s.empty}>
         <p>먼저 과목과 강의자료를 준비해주세요.</p>
         <Link href="/dashboard/study">
-          내 과목 열기 <ArrowUpRight size={14} aria-hidden />
+          내 과목 열기 <ChevronRight size={14} aria-hidden />
         </Link>
       </div>
     );
@@ -512,7 +512,7 @@ function PlanForm({
         </details>
       )}
       <fieldset>
-        <legend>함께 공부할 강의자료 · 최대 6개</legend>
+        <legend>함께 공부할 강의자료, 최대 6개</legend>
         {materials.length ? (
           materials.map((material) => (
             <label className={s.material} key={material.id}>
@@ -598,7 +598,7 @@ function PlanSummary({
                   <small>{item.task.minutes}분</small>
                 </div>
                 <Link href={studyTaskHref(plan, item.task)} aria-label={`${item.task.title} 열기`}>
-                  <ArrowUpRight size={16} aria-hidden />
+                  <ChevronRight size={16} aria-hidden />
                 </Link>
               </li>
             ))}

@@ -13,7 +13,7 @@ const SUMMARY_PRESETS: ReadonlyArray<{ style: SummaryStyle; label: string }> = [
   { style: "memorize", label: "암기 위주" },
   { style: "understand", label: "이해 위주" },
   { style: "analyze", label: "개념 비교" },
-  { style: "calculate", label: "계산·공식" },
+  { style: "calculate", label: "계산과 공식" },
   { style: "mindmap", label: "전체 구조" },
 ];
 

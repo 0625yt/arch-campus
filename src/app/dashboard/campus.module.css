@@ -351,30 +351,9 @@
     padding: 10px 20px 24px;
     gap: 14px;
   }
+  /* Phones: the same links sit in the list at the end of the page. */
   .topline {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 6px 8px;
-  }
-  .semesterSwitcher {
-    width: fit-content;
-    max-width: 100%;
-  }
-  .semesterSwitcher select {
-    min-width: 0;
-  }
-  .topActions {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    flex-wrap: wrap;
-    margin-left: 0;
-    gap: 0 4px;
-  }
-  .todayLink,
-  .editTimetable {
-    gap: 4px;
-    padding: 0 9px;
-    font-size: 12px;
+    display: none;
   }
   .welcome {
     min-height: 0;

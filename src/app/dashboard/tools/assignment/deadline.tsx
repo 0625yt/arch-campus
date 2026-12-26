@@ -91,7 +91,7 @@ export function AssignmentDeadline({
           {suggestion?.date && (
             <button
               type="button"
-              aria-label="마감 날짜·알림 수정"
+              aria-label="마감 날짜와 알림 수정"
               onClick={openOptions}
               disabled={busy}
               className="min-h-11 text-sm text-fg-muted hover:underline"

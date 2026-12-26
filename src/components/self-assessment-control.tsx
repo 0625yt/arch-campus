@@ -49,7 +49,7 @@ export function SelfAssessmentControl({
       <p className="text-[var(--color-apple-muted)]">
         {selfAssessed
           ? "직접 인정한 정답이에요. 학습 점수와 오답 목록에 반영했어요."
-          : "의미가 맞는데 오답으로 표시됐나요? 원문·해설을 확인하고 직접 정답으로 인정할 수 있어요."}
+          : "의미가 맞는데 오답으로 표시됐나요? 원문과 해설을 확인하고 직접 정답으로 인정할 수 있어요."}
       </p>
       <button
         type="button"

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { ask } from "@/components/ask";
 import plain from "@/components/plain.module.css";
 import { clientErrorMessage } from "@/lib/client-error";
 import { useJob } from "@/lib/hooks/use-job";
@@ -148,16 +149,14 @@ export function SyllabusImportFlow() {
     // 시험·과제 날짜는 한 번 잘못 박히면 학생 신뢰가 깨진다.
     const lowConfidence = eventsToSave.filter((e) => e.confidence < 0.7);
     if (lowConfidence.length > 0) {
-      const ok = window.confirm(
-        `추정 신뢰도가 낮은 일정 ${lowConfidence.length}개가 포함됐어요.\n` +
-          `강의계획서와 다를 수 있으니 한 번 더 확인했나요?\n\n` +
-          lowConfidence
-            .slice(0, 6)
-            .map((e) => `  • ${e.title} (${e.startsAt})`)
-            .join("\n") +
-          (lowConfidence.length > 6 ? `\n  … 외 ${lowConfidence.length - 6}개` : "") +
-          `\n\n계속 등록할까요?`,
-      );
+      const ok = await ask({
+        title: "날짜를 한 번 더 확인했나요?",
+        description: `강의계획서와 다를 수 있는 일정이 ${lowConfidence.length}개 있어요.\n\n${lowConfidence
+          .slice(0, 6)
+          .map((e) => `${e.title}, ${isoToDate(e.startsAt)}`)
+          .join("\n")}${lowConfidence.length > 6 ? `\n그 밖에 ${lowConfidence.length - 6}개` : ""}`,
+        confirmLabel: "확인했어요, 등록하기",
+      });
       if (!ok) return;
     }
 
@@ -730,7 +729,7 @@ function EmptyEvents() {
 
 function ActionFooter({ keepCount, onConfirm }: { keepCount: number; onConfirm: () => void }) {
   return (
-    <div className="sticky bottom-[calc(80px+env(safe-area-inset-bottom)+var(--jobs-dock-h,0px))] mt-10 flex gap-3 md:bottom-[calc(24px+var(--jobs-dock-h,0px))]">
+    <div className="sticky bottom-0 mt-10 flex gap-3 md:bottom-[calc(24px+var(--jobs-dock-h,0px))]">
       <Link
         href="/dashboard/calendar"
         className="inline-flex h-[48px] flex-1 items-center justify-center rounded-[16px] bg-white px-6 text-[16px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:bg-[var(--color-apple-pearl)]"

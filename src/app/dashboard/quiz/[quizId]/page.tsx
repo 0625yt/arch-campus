@@ -50,7 +50,7 @@ export default async function QuizSolvePage({ params }: { params: Promise<{ quiz
                 <ul className="list-disc pl-5">
                   {quiz.examReport.missing.map((i) => (
                     <li key={i.number}>
-                      {i.number}번 {i.label} ({i.points}점) · {i.reason ?? "자료 확인 필요"} ·{" "}
+                      {i.number}번 {i.label} ({i.points}점), {i.reason ?? "자료 확인 필요"},{" "}
                       {i.sourceRequirement}
                     </li>
                   ))}

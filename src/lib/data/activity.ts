@@ -189,7 +189,7 @@ function hrefFor(row: GenerationRow): string {
 
 function mapAttempt(row: RecentAttempt): Activity {
   const title = row.quizTitle;
-  const detail = `정답률 ${Math.round((row.score / Math.max(row.total, 1)) * 100)}% · ${row.score}/${row.total}`;
+  const detail = `정답률 ${Math.round((row.score / Math.max(row.total, 1)) * 100)}%, ${row.total}문제 중 ${row.score}개`;
   const href = `/dashboard/quiz/${row.quizId}/result/${row.attemptId}`;
   return {
     id: `att-${row.attemptId}`,
@@ -212,7 +212,7 @@ function detailFromPayload(tool: string, payload: Record<string, unknown>): stri
   if (tool === "presentation") {
     const audience = typeof payload.audience === "string" ? payload.audience : null;
     const durationMin = typeof payload.durationMin === "number" ? payload.durationMin : null;
-    if (audience && durationMin) return `${durationMin}분 · 청중 ${audience}`;
+    if (audience && durationMin) return `${durationMin}분, 청중 ${audience}`;
   }
   if (tool === "wizard-cram") {
     const remainingMin = typeof payload.remainingMin === "number" ? payload.remainingMin : null;

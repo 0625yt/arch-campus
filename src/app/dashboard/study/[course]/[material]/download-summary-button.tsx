@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
+import { tell } from "@/components/ask";
 
 /**
  * 요약을 PDF로 저장 — window.print() 기반.
@@ -26,7 +27,7 @@ export function DownloadSummaryButton({
     if (typeof window === "undefined") return;
     const target = document.querySelector<HTMLElement>(".arch-print-target");
     if (!target) {
-      window.alert("요약 영역을 찾지 못했어요. 페이지를 새로고침한 뒤 다시 시도해주세요.");
+      void tell("요약을 찾지 못했어요", "페이지를 새로고침한 뒤 다시 시도해 주세요.");
       return;
     }
 

@@ -1,4 +1,4 @@
-import { ArrowUpRight, FileText } from "lucide-react";
+import { ChevronRight, FileText } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import {
@@ -124,7 +124,7 @@ export function ExamScope({
             <div>
               <p className={styles.scopeMissing}>
                 {suggestions.length
-                  ? `공지와 제목·주차가 맞는 자료 ${suggestions.length}개를 찾았어요. 출제에 쓸 자료를 선택해 주세요.`
+                  ? `공지와 제목과 주차가 맞는 자료 ${suggestions.length}개를 찾았어요. 출제에 쓸 자료를 선택해 주세요.`
                   : "연습 문제를 만들 때 사용할 자료를 연결해 주세요."}
               </p>
               {suggestions.length > 0 && (
@@ -239,7 +239,7 @@ function SourceLink({
       <Link href={`/dashboard/study/${courseId}/${material.id}`}>
         <FileText size={15} aria-hidden />
         <span>{material.title}</span>
-        <ArrowUpRight size={13} aria-hidden />
+        <ChevronRight size={13} aria-hidden />
       </Link>
       {(pages || !material.readable || formats?.size) && (
         <p>

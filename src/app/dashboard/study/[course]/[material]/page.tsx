@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { OperationReport } from "@/components/operation-report";
+import { BackLink } from "@/components/page-header";
 import plain from "@/components/plain.module.css";
 import { type RailStep, StepRail } from "@/components/step-rail";
 import { tryGetOwnerId } from "@/lib/auth";
@@ -104,7 +105,7 @@ export default async function MaterialDetailPage({
   return (
     <div>
       <div className="mx-auto w-full max-w-[920px] px-5 pb-24 pt-6 sm:px-8 sm:pb-28 sm:pt-8 md:max-w-[1880px] md:px-6 xl:px-8">
-        <BackLink courseLabel={courseLabel} courseRouteKey={courseRouteKey} />
+        <BackLink href={`/dashboard/study/${courseRouteKey}`} label={courseLabel} />
         <MaterialTabs
           courseLabel={courseLabel}
           materials={siblingMaterials}
@@ -233,32 +234,6 @@ export default async function MaterialDetailPage({
   );
 }
 
-function BackLink({
-  courseLabel,
-  courseRouteKey,
-}: {
-  courseLabel: string;
-  courseRouteKey: string;
-}) {
-  return (
-    <Link
-      href={`/dashboard/study/${courseRouteKey}`}
-      className="fade-up -ml-1.5 inline-flex min-h-11 max-w-full items-center gap-0.5 text-[16px] wght-500 text-sub"
-    >
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path
-          d="M15 5l-7 7 7 7"
-          stroke="currentColor"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-      <span className="min-w-0 break-keep">{courseLabel}</span>
-    </Link>
-  );
-}
-
 /** 요약 읽기 → 문제 풀기 → 복습 넣기, so the page says where the student is. */
 function materialSteps(
   hasSummary: boolean,
@@ -310,7 +285,7 @@ function Hero({
     <header className="mt-4 fade-up fade-up-2 sm:mt-5">
       <p
         className="text-[16px] wght-600"
-        style={{ color: `color-mix(in srgb, ${dotColor} 70%, var(--color-fg))` }}
+        style={{ color: `color-mix(in srgb, ${dotColor} 45%, var(--color-fg))` }}
       >
         {labelForType(detail.type)}
       </p>

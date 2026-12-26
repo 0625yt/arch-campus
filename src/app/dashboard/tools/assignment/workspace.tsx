@@ -1,6 +1,14 @@
 "use client";
 
-import { ArrowRight, Check, ChevronDown, FileText, Paperclip, Presentation, X } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  FileText,
+  Paperclip,
+  Presentation,
+  X,
+} from "lucide-react";
 import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import plain from "@/components/plain.module.css";
@@ -637,7 +645,7 @@ export function AssignmentWorkspace({
           const data = await uploadAssignmentPdf(pdf);
           setFiles((current) => [...current, { ...data, role, useAsReading: false }]);
         } catch (cause) {
-          errors.push(`${pdf.name} — ${clientErrorMessage(cause, "읽지 못했어요.")}`);
+          errors.push(`${pdf.name}: ${clientErrorMessage(cause, "읽지 못했어요.")}`);
         }
       }
       if (errors.length) setError(errors.join("\n"));
@@ -969,7 +977,7 @@ export function AssignmentWorkspace({
                   disabled={!!busy || briefLength > ASSIGNMENT_BRIEF_MAX_CHARS}
                   onClick={analyze}
                 >
-                  과제 안내 읽기 <ArrowRight size={16} aria-hidden />
+                  과제 안내 읽기 <ChevronRight size={16} aria-hidden />
                 </button>
               )}
             </Actions>
@@ -979,7 +987,7 @@ export function AssignmentWorkspace({
           <>
             <Coach>
               {brief?.task ??
-                "과제 주제와 만들 파일을 정하고, 교수님이 안내한 평가·제출 조건을 반영하세요."}
+                "과제 주제와 만들 파일을 정하고, 교수님이 안내한 평가와 제출 조건을 반영하세요."}
             </Coach>
             {brief?.requirements.length ? (
               <details className="mt-4 rounded-[20px] bg-group px-4">
@@ -1101,7 +1109,7 @@ export function AssignmentWorkspace({
               </div>
             )}
             <label className="mt-5 block text-[16px] wght-620">
-              반영할 평가·제출 조건
+              반영할 평가와 제출 조건
               <textarea
                 className={`${field} mt-2`}
                 rows={4}
@@ -1116,7 +1124,7 @@ export function AssignmentWorkspace({
                 안내·자료 수정
               </button>
               <button type="button" className={primary} disabled={!ready} onClick={() => go(2)}>
-                요청 작성 <ArrowRight size={16} aria-hidden />
+                요청 작성 <ChevronRight size={16} aria-hidden />
               </button>
             </Actions>
           </>
@@ -1145,7 +1153,7 @@ export function AssignmentWorkspace({
                 active={mode === "draft"}
                 onClick={() => setMode("draft")}
                 label={outputLabels.draft}
-                detail="내 메모와 검증된 근거로 본문·대본 작성"
+                detail="내 메모와 검증된 근거로 본문과 대본 작성"
               />
               <Choice
                 active={mode === "outline"}
@@ -1337,7 +1345,7 @@ export function AssignmentWorkspace({
                 disabled={!!busy || (mode === "draft" && !canDraft)}
               >
                 {mode === "draft" ? "편집할 초안 만들기" : "작성 가이드 만들기"}{" "}
-                <ArrowRight size={16} aria-hidden />
+                <ChevronRight size={16} aria-hidden />
               </button>
             </Actions>
           </>

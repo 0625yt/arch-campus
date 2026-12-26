@@ -16,7 +16,7 @@ import { AI_DRAFT_NOTICE } from "@/lib/wizard-limits";
 export function WizardWatermark({ modelText }: { modelText?: string | null }) {
   const safe = modelText?.includes(WATERMARK)
     ? modelText
-    : `${WATERMARK} 본인이 다시 검토·수정해야 학습이 완성돼요.`;
+    : `${WATERMARK} 본인이 다시 검토하고 고쳐야 학습이 완성돼요.`;
   return (
     <p
       className="mt-2 text-[13px] wght-450 leading-[1.55] text-[var(--color-apple-muted)]"

@@ -428,7 +428,7 @@ function StepGoalConstraints({
   return (
     <>
       <StepQuestion
-        question="발표의 목적·제약은요?"
+        question="발표의 목적과 제약은요?"
         hint="목적은 슬라이드 구조 방향을, 제약은 평가 기준에 들어가요"
       />
       <div className="mt-6 flex flex-col gap-6">
@@ -446,7 +446,7 @@ function StepGoalConstraints({
           </div>
         </FieldGroup>
 
-        <FieldGroup label="평가 기준·제약 (선택)">
+        <FieldGroup label="평가 기준과 제약 (선택)">
           <textarea
             ref={constraintsInputRef}
             aria-label="발표 양식과 평가 기준"
@@ -475,7 +475,7 @@ function StepGoalConstraints({
 const GOAL_HINT: Record<Goal, string> = {
   이해: "개념 전달 위주",
   설득: "주장 + 근거 흐름",
-  공유: "리포트·결과 보고",
+  공유: "리포트나 결과 보고",
   "토론 유도": "쟁점 + 열린 질문",
 };
 
@@ -866,7 +866,7 @@ export function PresentationResultCard({
             ),
           },
           {
-            label: "편집·다운로드",
+            label: "편집하고 받기",
             content: (
               <div ref={rewrite.editorRef} tabIndex={-1} className="outline-none">
                 <WizardDraft
@@ -952,9 +952,6 @@ export function PresentationResultCard({
                           className="flex gap-2 text-[15px] wght-450 leading-[1.6] text-[var(--color-apple-ink)]"
                           style={{ letterSpacing: "-0.012em" }}
                         >
-                          <span aria-hidden className="text-[var(--color-apple-action)]">
-                            →
-                          </span>
                           <span>{t}</span>
                         </li>
                       ))}

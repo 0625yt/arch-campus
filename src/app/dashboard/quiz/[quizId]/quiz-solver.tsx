@@ -121,7 +121,16 @@ const serverIsReady = () => false;
 
 export function QuizSolver({ quiz, scope = "quiz", practiceNotes, continueHref }: SolverProps) {
   const ready = useSyncExternalStore(subscribeToHydration, clientIsReady, serverIsReady);
-  if (!ready) return <Header quiz={quiz} answeredCount={0} flaggedCount={0} elapsedLabel="0분" />;
+  if (!ready)
+    return (
+      <Header
+        quiz={quiz}
+        answeredCount={0}
+        flaggedCount={0}
+        elapsedLabel="0분"
+        inReview={scope !== "quiz"}
+      />
+    );
 
   const draftKey = `arch-quiz-draft:${quiz.id}${scope === "quiz" ? "" : `:${scope}`}`;
   const scopeKey =
@@ -317,6 +326,7 @@ function QuizSession({
         flaggedCount={flaggedCount}
         elapsedLabel={elapsedLabel}
         folded={folded}
+        inReview={scope !== "quiz"}
         modeLabel={
           scope !== "quiz" ? undefined : mode === "exam" ? "시험처럼 풀기" : "한 문제씩 확인"
         }
@@ -454,6 +464,7 @@ function Header({
   flaggedCount,
   elapsedLabel,
   folded = false,
+  inReview = false,
   modeLabel,
 }: {
   quiz: QuizSolveView;
@@ -462,17 +473,22 @@ function Header({
   elapsedLabel: string;
   /** One line (way back, title, time) while solving; the counts are in the progress card. */
   folded?: boolean;
+  /** The review pages have their own way back and page title. */
+  inReview?: boolean;
   modeLabel?: string;
 }) {
+  const Title = inReview ? "h2" : "h1";
   if (folded)
     return (
       <header className="mb-3 flex min-h-11 items-center gap-3">
-        {quiz.materialId && (
+        {quiz.materialId && !inReview && (
           <BackLink href={getMaterialPath(quiz)} label="자료" className="shrink-0" />
         )}
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[15px] leading-snug wght-600 text-fg">{quiz.title}</h1>
-          <p className="truncate text-[13px] text-fg-muted">
+          <Title className="break-keep text-[15px] leading-snug wght-600 text-fg">
+            {quiz.title}
+          </Title>
+          <p className="text-[13px] text-fg-muted">
             {modeLabel ? `${modeLabel}, ` : ""}
             <span className="tabular-nums">{elapsedLabel}</span>
           </p>
@@ -481,16 +497,18 @@ function Header({
     );
   return (
     <header className="mb-4 fade-up sm:mb-6">
-      {quiz.materialId && <BackLink href={getMaterialPath(quiz)} label="자료" className="mb-4" />}
+      {quiz.materialId && !inReview && (
+        <BackLink href={getMaterialPath(quiz)} label="자료" className="mb-4" />
+      )}
       <p className="text-[13px] wght-450 text-[var(--color-apple-muted)]">
         {quiz.total}문제, {quiz.difficulty}
       </p>
-      <h1
+      <Title
         className="mt-1 break-keep text-[24px] leading-tight wght-700 text-fg sm:text-[30px]"
         style={{ letterSpacing: "-0.04em" }}
       >
         {quiz.title}
-      </h1>
+      </Title>
       {/* Phones already have these counts in the progress card right below. */}
       <dl className="mt-3 hidden flex-wrap gap-x-4 gap-y-1 sm:flex text-[13px] text-[var(--color-apple-muted)]">
         <MetaStat label="푼 문제" value={`${answeredCount}/${quiz.total}`} />
@@ -914,7 +932,7 @@ function SolveSection({
                 <p className="mt-3 break-keep px-1 text-[14px] leading-[1.55] text-sub">
                   {currentQuestion.kind === "essay"
                     ? "완벽한 문장보다 핵심 포인트를 직접 정리하는 게 중요해요. 확인 누르면 빠진 포인트를 바로 보여줍니다."
-                    : "자료에 나온 핵심 용어 그대로 적는지 확인해 보세요. 띄어쓰기·영문 표기도 같이 점검합니다."}
+                    : "자료에 나온 핵심 용어 그대로 적는지 확인해 보세요. 띄어쓰기와 영문 표기도 같이 살펴보세요."}
                 </p>
               )}
             </div>
@@ -982,7 +1000,7 @@ function SolveSection({
           {/* 액션 행 — 좌측 보조(이전·자료로) / 우측 주액션(확인·다음).
               휴대폰에서는 탭 바 바로 위에 붙어서 확인과 다음 문제가 같은 자리에 머문다.
               채점 결과가 길어져도 스크롤해서 버튼을 찾을 필요가 없다. */}
-          <div className="sticky bottom-[calc(80px+env(safe-area-inset-bottom)+var(--jobs-dock-h,0px))] z-10 -mx-5 mt-4 flex flex-wrap items-center justify-between gap-2 bg-[linear-gradient(transparent,var(--color-bg)_14px)] px-5 pb-3 pt-5 sm:-mx-6 sm:px-6 md:static md:mx-0 md:border-0 md:bg-none md:px-0 md:py-0 print:hidden">
+          <div className="sticky bottom-0 z-10 -mx-5 mt-4 flex flex-wrap items-center justify-between gap-2 bg-[linear-gradient(transparent,var(--color-bg)_14px)] px-5 pb-3 pt-5 sm:-mx-6 sm:px-6 md:static md:mx-0 md:border-0 md:bg-none md:px-0 md:py-0 print:hidden">
             {/* 좌측 — 보조 버튼 */}
             <div className="flex flex-wrap items-center gap-2">
               {stepIndex > 0 && (
@@ -1536,7 +1554,7 @@ function ResultSection({
 
   return (
     <QuizResultView
-      title={`점수 · ${quiz.title}`}
+      title={`${quiz.title} 점수`}
       score={result.score}
       total={result.total}
       questions={merged}

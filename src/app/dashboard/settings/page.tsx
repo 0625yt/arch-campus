@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronRight, Download } from "lucide-react";
+import { ChevronRight, Download } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppleShell } from "@/components/apple-shell";
@@ -37,7 +37,7 @@ export default async function SettingsPage() {
 
       {ownerId !== DEV_FALLBACK_USER_ID && isAdminUserId(ownerId) && (
         <Link href="/admin/usage" className={`${styles.button} mt-5`}>
-          관리자 사용량과 비용 <ArrowUpRight size={15} aria-hidden />
+          관리자 사용량과 비용 <ChevronRight size={15} aria-hidden />
         </Link>
       )}
 

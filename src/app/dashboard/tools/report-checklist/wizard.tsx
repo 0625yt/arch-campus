@@ -163,7 +163,7 @@ function FormStep(props: {
         <textarea
           value={props.noticeText}
           onChange={(e) => props.setNoticeText(e.target.value)}
-          placeholder="LMS 공지·이메일·Word 본문을 그대로 붙여주세요. 분량·인용·제출방식·평가기준이 다 들어있을수록 좋아요."
+          placeholder="LMS 공지, 이메일, Word 본문을 그대로 붙여 주세요. 분량, 인용, 제출 방식, 평가 기준이 다 들어있을수록 좋아요."
           rows={10}
           maxLength={12_000}
           className={`${textareaClass}`}
@@ -174,7 +174,7 @@ function FormStep(props: {
           }`}
         >
           {noticeLength.toLocaleString()}자 / 30자 이상 필요
-          {tooShort && " — 30자보다 짧아요"}
+          {tooShort && ", 30자보다 짧아요"}
         </p>
       </Field>
 
@@ -244,7 +244,7 @@ function RunningStep({
       {errorMsg && (
         <div className="flex flex-col gap-3">
           <p className="text-[13px] wght-450 text-[var(--color-urgent-strong)]">{errorMsg}</p>
-          <SecondaryButton onClick={onRetry}>← 입력 다시 하기</SecondaryButton>
+          <SecondaryButton onClick={onRetry}>입력 다시 하기</SecondaryButton>
         </div>
       )}
     </div>
@@ -399,9 +399,6 @@ export function ReportChecklistResultCard({
               className="flex gap-2 text-[15px] wght-450 leading-[1.6] text-[var(--color-apple-ink)]"
               style={{ letterSpacing: "-0.012em" }}
             >
-              <span aria-hidden className="text-[var(--color-apple-action)]">
-                →
-              </span>
               <span>{q}</span>
             </li>
           ))}

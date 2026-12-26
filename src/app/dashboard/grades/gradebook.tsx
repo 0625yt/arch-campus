@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, Check, ChevronDown, Plus } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -166,7 +166,7 @@ export function Gradebook({
                 과목 추가
               </button>
               <Link href={`/dashboard/calendar/import?kind=timetable&term=${selectedKey}`}>
-                시간표 올리기 <ArrowUpRight size={14} aria-hidden />
+                시간표 올리기 <ChevronRight size={14} aria-hidden />
               </Link>
             </div>
           </div>

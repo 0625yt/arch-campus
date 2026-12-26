@@ -13,7 +13,7 @@
   padding-block-end: 8px;
 }
 .hero h1 {
-  margin-block-start: 4px;
+  margin-block-start: 0;
   font-size: clamp(30px, 4.8vw, 38px);
   font-weight: 700;
   letter-spacing: -0.045em;
@@ -262,6 +262,9 @@
 }
 .row > .grow {
   flex-basis: 235px;
+}
+.pageTitle {
+  margin-block-start: 14px;
 }
 .pageTitle,
 .cardHeader {

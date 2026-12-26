@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  ArrowUpRight,
   BarChart3,
+  ChevronRight,
   CreditCard,
   History,
   LogOut,
@@ -208,7 +208,7 @@ export function ProfileMenu() {
             >
               <Settings2 aria-hidden size={17} strokeWidth={1.7} />
               <span>프로필 및 설정</span>
-              <ArrowUpRight aria-hidden size={15} className={styles.menuArrow} />
+              <ChevronRight aria-hidden size={15} className={styles.menuArrow} />
             </Link>
             <Link
               href="/dashboard/grades"
@@ -216,13 +216,13 @@ export function ProfileMenu() {
               className={styles.menuLink}
             >
               <BarChart3 aria-hidden size={17} strokeWidth={1.7} />
-              <span>성적·학기 목표</span>
-              <ArrowUpRight aria-hidden size={15} className={styles.menuArrow} />
+              <span>성적과 학기 목표</span>
+              <ChevronRight aria-hidden size={15} className={styles.menuArrow} />
             </Link>
             <Link href="/plans" onClick={() => setOpenedOnPath(null)} className={styles.menuLink}>
               <CreditCard aria-hidden size={17} strokeWidth={1.7} />
               <span>구독 및 설치</span>
-              <ArrowUpRight aria-hidden size={15} className={styles.menuArrow} />
+              <ChevronRight aria-hidden size={15} className={styles.menuArrow} />
             </Link>
             <Link
               href="/dashboard/history"
@@ -231,7 +231,7 @@ export function ProfileMenu() {
             >
               <History aria-hidden size={17} strokeWidth={1.7} />
               <span>활동 기록</span>
-              <ArrowUpRight aria-hidden size={15} className={styles.menuArrow} />
+              <ChevronRight aria-hidden size={15} className={styles.menuArrow} />
             </Link>
           </div>
           <div className={styles.menuFooter}>

@@ -3,6 +3,7 @@
 import { Ellipsis } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { tell } from "@/components/ask";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Modal } from "@/components/modal";
 import plain from "@/components/plain.module.css";
@@ -88,7 +89,7 @@ export function CourseActionsMenu({
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
-        setError(json.error ?? "수정 실패");
+        setError(json.error ?? "고치지 못했어요. 다시 시도해 주세요.");
         return;
       }
       setEditing(false);
@@ -102,7 +103,8 @@ export function CourseActionsMenu({
     const res = await fetch(`/api/courses/${courseId}`, { method: "DELETE" });
     const json = await res.json();
     if (!res.ok || !json.ok) {
-      alert(json.error ?? "삭제 실패");
+      setConfirmDelete(false);
+      void tell("삭제하지 못했어요", json.error);
       return;
     }
     setConfirmDelete(false);
@@ -128,7 +130,7 @@ export function CourseActionsMenu({
       {open && (
         <div className="absolute right-0 top-11 z-30 min-w-[150px] rounded-[20px] bg-group py-1">
           <MenuItem
-            label={isPersonal ? "이름·색상 수정" : "이름·교수·색상 수정"}
+            label={isPersonal ? "주제 수정" : "강의 수정"}
             onClick={() => {
               setOpen(false);
               setName(initialName);

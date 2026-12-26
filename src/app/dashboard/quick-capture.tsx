@@ -75,7 +75,7 @@ function weekToken(startsAt: string): string {
   const days = weekDays(startsAt);
   const a = kstParts(kstDateKeyToIso(days[0], "12:00"));
   const b = kstParts(kstDateKeyToIso(days[6], "12:00"));
-  return `${a.month}/${a.day}~${b.month}/${b.day} 중 · 요일 미정`;
+  return `${a.month}/${a.day}~${b.month}/${b.day} 중, 요일 미정`;
 }
 
 const TOKEN =

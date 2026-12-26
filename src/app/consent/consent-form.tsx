@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import s from "@/components/auth-shell.module.css";
 import { CONSENT_VERSION } from "@/lib/legal";
 
 const ITEMS = [
@@ -54,41 +55,36 @@ export function ConsentForm({ userId }: { userId: string }) {
   }
 
   return (
-    <div className="mt-10 rounded-[20px] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-      <label className="flex min-h-11 cursor-pointer items-center gap-3 border-b border-[var(--color-apple-hairline-soft)] pb-4 text-[15px] wght-620 text-[var(--color-apple-ink)]">
-        <input
-          type="checkbox"
-          className="size-5 accent-[var(--color-apple-action)]"
-          checked={all}
-          onChange={(e) =>
-            setChecked({
-              terms: e.target.checked,
-              privacy: e.target.checked,
-              age14: e.target.checked,
-            })
-          }
-        />
-        모두 동의해요
-      </label>
+    <div className="mt-7">
+      <div className={`${s.agree} rounded-[20px] bg-group px-4 py-1 wght-620`}>
+        <label>
+          <input
+            type="checkbox"
+            checked={all}
+            onChange={(e) =>
+              setChecked({
+                terms: e.target.checked,
+                privacy: e.target.checked,
+                age14: e.target.checked,
+              })
+            }
+          />
+          모두 동의해요
+        </label>
+      </div>
       <ul className="mt-3 space-y-1">
         {ITEMS.map((item) => (
-          <li key={item.key} className="flex items-center justify-between gap-3">
-            <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-3 text-[14px] wght-450 text-[var(--color-apple-ink)]">
+          <li key={item.key} className={`${s.agree} px-4`}>
+            <label>
               <input
                 type="checkbox"
-                className="size-5 accent-[var(--color-apple-action)]"
                 checked={checked[item.key]}
                 onChange={(e) => setChecked((c) => ({ ...c, [item.key]: e.target.checked }))}
               />
               {item.label}
             </label>
             {item.href ? (
-              <a
-                href={item.href}
-                target="_blank"
-                rel="noreferrer"
-                className="shrink-0 text-[13px] wght-560 text-[var(--color-apple-action)] underline-offset-2 hover:underline"
-              >
+              <a href={item.href} target="_blank" rel="noreferrer">
                 보기
               </a>
             ) : null}
@@ -96,10 +92,7 @@ export function ConsentForm({ userId }: { userId: string }) {
         ))}
       </ul>
       {error ? (
-        <p
-          role="alert"
-          className="mt-3 text-[13px] wght-450 text-[var(--color-apple-danger,#d70015)]"
-        >
+        <p role="alert" className={s.error}>
           {error}
         </p>
       ) : null}
@@ -107,7 +100,7 @@ export function ConsentForm({ userId }: { userId: string }) {
         type="button"
         onClick={submit}
         disabled={!all || saving}
-        className="mt-5 h-12 w-full rounded-full bg-[var(--color-apple-action)] text-[15px] wght-620 text-white transition-opacity disabled:opacity-40"
+        className={`${s.submit} mt-5`}
       >
         {saving ? "저장하는 중…" : "동의하고 시작하기"}
       </button>

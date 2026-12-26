@@ -144,7 +144,7 @@ export function BookReviewWizard({ ownerId }: { ownerId?: string }) {
       {/* 2. 본인 메모 — 사활 (Gauth 안 되게 본인 흔적 강제) */}
       <Section
         title="본인 메모"
-        sub="이 책의 어느 문장이 마음에 남았어요? 메모·발췌·인상. 1개 이상."
+        sub="이 책의 어느 문장이 마음에 남았어요? 메모, 발췌, 인상 중 하나 이상 적어 주세요."
       >
         <div className="space-y-2.5">
           {notes.map((note, i) => (
@@ -160,7 +160,7 @@ export function BookReviewWizard({ ownerId }: { ownerId?: string }) {
                 rows={2}
                 placeholder={
                   i === 0
-                    ? '예: "행복한 사회는 슬픔을 모른다" — 정말 행복이 맞나 싶었다'
+                    ? '예: "행복한 사회는 슬픔을 모른다" 정말 행복이 맞나 싶었다'
                     : "추가 메모"
                 }
                 className={fieldClass}
@@ -354,7 +354,7 @@ export function BookReviewResultView({
     own.text !== null && sources.length && !own.text.includes("[출처:")
       ? `${own.text}\n\n인용 출처\n${sources.join("\n")}`
       : own.text;
-  const fullText = `${WIZARD_DRAFT_NOTICE}\n\n${output.title}\n${output.bookTitle} — ${output.bookAuthor || "(저자 미입력)"}\n\n${ownBody ?? bodyText}\n\n${WIZARD_DRAFT_NOTICE}`;
+  const fullText = `${WIZARD_DRAFT_NOTICE}\n\n${output.title}\n${output.bookTitle}, ${output.bookAuthor || "(저자 미입력)"}\n\n${ownBody ?? bodyText}\n\n${WIZARD_DRAFT_NOTICE}`;
 
   async function copyAll() {
     try {
@@ -389,7 +389,7 @@ export function BookReviewResultView({
         </h2>
         <p className="mt-1 text-[14px] wght-560 text-[var(--color-apple-muted)]">
           {output.bookTitle}
-          {output.bookAuthor && ` — ${output.bookAuthor}`}
+          {output.bookAuthor && `, ${output.bookAuthor}`}
         </p>
 
         {editing ? (

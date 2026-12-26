@@ -39,5 +39,5 @@ export function buildDigestBody(input: DigestInput): string | null {
   if (firstClassMinute !== null) {
     pieces.push(`첫 수업 ${formatClock(firstClassMinute)}`);
   }
-  return `오늘 ${pieces.join(" · ")}`;
+  return `오늘 ${pieces.join(", ")}`;
 }
