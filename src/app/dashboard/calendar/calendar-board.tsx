@@ -54,7 +54,7 @@ import {
   leadingWords,
   splitBalancedWords,
 } from "@/lib/format-event";
-import { isCoveredByModal, useDialogFocus } from "@/lib/hooks/use-dialog-focus";
+import { isTopPanel, useDialogFocus } from "@/lib/hooks/use-dialog-focus";
 import {
   addDaysToDateKey,
   dateKeyToDayNumber,
@@ -1002,7 +1002,11 @@ export function CalendarBoard({
             type="button"
             aria-label={`표시할 일정 고르기, ${allLayers ? "모두 표시 중" : `${layers.length}종류 표시 중`}`}
             aria-expanded={filterSheetOpen}
-            onClick={() => setFilterSheetOpen(true)}
+            onClick={() => {
+              setSelected(null);
+              setSelectedDate(null);
+              setFilterSheetOpen(true);
+            }}
             className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-[14px] wght-500 sm:hidden ${
               allLayers
                 ? "bg-group text-fg"
@@ -2232,7 +2236,7 @@ function CalendarInspector({
     if (!open) return;
     function onKey(e: KeyboardEvent) {
       if (e.key !== "Escape") return;
-      if (sheetRef.current && isCoveredByModal(sheetRef.current)) return;
+      if (sheetRef.current && !isTopPanel(sheetRef.current)) return;
       onClose();
     }
     window.addEventListener("keydown", onKey);

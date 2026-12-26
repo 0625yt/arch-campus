@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { isCoveredByModal, useDialogFocus } from "@/lib/hooks/use-dialog-focus";
+import { isTopPanel, useDialogFocus } from "@/lib/hooks/use-dialog-focus";
 
 /**
  * Anchor 좌표에 떠 있는 popover. macOS 캘린더의 "새 이벤트 / 일정 상세" popover 톤.
@@ -99,13 +99,13 @@ export function Popover({
     if (!open) return;
     function onKey(e: KeyboardEvent) {
       if (e.key !== "Escape") return;
-      if (panelRef.current && isCoveredByModal(panelRef.current)) return;
+      if (panelRef.current && !isTopPanel(panelRef.current)) return;
       onClose();
     }
     function onClick(e: MouseEvent) {
       const panel = panelRef.current;
       if (!panel) return;
-      if (panel.contains(e.target as Node) || isCoveredByModal(panel)) return;
+      if (panel.contains(e.target as Node) || !isTopPanel(panel)) return;
       // anchor 자체 클릭은 부모가 처리하게 무시 (close까지 가지 않음)
       onClose();
     }

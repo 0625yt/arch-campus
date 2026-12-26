@@ -5,9 +5,14 @@ import { type RefObject, useEffect } from "react";
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/** A modal opened from inside this panel owns the keyboard until it closes. */
-export function isCoveredByModal(root: HTMLElement): boolean {
-  return [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].some(
+/** Open hand-made panels, oldest first. */
+const openPanels: HTMLElement[] = [];
+
+/** Only the panel on top handles the keyboard. A modal, or a panel opened later, covers the rest. */
+export function isTopPanel(root: HTMLElement): boolean {
+  const visible = openPanels.filter((panel) => panel.getClientRects().length > 0);
+  if (visible.at(-1) !== root) return false;
+  return ![...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].some(
     (modal) => modal !== root && !modal.contains(root),
   );
 }
@@ -34,9 +39,9 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, open: boolean
     if (!open || !root) return;
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (!root.contains(before)) root.focus({ preventScroll: true });
+    openPanels.push(root);
     function onKey(event: KeyboardEvent) {
-      // Hidden at this width, or another dialog is on top.
-      if (event.key !== "Tab" || !root?.getClientRects().length || isCoveredByModal(root)) return;
+      if (event.key !== "Tab" || !root || !isTopPanel(root)) return;
       const items = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
         (item) => item.offsetParent !== null && item.tabIndex >= 0,
       );
@@ -52,6 +57,7 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, open: boolean
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
+      openPanels.splice(openPanels.indexOf(root), 1);
       // Focus that has already moved on, such as into another dialog, stays where it is.
       const active = document.activeElement;
       const lost = !active || active === document.body || root.contains(active);
