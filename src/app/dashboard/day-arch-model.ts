@@ -274,6 +274,18 @@ function wide(text: string): number {
   return em;
 }
 
+/** A word too wide for its line, cut into even parts: "데이터 / 베이스", not "데이터베이 / 스". */
+function evenParts(word: string, room: number): string[] {
+  const chars = [...word];
+  for (let count = 1; count < chars.length; count++) {
+    const size = Math.ceil(chars.length / count);
+    const parts: string[] = [];
+    for (let i = 0; i < chars.length; i += size) parts.push(chars.slice(i, i + size).join(""));
+    if (parts.every((part) => wide(part) <= room)) return parts;
+  }
+  return chars;
+}
+
 function wrap(name: string, room: number): string[] {
   const lines: string[] = [];
   let line = "";
@@ -285,13 +297,9 @@ function wrap(name: string, room: number): string[] {
     }
     if (line) lines.push(line);
     line = "";
-    for (const ch of word) {
-      if (line && wide(line + ch) > room) {
-        lines.push(line);
-        line = "";
-      }
-      line += ch;
-    }
+    const parts = evenParts(word, room);
+    line = parts.pop() ?? "";
+    lines.push(...parts);
   }
   if (line) lines.push(line);
   return lines;

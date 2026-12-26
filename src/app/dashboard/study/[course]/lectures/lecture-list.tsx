@@ -61,7 +61,11 @@ export function LectureList({
                       </span>
                       <span className="mt-1 block break-keep text-[14px] leading-[20px] tracking-[-0.015em] text-sub">
                         {status ? (
-                          <span className={item.status === "error" ? "text-urgent" : "text-accent"}>
+                          <span
+                            className={
+                              item.status === "error" ? "text-urgent-strong" : "text-accent"
+                            }
+                          >
                             {status}
                           </span>
                         ) : (

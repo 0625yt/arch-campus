@@ -56,7 +56,7 @@ export function BackLink({
       )}
     >
       <ChevronLeft size={18} className="shrink-0" aria-hidden />
-      <span className="min-w-0 truncate">{label}</span>
+      <span className="min-w-0 break-keep [overflow-wrap:anywhere]">{label}</span>
     </Link>
   );
 }

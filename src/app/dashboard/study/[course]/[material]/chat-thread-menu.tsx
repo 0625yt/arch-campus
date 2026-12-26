@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import plain from "@/components/plain.module.css";
 import form from "@/components/tool-form.module.css";
@@ -51,8 +52,6 @@ export function ChatThreadMenu({
     return () => document.removeEventListener("mousedown", onClick);
   }, [open]);
 
-  const current = threads.find((t) => t.id === currentId);
-
   return (
     <div ref={rootRef} className="relative">
       <button
@@ -62,14 +61,14 @@ export function ChatThreadMenu({
         aria-haspopup="menu"
         aria-expanded={open}
       >
-        {threads.length === 0 ? "새 대화" : `대화 ${threads.length}개${current ? "" : " (없음)"}`}
-        <span className="text-[9px]">▾</span>
+        {threads.length === 0 ? "새 대화" : `대화 ${threads.length}개`}
+        <ChevronDown size={15} aria-hidden />
       </button>
 
       {open && (
         <div
           role="menu"
-          className="elev-2 absolute top-full right-0 mt-1.5 w-[280px] overflow-hidden rounded-[20px] bg-group"
+          className="elev-2 absolute top-full right-0 mt-1.5 w-[280px] overflow-hidden rounded-[20px] bg-tile"
         >
           <button
             type="button"
@@ -77,9 +76,9 @@ export function ChatThreadMenu({
               onCreateNew();
               setOpen(false);
             }}
-            className="block w-full border-b border-[var(--color-apple-hairline)] px-3 py-2.5 text-left text-[16px] wght-560 text-[var(--color-apple-action)] hover:bg-[var(--color-apple-pearl)]"
+            className="block w-full border-b border-[var(--color-apple-hairline)] min-h-11 px-4 text-left text-[15px] wght-560 text-[var(--color-apple-action)] hover:bg-[var(--color-apple-pearl)]"
           >
-            + 새 대화 시작
+            새 대화 시작
           </button>
 
           <div className="max-h-[280px] overflow-y-auto">
@@ -186,7 +185,7 @@ function ThreadRow({
           <button
             type="button"
             onClick={onCancelRename}
-            className="rounded-[16px] px-1.5 py-0.5 text-[16px] wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
+            className="min-h-11 rounded-[16px] px-2 text-[15px] wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
           >
             취소
           </button>
@@ -212,7 +211,7 @@ function ThreadRow({
           <button
             type="button"
             onClick={onCancelDelete}
-            className="rounded-[16px] px-1.5 py-0.5 text-[16px] wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
+            className="min-h-11 rounded-[16px] px-2 text-[15px] wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
           >
             취소
           </button>
@@ -226,12 +225,12 @@ function ThreadRow({
 
   return (
     <div
-      className={`group flex items-center gap-1.5 border-b border-[var(--color-apple-hairline)] px-3 py-2 ${active ? "bg-[var(--color-apple-pearl)]" : "hover:bg-[var(--color-apple-pearl)]"}`}
+      className={`group flex items-center gap-1.5 border-b border-line px-3 last:border-b-0 ${active ? "bg-[var(--color-apple-pearl)]" : "hover:bg-[var(--color-apple-pearl)]"}`}
     >
       <button
         type="button"
         onClick={onSelect}
-        className="min-w-0 flex-1 truncate text-left text-[16px] wght-450 text-[var(--color-apple-ink)]"
+        className="min-h-11 min-w-0 flex-1 break-keep py-2 text-left text-[15px] [overflow-wrap:anywhere] wght-450 text-[var(--color-apple-ink)]"
         title={thread.title}
       >
         {thread.title}
@@ -240,7 +239,7 @@ function ThreadRow({
       <button
         type="button"
         onClick={onStartRename}
-        className="text-[16px] wght-450 text-[var(--color-apple-muted)] opacity-0 transition-opacity hover:text-[var(--color-apple-action)] group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+        className="min-h-11 px-1.5 text-[14px] wght-450 text-[var(--color-apple-muted)] opacity-0 transition-opacity hover:text-[var(--color-apple-action)] group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
         title="이름 바꾸기"
       >
         편집
@@ -248,7 +247,7 @@ function ThreadRow({
       <button
         type="button"
         onClick={onStartDelete}
-        className="text-[16px] wght-450 text-[var(--color-apple-muted)] opacity-0 transition-opacity hover:text-[var(--color-urgent-strong)] group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+        className="min-h-11 px-1.5 text-[14px] wght-450 text-[var(--color-apple-muted)] opacity-0 transition-opacity hover:text-[var(--color-urgent-strong)] group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
         title="삭제"
       >
         삭제

@@ -99,6 +99,11 @@
   outline: 2px solid var(--fill, var(--color-action));
   outline-offset: 0;
 }
+/* On a grey panel the same grey would vanish, so it sits one step lighter. */
+[class~="bg-group"]
+  :where(.field, .soft, .choice):not([aria-pressed="true"], [aria-checked="true"], [data-on]) {
+  background-color: var(--color-tile);
+}
 textarea.field {
   field-sizing: content;
   min-height: 108px;

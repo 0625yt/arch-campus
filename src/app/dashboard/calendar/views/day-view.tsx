@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { calendarEventSurface } from "@/lib/calendar-event-style";
 import type { EventView } from "@/lib/data/events";
-import { formatEventHeading } from "@/lib/format-event";
+import { formatEventHeading, leadingWords } from "@/lib/format-event";
 import { kstParts, weekdayOfDateKey } from "@/lib/kst";
 import { useIsDark } from "../../use-mobile";
 import {
@@ -134,7 +134,7 @@ export function DayView({
                     onSelectEvent?.(e, rect);
                   }}
                   title={formatEventHeading(e)}
-                  className="mb-[2px] block w-full max-w-[480px] truncate rounded-[8px] px-2.5 py-[4px] text-left text-[12px] wght-500 transition-opacity hover:brightness-105"
+                  className="mb-[2px] block w-full max-w-[480px] break-keep rounded-[8px] px-2.5 py-[4px] text-left text-[12px] wght-500 transition-opacity hover:brightness-105"
                   style={{
                     ...calendarEventSurface(e, isDark),
                     letterSpacing: "-0.012em",
@@ -241,8 +241,12 @@ export function DayView({
                   }}
                 >
                   <div className="flex items-start justify-between gap-1">
-                    <span className="block truncate text-[13px] wght-560 leading-[1.3]">
-                      {formatEventHeading(event)}
+                    <span className="block break-keep text-[13px] wght-560 leading-[1.3]">
+                      {leadingWords(
+                        formatEventHeading(event),
+                        Math.floor(22 / totalColumns),
+                        heightPx >= 60 ? 2 : 1,
+                      )}
                     </span>
                     {isRecurring && (
                       <svg
@@ -265,7 +269,7 @@ export function DayView({
                     )}
                   </div>
                   {heightPx >= 38 && event.endsAt && (
-                    <span className="block truncate text-[12px] tabular-nums opacity-80">
+                    <span className="block text-[12px] tabular-nums opacity-80">
                       {formatTimeRange(event.startsAt, event.endsAt)}
                     </span>
                   )}

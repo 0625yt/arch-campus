@@ -1620,12 +1620,12 @@ function Choice({
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`${plain.button} min-w-0 !justify-start py-3 text-left`}
+      className={`${form.choice} flex min-h-11 min-w-0 items-center gap-3 px-4 py-3 text-left`}
     >
       {icon && <span className="shrink-0 text-accent">{icon}</span>}
       <span className="min-w-0 flex-1">
         <span className="block break-keep text-[16px] wght-700">{label}</span>
-        <span className="block break-words text-[16px] leading-relaxed text-fg-muted">
+        <span className="block break-words text-[14px] leading-relaxed text-fg-muted">
           {detail}
         </span>
       </span>

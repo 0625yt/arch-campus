@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ChatText } from "@/components/chat-text";
 import plain from "@/components/plain.module.css";
 import { prepareChatHistory, readChatResponse } from "@/lib/chat-client";
 import { clientErrorMessage } from "@/lib/client-error";
@@ -310,7 +311,7 @@ function AssistantBubble({ m }: { m: Message }) {
           <TypingDots />
         ) : m.text ? (
           <p className="whitespace-pre-wrap break-words text-[16px] leading-[1.65] wght-450 text-[var(--color-apple-ink)]">
-            {m.text}
+            <ChatText text={m.text} />
           </p>
         ) : null}
         {m.error && (

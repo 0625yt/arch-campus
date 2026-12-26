@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readChatResponse } from "@/lib/chat-client";
 import { clientErrorMessage } from "@/lib/client-error";
@@ -298,14 +299,14 @@ export function ChatPanel({
         className="fixed inset-x-0 top-0 z-50 flex h-dvh flex-col bg-white md:inset-y-0 md:right-0 md:left-auto md:h-auto md:w-[380px] md:border-l md:border-[var(--color-apple-hairline)] md:shadow-xl print:hidden"
         aria-label="자료 챗"
       >
-        <header className="border-b border-[var(--color-apple-hairline)] px-5 py-3.5">
+        <header className="border-b border-line px-5 py-3.5">
           <div className="flex items-start justify-between">
             <div className="min-w-0">
               <p className="text-[16px] wght-560 text-[var(--color-apple-muted)]">
                 이 자료 같이 보기
               </p>
               <h2
-                className="mt-0.5 truncate text-[16px] wght-620 text-[var(--color-apple-ink)]"
+                className="mt-0.5 break-keep [overflow-wrap:anywhere] text-[16px] wght-620 text-[var(--color-apple-ink)]"
                 title={materialTitle}
               >
                 {materialTitle}
@@ -317,7 +318,7 @@ export function ChatPanel({
               className="ml-3 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-surface,#f5f5f7)] hover:text-[var(--color-apple-ink)]"
               aria-label="닫기"
             >
-              ✕
+              <X size={18} aria-hidden />
             </button>
           </div>
           <fieldset disabled={busy} className="mt-2 flex justify-end disabled:opacity-50">

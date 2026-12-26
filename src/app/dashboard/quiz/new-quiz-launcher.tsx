@@ -85,9 +85,9 @@ export function NewQuizLauncher({
                 >
                   {sources.map((source) => (
                     <option key={source.id} value={source.id} disabled={!source.canGenerate}>
-                      {source.courseName ? `${source.courseName} · ` : ""}
+                      {source.courseName ? `${source.courseName}, ` : ""}
                       {source.title}
-                      {!source.canGenerate ? " · 다시 업로드 필요" : ""}
+                      {!source.canGenerate ? ", 다시 업로드 필요" : ""}
                     </option>
                   ))}
                 </select>

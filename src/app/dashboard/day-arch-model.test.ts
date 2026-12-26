@@ -251,6 +251,12 @@ describe("a name on a stone", () => {
     expect(fit.size).toBeLessThan(20);
   });
 
+  it("cuts a word it has to cut into even parts", () => {
+    expect(fitName("데이터베이스", { width: 40, height: 30 }, { max: 11, min: 9.5 }).lines).toEqual(
+      ["데이터", "베이스"],
+    );
+  });
+
   it("drops whole words, never part of one", () => {
     const fit = fitName("객체지향 프로그래밍 및 실습", { width: 60, height: 30 }, size);
     expect(fit).toMatchObject({ lines: ["객체지향", "프로그래밍"], whole: false });

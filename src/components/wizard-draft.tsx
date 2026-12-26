@@ -66,7 +66,7 @@ function WizardReference({
   const [opened, setOpened] = useState(false);
   const source = assignment?.sources.find(({ id }) => id === item.materialId);
   const original = source?.originalPdf || assignment?.materialIds.includes(item.materialId ?? "");
-  const label = `${item.title ?? item.sourceId}${item.page ? ` · ${item.page}쪽` : ""}`;
+  const label = `${item.title ?? item.sourceId}${item.page ? `, ${item.page}쪽` : ""}`;
   const context =
     opened && source ? createSourceLocator(source.fullText)(item.quote)?.context : null;
   return (

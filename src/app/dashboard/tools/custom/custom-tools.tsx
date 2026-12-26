@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, NotebookPen, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, NotebookPen, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ToolHead, toolTone } from "@/components/tool-form";
 import ui from "@/components/tool-form.module.css";
@@ -105,7 +105,7 @@ export function CustomTools({
     return (
       <>
         <button type="button" className={`${secondary} mt-4`} onClick={() => setRunning(null)}>
-          ‹ 내 도구 목록
+          <ChevronLeft size={16} aria-hidden /> 내 도구 목록
         </button>
         <AssignmentChat key={running.id} materials={materials} custom={running} />
       </>
@@ -212,7 +212,7 @@ export function CustomTools({
                 <NotebookPen size={16} aria-hidden />
                 {tool.name}
               </h3>
-              <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words text-[15px] text-[var(--color-apple-muted)]">
+              <p className="mt-2 break-keep [overflow-wrap:anywhere] whitespace-pre-wrap break-words text-[15px] text-[var(--color-apple-muted)]">
                 {tool.instructions}
               </p>
               <div className="mt-4 flex flex-wrap gap-2">

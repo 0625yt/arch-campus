@@ -105,6 +105,15 @@ export function recentAcademicTerms(
   return values.sort(compareAcademicTerms);
 }
 
+/** This semester's courses before older ones; the given order is kept within each group. */
+export function currentTermFirst<
+  T extends { semester_year: number | null; semester_term: string | null },
+>(courses: T[], now: Date = new Date()): T[] {
+  const { year, term } = inferAcademicTerm(now);
+  const current = (course: T) => course.semester_year === year && course.semester_term === term;
+  return [...courses.filter(current), ...courses.filter((course) => !current(course))];
+}
+
 export function calculateGpa(courses: AcademicCourse[]): GpaSummary {
   let registeredCredits = 0;
   let gradedCredits = 0;

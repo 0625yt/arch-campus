@@ -226,7 +226,7 @@ export function ContextMenu({
                 {it.icon}
               </span>
             )}
-            <span className="flex-1 truncate">{it.label}</span>
+            <span className="flex-1 break-keep [overflow-wrap:anywhere]">{it.label}</span>
             {it.shortcut && (
               <span className="shrink-0 text-[15px] wght-450 tabular-nums opacity-70">
                 {it.shortcut}

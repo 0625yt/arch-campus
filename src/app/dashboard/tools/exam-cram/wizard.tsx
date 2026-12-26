@@ -332,7 +332,7 @@ function StepTwo({
         </p>
         <a
           href="/dashboard/study"
-          className="inline-flex h-10 w-fit items-center rounded-full bg-action px-5 text-[13px] wght-560 text-on-action hover:opacity-90"
+          className="inline-flex h-11 w-fit items-center rounded-[16px] bg-action px-5 text-[15px] wght-560 text-on-action hover:opacity-90"
         >
           자료 올리러 가기
         </a>
@@ -378,10 +378,8 @@ function StepTwo({
                   return (
                     <li key={m.id}>
                       <label
-                        className={`flex cursor-pointer items-center gap-3 rounded-[10px] border px-3 py-2.5 transition-colors ${
-                          checked
-                            ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)]/[0.04]"
-                            : "border-[var(--color-apple-hairline)] hover:bg-[var(--color-apple-pearl)]"
+                        className={`flex cursor-pointer items-center min-h-12 gap-3 rounded-[16px] px-4 py-2.5 transition-colors ${
+                          checked ? "bg-accent-soft" : "bg-group hover:bg-surface-strong"
                         }`}
                       >
                         <input
@@ -392,7 +390,7 @@ function StepTwo({
                         />
                         <CheckBox checked={checked} />
                         <span
-                          className="min-w-0 flex-1 truncate text-[13px] wght-450 text-[var(--color-apple-ink)]"
+                          className="min-w-0 flex-1 break-keep [overflow-wrap:anywhere] text-[15px] wght-500 text-[var(--color-apple-ink)]"
                           style={{ letterSpacing: "-0.012em" }}
                         >
                           {m.title}

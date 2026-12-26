@@ -1,4 +1,5 @@
 "use client";
+import { ChatText } from "@/components/chat-text";
 import plain from "@/components/plain.module.css";
 import { keyedItems } from "@/lib/keyed-items";
 
@@ -53,7 +54,7 @@ function Bubble({
   if (message.role === "user") {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] rounded-[16px] rounded-tr-[6px] bg-action px-4 py-2.5 text-[16px] leading-[1.55] text-on-action">
+        <div className="max-w-[85%] whitespace-pre-wrap rounded-[20px] rounded-tr-[6px] bg-action px-4 py-2.5 text-[16px] leading-[1.55] text-on-action">
           {message.content}
         </div>
       </div>
@@ -64,7 +65,7 @@ function Bubble({
     <div className="flex justify-start">
       <div className="max-w-[92%] rounded-[20px] rounded-tl-[6px] bg-group px-4 py-3">
         <div className="whitespace-pre-wrap text-[16px] leading-[1.6] wght-450 text-[var(--color-apple-ink)]">
-          {message.content}
+          <ChatText text={message.content} />
           {pending && (
             <span className="ml-1 inline-block h-3 w-2 animate-pulse bg-[var(--color-apple-muted)] align-baseline" />
           )}
@@ -80,7 +81,7 @@ function Bubble({
                 title={c.quote}
                 className={plain.button}
               >
-                p.{c.page}
+                {c.page}쪽
               </button>
             ))}
           </div>

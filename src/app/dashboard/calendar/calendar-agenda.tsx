@@ -90,7 +90,7 @@ export function AgendaView({
   return (
     <section className="mt-4 divide-y divide-line" aria-label="일정 목록">
       <div className="flex flex-wrap gap-2 pb-3">
-        <label className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-line bg-white px-3 text-fg-muted focus-within:border-[var(--color-apple-action)] sm:max-w-xs">
+        <label className="flex min-w-0 flex-1 items-center gap-2 rounded-[16px] bg-group px-3.5 text-fg-muted focus-within:outline-2 focus-within:outline-accent sm:max-w-xs">
           <Search size={16} className="shrink-0" aria-hidden />
           <input
             type="search"
@@ -105,7 +105,7 @@ export function AgendaView({
           aria-label="목록 일정 유형"
           value={kindFilter}
           onChange={(event) => onKindFilterChange(event.target.value)}
-          className="min-h-11 rounded-lg border border-line bg-white px-2 text-sm text-fg"
+          className="min-h-11 rounded-[16px] bg-group px-3 text-sm text-fg"
         >
           <option value="all">모든 유형</option>
           <option value="study">시험과 마감</option>
@@ -120,7 +120,7 @@ export function AgendaView({
             aria-label="학업 일정 과목"
             value={activeCourse}
             onChange={(event) => setCourseFilter(event.currentTarget.value)}
-            className="min-h-11 max-w-full rounded-lg border border-line bg-white px-2 text-sm text-fg"
+            className="min-h-11 max-w-full rounded-[16px] bg-group px-3 text-sm text-fg"
           >
             <option value="">모든 과목</option>
             {[...studyCourses.entries()]

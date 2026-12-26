@@ -1,7 +1,9 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useState } from "react";
 import { OwnWordsField, useOwnWords } from "@/components/own-words";
+import plain from "@/components/plain.module.css";
 import form from "@/components/tool-form.module.css";
 import { AiDraftNotice, RewriteInOwnWordsButton } from "@/components/wizard-shell";
 import { clientErrorMessage } from "@/lib/client-error";
@@ -170,10 +172,10 @@ export function BookReviewWizard({ ownerId }: { ownerId?: string }) {
                 <button
                   type="button"
                   onClick={() => setNotes(notes.filter((_, idx) => idx !== i))}
-                  className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-urgent-strong)]"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-urgent-strong)]"
                   aria-label="메모 삭제"
                 >
-                  −
+                  <X size={17} aria-hidden />
                 </button>
               )}
             </div>
@@ -182,9 +184,9 @@ export function BookReviewWizard({ ownerId }: { ownerId?: string }) {
             <button
               type="button"
               onClick={() => setNotes([...notes, ""])}
-              className="min-h-11 text-[15px] wght-560 text-fg"
+              className={`${plain.button} self-start`}
             >
-              + 메모 추가
+              메모 추가
             </button>
           )}
         </div>

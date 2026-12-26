@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import plain from "@/components/plain.module.css";
 import form from "@/components/tool-form.module.css";
 import {
@@ -13,6 +13,7 @@ import {
 } from "@/lib/academic";
 import { clientErrorMessage } from "@/lib/client-error";
 import type { CourseListItem } from "@/lib/data/materials";
+import { useDialogFocus } from "@/lib/hooks/use-dialog-focus";
 import {
   formatScheduleString,
   parseScheduleString,
@@ -40,6 +41,8 @@ export function CourseSheet({
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
+  const sheetRef = useRef<HTMLElement>(null);
+  useDialogFocus(sheetRef, course !== null);
 
   useEffect(() => {
     if (!course) return;
@@ -81,7 +84,9 @@ export function CourseSheet({
         className="backdrop-in fixed inset-0 z-40 bg-black/30 backdrop-blur-[6px]"
       />
       <aside
-        className="sheet-up fixed z-50 flex flex-col bg-white inset-x-0 bottom-0 max-h-[88dvh] rounded-t-[24px] md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-[440px] md:rounded-none md:rounded-l-[24px]"
+        ref={sheetRef}
+        tabIndex={-1}
+        className="sheet-up outline-none fixed z-50 flex flex-col bg-white inset-x-0 bottom-0 max-h-[88dvh] rounded-t-[24px] md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-[440px] md:rounded-none md:rounded-l-[24px]"
         role="dialog"
         aria-label={`${course.name} 상세`}
       >
@@ -116,7 +121,7 @@ export function CourseSheet({
             <button
               type="button"
               onClick={onClose}
-              className="spring-press flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-group text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-hairline)] hover:text-[var(--color-apple-ink)]"
+              className="spring-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-group text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-hairline)] hover:text-[var(--color-apple-ink)]"
               aria-label="닫기"
             >
               <CloseIcon />
@@ -440,9 +445,9 @@ function EditForm({
           <button
             type="button"
             onClick={addSlot}
-            className="text-[15px] wght-620 text-[var(--color-apple-action)] hover:underline"
+            className="-my-3 inline-flex min-h-11 items-center gap-1 text-[15px] wght-620 text-[var(--color-apple-action)] hover:underline"
           >
-            + 시간 추가
+            시간 추가
           </button>
         </div>
         <ul className="mt-3 flex flex-col gap-2">
@@ -476,7 +481,7 @@ function EditForm({
                 <button
                   type="button"
                   onClick={() => removeSlot(idx)}
-                  className="spring-press flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--color-apple-muted)] transition-colors hover:text-[var(--color-urgent-strong)]"
+                  className="spring-press flex h-11 w-9 shrink-0 items-center justify-center rounded-full text-[var(--color-apple-muted)] transition-colors hover:text-[var(--color-urgent-strong)]"
                   aria-label="이 시간 삭제"
                 >
                   <CloseIcon />

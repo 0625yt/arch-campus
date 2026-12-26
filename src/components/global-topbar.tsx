@@ -166,7 +166,7 @@ export function ProfileMenu() {
 
   const name = profile?.displayName || profile?.email?.split("@")[0] || "내 계정";
   const sub = profile?.department
-    ? `${profile.department}${profile.year ? ` · ${profile.year}학년` : ""}`
+    ? `${profile.department}${profile.year ? ` ${profile.year}학년` : ""}`
     : profile?.email || "프로필과 서비스 설정";
   const initial = profile?.displayName?.slice(0, 1) || profile?.email?.slice(0, 1);
 

@@ -75,7 +75,7 @@ export function PlansExperience() {
           {!signedIn && (
             <>
               계정이 있나요? <Link href="/login">로그인</Link>
-              <span aria-hidden> · </span>
+              <br />
             </>
           )}
           <a href="#pricing">정식 출시 후 예정 요금 보기</a>
@@ -263,7 +263,7 @@ function PlanCard({
       {!free && (
         <p className={styles.planDiscount}>
           {ownAi
-            ? `AI 구독 플랜 · 일반 플랜은 ${otherPrice}`
+            ? `AI 구독 플랜, 일반 플랜은 ${otherPrice}`
             : `AI 구독 플랜은 ${otherPrice} (월 ${formatWon(ownAiDiscount(plan))} 싸게)`}
         </p>
       )}

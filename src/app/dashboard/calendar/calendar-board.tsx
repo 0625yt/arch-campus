@@ -21,7 +21,6 @@ import ui from "@/components/group.module.css";
 import { Modal } from "@/components/modal";
 import { Popover } from "@/components/popover";
 import {
-  ACADEMIC_EVENT_COLOR,
   calendarEventBackground,
   calendarEventInk,
   calendarEventSurface,
@@ -49,7 +48,12 @@ import {
 import { clientErrorMessage } from "@/lib/client-error";
 import type { EventView } from "@/lib/data/events";
 import { inferEventKind } from "@/lib/event-parse";
-import { formatEventCompact, formatEventHeading, splitBalancedWords } from "@/lib/format-event";
+import {
+  formatEventCompact,
+  formatEventHeading,
+  leadingWords,
+  splitBalancedWords,
+} from "@/lib/format-event";
 import {
   addDaysToDateKey,
   dateKeyToDayNumber,
@@ -481,8 +485,9 @@ export function CalendarBoard({
           kind: ev.kind,
           title: ev.title,
           notes: ev.notes,
-          starts_at: ev.startsAt,
-          ends_at: ev.endsAt,
+          // The database answers with "+00:00"; the API takes only "Z".
+          starts_at: new Date(ev.startsAt).toISOString(),
+          ends_at: ev.endsAt && new Date(ev.endsAt).toISOString(),
           all_day: ev.allDay,
           // The copy must not count toward the grade a second time.
           weight_percent: null,
@@ -631,7 +636,7 @@ export function CalendarBoard({
   }, [loadVisibleRange]);
   const monthLabel = useMemo(() => {
     if (scale === "year") return `${view.year}년`;
-    if (scale === "month") return `${view.year % 100}년 ${view.month + 1}월`;
+    if (scale === "month") return `${view.year}년 ${view.month + 1}월`;
     const [year, month, day] = focusDate.split("-").map(Number);
     if (scale === "day") return `${year}년 ${month}월 ${day}일`;
     if (scale === "agenda") {
@@ -656,7 +661,8 @@ export function CalendarBoard({
   }, [scale, view, focusDate]);
 
   // Phones get a compact title that fits beside the controls without an ellipsis: the year
-  // goes when it is this year, ranges shorten to "12월 6–12" / "12.28–1.3", and the list  // view names only its first day.
+  // goes when it is this year, ranges shorten to "12월 6–12" / "12.28–1.3", and the list
+  // view names only its first day.
   const phoneTitle = useMemo(() => {
     const thisYear = Number(todayKey.slice(0, 4));
     if (scale === "year") return `${view.year}년`;
@@ -930,7 +936,7 @@ export function CalendarBoard({
               type="button"
               aria-label="가져오기"
               onClick={() => setLinksOpen(true)}
-              className="ml-1 hidden h-11 items-center justify-center gap-1.5 rounded-lg border border-line px-2.5 text-sm wght-500 text-fg hover:bg-surface-strong sm:inline-flex"
+              className="ml-1 hidden h-11 items-center justify-center gap-1.5 rounded-full bg-group px-4 text-sm wght-500 text-fg hover:bg-surface-strong sm:inline-flex"
             >
               <ArrowDownUp size={16} aria-hidden />
               <span aria-hidden>가져오기</span>
@@ -956,7 +962,7 @@ export function CalendarBoard({
           </button>
         </div>
         {datePickerOpen && (
-          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2">
+          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-[20px] bg-group px-4 py-2">
             <label htmlFor="calendar-date-jump" className="text-sm wght-560 text-fg">
               이동할 날짜
             </label>
@@ -970,7 +976,7 @@ export function CalendarBoard({
                 const value = event.currentTarget.value;
                 if (value && event.currentTarget.validity.valid) jumpToDate(value);
               }}
-              className="min-h-11 max-w-full rounded-md border border-line bg-white px-3 text-fg"
+              className="min-h-11 max-w-full rounded-[14px] bg-tile px-3 text-fg"
             />
           </div>
         )}
@@ -1028,7 +1034,10 @@ export function CalendarBoard({
               {upcomingStudy.map(({ event, daysLeft }) => {
                 const soon = daysLeft <= 3;
                 return (
-                  <li key={event.id} className="hidden shrink-0 first:block sm:block">
+                  <li
+                    key={event.id}
+                    className="hidden shrink-0 first:block md:[&:nth-child(2)]:block xl:block"
+                  >
                     <button
                       type="button"
                       onClick={() => jumpToDate(kstDateKey(studyTargetTime(event)))}
@@ -1048,7 +1057,7 @@ export function CalendarBoard({
                             ? "과제"
                             : "발표"}
                       </span>
-                      <span className="max-w-[220px] truncate">{formatEventCompact(event)}</span>
+                      <span>{formatEventCompact(event)}</span>
                     </button>
                   </li>
                 );
@@ -2134,10 +2143,10 @@ function EventChip({
       <span
         aria-hidden
         title={title}
-        // Up to three wrapped lines instead of a clipped one: users asked for titles they can read.
+        // Whole words only, never an ellipsis: the list under the grid carries the full title.
         // A word wider than the cell has to break; splitBalancedWords offers a break in its
         // middle ("데이터/베이스") instead of leaving a lone syllable ("데이터베이/스").
-        className={`line-clamp-3 break-keep rounded-[6px] px-[4px] py-px text-[10px] leading-[13px] [overflow-wrap:anywhere] ${
+        className={`block break-keep rounded-[6px] px-[4px] py-px text-[10px] leading-[13px] [overflow-wrap:anywhere] ${
           studyTag ? "wght-600" : "wght-500"
         }`}
         style={{
@@ -2146,7 +2155,7 @@ function EventChip({
           letterSpacing: "-0.04em",
         }}
       >
-        {splitBalancedWords(event.title)}
+        {splitBalancedWords(leadingWords(event.title, 4))}
       </span>
     );
   }
@@ -2172,14 +2181,14 @@ function EventChip({
         letterSpacing: "-0.03em",
       }}
     >
-      {/* Titles wrap (up to three lines) instead of being clipped: users asked to read them whole.
+      {/* Titles wrap and end on a whole word, never an ellipsis: users asked to read them.
           Laptops: the start time leads, Google Calendar style; tablets keep the width for the title. */}
-      <span className="line-clamp-3 break-keep [overflow-wrap:anywhere]">
+      <span className="block break-keep [overflow-wrap:anywhere]">
         <span className="mr-1 hidden tabular-nums wght-400 opacity-70 lg:inline">
           {kstTimeLabel(event.startsAt)}
         </span>
         {tag}
-        {label}
+        {leadingWords(label, 8)}
       </span>
     </button>
   );
@@ -2399,8 +2408,8 @@ function EventDetailPanel({
     const date = `${start.month}월 ${start.day}일`;
     return (
       <article className="grid gap-3 p-6">
-        <p className="text-xs font-semibold text-fg-muted" style={{ color: ACADEMIC_EVENT_COLOR }}>
-          학사 일정 · {event.academicSource.school}
+        <p className="text-xs font-semibold text-fg-muted">
+          학사 일정, {event.academicSource.school}
         </p>
         <h3 className="break-words text-[22px] font-bold leading-tight text-fg">{event.title}</h3>
         <p className="text-sm text-fg-muted">
@@ -2442,8 +2451,6 @@ function EventDetailPanel({
   const days =
     dateKeyToDayNumber(kstDateKey(event.startsAt)) - dateKeyToDayNumber(kstDateKey(new Date()));
   const dDayLabel = !mounted ? "" : days === 0 ? "오늘" : days < 0 ? `D+${-days}` : `D-${days}`;
-  const accent = eventColor(event);
-
   const weekday = ["일", "월", "화", "수", "목", "금", "토"][date.weekday];
 
   // 시간 — Apple Inspector는 시간을 큰 타이포로 강조. 종일·구간 일정도 같은 자리.
@@ -2463,7 +2470,7 @@ function EventDetailPanel({
   const headlineParts: string[] = [];
   if (dDayLabel) headlineParts.push(dDayLabel);
   if (event.courseName) headlineParts.push(event.courseName);
-  const headline = headlineParts.join(" ");
+  const headline = headlineParts.join(", ");
   const action = studyAction(event);
 
   return (
@@ -2497,12 +2504,11 @@ function EventDetailPanel({
       </div>
 
       <div className="flex flex-col px-6 pb-6 pt-6">
-        {/* 헤드라인 한 줄 — kind 컬러로 정체성 표현. 점·뱃지 그릇 X.
-              사용자 명시: "D-3 · 글로컬 영어 I 한 줄 헤드라인". */}
+        {/* One line: D-day and course. The event colour is too light for text this small. */}
         {headline && (
           <p
-            className="text-[14px] wght-620 tabular-nums"
-            style={{ letterSpacing: "-0.006em", color: accent }}
+            className="pr-24 text-[14px] wght-620 tabular-nums text-sub"
+            style={{ letterSpacing: "-0.006em" }}
           >
             {headline}
           </p>
@@ -2831,7 +2837,7 @@ function DayDetailPanel({
         className="mt-1 text-[15px] wght-450 text-[var(--color-apple-muted)]"
         style={{ letterSpacing: "-0.012em" }}
       >
-        {y}년 · {weekday}요일 · {sorted.length === 0 ? "일정 없음" : `${sorted.length}개 일정`}
+        {y}년, {weekday}요일, {sorted.length === 0 ? "일정 없음" : `${sorted.length}개 일정`}
       </p>
 
       {/* 일정 리스트 — 닷 없음. 시간을 kind 컬러로 표현하면 카테고리 식별과 시간 정보가 한 줄.
@@ -2856,7 +2862,7 @@ function DayDetailPanel({
                     {tlabel}
                   </span>
                   <span
-                    className="min-w-0 flex-1 truncate text-[15px] wght-560 text-[var(--color-apple-ink)]"
+                    className="min-w-0 flex-1 break-keep [overflow-wrap:anywhere] text-[15px] wght-560 text-[var(--color-apple-ink)]"
                     style={{ letterSpacing: "-0.012em" }}
                   >
                     {formatEventHeading(e)}
@@ -3663,7 +3669,7 @@ function EventCreateForm({
             required
             maxLength={120}
             placeholder="새 일정"
-            className="w-full border-0 bg-transparent p-0 text-[18px] leading-[1.2] wght-600 text-[var(--color-apple-ink)] outline-none placeholder:wght-450 placeholder:text-[var(--color-apple-muted)]/55"
+            className="min-h-11 w-full border-0 bg-transparent p-0 text-[20px] leading-[1.2] wght-600 text-[var(--color-apple-ink)] outline-none placeholder:wght-450 placeholder:text-[var(--color-apple-muted)]/55"
             style={{ letterSpacing: "-0.018em" }}
           />
 
@@ -3831,7 +3837,7 @@ function EventCreateForm({
                 onClose();
               }}
               disabled={busy}
-              className="rounded-[16px] px-2 py-1 text-[15px] wght-450 text-[var(--color-apple-muted)] transition-colors hover:text-[var(--color-apple-ink)] disabled:opacity-50"
+              className="min-h-11 rounded-[16px] px-4 text-[15px] wght-500 text-[var(--color-apple-muted)] transition-colors hover:text-[var(--color-apple-ink)] disabled:opacity-50"
               style={{ letterSpacing: "-0.012em" }}
             >
               취소

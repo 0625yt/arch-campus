@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useFocusStaysInside } from "@/lib/hooks/use-dialog-focus";
 import { cn } from "@/lib/utils";
 
 /**
@@ -45,6 +46,7 @@ export function Modal({
   const onCloseRef = useRef(onClose);
   const [mounted, setMounted] = useState(false);
   const titleId = useId();
+  useFocusStaysInside(panelRef, open && mounted);
   const descriptionId = useId();
 
   useEffect(() => {

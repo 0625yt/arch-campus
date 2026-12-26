@@ -372,7 +372,7 @@ export function LectureView({
 
           {materials.length && !processing && recording.transcript.length ? (
             <details className="text-fg">
-              <summary className="min-h-7 cursor-pointer text-[17px] wght-600">
+              <summary className="min-h-11 cursor-pointer py-2.5 text-[17px] wght-600">
                 다른 강의자료로 다시 정리
               </summary>
               <p className={plain.note}>

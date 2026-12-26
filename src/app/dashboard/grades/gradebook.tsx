@@ -386,9 +386,11 @@ function SemesterGoalPanel({
         <span>
           {comparison === null
             ? "목표 평점과 과목별 목표 등급을 입력하면 예상치를 보여드려요."
-            : comparison >= 0
-              ? `현재 예상이 목표보다 ${comparison.toFixed(2)} 높아요.`
-              : `목표까지 ${Math.abs(comparison).toFixed(2)} 남았어요.`}
+            : comparison < 0.005 && comparison > -0.005
+              ? "현재 예상이 목표와 같아요."
+              : comparison > 0
+                ? `현재 예상이 목표보다 ${comparison.toFixed(2)} 높아요.`
+                : `목표까지 ${Math.abs(comparison).toFixed(2)} 남았어요.`}
         </span>
       </div>
       <label>

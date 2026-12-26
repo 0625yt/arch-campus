@@ -172,7 +172,7 @@ function StripBody({ upload }: { upload: LectureUploadState | null }) {
           >
             {headlineOf(upload)}
           </span>
-          <span className="hidden min-w-0 flex-1 truncate text-fg-muted sm:block">
+          <span className="hidden min-w-0 flex-1 break-keep [overflow-wrap:anywhere] text-fg-muted sm:block">
             {upload.title}
           </span>
           <span className="ml-auto shrink-0 tabular-nums text-accent">

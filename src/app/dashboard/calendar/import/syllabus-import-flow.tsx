@@ -1,5 +1,6 @@
 "use client";
 
+import { CloudUpload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -364,6 +365,9 @@ function UploadCard({
             </div>
           ) : (
             <div className="relative flex flex-col items-center gap-1.5">
+              <span className="mb-1.5 flex h-[52px] w-[52px] items-center justify-center rounded-[18px] bg-tile text-fg">
+                <CloudUpload size={22} strokeWidth={1.8} aria-hidden />
+              </span>
               <span className="text-[16px] wght-560 text-[var(--color-apple-ink)]">
                 파일 고르기
               </span>

@@ -61,7 +61,7 @@ export function SummaryVisual({ block }: { block: Extract<Block, { type: "table"
       <figcaption className="mb-4 text-sm font-semibold">{block.caption}</figcaption>
       <ol className="grid gap-3">
         {keyedItems(block.steps).map(({ item: step, key }, i) => (
-          <li key={key} className="rounded-[20px] bg-group p-4 text-sm">
+          <li key={key} className="rounded-[16px] bg-tile p-4 text-sm">
             <p className="flex items-center gap-2 font-semibold">
               <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-action text-xs text-on-action">
                 {i + 1}
@@ -88,8 +88,8 @@ export function SummaryCoverage({ coverage }: { coverage: SummarizeOutputT["cove
   return (
     <aside className="my-4 rounded-[20px] bg-group px-4 py-3 text-xs leading-relaxed">
       <p className="font-semibold">
-        전체 {coverage.totalChunks}개 구간 처리 · {coverage.inputCharacters.toLocaleString("ko-KR")}
-        자 확인{coverage.pageCount ? ` · 원본 ${coverage.pageCount}쪽` : ""}
+        전체 {coverage.totalChunks}개 구간 처리, {coverage.inputCharacters.toLocaleString("ko-KR")}
+        자 확인{coverage.pageCount ? `, 원본 ${coverage.pageCount}쪽` : ""}
       </p>
       <p className="mt-1 text-[var(--color-apple-muted)]">
         입력된 원문의 처리 범위예요. 요약은 핵심을 압축하므로 세부 내용은 쪽수 버튼으로 원문과 함께

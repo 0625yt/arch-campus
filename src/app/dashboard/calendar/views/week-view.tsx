@@ -4,7 +4,7 @@ import { Repeat2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { calendarEventSurface } from "@/lib/calendar-event-style";
 import type { EventView } from "@/lib/data/events";
-import { formatEventCompact, formatEventHeading } from "@/lib/format-event";
+import { formatEventCompact, formatEventHeading, leadingWords } from "@/lib/format-event";
 import { weekdayOfDateKey } from "@/lib/kst";
 import { useIsDark } from "../../use-mobile";
 import { EventSpanGrid } from "./shared/event-span-grid";
@@ -51,6 +51,16 @@ interface WeekViewProps {
   onSelectEvent?: (event: EventView, anchorRect: DOMRect) => void;
   onSelectEmpty?: (dateKey: string, minute: number) => void;
   onSelectDate?: (dateKey: string) => void;
+}
+
+/** Whole words of the title that the block has room for, then the time if a line is left. */
+function blockTitle(name: string, heightPx: number, columns: number) {
+  const perLine = Math.max(3, Math.floor(7 / columns));
+  const lines = Math.min(3, Math.max(1, Math.floor((heightPx - 12) / 17)));
+  const text = leadingWords(name, perLine, lines);
+  let used = 1;
+  while (used < lines && leadingWords(name, perLine, used) !== text) used += 1;
+  return { text, showTime: heightPx >= used * 17 + 16 };
 }
 
 export function WeekView({
@@ -283,6 +293,11 @@ export function WeekView({
                   // 시작 시간이 startHour 이전이면 그리드에서 숨김 (시간표 모드 06시 이전 X)
                   if (adjustedTop + heightPx <= 0) return null;
                   const isRecurring = event.kind === "class" || Boolean(event.repeatGroupId);
+                  const { text, showTime } = blockTitle(
+                    formatEventCompact(event),
+                    heightPx,
+                    totalColumns,
+                  );
                   return (
                     <button
                       key={event.id}
@@ -304,14 +319,8 @@ export function WeekView({
                       }}
                     >
                       <div className="flex items-start justify-between gap-1">
-                        {/* Room permitting, two title lines; words never split mid-syllable
-                            unless a single word is wider than the whole column. */}
-                        <span
-                          className={`block min-w-0 break-keep wrap-anywhere text-[13px] wght-620 leading-[1.3] tracking-[-0.03em] ${
-                            heightPx >= 44 ? "line-clamp-2" : "line-clamp-1"
-                          }`}
-                        >
-                          {formatEventCompact(event)}
+                        <span className="block min-w-0 break-keep wrap-anywhere text-[13px] wght-620 leading-[1.3] tracking-[-0.03em]">
+                          {text}
                         </span>
                         {isRecurring && (
                           <Repeat2
@@ -322,7 +331,7 @@ export function WeekView({
                           />
                         )}
                       </div>
-                      {heightPx >= 36 && event.endsAt && (
+                      {showTime && event.endsAt && (
                         <span className="block whitespace-nowrap text-[11px] tabular-nums opacity-80">
                           {formatTimeRange(event.startsAt, event.endsAt)}
                         </span>

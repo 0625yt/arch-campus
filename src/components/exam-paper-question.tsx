@@ -37,7 +37,7 @@ export function PaperQuestionHead({
               header.minutes && `${header.minutes}분 목표`,
             ]
               .filter(Boolean)
-              .join(" · ")}
+              .join(", ")}
           </p>
           {header.instructions && header.instructions.length > 0 && (
             <ul className="mt-2 space-y-1 text-[14px] leading-[1.55] text-[var(--color-apple-muted)] break-keep">

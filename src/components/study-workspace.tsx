@@ -462,7 +462,7 @@ function PlanForm({
             <option value="">날짜 직접 정하기</option>
             {events.map((exam) => (
               <option key={exam.id} value={exam.id}>
-                {exam.title} · {exam.date}
+                {exam.title}, {exam.date}
               </option>
             ))}
           </select>
@@ -492,7 +492,7 @@ function PlanForm({
         </label>
       </div>
       <label>
-        시험 범위와 제외할 부분 · 최대 200자
+        시험 범위와 제외할 부분, 최대 200자
         <textarea
           rows={3}
           maxLength={STUDY_SCOPE_MAX}

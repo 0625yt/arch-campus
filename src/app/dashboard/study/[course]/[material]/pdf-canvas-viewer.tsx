@@ -110,8 +110,13 @@ export function PdfCanvasViewer({
   }
 
   return (
+    // biome-ignore lint/a11y/useSemanticElements: the ref and the viewer expect a div.
     <div
       ref={containerRef}
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users scroll the PDF from here.
+      tabIndex={0}
+      role="region"
+      aria-label="PDF 원문"
       className="h-full w-full overflow-auto"
       style={{ WebkitOverflowScrolling: "touch" }}
     >

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { AppleHeroTopBar } from "@/components/apple-hero";
 import { AppleShell } from "@/components/apple-shell";
 import { ToolHead } from "@/components/tool-form";
+import { currentTermFirst } from "@/lib/academic";
 import { tryGetOwnerId } from "@/lib/auth";
 import { listUpcomingEvents } from "@/lib/data/events";
 import { dateKeyToDayNumber, kstDateKey } from "@/lib/kst";
@@ -24,7 +25,7 @@ export default async function ExamCramPage() {
   const [{ data: coursesRaw }, { data: materialsRaw }, upcoming] = await Promise.all([
     admin
       .from("courses")
-      .select("id, name, color")
+      .select("id, name, color, semester_year, semester_term")
       .eq("owner_id", ownerId)
       .eq("archived", false)
       .order("name"),
@@ -48,7 +49,7 @@ export default async function ExamCramPage() {
     });
   }
 
-  const courses: CourseOption[] = (coursesRaw ?? []).map((c) => ({
+  const courses: CourseOption[] = currentTermFirst(coursesRaw ?? []).map((c) => ({
     id: c.id,
     name: c.name,
     color: c.color,

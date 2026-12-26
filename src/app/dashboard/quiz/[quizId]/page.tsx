@@ -37,8 +37,7 @@ export default async function QuizSolvePage({ params }: { params: Promise<{ quiz
             className="mb-8 rounded-[20px] border-black/10 p-5 text-sm leading-relaxed bg-group"
           >
             <h2 className="mb-2 text-xl font-semibold">
-              시험 대비 연습 · {quiz.examReport.generatedPoints}/{quiz.examReport.totalPoints}점
-              범위
+              시험 대비 연습, {quiz.examReport.generatedPoints}/{quiz.examReport.totalPoints}점 범위
             </h2>
             <p>
               배점은 교수님 안내의 문항별 배점입니다. 연습 채점 결과는 교수님의 공식 점수와
@@ -93,7 +92,7 @@ export default async function QuizSolvePage({ params }: { params: Promise<{ quiz
                             href={`/dashboard/study/${quiz.courseId}/${s.id}`}
                           >
                             {s.title}
-                            {s.page ? ` · ${s.page}쪽` : ""}
+                            {s.page ? `, ${s.page}쪽` : ""}
                           </Link>
                           <br />
                           <q>{s.quote}</q>

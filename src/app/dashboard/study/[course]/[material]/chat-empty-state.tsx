@@ -17,7 +17,7 @@ export function ChatEmptyState({ onPickPrompt }: { onPickPrompt: (text: string) 
         <p className="mt-2 text-[16px] leading-[1.55] wght-450 text-[var(--color-apple-muted)]">
           자료 안에서만 답해요. 본문은 직접 쓰셔야 하지만,
           <br />
-          핵심 잡기·헷갈리는 부분 짚기는 같이 해요.
+          핵심 잡기나 헷갈리는 부분 짚기는 같이 해요.
         </p>
       </div>
 

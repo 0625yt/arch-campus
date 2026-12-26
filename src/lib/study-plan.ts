@@ -120,7 +120,7 @@ export function createStudyTasks(
       id: makeId(),
       materialId: material.id,
       kind,
-      title: `${material.title.slice(0, 160)} · ${label}`,
+      title: `${material.title.slice(0, 160)}, ${label}`,
       minutes,
       status: "pending",
       notBefore: today,

@@ -49,20 +49,16 @@
   align-items: center;
   gap: 7px;
   padding: 0 10px;
-  border: 1px solid var(--color-line-strong);
-  border-radius: 10px;
-  background: var(--color-bg);
+  border-radius: 16px;
+  background: var(--color-group);
   color: var(--color-apple-ink);
-  transition:
-    border-color 180ms,
-    box-shadow 180ms;
+  transition: box-shadow 180ms;
 }
 .semesterSwitcher:focus-within {
-  border-color: var(--color-accent);
   box-shadow: 0 0 0 3px var(--color-accent-soft);
 }
 .semesterSwitcher > svg:first-child {
-  color: var(--color-accent);
+  color: var(--color-apple-muted);
 }
 .semesterSwitcher > svg:last-child {
   pointer-events: none;
@@ -74,17 +70,17 @@
   outline: 0;
   background: transparent;
   color: inherit;
-  font-size: 12px;
-  font-weight: 650;
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
 }
 .todayLink,
 .editTimetable {
   min-height: 44px;
   gap: 7px;
-  padding: 0 12px;
-  border-radius: 8px;
-  font-size: 12px;
+  padding: 0 14px;
+  border-radius: 16px;
+  font-size: 14px;
   font-weight: 600;
   transition:
     background 180ms,
@@ -100,8 +96,7 @@
 .editTimetable {
   width: fit-content;
   color: var(--color-apple-ink);
-  border: 1px solid var(--color-line-strong);
-  background: var(--color-bg);
+  background: var(--color-group);
 }
 .editTimetable:hover {
   background: var(--color-surface-strong);

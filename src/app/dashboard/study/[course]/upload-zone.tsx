@@ -622,14 +622,14 @@ export function UploadZone({
         ) : phase === "done" ? (
           <>
             <StepRail steps={uploadRail(4)} className="mb-5 w-full max-w-[420px]" />
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#e8f4ec] text-[var(--color-apple-action,#26a065)]">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent-soft text-accent">
               ✓
             </span>
             <p className="mt-4 text-[16px] wght-560 text-[var(--color-apple-ink)]">
               {uploaded.length === 1 ? uploaded[0].filename : `자료 ${uploaded.length}개 올렸어요`}
               {failed.length > 0 && (
                 <span className="ml-1.5 text-[16px] wght-450 text-[var(--color-urgent-strong)]">
-                  · {failed.length}개 실패
+                  {failed.length}개 실패
                 </span>
               )}
             </p>
@@ -672,7 +672,7 @@ export function UploadZone({
           </>
         ) : phase === "error" ? (
           <>
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#fde8eb] text-[var(--color-apple-danger,#c44)]">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-urgent-soft text-[var(--color-apple-danger,#c44)]">
               !
             </span>
             <p className="mt-4 text-[16px] wght-560 text-[var(--color-apple-ink)]">업로드 실패</p>

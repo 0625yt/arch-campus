@@ -40,7 +40,7 @@ function ChartPlot({ chart }: { chart: Chart }) {
     return (
       <div role="img" aria-label={`막대 그래프. ${xLabel}, ${alt}`} className="space-y-3">
         <p className="text-xs font-semibold">
-          {xLabel} · {yLabel}
+          {xLabel}, {yLabel}
         </p>
         {chart.points.map((point) => (
           <div

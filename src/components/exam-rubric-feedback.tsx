@@ -18,7 +18,7 @@ export function ExamRubricFeedback({ feedback }: { feedback?: RubricFeedbackT })
         {feedback.criteria.map((c) => (
           <li key={c.id}>
             <strong>
-              {c.label} · {c.earned}/{c.maximum}점
+              {c.label}, {c.earned}/{c.maximum}점
             </strong>
             <p>{c.reason}</p>
             {c.quote && (

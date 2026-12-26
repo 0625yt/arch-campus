@@ -20,7 +20,7 @@ export function AuthShell({
   return (
     <main className={s.page} data-arch={arch || undefined}>
       <Link href="/" className={s.brand} aria-label="arch 첫 화면">
-        <BrandMark size={28} />
+        <BrandMark size={28} monochrome className="text-accent" />
         <span>arch</span>
       </Link>
       <div className={s.body}>

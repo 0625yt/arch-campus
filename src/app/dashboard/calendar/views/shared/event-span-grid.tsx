@@ -86,7 +86,7 @@ export function EventSpanGrid({
               left || right
                 ? [left && "앞 주에서 이어지는 일정", right && "다음 주로 이어지는 일정"]
                     .filter(Boolean)
-                    .join(" · ")
+                    .join(", ")
                 : undefined
             }
             className={`pointer-events-auto relative isolate mx-px my-px flex min-w-0 items-center gap-0.5 overflow-hidden rounded-[8px] text-left text-[11px] wght-620 text-fg outline-offset-[-2px] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-[var(--color-apple-action)] sm:text-xs ${left ? "pl-2" : "pl-1.5"} ${right ? "pr-2" : "pr-1"}`}

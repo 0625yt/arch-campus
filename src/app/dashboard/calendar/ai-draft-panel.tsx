@@ -204,7 +204,7 @@ export function EventAIDraftPanel({
           : validateEventRange(draft.starts_at, draft.ends_at, { allowDateOnly: false });
       if (problem) {
         setExpandedId(draft.editorId);
-        setError(`"${draft.title || "이름 없음"}" · ${problem}`);
+        setError(`"${draft.title || "이름 없음"}" ${problem}`);
         return;
       }
     }
@@ -303,7 +303,7 @@ export function EventAIDraftPanel({
           disabled={busy}
           aria-label="닫기"
           title="닫기"
-          className="absolute right-3 top-3 z-10 inline-flex h-7 w-7 items-center justify-center rounded-[16px] text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
+          className="absolute right-1.5 top-1.5 z-10 inline-flex h-11 w-11 items-center justify-center rounded-[16px] text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
         >
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
             <title>아이콘</title>
@@ -410,7 +410,7 @@ export function EventAIDraftPanel({
         onClick={onClose}
         aria-label="닫기"
         title="닫기"
-        className="absolute right-3 top-3 z-10 inline-flex h-7 w-7 items-center justify-center rounded-[16px] text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
+        className="absolute right-1.5 top-1.5 z-10 inline-flex h-11 w-11 items-center justify-center rounded-[16px] text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
       >
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
           <title>아이콘</title>
@@ -470,8 +470,8 @@ export function EventAIDraftPanel({
                   aria-label={speech.listening ? "음성 입력 중지" : "음성 입력 시작"}
                   className={
                     speech.listening
-                      ? "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[16px] bg-[var(--color-urgent)] text-white transition-all duration-150 hover:scale-105"
-                      : "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[16px] bg-group text-[var(--color-apple-muted)] transition-all duration-150 hover:text-[var(--color-apple-action)]"
+                      ? "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[16px] bg-[var(--color-urgent)] text-white transition-all duration-150 hover:scale-105"
+                      : "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[16px] bg-group text-[var(--color-apple-muted)] transition-all duration-150 hover:text-[var(--color-apple-action)]"
                   }
                 >
                   <MicIcon active={speech.listening} />

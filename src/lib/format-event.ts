@@ -124,6 +124,29 @@ export function splitBalancedWords(text: string): string {
     .join(" ");
 }
 
+/**
+ * The words of a title that fit `lines` lines of about `perLine` characters. Month cells end on a
+ * whole word instead of an ellipsis; the full title is one tap away.
+ */
+export function leadingWords(text: string, perLine: number, lines = 3): string {
+  const kept: string[] = [];
+  let line = 1;
+  let used = 0;
+  for (const word of text.split(" ")) {
+    const length = graphemes(word).length;
+    const joined = used ? used + 1 + length : length;
+    if (joined <= perLine) used = joined;
+    else {
+      if (used) line += 1;
+      line += Math.ceil(length / perLine) - 1;
+      used = length % perLine || perLine;
+    }
+    if (line > lines && kept.length) break;
+    kept.push(word);
+  }
+  return kept.join(" ");
+}
+
 const graphemeSegmenter =
   typeof Intl !== "undefined" && "Segmenter" in Intl
     ? new Intl.Segmenter("ko", { granularity: "grapheme" })

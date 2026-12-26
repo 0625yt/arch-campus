@@ -1054,7 +1054,11 @@ export function AssignmentChat({
                         <Paperclip size={16} aria-hidden /> PDF 첨부
                       </button>
                       <AnswerFormatPicker value={format} onChange={setFormat} disabled={!!busy} />
-                      <button type="submit" className={action} disabled={!!busy || !draft.trim()}>
+                      <button
+                        type="submit"
+                        className={`${action} max-sm:flex-1`}
+                        disabled={!!busy || !draft.trim()}
+                      >
                         <Send size={15} aria-hidden /> 전송
                       </button>
                       {hasReply && (
@@ -1187,7 +1191,7 @@ export function AssignmentChat({
                 {tool !== "assignment" && (
                   <Link
                     href="/dashboard/tools/assignment"
-                    className="block text-[16px] wght-560 text-[var(--color-apple-action)] hover:underline"
+                    className="inline-flex min-h-11 items-center text-[16px] wght-560 text-[var(--color-apple-action)] hover:underline"
                   >
                     과제 도우미 열기
                   </Link>

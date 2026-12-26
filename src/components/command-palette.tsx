@@ -194,8 +194,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
             .map((course) => ({
               id: course.id,
               title: course.name,
-              detail:
-                [course.professor, course.location].filter(Boolean).join(" · ") || "과목 자료",
+              detail: [course.professor, course.location].filter(Boolean).join(", ") || "과목 자료",
               href: `/dashboard/study/${course.id}`,
             }))
             .filter((item) => matches(item, words))

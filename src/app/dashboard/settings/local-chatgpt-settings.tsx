@@ -88,8 +88,8 @@ export function LocalChatGptSettings({ ownerId }: { ownerId: string }) {
       {connection?.connected ? (
         <div className="mt-5 space-y-3">
           <p role="status" className="text-sm font-medium">
-            ChatGPT 연결됨{connection.email && ` · ${connection.email}`}
-            {connection.plan && ` · ${connection.plan}`}
+            ChatGPT 연결됨{connection.email && `, ${connection.email}`}
+            {connection.plan && `, ${connection.plan}`}
           </p>
           {connection.models.length > 0 ? (
             <label className="block max-w-sm text-sm font-medium">

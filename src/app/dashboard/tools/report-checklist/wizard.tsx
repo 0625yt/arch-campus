@@ -188,7 +188,7 @@ function FormStep(props: {
           className={`${textareaClass}`}
         />
         <p className="mt-1.5 text-[13px] wght-450 text-[var(--color-apple-muted)]">
-          비워두면 위 공지만으로 만들어요. 교수님 구두 강조·본인 강조하고 싶은 점을 적으면
+          비워두면 위 공지만으로 만들어요. 교수님이 말로 강조한 점이나 내가 살리고 싶은 점을 적으면
           체크리스트에 반영돼요.
         </p>
       </Field>

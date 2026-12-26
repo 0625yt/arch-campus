@@ -274,60 +274,66 @@ export default async function QuizIndexPage({
           )}
         </section>
       ) : (
-        <ul aria-label={termLabel ? "과목 폴더" : "학기 폴더"} className={`${ui.group} mt-7`}>
-          {termLabel ? (
-            <>
-              {visibleCourses.map((course) => (
-                <LearningFolderRow
-                  key={course.id}
-                  href={folderHref(termKey, course.id)}
-                  name={course.name}
-                  detail={`문제 ${course.count}세트`}
-                />
-              ))}
-              {termKey === PERSONAL && unassignedCount > 0 && (
-                <LearningFolderRow
-                  href={folderHref(termKey, UNASSIGNED)}
-                  name="과목 미지정"
-                  detail={`문제 ${unassignedCount}세트`}
-                />
-              )}
-              {!visibleCourses.length && !(termKey === PERSONAL && unassignedCount > 0) && (
-                <li className="col-span-full">
-                  <AppleEmptyState
-                    size="sm"
-                    title="이 학기에는 과목이 없어요"
-                    ctaPrimary={{ href: "/dashboard/study", label: "공부로 가기", tone: "primary" }}
-                  />
-                </li>
-              )}
-            </>
-          ) : (
-            <>
-              {academicTerms.map(({ year, term }) => {
-                const key = academicTermKey(year, term);
-                const semesterCourses = courses.filter((course) => termOf(course) === key);
-                return (
+        <div className="mt-7">
+          <ul aria-label={termLabel ? "과목 폴더" : "학기 폴더"} className={ui.group}>
+            {termLabel ? (
+              <>
+                {visibleCourses.map((course) => (
                   <LearningFolderRow
-                    key={key}
-                    href={folderHref(key)}
-                    term
-                    name={academicTermLabel(year, term)}
-                    detail={`과목 ${semesterCourses.length}개, 문제 ${semesterCourses.reduce((sum, course) => sum + course.count, 0)}세트`}
+                    key={course.id}
+                    href={folderHref(termKey, course.id)}
+                    name={course.name}
+                    detail={`문제 ${course.count}세트`}
                   />
-                );
-              })}
-              {(courses.some((course) => termOf(course) === PERSONAL) || unassignedCount > 0) && (
-                <LearningFolderRow
-                  href={folderHref(PERSONAL)}
-                  term
-                  name="학기 미지정"
-                  detail="개인 공부와 학기가 없는 과목"
-                />
-              )}
-            </>
-          )}
-        </ul>
+                ))}
+                {termKey === PERSONAL && unassignedCount > 0 && (
+                  <LearningFolderRow
+                    href={folderHref(termKey, UNASSIGNED)}
+                    name="과목 미지정"
+                    detail={`문제 ${unassignedCount}세트`}
+                  />
+                )}
+                {!visibleCourses.length && !(termKey === PERSONAL && unassignedCount > 0) && (
+                  <li className="col-span-full">
+                    <AppleEmptyState
+                      size="sm"
+                      title="이 학기에는 과목이 없어요"
+                      ctaPrimary={{
+                        href: "/dashboard/study",
+                        label: "공부로 가기",
+                        tone: "primary",
+                      }}
+                    />
+                  </li>
+                )}
+              </>
+            ) : (
+              <>
+                {academicTerms.map(({ year, term }) => {
+                  const key = academicTermKey(year, term);
+                  const semesterCourses = courses.filter((course) => termOf(course) === key);
+                  return (
+                    <LearningFolderRow
+                      key={key}
+                      href={folderHref(key)}
+                      term
+                      name={academicTermLabel(year, term)}
+                      detail={`과목 ${semesterCourses.length}개, 문제 ${semesterCourses.reduce((sum, course) => sum + course.count, 0)}세트`}
+                    />
+                  );
+                })}
+                {(courses.some((course) => termOf(course) === PERSONAL) || unassignedCount > 0) && (
+                  <LearningFolderRow
+                    href={folderHref(PERSONAL)}
+                    term
+                    name="학기 미지정"
+                    detail="개인 공부와 학기가 없는 과목"
+                  />
+                )}
+              </>
+            )}
+          </ul>
+        </div>
       )}
     </AppleShell>
   );

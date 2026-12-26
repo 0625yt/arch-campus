@@ -67,7 +67,8 @@ export function UniversityPicker({
           maxLength={100}
           value={text}
           placeholder="예: 건국대, 서울대학교"
-          className={`${form.field} w-full`}
+          className={form.field}
+          style={{ paddingLeft: 42 }}
           onChange={(event) => {
             setText(event.target.value);
             setSelection(null);
@@ -79,7 +80,7 @@ export function UniversityPicker({
       {selection && (
         <p className="inline-flex items-center gap-1.5 text-xs text-[var(--color-accent)]">
           <Check size={15} aria-hidden />{" "}
-          {[selection.region, selection.campus].filter(Boolean).join(" · ")} 선택됨
+          {[selection.region, selection.campus].filter(Boolean).join(", ")} 선택됨
         </p>
       )}
       {searching && !current?.schools.length && (
@@ -110,7 +111,7 @@ export function UniversityPicker({
               >
                 <span className="text-sm font-semibold text-fg">{school.name}</span>
                 <span className="text-xs text-fg-muted">
-                  {[school.region, school.campus].filter(Boolean).join(" · ")}
+                  {[school.region, school.campus].filter(Boolean).join(", ")}
                 </span>
               </button>
             </li>

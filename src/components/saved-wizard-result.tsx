@@ -104,9 +104,9 @@ function asReportAudience(v: unknown): "교수님" | "조교" | "학우 발표�
 function UnavailableNotice({ tool }: { tool: string }) {
   return (
     <div className="px-2 py-12 text-center">
-      <p className="text-[18px] wght-620 text-[var(--color-apple-ink)]">
+      <h1 className="text-[22px] wght-700 text-[var(--color-apple-ink)]">
         이 기록은 다시 열 수 없어요
-      </p>
+      </h1>
       <p className="mx-auto mt-3 max-w-[420px] text-[16px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]">
         {tool === "chat-free"
           ? "코치 챗 응답은 저장되지 않아요. 챗 페이지에서 다시 물어봐 주세요."

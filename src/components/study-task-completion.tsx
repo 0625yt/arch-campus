@@ -44,7 +44,7 @@ export function StudyTaskCompletion({
           planId,
           taskId,
           reflection: weakTopics.length
-            ? `문제 점검 완료 · 다시 볼 개념: ${weakTopics.join(", ")}`.slice(0, 300)
+            ? `문제 점검 완료, 다시 볼 개념: ${weakTopics.join(", ")}`.slice(0, 300)
             : "문제 점검 완료. 다른 문제에서도 설명할 수 있는지 다시 확인하세요.",
         }),
       });

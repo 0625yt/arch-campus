@@ -196,7 +196,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px 12px;
-  align-items: start;
+  align-items: center;
   padding: 0 2px 4px;
 }
 .examPicker > label {
@@ -230,12 +230,7 @@
   font-weight: 630;
 }
 .examManage[open] {
-  display: grid;
   grid-column: 1 / -1;
-  grid-row: 1;
-}
-.examManage[open] summary {
-  justify-self: end;
 }
 .examPicker > p {
   grid-column: 1 / -1;
@@ -532,7 +527,8 @@
   border-block: 1px solid var(--color-rule);
 }
 .manualCard + .manualCard {
-  margin-block-start: -37px;
+  margin-block-start: 0;
+  border-block-start: 0;
 }
 .compactItem {
   min-inline-size: 0;
@@ -543,6 +539,14 @@
 }
 .compactItem[data-needs-review="true"] {
   background: color-mix(in srgb, var(--color-warn) 12%, var(--color-bg));
+}
+.compactItem > summary {
+  position: relative;
+  padding-inline-end: 28px;
+}
+.compactItem > summary::after {
+  position: absolute;
+  inset: 18px 0 auto auto;
 }
 .compactItem > summary span {
   display: block;

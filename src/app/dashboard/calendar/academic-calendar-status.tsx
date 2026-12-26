@@ -57,10 +57,10 @@ export function AcademicCalendarStatus({
           {school ? (
             <>
               <strong className="font-semibold text-fg">{school.name}</strong>
-              {" · "}
-              {years.length ? `${years.join(" · ")}학년도` : "공식 학사 일정 연결 준비 중"}
+              {", "}
+              {years.length ? `${years.join(", ")}학년도` : "공식 학사 일정 연결 준비 중"}
               {checkedAt && (
-                <span className="block sm:inline">{` · ${kstDateKey(checkedAt)} 확인`}</span>
+                <span className="block sm:inline">{`, ${kstDateKey(checkedAt)} 확인`}</span>
               )}
             </>
           ) : (

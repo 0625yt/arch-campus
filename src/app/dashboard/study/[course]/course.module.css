@@ -278,6 +278,7 @@
 .selectionActions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 2px;
   margin-left: auto;
 }
@@ -285,11 +286,14 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 40px;
-  padding: 0 9px;
+  min-height: 44px;
+  padding: 0 10px;
   border-radius: 10px;
   color: var(--color-fg-muted);
   font-size: 13px;
+}
+.selectionActions select {
+  width: auto;
 }
 .selectionActions button:hover:not(:disabled) {
   color: var(--color-fg);

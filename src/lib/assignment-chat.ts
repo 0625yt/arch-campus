@@ -156,7 +156,7 @@ export function chatReplyBodyText(reply: AssignmentChatReplyT) {
   const citations = new Set(
     reply.sections.flatMap(({ references }) =>
       references.map(({ title, page, quote }) =>
-        [title ?? "첨부 자료", page ? `${page}쪽` : "", quote].filter(Boolean).join(" · "),
+        [title ?? "첨부 자료", page ? `${page}쪽` : "", quote].filter(Boolean).join(", "),
       ),
     ),
   );
@@ -170,9 +170,9 @@ export function chatReplyBodyText(reply: AssignmentChatReplyT) {
     body = reply.sections
       .map(({ label, text }, index) => {
         const parts = [label, text].filter(Boolean);
-        if (reply.format === "checklist") return `- [ ] ${parts.join(" · ").replaceAll("\n", " ")}`;
+        if (reply.format === "checklist") return `- [ ] ${parts.join(", ").replaceAll("\n", " ")}`;
         if (reply.format === "steps")
-          return `${index + 1}. ${parts.join(" · ").replaceAll("\n", " ")}`;
+          return `${index + 1}. ${parts.join(", ").replaceAll("\n", " ")}`;
         return parts.join("\n");
       })
       .join(reply.format ? "\n" : "\n\n");
