@@ -1057,7 +1057,7 @@ function CourseEditCard({
               aria-label={`수업 ${i + 1} 시작 시간`}
               value={s.startTime}
               onChange={(e) => updateSlot(i, { startTime: e.target.value })}
-              className={form.field}
+              className={`${form.field} max-sm:!px-3`}
             />
             <span className="text-[15px] text-[var(--color-apple-muted)]">–</span>
             <input
@@ -1065,7 +1065,7 @@ function CourseEditCard({
               aria-label={`수업 ${i + 1} 종료 시간`}
               value={s.endTime}
               onChange={(e) => updateSlot(i, { endTime: e.target.value })}
-              className={form.field}
+              className={`${form.field} max-sm:!px-3`}
             />
             <div className="col-span-3 flex items-center gap-1.5 sm:contents">
               <input

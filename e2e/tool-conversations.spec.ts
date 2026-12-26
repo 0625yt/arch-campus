@@ -286,7 +286,7 @@ test("다시 연 대화의 저장된 작업과 이전 마무리 정리는 경고
   const saved = page.getByRole("region", { name: "저장된 도구 작업" });
   await expect(warning(saved)).toHaveCount(2);
   await saved.getByRole("button", { name: "내 표현으로 다시 쓰기" }).first().click();
-  await expect(saved.getByRole("tab", { name: "편집·다운로드" })).toHaveAttribute(
+  await expect(saved.getByRole("tab", { name: "편집하고 받기" })).toHaveAttribute(
     "aria-selected",
     "true",
   );

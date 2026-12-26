@@ -248,7 +248,7 @@ test("풀이 결과에서 개념 메모를 시험 계획에 기록하고 Today�
   await expect(page).toHaveURL(/\/dashboard\/today$/);
   expect(read().plans[0].tasks[1]).toMatchObject({
     status: "done",
-    reflection: "문제 점검 완료 · 다시 볼 개념: 스택",
+    reflection: "문제 점검 완료, 다시 볼 개념: 스택",
   });
 });
 

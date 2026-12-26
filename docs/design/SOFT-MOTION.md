@@ -64,3 +64,12 @@
 - 색 이름은 `--color-group`(묶음), `--color-tile`(묶음 안 흰 면), `--color-rule`, `--color-sub`, `--color-action`(채운 버튼).
 - 떠 있는 것에만 `.glass-lens`를 쓴다. 메뉴별 배경 빛(MenuSky)은 없앴다.
 - 홈의 첫 화면은 오늘 아치다. 휴대폰에서도 일정 전부와 다음 일정의 정보가 스크롤 없이 보여야 한다. 컴퓨터에서는 하루와 한 주를 나란히 둔다.
+
+## 팝업과 어두운 화면
+
+- 브라우저 기본 창(`alert`, `confirm`)은 쓰지 않는다. 묻기는 `ask()`, 알리기는 `tell()`(`src/components/ask.tsx`)로 한다.
+- 팝업은 열릴 때 안으로 초점을 옮기고 닫으면 누른 자리로 돌려준다(`use-dialog-focus.ts`). 닫기 버튼은 44px이다.
+- 어두운 화면에서 `[role="dialog"]`와 `[data-elevated]` 안은 색이 한 단계 밝다(`globals.css`). 팝업 배경은 `--color-bg`나 `bg-white`, 입력칸은 `--color-group`으로 둔다. 팝업 전체를 `--color-tile`로 칠하지 않는다.
+- 회색 묶음 안의 입력칸은 `--color-tile`이다. `--color-group`을 쓰면 안 보인다.
+- `summary`는 안에 아이콘이 없으면 공통 화살표가 붙는다. 브라우저 기본 삼각형은 숨겼다.
+- 좁은 칸의 일정 이름은 `leadingWords()`로 낱말 단위까지만 보여주고, 전체 이름은 눌러서 본다.

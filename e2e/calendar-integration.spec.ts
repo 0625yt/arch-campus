@@ -66,7 +66,7 @@ test("터치로 일정 목록을 열고 연동 메뉴에서 구독 주소를 발
   const menu = page.getByRole("dialog", { name: "가져오기" });
   await expect(menu.getByRole("link", { name: "시간표 가져오기" })).toBeVisible();
   await expect(menu.getByRole("link", { name: "일정 파일 내려받기 (.ics)" })).toBeVisible();
-  await menu.getByRole("button", { name: "Google·Apple 캘린더에 연결" }).click();
+  await menu.getByRole("button", { name: "Google, Apple 캘린더에 연결" }).click();
   const feed = page.getByRole("dialog", { name: "외부 캘린더 구독" });
   await feed.getByRole("button", { name: "새 주소 발급" }).click();
   await expect(feed.getByRole("textbox", { name: "구독 주소" })).toHaveValue(
@@ -114,18 +114,18 @@ test("일정 종류를 한 개씩 켜고 여러 개를 겹쳐서 볼 수 있다"
   await expect(all).toHaveAttribute("aria-pressed", "true");
   await expect(schoolEvent).toHaveCount(1);
   await expect(schoolEvent).toBeVisible();
-  // Rows are plain hairline-separated lines; each row's kind shows as a slim colour bar.
-  const colourBar = (row: typeof schoolEvent) => row.locator("span[aria-hidden]").first();
+  // Rows are plain hairline-separated lines; the time chip carries the colour.
+  const chip = (row: typeof schoolEvent) => row.locator("span").first();
   for (const row of [schoolEvent, personalEvent, classEvent]) {
     await expect(row.locator("..")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-    await expect(colourBar(row)).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(chip(row)).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   }
-  const schoolColour = await colourBar(schoolEvent).evaluate(
+  const schoolColour = await chip(schoolEvent).evaluate(
     (el) => getComputedStyle(el).backgroundColor,
   );
-  await expect(colourBar(personalEvent)).not.toHaveCSS("background-color", schoolColour);
-  await expect(colourBar(classEvent)).not.toHaveCSS("background-color", schoolColour);
+  await expect(chip(personalEvent)).not.toHaveCSS("background-color", schoolColour);
+  await expect(chip(classEvent)).not.toHaveCSS("background-color", schoolColour);
   await personal.click();
   await expect(personal).toHaveAttribute("aria-pressed", "true");
   await expect(personal).toHaveCSS("border-top-left-radius", /e\+07px|9999px/);
@@ -199,7 +199,7 @@ test("달력에서 과목색을 공유하고 학사 일정은 구분된 배경�
   await page.goto("/dev/campus-preview?view=calendar&scale=week");
   for (const view of ["주", "일", "월"]) {
     await page.getByRole("tab", { name: view, exact: true }).click();
-    const timetable = page.locator('[title="[수업] 알고리즘"]').first();
+    const timetable = page.locator('[title="알고리즘"]').first();
     const assignment = page.locator('[title*="알고리즘 과제"]').first();
     await expect(timetable).toBeVisible();
     await expect(assignment).toBeVisible();
@@ -315,8 +315,8 @@ test("기간 일정이 주 경계를 건너고 자정을 넘는 일정이 다음
   );
   await page.getByRole("button", { name: "11월 29일 일요일 보기" }).click();
   await expect(page.getByRole("heading", { name: "2026년 11월 29일" })).toBeVisible();
-  await expect(page.locator('[title="[기타] 심야 팀 작업"]')).toBeVisible();
-  await expect(page.locator('[title="[기타] 심야 팀 작업"]')).toHaveCSS("top", "0px");
+  await expect(page.locator('[title="심야 팀 작업"]')).toBeVisible();
+  await expect(page.locator('[title="심야 팀 작업"]')).toHaveCSS("top", "0px");
 
   await page.getByRole("button", { name: "날짜로 이동" }).click();
   await page.getByLabel("이동할 날짜").fill("2026-12-01");
@@ -475,7 +475,7 @@ test("색상 프리셋과 직접 지정 색상을 일정에 저장한다", async
   await expect(palette).toHaveAttribute("aria-description", "장미");
   await palette.click();
   await form.getByRole("textbox", { name: "HEX 색상 코드" }).fill("#2B6D8F");
-  await expect(palette).toHaveAttribute("aria-description", "#2B6D8F");
+  await expect(palette).toHaveAttribute("aria-description", "직접 고른 색");
   await form.getByRole("button", { name: "추가", exact: true }).click();
   await expect(page.getByText("일정 1개를 캘린더에 추가했어요.", { exact: false })).toBeVisible();
 });
