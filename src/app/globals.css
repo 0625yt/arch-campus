@@ -246,7 +246,7 @@ html[data-theme="dark"] {
 
   /* 다크에서 urgent·warn은 더 밝은 톤 (어두운 배경 대비) */
   --color-urgent: #ff5a6e;
-  --color-urgent-strong: #ff8897;
+  --color-urgent-strong: #ff95a2;
   --color-urgent-soft: rgba(255, 90, 110, 0.18);
   --color-apple-warn-ink: #ffb866;
   --color-step-add: #4ea5ff;

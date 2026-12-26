@@ -52,7 +52,7 @@
 
 - 화면마다 주 버튼은 색이 있는 돌 하나다. 아치 옆은 `.stone`(`group.module.css`), 입력 화면은 `.go`(`tool-form.module.css`), 줄 안은 `.main`(`plain.module.css`)이다. 색은 `archButton()`이 정하고, 글자 대비는 4.5:1을 넘긴다. 그래서 돌 색은 위가 원래 색이고 아래로 어두워진다.
 - 나머지 버튼은 회색(`.soft`, `.button`)이거나 상자 없는 글자(`.quiet`, `.plainButton`)다. 고르는 항목(`.chip`, `.choice`)은 고르면 파란 돌이 된다.
-- 채운 색 `--color-action`은 `#2f63f0`이다. 검정 버튼은 쓰지 않는다.
+- 채운 색 `--color-action`은 `#6d98f5`이고 글씨는 짙은 `--color-on-action`이다. 흰 글씨를 올리지 않는다. 검정 버튼은 쓰지 않는다.
 - AI 초안의 "내 표현으로 다시 쓰기"는 그 화면에서 가장 큰 버튼이다. 옆에 같은 크기의 버튼을 두지 않는다.
 
 ## 화면을 만들 때

@@ -237,10 +237,10 @@ function RequestMoreDialog({
               type="button"
               disabled={submitting}
               onClick={() => setCount(c)}
-              className={`inline-flex h-8 min-w-[40px] items-center justify-center rounded-full px-3 text-[13px] wght-560 transition-colors disabled:opacity-50 ${
+              className={`inline-flex h-11 min-w-[48px] items-center justify-center rounded-[14px] px-3 text-[15px] wght-560 transition-colors disabled:opacity-50 ${
                 count === c
-                  ? "bg-[var(--color-apple-ink)] text-white"
-                  : "bg-[var(--color-apple-pearl)] text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
+                  ? "bg-action text-on-action"
+                  : "bg-group text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
               }`}
             >
               {c}

@@ -360,7 +360,7 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
                 type="button"
                 onClick={save}
                 disabled={phase === "saving"}
-                className="inline-flex min-h-[48px] flex-1 basis-[140px] items-center justify-center rounded-[16px] bg-fg px-5 text-[16px] wght-600 text-bg disabled:opacity-60"
+                className="inline-flex min-h-[48px] flex-1 basis-[140px] items-center justify-center rounded-[16px] bg-action px-5 text-[16px] wght-600 text-on-action disabled:opacity-60"
               >
                 {phase === "saving" ? "넣는 중" : "넣기"}
               </button>

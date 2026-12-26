@@ -116,5 +116,5 @@ export function SummarizeNowButton({
 }
 
 function Spinner() {
-  return <SoftLoader size={14} label="진행 중" className="text-white" />;
+  return <SoftLoader size={14} label="진행 중" />;
 }
