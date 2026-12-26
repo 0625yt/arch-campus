@@ -39,7 +39,7 @@ const REST = "rest";
 /** Width of the square picture on a phone, in pixels. Text is set for it and scales with the picture. */
 const DAY_WIDTH = 540;
 const WEEK_WIDTH = 200;
-/** Names this small may also use the rounded edge of their stone. */
+/** Names this small may also use the rounded edge above and below. */
 const WEEK_ROOM = 1.1;
 
 const layoutOf = (stones: number) =>
@@ -496,7 +496,7 @@ function WeekArch({ day, dated }: { day: Day; dated: boolean }) {
                   {...fitName(
                     stone.plan.name,
                     {
-                      width: layout.stones[i].room[0] * WEEK_WIDTH * WEEK_ROOM,
+                      width: layout.stones[i].room[0] * WEEK_WIDTH,
                       height: layout.stones[i].room[1] * WEEK_WIDTH * WEEK_ROOM,
                     },
                     { max: 11.5, min: 9.5 },
