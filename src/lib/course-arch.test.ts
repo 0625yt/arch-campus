@@ -10,6 +10,7 @@ import {
   archMask,
   archStage,
   archTone,
+  keyStone,
   pileStone,
   shelfColumns,
   stoneMask,
@@ -32,6 +33,11 @@ describe("course arch", () => {
     for (const tone of Object.keys(ARCH_TONES) as ArchTone[])
       for (const size of ["thin", "mid", "thick"] as const)
         expect(existsSync(join("public", pileStone(tone, size)))).toBe(true);
+  });
+
+  it("has a class stone for every colour and for classes that are over", () => {
+    for (const tone of [...(Object.keys(ARCH_TONES) as ArchTone[]), "plain", "plain-dark"] as const)
+      expect(existsSync(join("public", keyStone(tone)))).toBe(true);
   });
 
   it("keeps its own colours", () => {

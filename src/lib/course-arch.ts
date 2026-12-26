@@ -91,6 +91,11 @@ export function pileStone(tone: ArchTone, size: PileSize): string {
   return file(`pile-${tone}-${size}`, false);
 }
 
+/** A class in the timetable: the middle of the picture stretches to the class's length. */
+export function keyStone(tone: ArchTone | "plain" | "plain-dark"): string {
+  return file(`key-${tone}`, false);
+}
+
 /** Uncovers the first `stage` stones of a finished arch. */
 export function archMask(stage: 1 | 2 | 3, small = false): string {
   return file(`upto-${stage}`, small);

@@ -1,19 +1,20 @@
 "use client";
 
 import { type CSSProperties, useMemo, useState } from "react";
-import tone from "@/components/class-block.module.css";
-import { archButton, archHex, archTone } from "@/lib/course-arch";
+import { archHex, archTone, keyStone } from "@/lib/course-arch";
 import type { CourseListItem } from "@/lib/data/materials";
 import { kstDateKey, kstDateKeyToIso, kstParts, kstTimeLabel } from "@/lib/kst";
 import { type Weekday, weekdayKoShort } from "@/lib/timetable-grid";
-import { cn } from "@/lib/utils";
 import { kstMinuteOfDay } from "./home-model";
 import styles from "./week-timetable.module.css";
 import { buildWeekGrid, WEEK_GRID } from "./week-timetable-model";
 
 const DAY_MS = 86_400_000;
 
-/** The week as a wall of stones: one day stands open with times and rooms, the rest stay small. */
+/**
+ * The week as a wall of stones, cut from the same clay as the arches. A class that is over turns
+ * plain; one day stands open with times and rooms.
+ */
 export function WeekTimetable({
   courses,
   now,
@@ -119,7 +120,9 @@ export function WeekTimetable({
                 const { slot, location } = course;
                 const current =
                   isToday && nowMinute >= slot.startMinute && nowMinute < slot.endMinute;
-                const past = isToday && nowMinute >= slot.endMinute;
+                const past =
+                  currentTerm && (offset < 0 || (isToday && nowMinute >= slot.endMinute));
+                const stone = archTone(course.courseName, course.color);
                 return (
                   <li
                     key={`${course.courseId}-${slot.startMinute}`}
@@ -134,15 +137,15 @@ export function WeekTimetable({
                   >
                     <button
                       type="button"
-                      className={cn(tone.block, styles.block)}
-                      data-stone={(isOpen && !past) || undefined}
-                      data-plain={!isOpen || past || undefined}
+                      className={styles.block}
+                      data-past={past || undefined}
+                      data-light={stone !== "blue" || undefined}
                       data-open={isOpen || undefined}
                       data-narrow={laneCount > 1 || undefined}
                       style={
                         {
                           "--c": archHex(course.courseName, course.color),
-                          ...archButton(archTone(course.courseName, course.color)),
+                          "--key": `url(${keyStone(stone)})`,
                         } as CSSProperties
                       }
                       onClick={() => {

@@ -13,11 +13,11 @@ export const WEEK_GRID = {
   /** Room for the hour numbers on the left. */
   gutter: 26,
   /** The open day is this many times as wide as a closed one. */
-  open: 1.6,
+  open: 1.5,
   nameSize: 12,
   nameLine: 15,
   /** Space around the text of a block, top and bottom together. */
-  blockInset: 16,
+  blockInset: 18,
   minHour: 50,
   maxHour: 84,
   /** Grid width on the narrowest phone we support (360px). */

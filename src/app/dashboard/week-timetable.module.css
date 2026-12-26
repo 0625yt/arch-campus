@@ -95,19 +95,53 @@
   position: absolute;
   top: calc(var(--at) * var(--hour));
   height: calc(var(--long) * var(--hour));
-  padding: 2px;
+  padding: 1.5px;
 }
 
 .block {
+  /* The rounded end of a stone, as wide as it is cut out of the picture (74 of 204px). */
+  --end: 22px;
+  position: relative;
+  isolation: isolate;
   display: block;
   width: 100%;
   height: 100%;
-  padding: 6px 3px 6px 4px;
-  border-radius: 14px;
+  padding: 9px 2px 7px 6px;
+  border-radius: 18px;
+  color: #fff;
   text-align: left;
   transition:
     transform 200ms,
     opacity 200ms;
+}
+.block::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border: var(--end) solid transparent;
+  border-image: var(--key) 74 fill / var(--end) stretch;
+  border-radius: var(--end);
+  /* Between pixels the nine parts of the picture leave hairlines; the same colour lies below. */
+  background: var(--face, var(--c));
+  filter: drop-shadow(0 2px 3px rgb(20 24 40 / 0.16));
+}
+.block[data-light] {
+  color: oklch(from var(--c) 0.24 0.065 h);
+}
+.block[data-past] {
+  --face: #e5e7ed;
+  color: var(--color-fg-muted);
+}
+.block[data-past]::before {
+  border-image-source: url("/arch/key-plain.webp");
+}
+html[data-theme="dark"] .block[data-past] {
+  --face: #434448;
+  color: #c9cbd1;
+}
+html[data-theme="dark"] .block[data-past]::before {
+  border-image-source: url("/arch/key-plain-dark.webp");
 }
 .block:active {
   opacity: 0.65;
@@ -115,8 +149,8 @@
   transition-duration: 0s;
 }
 .block[data-open] {
-  padding: 8px 3px 8px 9px;
-  border-radius: 18px;
+  --end: 27px;
+  padding: 10px 2px 8px 10px;
 }
 .block[data-narrow] {
   padding-inline: 3px;
@@ -152,9 +186,9 @@
   line-height: 18px;
 }
 .meta {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 450;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.055em;
   line-height: 16px;
 }
 .column > .nowLine {
@@ -171,6 +205,13 @@
   .block[data-open]:not([data-narrow]) .name {
     font-size: 14px;
   }
+  .block[data-open] {
+    padding: 10px 0 8px 9px;
+  }
+  .name,
+  .meta {
+    font-size: 11px;
+  }
 }
 .end {
   display: none;
@@ -183,12 +224,13 @@
     --hour: max(var(--hour-min), 60px);
   }
   .block {
-    padding: 10px 11px;
-    border-radius: 18px;
+    --end: 30px;
+    padding: 13px 12px;
+    border-radius: 24px;
   }
   .block[data-open] {
-    padding: 12px 15px;
-    border-radius: 22px;
+    --end: 34px;
+    padding: 13px 17px 11px;
   }
   .name {
     font-size: 14px;
