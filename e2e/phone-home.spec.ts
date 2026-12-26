@@ -92,3 +92,20 @@ test("한 주는 아치 일곱 개이고, 하나를 누르면 그날이 열린�
   await expect(table.getByRole("heading", { name: "화요일 일정 3개" })).toBeVisible();
   await expect(table.getByRole("button", { name: /^동아리 모임, 18:00/ })).toBeVisible();
 });
+
+test("브라우저 막대가 보이는 짧은 화면에서도 다음 일정 버튼이 입력 줄에 가리지 않는다", async ({
+  page,
+}) => {
+  test.skip(page.viewportSize()!.width >= 768, "휴대폰에서만 입력 줄이 떠 있다");
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto("/dev/campus-preview?demo=today");
+  const action = page.getByRole("link", { name: "일정 보기" }).first();
+  await expect(action).toBeVisible();
+  const entry = page.getByPlaceholder("일정이나 할 일 적기");
+  await expect
+    .poll(async () => {
+      const [a, b] = await Promise.all([action.boundingBox(), entry.boundingBox()]);
+      return a && b ? a.y + a.height < b.y : false;
+    })
+    .toBe(true);
+});

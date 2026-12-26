@@ -219,9 +219,13 @@ function homeDemoEvents(): EventView[] {
   ];
 }
 
-/** A student's full week for `?demo=week`: 4, 3, 5, 7, 11, 0 and 2 plans, Monday to Sunday. */
-function homeDemoWeek(now: Date): EventView[] {
+/**
+ * A student's full week for `?demo=week`: 4, 3, 5, 7, 11, 0 and 2 plans, Monday to Sunday.
+ * `?demo=today` fills today instead, so the arch has colour whichever day it is opened.
+ */
+function homeDemoWeek(now: Date, fillToday = false): EventView[] {
   const monday = weekDateKeys(now)[0];
+  const today = weekDateKeys(now).indexOf(kstDateKey(now));
   const plan = (
     day: number,
     title: string,
@@ -243,7 +247,7 @@ function homeDemoWeek(now: Date): EventView[] {
     startsAt: kstDateKeyToIso(addDaysToDateKey(monday, day), from),
     endsAt: to && kstDateKeyToIso(addDaysToDateKey(monday, day), to),
   });
-  return [
+  const week = [
     plan(0, "헬스장", "17:00", "18:00", "체육관", "etc", "#5dcce2"),
     plan(0, "카페 알바", "19:00", "22:00", "정문 앞", "etc", "#f8a650"),
     plan(1, "동아리 모임", "18:00", "20:00", "학생회관 2층", "etc", "#f290c0"),
@@ -266,6 +270,15 @@ function homeDemoWeek(now: Date): EventView[] {
     plan(4, "독후감", "23:59", null, null, "assignment", "#f67878"),
     plan(6, "장보기", "14:00", "15:00", "집 앞", "etc", "#f4d25c"),
     plan(6, "운영체제 스터디", "19:00", "21:00", "스터디룸 B", "etc", "#5dcce2"),
+  ];
+  if (!fillToday) return week;
+  return [
+    ...week.filter((event) => !event.id.startsWith(`week-${today}-`)),
+    plan(today, "헬스장", "10:00", "11:00", "체육관", "etc", "#5dcce2"),
+    plan(today, "팀플 회의", "15:00", "16:00", "중앙도서관 3층", "etc", "#61d19a"),
+    plan(today, "저녁 약속", "18:30", "20:00", "홍대입구역", "etc", "#f4d25c"),
+    plan(today, "카페 알바", "20:30", "22:30", "정문 앞", "etc", "#f8a650"),
+    plan(today, "스택 보고서", "23:59", null, null, "assignment", "#6d98f5"),
   ];
 }
 
@@ -389,7 +402,7 @@ export default async function CampusPreviewPage({
   if (process.env.NODE_ENV === "production" && process.env.VERCEL_ENV !== "preview") notFound();
   const params = await searchParams;
   const view = params.view;
-  const demo = params.demo === "1" || params.demo === "week";
+  const demo = ["1", "week", "today"].includes(params.demo ?? "");
   const now = params.at ? new Date(params.at) : new Date();
   if (view === "tool-conversations") {
     return (
@@ -727,15 +740,20 @@ export default async function CampusPreviewPage({
       <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
         <div className={styles.page}>
           <div className={styles.container}>
-            <p className="text-[11px] text-[var(--color-apple-muted)]">
-              개발용 화면 확인 · 예시 데이터
-            </p>
+            {/* Out of sight, so the home is measured at its real height. */}
+            <p className="sr-only">개발용 화면 확인, 예시 데이터</p>
             <DashboardClient
               initialNow={now.toISOString()}
               courses={courses}
               progress={previewProgress}
               hasTimetable
-              events={params.demo === "week" ? homeDemoWeek(now) : demo ? homeDemoEvents() : []}
+              events={
+                params.demo === "week" || params.demo === "today"
+                  ? homeDemoWeek(now, params.demo === "today")
+                  : demo
+                    ? homeDemoEvents()
+                    : []
+              }
               memory={demo ? homeDemoMemory : { courses: [], totalCards: 0, totalDue: 0 }}
             />
           </div>
