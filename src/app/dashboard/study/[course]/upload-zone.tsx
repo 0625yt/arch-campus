@@ -653,7 +653,7 @@ export function UploadZone({
                   onClick={(e) => e.stopPropagation()}
                   className={plain.button}
                 >
-                  {courseId ? "강의로 돌아가기 →" : "자료 목록 보기 →"}
+                  {courseId ? "강의로 돌아가기" : "자료 목록 보기"}
                 </Link>
               )}
               <button
@@ -803,14 +803,14 @@ export function UploadZone({
                     aria-pressed={active}
                     className={cn(
                       "flex h-full w-full flex-col items-start gap-1 rounded-[20px] px-4 py-3.5 text-left transition-colors",
-                      active ? "bg-[#2f63f0] text-white" : "bg-group text-fg active:opacity-65",
+                      active ? "bg-action text-on-action" : "bg-group text-fg active:opacity-65",
                     )}
                   >
                     <span className="text-[17px] wght-620">{label}</span>
                     <span
                       className={cn(
                         "text-[14px] leading-[1.4]",
-                        active ? "text-white/85" : "text-sub",
+                        active ? "text-on-action/80" : "text-sub",
                       )}
                     >
                       {subtitle}
@@ -867,7 +867,7 @@ export function UploadZone({
                             <span
                               className={cn(
                                 "text-[13px] wght-450",
-                                active ? "text-white/85" : "text-sub",
+                                active ? "text-on-action/80" : "text-sub",
                               )}
                             >
                               {subtitle}

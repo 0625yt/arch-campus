@@ -67,7 +67,7 @@ export default async function ExamCramPage() {
       <ToolWorkbench tool="exam-cram" materials={materials}>
         <ToolHead
           tool="exam-cram"
-          title="시험 벼락치기"
+          title="벼락치기 학습 계획"
           sub="남은 시간에 맞춰 공부 순서와 점검 질문을 정리해요"
         />
         <div className="fade-up">

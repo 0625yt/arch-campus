@@ -208,11 +208,17 @@
   color: var(--color-accent);
 }
 .management summary {
-  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   min-height: 44px;
-  align-content: center;
+  cursor: pointer;
+  list-style: none;
   font-size: 13px;
   color: var(--color-fg-muted);
+}
+.management summary::-webkit-details-marker {
+  display: none;
 }
 
 .side {

@@ -174,7 +174,11 @@ export function SubmissionReviewForm({
             {error}
           </p>
         )}
-        <button type="submit" disabled={busy || !valid || !canReview} className={form.go}>
+        <button
+          type="submit"
+          disabled={busy || !valid || !canReview}
+          className={`${form.go} max-sm:w-full`}
+        >
           {busy ? <SoftLoader size={16} /> : <ClipboardCheck size={16} aria-hidden />}
           {busy ? "조건과 본문 대조 중…" : "제출 전 점검"}
         </button>

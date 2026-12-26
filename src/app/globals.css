@@ -31,8 +31,8 @@
   /* 액센트 — 코발트 블루 (학생 거부감 적음, AI 흔한 인디고/바이올렛 회피) */
   --color-accent: #1d4ed8;
   /* The one filled button per area: ink on paper, paper on ink. */
-  --color-action: #2f63f0;
-  --color-on-action: #ffffff;
+  --color-action: #6d98f5;
+  --color-on-action: #06184a;
   /* Shadowless groups on white paper, and the tiles and pills that sit inside them. */
   --color-group: #f6f6f7;
   --color-tile: #ffffff;
@@ -237,6 +237,7 @@ html[data-theme="dark"] {
   --color-day-cell: #1b1f2a;
   --color-apple-action-soft: rgba(98, 168, 255, 0.14);
   --color-accent-soft: rgba(121, 179, 255, 0.16);
+  --color-highlight: #26334d;
   --color-apple-action-hover: #7ab7ff;
   --color-apple-action: #62a8ff;
 
@@ -935,6 +936,9 @@ body {
      headings, <strong> and Tailwind font-semibold to regular weight. The
      variable font maps font-weight to its wght axis by itself (45–920). */
   letter-spacing: -0.011em;
+  /* Korean breaks between words, never inside one. A long URL may still break. */
+  word-break: keep-all;
+  overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;

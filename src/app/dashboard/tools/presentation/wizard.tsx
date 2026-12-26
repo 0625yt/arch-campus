@@ -1037,7 +1037,12 @@ function PrimaryButton({
   disabled?: boolean;
 }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className={form.go}>
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={`${form.go} max-sm:flex-1`}
+    >
       {children}
     </button>
   );

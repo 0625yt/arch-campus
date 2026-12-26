@@ -531,7 +531,7 @@ export function ExamCramResultCard({
         </h2>
         {onRestart && (
           <div className="mt-7">
-            <PrimaryButton onClick={onRestart}>다시 시도 →</PrimaryButton>
+            <PrimaryButton onClick={onRestart}>다시 시도</PrimaryButton>
           </div>
         )}
       </div>
@@ -711,7 +711,9 @@ function Field({
     <label htmlFor={controlId} className="flex flex-col gap-2.5">
       <span className="flex items-center gap-1.5 text-[16px] wght-620 text-fg">
         {label}
-        {required && <span className="text-[var(--color-urgent-strong)]">*</span>}
+        {required && (
+          <span className="text-[13px] wght-560 text-[var(--color-urgent-strong)]">필수</span>
+        )}
       </span>
       {isValidElement(children)
         ? cloneElement(children as ReactElement<{ id?: string }>, { id: controlId })
@@ -730,7 +732,12 @@ function PrimaryButton({
   disabled?: boolean;
 }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className={form.go}>
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={`${form.go} max-sm:flex-1`}
+    >
       {children}
     </button>
   );
@@ -780,7 +787,7 @@ function CheckBox({ checked }: { checked: boolean }) {
 }
 
 function Spinner() {
-  return <SoftLoader size={12} className="text-white" />;
+  return <SoftLoader size={12} />;
 }
 
 function PriorityBadge({ priority }: { priority: "high" | "mid" | "low" }) {

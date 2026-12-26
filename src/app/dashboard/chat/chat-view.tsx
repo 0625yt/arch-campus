@@ -302,7 +302,7 @@ function EmptyHint({ onPick }: { onPick: (q: string) => void }) {
 function UserBubble({ text }: { text: string }) {
   return (
     <div className="flex justify-end">
-      <div className="max-w-[88%] whitespace-pre-wrap break-words rounded-[22px] bg-[#2f63f0] px-4 py-3 text-[16px] leading-[1.55] wght-450 text-white sm:max-w-[78%]">
+      <div className="max-w-[88%] whitespace-pre-wrap break-words rounded-[22px] bg-action px-4 py-3 text-[16px] leading-[1.55] wght-450 text-on-action sm:max-w-[78%]">
         {text}
       </div>
     </div>

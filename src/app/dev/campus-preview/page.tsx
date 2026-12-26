@@ -517,7 +517,7 @@ export default async function CampusPreviewPage({
                   id: "preview-activity",
                   kind: "summarize",
                   kindLabel: "요약",
-                  title: "자료구조 · 스택과 큐",
+                  title: "스택과 큐",
                   detail: "핵심 개념을 다시 살펴보세요",
                   createdAt: "2026-09-10T00:00:00Z",
                   href: "/dashboard/study/자료구조",

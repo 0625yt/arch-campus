@@ -286,8 +286,11 @@
 }
 .formActions button:last-child,
 .empty button {
-  background: linear-gradient(#3e6ff2, #2f63f0);
-  color: #fff;
+  background: linear-gradient(
+    var(--color-action),
+    color-mix(in oklab, var(--color-action), black 7%)
+  );
+  color: var(--color-on-action);
 }
 .formError {
   color: var(--color-urgent-strong);

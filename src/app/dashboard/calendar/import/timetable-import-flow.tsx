@@ -829,7 +829,6 @@ function ReviewSection({
           className={plain.main}
         >
           {keepIds.size === 0 ? "등록할 강의를 골라주세요" : `${keepIds.size}개 강의 등록`}
-          {keepIds.size > 0 && <span>→</span>}
         </button>
       </div>
     </div>

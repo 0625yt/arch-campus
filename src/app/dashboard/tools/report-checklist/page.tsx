@@ -18,7 +18,7 @@ export default async function ReportChecklistPage() {
       <ToolWorkbench tool="report-checklist">
         <ToolHead
           tool="report-checklist"
-          title="교수 요구사항 체크"
+          title="교수 요구사항 확인"
           sub="공지에서 분량, 형식, 마감을 뽑아요. 본문은 직접 써요"
         />
         <div className="fade-up">

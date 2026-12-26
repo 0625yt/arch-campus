@@ -86,10 +86,8 @@ export function DashboardClient({
     [courses],
   );
   const upcoming = useMemo(
-    () =>
-      buildDeadlines(events, now, 6)
-        .filter((item) => item.days > 0) // Today's already sit in the list above.
-        .slice(0, 3),
+    // Today's already sit in the arch above.
+    () => buildDeadlines(events, now, 3, { afterToday: true }),
     [events, now],
   );
 

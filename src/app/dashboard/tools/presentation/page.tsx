@@ -49,7 +49,7 @@ export default async function PresentationWizardPage() {
       <ToolWorkbench tool="presentation" materials={materials} ownerId={ownerId}>
         <ToolHead
           tool="presentation"
-          title="발표 준비"
+          title="발표자료 구조화"
           sub="슬라이드, 발표자 노트, 예상 질문을 준비해요"
         />
         <div className="fade-up">

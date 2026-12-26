@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import plain from "@/components/plain.module.css";
 import form from "@/components/tool-form.module.css";
+import { studentMessage } from "@/lib/student-error";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
 /**
@@ -36,7 +37,7 @@ export function MfaSection({ className }: { className?: string }) {
     (async () => {
       const { data, error } = await supabase.auth.mfa.listFactors();
       if (error) {
-        setError(error.message);
+        setError(studentMessage(error, "2단계 인증 상태를 불러오지 못했어요. 새로고침해 주세요."));
         setStatus("off");
         return;
       }
@@ -54,7 +55,9 @@ export function MfaSection({ className }: { className?: string }) {
     setError(null);
     const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp" });
     if (error) {
-      setError(error.message);
+      setError(
+        studentMessage(error, "2단계 인증을 시작하지 못했어요. 잠시 후 다시 시도해 주세요."),
+      );
       return;
     }
     setFactorId(data.id);
@@ -62,7 +65,7 @@ export function MfaSection({ className }: { className?: string }) {
     // 정상 SVG는 <svg ...><rect/></svg> 형태만 포함.
     const rawSvg = data.totp.qr_code;
     if (/<\s*script/i.test(rawSvg) || /on\w+\s*=/i.test(rawSvg)) {
-      setError("QR 응답이 신뢰할 수 없는 형식이에요. Supabase 측 점검 필요.");
+      setError("QR 코드를 안전하게 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
       return;
     }
     setQrSvg(rawSvg);
@@ -76,7 +79,7 @@ export function MfaSection({ className }: { className?: string }) {
     setStatus("verifying");
     const ch = await supabase.auth.mfa.challenge({ factorId });
     if (ch.error) {
-      setError(ch.error.message);
+      setError(studentMessage(ch.error, "확인하지 못했어요. 잠시 후 다시 시도해 주세요."));
       setStatus("enrolling");
       return;
     }
@@ -86,7 +89,7 @@ export function MfaSection({ className }: { className?: string }) {
       code: code.trim(),
     });
     if (v.error) {
-      setError(v.error.message);
+      setError(studentMessage(v.error, "코드가 맞지 않아요. 인증 앱의 새 코드를 입력해 주세요."));
       setStatus("enrolling");
       return;
     }
@@ -100,7 +103,7 @@ export function MfaSection({ className }: { className?: string }) {
     if (!factorId) return;
     const { error } = await supabase.auth.mfa.unenroll({ factorId });
     if (error) {
-      setError(error.message);
+      setError(studentMessage(error, "2단계 인증을 끄지 못했어요. 잠시 후 다시 시도해 주세요."));
       return;
     }
     setFactorId(null);

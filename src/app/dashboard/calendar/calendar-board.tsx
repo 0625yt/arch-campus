@@ -4,6 +4,8 @@ import {
   ArrowDownUp,
   CalendarDays,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Mic,
   Plus,
   Search,
@@ -894,7 +896,7 @@ export function CalendarBoard({
           </h1>
           <div className="flex shrink-0 items-center sm:ml-auto sm:gap-1">
             <NavButton onClick={() => navigate(-1)} aria-label={`이전 ${scaleLabel(scale)}`}>
-              ‹
+              <ChevronLeft size={19} aria-hidden />
             </NavButton>
             <button
               type="button"
@@ -905,7 +907,7 @@ export function CalendarBoard({
               오늘
             </button>
             <NavButton onClick={() => navigate(1)} aria-label={`다음 ${scaleLabel(scale)}`}>
-              ›
+              <ChevronRight size={19} aria-hidden />
             </NavButton>
             <button
               type="button"
@@ -2012,7 +2014,7 @@ function DayCell({
             cell.isToday
               ? "bg-action wght-620 text-on-action"
               : !cell.inMonth
-                ? "text-fg-muted opacity-55"
+                ? "text-fg-muted"
                 : cell.date.getUTCDay() === 0
                   ? "text-[var(--color-urgent-strong)]"
                   : "text-fg"
@@ -2461,7 +2463,7 @@ function EventDetailPanel({
   const headlineParts: string[] = [];
   if (dDayLabel) headlineParts.push(dDayLabel);
   if (event.courseName) headlineParts.push(event.courseName);
-  const headline = headlineParts.join(" · ");
+  const headline = headlineParts.join(" ");
   const action = studyAction(event);
 
   return (

@@ -37,12 +37,19 @@
   background: var(--color-group);
 }
 .range button {
+  position: relative;
   min-height: 38px;
-  padding: 0 13px;
+  padding: 0 14px;
   border-radius: 12px;
   color: var(--color-sub);
   font-size: 14px;
   font-weight: 500;
+}
+/* The finger gets 44px without making the switch taller. */
+.range button::after {
+  position: absolute;
+  inset: -4px 0;
+  content: "";
 }
 .range [aria-pressed="true"] {
   background: var(--color-tile);

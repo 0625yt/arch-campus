@@ -34,7 +34,7 @@ export default async function QuizReviewPage({
             eyebrowColor="var(--color-apple-success)"
             title="이 묶음은 오늘 다 봤어요"
             sub="답을 떠올린 난이도에 맞춰 다음 복습일에 다시 보여드릴게요."
-            ctaPrimary={{ href: "/dashboard/review", label: "복습 목록으로 →", tone: "primary" }}
+            ctaPrimary={{ href: "/dashboard/review", label: "복습 목록으로", tone: "primary" }}
           />
         </div>
       </AppleShell>
@@ -47,7 +47,7 @@ export default async function QuizReviewPage({
     <AppleShell pb="tall">
       <header className="mb-6 flex items-baseline justify-between gap-3 fade-up">
         <BackLink href="/dashboard/review" label="오늘의 복습" />
-        <span className="text-[11px] wght-620 text-[var(--color-apple-action)]">
+        <span className="text-[13px] wght-620 text-[var(--color-apple-action)]">
           지금 {quiz.questions.length}문제
         </span>
       </header>

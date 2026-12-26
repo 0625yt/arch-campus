@@ -157,7 +157,7 @@
 }
 .workspace button:focus-visible,
 .workspace a:focus-visible {
-  outline: 2px solid #2f63f0;
+  outline: 2px solid var(--color-action);
   outline-offset: 3px;
 }
 .loading {
@@ -339,7 +339,7 @@
   background: color-mix(in oklab, var(--color-fg) 9%, var(--color-bg));
 }
 .stones > span[data-done] {
-  background: linear-gradient(#4c79f4, #2f63f0);
+  background: var(--color-action);
 }
 .schedule {
   list-style: none;

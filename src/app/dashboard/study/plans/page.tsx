@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppleShell } from "@/components/apple-shell";
-import { PageHeader } from "@/components/page-header";
+import { BackLink, PageHeader } from "@/components/page-header";
 import { StudyWorkspacePanel } from "@/components/study-workspace";
 import { tryGetOwnerId } from "@/lib/auth";
 
@@ -12,9 +11,7 @@ export default async function StudyPlansPage() {
   return (
     <AppleShell>
       <header className="mb-6">
-        <Link href="/dashboard/today" className="text-[15px] text-sub">
-          오늘의 공부
-        </Link>
+        <BackLink href="/dashboard/study" label="공부" />
         <PageHeader
           className="mt-3"
           title="시험 준비실"

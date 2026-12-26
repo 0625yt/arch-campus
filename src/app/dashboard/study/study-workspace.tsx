@@ -9,6 +9,7 @@ import {
   FileUp,
   RotateCcw,
   Search,
+  Settings2,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -334,7 +335,10 @@ export function StudyWorkspace({
             </Link>
             {selectedTerm && visibleSemesterCount > 0 && filter !== "personal" && (
               <details className={s.management}>
-                <summary>학기 관리</summary>
+                <summary>
+                  <Settings2 size={15} aria-hidden />
+                  학기 관리
+                </summary>
                 <button
                   type="button"
                   className="min-h-11 rounded-[16px] px-2 text-xs text-fg-muted hover:bg-surface-strong hover:text-[var(--color-urgent-strong)]"

@@ -72,7 +72,7 @@ export function MorningDigestSettings() {
             disabled={busy}
             onClick={() => save({ enabled: !value.enabled, hour: value.hour })}
             className={`relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors disabled:opacity-50 ${
-              value.enabled ? "bg-[#2f63f0]" : "bg-fg/15"
+              value.enabled ? "bg-action" : "bg-fg/15"
             }`}
           >
             <span

@@ -142,17 +142,17 @@
   display: flex;
   gap: 4px;
   margin: 12px 0 4px;
-  padding: 3px;
-  border-radius: 21px;
-  background: var(--color-surface-strong);
+  padding: 4px;
+  border-radius: 20px;
+  background: var(--color-group);
 }
 .periods a {
   flex: 1;
   display: grid;
   place-items: center;
-  min-height: 36px;
-  border-radius: 18px;
-  font-size: 14px;
+  min-height: 44px;
+  border-radius: 16px;
+  font-size: 15px;
   font-weight: 500;
   color: var(--color-fg-muted);
   white-space: nowrap;
@@ -160,8 +160,7 @@
 .periods a[aria-current="page"] {
   background: var(--color-tile);
   color: var(--color-fg);
-  font-weight: 600;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+  font-weight: 620;
 }
 
 .reason b {
@@ -218,10 +217,10 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  min-height: 34px;
-  padding: 0 11px;
-  border-radius: 17px;
-  font-size: 13px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 16px;
+  font-size: 14px;
   color: var(--color-fg-muted);
   white-space: nowrap;
   transition:
@@ -229,9 +228,8 @@
     background 160ms;
 }
 .filters button[aria-pressed="true"] {
-  background: var(--color-fg);
-  color: var(--color-bg);
-  font-weight: 600;
+  color: var(--color-fg);
+  font-weight: 650;
 }
 .filters button[aria-pressed="false"]:hover {
   background: var(--color-surface-strong);
@@ -246,11 +244,11 @@
   align-items: center;
   gap: 8px;
   flex: 1 1 160px;
-  min-height: 38px;
-  padding-inline: 12px;
+  min-height: 48px;
+  padding-inline: 16px;
   color: var(--color-fg-muted);
-  background: var(--color-surface-strong);
-  border-radius: 19px;
+  background: var(--color-group);
+  border-radius: 18px;
 }
 .searchBox:focus-within {
   outline: 2px solid var(--color-accent);

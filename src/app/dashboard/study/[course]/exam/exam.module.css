@@ -171,12 +171,15 @@
 }
 .section .primary,
 .primaryLink {
-  background: linear-gradient(#2f63f0, #2a59dc);
-  color: #fff;
+  background: linear-gradient(
+    var(--color-action),
+    color-mix(in oklab, var(--color-action), black 7%)
+  );
+  color: var(--color-on-action);
 }
 .section .primary:disabled {
-  background: color-mix(in oklab, #2f63f0 14%, var(--color-bg));
-  color: color-mix(in oklab, #2f63f0 78%, var(--color-fg));
+  background: color-mix(in oklab, var(--color-action) 14%, var(--color-bg));
+  color: color-mix(in oklab, var(--color-action) 78%, var(--color-fg));
   opacity: 1;
 }
 .section .quietButton {
@@ -568,7 +571,7 @@
   flex: none;
   inline-size: 24px;
   block-size: 24px;
-  accent-color: #2f63f0;
+  accent-color: var(--color-action);
 }
 .item .remove,
 .section .error {
@@ -866,10 +869,10 @@
   content: "";
 }
 .progress li[data-state="done"]::before {
-  background: #2f63f0;
+  background: var(--color-action);
 }
 .progress li[data-state="current"]::before {
-  background: color-mix(in oklab, #2f63f0 45%, var(--color-bg));
+  background: color-mix(in oklab, var(--color-action) 45%, var(--color-bg));
 }
 .progressLabel {
   display: inline-flex;

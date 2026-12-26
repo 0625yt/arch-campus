@@ -445,7 +445,9 @@ function CardInner({
           </span>
           <span>{TYPE_LABEL[material.type]}</span>
           {material.pageCount != null && <span>{material.pageCount}쪽</span>}
-          <time dateTime={material.uploadedAt}>{formatRelative(material.uploadedAt)}</time>
+          <time dateTime={material.uploadedAt} suppressHydrationWarning>
+            {formatRelative(material.uploadedAt)}
+          </time>
         </span>
       </span>
       {!selectMode && (

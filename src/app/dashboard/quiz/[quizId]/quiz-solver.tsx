@@ -706,7 +706,7 @@ function SolveSection({
             className="mt-5 h-2 overflow-hidden rounded-full bg-[var(--color-apple-pearl)]"
           >
             <div
-              className="h-full rounded-full bg-[#2f63f0] transition-[width] duration-500 ease-out"
+              className="h-full rounded-full bg-action transition-[width] duration-500 ease-out"
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -805,7 +805,7 @@ function SolveSection({
                   href={`/dashboard/study/${quiz.courseId}/${source.id}`}
                 >
                   {source.title}
-                  {source.page ? ` · ${source.page}쪽` : ""}
+                  {source.page ? `, ${source.page}쪽` : ""}
                 </Link>
               ))}
             </div>
@@ -1137,7 +1137,7 @@ function GradeFeedback({
         )}
         {graded.partial && (
           <span
-            className="ml-auto inline-flex items-center rounded-full bg-white/70 px-2 py-0.5 text-[11px] wght-620 tabular-nums text-[var(--color-apple-muted)]"
+            className="ml-auto inline-flex items-center rounded-full bg-white/70 px-2 py-0.5 text-[13px] wght-620 tabular-nums text-[var(--color-apple-muted)]"
             style={{ letterSpacing: "-0.012em" }}
           >
             {graded.partial.matchedParts.length}/{graded.partial.requiredCount} 맞음
@@ -1176,7 +1176,7 @@ function GradeFeedback({
       {/* 오답 이유 — "왜 틀렸는지"를 모범 답안보다 먼저. */}
       {!graded.correct && graded.whyWrong && (
         <div className="mt-3">
-          <p className="text-[11px] wght-560 text-[var(--color-urgent-strong)]">왜 틀렸나요</p>
+          <p className="text-[13px] wght-560 text-[var(--color-urgent-strong)]">왜 틀렸나요</p>
           <p
             className="mt-1.5 text-[13.5px] leading-[1.6] wght-450 text-[var(--color-apple-ink)]"
             style={{ letterSpacing: "-0.012em" }}
@@ -1188,7 +1188,7 @@ function GradeFeedback({
 
       {graded.kind !== "multiple-choice" && (
         <div className="mt-3">
-          <p className="text-[11px] wght-560 text-[var(--color-apple-muted)]">모범 답안</p>
+          <p className="text-[13px] wght-560 text-[var(--color-apple-muted)]">모범 답안</p>
           <p
             className="mt-1.5 text-[13.5px] leading-[1.6] wght-450 text-[var(--color-apple-ink)]"
             style={{ letterSpacing: "-0.012em" }}
@@ -1210,7 +1210,7 @@ function GradeFeedback({
 
       {graded.explanation && (
         <div className="mt-3">
-          <p className="text-[11px] wght-560 text-[var(--color-apple-muted)]">풀이</p>
+          <p className="text-[13px] wght-560 text-[var(--color-apple-muted)]">풀이</p>
           <PaperSolution steps={graded.steps} trap={graded.trap} />
           <div
             className="mt-1.5 text-[13.5px] leading-[1.6] wght-450 text-[var(--color-apple-ink)]"
@@ -1223,8 +1223,8 @@ function GradeFeedback({
 
       {graded.evidence && (
         <div className="mt-3 rounded-[12px] bg-white/70 px-3 py-2.5">
-          <p className="text-[11px] wght-560 text-[var(--color-apple-muted)]">
-            자료 근거{graded.evidencePage ? ` · p.${graded.evidencePage}` : ""}
+          <p className="text-[13px] wght-560 text-[var(--color-apple-muted)]">
+            자료 근거{graded.evidencePage ? `, ${graded.evidencePage}쪽` : ""}
           </p>
           <p
             className="mt-1.5 text-[12.5px] leading-[1.55] wght-450 text-[var(--color-apple-muted)]"
@@ -1237,7 +1237,7 @@ function GradeFeedback({
 
       {graded.gradingNote && (
         <p
-          className="mt-3 text-[11.5px] leading-[1.55] wght-450 text-[var(--color-apple-muted)]"
+          className="mt-3 text-[13px] leading-[1.55] wght-450 text-[var(--color-apple-muted)]"
           style={{ letterSpacing: "-0.012em" }}
         >
           {graded.gradingNote}
@@ -1301,7 +1301,7 @@ function ReviewRatingControl({
         <span className="text-[13px] wght-560 text-[var(--color-apple-ink)]">
           기억 난이도 고르기
         </span>
-        <span className="text-[11.5px] text-[var(--color-apple-muted)]">
+        <span className="text-[13px] text-[var(--color-apple-muted)]">
           {correct ? "다음 복습 간격을 정해요 ›" : "틀렸다면 ‘다시’를 권장해요 ›"}
         </span>
       </button>
@@ -1314,7 +1314,7 @@ function ReviewRatingControl({
         <p className="text-[13px] wght-620 text-[var(--color-apple-ink)]">
           {selectedOption ? `기억 난이도 ${selectedOption.label}` : "답을 떠올리기 어땠나요?"}
         </p>
-        <p className="text-[11.5px] text-[var(--color-apple-muted)]">
+        <p className="text-[13px] text-[var(--color-apple-muted)]">
           {selected
             ? "다음 복습 일정에 반영했어요"
             : correct
@@ -1344,7 +1344,7 @@ function ReviewRatingControl({
         </div>
       )}
       {ratingError && (
-        <p className="mt-2 px-1 text-[11.5px] text-[var(--color-urgent-strong)]">{ratingError}</p>
+        <p className="mt-2 px-1 text-[13px] text-[var(--color-urgent-strong)]">{ratingError}</p>
       )}
     </div>
   );
@@ -1427,7 +1427,7 @@ function StepMinimapMobile({
         className="mt-1 h-[6px] overflow-hidden rounded-full bg-group"
       >
         <div
-          className="h-full rounded-full bg-[#2f63f0] transition-[width] duration-500 ease-out"
+          className="h-full rounded-full bg-action transition-[width] duration-500 ease-out"
           style={{ width: `${progress}%` }}
         />
       </div>

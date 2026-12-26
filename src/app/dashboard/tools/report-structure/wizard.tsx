@@ -718,7 +718,7 @@ export function ReportStructureResultCard({
         </h2>
         {onRestart && (
           <div className="mt-7">
-            <SecondaryButton onClick={onRestart}>다시 시도 →</SecondaryButton>
+            <SecondaryButton onClick={onRestart}>다시 시도</SecondaryButton>
           </div>
         )}
       </div>
@@ -970,7 +970,12 @@ function PrimaryButton({
   disabled?: boolean;
 }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className={form.go}>
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={`${form.go} max-sm:flex-1`}
+    >
       {children}
     </button>
   );

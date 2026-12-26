@@ -22,11 +22,11 @@
   transition: background-color 300ms;
 }
 .step[data-state="done"]::before {
-  background: var(--tone, #2f63f0);
+  background: var(--tone, var(--color-action));
 }
 /* The step you are on is the same stone, not yet set. */
 .step[data-state="now"]::before {
-  background: color-mix(in oklab, var(--tone, #2f63f0) 45%, var(--color-bg));
+  background: color-mix(in oklab, var(--tone, var(--color-action)) 45%, var(--color-bg));
 }
 .step:not([data-state="todo"]) {
   color: var(--color-fg);

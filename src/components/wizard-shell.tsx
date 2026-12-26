@@ -19,7 +19,7 @@ export function WizardWatermark({ modelText }: { modelText?: string | null }) {
     : `${WATERMARK} 본인이 다시 검토·수정해야 학습이 완성돼요.`;
   return (
     <p
-      className="mt-2 text-[11px] wght-450 italic leading-[1.55] text-[var(--color-apple-muted)]"
+      className="mt-2 text-[13px] wght-450 leading-[1.55] text-[var(--color-apple-muted)]"
       style={{ letterSpacing: "-0.012em" }}
     >
       {safe}

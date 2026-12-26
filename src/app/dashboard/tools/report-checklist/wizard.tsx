@@ -275,7 +275,7 @@ export function ReportChecklistResultCard({
         </h2>
         {onRestart && (
           <div className="mt-7">
-            <PrimaryButton onClick={onRestart}>다시 입력 →</PrimaryButton>
+            <PrimaryButton onClick={onRestart}>다시 입력</PrimaryButton>
           </div>
         )}
       </div>
@@ -436,7 +436,7 @@ export function ReportChecklistResultCard({
         <div className="flex-1">
           <WizardWatermark modelText={output.watermark} />
         </div>
-        {onRestart && <SecondaryButton onClick={onRestart}>다른 과제 →</SecondaryButton>}
+        {onRestart && <SecondaryButton onClick={onRestart}>다른 과제</SecondaryButton>}
       </div>
     </div>
   );
@@ -490,7 +490,9 @@ function Field({
     <label htmlFor={controlId} className="flex flex-col gap-2.5">
       <span className="flex items-center gap-1.5 text-[16px] wght-620 text-fg">
         {label}
-        {required && <span className="text-[var(--color-urgent-strong)]">*</span>}
+        {required && (
+          <span className="text-[13px] wght-560 text-[var(--color-urgent-strong)]">필수</span>
+        )}
       </span>
       {isValidElement(children)
         ? cloneElement(children as ReactElement<{ id?: string }>, { id: controlId })
@@ -509,7 +511,12 @@ function PrimaryButton({
   disabled?: boolean;
 }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className={form.go}>
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={`${form.go} max-sm:flex-1`}
+    >
       {children}
     </button>
   );
@@ -532,7 +539,7 @@ function SecondaryButton({
 }
 
 function Spinner() {
-  return <SoftLoader size={12} className="text-white" />;
+  return <SoftLoader size={12} />;
 }
 
 function WeightBadge({ weight }: { weight: ChecklistRequirementT["weight"] }) {

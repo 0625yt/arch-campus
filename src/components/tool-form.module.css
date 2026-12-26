@@ -55,7 +55,7 @@
 }
 .steps li[data-done]::before,
 .steps li[aria-current]::before {
-  background: var(--fill, #2f63f0);
+  background: var(--fill, var(--color-action));
 }
 .steps li[aria-current] {
   color: var(--color-fg);
@@ -96,7 +96,7 @@
   opacity: 1;
 }
 .field:focus-visible {
-  outline: 2px solid var(--fill, #2f63f0);
+  outline: 2px solid var(--fill, var(--color-action));
   outline-offset: 0;
 }
 textarea.field {
@@ -115,14 +115,14 @@ textarea.field {
   letter-spacing: -0.02em;
 }
 .choice:is([aria-pressed="true"], [aria-checked="true"], [data-on]) {
-  background: var(--fill, #2f63f0);
-  color: var(--ink, #fff);
+  background: var(--fill, var(--color-action));
+  color: var(--ink, var(--color-on-action));
 }
 .choice:is([aria-pressed="true"], [aria-checked="true"], [data-on]) * {
   color: inherit;
 }
 .choice:has(:focus-visible) {
-  outline: 2px solid var(--fill, #2f63f0);
+  outline: 2px solid var(--fill, var(--color-action));
   outline-offset: 2px;
 }
 
@@ -135,10 +135,10 @@ textarea.field {
   padding: 0 28px;
   border-radius: 20px;
   background: linear-gradient(
-    var(--fill, #2f63f0),
-    color-mix(in oklab, var(--fill, #2f63f0), black 7%)
+    var(--fill, var(--color-action)),
+    color-mix(in oklab, var(--fill, var(--color-action)), black 7%)
   );
-  color: var(--ink, #fff);
+  color: var(--ink, var(--color-on-action));
   font-size: 17px;
   font-weight: 620;
   letter-spacing: -0.025em;
@@ -146,8 +146,8 @@ textarea.field {
 }
 /* Not ready yet: the same stone, still pale. */
 .go:disabled {
-  background: color-mix(in oklab, var(--fill, #2f63f0) 13%, var(--color-bg));
-  color: color-mix(in oklab, var(--fill, #2f63f0) 45%, var(--color-sub));
+  background: color-mix(in oklab, var(--fill, var(--color-action)) 13%, var(--color-bg));
+  color: color-mix(in oklab, var(--fill, var(--color-action)) 45%, var(--color-sub));
   cursor: not-allowed;
 }
 .soft {

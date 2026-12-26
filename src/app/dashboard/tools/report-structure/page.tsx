@@ -49,7 +49,7 @@ export default async function ReportStructurePage() {
       <ToolWorkbench tool="report-structure" materials={materials} ownerId={ownerId}>
         <ToolHead
           tool="report-structure"
-          title="리포트 작성"
+          title="리포트 구조 설계"
           sub="글의 흐름을 잡고 Word로 이어서 써요"
         />
         <div className="fade-up">

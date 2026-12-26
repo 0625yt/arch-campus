@@ -214,7 +214,10 @@ function QuizCard({
             {quiz.courseName ?? "자료"}
           </p>
           {/* 시간 — ⋯ 버튼이 위에 떠 있으므로 오른쪽에 패딩 확보 */}
-          <span className="shrink-0 pr-7 text-[15px] wght-450 tabular-nums text-[var(--color-apple-muted)]">
+          <span
+            suppressHydrationWarning
+            className="shrink-0 pr-7 text-[15px] wght-450 tabular-nums text-[var(--color-apple-muted)]"
+          >
             {formatRelative(quiz.createdAt)}
           </span>
         </div>

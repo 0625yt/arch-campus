@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import plain from "@/components/plain.module.css";
+import { studentMessage } from "@/lib/student-error";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
 /**
@@ -25,7 +26,7 @@ export function SessionsSection({ className }: { className?: string }) {
     setError(null);
     const { error } = await supabase.auth.signOut({ scope: "global" });
     if (error) {
-      setError(error.message);
+      setError(studentMessage(error, "로그아웃하지 못했어요. 잠시 후 다시 시도해 주세요."));
       setBusy(false);
       return;
     }

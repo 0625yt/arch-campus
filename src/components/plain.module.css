@@ -48,7 +48,7 @@
   letter-spacing: -0.04em;
 }
 .meter {
-  --fill: #2f63f0;
+  --fill: var(--color-action);
   overflow: hidden;
   height: 10px;
   border-radius: 5px;
@@ -170,6 +170,7 @@
 .confirm {
   composes: go from "./tool-form.module.css";
   --fill: #d92d3a;
+  --ink: #fff;
   min-height: 46px;
   padding: 0 20px;
   border-radius: 17px;
@@ -213,12 +214,12 @@
 }
 .check input:checked,
 .tick:checked {
-  background-color: #2f63f0;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 9.5 3.4 3.4L14 6'/%3E%3C/svg%3E");
+  background-color: var(--color-action);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%2306184a' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 9.5 3.4 3.4L14 6'/%3E%3C/svg%3E");
 }
 .check input:focus-visible,
 .tick:focus-visible {
-  outline: 2px solid #2f63f0;
+  outline: 2px solid var(--color-action);
   outline-offset: 2px;
 }
 
@@ -243,15 +244,15 @@
 }
 .chip:is([aria-pressed="true"], [aria-current]),
 .chip:has(input:checked) {
-  background: #2f63f0;
-  color: #fff;
+  background: var(--color-action);
+  color: var(--color-on-action);
 }
 .chip:disabled {
   color: var(--color-sub);
   opacity: 0.55;
 }
 .chip:has(input:focus-visible) {
-  outline: 2px solid #2f63f0;
+  outline: 2px solid var(--color-action);
   outline-offset: 2px;
 }
 .plainButton {

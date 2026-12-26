@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Modal } from "@/components/modal";
@@ -60,10 +61,10 @@ export function AddPersonalButton({ variant = "primary" }: { variant?: "primary"
         className={
           variant === "primary"
             ? "inline-flex min-h-11 items-center gap-1 rounded-[16px] bg-action px-4 text-sm wght-560 text-on-action transition-opacity hover:opacity-90"
-            : "inline-flex min-h-11 items-center gap-1 rounded-[16px] px-2 text-xs wght-560 text-fg-muted transition-colors hover:bg-surface-strong hover:text-fg"
+            : "inline-flex min-h-11 items-center gap-1.5 rounded-[16px] text-[13px] text-fg-muted transition-colors hover:text-fg"
         }
       >
-        <span aria-hidden>+</span>
+        <Plus size={15} aria-hidden />
         주제 추가
       </button>
 
@@ -99,7 +100,7 @@ export function AddPersonalButton({ variant = "primary" }: { variant?: "primary"
             취소
           </button>
           <button type="button" onClick={handleCreate} disabled={!canSubmit} className={plain.main}>
-            {submitting ? "만드는 중…" : "주제 만들기 →"}
+            {submitting ? "만드는 중…" : "주제 만들기"}
           </button>
         </div>
       </Modal>

@@ -337,7 +337,7 @@ export function MaterialView({
                 </button>
                 <a
                   href="#generate"
-                  className="inline-flex min-h-11 flex-[1.4] items-center justify-center rounded-[18px] bg-[#2f63f0] px-4 text-[16px] wght-600 text-white"
+                  className="inline-flex min-h-11 flex-[1.4] items-center justify-center rounded-[18px] bg-action px-4 text-[16px] wght-600 text-on-action"
                 >
                   이 자료로 문제 만들기
                 </a>

@@ -909,7 +909,7 @@ export function AssignmentChat({
                       <li key={message.id}>
                         {message.role === "user" ? (
                           <div className="ml-auto max-w-[90%]">
-                            <p className="whitespace-pre-wrap break-words rounded-[22px] bg-[#2f63f0] px-5 py-3.5 text-[16px] leading-relaxed text-white">
+                            <p className="whitespace-pre-wrap break-words rounded-[22px] bg-action px-5 py-3.5 text-[16px] leading-relaxed text-on-action">
                               {message.content}
                             </p>
                             {message.state === "error" && (

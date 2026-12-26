@@ -42,7 +42,7 @@
 }
 /* The rule starts at the text, not under the icon. */
 .group > li + li .row::before,
-.group > .row::before {
+.group > .row + .row::before {
   position: absolute;
   top: 0;
   right: 0;
@@ -89,7 +89,7 @@
   font-weight: 550;
 }
 .rowEnd[data-soon] {
-  color: #d8313f;
+  color: #cb2634;
 }
 html[data-theme="dark"] .rowEnd[data-soon] {
   color: #ff7a85;

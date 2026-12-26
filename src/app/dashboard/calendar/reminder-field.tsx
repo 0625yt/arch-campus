@@ -40,7 +40,7 @@ export function ReminderField({
         ))}
       </select>
       {value !== null && (
-        <p className="mt-1 text-[11px] leading-[1.5] text-[var(--color-apple-muted)]">
+        <p className="mt-1 text-[13px] leading-[1.5] text-[var(--color-apple-muted)]">
           <Link href="/dashboard/settings" className="underline underline-offset-2">
             설정에서 이 브라우저 알림을 켜 주세요.
           </Link>

@@ -68,8 +68,8 @@
   font-weight: 620;
 }
 .choice[data-state="picked"] {
-  background: #2f63f0;
-  color: #fff;
+  background: var(--color-action);
+  color: var(--color-on-action);
 }
 .choice[data-state="right"] {
   background: #0a7f5a;

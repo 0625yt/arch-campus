@@ -315,12 +315,19 @@ export interface Deadline {
 const WEEKDAY_KO = ["일", "월", "화", "수", "목", "금", "토"];
 
 /** The next exams, assignments and presentations (today included). */
-export function buildDeadlines(events: EventView[], now: Date, limit = 3): Deadline[] {
+export function buildDeadlines(
+  events: EventView[],
+  now: Date,
+  limit = 3,
+  /** Leave today's out before counting, for a list that sits under today's plan. */
+  { afterToday = false }: { afterToday?: boolean } = {},
+): Deadline[] {
   const todayKey = kstDateKey(now);
   return events
     .filter((e) => {
       if (!eventKindLabel(e.kind)) return false;
       const target = studyTargetTime(e);
+      if (afterToday && kstDateKey(target) <= todayKey) return false;
       // A timed deadline that already passed today is no longer "upcoming".
       return e.allDay ? kstDateKey(target) >= todayKey : new Date(target) >= now;
     })

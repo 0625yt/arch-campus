@@ -82,7 +82,7 @@ export default async function AttemptReviewPage({
         <header className="mb-6 flex items-baseline justify-between gap-3 fade-up">
           <BackLink href="/dashboard" label="오늘" />
           <p
-            className="text-[11px] wght-450 tabular-nums text-[var(--color-apple-muted)]"
+            className="text-[13px] wght-450 tabular-nums text-[var(--color-apple-muted)]"
             style={{ letterSpacing: "-0.012em" }}
           >
             {formatDateTime(attemptedAt)} 풀이
@@ -97,8 +97,8 @@ export default async function AttemptReviewPage({
             {summary.quizTitle}
           </h1>
           <p className="mt-2 text-[13px] wght-450 text-[var(--color-apple-muted)]">
-            {summary.difficulty} · {summary.total}문제 · 정답률 {ratio}% · 오답 {wrongCount}문제
-            {summary.durationMs ? ` · ${formatDuration(summary.durationMs)}` : ""}
+            {summary.difficulty}, {summary.total}문제, 정답률 {ratio}%, 오답 {wrongCount}문제
+            {summary.durationMs ? `, ${formatDuration(summary.durationMs)}` : ""}
           </p>
         </div>
 

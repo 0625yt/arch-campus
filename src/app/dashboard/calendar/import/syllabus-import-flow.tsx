@@ -739,7 +739,6 @@ function ActionFooter({ keepCount, onConfirm }: { keepCount: number; onConfirm: 
       </Link>
       <button type="button" onClick={onConfirm} disabled={keepCount === 0} className={plain.main}>
         {keepCount === 0 ? "등록할 일정을 골라주세요" : `${keepCount}개 일정 등록`}
-        {keepCount > 0 && <span>→</span>}
       </button>
     </div>
   );
