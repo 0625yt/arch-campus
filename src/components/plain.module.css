@@ -1,0 +1,278 @@
+/* Quiet pages (settings, records, forms) are plain paper: a title, a line of explanation, rows. */
+.section {
+  margin-top: 48px;
+}
+.title {
+  color: var(--color-fg);
+  font-size: 22px;
+  font-weight: 680;
+  letter-spacing: -0.04em;
+  line-height: 28px;
+}
+.lead {
+  margin-top: 5px;
+  color: var(--color-sub);
+  font-size: 15px;
+  letter-spacing: -0.02em;
+  line-height: 22px;
+  word-break: keep-all;
+}
+.note {
+  margin-top: 14px;
+  color: var(--color-sub);
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  line-height: 20px;
+  word-break: keep-all;
+}
+.alert {
+  margin-top: 12px;
+  color: var(--color-urgent-strong);
+  font-size: 14px;
+  line-height: 20px;
+}
+.body {
+  margin-top: 18px;
+}
+
+.count {
+  color: var(--color-fg);
+  font-size: 64px;
+  font-weight: 700;
+  letter-spacing: -0.06em;
+  line-height: 68px;
+}
+.count small {
+  margin-left: 4px;
+  font-size: 24px;
+  letter-spacing: -0.04em;
+}
+.meter {
+  --fill: var(--color-action);
+  overflow: hidden;
+  height: 10px;
+  border-radius: 5px;
+  background: color-mix(in oklab, var(--color-fg) 9%, var(--color-bg));
+}
+.meter > span {
+  display: block;
+  min-width: 10px;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(color-mix(in oklab, var(--fill), white 10%), var(--fill));
+}
+.meter[data-full] {
+  --fill: #e5484d;
+}
+.meter[data-large] {
+  height: 24px;
+  margin-top: 20px;
+  border-radius: 12px;
+}
+.meter[data-large] > span {
+  min-width: 24px;
+}
+
+.rows {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rows > li + li {
+  border-top: 1px solid var(--color-rule);
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 60px;
+  padding: 11px 0;
+  color: var(--color-fg);
+  text-align: left;
+}
+.name {
+  display: block;
+  font-size: 17px;
+  font-weight: 560;
+  letter-spacing: -0.03em;
+  line-height: 23px;
+  word-break: keep-all;
+}
+.sub {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-sub);
+  font-size: 14px;
+  letter-spacing: -0.015em;
+  line-height: 20px;
+  word-break: keep-all;
+}
+.value {
+  flex-shrink: 0;
+  color: var(--color-sub);
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+.value[data-full] {
+  color: var(--color-urgent-strong);
+}
+.row > svg {
+  flex-shrink: 0;
+  color: var(--color-sub);
+}
+.button {
+  composes: soft from "./tool-form.module.css";
+  flex-shrink: 0;
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 17px;
+  font-size: 15px;
+}
+.main {
+  composes: go from "./tool-form.module.css";
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: 17px;
+  font-size: 15px;
+}
+.segments {
+  display: flex;
+  gap: 4px;
+  width: fit-content;
+  margin-bottom: 18px;
+  padding: 4px;
+  border-radius: 18px;
+  background: var(--color-group);
+}
+.segments button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 14px;
+  color: var(--color-sub);
+  font-size: 15px;
+  font-weight: 560;
+  letter-spacing: -0.02em;
+}
+.segments button:is([aria-checked="true"], [aria-pressed="true"]) {
+  background: var(--color-tile);
+  color: var(--color-fg);
+}
+.danger {
+  composes: soft from "./tool-form.module.css";
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 17px;
+  color: var(--color-urgent-strong);
+  font-size: 15px;
+}
+.confirm {
+  composes: go from "./tool-form.module.css";
+  --fill: #d92d3a;
+  --ink: #fff;
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: 17px;
+  font-size: 15px;
+}
+.box {
+  padding: 18px 20px 20px;
+  border-radius: 24px;
+  background: var(--color-group);
+}
+/* On grey, the quiet button has to be paper. */
+.box .button {
+  background: var(--color-tile);
+}
+.box input {
+  background: var(--color-tile);
+}
+
+/* A tick is a small stone. */
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px 0;
+  color: var(--color-fg);
+  font-size: 17px;
+  letter-spacing: -0.03em;
+  line-height: 25px;
+  cursor: pointer;
+  word-break: keep-all;
+}
+.check input,
+.tick {
+  appearance: none;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  margin: -1px 0 0;
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--color-fg) 9%, var(--color-bg)) center / 18px no-repeat;
+}
+.check input:checked,
+.tick:checked {
+  background-color: var(--color-action);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%2306184a' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 9.5 3.4 3.4L14 6'/%3E%3C/svg%3E");
+}
+.check input:focus-visible,
+.tick:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+
+/* Pick one or several: a grey word that turns into a stone. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 17px;
+  border-radius: 16px;
+  background: var(--color-group);
+  color: var(--color-fg);
+  font-size: 15px;
+  font-weight: 540;
+  letter-spacing: -0.02em;
+  cursor: pointer;
+}
+.chip:is([aria-pressed="true"], [aria-current]),
+.chip:has(input:checked) {
+  background: var(--color-action);
+  color: var(--color-on-action);
+}
+.chip:disabled {
+  color: var(--color-sub);
+  opacity: 0.55;
+}
+.chip:has(input:focus-visible) {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+.plainButton {
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 10px;
+  color: var(--color-sub);
+  font-size: 15px;
+  font-weight: 540;
+  letter-spacing: -0.02em;
+}
+/* An aside worth a tint: a guess, a limit, a caution. */
+.aside {
+  padding: 14px 18px;
+  border-radius: 20px;
+  background: var(--color-group);
+  color: var(--color-fg);
+  font-size: 15px;
+  letter-spacing: -0.02em;
+  line-height: 23px;
+  word-break: keep-all;
+}

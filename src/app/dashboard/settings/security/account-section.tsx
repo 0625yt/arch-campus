@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import plain from "@/components/plain.module.css";
+import form from "@/components/tool-form.module.css";
 import { clientErrorMessage } from "@/lib/client-error";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
@@ -55,91 +57,59 @@ export function AccountSection({
 
   return (
     <section className={className}>
-      <div className="glass-card rounded-[18px] px-7 py-8 sm:px-9">
-        <h2
-          className="text-[18px] wght-620 text-[var(--color-urgent-strong)] sm:text-[20px]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
-          계정 삭제
-        </h2>
-        <p
-          className="mt-3 text-[13.5px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]"
-          style={{ letterSpacing: "-0.022em" }}
-        >
-          지금까지 올린 자료, 강의, 일정, 퀴즈 풀이 기록이 즉시 모두 사라져요. 되돌릴 수 없어요.
-        </p>
+      <h2 className={plain.title}>계정 삭제</h2>
+      <p className={plain.lead}>
+        지금까지 올린 자료, 강의, 일정, 퀴즈 풀이 기록이 즉시 모두 사라져요. 되돌릴 수 없어요.
+      </p>
 
-        {!confirming && (
-          <div className="mt-6">
+      {!confirming && (
+        <div className="mt-6">
+          <button type="button" onClick={() => setConfirming(true)} className={plain.danger}>
+            계정 영구 삭제
+          </button>
+        </div>
+      )}
+
+      {confirming && (
+        <div className={`${plain.box} mt-6`}>
+          <p className="text-[15px] leading-[1.55] wght-560 text-[var(--color-apple-ink)]">
+            확인을 위해 본인 이메일을 그대로 입력해 주세요.
+          </p>
+          <p className="mt-1 text-[14px] wght-450 text-[var(--color-apple-muted)]">{userEmail}</p>
+          <input
+            type="email"
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            placeholder={userEmail}
+            autoComplete="off"
+            className={`${form.field} mt-3 w-full`}
+          />
+          <div className="mt-4 flex gap-2">
             <button
               type="button"
-              onClick={() => setConfirming(true)}
-              className="rounded-full border border-[var(--color-urgent)] bg-white px-4 py-2 text-[13.5px] wght-560 text-[var(--color-urgent-strong)] hover:bg-[var(--color-urgent)]/5"
-              style={{ letterSpacing: "-0.012em" }}
+              onClick={performDelete}
+              disabled={!canDelete || busy}
+              className={plain.confirm}
             >
-              계정 영구 삭제
+              {busy ? "삭제 중…" : "영구 삭제"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setConfirming(false);
+                setTyped("");
+                setError(null);
+              }}
+              disabled={busy}
+              className={plain.button}
+            >
+              취소
             </button>
           </div>
-        )}
+        </div>
+      )}
 
-        {confirming && (
-          <div className="mt-6 rounded-[12px] border border-[var(--color-urgent)]/40 bg-[var(--color-urgent)]/5 px-5 py-4">
-            <p
-              className="text-[13.5px] leading-[1.55] wght-560 text-[var(--color-apple-ink)]"
-              style={{ letterSpacing: "-0.022em" }}
-            >
-              확인을 위해 본인 이메일을 그대로 입력해 주세요.
-            </p>
-            <p
-              className="mt-1 text-[12px] wght-450 text-[var(--color-apple-muted)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              {userEmail}
-            </p>
-            <input
-              type="email"
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
-              placeholder={userEmail}
-              autoComplete="off"
-              className="mt-3 w-full rounded-[10px] border border-[var(--color-apple-hairline)] bg-white px-4 py-2.5 text-[14px] wght-450 text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-urgent)]"
-            />
-            <div className="mt-4 flex gap-2">
-              <button
-                type="button"
-                onClick={performDelete}
-                disabled={!canDelete || busy}
-                className="inline-flex h-[36px] items-center rounded-full bg-[var(--color-urgent)] px-4 text-[13px] wght-560 text-white transition-opacity hover:opacity-90 disabled:opacity-30"
-                style={{ letterSpacing: "-0.012em" }}
-              >
-                {busy ? "삭제 중…" : "영구 삭제"}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setConfirming(false);
-                  setTyped("");
-                  setError(null);
-                }}
-                disabled={busy}
-                className="rounded-full border border-[var(--color-apple-hairline)] bg-white px-4 text-[13px] wght-560 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)] disabled:opacity-50"
-                style={{ letterSpacing: "-0.012em" }}
-              >
-                취소
-              </button>
-            </div>
-          </div>
-        )}
-
-        {error && (
-          <p
-            className="mt-4 text-[12.5px] wght-450 text-[var(--color-urgent-strong)]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
-            {error}
-          </p>
-        )}
-      </div>
+      {error && <p className={`${plain.alert} mt-4`}>{error}</p>}
     </section>
   );
 }

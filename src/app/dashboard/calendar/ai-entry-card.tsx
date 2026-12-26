@@ -8,7 +8,7 @@ export function AiEntryCard({ onOpen }: { onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
-      className="group flex min-h-12 w-full items-center gap-3 rounded-[14px] border border-[var(--color-line-strong)] bg-[var(--color-bg)] px-4 text-left transition-colors hover:border-[var(--color-apple-action)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-apple-action)]"
+      className="group flex min-h-12 w-full items-center gap-3 rounded-[16px] bg-group px-4 text-left transition-colors hover:bg-surface-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-apple-action)]"
     >
       <Plus
         aria-hidden
@@ -16,7 +16,7 @@ export function AiEntryCard({ onOpen }: { onOpen: () => void }) {
         strokeWidth={1.8}
         className="shrink-0 text-[var(--color-apple-muted)] transition-colors group-hover:text-[var(--color-apple-action)]"
       />
-      <span className="min-w-0 flex-1 truncate">
+      <span className="min-w-0 flex-1">
         <span className="text-[15px] wght-500 text-[var(--color-apple-ink)]">
           문장으로 일정 추가
         </span>

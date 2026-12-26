@@ -11,11 +11,11 @@ export function SummaryVisual({ block }: { block: Extract<Block, { type: "table"
         aria-label={`${block.caption} 표`}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region must be reachable by keyboard.
         tabIndex={0}
-        className="summary-table-wrap overflow-x-auto rounded-xl border border-[var(--color-apple-hairline)] focus-visible:outline-2 focus-visible:outline-[var(--color-apple-action)]"
+        className="summary-table-wrap overflow-x-auto rounded-[20px] focus-visible:outline-2 focus-visible:outline-[var(--color-apple-action)] bg-group"
       >
         <table className="summary-table w-full border-collapse text-left text-sm leading-relaxed">
           <caption className="px-4 py-3 text-left font-semibold">{block.caption}</caption>
-          <thead className="bg-[var(--color-apple-pearl)]">
+          <thead className="bg-group">
             <tr>
               {keyedItems(block.headers).map(({ item, key }) => (
                 <th
@@ -57,16 +57,13 @@ export function SummaryVisual({ block }: { block: Extract<Block, { type: "table"
     );
   }
   return (
-    <figure className="summary-flow rounded-xl border border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)] p-4">
+    <figure className="summary-flow rounded-[20px] bg-group p-4">
       <figcaption className="mb-4 text-sm font-semibold">{block.caption}</figcaption>
       <ol className="grid gap-3">
         {keyedItems(block.steps).map(({ item: step, key }, i) => (
-          <li
-            key={key}
-            className="rounded-lg border border-[var(--color-apple-hairline)] bg-white p-4 text-sm"
-          >
+          <li key={key} className="rounded-[16px] bg-tile p-4 text-sm">
             <p className="flex items-center gap-2 font-semibold">
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-apple-action)] text-xs text-on-accent">
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-action text-xs text-on-action">
                 {i + 1}
               </span>
               {step.label.replace(/^\s*[1-8](?:[.)]\s*|\s*단계\s*)/u, "").trim() || "단계"}
@@ -89,10 +86,10 @@ export function SummaryVisual({ block }: { block: Extract<Block, { type: "table"
 export function SummaryCoverage({ coverage }: { coverage: SummarizeOutputT["coverage"] }) {
   if (!coverage) return null;
   return (
-    <aside className="my-4 rounded-xl border border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)] px-4 py-3 text-xs leading-relaxed">
+    <aside className="my-4 rounded-[20px] bg-group px-4 py-3 text-xs leading-relaxed">
       <p className="font-semibold">
-        전체 {coverage.totalChunks}개 구간 처리 · {coverage.inputCharacters.toLocaleString("ko-KR")}
-        자 확인{coverage.pageCount ? ` · 원본 ${coverage.pageCount}쪽` : ""}
+        전체 {coverage.totalChunks}개 구간 처리, {coverage.inputCharacters.toLocaleString("ko-KR")}
+        자 확인{coverage.pageCount ? `, 원본 ${coverage.pageCount}쪽` : ""}
       </p>
       <p className="mt-1 text-[var(--color-apple-muted)]">
         입력된 원문의 처리 범위예요. 요약은 핵심을 압축하므로 세부 내용은 쪽수 버튼으로 원문과 함께

@@ -23,7 +23,7 @@ export function assignmentFilename(title: string, extension: "docx" | "pptx") {
 }
 
 export function referenceLabel(reference: WizardSourceReferenceT) {
-  return `[${reference.sourceId}] ${reference.title ?? "연결 자료"}${reference.page ? ` · ${reference.page}쪽` : ""}`;
+  return `[${reference.sourceId}] ${reference.title ?? "연결 자료"}${reference.page ? `, ${reference.page}쪽` : ""}`;
 }
 
 export function downloadAssignment(blob: Blob, name: string) {

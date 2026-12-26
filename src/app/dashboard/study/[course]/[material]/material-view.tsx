@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import plain from "@/components/plain.module.css";
 import type { CoreSummaryT } from "@/lib/core-summary";
 import type { SummarizeOutputT } from "@/lib/schemas";
 import { ChatPanel } from "./chat-panel";
@@ -232,12 +233,7 @@ export function MaterialView({
             setView(next);
           }}
         />
-        <button
-          type="button"
-          onClick={() => setChatOpen(true)}
-          className="inline-flex h-[30px] items-center rounded-full border pointer-coarse:h-11 pointer-coarse:px-4 pointer-coarse:text-[14px] border-[var(--color-apple-hairline)] bg-white px-3 text-[12px] wght-560 text-[var(--color-apple-ink)] hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-action)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+        <button type="button" onClick={() => setChatOpen(true)} className={plain.button}>
           이 자료 같이 보기
         </button>
       </div>
@@ -254,7 +250,7 @@ export function MaterialView({
         {/* 좌: PDF — flex item. 드래그 중엔 transition off (style 직접 변경) */}
         <div
           ref={leftRef}
-          className={`sticky hidden min-w-0 ${portrait ? "top-16 h-[calc(100dvh-5rem)]" : "top-4 h-[calc(100dvh-2rem)]"} ${ready ? "" : HIDE_ON_PORTRAIT} shrink-0 overflow-hidden rounded-[18px] bg-[color-mix(in_srgb,var(--color-bg)_92%,transparent)] shadow-[var(--glass-shadow)] transition-[flex-basis] duration-300 ease-out md:block ${view === "summary-only" ? "invisible" : ""}`}
+          className={`sticky hidden min-w-0 ${portrait ? "top-16 h-[calc(100dvh-5rem)]" : "top-4 h-[calc(100dvh-2rem)]"} ${ready ? "" : HIDE_ON_PORTRAIT} shrink-0 overflow-hidden rounded-[18px] bg-group transition-[flex-basis] duration-300 ease-out md:block ${view === "summary-only" ? "invisible" : ""}`}
           style={{ flexBasis: leftBasis }}
         >
           <div className="h-full w-full" id="arch-pdf-wrap">
@@ -285,8 +281,8 @@ export function MaterialView({
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
           onDoubleClick={() => commitRatio(0.5)}
-          title="드래그하거나 방향키로 너비 조절 · 더블클릭하면 5:5"
-          className={`group sticky top-4 z-20 h-[calc(100dvh-2rem)] w-4 shrink-0 cursor-col-resize touch-none select-none rounded-[6px] outline-none before:absolute before:inset-y-0 before:-left-2 before:-right-2 before:content-[''] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-apple-action)] ${
+          title="드래그하거나 방향키로 너비 조절, 더블클릭하면 5:5"
+          className={`group sticky top-4 z-20 h-[calc(100dvh-2rem)] w-4 shrink-0 cursor-col-resize touch-none select-none rounded-[16px] outline-none before:absolute before:inset-y-0 before:-left-2 before:-right-2 before:content-[''] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-apple-action)] ${
             view === "split" ? "hidden md:block" : "hidden"
           } ${ready ? "" : HIDE_ON_PORTRAIT}`}
         >
@@ -295,7 +291,7 @@ export function MaterialView({
           {/* grip — 옅게 상시, 호버/드래그 시 강조 */}
           <span
             aria-hidden
-            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[11px] wght-560 text-[var(--color-apple-muted)] opacity-40 transition-all group-hover:text-[var(--color-apple-action)] group-hover:opacity-100 group-active:text-[var(--color-apple-action)] group-active:opacity-100"
+            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[16px] wght-560 text-[var(--color-apple-muted)] opacity-40 transition-all group-hover:text-[var(--color-apple-action)] group-hover:opacity-100 group-active:text-[var(--color-apple-action)] group-active:opacity-100"
           >
             ⋮⋮
           </span>
@@ -323,10 +319,10 @@ export function MaterialView({
           <>
             {phoneBarVisible && (
               // Phones: the two next moves stay in reach above the tab bar (and the jobs dock).
-              // No `home-glass` here: its unlayered `position: relative` beats Tailwind's `fixed`.
+              // No `` here: its unlayered `position: relative` beats Tailwind's `fixed`.
               <div
                 data-material-phone-bar
-                className="glass-card fixed inset-x-3 z-30 flex items-center gap-2 rounded-[24px] p-1.5 md:hidden print:hidden"
+                className="glass-lens fixed inset-x-3 z-30 flex items-center gap-2 rounded-[24px] p-1.5 md:hidden print:hidden"
                 style={{
                   bottom: "calc(80px + env(safe-area-inset-bottom, 0px) + var(--jobs-dock-h, 0px))",
                   height: PHONE_BAR_HEIGHT,
@@ -335,13 +331,13 @@ export function MaterialView({
                 <button
                   type="button"
                   onClick={() => setChatOpen(true)}
-                  className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full bg-[var(--color-accent-soft)] px-4 text-[15px] wght-600 text-accent"
+                  className={`${plain.button} flex-1`}
                 >
                   질문하기
                 </button>
                 <a
                   href="#generate"
-                  className="inline-flex min-h-11 flex-[1.4] items-center justify-center rounded-full bg-accent px-4 text-[15px] wght-600 text-on-accent"
+                  className="inline-flex min-h-11 flex-[1.4] items-center justify-center rounded-[18px] bg-action px-4 text-[16px] wght-600 text-on-action"
                 >
                   이 자료로 문제 만들기
                 </a>
@@ -375,10 +371,9 @@ export function PageChip({ page, onClick }: { page: number; onClick: () => void 
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center rounded-[6px] border border-[var(--color-apple-hairline)] bg-white px-1.5 py-0.5 text-[11px] wght-560 tabular-nums text-[var(--color-apple-muted)] hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-action)]"
-      style={{ letterSpacing: "-0.012em" }}
+      className="relative inline-flex items-center rounded-[9px] bg-group px-2 py-1 text-[16px] leading-[16px] wght-560 text-sub after:absolute after:-inset-2 hover:text-fg"
     >
-      p.{page}
+      {page}쪽
     </button>
   );
 }

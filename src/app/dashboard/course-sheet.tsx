@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import plain from "@/components/plain.module.css";
+import form from "@/components/tool-form.module.css";
 import {
   academicTermLabel,
   COURSE_CREDIT_OPTIONS,
@@ -11,6 +13,7 @@ import {
 } from "@/lib/academic";
 import { clientErrorMessage } from "@/lib/client-error";
 import type { CourseListItem } from "@/lib/data/materials";
+import { useDialogFocus } from "@/lib/hooks/use-dialog-focus";
 import {
   formatScheduleString,
   parseScheduleString,
@@ -38,6 +41,8 @@ export function CourseSheet({
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
+  const sheetRef = useRef<HTMLElement>(null);
+  useDialogFocus(sheetRef, course !== null);
 
   useEffect(() => {
     if (!course) return;
@@ -76,12 +81,12 @@ export function CourseSheet({
         type="button"
         aria-label="닫기"
         onClick={editing ? undefined : onClose}
-        className="backdrop-in fixed inset-0 z-40 bg-black/30 backdrop-blur-[6px]"
+        className="backdrop-in fixed inset-0 z-40 bg-black/30 dark-dim backdrop-blur-[6px]"
       />
       <aside
-        className="sheet-up fixed z-50 flex flex-col bg-white shadow-[0_30px_80px_-20px_rgba(15,23,42,0.35)]
-          inset-x-0 bottom-0 max-h-[88dvh] rounded-t-[24px]
-          md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-[440px] md:rounded-none md:rounded-l-[24px]"
+        ref={sheetRef}
+        tabIndex={-1}
+        className="sheet-up outline-none fixed z-50 flex flex-col bg-white inset-x-0 bottom-0 max-h-[88dvh] rounded-t-[24px] md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-[440px] md:rounded-none md:rounded-l-[24px]"
         role="dialog"
         aria-label={`${course.name} 상세`}
       >
@@ -91,18 +96,12 @@ export function CourseSheet({
 
         <header className="flex items-start justify-between gap-3 px-7 pt-7 pb-5">
           <div className="min-w-0 flex-1 sheet-item-in">
-            <p className="text-[11px] wght-700 text-[var(--color-apple-muted)]">강의</p>
-            <h2
-              className="mt-2 text-[24px] leading-[1.18] wght-700 text-[var(--color-apple-ink)]"
-              style={{ letterSpacing: "-0.022em" }}
-            >
+            <p className="text-[15px] wght-700 text-[var(--color-apple-muted)]">강의</p>
+            <h2 className="mt-2 text-[24px] leading-[1.18] wght-700 text-[var(--color-apple-ink)]">
               {course.name}
             </h2>
             {course.professor && (
-              <p
-                className="mt-1 text-[13.5px] wght-450 text-[var(--color-apple-muted)]"
-                style={{ letterSpacing: "-0.012em" }}
-              >
+              <p className="mt-1 text-[16px] wght-450 text-[var(--color-apple-muted)]">
                 {course.professor}
               </p>
             )}
@@ -112,8 +111,7 @@ export function CourseSheet({
               <button
                 type="button"
                 onClick={() => setEditing(true)}
-                className="spring-press inline-flex h-9 items-center gap-1 rounded-full bg-accent px-3.5 text-[12px] wght-620 text-on-accent transition-opacity hover:opacity-90"
-                style={{ letterSpacing: "-0.012em" }}
+                className={plain.main}
                 aria-label="강의 수정"
               >
                 <PencilIcon />
@@ -123,7 +121,7 @@ export function CourseSheet({
             <button
               type="button"
               onClick={onClose}
-              className="spring-press flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-apple-pearl)] text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-hairline)] hover:text-[var(--color-apple-ink)]"
+              className="spring-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-group text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-hairline)] hover:text-[var(--color-apple-ink)]"
               aria-label="닫기"
             >
               <CloseIcon />
@@ -157,20 +155,14 @@ export function CourseSheet({
                     {slots.map((s) => (
                       <li
                         key={`${s.weekday}-${s.startMinute}-${s.endMinute}`}
-                        className="flex items-baseline justify-between rounded-[10px] bg-[var(--color-apple-pearl)] px-4 py-2.5"
+                        className="flex items-baseline justify-between rounded-[16px] bg-group px-4 py-2.5"
                       >
-                        <span
-                          className="text-[13.5px] wght-560 text-[var(--color-apple-ink)]"
-                          style={{ letterSpacing: "-0.012em" }}
-                        >
+                        <span className="text-[16px] wght-560 text-[var(--color-apple-ink)]">
                           {weekdayKoShort(s.weekday)}요일
                         </span>
-                        <span
-                          className="text-[13px] wght-450 tabular-nums text-[var(--color-apple-muted)]"
-                          style={{ letterSpacing: "-0.012em" }}
-                        >
+                        <span className="text-[16px] wght-450 tabular-nums text-[var(--color-apple-muted)]">
                           {s.startLabel} – {s.endLabel}
-                          {s.location ? ` · ${s.location}` : ""}
+                          {s.location ? `, ${s.location}` : ""}
                         </span>
                       </li>
                     ))}
@@ -181,10 +173,7 @@ export function CourseSheet({
               {course.location && (
                 <section className="sheet-item-in">
                   <SectionLabel>강의실</SectionLabel>
-                  <p
-                    className="mt-2 text-[15px] wght-560 text-[var(--color-apple-ink)]"
-                    style={{ letterSpacing: "-0.012em" }}
-                  >
+                  <p className="mt-2 text-[16px] wght-560 text-[var(--color-apple-ink)]">
                     {course.location}
                   </p>
                 </section>
@@ -192,7 +181,7 @@ export function CourseSheet({
 
               {course.category === "semester" && (
                 <section className="sheet-item-in">
-                  <SectionLabel>학기·성적</SectionLabel>
+                  <SectionLabel>학기와 성적</SectionLabel>
                   <div className="mt-3 grid grid-cols-3 gap-2">
                     <CourseMetric
                       label="학기"
@@ -214,7 +203,7 @@ export function CourseSheet({
                   <Link
                     href={`/dashboard/grades${course.semesterYear && course.semesterTerm ? `?term=${course.semesterYear}-${course.semesterTerm}` : ""}`}
                     onClick={onClose}
-                    className="mt-3 inline-flex min-h-10 items-center text-[12px] wght-620 text-[var(--color-apple-action)] hover:underline"
+                    className="mt-3 inline-flex min-h-10 items-center text-[15px] wght-620 text-[var(--color-apple-action)] hover:underline"
                   >
                     성적표에서 한번에 관리하기 ›
                   </Link>
@@ -224,26 +213,17 @@ export function CourseSheet({
               <section className="sheet-item-in">
                 <SectionLabel>자료</SectionLabel>
                 <div className="mt-2 flex items-baseline gap-2">
-                  <span
-                    className="text-[36px] leading-none wght-700 tabular-nums text-[var(--color-apple-ink)]"
-                    style={{ letterSpacing: "-0.022em" }}
-                  >
+                  <span className="text-[36px] leading-none wght-700 tabular-nums text-[var(--color-apple-ink)]">
                     {course.materialCount}
                   </span>
-                  <span
-                    className="text-[13.5px] wght-450 text-[var(--color-apple-muted)]"
-                    style={{ letterSpacing: "-0.012em" }}
-                  >
+                  <span className="text-[16px] wght-450 text-[var(--color-apple-muted)]">
                     개 등록됨
                   </span>
                 </div>
-                <p
-                  className="mt-2 text-[12.5px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]"
-                  style={{ letterSpacing: "-0.012em" }}
-                >
+                <p className="mt-2 text-[15px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
                   {course.materialCount === 0
                     ? "자료 없음. 강의자료를 올리면 요약해 드려요."
-                    : "강의로 들어가면 자료별 요약·기출형 문제·오답 분석 확인."}
+                    : "과목에 들어가면 요약과 문제, 틀린 문제를 볼 수 있어요."}
                 </p>
               </section>
 
@@ -251,8 +231,7 @@ export function CourseSheet({
                 <Link
                   href={courseHref}
                   onClick={onClose}
-                  className="spring-press inline-flex h-[48px] flex-1 items-center justify-center gap-1 rounded-full bg-accent px-5 text-[14px] wght-560 text-on-accent transition-opacity hover:opacity-90"
-                  style={{ letterSpacing: "-0.012em" }}
+                  className={`${plain.main} min-w-0 flex-1`}
                 >
                   강의로 들어가기
                   <span aria-hidden>›</span>
@@ -260,8 +239,7 @@ export function CourseSheet({
                 <Link
                   href={`/dashboard/study/${course.id}#upload-zone`}
                   onClick={onClose}
-                  className="spring-press inline-flex h-[48px] flex-1 items-center justify-center rounded-full border border-[var(--color-apple-hairline)] bg-white px-5 text-[14px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:bg-[var(--color-apple-pearl)]"
-                  style={{ letterSpacing: "-0.012em" }}
+                  className={`${plain.button} min-w-0 flex-1`}
                 >
                   자료 올리기
                 </Link>
@@ -399,8 +377,7 @@ function EditForm({
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="w-full rounded-[10px] border border-[var(--color-apple-hairline)] bg-white px-3.5 py-2.5 text-[14px] wght-560 text-[var(--color-apple-ink)] outline-none transition-colors focus:border-[var(--color-apple-action)]"
-          style={{ letterSpacing: "-0.012em" }}
+          className={`${form.field} w-full`}
           maxLength={80}
         />
       </Field>
@@ -411,7 +388,7 @@ function EditForm({
           value={professor}
           onChange={(e) => setProfessor(e.target.value)}
           placeholder="예: 김지훈"
-          className="w-full rounded-[10px] border border-[var(--color-apple-hairline)] bg-white px-3.5 py-2.5 text-[14px] wght-560 text-[var(--color-apple-ink)] outline-none transition-colors focus:border-[var(--color-apple-action)] placeholder:text-[var(--color-apple-muted)]/60"
+          className={`${form.field} w-full`}
           maxLength={60}
         />
       </Field>
@@ -422,15 +399,14 @@ function EditForm({
           value={location}
           onChange={(e) => setLocation(e.target.value)}
           placeholder="예: 백마관 201"
-          className="w-full rounded-[10px] border border-[var(--color-apple-hairline)] bg-white px-3.5 py-2.5 text-[14px] wght-560 text-[var(--color-apple-ink)] outline-none transition-colors focus:border-[var(--color-apple-action)] placeholder:text-[var(--color-apple-muted)]/60"
-          style={{ letterSpacing: "-0.012em" }}
+          className={`${form.field} w-full`}
           maxLength={120}
         />
       </Field>
 
       {course.category === "semester" && (
         <div>
-          <SectionLabel>학기·성적</SectionLabel>
+          <SectionLabel>학기와 성적</SectionLabel>
           <div className="mt-2 grid grid-cols-2 gap-2">
             <label className="sr-only" htmlFor={`credits-${course.id}`}>
               이수학점
@@ -439,7 +415,7 @@ function EditForm({
               id={`credits-${course.id}`}
               value={credits}
               onChange={(e) => setCredits(e.target.value)}
-              className="h-10 rounded-[9px] border border-[var(--color-apple-hairline)] bg-white px-3 text-[13px] text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)]"
+              className={form.field}
             >
               {COURSE_CREDIT_OPTIONS.map((value) => (
                 <option key={value} value={value}>
@@ -454,7 +430,7 @@ function EditForm({
               id={`grade-${course.id}`}
               value={grade}
               onChange={(e) => setGrade(e.target.value as CourseGrade | "")}
-              className="h-10 rounded-[9px] border border-[var(--color-apple-hairline)] bg-white px-3 text-[13px] text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)]"
+              className={form.field}
             >
               <option value="">등급 미입력</option>
               {COURSE_GRADES.map((value) => (
@@ -473,74 +449,65 @@ function EditForm({
           <button
             type="button"
             onClick={addSlot}
-            className="text-[11.5px] wght-620 text-[var(--color-apple-action)] hover:underline"
-            style={{ letterSpacing: "-0.012em" }}
+            className="-my-3 inline-flex min-h-11 items-center gap-1 text-[15px] wght-620 text-[var(--color-apple-action)] hover:underline"
           >
-            + 시간 추가
+            시간 추가
           </button>
         </div>
         <ul className="mt-3 flex flex-col gap-2">
           {slots.map((s, idx) => (
-            <li
-              key={s.id}
-              className="flex items-center gap-2 rounded-[10px] bg-[var(--color-apple-pearl)] px-2.5 py-2"
-            >
-              <select
-                value={s.weekday}
-                onChange={(e) => updateSlot(idx, { weekday: e.target.value as Weekday })}
-                className="h-8 rounded-[8px] border border-[var(--color-apple-hairline)] bg-white px-2 text-[12.5px] wght-620 text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)]"
-                style={{ letterSpacing: "-0.012em" }}
-              >
-                {(Object.keys(WEEKDAYS_KO) as Weekday[]).map((w) => (
-                  <option key={w} value={w}>
-                    {WEEKDAYS_KO[w]}요일
-                  </option>
-                ))}
-              </select>
-              <input
-                type="time"
-                value={s.start}
-                onChange={(e) => updateSlot(idx, { start: e.target.value })}
-                className="h-8 flex-1 rounded-[8px] border border-[var(--color-apple-hairline)] bg-white px-2 text-[12.5px] wght-560 tabular-nums text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)]"
-              />
-              <span className="text-[11px] text-[var(--color-apple-muted)]">–</span>
-              <input
-                type="time"
-                value={s.end}
-                onChange={(e) => updateSlot(idx, { end: e.target.value })}
-                className="h-8 flex-1 rounded-[8px] border border-[var(--color-apple-hairline)] bg-white px-2 text-[12.5px] wght-560 tabular-nums text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)]"
-              />
-              {slots.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => removeSlot(idx)}
-                  className="spring-press flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--color-apple-muted)] transition-colors hover:bg-white hover:text-[var(--color-urgent-strong)]"
-                  aria-label="이 시간 삭제"
+            <li key={s.id} className="flex flex-col gap-2 rounded-[16px] bg-group p-2.5">
+              <div className="flex items-center gap-2">
+                <select
+                  value={s.weekday}
+                  onChange={(e) => updateSlot(idx, { weekday: e.target.value as Weekday })}
+                  className={form.field}
                 >
-                  <CloseIcon />
-                </button>
-              )}
+                  {(Object.keys(WEEKDAYS_KO) as Weekday[]).map((w) => (
+                    <option key={w} value={w}>
+                      {WEEKDAYS_KO[w]}요일
+                    </option>
+                  ))}
+                </select>
+                {slots.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => removeSlot(idx)}
+                    className="spring-press flex h-11 w-9 shrink-0 items-center justify-center rounded-full text-[var(--color-apple-muted)] transition-colors hover:text-[var(--color-urgent-strong)]"
+                    aria-label="이 시간 삭제"
+                  >
+                    <CloseIcon />
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="time"
+                  value={s.start}
+                  onChange={(e) => updateSlot(idx, { start: e.target.value })}
+                  className={`${form.field} min-w-0 flex-1`}
+                />
+                <span className="text-[15px] text-[var(--color-apple-muted)]">–</span>
+                <input
+                  type="time"
+                  value={s.end}
+                  onChange={(e) => updateSlot(idx, { end: e.target.value })}
+                  className={`${form.field} min-w-0 flex-1`}
+                />
+              </div>
             </li>
           ))}
         </ul>
       </div>
 
-      {error && (
-        <p
-          className="rounded-[8px] bg-[var(--color-urgent)]/8 px-3 py-2 text-[12.5px] wght-560 text-[var(--color-urgent-strong)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
-          {error}
-        </p>
-      )}
+      {error && <p className={plain.alert}>{error}</p>}
 
       <div className="mt-auto flex flex-col gap-2 pt-2 sm:flex-row">
         <button
           type="button"
           onClick={save}
           disabled={busy}
-          className="spring-press inline-flex h-[44px] flex-1 items-center justify-center rounded-full bg-accent px-5 text-[13.5px] wght-620 text-on-accent transition-opacity hover:opacity-90 disabled:opacity-50"
-          style={{ letterSpacing: "-0.012em" }}
+          className={`${plain.main} min-w-0 flex-1`}
         >
           {busy ? "저장 중…" : "저장"}
         </button>
@@ -548,8 +515,7 @@ function EditForm({
           type="button"
           onClick={onCancel}
           disabled={busy}
-          className="spring-press inline-flex h-[44px] flex-1 items-center justify-center rounded-full border border-[var(--color-apple-hairline)] bg-white px-5 text-[13.5px] wght-620 text-[var(--color-apple-ink)] transition-colors hover:bg-[var(--color-apple-pearl)] disabled:opacity-50"
-          style={{ letterSpacing: "-0.012em" }}
+          className={`${plain.button} min-w-0 flex-1`}
         >
           취소
         </button>
@@ -569,9 +535,9 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 function CourseMetric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[11px] bg-[var(--color-apple-pearl)] px-3 py-3">
-      <p className="text-[10px] wght-650 text-[var(--color-apple-muted)]">{label}</p>
-      <p className="mt-1 whitespace-pre-line text-[13px] leading-[1.35] wght-680 text-[var(--color-apple-ink)]">
+    <div className="rounded-[11px] bg-group px-3 py-3">
+      <p className="text-[15px] wght-620 text-[var(--color-apple-muted)]">{label}</p>
+      <p className="mt-1 whitespace-pre-line text-[16px] leading-[1.35] wght-700 text-[var(--color-apple-ink)]">
         {value}
       </p>
     </div>
@@ -586,7 +552,7 @@ function timeToMin(t: string): number {
 /* ─────────────────────────── Atoms ─────────────────────────── */
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <p className="text-[11px] wght-700 text-[var(--color-apple-muted)]">{children}</p>;
+  return <p className="text-[15px] wght-700 text-[var(--color-apple-muted)]">{children}</p>;
 }
 
 function CloseIcon() {

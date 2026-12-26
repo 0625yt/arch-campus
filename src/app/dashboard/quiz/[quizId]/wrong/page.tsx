@@ -2,7 +2,9 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ExtractExamView } from "@/app/dashboard/study/[course]/[material]/extract-exam-view";
 import { AppleShell } from "@/components/apple-shell";
+import { CourseArch } from "@/components/course-arch";
 import { BackLink } from "@/components/page-header";
+import plain from "@/components/plain.module.css";
 import { tryGetOwnerId } from "@/lib/auth";
 import { listWrongItems } from "@/lib/data/attempts";
 import { getExtractedExam, getQuizForSolving } from "@/lib/data/quizzes";
@@ -32,7 +34,10 @@ export default async function QuizWrongOnlyPage({
   if (past)
     return (
       <AppleShell pb="tall">
-        <Link href={`/dashboard/quiz/${quizId}`} className="mb-5 inline-block underline">
+        <Link
+          href={`/dashboard/quiz/${quizId}`}
+          className="mb-5 inline-flex min-h-11 items-center underline"
+        >
           전체 기출로 돌아가기
         </Link>
         <ExtractExamView key={past.quizId} extracted={past} initialFilter="wrong" />
@@ -66,11 +71,9 @@ export default async function QuizWrongOnlyPage({
   return (
     <div>
       <AppleShell pb="tall">
-        <header className="mb-6 flex items-baseline justify-between gap-3 fade-up">
-          <BackLink href="/dashboard/review" label="오답 복습" />
-          <span className="text-[11px] wght-560 text-[var(--color-urgent-strong)]">
-            오답만 {quiz.questions.length}문제
-          </span>
+        <header className="mb-6 flex items-center justify-between gap-3 fade-up">
+          <BackLink href="/dashboard/review" label="복습" />
+          <h1 className="text-[17px] wght-620 text-fg">오답만 {quiz.questions.length}문제</h1>
         </header>
         <QuizSolver quiz={quiz} scope="wrong" />
       </AppleShell>
@@ -90,24 +93,18 @@ function EmptyWrong({
   courseName: string | null;
 }) {
   return (
-    <section className="rounded-[18px] bg-white p-10 text-center fade-up">
-      <p className="text-[12px] wght-560 text-[var(--color-apple-success)]">오답 없음</p>
-      <h1
-        className="mt-4 text-[24px] wght-620 text-[var(--color-apple-ink)] sm:text-[28px]"
-        style={{ letterSpacing: "-0.012em" }}
-      >
-        {quizTitle} — 남아 있는 오답 없음
+    <section className="px-2 pt-6 text-center fade-up">
+      <CourseArch tone="blue" stage={4} className="mx-auto w-[min(260px,68vw)]" />
+      <h1 className="mt-4 text-[24px] wght-620 text-[var(--color-apple-ink)] sm:text-[28px]">
+        남은 오답이 없어요
       </h1>
-      <p className="mt-3 text-[14px] wght-450 text-[var(--color-apple-muted)]">
-        이 퀴즈를 한 번 더 풀거나 자료로 돌아가기.
+      <p className="mt-3 text-[16px] wght-450 text-[var(--color-apple-muted)]">
+        {quizTitle}의 틀린 문제를 모두 다시 맞혔어요.
       </p>
       <div className="mt-7 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
         {/* 카피에 "한 번 더 풀거나"라 써있는데 버튼이 없던 누락 — 다시 풀기 CTA를 1급으로. */}
-        <Link
-          href={`/dashboard/quiz/${quizId}`}
-          className="inline-flex h-[44px] items-center justify-center rounded-full bg-accent px-6 text-[14px] wght-560 text-on-accent hover:opacity-90"
-        >
-          이 퀴즈 다시 풀기
+        <Link href={`/dashboard/quiz/${quizId}`} className={plain.main}>
+          처음부터 다시 풀기
         </Link>
         {materialId && (
           <Link
@@ -116,7 +113,7 @@ function EmptyWrong({
                 ? `/dashboard/study/${encodeURIComponent(courseName)}/${materialId}`
                 : "/dashboard/study"
             }
-            className="inline-flex h-[44px] items-center justify-center rounded-full bg-[var(--color-apple-pearl)] px-6 text-[14px] wght-560 text-[var(--color-apple-ink)] hover:bg-[var(--color-apple-hairline)]"
+            className="inline-flex h-[44px] items-center justify-center rounded-[16px] bg-group px-6 text-[16px] wght-560 text-[var(--color-apple-ink)] hover:bg-[var(--color-apple-hairline)]"
           >
             자료로 돌아가기
           </Link>

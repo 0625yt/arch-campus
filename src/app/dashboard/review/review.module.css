@@ -1,0 +1,163 @@
+.hero {
+  text-align: center;
+}
+.arch {
+  --width: min(380px, 106%);
+  width: var(--width);
+  margin: -34px calc(50% - var(--width) / 2) -60px;
+}
+.hero h2 {
+  position: relative;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 36px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.hero p {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 14px;
+  margin-top: 6px;
+  color: var(--color-sub);
+  font-size: 15px;
+  letter-spacing: -0.02em;
+  line-height: 22px;
+  word-break: keep-all;
+}
+.hero b {
+  color: var(--color-fg);
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.go {
+  min-width: 208px;
+  margin-top: 18px;
+}
+
+/* Today's review, stacked: every stone is a course, and stands on the one below it. */
+.pile {
+  --w: 248px;
+  display: flex;
+  flex-direction: column-reverse;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: calc(var(--w) * 0.19) 0 calc(var(--w) * 0.12);
+  list-style: none;
+}
+.pile li {
+  /* The share of the square picture that the stone's own height takes. */
+  --rise: 0.178;
+  position: relative;
+  height: calc(var(--w) * var(--rise));
+}
+.pile li[data-size="mid"] {
+  --rise: 0.254;
+}
+.pile li[data-size="thick"] {
+  --rise: 0.342;
+}
+.pile a {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding-left: calc(var(--w) * 0.95);
+  color: var(--color-fg);
+  text-align: left;
+  transition:
+    transform 200ms,
+    opacity 200ms;
+}
+.pile a:active {
+  opacity: 0.65;
+  transform: scale(0.97);
+  transition-duration: 0s;
+}
+.pile img {
+  position: absolute;
+  bottom: calc(var(--w) * -0.1);
+  left: 0;
+  width: var(--w);
+  max-width: none;
+  height: auto;
+  pointer-events: none;
+  animation: pile-land 380ms calc(60ms + var(--nth) * 90ms) cubic-bezier(0.3, 0, 0.6, 1) backwards;
+}
+.pile li:nth-child(even) img {
+  left: 5px;
+}
+.pile span {
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 620;
+  letter-spacing: -0.035em;
+  line-height: 20px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.pile b {
+  color: var(--color-sub);
+  font-size: 15px;
+  font-weight: 450;
+  white-space: nowrap;
+}
+@media (max-width: 379px) {
+  .pile {
+    --w: 226px;
+  }
+  .pile li {
+    --rise: 0.195;
+  }
+  .pile span {
+    font-size: 15px;
+    line-height: 18px;
+  }
+}
+@keyframes pile-land {
+  0% {
+    opacity: 0;
+    translate: 0 -46px;
+  }
+  40% {
+    opacity: 1;
+  }
+  72% {
+    scale: 1;
+    translate: 0 0;
+  }
+  86% {
+    scale: 1.02 0.97;
+  }
+}
+@media (min-width: 640px) {
+  .pile {
+    --w: 280px;
+  }
+  .pile span {
+    font-size: 18px;
+    line-height: 23px;
+  }
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 380px;
+  margin: 16px auto 0;
+  text-align: center;
+}
+.facts dt {
+  color: var(--color-sub);
+  font-size: 13px;
+  letter-spacing: -0.02em;
+}
+.facts dd {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 28px;
+}

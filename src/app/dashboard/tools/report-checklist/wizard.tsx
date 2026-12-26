@@ -1,6 +1,9 @@
 "use client";
 
 import { cloneElement, isValidElement, type ReactElement, useId, useState } from "react";
+import { SoftLoader } from "@/components/soft-loader";
+import { ToolSteps } from "@/components/tool-form";
+import form from "@/components/tool-form.module.css";
 import { WizardWatermark } from "@/components/wizard-shell";
 import { clientErrorMessage } from "@/lib/client-error";
 import { useJob } from "@/lib/hooks/use-job";
@@ -78,8 +81,8 @@ export function ReportChecklistWizard() {
   }
 
   return (
-    <div className="rounded-[18px] bg-white p-6 sm:p-8">
-      <StepHeader step={step} />
+    <div className="min-w-0">
+      <ToolSteps labels={["공지 넣기", "체크리스트"]} step={step - 1} />
 
       {step === 1 && (
         <FormStep
@@ -111,51 +114,6 @@ export function ReportChecklistWizard() {
 }
 
 /* ─────────── Step Header ─────────── */
-
-function StepHeader({ step }: { step: Step }) {
-  const labels = ["과제·공지 입력", "체크리스트 만들기"];
-  return (
-    <ol className="-mt-1 mb-7 flex items-center gap-3 text-[12px] wght-560">
-      {labels.map((label, idx) => {
-        const n = (idx + 1) as Step;
-        const active = step === n;
-        const done = step > n;
-        return (
-          <li key={label} className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-            <span
-              className={`inline-flex h-5 w-5 items-center justify-center rounded-full tabular-nums ${
-                done
-                  ? "bg-[var(--color-apple-action)] text-on-accent"
-                  : active
-                    ? "border border-[var(--color-apple-ink)] text-[var(--color-apple-ink)]"
-                    : "border border-[var(--color-apple-hairline)] text-[var(--color-apple-muted)]"
-              }`}
-            >
-              {done ? "✓" : n}
-            </span>
-            <span
-              className={
-                active
-                  ? "text-[var(--color-apple-ink)]"
-                  : done
-                    ? "text-[var(--color-apple-action)]"
-                    : "text-[var(--color-apple-muted)]"
-              }
-            >
-              {label}
-            </span>
-            {idx < labels.length - 1 && (
-              <span
-                aria-hidden
-                className="hidden h-px w-4 bg-[var(--color-apple-hairline)] sm:block"
-              />
-            )}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
 
 /* ─────────── Step 1: 폼 ─────────── */
 
@@ -196,8 +154,8 @@ function FormStep(props: {
           onChange={(e) => props.setDueAt(e.target.value)}
           className={inputClass}
         />
-        <p className="mt-1.5 text-[11.5px] wght-450 text-[var(--color-apple-muted)]">
-          공지에 마감이 따로 적혀있어도 학생이 입력한 날짜를 기준으로 D-day가 잡혀요.
+        <p className="mt-1.5 text-[13px] wght-450 text-[var(--color-apple-muted)]">
+          공지에 적힌 마감보다 여기 적은 날짜를 먼저 써요.
         </p>
       </Field>
 
@@ -205,18 +163,18 @@ function FormStep(props: {
         <textarea
           value={props.noticeText}
           onChange={(e) => props.setNoticeText(e.target.value)}
-          placeholder="LMS 공지·이메일·Word 본문을 그대로 붙여주세요. 분량·인용·제출방식·평가기준이 다 들어있을수록 좋아요."
+          placeholder="LMS 공지, 이메일, Word 본문을 그대로 붙여 주세요. 분량, 인용, 제출 방식, 평가 기준이 다 들어있을수록 좋아요."
           rows={10}
           maxLength={12_000}
-          className={`${textareaClass} resize-y py-3`}
+          className={`${textareaClass}`}
         />
         <p
-          className={`mt-1.5 text-[11.5px] wght-450 ${
+          className={`mt-1.5 text-[13px] wght-450 ${
             tooShort ? "text-[var(--color-urgent-strong)]" : "text-[var(--color-apple-muted)]"
           }`}
         >
           {noticeLength.toLocaleString()}자 / 30자 이상 필요
-          {tooShort && " — 30자보다 짧아요"}
+          {tooShort && ", 30자보다 짧아요"}
         </p>
       </Field>
 
@@ -227,22 +185,22 @@ function FormStep(props: {
           placeholder="예: 강의 끝에 '인용 양식 꼭 Chicago' 강조, 분량 엄격, 표 1개 이상"
           rows={3}
           maxLength={2000}
-          className={`${textareaClass} resize-none py-3`}
+          className={`${textareaClass}`}
         />
-        <p className="mt-1.5 text-[11.5px] wght-450 text-[var(--color-apple-muted)]">
-          비워두면 위 공지만으로 만들어요. 교수님 구두 강조·본인 강조하고 싶은 점을 적으면
+        <p className="mt-1.5 text-[13px] wght-450 text-[var(--color-apple-muted)]">
+          비워두면 위 공지만으로 만들어요. 교수님이 말로 강조한 점이나 내가 살리고 싶은 점을 적으면
           체크리스트에 반영돼요.
         </p>
       </Field>
 
       {props.errorMsg && (
-        <p className="text-[12.5px] wght-450 text-[var(--color-urgent-strong)]">{props.errorMsg}</p>
+        <p className="text-[14px] wght-450 text-[var(--color-urgent-strong)]">{props.errorMsg}</p>
       )}
 
       <div className="mt-2 flex items-center justify-end gap-3">
         <PrimaryButton onClick={props.onSubmit} disabled={!props.canSubmit || props.isRunning}>
           {props.isRunning && <Spinner />}
-          {props.isRunning ? "체크리스트 만드는 중…" : "체크리스트 만들기 →"}
+          {props.isRunning ? "체크리스트 만드는 중…" : "체크리스트 만들기"}
         </PrimaryButton>
       </div>
     </div>
@@ -265,7 +223,7 @@ function RunningStep({
   return (
     <div className="flex flex-col gap-6 py-4">
       <div className="rounded-[12px] bg-[var(--color-apple-pearl)] px-4 py-3.5">
-        <p className="text-[11.5px] wght-560 text-[var(--color-apple-muted)]">만드는 중</p>
+        <p className="text-[13px] wght-560 text-[var(--color-apple-muted)]">만드는 중</p>
         <p
           className="mt-2 text-[14px] wght-560 text-[var(--color-apple-ink)]"
           style={{ letterSpacing: "-0.012em" }}
@@ -286,7 +244,7 @@ function RunningStep({
       {errorMsg && (
         <div className="flex flex-col gap-3">
           <p className="text-[13px] wght-450 text-[var(--color-urgent-strong)]">{errorMsg}</p>
-          <SecondaryButton onClick={onRetry}>← 입력 다시 하기</SecondaryButton>
+          <SecondaryButton onClick={onRetry}>입력 다시 하기</SecondaryButton>
         </div>
       )}
     </div>
@@ -305,8 +263,8 @@ export function ReportChecklistResultCard({
   const [checked, setChecked] = useState<Set<string>>(() => new Set());
   if (output.rejected) {
     return (
-      <div className="rounded-[18px] bg-white p-7 sm:p-9">
-        <p className="text-[12px] wght-560 text-[var(--color-urgent-strong)]">
+      <div className="min-w-0">
+        <p className="text-[14px] wght-560 text-[var(--color-urgent-strong)]">
           체크리스트 추출 불가
         </p>
         <h2
@@ -317,7 +275,7 @@ export function ReportChecklistResultCard({
         </h2>
         {onRestart && (
           <div className="mt-7">
-            <PrimaryButton onClick={onRestart}>다시 입력 →</PrimaryButton>
+            <PrimaryButton onClick={onRestart}>다시 입력</PrimaryButton>
           </div>
         )}
       </div>
@@ -329,8 +287,8 @@ export function ReportChecklistResultCard({
   return (
     <div className="flex flex-col gap-6 fade-up">
       {/* Hero */}
-      <header className="rounded-[18px] bg-white p-7 sm:p-9">
-        <p className="text-[12px] wght-560 text-[var(--color-apple-action)]">요약</p>
+      <header className="min-w-0">
+        <p className="text-[14px] wght-560 text-[var(--color-apple-action)]">요약</p>
         <h2
           className="mt-3 text-[24px] leading-[1.2] wght-620 text-[var(--color-apple-ink)] sm:text-[28px]"
           style={{ letterSpacing: "-0.012em" }}
@@ -340,7 +298,7 @@ export function ReportChecklistResultCard({
       </header>
 
       {/* Top risks */}
-      <section className="rounded-[18px] bg-white p-7 sm:p-9">
+      <section className="min-w-0">
         <h3
           className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]"
           style={{ letterSpacing: "-0.012em" }}
@@ -353,7 +311,7 @@ export function ReportChecklistResultCard({
               key={contentKey0}
               className="flex gap-3 rounded-[12px] bg-[var(--color-urgent-soft)] px-4 py-3"
             >
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-urgent)] text-[11px] wght-700 tabular-nums text-white">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-urgent)] text-[13px] wght-700 tabular-nums text-white">
                 {i + 1}
               </span>
               <span
@@ -368,7 +326,7 @@ export function ReportChecklistResultCard({
       </section>
 
       {/* Grouped requirements */}
-      <section className="rounded-[18px] bg-white p-7 sm:p-9">
+      <section className="min-w-0">
         <h3
           className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]"
           style={{ letterSpacing: "-0.012em" }}
@@ -381,7 +339,7 @@ export function ReportChecklistResultCard({
         <div className="mt-5 flex flex-col gap-6">
           {grouped.map(([cat, list]) => (
             <div key={cat}>
-              <p className="text-[11.5px] wght-560 text-[var(--color-apple-muted)]">
+              <p className="text-[13px] wght-560 text-[var(--color-apple-muted)]">
                 {CATEGORY_LABEL[cat]}
               </p>
               <ul className="mt-2.5 flex flex-col gap-3">
@@ -410,12 +368,12 @@ export function ReportChecklistResultCard({
                       </span>
                     </label>
                     <p
-                      className="mt-1.5 text-[12.5px] leading-[1.55] wght-450 text-[var(--color-apple-muted)]"
+                      className="mt-1.5 text-[14px] leading-[1.55] wght-450 text-[var(--color-apple-muted)]"
                       style={{ letterSpacing: "-0.012em" }}
                     >
                       {req.why}
                     </p>
-                    <p className="mt-2 rounded-[8px] border-l-2 border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)] px-3 py-2 text-[12px] wght-450 italic leading-[1.5] text-[var(--color-apple-muted)]">
+                    <p className="mt-2 rounded-[8px] border-l-2 border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)] px-3 py-2 text-[14px] wght-450 italic leading-[1.5] text-[var(--color-apple-muted)]">
                       공지 인용: &quot;{req.quote}&quot;
                     </p>
                   </li>
@@ -427,7 +385,7 @@ export function ReportChecklistResultCard({
       </section>
 
       {/* Self questions */}
-      <section className="rounded-[18px] bg-white p-7 sm:p-9">
+      <section className="min-w-0">
         <h3
           className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]"
           style={{ letterSpacing: "-0.012em" }}
@@ -438,12 +396,9 @@ export function ReportChecklistResultCard({
           {keyedItems(output.selfQuestions).map(({ item: q, key: contentKey2 }) => (
             <li
               key={contentKey2}
-              className="flex gap-2 text-[13.5px] wght-450 leading-[1.6] text-[var(--color-apple-ink)]"
+              className="flex gap-2 text-[15px] wght-450 leading-[1.6] text-[var(--color-apple-ink)]"
               style={{ letterSpacing: "-0.012em" }}
             >
-              <span aria-hidden className="text-[var(--color-apple-action)]">
-                →
-              </span>
               <span>{q}</span>
             </li>
           ))}
@@ -451,7 +406,7 @@ export function ReportChecklistResultCard({
       </section>
 
       {output.openQuestions && output.openQuestions.length > 0 && (
-        <section className="rounded-[18px] bg-white p-7 sm:p-9">
+        <section className="min-w-0">
           <h3
             className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]"
             style={{ letterSpacing: "-0.012em" }}
@@ -462,7 +417,7 @@ export function ReportChecklistResultCard({
             {keyedItems(output.openQuestions).map(({ item: q, key: contentKey3 }) => (
               <li
                 key={contentKey3}
-                className="flex gap-2 text-[13.5px] wght-450 leading-[1.6] text-[var(--color-apple-muted)]"
+                className="flex gap-2 text-[15px] wght-450 leading-[1.6] text-[var(--color-apple-muted)]"
                 style={{ letterSpacing: "-0.012em" }}
               >
                 <span aria-hidden>·</span>
@@ -478,7 +433,7 @@ export function ReportChecklistResultCard({
         <div className="flex-1">
           <WizardWatermark modelText={output.watermark} />
         </div>
-        {onRestart && <SecondaryButton onClick={onRestart}>다른 과제 →</SecondaryButton>}
+        {onRestart && <SecondaryButton onClick={onRestart}>다른 과제</SecondaryButton>}
       </div>
     </div>
   );
@@ -530,9 +485,11 @@ function Field({
   const controlId = useId();
   return (
     <label htmlFor={controlId} className="flex flex-col gap-2.5">
-      <span className="flex items-center gap-1.5 text-[12px] wght-560 text-[var(--color-apple-muted)]">
+      <span className="flex items-center gap-1.5 text-[16px] wght-620 text-fg">
         {label}
-        {required && <span className="text-[var(--color-urgent-strong)]">*</span>}
+        {required && (
+          <span className="text-[13px] wght-560 text-[var(--color-urgent-strong)]">필수</span>
+        )}
       </span>
       {isValidElement(children)
         ? cloneElement(children as ReactElement<{ id?: string }>, { id: controlId })
@@ -555,8 +512,7 @@ function PrimaryButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-accent px-5 text-[13.5px] wght-560 text-on-accent transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-40"
-      style={{ letterSpacing: "-0.012em" }}
+      className={`${form.go} max-sm:flex-1`}
     >
       {children}
     </button>
@@ -573,25 +529,14 @@ function SecondaryButton({
   disabled?: boolean;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className="inline-flex h-11 items-center justify-center rounded-full border border-[var(--color-apple-hairline)] px-5 text-[13px] wght-450 text-[var(--color-apple-muted)] transition-all hover:border-[var(--color-apple-ink)] hover:text-[var(--color-apple-ink)] disabled:opacity-40"
-      style={{ letterSpacing: "-0.012em" }}
-    >
+    <button type="button" onClick={onClick} disabled={disabled} className={form.soft}>
       {children}
     </button>
   );
 }
 
 function Spinner() {
-  return (
-    <span
-      aria-hidden
-      className="inline-block h-3 w-3 animate-spin rounded-full border-[1.5px] border-white/40 border-t-white"
-    />
-  );
+  return <SoftLoader size={12} />;
 }
 
 function WeightBadge({ weight }: { weight: ChecklistRequirementT["weight"] }) {
@@ -603,7 +548,7 @@ function WeightBadge({ weight }: { weight: ChecklistRequirementT["weight"] }) {
   const { label, color } = map[weight];
   return (
     <span
-      className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] wght-700 text-white"
+      className="inline-flex items-center rounded-full px-2 py-0.5 text-[13px] wght-700 text-white"
       style={{ backgroundColor: color }}
     >
       {label}
@@ -611,8 +556,7 @@ function WeightBadge({ weight }: { weight: ChecklistRequirementT["weight"] }) {
   );
 }
 
-const inputClass =
-  "h-11 rounded-[10px] border border-[var(--color-apple-hairline)] bg-white px-3.5 text-[14px] wght-450 text-[var(--color-apple-ink)] transition-all placeholder:text-[var(--color-apple-muted)] focus:border-[var(--color-apple-action)] focus:outline-none";
+const inputClass = form.field;
 
 // Textareas size by their rows; the fixed control height would crop them to one line.
-const textareaClass = inputClass.replace("h-11 ", "");
+const textareaClass = form.field;

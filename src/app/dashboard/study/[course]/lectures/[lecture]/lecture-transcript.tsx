@@ -2,6 +2,8 @@
 
 import { Search } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import plain from "@/components/plain.module.css";
+import form from "@/components/tool-form.module.css";
 import {
   activeSegmentIndex,
   formatClock,
@@ -32,7 +34,7 @@ const Row = memo(function Row({
         type="button"
         onClick={() => onPlay(segment.start)}
         aria-current={active ? "true" : undefined}
-        className={`flex min-h-11 w-full gap-3 rounded-[14px] px-2.5 py-2.5 text-left text-[16px] leading-[1.6] text-fg transition-colors duration-200 ${active ? "bg-highlight" : "hover:bg-surface"}`}
+        className={`flex min-h-11 w-full gap-3 rounded-[16px] px-2.5 py-2.5 text-left text-[16px] leading-[1.6] text-fg transition-colors duration-200 ${active ? "bg-highlight" : "hover:bg-surface"}`}
       >
         <span
           className={`w-12 shrink-0 pt-px text-[14px] tabular-nums ${active ? "font-semibold text-accent" : "text-fg-muted"}`}
@@ -142,7 +144,7 @@ export function LectureTranscript({
     <>
       {/* The button sits outside the list so it can never appear under a finger mid-tap. */}
       <div className="flex min-h-11 items-center justify-between gap-3">
-        <h2 id="tr-title" className="px-1 text-[20px] wght-600 tracking-[-0.02em] text-fg">
+        <h2 id="tr-title" className={plain.title}>
           받아쓰기
         </h2>
         {!follow && playing && !query ? (
@@ -161,7 +163,7 @@ export function LectureTranscript({
       <div className="relative mt-1">
         <Search
           size={15}
-          className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-fg-subtle"
+          className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-fg-subtle"
           aria-hidden
         />
         <input
@@ -170,7 +172,7 @@ export function LectureTranscript({
           onChange={(e) => setQuery(e.target.value)}
           placeholder="받아쓰기에서 찾기"
           aria-label="받아쓰기에서 찾기"
-          className="min-h-12 w-full rounded-[16px] border border-line bg-bg pr-3 pl-10 text-[16px] focus:border-accent focus:outline-none"
+          className={`${form.field} pl-11!`}
         />
       </div>
       {transcript.length ? (
@@ -186,7 +188,7 @@ export function LectureTranscript({
             onKeyDown={(e) => {
               if (/^(Tab|Arrow|Page|Home|End)/.test(e.key)) release();
             }}
-            className="relative max-h-[calc(100dvh-400px)] min-h-[260px] space-y-0.5 overflow-y-auto rounded-[24px] border border-line bg-bg p-2 lg:max-h-[calc(100dvh-300px)]"
+            className="relative max-h-[calc(100dvh-400px)] min-h-[260px] space-y-0.5 overflow-y-auto -mx-2.5 py-2 lg:max-h-[calc(100dvh-300px)]"
           >
             {rows.map(({ segment, index }) => (
               <Row

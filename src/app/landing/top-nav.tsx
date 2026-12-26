@@ -26,7 +26,7 @@ export function TopNav({ onLanding = true }: { onLanding?: boolean }) {
     <header className={styles.nav}>
       <div className={styles.navInner}>
         <Link href="/" className={styles.brand} aria-label="arch 처음으로">
-          <BrandMark size={22} />
+          <BrandMark size={22} monochrome className="text-accent" />
           arch
         </Link>
         <nav className={styles.navLinks} aria-label="주요 메뉴">

@@ -1,9 +1,10 @@
 import { notFound } from "next/navigation";
 import { DailyReviewHero } from "@/app/dashboard/review/daily-review-hero";
+import { ReviewCourses } from "@/app/dashboard/review/review-courses";
 import { QuizAsk } from "@/app/dashboard/study/[course]/[material]/quiz-ask";
 import { AppleShell } from "@/components/apple-shell";
-import { LearningFolderCard } from "@/components/learning-folder-card";
 import { PageHeader, ReviewSectionTabs } from "@/components/page-header";
+import plain from "@/components/plain.module.css";
 import { TimetableDialogPreview } from "./timetable-dialog-preview";
 
 export const dynamic = "force-dynamic";
@@ -31,7 +32,7 @@ export default async function ReviewMergePreviewPage({
           materialType="lecture"
           className="mt-6"
         />
-        <section className="glass-card home-glass mt-6 rounded-[24px] px-5 py-6 sm:px-7">
+        <section className="glass-card mt-6 rounded-[24px] px-5 py-6 sm:px-7">
           <h2 className="text-[18px] wght-620 text-fg">핵심 요약</h2>
           <ul className="mt-3 space-y-2 text-[15px] leading-relaxed text-fg">
             <li>• 스케줄러는 준비 큐의 프로세스 중 다음에 CPU를 쓸 것을 고른다.</li>
@@ -50,11 +51,19 @@ export default async function ReviewMergePreviewPage({
       </AppleShell>
     );
 
+  const courses = [
+    { id: "os", name: "운영체제", color: "#e0445e", today: 5, wrong: 0, upcoming: 12 },
+    { id: "dm", name: "이산수학", color: "#8b6fd0", today: 3, wrong: 4, upcoming: 6 },
+    { id: "ds", name: "자료구조", color: "#3b82f6", today: 1, wrong: 2, upcoming: 0 },
+    { id: "la", name: "선형대수", color: "#34a37a", today: 0, wrong: 0, upcoming: 8 },
+  ].map((course) => ({ ...course, href: "#" }));
   return (
     <AppleShell width="wide">
       <ReviewSectionTabs current="review" />
-      <PageHeader eyebrow="과목 3개의 틀린 문제와 복습 카드" title="복습" />
+      <PageHeader title="복습" />
       <DailyReviewHero
+        course={{ name: "운영체제", color: "#e0445e" }}
+        pile={courses.slice(0, 3)}
         daily={{
           total: 9,
           waitingTwins: 1,
@@ -82,25 +91,9 @@ export default async function ReviewMergePreviewPage({
         upcomingHref={null}
         allCoursesNote={false}
       />
-      <section className="mt-8">
-        <h2 className="px-1 text-[20px] wght-600 text-fg">과목 골라 바로 복습</h2>
-        <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-          <LearningFolderCard
-            href="#"
-            name="이산수학"
-            detail="2026년 2학기, 오늘 복습 3문제 · 남은 오답 4 · 예정 6"
-          />
-          <LearningFolderCard
-            href="#"
-            name="운영체제"
-            detail="2026년 2학기, 오늘 복습 5문제 · 예정 12"
-          />
-          <LearningFolderCard
-            href="#"
-            name="자료구조"
-            detail="2026년 2학기, 오늘 복습 1문제 · 남은 오답 2"
-          />
-        </ul>
+      <section className={plain.section}>
+        <h2 className={plain.title}>다른 과목</h2>
+        <ReviewCourses courses={courses.slice(3)} />
       </section>
     </AppleShell>
   );

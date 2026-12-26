@@ -5,6 +5,7 @@ import {
   formatScheduleString,
   layoutCourseSlots,
   parseScheduleString,
+  scheduleSummary,
 } from "./timetable-grid";
 
 describe("timetable dashboard parsing", () => {
@@ -87,4 +88,12 @@ it("keeps per-meeting rooms when reading the saved timetable", () => {
     },
   ]);
   expect(result.slots.map(({ location }) => location)).toEqual(["403호", "410호", "기본 강의실"]);
+});
+
+it("says days that share a time once", () => {
+  expect(scheduleSummary(["월 09:00-10:30", "수 09:00-10:30 | 302호", "금 13:00-14:00"])).toBe(
+    "월, 수 09:00-10:30, 금 13:00-14:00",
+  );
+  expect(scheduleSummary(["온라인"])).toBe("온라인");
+  expect(scheduleSummary(null)).toBe("");
 });

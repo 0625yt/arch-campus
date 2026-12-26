@@ -1,6 +1,8 @@
 "use client";
 
+import { ArrowUp } from "lucide-react";
 import { type KeyboardEvent, useRef, useState } from "react";
+import plain from "@/components/plain.module.css";
 import { isImeComposing } from "@/lib/ime";
 
 /**
@@ -36,8 +38,8 @@ export function ChatComposer({
   }
 
   return (
-    <div className="border-t border-[var(--color-apple-hairline)] px-4 py-3">
-      <div className="flex items-end gap-2 rounded-[14px] border border-[var(--color-apple-hairline)] bg-white px-3 py-2 focus-within:border-[var(--color-apple-action)]">
+    <div className="px-4 pt-2 pb-3">
+      <div className="flex items-end gap-2 rounded-[20px] bg-group py-2 pr-2 pl-4 focus-within:outline-2 focus-within:outline-accent">
         <textarea
           ref={taRef}
           value={text}
@@ -53,24 +55,20 @@ export function ChatComposer({
           placeholder="이 자료에 대해 물어보기…"
           rows={1}
           maxLength={4000}
-          className="min-h-[24px] flex-1 resize-none bg-transparent text-[14px] leading-[1.5] text-[var(--color-apple-ink)] outline-none placeholder:text-[var(--color-apple-muted)]"
-          style={{ letterSpacing: "-0.012em" }}
+          className="min-h-[44px] min-w-0 flex-1 resize-none bg-transparent py-2.5 text-[16px] leading-[1.5] text-[var(--color-apple-ink)] outline-none placeholder:text-[var(--color-apple-muted)]"
         />
         <button
           type="button"
           onClick={submit}
           disabled={disabled || !text.trim()}
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition-opacity hover:opacity-90 disabled:opacity-30"
+          className={`${plain.main} w-11 shrink-0 !px-0`}
           aria-label="전송"
         >
-          ↑
+          <ArrowUp size={18} aria-hidden />
         </button>
       </div>
-      <p
-        className="mt-1.5 px-1 text-[10.5px] wght-450 text-[var(--color-apple-muted)]"
-        style={{ letterSpacing: "-0.012em" }}
-      >
-        이 답은 학습 보조용이에요. 본인이 직접 확인·정리해야 진짜 본인 것이 돼요.
+      <p className="mt-1.5 px-1 text-[13px] wght-450 text-[var(--color-apple-muted)]">
+        이 답은 학습 보조용이에요. 본인이 직접 확인하고 정리해야 진짜 본인 것이 돼요.
       </p>
     </div>
   );

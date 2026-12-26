@@ -143,7 +143,7 @@ describe("draftStartsAtForSave", () => {
 describe("repeatSummary", () => {
   it("shows the end date next to the frequency", () => {
     expect(repeatSummary({ frequency: "weekly", until: "2027-02-17" })).toBe(
-      "매주 반복 · 2월 17일까지",
+      "매주 반복, 2월 17일까지",
     );
   });
 });

@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { Gradebook } from "@/app/dashboard/grades/gradebook";
 import { GlobalTopbar } from "@/components/global-topbar";
-import { MenuSky } from "@/components/menu-sky";
 import type { CourseListItem } from "@/lib/data/materials";
 
 const courses: CourseListItem[] = [
@@ -68,7 +67,6 @@ export default function GradesPreviewPage() {
   return (
     <div className="dashboard-canvas relative isolate min-h-dvh">
       <GlobalTopbar activePath="/dashboard/grades" />
-      <MenuSky scene="calendar" />
       <Gradebook initialCourses={courses} selectedKey="2026-fall" />
     </div>
   );

@@ -22,6 +22,8 @@ test("오늘 화면에서 우선순위와 마감 날짜에 바로 접근한다",
     expect(boxes[0]!.y + boxes[0]!.height).toBeLessThan(boxes[1]!.y);
   }
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+  // Cards fade to the dark background, so measure the colours once they have settled.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
   const results = await new AxeBuilder({ page })
     .include("main")
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])

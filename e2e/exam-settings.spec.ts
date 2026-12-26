@@ -117,7 +117,7 @@ test("교수님 안내를 붙여넣고 누락 조건만 고쳐 시험 설정을 
   await expect(draft.getByLabel("제한 시간 (분)")).toHaveValue("50");
   await expect(draft.getByLabel("총점", { exact: true })).toHaveValue("8");
   await expect(draft.getByText("1번 문항 답안 형식 확인")).toBeVisible();
-  await draft.getByText("1번 · 핵심 개념 설명", { exact: true }).click();
+  await draft.getByText("1번 핵심 개념 설명", { exact: true }).click();
   await draft.getByRole("combobox", { name: "답안 형식", exact: true }).selectOption("paragraph");
   await draft.getByLabel("범위·제외 조건과 추가 요청").fill("3주차만 준비합니다.");
   await draft.getByRole("button", { name: "확인된 내용 반영" }).click();
@@ -275,7 +275,7 @@ test("공부 범위와 출제 포인트를 첫 화면에서 확인하고 상세 
   await page.getByRole("button", { name: "상세 설정" }).click();
   const panel = page.getByRole("dialog", { name: "상세 설정" });
   await expect(panel.getByRole("combobox", { name: "시험 선택" })).toBeVisible();
-  await panel.getByText("조건 직접 입력·수정", { exact: true }).click();
+  await panel.getByText("조건 직접 고치기", { exact: true }).click();
   await expect(panel.getByRole("textbox", { name: /^추가 요청/ })).toBeVisible();
   await panel.getByRole("button", { name: "닫기" }).click();
   await expect(panel).toBeHidden();

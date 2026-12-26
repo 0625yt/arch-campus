@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import form from "@/components/tool-form.module.css";
 
 /**
  * The student's own rewrite of an AI draft (CLAUDE.md §4 guard 3). `text` is null until the
@@ -74,10 +75,10 @@ export function OwnWordsField({
   return (
     <div className={className}>
       <label className="block">
-        <span className="text-[13px] wght-620 text-[var(--color-apple-ink)]">
+        <span className="text-[16px] wght-620 text-[var(--color-apple-ink)]">
           내 표현으로 다시 쓰기
         </span>
-        <span className="mt-1 block text-[12px] wght-450 text-[var(--color-apple-muted)]">
+        <span className="mt-1 block text-[15px] wght-450 text-[var(--color-apple-muted)]">
           {hint}
         </span>
         <textarea
@@ -85,10 +86,10 @@ export function OwnWordsField({
           rows={rows}
           value={value}
           onChange={(event) => onChange(event.currentTarget.value)}
-          className="mt-3 block w-full rounded-xl border border-[var(--color-apple-hairline)] bg-white px-3.5 py-3 text-[14.5px] leading-[1.7] wght-450 text-[var(--color-apple-ink)] transition-colors focus:border-[var(--color-apple-action)] focus:shadow-[0_0_0_3px_var(--color-accent-soft)]"
+          className={`${form.field} mt-3 w-full`}
         />
       </label>
-      <p role="status" className="mt-1.5 min-h-4 text-[12px] text-[var(--color-apple-muted)]">
+      <p role="status" className="mt-1.5 min-h-4 text-[15px] text-[var(--color-apple-muted)]">
         {status}
       </p>
     </div>

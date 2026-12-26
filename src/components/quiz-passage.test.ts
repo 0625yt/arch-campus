@@ -85,7 +85,7 @@ describe("QuizPassage", () => {
       "| 항목 | 온도 °C |\n| --- | --- |\n| A | -10 |\n| B | 20 |",
       "bar-chart",
     );
-    expect(html).toContain("막대 그래프. 항목, 온도 °C · A -10, B 20");
+    expect(html).toContain("막대 그래프. 항목, 온도 °C, A -10, B 20");
     expect(html).toContain("left:0%;width:33.33333333333333%");
     expect(html).toContain("left:33.33333333333333%;width:66.66666666666667%");
   });
@@ -95,7 +95,7 @@ describe("QuizPassage", () => {
       "| x | y |\n| --- | --- |\n| 0 | -3 |\n| 1 | 9 |\n| 4 | 12 |",
       "line-graph",
     );
-    expect(html).toContain("선 그래프. x, y · 0 -3, 1 9, 4 12");
+    expect(html).toContain("선 그래프. x, y, 0 -3, 1 9, 4 12");
     expect(html).toContain("left:122.25px");
     expect(html).toContain("그래프 값 보기");
   });

@@ -3,7 +3,7 @@
 }
 .editor {
   display: grid;
-  gap: 12px;
+  gap: 36px;
   max-inline-size: 1080px;
   min-inline-size: 0;
   margin-inline: auto;
@@ -13,10 +13,10 @@
   padding-block-end: 8px;
 }
 .hero h1 {
-  margin-block-start: 4px;
-  font-size: clamp(28px, 4.8vw, 38px);
-  font-weight: 730;
-  letter-spacing: -0.055em;
+  margin-block-start: 0;
+  font-size: clamp(30px, 4.8vw, 38px);
+  font-weight: 700;
+  letter-spacing: -0.045em;
   line-height: 1.12;
 }
 .primaryLink {
@@ -41,9 +41,7 @@
   overflow-wrap: anywhere;
 }
 .card {
-  padding: clamp(16px, 3.5vw, 30px);
-  border: 1px solid var(--color-line);
-  border-radius: 20px;
+  padding: 0;
   background: var(--color-bg);
 }
 .importCard {
@@ -54,18 +52,17 @@
 .workspace {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 44px 48px;
 }
 .originalNotice {
   min-block-size: 128px;
   max-block-size: min(54vh, 440px);
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 14px;
-  border: 1px solid var(--color-line);
-  border-radius: 10px;
-  background: var(--color-surface);
-  font-size: 15px;
+  padding: 18px 20px;
+  border-radius: 24px;
+  background: var(--color-group);
+  font-size: 16px;
   line-height: 1.65;
   white-space: pre-wrap;
 }
@@ -79,21 +76,20 @@
 }
 .section h2,
 .section h3 {
-  margin: 0 0 6px;
-  font-weight: 680;
-  letter-spacing: -0.025em;
-  line-height: 1.25;
+  font-size: 17px;
+  font-weight: 620;
 }
 .section h2 {
-  font-size: clamp(18px, 3vw, 23px);
+  font-size: 22px;
 }
 .section h3 {
   font-size: 16px;
 }
 .section p {
   margin-block: 0 12px;
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: 15px;
+  line-height: 22px;
+  word-break: keep-all;
 }
 .muted {
   color: var(--color-fg-muted);
@@ -106,8 +102,10 @@
   flex-direction: column;
   gap: 6px;
   min-inline-size: 0;
-  margin-block-end: 14px;
-  font-size: 13px;
+  margin-block-end: 18px;
+  font-size: 16px;
+  font-weight: 560;
+  letter-spacing: -0.025em;
   line-height: 1.5;
 }
 .section input:not([type="checkbox"], [type="file"]),
@@ -116,11 +114,11 @@
   box-sizing: border-box;
   inline-size: 100%;
   min-inline-size: 0;
-  min-block-size: 44px;
-  padding: 10px 12px;
-  border: 1px solid var(--color-line-strong);
-  border-radius: 10px;
-  background: var(--color-bg);
+  min-block-size: 54px;
+  padding: 13px 18px;
+  border: 0;
+  border-radius: 20px;
+  background-color: var(--color-group);
   color: var(--color-fg);
   font-size: 16px;
 }
@@ -149,14 +147,16 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-block-size: 44px;
+  min-block-size: 46px;
   max-inline-size: 100%;
-  padding: 9px 15px;
-  border: 1px solid var(--color-line-strong);
-  border-radius: 8px;
+  padding: 9px 18px;
+  border: 0;
+  border-radius: 17px;
+  background: var(--color-group);
   color: var(--color-fg);
-  font-size: 14px;
-  font-weight: 640;
+  font-size: 15px;
+  font-weight: 620;
+  letter-spacing: -0.02em;
   line-height: 1.4;
   text-align: center;
   cursor: pointer;
@@ -165,27 +165,25 @@
   opacity: 0.58;
   cursor: default;
 }
-.section button:hover:not(:disabled) {
-  background: var(--color-surface-strong);
+.section button:active:not(:disabled) {
+  opacity: 0.65;
+  transform: scale(0.97);
 }
 .section .primary,
 .primaryLink {
-  border: 1px solid transparent;
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-}
-.section .primary:hover:not(:disabled),
-.primaryLink:hover {
-  background: var(--color-accent-strong);
+  background: linear-gradient(
+    var(--color-action),
+    color-mix(in oklab, var(--color-action), black 7%)
+  );
+  color: var(--color-on-action);
 }
 .section .primary:disabled {
-  border-color: var(--color-line-strong);
-  background: var(--color-surface-strong);
-  color: var(--color-fg-muted);
+  background: color-mix(in oklab, var(--color-action) 14%, var(--color-bg));
+  color: color-mix(in oklab, var(--color-action) 78%, var(--color-fg));
   opacity: 1;
 }
 .section .quietButton {
-  border-color: transparent;
+  background: none;
   color: var(--color-fg-muted);
 }
 .section :is(input, button, textarea, select, summary, a):focus-visible,
@@ -198,8 +196,22 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px 12px;
-  align-items: start;
+  align-items: center;
   padding: 0 2px 4px;
+}
+.section label[for] {
+  margin-block-end: 8px;
+}
+.section label[for] + textarea {
+  margin-block-end: 18px;
+}
+.section label[for] span {
+  color: var(--color-fg-muted);
+  font-size: 14px;
+  font-weight: 450;
+}
+.manualCard h3 {
+  margin-block: 20px 10px;
 }
 .examPicker > label {
   display: flex;
@@ -228,25 +240,17 @@
   color: var(--color-fg-muted);
   white-space: nowrap;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 630;
 }
 .examManage[open] {
-  display: grid;
   grid-column: 1 / -1;
-  grid-row: 1;
-}
-.examManage[open] summary {
-  justify-self: end;
 }
 .examPicker > p {
   grid-column: 1 / -1;
 }
 .manageFields {
-  padding: 14px;
-  border: 1px solid var(--color-line);
-  border-radius: 14px;
-  background: var(--color-bg);
+  padding: 8px 0 0;
 }
 .heading,
 .row,
@@ -267,6 +271,9 @@
 }
 .row > .grow {
   flex-basis: 235px;
+}
+.pageTitle {
+  margin-block-start: 14px;
 }
 .pageTitle,
 .cardHeader {
@@ -290,16 +297,12 @@
   gap: 7px;
   align-items: center;
   min-block-size: 44px;
-  padding-inline: 12px;
-  border: 1px solid var(--color-line);
-  border-radius: 12px;
-  background: var(--color-bg);
+  padding-inline: 16px;
+  border-radius: 17px;
+  background: var(--color-group);
   color: var(--color-fg);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 620;
-}
-.moreButton:hover:not(:disabled) {
-  background: var(--color-surface-strong);
 }
 .moreButton:focus-visible {
   outline: 2px solid var(--color-accent);
@@ -325,9 +328,9 @@
 }
 .composer .noticeInput {
   display: block;
-  min-block-size: 128px;
-  padding: 15px;
-  background: var(--color-surface);
+  min-block-size: 148px;
+  padding: 18px;
+  border-radius: 24px;
 }
 .noticeField {
   position: relative;
@@ -337,7 +340,7 @@
 }
 .noticeExample {
   position: absolute;
-  inset: 16px 16px auto;
+  inset: 18px 18px auto;
   color: var(--color-fg-muted);
   font-size: 16px;
   line-height: 1.55;
@@ -371,16 +374,13 @@
   opacity: 0.5;
   cursor: default;
 }
-.importCard > .disclosure {
-  border-block-start: 1px solid var(--color-line);
-}
 
 .state {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   color: var(--color-fg-muted);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 620;
 }
 .state[data-dirty="true"] {
@@ -394,58 +394,54 @@
 }
 .metric {
   min-inline-size: 0;
-  padding: 11px 12px;
-  border-radius: 11px;
-  background: var(--color-surface-strong);
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: var(--color-group);
 }
 .metric dt,
 .metric span {
   display: block;
   color: var(--color-fg-muted);
-  font-size: 12px;
+  font-size: 14px;
   margin-block-end: 4px;
 }
 .metric dd,
 .metric strong {
-  font-size: clamp(17px, 3.2vw, 24px);
-  font-weight: 690;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
 }
 .defaultSettings {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-block-start: 10px;
+  margin-block-start: 6px;
 }
 .settingValue {
   display: grid;
   grid-column: 1 / -1;
   min-inline-size: 0;
-  gap: 5px;
+  gap: 2px;
+  padding-block: 10px;
+  border-block-end: 1px solid var(--color-rule);
 }
 .settingValue[data-compact] {
   grid-column: auto;
 }
 .settingValue dt {
-  padding-inline: 1px;
-  color: var(--color-fg-muted);
-  font-size: 13px;
-  font-weight: 630;
-  line-height: 1.5;
+  color: var(--color-sub);
+  font-size: 14px;
+  line-height: 20px;
 }
 .settingValue dd {
   min-inline-size: 0;
-  min-block-size: 42px;
   margin: 0;
-  padding: 9px 12px;
-  border: 1px dashed var(--color-line-strong);
-  border-radius: 10px;
-  background: transparent;
   color: var(--color-fg);
-  font-size: 15px;
-  font-weight: 620;
-  line-height: 1.55;
+  font-size: 17px;
+  font-weight: 560;
+  letter-spacing: -0.03em;
+  line-height: 25px;
   overflow-wrap: anywhere;
   word-break: keep-all;
 }
@@ -518,7 +514,7 @@
 }
 .importCard > .disclosure > summary {
   color: var(--color-fg-muted);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 560;
 }
 .manualCard {
@@ -531,7 +527,7 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  min-block-size: 53px;
+  min-block-size: 60px;
 }
 .manualCard > summary svg:last-child {
   margin-inline-start: auto;
@@ -541,27 +537,36 @@
 .examManage[open] > summary svg {
   transform: rotate(180deg);
 }
-.manualCard > summary + :not(summary) {
-  border-block-start: 1px solid var(--color-line);
-  padding-block-start: 13px;
+.manualCard {
+  border-block: 1px solid var(--color-rule);
+}
+.manualCard + .manualCard {
+  margin-block-start: 0;
+  border-block-start: 0;
 }
 .compactItem {
   min-inline-size: 0;
   margin-block-end: 8px;
-  padding-inline: 12px;
-  border: 1px solid var(--color-line);
-  border-radius: 12px;
-  background: var(--color-surface);
+  padding-inline: 18px;
+  border-radius: 24px;
+  background: var(--color-group);
 }
 .compactItem[data-needs-review="true"] {
-  border-color: transparent;
   background: color-mix(in srgb, var(--color-warn) 12%, var(--color-bg));
+}
+.compactItem > summary {
+  position: relative;
+  padding-inline-end: 28px;
+}
+.compactItem > summary::after {
+  position: absolute;
+  inset: 18px 0 auto auto;
 }
 .compactItem > summary span {
   display: block;
   margin-block-start: 3px;
   color: var(--color-fg-muted);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 480;
 }
 .item {
@@ -585,9 +590,9 @@
 }
 .check input {
   flex: none;
-  inline-size: 18px;
-  block-size: 18px;
-  margin-block-start: 1px;
+  inline-size: 24px;
+  block-size: 24px;
+  accent-color: var(--color-action);
 }
 .item .remove,
 .section .error {
@@ -595,31 +600,21 @@
 }
 .notice {
   margin-block: 12px;
-  padding: 13px;
-  border-radius: 10px;
-  background: var(--color-surface-strong);
-  font-size: 14px;
-  line-height: 1.6;
+  padding: 16px 20px;
+  border-radius: 24px;
+  background: var(--color-group);
+  font-size: 15px;
+  line-height: 1.55;
 }
 .notice strong {
   overflow-wrap: anywhere;
-}
-.reviewHint {
-  border-inline-start: 2px solid var(--color-line-strong);
-  padding-inline-start: 9px;
 }
 .reviewHint p,
 .draft > div:first-child p {
   margin-block-end: 0;
 }
 .warningList {
-  font-size: 13px;
-  padding-inline-start: 20px;
-  list-style: disc;
-}
-.notice ul {
-  padding-inline-start: 19px;
-  list-style: disc;
+  font-size: 15px;
 }
 .settingsCard,
 .section[id] {
@@ -636,17 +631,11 @@
   .hero h1 {
     margin-block-start: 8px;
   }
-  .card {
-    border-radius: 16px;
-  }
   .composer .noticeInput {
     min-block-size: 118px;
   }
   .section .quietButton {
     padding-inline: 6px;
-  }
-  .metric {
-    padding: 9px 8px;
   }
   .cardFooter > :is(.primary, .primaryLink) {
     inline-size: 100%;
@@ -669,9 +658,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 18px;
+  font-size: 22px;
   font-weight: 700;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.04em;
 }
 .scopeHeader h2 svg {
   flex: none;
@@ -680,41 +669,40 @@
 .scopeRow p,
 .scopeMissing {
   color: var(--color-fg-muted);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
 .scopeRows,
 .sourceLinks {
   display: grid;
-  gap: 8px;
+}
+.sourceLinks {
+  gap: 4px;
 }
 .scopeRow {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: start;
   gap: 14px;
-  padding: 12px 14px;
-  border: 1px solid var(--color-line);
-  border-radius: 12px;
-  background: var(--color-surface);
+  padding: 16px 0;
+  border-block-start: 1px solid var(--color-rule);
 }
 .scopeRow h3 {
-  margin-block: 3px;
-  font-size: 14px;
-  font-weight: 670;
+  margin-block: 2px;
+  font-size: 17px;
+  font-weight: 620;
   overflow-wrap: anywhere;
 }
 .scopeRow .scopeMeta {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--color-accent);
 }
 .sourceLinks li {
   min-width: 0;
 }
 .sourceLinks li > p {
-  padding-left: 22px;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--color-fg-muted);
 }
 .sourceLinks a,
@@ -725,7 +713,7 @@
   min-height: 44px;
   gap: 7px;
   color: var(--color-accent);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -742,23 +730,23 @@
   width: fit-content;
   min-height: 44px;
   gap: 8px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
   cursor: pointer;
 }
 .scopePicker summary span,
 .scopePicker small {
   color: var(--color-fg-muted);
-  font-size: 12px;
+  font-size: 14px;
 }
 .scopePicker fieldset {
   display: grid;
   gap: 1px;
   max-height: 270px;
   overflow: auto;
-  border: 1px solid var(--color-line);
-  border-radius: 12px;
-  padding: 4px 12px;
+  border-radius: 24px;
+  padding: 8px 18px;
+  background: var(--color-group);
 }
 .scopePicker fieldset > button {
   justify-self: start;
@@ -768,7 +756,7 @@
   min-height: 44px;
   align-items: center;
   gap: 9px;
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
   overflow-wrap: anywhere;
 }
@@ -790,17 +778,8 @@
   }
 }
 
-.settingValue dd[data-filled] {
-  border-color: color-mix(in srgb, var(--color-accent) 20%, var(--color-line));
-  background: color-mix(in srgb, var(--color-accent) 5%, var(--color-surface));
-}
 .settingContent {
   min-inline-size: 0;
-}
-.scopeCard .sourceLinks > li:has(a) {
-  border-radius: 10px;
-  background: var(--color-surface);
-  padding-inline: 10px;
 }
 .scopeCard .sourceLinks > li > p {
   padding-block-end: 6px;
@@ -838,27 +817,21 @@
   }
 }
 
-/* Read-only summary values: a filled tile, not an input-looking box. */
-.settingValue dd[data-filled] {
-  border: 1px solid transparent;
-  background: var(--color-accent-soft);
-}
 .settingValue dd:not([data-filled])::after {
-  content: "공지를 분석하면 채워져요";
+  content: "아직 없어요";
   color: var(--color-fg-muted);
-  font-size: 13px;
+  font-size: 17px;
   font-weight: 450;
 }
 
 .countdown {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  margin: 10px 0 0;
+  align-items: baseline;
+  gap: 2px 14px;
+  margin: 14px 0 0;
   color: var(--color-fg-muted);
-  font-size: 14px;
-  font-weight: 560;
+  font-size: 16px;
 }
 .countdown a {
   color: var(--color-accent);
@@ -869,19 +842,15 @@
   text-underline-offset: 3px;
 }
 .dday {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: 30px;
-  padding: 2px 12px;
-  border-radius: 999px;
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  font-size: 15px;
-  font-weight: 760;
+  color: var(--color-fg);
+  font-size: 64px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.06em;
+  line-height: 72px;
 }
 .countdown[data-urgent] .dday {
-  background: var(--color-urgent, #d93025);
+  color: var(--color-urgent-strong);
 }
 .countdown[data-urgent] span {
   color: var(--color-fg);
@@ -909,16 +878,22 @@
 }
 .progress li {
   display: grid;
+  align-content: start;
   gap: 2px;
-  padding-block-start: 10px;
-  border-block-start: 3px solid var(--color-line);
 }
-.progress li[data-state="done"] {
-  border-color: var(--color-accent);
+.progress li::before {
+  display: block;
+  height: 10px;
+  margin-block-end: 6px;
+  border-radius: 5px;
+  background: color-mix(in oklab, var(--color-fg) 9%, var(--color-bg));
+  content: "";
 }
-.progress li[data-state="current"] {
-  border-color: var(--color-accent);
-  border-block-start-style: dashed;
+.progress li[data-state="done"]::before {
+  background: var(--color-action);
+}
+.progress li[data-state="current"]::before {
+  background: color-mix(in oklab, var(--color-action) 45%, var(--color-bg));
 }
 .progressLabel {
   display: inline-flex;
@@ -933,29 +908,6 @@
 .progress li[data-state="todo"] .progressLabel {
   color: var(--color-fg-muted);
 }
-.progressNumber {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  inline-size: 20px;
-  block-size: 20px;
-  border-radius: 6px;
-  background: var(--color-surface-strong);
-  color: var(--color-fg-muted);
-  font-size: 11.5px;
-  font-weight: 720;
-  font-variant-numeric: tabular-nums;
-}
-.progress li[data-state="done"] .progressNumber,
-.progress li[data-state="current"] .progressNumber {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-}
-.progressHint {
-  color: var(--color-fg-muted);
-  font-size: 12.5px;
-  font-weight: 500;
-}
 .progress li[data-state="current"] .progressHint {
   color: var(--color-accent);
   font-weight: 640;
@@ -968,7 +920,7 @@
     display: none;
   }
   .progressLabel {
-    font-size: 12.5px;
+    font-size: 14px;
   }
 }
 @media (max-width: 719px) {
@@ -976,14 +928,6 @@
   .originalNotice {
     min-block-size: 0;
     max-block-size: 28vh;
-  }
-  .countdown {
-    margin-block-start: 6px;
-    font-size: 13px;
-  }
-  .dday {
-    min-block-size: 26px;
-    font-size: 14px;
   }
   .progress {
     margin-block-start: 12px;

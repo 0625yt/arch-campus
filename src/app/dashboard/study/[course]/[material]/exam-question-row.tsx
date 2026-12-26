@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import plain from "@/components/plain.module.css";
+import form from "@/components/tool-form.module.css";
 import { canShufflePastChoices, pastExamAnswerKeys, pastExamCorrect } from "@/lib/past-exam";
 import type { ExamExtractedQuestionT } from "@/lib/schemas";
 import type { GradedResult } from "@/lib/services/grade-quiz";
@@ -89,55 +91,26 @@ export function ExamQuestionRow({
   return (
     <article
       data-question-id={q.id}
-      className="elev-1 rounded-[12px] bg-white p-5 sm:p-6"
-      style={{
-        ["--ribbon-color" as string]: q.needsManualCheck
-          ? "var(--color-apple-muted)"
-          : "var(--color-urgent)",
-      }}
+      className="max-w-[720px] border-t border-[var(--color-rule)] pt-7 pb-9"
     >
-      <div className="flex items-baseline gap-3">
-        <span className="text-[11px] wght-620 text-[var(--color-apple-muted)]">
-          문제 {displayNumber ?? q.id} · {kindLabel(q.kind)}
-          {multiple ? " · 복수 정답" : ""}
-          {q.sourceNumber ? ` · 원문 ${q.sourceNumber}번` : ""}
+      <div className="flex flex-wrap items-baseline gap-x-2.5 text-[16px] tracking-[-0.02em] text-sub">
+        <span>
+          문제 {displayNumber ?? q.id}, {kindLabel(q.kind)}
+          {multiple ? ", 복수 정답" : ""}
+          {q.sourceNumber ? `, 원문 ${q.sourceNumber}번` : ""}
         </span>
-        {q.sourcePageNum != null && (
-          <span
-            className="text-[11px] wght-450 tabular-nums text-[var(--color-apple-muted)]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
-            p.{q.sourcePageNum}
-          </span>
-        )}
-        {q.needsManualCheck && (
-          <span
-            className="text-[11px] wght-560 text-[var(--color-apple-action)]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
-            ⚠ 확인 필요
-          </span>
-        )}
-        {isAiGuess && (
-          <span
-            className="rounded-full bg-[var(--color-apple-action-soft)] px-2 py-0.5 text-[10.5px] wght-620 text-[var(--color-apple-action)]"
-            style={{ letterSpacing: "-0.008em" }}
-          >
-            AI 추정
-          </span>
-        )}
+        {q.sourcePageNum != null && <span>{q.sourcePageNum}쪽</span>}
+        {q.needsManualCheck && <span className="wght-560 text-warn">확인 필요</span>}
+        {isAiGuess && <span className="wght-560 text-warn">AI 추정</span>}
       </div>
 
-      <p
-        className="mt-3 whitespace-pre-wrap text-[15px] leading-[1.6] wght-560 text-[var(--color-apple-ink)]"
-        style={{ letterSpacing: "-0.012em" }}
-      >
+      <p className="mt-2 whitespace-pre-wrap break-keep text-[20px] leading-[30px] tracking-[-0.035em] wght-600 text-fg">
         {q.stem}
       </p>
 
       {/* 객관식 보기 */}
       {isMC && q.choices && (
-        <ul className="mt-4 flex flex-col gap-1.5">
+        <ul className="mt-5 flex flex-col gap-2">
           {q.choices.map((c) => {
             const selected = selectedKeys.includes(c.key);
             const isAnswerKey = revealed && answerKeys.includes(c.key);
@@ -161,25 +134,11 @@ export function ExamQuestionRow({
                       );
                   }}
                   disabled={revealed}
-                  className={`flex w-full items-baseline gap-3 rounded-[8px] border px-3 py-2 text-left text-[13.5px] leading-[1.5] transition-colors ${
-                    isAnswerKey
-                      ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action-soft)]"
-                      : selected
-                        ? "border-[var(--color-apple-ink)] bg-[var(--color-apple-pearl)]"
-                        : "border-[var(--color-apple-hairline)] bg-white hover:border-[var(--color-apple-ink)]/30"
-                  }`}
-                  style={{ letterSpacing: "-0.012em" }}
+                  data-on={selected || isAnswerKey || undefined}
+                  className={`${form.choice} flex min-h-[56px] w-full items-baseline gap-3 px-5 py-4 text-left text-[17px] leading-[25px] ${revealed && selected && !isAnswerKey ? "opacity-45" : ""}`}
                 >
-                  <span
-                    className={`shrink-0 text-[12px] wght-620 ${
-                      isAnswerKey
-                        ? "text-[var(--color-apple-action)]"
-                        : "text-[var(--color-apple-muted)]"
-                    }`}
-                  >
-                    {displayKey(c.key)}.
-                  </span>
-                  <span className="text-[var(--color-apple-ink)]">
+                  <span className="shrink-0 wght-620 opacity-60">{displayKey(c.key)}</span>
+                  <span>
                     {c.text}
                     {revealed && c.sourceLabel && (
                       <small className="ml-2 text-[var(--color-apple-muted)]">
@@ -203,8 +162,7 @@ export function ExamQuestionRow({
             rows={q.kind === "essay" ? 4 : 1}
             aria-label={q.kind === "essay" ? "서술형 답안" : "단답형 답안"}
             placeholder={q.kind === "short-answer" ? "정답을 적어보세요" : "본인 답안을 적어보세요"}
-            className="w-full resize-none rounded-[8px] border border-[var(--color-apple-hairline)] bg-white px-3 py-2 text-[14px] leading-[1.5] wght-450 text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)] placeholder:text-[var(--color-apple-muted)]/55"
-            style={{ letterSpacing: "-0.012em" }}
+            className={`${form.field} w-full`}
           />
         </div>
       )}
@@ -216,17 +174,11 @@ export function ExamQuestionRow({
             type="button"
             onClick={() => reveal(true)}
             disabled={!myAnswer.trim() || busy}
-            className="inline-flex items-center rounded-full bg-accent px-4 py-1.5 text-[13px] wght-560 text-on-accent transition-opacity hover:opacity-90 disabled:opacity-30"
-            style={{ letterSpacing: "-0.012em" }}
+            className={plain.main}
           >
-            {busy ? "저장·채점 중…" : "확인"}
+            {busy ? "채점 중…" : "확인"}
           </button>
-          <button
-            type="button"
-            onClick={() => reveal(false)}
-            className="text-[12.5px] wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
+          <button type="button" onClick={() => reveal(false)} className={plain.plainButton}>
             그냥 정답 보기
           </button>
         </div>
@@ -239,52 +191,40 @@ export function ExamQuestionRow({
       )}
       {/* 정답·해설 — revealed 시에만 */}
       {revealed && (
-        <div className="mt-5 border-t border-[var(--color-apple-hairline-soft)] pt-4">
+        <div className="mt-6">
           {/* 본인 답 입력 안 했으면 안내 한 줄 — 객관식·서술형 둘 다 노출 */}
           {revealedWithoutAnswer && (
-            <p
-              className="mb-3 text-[11.5px] wght-450 text-[var(--color-apple-muted)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
+            <p className="mb-3 text-[16px] wght-450 text-[var(--color-apple-muted)]">
               본인 답 없이 정답을 봤어요. 다음엔 적어보고 비교하는 게 학습에 더 도움 돼요.
             </p>
           )}
 
           {/* AI 추정 정답 경고 (CLAUDE.md §4) — 본문에 답이 없어 모델이 추론한 답. */}
           {isAiGuess && q.answer != null && (
-            <div className="mb-3 rounded-[8px] border border-[var(--color-apple-action)]/30 bg-[var(--color-apple-action-soft)] px-3 py-2">
-              <p
-                className="text-[12px] leading-[1.5] wght-560 text-[var(--color-apple-action)]"
-                style={{ letterSpacing: "-0.012em" }}
-              >
+            <div className={`${plain.aside} mb-4`}>
+              <p className="wght-500">
                 자료 본문에 답이 없어 AI가 추정한 정답이에요.{" "}
-                <strong className="wght-700">틀릴 수 있으니</strong> 반드시 본인이 검토·확인하세요.
+                <strong className="wght-700">틀릴 수 있으니</strong> 반드시 본인이 확인하세요.
               </p>
             </div>
           )}
 
           {!isMC && myAnswer && (
-            <p className="mb-4 whitespace-pre-wrap rounded-lg bg-[var(--color-apple-pearl)] p-3 text-sm">
+            <p className="mb-4 whitespace-pre-wrap text-[16px] leading-[25px] text-sub">
               내 답안: {myAnswer}
             </p>
           )}
           {/* 객관식이면 현재 보기 순서의 정답, 그 외에는 원문 답안 */}
           {q.answer != null ? (
             <>
-              <p
-                className="text-[11px] wght-620"
-                style={{ letterSpacing: "0.06em", color: "var(--color-apple-action)" }}
-              >
+              <p className="text-[16px] wght-620 text-accent">
                 {isAiGuess ? "AI 추정 정답" : "정답"}
               </p>
-              <p
-                className="mt-1 text-[14px] leading-[1.6] wght-560 text-[var(--color-apple-ink)]"
-                style={{ letterSpacing: "-0.012em" }}
-              >
+              <p className="mt-1 text-[17px] leading-[27px] tracking-[-0.02em] wght-560 text-fg">
                 {displayAnswer}
                 {isMC && myAnswer && !judgement?.pending && (
                   <span
-                    className={`ml-2 text-[12px] wght-560 ${
+                    className={`ml-2 text-[16px] wght-560 ${
                       isCorrect
                         ? "text-[var(--color-apple-success)]"
                         : "text-[var(--color-urgent-strong)]"
@@ -292,25 +232,22 @@ export function ExamQuestionRow({
                   >
                     {isCorrect
                       ? isAiGuess
-                        ? "✓ AI 추정과 일치"
-                        : "✓ 맞췄어요"
-                      : `✗ 본인 답: ${displaySubmitted}`}
+                        ? "AI 추정과 같아요"
+                        : "맞혔어요"
+                      : `내 답: ${displaySubmitted}`}
                   </span>
                 )}
               </p>
             </>
           ) : (
-            <p
-              className="text-[12.5px] wght-450 text-[var(--color-apple-muted)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
+            <p className="text-[16px] wght-450 text-[var(--color-apple-muted)]">
               자료에 정답이 명시되어 있지 않아요. 본인이 자료를 다시 확인해 주세요.
             </p>
           )}
 
           <button
             type="button"
-            className="mb-3 block min-h-11 text-sm underline"
+            className={`${plain.button} my-4`}
             onClick={() => {
               onRetry?.();
               setJudgement(null);
@@ -322,13 +259,13 @@ export function ExamQuestionRow({
             이 문제 다시 풀기
           </button>
           {judgement?.pending && (
-            <div className="mb-4 rounded-lg border p-3 text-sm leading-relaxed">
+            <div className={`${plain.box} mb-4 text-[15px] leading-[23px]`}>
               <p>{judgement.reason} 아직 오답 통계에 넣지 않았어요.</p>
               <div className="mt-2 flex flex-wrap gap-3">
                 <button
                   type="button"
                   disabled={busy}
-                  className="min-h-11 underline"
+                  className={plain.button}
                   onClick={() => reveal(true, true)}
                 >
                   원문과 비교해 맞았어요
@@ -336,7 +273,7 @@ export function ExamQuestionRow({
                 <button
                   type="button"
                   disabled={busy}
-                  className="min-h-11 underline"
+                  className={plain.button}
                   onClick={() => reveal(true, false)}
                 >
                   다시 공부할 문제로 저장
@@ -345,20 +282,15 @@ export function ExamQuestionRow({
             </div>
           )}
           {judgement && !judgement.pending && (
-            <p role="status" className="mb-3 text-sm">
+            <p role="status" className="mb-3 text-[16px] text-sub">
               {judgement.result.correct ? "정답으로 저장했어요." : "오답으로 저장했어요."}{" "}
               {judgement.result.gradingNote}
             </p>
           )}
           {q.explanation && (
             <>
-              <p className="mt-4 text-[11px] wght-620 text-[var(--color-apple-muted)]">
-                해설 · 보기 번호는 원문 기준
-              </p>
-              <p
-                className="mt-1 whitespace-pre-wrap text-[13.5px] leading-[1.65] wght-450 text-[var(--color-apple-ink)]"
-                style={{ letterSpacing: "-0.012em" }}
-              >
+              <p className="mt-4 text-[16px] wght-620 text-sub">해설 (보기 번호는 원문 기준)</p>
+              <p className="mt-1 whitespace-pre-wrap text-[17px] leading-[27px] tracking-[-0.02em] break-keep text-fg">
                 {q.explanation}
               </p>
             </>

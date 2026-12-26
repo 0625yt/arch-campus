@@ -103,15 +103,20 @@ export function PdfCanvasViewer({
 
   if (hasError) {
     return (
-      <div className="flex h-full w-full items-center justify-center px-6 text-center text-[13px] wght-560 text-[var(--color-apple-muted)]">
+      <div className="flex h-full w-full items-center justify-center px-6 text-center text-[16px] wght-560 text-[var(--color-apple-muted)]">
         PDF를 불러오지 못했습니다.
       </div>
     );
   }
 
   return (
+    // biome-ignore lint/a11y/useSemanticElements: the ref and the viewer expect a div.
     <div
       ref={containerRef}
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users scroll the PDF from here.
+      tabIndex={0}
+      role="region"
+      aria-label="PDF 원문"
       className="h-full w-full overflow-auto"
       style={{ WebkitOverflowScrolling: "touch" }}
     >

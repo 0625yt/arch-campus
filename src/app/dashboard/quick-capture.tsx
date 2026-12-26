@@ -1,8 +1,10 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
+import { ArrowUp, Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import plain from "@/components/plain.module.css";
+import { SoftLoader } from "@/components/soft-loader";
 import { validateEventRange } from "@/lib/calendar-event-time";
 import type { CalendarRepeatFrequency } from "@/lib/calendar-repetition";
 import type { CourseListItem } from "@/lib/data/materials";
@@ -14,6 +16,7 @@ import {
   weekDayPick,
 } from "@/lib/event-parse";
 import { addDaysToDateKey, kstDateKey, kstDateKeyToIso, kstParts, kstTimeLabel } from "@/lib/kst";
+import styles from "./home.module.css";
 
 type Kind = "exam" | "assignment" | "presentation" | "etc";
 
@@ -72,11 +75,11 @@ function weekToken(startsAt: string): string {
   const days = weekDays(startsAt);
   const a = kstParts(kstDateKeyToIso(days[0], "12:00"));
   const b = kstParts(kstDateKeyToIso(days[6], "12:00"));
-  return `${a.month}/${a.day}~${b.month}/${b.day} 중 · 요일 미정`;
+  return `${a.month}/${a.day}~${b.month}/${b.day} 중, 요일 미정`;
 }
 
 const TOKEN =
-  "inline-flex min-h-[28px] items-center rounded-full px-2.5 py-0.5 text-[13px] wght-600";
+  "inline-flex min-h-[28px] items-center rounded-[16px] px-2.5 py-0.5 text-[15px] wght-600";
 
 /** One sentence in, parsed events out. The draft API runs only when the user submits. */
 export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
@@ -232,57 +235,24 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
   const busy = phase === "parsing" || phase === "saving";
 
   return (
-    <section aria-label="무엇이든 적기">
-      <form
-        onSubmit={parse}
-        className="glass-card home-glass flex items-center gap-2 rounded-[30px] py-2 pr-2 pl-[18px]"
-      >
-        <Plus size={18} strokeWidth={2.2} aria-hidden className="shrink-0 text-accent" />
-        <label htmlFor={inputId} className="sr-only">
-          일정이나 할 일을 문장으로 적기
-        </label>
-        <input
-          id={inputId}
-          value={text}
-          readOnly={phase === "parsing" || phase === "saving"}
-          onChange={(e) => {
-            setText(e.target.value);
-            if (phase === "review") {
-              setPhase("idle");
-              setDrafts([]);
-            }
-          }}
-          autoComplete="off"
-          maxLength={500}
-          placeholder="목요일 3시 운영체제 시험"
-          className="h-11 min-w-0 flex-1 border-0 bg-transparent text-[16px] wght-500 text-fg outline-none placeholder:text-fg-muted"
-        />
-        {text.trim() && phase !== "review" && (
-          <button
-            type="submit"
-            disabled={busy}
-            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-accent px-4 text-[15px] wght-600 text-on-accent disabled:opacity-60"
-          >
-            {phase === "parsing" ? "정리하는 중" : "정리"}
-          </button>
-        )}
-      </form>
-
-      <div aria-live="polite" className="px-1.5">
+    <section aria-label="무엇이든 적기" className={styles.composer}>
+      <div aria-live="polite">
         {error && (
-          <p role="alert" className="mt-2 break-keep text-[14px] text-urgent-strong">
+          <p role="alert" className={`${styles.result} break-keep text-[14px] text-urgent-strong`}>
             {error}
           </p>
         )}
         {phase === "parsing" && !error && (
-          <p className="mt-2 text-[14px] text-fg-muted">문장에서 날짜와 시간을 찾고 있어요</p>
+          <p className={`${styles.result} text-[14px] text-fg-muted`}>
+            문장에서 날짜와 시간을 찾고 있어요
+          </p>
         )}
         {(phase === "review" || phase === "saving") && drafts.length > 0 && (
-          <div className="glass-card home-glass mt-3 p-4">
+          <div className={styles.result}>
             <ul className="m-0 grid list-none gap-3 p-0">
               {drafts.map((d) => (
                 <li key={d.editorId} className="min-w-0">
-                  <p className="break-keep text-[15px] wght-600 [overflow-wrap:anywhere]">
+                  <p className="break-keep text-[16px] wght-600 [overflow-wrap:anywhere]">
                     {d.title}
                   </p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -341,7 +311,7 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
                   </div>
                   {d.week_choice && (
                     <fieldset className="mt-2 min-w-0">
-                      <legend className="text-[13px] wght-600 text-fg">
+                      <legend className="text-[16px] wght-600 text-fg">
                         {d.week_only ? "요일을 골라 주세요" : "요일"}
                       </legend>
                       <div className="mt-1.5 grid grid-cols-7 gap-1">
@@ -366,14 +336,14 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
                                 )
                               }
                               aria-label={`${dateToken(kstDateKeyToIso(key, "12:00"))}요일로 정하기`}
-                              className={`flex min-h-11 flex-col items-center justify-center rounded-xl disabled:opacity-35 ${picked ? "bg-accent text-on-accent" : "bg-surface-strong text-fg"}`}
+                              className={`flex min-h-11 flex-col items-center justify-center rounded-[16px] disabled:opacity-35 ${picked ? "bg-action text-on-action" : "bg-surface-strong text-fg"}`}
                             >
                               <span
-                                className={`text-[11px] wght-600 ${picked ? "text-on-accent" : "text-fg-muted"}`}
+                                className={`text-[13px] wght-600 ${picked ? "text-on-action" : "text-fg-muted"}`}
                               >
                                 {WEEKDAY_KO[kstParts(kstDateKeyToIso(key, "12:00")).weekday]}
                               </span>
-                              <span className="text-[14px] tabular-nums wght-600">
+                              <span className="text-[16px] tabular-nums wght-600">
                                 {kstParts(kstDateKeyToIso(key, "12:00")).day}
                               </span>
                             </button>
@@ -390,7 +360,7 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
                 type="button"
                 onClick={save}
                 disabled={phase === "saving"}
-                className="inline-flex min-h-[48px] flex-1 basis-[140px] items-center justify-center rounded-full bg-accent px-5 text-[16px] wght-600 text-on-accent disabled:opacity-60"
+                className="inline-flex min-h-[48px] flex-1 basis-[140px] items-center justify-center rounded-[16px] bg-action px-5 text-[16px] wght-600 text-on-action disabled:opacity-60"
               >
                 {phase === "saving" ? "넣는 중" : "넣기"}
               </button>
@@ -401,7 +371,7 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
                   setPhase("idle");
                 }}
                 disabled={phase === "saving"}
-                className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-surface-strong px-5 text-[15px] wght-600 text-fg-muted"
+                className={plain.button}
               >
                 취소
               </button>
@@ -410,9 +380,44 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
         )}
       </div>
 
+      <form onSubmit={parse} className={styles.field}>
+        <Plus size={20} strokeWidth={2.1} aria-hidden className="shrink-0" />
+        <label htmlFor={inputId} className="sr-only">
+          일정이나 할 일을 문장으로 적기
+        </label>
+        <input
+          id={inputId}
+          value={text}
+          readOnly={busy}
+          onChange={(e) => {
+            setText(e.target.value);
+            if (phase === "review") {
+              setPhase("idle");
+              setDrafts([]);
+            }
+          }}
+          autoComplete="off"
+          enterKeyHint="send"
+          maxLength={500}
+          placeholder="일정이나 할 일 적기"
+        />
+        <button
+          type="submit"
+          disabled={busy || phase === "review" || !text.trim()}
+          aria-label={phase === "parsing" ? "정리하는 중" : "정리"}
+          className={styles.send}
+        >
+          {phase === "parsing" ? (
+            <SoftLoader size={18} />
+          ) : (
+            <ArrowUp size={20} strokeWidth={2.4} aria-hidden />
+          )}
+        </button>
+      </form>
+
       <div
         role="status"
-        className={`pointer-events-none fixed left-1/2 z-[60] -translate-x-1/2 rounded-[22px] bg-[rgb(29_29_31/0.92)] px-[18px] py-3 text-[14px] wght-600 text-white transition-all duration-300 bottom-[calc(96px+env(safe-area-inset-bottom))] ${toast ? "translate-y-0 opacity-100" : "translate-y-5 opacity-0"}`}
+        className={`pointer-events-none fixed left-1/2 z-[60] -translate-x-1/2 rounded-[22px] bg-[rgb(29_29_31/0.92)] px-[18px] py-3 text-[15px] wght-600 text-white transition-all duration-300 bottom-[calc(160px+env(safe-area-inset-bottom))] ${toast ? "translate-y-0 opacity-100" : "translate-y-5 opacity-0"}`}
       >
         {toast ? "넣었어요" : ""}
       </div>

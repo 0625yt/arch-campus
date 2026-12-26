@@ -45,14 +45,14 @@ export function CalendarSearchDialog({
 
   return (
     <Modal open title="저장한 일정 검색" size="md" onClose={onClose}>
-      <div className="space-y-3 p-5">
-        <label className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 focus-within:border-[var(--color-apple-action)]">
+      <div className="space-y-3 pt-2">
+        <label className="flex items-center gap-2 rounded-[16px] bg-group px-3.5 focus-within:outline-2 focus-within:outline-accent">
           <Search size={16} aria-hidden className="shrink-0 text-fg-muted" />
           <input
             type="search"
             aria-label="저장한 일정 검색어"
             className="min-h-11 min-w-0 flex-1 bg-transparent text-sm text-fg outline-none"
-            placeholder="제목·과목·장소"
+            placeholder="제목, 과목, 장소"
             value={query}
             maxLength={100}
             onChange={(event) => {

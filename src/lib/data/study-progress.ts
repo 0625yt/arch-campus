@@ -1,4 +1,5 @@
 import "server-only";
+import type { MemorySummary } from "@/lib/memory-curve";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import { getCourseMemory } from "./reviews";
 
@@ -14,7 +15,11 @@ export interface CourseProgress {
  * Light per-course counts for the study index step bars. Owner-scoped admin reads:
  * every query filters by the session's owner id.
  */
-export async function getStudyProgress(ownerId: string): Promise<Record<string, CourseProgress>> {
+export async function getStudyProgress(
+  ownerId: string,
+  /** Pass the summary when the page already reads it. */
+  memoryRead?: Promise<MemorySummary>,
+): Promise<Record<string, CourseProgress>> {
   const admin = getAdminSupabase();
   const [materials, summarized, quizzes, memory] = await Promise.all([
     admin
@@ -38,7 +43,7 @@ export async function getStudyProgress(ownerId: string): Promise<Record<string, 
       .eq("owner_id", ownerId)
       .not("course_id", "is", null)
       .limit(5000),
-    getCourseMemory(ownerId, new Date(), 200).catch(() => ({
+    (memoryRead ?? getCourseMemory(ownerId, new Date(), 200)).catch(() => ({
       courses: [],
       totalCards: 0,
       totalDue: 0,

@@ -1,7 +1,9 @@
 "use client";
 
 import { useId, useState } from "react";
+import plain from "@/components/plain.module.css";
 import { SummaryScopePicker } from "@/components/summary-scope-picker";
+import form from "@/components/tool-form.module.css";
 import { MAX_STYLES_PER_REQUEST, type SummaryStyle } from "@/lib/material-policy";
 import type { SummaryScope } from "@/lib/summary-scope";
 import { SummarizeNowButton } from "./summarize-now-button";
@@ -11,7 +13,7 @@ const SUMMARY_PRESETS: ReadonlyArray<{ style: SummaryStyle; label: string }> = [
   { style: "memorize", label: "암기 위주" },
   { style: "understand", label: "이해 위주" },
   { style: "analyze", label: "개념 비교" },
-  { style: "calculate", label: "계산·공식" },
+  { style: "calculate", label: "계산과 공식" },
   { style: "mindmap", label: "전체 구조" },
 ];
 
@@ -57,20 +59,18 @@ export function ResummarizePanel({
 
   return (
     <section className={className}>
-      <div className="elev-1 rounded-[18px] bg-white px-7 py-7 sm:px-10 sm:py-8">
-        <h3 className="text-[12px] wght-700 text-[var(--color-apple-muted)]">요약 다시 요청</h3>
-        <p className="mt-2 text-[14px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]">
-          원하시는 방향에 맞게 요청해주세요. 자료 안에서 강조할 지점만 적어주세요.
-        </p>
+      <div className="max-w-[640px]">
+        <h2 className={plain.title}>요약 다시 만들기</h2>
+        <p className={plain.lead}>자료 안에서 더 자세히 보고 싶은 곳을 알려 주세요.</p>
         <div className="mt-5">
           <SummaryScopePicker value={summaryScope} onChange={setSummaryScope} />
         </div>
         <fieldset className="mt-5">
-          <legend className="text-[12px] wght-620 text-[var(--color-apple-ink)]">정리 방식</legend>
-          <p className="mt-1 text-[11px] tabular-nums text-[var(--color-apple-muted)]">
+          <legend className="text-[16px] wght-620 text-fg">정리 방식</legend>
+          <p className="mt-1 text-[16px] text-sub">
             함께 반영할 방식을 최대 {MAX_STYLES_PER_REQUEST}개까지 고를 수 있어요.
           </p>
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className={`${plain.chips} mt-3`}>
             {SUMMARY_PRESETS.map((preset) => {
               const active = selectedStyles.has(preset.style);
               const disabled = !active && atMax;
@@ -81,11 +81,7 @@ export function ResummarizePanel({
                   aria-pressed={active}
                   disabled={disabled}
                   onClick={() => toggleStyle(preset.style)}
-                  className={
-                    active
-                      ? "min-h-11 rounded-full bg-[var(--color-apple-ink)] px-4 text-[12.5px] wght-620 text-white transition-colors"
-                      : "min-h-11 rounded-full border border-[var(--color-apple-hairline)] bg-white px-4 text-[12.5px] wght-560 text-[var(--color-apple-muted)] transition-colors hover:border-[var(--color-apple-ink)]/30 hover:text-[var(--color-apple-ink)] disabled:cursor-not-allowed disabled:opacity-35"
-                  }
+                  className={plain.chip}
                 >
                   {preset.label}
                 </button>
@@ -103,15 +99,13 @@ export function ResummarizePanel({
           value={intentNote}
           onChange={(e) => setIntentNote(e.target.value.slice(0, 120))}
           placeholder="예: 3~5장은 자세히, 차이점은 비교표로, 과정은 단계 도식으로. 영어 예문은 유지"
-          className="mt-4 w-full resize-y rounded-xl border border-[var(--color-apple-hairline)] bg-white px-4 py-2.5 text-[13.5px] wght-450 text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)] placeholder:text-[var(--color-apple-muted)]/55"
+          className={`${form.field} mt-4 w-full`}
         />
-        <p className="mt-2 text-xs text-[var(--color-apple-muted)]">
+        <p className={plain.note}>
           비교표와 단계 도식은 자료에 근거가 있을 때 함께 정리하고 PDF에도 담아요.
         </p>
         <div className="mt-5 flex items-center justify-between gap-3">
-          <p className="text-[11px] wght-450 tabular-nums text-[var(--color-apple-muted)]">
-            {trimmed.length}/120
-          </p>
+          <p className="text-[16px] text-sub">{trimmed.length}/120</p>
           <SummarizeNowButton
             materialId={materialId}
             summaryScope={summaryScope}

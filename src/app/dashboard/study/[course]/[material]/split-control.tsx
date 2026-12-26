@@ -107,7 +107,7 @@ export function SplitControl({
     <div
       role="tablist"
       aria-label="분할 보기"
-      className={`inline-flex items-center gap-0.5 rounded-[8px] bg-[var(--color-apple-pearl)] p-0.5 ${className ?? ""}`}
+      className={`inline-flex items-center gap-0.5 rounded-[16px] bg-group p-0.5 ${className ?? ""}`}
     >
       {OPTIONS.map((o) => {
         const active = view === o.value;
@@ -119,12 +119,11 @@ export function SplitControl({
             aria-selected={active}
             aria-label={o.ariaLabel}
             onClick={() => onChange(o.value)}
-            className={`inline-flex h-6 items-center justify-center rounded-[6px] px-2.5 text-[12px] transition-all pointer-coarse:h-10 pointer-coarse:px-3.5 pointer-coarse:text-[14px] ${
+            className={`inline-flex h-6 items-center justify-center rounded-[16px] px-2.5 text-[14px] transition-all pointer-coarse:h-10 pointer-coarse:px-3.5 pointer-coarse:text-[14px] ${
               active
-                ? "wght-620 bg-white text-[var(--color-apple-ink)] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+                ? "wght-620 bg-white text-[var(--color-apple-ink)]"
                 : "wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
             }`}
-            style={{ letterSpacing: "-0.012em" }}
           >
             {o.label}
           </button>

@@ -60,6 +60,20 @@ afterEach(() => {
 });
 
 describe("deadlines behind many class sessions", () => {
+  it("still finds later deadlines when today alone fills the list", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-09T00:00:00Z"), toFake: ["Date"] });
+    h.rows = [
+      ...Array.from({ length: 7 }, (_, i) => row(`today-${i}`, "assignment", i + 1)),
+      row("later", "exam", 48),
+    ];
+    const today = await getTodayOverview("owner");
+    vi.useRealTimers();
+    const later = buildDeadlines(today.homeEvents, new Date("2026-12-09T00:00:00Z"), 3, {
+      afterToday: true,
+    });
+    expect(later.map((d) => d.id)).toEqual(["later"]);
+  });
+
   it("keeps an exam after six classes on the home deadline card", async () => {
     h.rows = [
       ...Array.from({ length: 6 }, (_, i) => row(`class-${i}`, "class", i + 1)),

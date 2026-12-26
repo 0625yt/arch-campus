@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { AuthShell } from "@/components/auth-shell";
 import { safeAuthRedirect } from "@/lib/auth-redirect";
 import { requiresMfa } from "@/lib/mfa";
 import { getServerSupabase } from "@/lib/supabase/server";
@@ -23,12 +24,8 @@ export default async function MfaPage({
     .filter((f) => f.status === "verified" && f.factor_type === "totp")
     .map((f) => ({ id: f.id, name: f.friendly_name || "인증 앱" }));
   return (
-    <main className="auth-light flex min-h-screen items-center justify-center bg-white px-6 py-12">
-      <section className="w-full max-w-sm">
-        <h1 className="text-3xl font-semibold">2단계 인증</h1>
-        <p className="mt-4 text-sm text-slate-600">등록한 인증 앱의 6자리 코드를 입력해주세요.</p>
-        <MfaChallenge factors={factors} next={next} />
-      </section>
-    </main>
+    <AuthShell arch title="2단계 인증" lead="등록한 인증 앱의 6자리 코드를 입력해 주세요.">
+      <MfaChallenge factors={factors} next={next} />
+    </AuthShell>
   );
 }

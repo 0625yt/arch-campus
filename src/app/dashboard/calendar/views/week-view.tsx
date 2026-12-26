@@ -4,7 +4,7 @@ import { Repeat2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { calendarEventSurface } from "@/lib/calendar-event-style";
 import type { EventView } from "@/lib/data/events";
-import { formatEventCompact, formatEventLabel } from "@/lib/format-event";
+import { formatEventCompact, formatEventHeading, leadingWords } from "@/lib/format-event";
 import { weekdayOfDateKey } from "@/lib/kst";
 import { useIsDark } from "../../use-mobile";
 import { EventSpanGrid } from "./shared/event-span-grid";
@@ -51,6 +51,16 @@ interface WeekViewProps {
   onSelectEvent?: (event: EventView, anchorRect: DOMRect) => void;
   onSelectEmpty?: (dateKey: string, minute: number) => void;
   onSelectDate?: (dateKey: string) => void;
+}
+
+/** Whole words of the title that the block has room for, then the time if a line is left. */
+function blockTitle(name: string, heightPx: number, columns: number) {
+  const perLine = Math.max(3, Math.floor(7 / columns));
+  const lines = Math.min(3, Math.max(1, Math.floor((heightPx - 12) / 17)));
+  const text = leadingWords(name, perLine, lines);
+  let used = 1;
+  while (used < lines && leadingWords(name, perLine, used) !== text) used += 1;
+  return { text, showTime: heightPx >= used * 17 + 16 };
 }
 
 export function WeekView({
@@ -140,7 +150,7 @@ export function WeekView({
         {/* Only the weekday/date row is pinned. The all-day band scrolls away with the grid,
             so an expanded band with many lanes can never cover the timed hours. */}
         <div className={`sticky top-0 z-[6] ${pinnedSurface}`}>
-          <div className="flex border-b border-[var(--color-line)]">
+          <div className="flex border-b border-rule">
             <div className={`sticky left-0 z-[7] shrink-0 ${axisWidth} ${pinnedSurface}`} />
             {dateKeys.map((key) => {
               const day = Number(key.slice(8, 10));
@@ -151,12 +161,14 @@ export function WeekView({
                   key={key}
                   type="button"
                   onClick={() => onSelectDate?.(key)}
-                  className="flex min-h-12 flex-1 snap-start items-baseline gap-1.5 rounded-t-md px-2 pb-2.5 pt-1 text-left transition-colors hover:bg-[var(--color-surface-cream)] focus-visible:outline-2 focus-visible:outline-[var(--color-apple-action)]"
+                  className="flex min-h-12 flex-1 snap-start items-center gap-1.5 rounded-t-md px-2 pb-2.5 pt-1 text-left transition-colors hover:bg-[var(--color-surface-cream)] focus-visible:outline-2 focus-visible:outline-[var(--color-apple-action)]"
                   aria-label={`${Number(key.slice(5, 7))}월 ${day}일 ${WEEKDAYS_FULL[dow]}요일 보기`}
                 >
                   <span
                     className={`tabular-nums text-[19px] wght-500 sm:text-[22px] ${
-                      isToday ? "text-[var(--color-apple-action)]" : "text-[var(--color-apple-ink)]"
+                      isToday
+                        ? "inline-grid h-9 min-w-9 place-items-center rounded-full bg-action text-on-action"
+                        : "text-[var(--color-apple-ink)]"
                     }`}
                     style={{ letterSpacing: "-0.02em" }}
                   >
@@ -165,7 +177,7 @@ export function WeekView({
                   <span
                     className={`text-[12px] sm:text-[13px] ${
                       isToday
-                        ? "text-[var(--color-apple-action)]"
+                        ? "text-fg"
                         : dow === 0
                           ? "text-[var(--color-urgent-strong)]"
                           : "text-[var(--color-apple-muted)]"
@@ -180,7 +192,7 @@ export function WeekView({
         </div>
 
         {spans.length > 0 && (
-          <div className="flex border-b border-[var(--color-line)] py-1">
+          <div className="flex border-b border-rule py-1">
             <div
               className={`sticky left-0 z-[7] shrink-0 pr-2 pt-1.5 text-right text-[11px] text-[var(--color-apple-muted)] ${axisWidth} ${pinnedSurface}`}
             >
@@ -198,7 +210,7 @@ export function WeekView({
                   type="button"
                   aria-expanded={expanded}
                   onClick={() => setExpandedWeek(expanded ? null : weekStart)}
-                  className="sticky left-11 mx-1 inline-flex min-h-11 items-center px-2 text-[13px] wght-500 text-[var(--color-apple-action)] hover:underline sm:left-14"
+                  className="sticky left-11 mx-1 inline-flex min-h-11 items-center px-2 text-[13px] wght-500 text-sub hover:underline sm:left-14"
                 >
                   {expanded ? "기간 일정 접기" : `기간 일정 ${hiddenCount}개 더 보기`}
                 </button>
@@ -230,7 +242,7 @@ export function WeekView({
             {dateKeys.includes(todayKey) && nowMin >= startHour * 60 && (
               <div
                 aria-hidden
-                className="absolute right-0.5 -translate-y-1/2 rounded-full bg-[var(--color-apple-action)] px-1.5 py-[1px] text-[10px] wght-600 tabular-nums text-on-accent sm:right-1"
+                className="absolute right-0.5 -translate-y-1/2 rounded-full bg-action px-1.5 py-[1px] text-[10px] wght-600 tabular-nums text-on-action sm:right-1"
                 style={{
                   top: (nowMin / 60 - startHour) * HOUR_HEIGHT_PX,
                   letterSpacing: "-0.006em",
@@ -249,32 +261,15 @@ export function WeekView({
             );
             const isToday = key === todayKey;
             return (
-              <div
-                key={key}
-                className="relative flex-1 snap-start border-l border-[var(--color-line)]"
-                style={{
-                  backgroundColor: isToday
-                    ? "color-mix(in srgb, var(--color-apple-action-soft) 60%, transparent)"
-                    : undefined,
-                }}
-              >
+              <div key={key} className="relative flex-1 snap-start">
                 {/* 시간 hairline */}
                 {Array.from({ length: visibleHours }, (_, i) => startHour + i).map((h) => (
                   <div
                     key={h}
-                    className="absolute inset-x-0 border-t border-[var(--color-line)]"
+                    className="absolute inset-x-0 border-t border-rule"
                     style={{ top: (h - startHour) * HOUR_HEIGHT_PX }}
                   />
                 ))}
-                {/* 30분 hairline (옅게) */}
-                {Array.from({ length: visibleHours }, (_, i) => startHour + i).map((h) => (
-                  <div
-                    key={`half-${h}`}
-                    className="absolute inset-x-0 border-t border-[var(--color-line)] opacity-40"
-                    style={{ top: (h - startHour) * HOUR_HEIGHT_PX + HOUR_HEIGHT_PX / 2 }}
-                  />
-                ))}
-
                 {/* 빈 시간 클릭 → 새 일정 (시간 분 단위 prefill) */}
                 {onSelectEmpty && (
                   <button
@@ -298,6 +293,11 @@ export function WeekView({
                   // 시작 시간이 startHour 이전이면 그리드에서 숨김 (시간표 모드 06시 이전 X)
                   if (adjustedTop + heightPx <= 0) return null;
                   const isRecurring = event.kind === "class" || Boolean(event.repeatGroupId);
+                  const { text, showTime } = blockTitle(
+                    formatEventCompact(event),
+                    heightPx,
+                    totalColumns,
+                  );
                   return (
                     <button
                       key={event.id}
@@ -307,8 +307,8 @@ export function WeekView({
                         const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
                         onSelectEvent?.(event, rect);
                       }}
-                      title={formatEventLabel(event)}
-                      className="absolute z-[2] overflow-hidden rounded-[8px] px-1.5 py-1 text-left sm:px-2 transition-[filter] hover:z-[4] hover:brightness-95"
+                      title={formatEventHeading(event)}
+                      className="absolute z-[2] overflow-hidden rounded-[13px] px-2 py-1.5 text-left sm:px-2.5 transition-[filter] hover:z-[4] hover:brightness-95"
                       style={{
                         top: Math.max(0, adjustedTop),
                         height: heightPx + Math.min(0, adjustedTop),
@@ -319,14 +319,8 @@ export function WeekView({
                       }}
                     >
                       <div className="flex items-start justify-between gap-1">
-                        {/* Room permitting, two title lines; words never split mid-syllable
-                            unless a single word is wider than the whole column. */}
-                        <span
-                          className={`block min-w-0 break-keep wrap-anywhere text-[12px] wght-560 leading-[1.3] ${
-                            heightPx >= 44 ? "line-clamp-2" : "line-clamp-1"
-                          }`}
-                        >
-                          {formatEventCompact(event)}
+                        <span className="block min-w-0 break-keep wrap-anywhere text-[13px] wght-620 leading-[1.3] tracking-[-0.03em]">
+                          {text}
                         </span>
                         {isRecurring && (
                           <Repeat2
@@ -337,7 +331,7 @@ export function WeekView({
                           />
                         )}
                       </div>
-                      {heightPx >= 36 && event.endsAt && (
+                      {showTime && event.endsAt && (
                         <span className="block whitespace-nowrap text-[11px] tabular-nums opacity-80">
                           {formatTimeRange(event.startsAt, event.endsAt)}
                         </span>
@@ -353,7 +347,7 @@ export function WeekView({
                     className="pointer-events-none absolute inset-x-0 z-[1]"
                     style={{ top: (nowMin / 60 - startHour) * HOUR_HEIGHT_PX }}
                   >
-                    <div className="border-t-2 border-[var(--color-apple-action)]" />
+                    <div className="border-t-2 border-fg" />
                   </div>
                 )}
               </div>

@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AppleShell } from "@/components/apple-shell";
+import { BackLink } from "@/components/page-header";
 import { SavedWizardResult } from "@/components/saved-wizard-result";
 import { tryGetOwnerId } from "@/lib/auth";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -44,21 +44,12 @@ export default async function HistoryDetailPage({ params }: { params: Promise<{ 
   return (
     <div>
       <AppleShell width="narrow" pb="tall">
-        <header className="fade-up flex items-baseline justify-between gap-3">
-          <Link
-            href="/dashboard/history"
-            className="group inline-flex items-baseline gap-1 text-[12px] wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
-            <span className="transition-transform group-hover:-translate-x-0.5">‹</span>
-            기록
-          </Link>
-          <span className="text-[11px] wght-560 text-[var(--color-apple-muted)]">
-            {createdAtLabel}
-          </span>
+        <header className="fade-up flex items-center justify-between gap-3">
+          <BackLink href="/dashboard/history" label="기록" />
+          <span className="text-right text-[14px] text-sub">{createdAtLabel}</span>
         </header>
 
-        <div className="mt-10 fade-up fade-up-1 sm:mt-14">
+        <div className="mt-6 fade-up fade-up-1 sm:mt-8">
           <SavedWizardResult tool={tool} payload={payload} ownerId={ownerId} />
         </div>
       </AppleShell>

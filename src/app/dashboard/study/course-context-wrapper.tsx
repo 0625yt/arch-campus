@@ -2,9 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { tell } from "@/components/ask";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ContextMenu, type ContextMenuItem, useContextMenu } from "@/components/context-menu";
 import { Modal } from "@/components/modal";
+import plain from "@/components/plain.module.css";
+import form from "@/components/tool-form.module.css";
 
 const COLOR_PALETTE = ["#7aa6d6", "#cca06b", "#7fb38c", "#a08bc4", "#e0445e", "#5b8a8a"] as const;
 
@@ -41,7 +44,7 @@ export function CourseContextWrapper({
 
   const items: ContextMenuItem[] = [
     {
-      label: isPersonal ? "이름·색상 수정" : "이름·교수·색상 수정",
+      label: isPersonal ? "주제 수정" : "강의 수정",
       onClick: () => {
         setName(initialName);
         setProfessor(initialProfessor ?? "");
@@ -83,7 +86,7 @@ export function CourseContextWrapper({
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
-        setError(json.error ?? "수정 실패");
+        setError(json.error ?? "고치지 못했어요. 다시 시도해 주세요.");
         return;
       }
       setEditing(false);
@@ -97,7 +100,8 @@ export function CourseContextWrapper({
     const res = await fetch(`/api/courses/${courseId}`, { method: "DELETE" });
     const json = await res.json();
     if (!res.ok || !json.ok) {
-      alert(json.error ?? "삭제 실패");
+      setConfirmDelete(false);
+      void tell("삭제하지 못했어요", json.error);
       return;
     }
     setConfirmDelete(false);
@@ -117,19 +121,19 @@ export function CourseContextWrapper({
       >
         <form onSubmit={handleSave} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1.5">
-            <span className="text-[10px] wght-620 text-[var(--color-apple-muted)]">이름</span>
+            <span className="text-[15px] wght-620 text-[var(--color-apple-muted)]">이름</span>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               maxLength={80}
-              className="h-11 w-full rounded-[8px] border border-[var(--color-apple-hairline)] bg-white px-3 text-[14px] wght-560 text-[var(--color-apple-ink)] focus:border-[var(--color-apple-action)] focus:outline-none"
+              className={`${form.field} w-full`}
             />
           </label>
 
           {!isPersonal && (
             <label className="flex flex-col gap-1.5">
-              <span className="text-[10px] wght-620 text-[var(--color-apple-muted)]">
+              <span className="text-[15px] wght-620 text-[var(--color-apple-muted)]">
                 교수 (선택)
               </span>
               <input
@@ -138,13 +142,13 @@ export function CourseContextWrapper({
                 onChange={(e) => setProfessor(e.target.value)}
                 maxLength={60}
                 placeholder="비워두면 '교수 미정'"
-                className="h-11 w-full rounded-[8px] border border-[var(--color-apple-hairline)] bg-white px-3 text-[14px] wght-450 text-[var(--color-apple-ink)] focus:border-[var(--color-apple-action)] focus:outline-none"
+                className={`${form.field} w-full`}
               />
             </label>
           )}
 
           <fieldset className="flex flex-col gap-1.5">
-            <legend className="text-[10px] wght-620 text-[var(--color-apple-muted)]">색상</legend>
+            <legend className="text-[15px] wght-620 text-[var(--color-apple-muted)]">색상</legend>
             <div className="flex flex-wrap gap-1.5">
               {COLOR_PALETTE.map((c) => (
                 <button
@@ -169,7 +173,7 @@ export function CourseContextWrapper({
           </fieldset>
 
           {error && (
-            <p className="rounded-[8px] bg-[var(--color-urgent)]/10 px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent-strong)]">
+            <p className="rounded-[16px] bg-[var(--color-urgent)]/10 px-3 py-2 text-[15px] wght-560 text-[var(--color-urgent-strong)]">
               {error}
             </p>
           )}
@@ -179,15 +183,11 @@ export function CourseContextWrapper({
               type="button"
               onClick={() => setEditing(false)}
               disabled={busy}
-              className="min-h-11 rounded-[8px] px-3.5 text-[13px] wght-560 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] disabled:opacity-50"
+              className="min-h-11 rounded-[16px] px-3.5 text-[16px] wght-560 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] disabled:opacity-50"
             >
               취소
             </button>
-            <button
-              type="submit"
-              disabled={busy}
-              className="min-h-11 rounded-full bg-accent px-3.5 text-[13px] wght-620 text-on-accent transition-opacity hover:opacity-90 disabled:opacity-50"
-            >
+            <button type="submit" disabled={busy} className={plain.main}>
               {busy ? "저장 중…" : "저장"}
             </button>
           </div>

@@ -57,7 +57,7 @@ export function MakeTwinsButton({
         onClick={make}
         disabled={busy}
         aria-busy={busy}
-        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-5 text-sm wght-620 text-on-accent hover:opacity-90 disabled:opacity-60"
+        className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[18px] bg-tile px-5 text-[15px] wght-620 text-fg disabled:opacity-60"
       >
         <Sparkles aria-hidden size={15} />
         {busy ? "비슷한 문제를 만드는 중… (30초쯤)" : `비슷한 새 문제 ${count}개 만들기`}

@@ -48,7 +48,7 @@ test("자료 분할 핸들은 키보드로 조절되고 같은 페이지도 다�
       pdfScrollContainer.evaluate((element) => element.scrollHeight > element.clientHeight + 100),
     )
     .toBe(true);
-  const pageTwoChip = page.getByRole("button", { name: "p.2" }).first();
+  const pageTwoChip = page.getByRole("button", { name: "2쪽", exact: true }).first();
 
   await pageTwoChip.click();
   await expect
@@ -77,7 +77,7 @@ test("아이패드 세로는 요약으로 열리고 쪽 표시로 PDF를 잠깐 
   await expect(summaryTab).toHaveAttribute("aria-selected", "true");
   await expect(pdf).toBeHidden();
 
-  await page.getByRole("button", { name: "p.6" }).first().click();
+  await page.getByRole("button", { name: "6쪽", exact: true }).first().click();
   await expect(pdf).toBeVisible();
   expect((await pdf.boundingBox())?.width).toBeGreaterThan(600);
   await expect(summaryTab).toBeInViewport();
@@ -85,7 +85,7 @@ test("아이패드 세로는 요약으로 열리고 쪽 표시로 PDF를 잠깐 
   await expect(pdf).toBeHidden();
 
   // A quick look at a page is not remembered; a choice in the switch is.
-  await page.getByRole("button", { name: "p.6" }).first().click();
+  await page.getByRole("button", { name: "6쪽", exact: true }).first().click();
   await page.reload();
   await expect(summaryTab).toHaveAttribute("aria-selected", "true");
   await page.getByRole("tab", { name: "PDF만 보기" }).click();
@@ -126,7 +126,7 @@ test("핵심 요약으로 전환하고 같은 요약을 PDF로 저장한다", as
   await expect(summary.getByText(/교차 연습은 어떤 상황에/)).toBeVisible();
   await expect(summary.getByText(/교차 연습은 당장은/)).toHaveCount(0);
   await expect(summary.getByText(/작업 기억은 용량이 작아/)).toBeVisible();
-  await expect(summary.getByRole("button", { name: "p.7" })).toBeVisible();
+  await expect(summary.getByRole("button", { name: "7쪽", exact: true })).toBeVisible();
 
   await page.evaluate(() => {
     window.print = () => {};

@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { isCoveredByModal, useDialogFocus } from "@/lib/hooks/use-dialog-focus";
 
 /**
  * Anchor 좌표에 떠 있는 popover. macOS 캘린더의 "새 이벤트 / 일정 상세" popover 톤.
@@ -21,6 +22,7 @@ export function Popover({
   children,
   width = 320,
   className,
+  label = "일정",
 }: {
   open: boolean;
   /** 기준이 되는 DOM의 viewport 좌표 (getBoundingClientRect 결과) */
@@ -29,12 +31,15 @@ export function Popover({
   children: React.ReactNode;
   width?: number;
   className?: string;
+  /** What a screen reader calls it. */
+  label?: string;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number; arrow: "left" | "right" } | null>(
     null,
   );
   const [mounted, setMounted] = useState(false);
+  useDialogFocus(panelRef, open && mounted);
 
   useEffect(() => {
     setMounted(true);
@@ -93,12 +98,14 @@ export function Popover({
   useEffect(() => {
     if (!open) return;
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key !== "Escape") return;
+      if (panelRef.current && isCoveredByModal(panelRef.current)) return;
+      onClose();
     }
     function onClick(e: MouseEvent) {
       const panel = panelRef.current;
       if (!panel) return;
-      if (panel.contains(e.target as Node)) return;
+      if (panel.contains(e.target as Node) || isCoveredByModal(panel)) return;
       // anchor 자체 클릭은 부모가 처리하게 무시 (close까지 가지 않음)
       onClose();
     }
@@ -127,10 +134,12 @@ export function Popover({
       ref={panelRef}
       role="dialog"
       aria-modal="false"
+      aria-label={label}
+      tabIndex={-1}
       // Apple Inspector 톤 — shadow 거의 제거. 배경과의 분리는 hairline + 살짝의 elevation tint.
       // 사용자 강요: "Apple은 inspector에 그림자 거의 없음, 배경과 분리만". 기존 12px/32px shadow는
       // shadcn 톤이라 거짓 분리감을 만들어 → 미니멀 elevation으로 교체.
-      className={`fixed z-50 max-h-[calc(100dvh-16px)] overflow-y-auto overscroll-contain rounded-[12px] border border-[var(--color-apple-hairline)] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04),0_4px_12px_rgba(0,0,0,0.05)] ${className ?? ""}`}
+      className={`fixed z-50 max-h-[calc(100dvh-16px)] overflow-y-auto overscroll-contain rounded-[24px] bg-white shadow-[0_0_0_1px_rgba(0,0,0,0.05),0_12px_40px_rgba(0,0,0,0.12)] outline-none dark:shadow-[0_0_0_1px_rgba(255,255,255,0.08)] ${className ?? ""}`}
       style={{
         top: finalTop,
         left: finalLeft,

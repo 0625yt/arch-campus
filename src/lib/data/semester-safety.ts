@@ -1,9 +1,9 @@
 import "server-only";
+import { weekRange } from "@/app/dashboard/day-arch-model";
 import { buildDailyReview } from "@/lib/daily-review";
 import {
   calendarDayHref,
   formatEventHeading,
-  formatEventLabel,
   isStudyEvent,
   studyAction,
   studyTargetTime,
@@ -12,7 +12,7 @@ import { dateKeyToDayNumber, kstDateKey, kstParts, kstTimeLabel } from "@/lib/ks
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 import { listWrongItems } from "./attempts";
-import { type EventView, listUpcomingEvents } from "./events";
+import { type EventView, listEventsBetween, listUpcomingEvents } from "./events";
 import { listReviewQueue } from "./reviews";
 import { type LoopItem, listLoopItems } from "./wrong-loop";
 
@@ -34,9 +34,10 @@ export interface SafetySignal {
 
 export async function getTodayOverview(ownerId: string) {
   const now = new Date();
-  const [upcoming, homeEvents, reviewQueue, material, loopDue] = await Promise.all([
+  const [upcoming, homeEvents, week, reviewQueue, material, loopDue] = await Promise.all([
     listUpcomingEvents({ ownerId, limit: 80 }),
     listUpcomingEvents({ ownerId, limit: 80, excludeClasses: true }),
+    listEventsBetween({ ownerId, ...weekRange(now) }).catch(() => null),
     listReviewQueue(ownerId),
     latestMaterialWithoutSummary(ownerId),
     listLoopItems(ownerId).catch(() => []),
@@ -46,6 +47,8 @@ export async function getTodayOverview(ownerId: string) {
     events: upcoming.slice(0, 6),
     // The home day flow and deadline card filter and limit these themselves.
     homeEvents,
+    // The arches also show what is already over this week.
+    weekEvents: week?.filter((event) => event.kind !== "class") ?? homeEvents,
     signals: buildSignals({ upcoming, material, dueReview, loopDue, now }),
     now,
   };
@@ -86,7 +89,7 @@ export async function getCourseSafetyDetail(
     else if (d <= 3) score += 28;
     else if (d <= 7) score += 18;
     else if (d <= 14) score += 10;
-    reasons.push(`${formatDday(d)} ${formatEventLabel(nextCritical)}`);
+    reasons.push(`${formatDday(d)}, ${formatWhen(nextCritical)}`);
   }
   if (unreadMaterials.length > 0) {
     score += Math.min(30, unreadMaterials.length * 7);
@@ -160,7 +163,7 @@ function buildSignals({
             ? "과제 마감"
             : "발표 준비",
       title: formatEventHeading(event),
-      reason: `${formatDday(d)} · ${formatWhen(event)}`,
+      reason: `${formatDday(d)}, ${formatWhen(event)}`,
       evidence: event.notes?.trim() ?? "",
       href: action?.href ?? calendarDayHref(studyTargetTime(event)),
       cta: action?.label ?? "일정 확인",
@@ -173,7 +176,7 @@ function buildSignals({
       id: `confirm:${unconfirmed.id}`,
       tone: "warn",
       label: "확인 필요",
-      title: formatEventLabel(unconfirmed),
+      title: formatEventHeading(unconfirmed),
       reason: unconfirmed.sourceMaterialTitle
         ? `${unconfirmed.sourceMaterialTitle}에서 찾은 일정`
         : "자료에서 찾은 일정",

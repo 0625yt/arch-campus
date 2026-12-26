@@ -1,7 +1,9 @@
 "use client";
 
-import { ArrowRight, NotebookPen, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, NotebookPen, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
+import { ToolHead, toolTone } from "@/components/tool-form";
+import ui from "@/components/tool-form.module.css";
 import { CustomAssignmentTool, type CustomAssignmentToolT } from "@/lib/assignment-chat";
 import { AssignmentChat } from "../assignment-chat/workspace";
 
@@ -19,7 +21,7 @@ const templates = [
       "통제 변인, 재현 절차, 측정 단위, 횟수, 불확실성을 확인하고, 위험한 해석부터 수정 순서를 정해 줘.",
   },
   {
-    name: "팀플 역할·회의 정리",
+    name: "팀플 역할과 회의 정리",
     starter: "내 회의 메모에서 결정과 남은 일을 정리해 줘.",
     instructions:
       "합의한 내용과 미합의 사항을 분리하고, 실제로 정해진 담당자와 마감만 적어 줘. 미정이라면 확인 질문을 남겨 줘.",
@@ -28,12 +30,9 @@ const templates = [
 
 const empty = { name: "", starter: "", instructions: "" };
 const limit = 12;
-const field =
-  "mt-2 w-full rounded-xl border border-[var(--color-apple-hairline)] bg-transparent px-3.5 py-2.5 text-sm leading-relaxed";
-const primary =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-4 py-2 text-sm wght-620 text-on-accent disabled:opacity-45";
-const secondary =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[var(--color-apple-hairline)] px-4 py-2 text-sm wght-560 disabled:opacity-45";
+const field = `${ui.field} mt-2`;
+const primary = ui.go;
+const secondary = ui.soft;
 
 export function CustomTools({
   ownerId,
@@ -106,7 +105,7 @@ export function CustomTools({
     return (
       <>
         <button type="button" className={`${secondary} mt-4`} onClick={() => setRunning(null)}>
-          ‹ 내 도구 목록
+          <ChevronLeft size={16} aria-hidden /> 내 도구 목록
         </button>
         <AssignmentChat key={running.id} materials={materials} custom={running} />
       </>
@@ -114,27 +113,24 @@ export function CustomTools({
   }
 
   return (
-    <div className="mt-5 space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--color-apple-hairline)] pb-5">
-        <div>
-          <h1 className="text-3xl wght-700 tracking-tight sm:text-4xl">내 커스텀 도구</h1>
-          <p className="mt-2 text-sm text-[var(--color-apple-muted)]">
-            반복하는 과제 작업의 기준과 시작 질문을 이 브라우저에 저장해요.
-          </p>
-        </div>
-        <button
-          type="button"
-          className={primary}
-          disabled={!loaded || tools.length >= limit}
-          onClick={() => openEditor()}
-        >
-          <Plus size={16} aria-hidden /> 내 도구 만들기
-        </button>
-      </header>
+    <div className="space-y-8" style={toolTone("custom")}>
+      <ToolHead
+        tool="custom"
+        title="내 커스텀 도구"
+        sub="반복하는 과제 작업의 기준과 시작 질문을 이 브라우저에 저장해요"
+      />
+      <button
+        type="button"
+        className={primary}
+        disabled={!loaded || tools.length >= limit}
+        onClick={() => openEditor()}
+      >
+        <Plus size={16} aria-hidden /> 내 도구 만들기
+      </button>
 
       {open && (
         <form
-          className="native-card p-5 sm:p-7"
+          className="min-w-0"
           onSubmit={(event) => {
             event.preventDefault();
             save();
@@ -142,7 +138,7 @@ export function CustomTools({
         >
           <h2 className="text-lg wght-700">{editing ? "도구 수정" : "새 도구"}</h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <label className="text-sm wght-620">
+            <label className="text-[15px] wght-620">
               도구 이름
               <input
                 autoComplete="off"
@@ -155,7 +151,7 @@ export function CustomTools({
                 }
               />
             </label>
-            <label className="text-sm wght-620">
+            <label className="text-[15px] wght-620">
               시작 질문 (선택)
               <input
                 value={form.starter}
@@ -167,7 +163,7 @@ export function CustomTools({
               />
             </label>
           </div>
-          <label className="mt-4 block text-sm wght-620">
+          <label className="mt-4 block text-[15px] wght-620">
             작업 방식
             <textarea
               value={form.instructions}
@@ -193,35 +189,35 @@ export function CustomTools({
       )}
 
       {failure && (
-        <p role="alert" className="text-sm text-[var(--color-urgent-strong)]">
+        <p role="alert" className="text-[15px] text-[var(--color-urgent-strong)]">
           {failure}
         </p>
       )}
       <section aria-labelledby="saved-tools">
-        <h2 id="saved-tools" className="text-base wght-700">
+        <h2 id="saved-tools" className="text-[20px] wght-700 tracking-[-0.035em]">
           저장한 도구{" "}
-          <span className="text-sm text-[var(--color-apple-muted)]">
+          <span className="text-[15px] text-[var(--color-apple-muted)]">
             {tools.length}/{limit}
           </span>
         </h2>
         {loaded && !tools.length && (
-          <p className="mt-3 text-sm text-[var(--color-apple-muted)]">
+          <p className="mt-3 text-[15px] text-[var(--color-apple-muted)]">
             아래 예시를 불러오거나 직접 만들어 보세요.
           </p>
         )}
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           {tools.map((tool) => (
-            <article key={tool.id} className="native-card p-5">
-              <h3 className="flex items-center gap-2 break-words text-base wght-700">
+            <article key={tool.id} className="rounded-[24px] bg-group p-5">
+              <h3 className="flex items-center gap-2 break-words text-[20px] wght-700 tracking-[-0.035em]">
                 <NotebookPen size={16} aria-hidden />
                 {tool.name}
               </h3>
-              <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words text-sm text-[var(--color-apple-muted)]">
+              <p className="mt-2 break-keep [overflow-wrap:anywhere] whitespace-pre-wrap break-words text-[15px] text-[var(--color-apple-muted)]">
                 {tool.instructions}
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <button type="button" className={primary} onClick={() => setRunning(tool)}>
-                  실행 <ArrowRight size={15} aria-hidden />
+                  실행 <ChevronRight size={15} aria-hidden />
                 </button>
                 <button type="button" className={secondary} onClick={() => openEditor(tool)}>
                   수정
@@ -253,7 +249,7 @@ export function CustomTools({
       </section>
 
       <section aria-labelledby="tool-examples">
-        <h2 id="tool-examples" className="text-base wght-700">
+        <h2 id="tool-examples" className="text-[20px] wght-700 tracking-[-0.035em]">
           템플릿으로 시작
         </h2>
         <div className="mt-3 grid gap-3 md:grid-cols-3">
@@ -262,14 +258,14 @@ export function CustomTools({
               type="button"
               key={template.name}
               disabled={!loaded || tools.length >= limit}
-              className="native-card p-4 text-left disabled:opacity-50"
+              className="rounded-[20px] bg-group px-5 py-4 text-left disabled:opacity-50"
               onClick={() => {
                 openEditor();
                 setForm(template);
               }}
             >
-              <span className="block text-sm wght-700">{template.name}</span>
-              <span className="mt-2 block text-xs leading-relaxed text-[var(--color-apple-muted)]">
+              <span className="block text-[16px] wght-620">{template.name}</span>
+              <span className="mt-2 block text-[14px] leading-relaxed text-[var(--color-apple-muted)]">
                 {template.instructions}
               </span>
             </button>

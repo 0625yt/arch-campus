@@ -1,91 +1,114 @@
-/* Course detail — home glass language. One hero (지금 할 것), adding material
-   inside the course, and a plain list of materials. */
+/* Course detail: what to do now, adding material, and the material list. */
 .page {
   color: var(--color-fg);
 }
-.head {
-  margin-top: 14px;
+/* The arch stands alone on the page; everything about today is centred under it. */
+.hero {
+  text-align: center;
 }
-.kicker {
-  font-size: 14px;
-  font-weight: 600;
-  color: color-mix(in srgb, var(--course-color) 70%, var(--color-fg));
+.arch {
+  width: min(380px, 106%);
+  margin: -62px 50% -62px;
+  translate: -50%;
 }
-.head h1 {
-  margin-top: 2px;
-  font-size: 32px;
-  font-weight: 600;
-  letter-spacing: -0.035em;
-  line-height: 1.15;
+.hero h1 {
+  position: relative;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 36px;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-@media (min-width: 640px) {
-  .head h1 {
-    font-size: 44px;
-  }
-}
-.timeLine {
-  margin-top: 4px;
+.place,
+.reason {
+  color: var(--color-sub);
   font-size: 14px;
-  color: var(--color-fg-muted);
-  overflow-wrap: anywhere;
+  letter-spacing: -0.02em;
+  line-height: 20px;
+  word-break: keep-all;
+}
+.place {
+  position: relative;
+  margin-top: 4px;
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-width: 420px;
+  margin: 22px auto 26px;
+  padding: 0;
+  list-style: none;
+}
+.steps li {
+  color: var(--color-sub);
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 24px;
+}
+.steps li[data-state="done"],
+.steps li[data-state="now"] {
+  color: var(--color-fg);
+  font-weight: 700;
+}
+.steps small {
+  display: block;
+  color: var(--color-sub);
+  font-size: 13px;
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+}
+.steps li[data-state="now"] small {
+  color: var(--color-accent);
+}
+.hero h2 {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 25px;
+  word-break: keep-all;
+}
+.go {
+  min-width: 208px;
+  margin-top: 16px;
 }
 .shortcuts {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 14px;
-}
-.shortcuts a {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 16px 0 13px;
-  border-radius: 20px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-fg);
-}
-.shortcuts a svg {
-  color: var(--color-accent);
+  justify-content: center;
+  gap: 0 22px;
+  margin-top: 10px;
 }
 
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
-  margin-top: 20px;
+  gap: 36px;
+  margin-top: 0;
 }
 @media (min-width: 1024px) {
   .layout {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: start;
-    gap: 18px;
-    margin-top: 26px;
+    gap: 56px;
+    margin-top: 12px;
   }
 }
 .col {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 14px;
+  gap: 36px;
 }
 @media (min-width: 1024px) {
   .col {
-    gap: 18px;
+    gap: 40px;
   }
 }
 .block {
   min-width: 0;
-  padding: 18px 16px 16px;
-  border-radius: 26px;
-}
-@media (min-width: 640px) {
-  .block {
-    padding: 22px 22px 20px;
-  }
 }
 .blockHead {
   display: flex;
@@ -119,118 +142,29 @@
   display: flex;
   gap: 4px;
   margin: 12px 0 4px;
-  padding: 3px;
-  border-radius: 14px;
-  background: var(--color-surface-strong);
+  padding: 4px;
+  border-radius: 20px;
+  background: var(--color-group);
 }
 .periods a {
   flex: 1;
   display: grid;
   place-items: center;
-  min-height: 36px;
-  border-radius: 11px;
-  font-size: 14px;
+  min-height: 44px;
+  border-radius: 16px;
+  font-size: 15px;
   font-weight: 500;
   color: var(--color-fg-muted);
   white-space: nowrap;
 }
 .periods a[aria-current="page"] {
-  background: var(--color-bg);
+  background: var(--color-tile);
   color: var(--color-fg);
-  font-weight: 600;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+  font-weight: 620;
 }
 
-/* 지금 할 것 — the hero */
-.now {
-  position: relative;
-  overflow: hidden;
-  padding: 20px 18px 18px;
-  border-radius: 28px;
-}
-@media (min-width: 640px) {
-  .now {
-    padding: 26px 26px 22px;
-  }
-}
-.nowTop {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.nowKick {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-accent);
-}
-.risk {
-  display: inline-flex;
-  align-items: center;
-  min-height: 26px;
-  padding: 0 10px;
-  border-radius: 13px;
-  font-size: 13px;
-  font-weight: 600;
-  background: var(--color-warn-soft);
+.reason b {
   color: var(--color-warn);
-}
-.now h2 {
-  margin-top: 4px;
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1.3;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-}
-@media (min-width: 640px) {
-  .now h2 {
-    font-size: 28px;
-  }
-}
-.nowMeta {
-  margin-top: 4px;
-  font-size: 14px;
-  color: var(--color-fg-muted);
-  line-height: 1.5;
-  word-break: keep-all;
-}
-.nowRail {
-  margin-top: 20px;
-}
-.nowActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 18px;
-}
-.primary {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  min-height: 46px;
-  padding: 0 16px 0 20px;
-  border-radius: 23px;
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  font-size: 15px;
-  font-weight: 600;
-  transition: opacity 0.2s;
-}
-.primary:hover {
-  opacity: 0.9;
-}
-.secondary {
-  display: inline-flex;
-  align-items: center;
-  min-height: 46px;
-  padding: 0 18px;
-  border-radius: 23px;
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
-  font-size: 15px;
   font-weight: 600;
 }
 
@@ -283,10 +217,10 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  min-height: 34px;
-  padding: 0 11px;
-  border-radius: 17px;
-  font-size: 13px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 16px;
+  font-size: 14px;
   color: var(--color-fg-muted);
   white-space: nowrap;
   transition:
@@ -294,9 +228,8 @@
     background 160ms;
 }
 .filters button[aria-pressed="true"] {
-  background: var(--color-fg);
-  color: var(--color-bg);
-  font-weight: 600;
+  color: var(--color-fg);
+  font-weight: 650;
 }
 .filters button[aria-pressed="false"]:hover {
   background: var(--color-surface-strong);
@@ -311,11 +244,11 @@
   align-items: center;
   gap: 8px;
   flex: 1 1 160px;
-  min-height: 38px;
-  padding-inline: 12px;
+  min-height: 48px;
+  padding-inline: 16px;
   color: var(--color-fg-muted);
-  background: var(--color-surface-strong);
-  border-radius: 19px;
+  background: var(--color-group);
+  border-radius: 18px;
 }
 .searchBox:focus-within {
   outline: 2px solid var(--color-accent);
@@ -345,6 +278,7 @@
 .selectionActions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 2px;
   margin-left: auto;
 }
@@ -352,11 +286,14 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 40px;
-  padding: 0 9px;
+  min-height: 44px;
+  padding: 0 10px;
   border-radius: 10px;
   color: var(--color-fg-muted);
   font-size: 13px;
+}
+.selectionActions select {
+  width: auto;
 }
 .selectionActions button:hover:not(:disabled) {
   color: var(--color-fg);
@@ -390,7 +327,7 @@
 }
 .materialItem + .materialItem,
 .materialGrid > li + li {
-  border-top: 1px solid var(--color-line);
+  border-top: 1px solid var(--color-rule);
 }
 .materialItem:focus-within {
   z-index: 5;
@@ -422,12 +359,12 @@
 .documentIcon {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
-  border-radius: 13px;
-  color: var(--color-accent);
-  background: var(--color-accent-soft);
+  border-radius: 11px;
+  color: var(--color-fg);
+  background: var(--color-tile);
 }
 .materialBody {
   display: flex;
@@ -506,8 +443,8 @@
   height: 48px;
   flex-shrink: 0;
   border-radius: 16px;
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
+  background: var(--color-tile);
+  color: var(--color-fg);
 }
 .emptyDocument svg {
   width: 24px;

@@ -161,12 +161,12 @@ export async function runReportChecklist(input: ChecklistInput): Promise<Checkli
       ...(output.openQuestions ?? []),
     ].slice(0, 5);
     // The generated summary may repeat a discarded condition.
-    output.headline = `${input.assignmentTitle} · 원문에서 확인한 조건 ${output.requirements.length}개`;
+    output.headline = `${input.assignmentTitle}, 원문에서 확인한 조건 ${output.requirements.length}개`;
     const weight = { high: 0, mid: 1, low: 2 };
     output.topRisks = [...output.requirements]
       .sort((a, b) => weight[a.weight] - weight[b.weight])
       .slice(0, 3)
-      .map((item) => `${item.category} · ${item.title}`);
+      .map((item) => `${item.category}: ${item.title}`);
   }
 
   await logGeneration({

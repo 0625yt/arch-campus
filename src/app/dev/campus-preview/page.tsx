@@ -1,15 +1,16 @@
 import { notFound } from "next/navigation";
+import { weekDateKeys } from "@/app/dashboard/day-arch-model";
 import { AppleShell } from "@/components/apple-shell";
 import { GlobalTopbar } from "@/components/global-topbar";
 import { LectureUploadStrip } from "@/components/lecture-upload-status";
-import { MenuSky } from "@/components/menu-sky";
 import { MobileTabBar, MobileTopbar } from "@/components/mobile-nav";
+import { DASHBOARD_SCROLL } from "@/lib/dashboard-scroll";
 import type { EventView } from "@/lib/data/events";
 import type { CourseListItem } from "@/lib/data/materials";
 import type { QuizSolveView } from "@/lib/data/quizzes";
 import { DISCRETE_MATH_R3 } from "@/lib/exam-paper/fixtures/discrete-math-r3";
 import { MULTI_SUBJECT_SAMPLE } from "@/lib/exam-paper/fixtures/multi-subject-sample";
-import { kstDateKey } from "@/lib/kst";
+import { addDaysToDateKey, kstDateKey, kstDateKeyToIso } from "@/lib/kst";
 import { CalendarBoard } from "../../dashboard/calendar/calendar-board";
 import styles from "../../dashboard/campus.module.css";
 import { DashboardClient } from "../../dashboard/dashboard-client";
@@ -37,7 +38,7 @@ const courses: CourseListItem[] = [
     name: "알고리즘 기초",
     professor: "한교수",
     color: "#8aa6c1",
-    schedule: ["수 13:00-14:30"],
+    schedule: ["금 13:00-14:30"],
     location: "공학관 401",
     materialCount: 3,
     category: "semester",
@@ -219,6 +220,69 @@ function homeDemoEvents(): EventView[] {
   ];
 }
 
+/**
+ * A student's full week for `?demo=week`: 4, 3, 5, 7, 11, 0 and 2 plans, Monday to Sunday.
+ * `?demo=today` fills today instead, so the arch has colour whichever day it is opened.
+ */
+function homeDemoWeek(now: Date, fillToday = false): EventView[] {
+  const monday = weekDateKeys(now)[0];
+  const today = weekDateKeys(now).indexOf(kstDateKey(now));
+  const plan = (
+    day: number,
+    title: string,
+    from: string,
+    to: string | null,
+    location: string | null = null,
+    kind: EventView["kind"] = "etc",
+    color: string | null = null,
+  ): EventView => ({
+    ...todayDemoEvent,
+    id: `week-${day}-${from}-${title}`,
+    kind,
+    title,
+    location,
+    color,
+    courseId: null,
+    courseName: null,
+    courseColor: null,
+    startsAt: kstDateKeyToIso(addDaysToDateKey(monday, day), from),
+    endsAt: to && kstDateKeyToIso(addDaysToDateKey(monday, day), to),
+  });
+  const week = [
+    plan(0, "헬스장", "17:00", "18:00", "체육관", "etc", "#5dcce2"),
+    plan(0, "카페 알바", "19:00", "22:00", "정문 앞", "etc", "#f8a650"),
+    plan(1, "동아리 모임", "18:00", "20:00", "학생회관 2층", "etc", "#f290c0"),
+    plan(2, "팀플 회의", "15:00", "16:00", "중앙도서관 3층"),
+    plan(2, "카페 알바", "17:00", "21:00", "정문 앞", "etc", "#f8a650"),
+    plan(2, "스택 보고서", "23:59", null, null, "assignment", "#6d98f5"),
+    plan(3, "점심 약속", "12:00", "13:00", "학생식당", "etc", "#f4d25c"),
+    plan(3, "교수님 면담", "16:30", "17:30", "공학관 410", "etc", "#61d19a"),
+    plan(3, "운영체제 스터디", "18:00", "19:30", "스터디룸 B", "etc", "#5dcce2"),
+    plan(3, "카페 알바", "20:00", "22:00", "정문 앞", "etc", "#f8a650"),
+    plan(3, "발표 영상", "23:59", null, null, "assignment", "#f290c0"),
+    plan(4, "알고리즘 과제", "09:00", null, null, "assignment"),
+    plan(4, "점심 약속", "12:00", "12:50", "학생식당", "etc", "#f4d25c"),
+    plan(4, "도서관 반납", "14:40", null, "중앙도서관", "etc", "#6d98f5"),
+    plan(4, "팀플 회의", "15:00", "16:00", "중앙도서관 3층"),
+    plan(4, "헬스장", "17:00", "18:00", "체육관", "etc", "#5dcce2"),
+    plan(4, "저녁 약속", "18:30", "20:00", "홍대입구역", "etc", "#f4d25c"),
+    plan(4, "동아리 모임", "20:00", "21:00", "학생회관 2층", "etc", "#f290c0"),
+    plan(4, "장보기", "21:00", "21:30", "집 앞", "etc", "#61d19a"),
+    plan(4, "독후감", "23:59", null, null, "assignment", "#f67878"),
+    plan(6, "장보기", "14:00", "15:00", "집 앞", "etc", "#f4d25c"),
+    plan(6, "운영체제 스터디", "19:00", "21:00", "스터디룸 B", "etc", "#5dcce2"),
+  ];
+  if (!fillToday) return week;
+  return [
+    ...week.filter((event) => !event.id.startsWith(`week-${today}-`)),
+    plan(today, "헬스장", "10:00", "11:00", "체육관", "etc", "#5dcce2"),
+    plan(today, "팀플 회의", "15:00", "16:00", "중앙도서관 3층", "etc", "#61d19a"),
+    plan(today, "저녁 약속", "18:30", "20:00", "홍대입구역", "etc", "#f4d25c"),
+    plan(today, "카페 알바", "20:30", "22:30", "정문 앞", "etc", "#f8a650"),
+    plan(today, "스택 보고서", "23:59", null, null, "assignment", "#6d98f5"),
+  ];
+}
+
 const homeDemoMemory = {
   totalCards: 62,
   totalDue: 14,
@@ -291,6 +355,37 @@ function paperQuiz(step?: string, sample?: string): QuizSolveView {
 }
 
 /** UI fixtures with fictional IDs. Never served in production. */
+const previewProgress = {
+  "preview-algorithms": {
+    materials: 3,
+    summarized: 1,
+    quizzes: 0,
+    dueCards: 0,
+    retention: null,
+  },
+  "preview-structures": {
+    materials: 4,
+    summarized: 4,
+    quizzes: 2,
+    dueCards: 6,
+    retention: 72,
+  },
+  "preview-design": {
+    materials: 2,
+    summarized: 2,
+    quizzes: 0,
+    dueCards: 0,
+    retention: null,
+  },
+  "preview-personal": {
+    materials: 2,
+    summarized: 2,
+    quizzes: 1,
+    dueCards: 0,
+    retention: 91,
+  },
+};
+
 export default async function CampusPreviewPage({
   searchParams,
 }: {
@@ -298,14 +393,18 @@ export default async function CampusPreviewPage({
     view?: string;
     chrome?: string;
     demo?: string;
+    /** Server clock for the home, so a test can fix both sides to one moment. */
+    at?: string;
     step?: string;
     sample?: string;
   }>;
 }) {
-  if (process.env.NODE_ENV === "production") notFound();
+  // Sample data only, so a Vercel preview may show it too. The live site never does.
+  if (process.env.NODE_ENV === "production" && process.env.VERCEL_ENV !== "preview") notFound();
   const params = await searchParams;
   const view = params.view;
-  const demo = params.demo === "1";
+  const demo = ["1", "week", "today"].includes(params.demo ?? "");
+  const now = params.at ? new Date(params.at) : new Date();
   if (view === "tool-conversations") {
     return (
       <main className="mx-auto max-w-[1120px] px-4 py-7">
@@ -324,7 +423,6 @@ export default async function CampusPreviewPage({
       <>
         {params.chrome === "1" && <GlobalTopbar activePath="/dashboard/calendar" />}
         <main data-dashboard-scroll className="dashboard-canvas min-h-screen">
-          <MenuSky scene="calendar" />
           <div className="mx-auto w-full max-w-[1200px] px-3 pb-6 sm:px-8 sm:pb-40 sm:pt-10 md:px-12">
             <CalendarBoard
               initialDate={kstDateKey(new Date())}
@@ -393,40 +491,10 @@ export default async function CampusPreviewPage({
       <div className="flex h-screen-safe flex-col overflow-hidden">
         <GlobalTopbar />
         <MobileTopbar />
-        <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
-          <MenuSky scene="study" />
+        <main data-dashboard-scroll className={DASHBOARD_SCROLL}>
           {view === "study" ? (
             <StudyWorkspace
-              progress={{
-                "preview-algorithms": {
-                  materials: 3,
-                  summarized: 1,
-                  quizzes: 0,
-                  dueCards: 0,
-                  retention: null,
-                },
-                "preview-structures": {
-                  materials: 4,
-                  summarized: 4,
-                  quizzes: 2,
-                  dueCards: 6,
-                  retention: 72,
-                },
-                "preview-design": {
-                  materials: 2,
-                  summarized: 2,
-                  quizzes: 0,
-                  dueCards: 0,
-                  retention: null,
-                },
-                "preview-personal": {
-                  materials: 2,
-                  summarized: 2,
-                  quizzes: 1,
-                  dueCards: 0,
-                  retention: 91,
-                },
-              }}
+              progress={previewProgress}
               courses={[
                 ...courses,
                 {
@@ -463,7 +531,7 @@ export default async function CampusPreviewPage({
                   id: "preview-activity",
                   kind: "summarize",
                   kindLabel: "요약",
-                  title: "자료구조 · 스택과 큐",
+                  title: "스택과 큐",
                   detail: "핵심 개념을 다시 살펴보세요",
                   createdAt: "2026-09-10T00:00:00Z",
                   href: "/dashboard/study/자료구조",
@@ -479,7 +547,7 @@ export default async function CampusPreviewPage({
                   tone: "urgent",
                   label: "과제 마감",
                   title: "스택 실습 보고서",
-                  reason: "D-1 · 9월 11일 23:59",
+                  reason: "D-1, 9월 11일 23:59",
                   evidence: "",
                   href: "/dashboard/study/preview-structures",
                   cta: "과목 자료",
@@ -500,8 +568,7 @@ export default async function CampusPreviewPage({
       <div className="flex h-screen-safe flex-col overflow-hidden">
         <GlobalTopbar />
         <MobileTopbar />
-        <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
-          <MenuSky scene="tools" />
+        <main data-dashboard-scroll className={DASHBOARD_SCROLL}>
           {await ToolsPage({ searchParams: Promise.resolve({}) })}
         </main>
         <MobileTabBar />
@@ -513,8 +580,7 @@ export default async function CampusPreviewPage({
       <div className="flex h-screen-safe flex-col overflow-hidden">
         <GlobalTopbar />
         <MobileTopbar />
-        <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
-          <MenuSky quiet />
+        <main data-dashboard-scroll className={DASHBOARD_SCROLL}>
           <AppleShell pb="tall">
             <QuizSolver quiz={paperQuiz(params.step, params.sample)} />
           </AppleShell>
@@ -528,8 +594,7 @@ export default async function CampusPreviewPage({
       <div className="flex h-screen-safe flex-col overflow-hidden">
         <GlobalTopbar />
         <MobileTopbar />
-        <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
-          <MenuSky quiet />
+        <main data-dashboard-scroll className={DASHBOARD_SCROLL}>
           <AppleShell pb="tall">
             {view === "quiz" ? (
               <QuizSolver quiz={demoQuiz} />
@@ -557,7 +622,6 @@ export default async function CampusPreviewPage({
           data-dashboard-scroll
           className="dashboard-canvas flex-1 overflow-y-auto pb-24 md:pb-0"
         >
-          <MenuSky quiet />
           <AppleShell width="wide">
             <LectureView
               courseId="preview-structures"
@@ -573,7 +637,7 @@ export default async function CampusPreviewPage({
   }
   if (view === "course") {
     const materials = [
-      ["m1", "04. 트리와 그래프", 32, false, "final"],
+      ["m1", "04. 트리와 그래프", 32, true, "final"],
       ["m2", "03. 스택과 큐, 데이터가 흐르는 방식", 28, true, "midterm"],
       ["m3", "02. 배열과 연결 리스트", 24, true, "midterm"],
       ["m4", "중간고사 기출문제", 8, true, "midterm"],
@@ -582,8 +646,7 @@ export default async function CampusPreviewPage({
       <div className="flex h-screen-safe flex-col overflow-hidden">
         <GlobalTopbar />
         <MobileTopbar />
-        <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
-          <MenuSky scene="study" />
+        <main data-dashboard-scroll className={DASHBOARD_SCROLL}>
           <CourseSpace
             course={{
               id: "preview-structures",
@@ -612,22 +675,14 @@ export default async function CampusPreviewPage({
             safety={{
               risk: "watch",
               score: 20,
-              reasons: ["아직 정리 안 된 자료 1개"],
+              reasons: ["틀린 문제 3개"],
               nextCritical: null,
-              unreadCount: 1,
-              unreadMaterials: [
-                {
-                  id: "m1",
-                  title: "04. 트리와 그래프",
-                  type: "lecture",
-                  uploadedAt: "2026-12-05T00:00:00Z",
-                  hasSummary: false,
-                },
-              ],
+              unreadCount: 0,
+              unreadMaterials: [],
               wrongCount: 3,
               unconfirmedCount: 0,
             }}
-            progress={{ materials: 3, summarized: 2, quizzes: 2, dueCards: 6, retention: 72 }}
+            progress={previewProgress["preview-structures"]}
             period="all"
             moveTargets={[]}
           />
@@ -683,17 +738,23 @@ export default async function CampusPreviewPage({
     <div className="flex h-screen-safe flex-col overflow-hidden">
       <GlobalTopbar />
       <MobileTopbar />
-      <main data-dashboard-scroll className="dashboard-canvas flex-1 overflow-y-auto">
+      <main data-dashboard-scroll className={DASHBOARD_SCROLL}>
         <div className={styles.page}>
           <div className={styles.container}>
-            <p className="text-[11px] text-[var(--color-apple-muted)]">
-              개발용 화면 확인 · 예시 데이터
-            </p>
+            {/* Out of sight, so the home is measured at its real height. */}
+            <p className="sr-only">개발용 화면 확인, 예시 데이터</p>
             <DashboardClient
-              initialNow={new Date().toISOString()}
+              initialNow={now.toISOString()}
               courses={courses}
+              progress={previewProgress}
               hasTimetable
-              events={demo ? homeDemoEvents() : []}
+              events={
+                params.demo === "week" || params.demo === "today"
+                  ? homeDemoWeek(now, params.demo === "today")
+                  : demo
+                    ? homeDemoEvents()
+                    : []
+              }
               memory={demo ? homeDemoMemory : { courses: [], totalCards: 0, totalDue: 0 }}
             />
           </div>

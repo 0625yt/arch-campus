@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  ArrowUpRight,
   BookOpen,
+  ChevronRight,
   FileText,
   History,
   LayoutGrid,
@@ -44,11 +44,11 @@ const PAGES: SearchItem[] = [
     id: "calendar",
     href: "/dashboard/calendar",
     title: "일정",
-    detail: "시간표·개인 일정·학사 일정",
+    detail: "시간표, 개인 일정, 학사 일정",
     keywords: "캘린더",
   },
   { id: "review", href: "/dashboard/review", title: "복습", detail: "틀린 문제와 다음 복습일" },
-  { id: "tools", href: "/dashboard/tools", title: "도구", detail: "과제·발표·시험 준비" },
+  { id: "tools", href: "/dashboard/tools", title: "도구", detail: "과제, 발표, 시험 준비" },
   {
     id: "quiz",
     href: "/dashboard/quiz",
@@ -63,8 +63,8 @@ const PAGES: SearchItem[] = [
     title: "활동 기록",
     detail: "학습과 도구 사용 기록",
   },
-  { id: "settings", href: "/dashboard/settings", title: "설정", detail: "프로필·테마·알림" },
-  { id: "plans", href: "/plans", title: "구독 및 설치", detail: "요금제·설치형 앱 받기" },
+  { id: "settings", href: "/dashboard/settings", title: "설정", detail: "프로필, 테마, 알림" },
+  { id: "plans", href: "/plans", title: "구독 및 설치", detail: "요금제, 설치형 앱 받기" },
   { id: "home", href: "/dashboard", title: "내 캠퍼스", detail: "학기와 시간표", keywords: "홈" },
 ];
 
@@ -194,8 +194,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
             .map((course) => ({
               id: course.id,
               title: course.name,
-              detail:
-                [course.professor, course.location].filter(Boolean).join(" · ") || "과목 자료",
+              detail: [course.professor, course.location].filter(Boolean).join(", ") || "과목 자료",
               href: `/dashboard/study/${course.id}`,
             }))
             .filter((item) => matches(item, words))
@@ -324,14 +323,14 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
                           className="shrink-0 text-fg-muted"
                         />
                         <span className="min-w-0 flex-1">
-                          <span className="block break-words text-sm wght-650">
+                          <span className="block break-words text-sm wght-620">
                             {item.title.normalize("NFC")}
                           </span>
                           <span className="block break-words text-xs leading-relaxed text-fg-muted">
                             {item.detail}
                           </span>
                         </span>
-                        <ArrowUpRight size={15} aria-hidden className="shrink-0 text-fg-muted" />
+                        <ChevronRight size={15} aria-hidden className="shrink-0 text-fg-muted" />
                       </Link>
                     );
                   })}

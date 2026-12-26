@@ -41,7 +41,7 @@ test("로그인 화면은 세 기기에서 깨지지 않고 접근 가능하다"
   await page.evaluate(() => localStorage.setItem("arch-theme", "dark"));
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(page.locator(".auth-light")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await expectNoSeriousAccessibilityViolations(page);
 });

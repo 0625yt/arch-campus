@@ -2,6 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
+import s from "@/components/auth-shell.module.css";
+import { SoftLoader } from "@/components/soft-loader";
+import form from "@/components/tool-form.module.css";
 import { friendlyAuthError } from "@/lib/auth-errors";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
@@ -55,7 +58,7 @@ export function ResetPanel() {
   if (sessionReady === "checking") {
     return (
       <div className="mt-10 flex justify-center">
-        <span className="inline-block h-5 w-5 animate-spin rounded-full border-[1.5px] border-[var(--color-apple-hairline)] border-t-[var(--color-apple-ink)]" />
+        <SoftLoader size={20} className="text-[var(--color-apple-ink)]" />
       </div>
     );
   }
@@ -63,19 +66,12 @@ export function ResetPanel() {
   if (sessionReady === "missing") {
     return (
       <div className="mt-10">
-        <p
-          className="rounded-[10px] bg-[var(--color-urgent-soft)] px-4 py-4 text-center text-[13px] leading-[1.6] wght-450 text-[var(--color-urgent-strong)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+        <p className={s.error}>
           링크가 만료됐거나 잘못된 링크예요.
           <br />
           비밀번호 재설정을 다시 요청해 주세요.
         </p>
-        <a
-          href="/login/forgot"
-          className="mt-5 flex h-[52px] w-full items-center justify-center rounded-full bg-accent text-[15px] wght-620 text-on-accent shadow-[0_2px_8px_rgba(29,78,216,0.18)] transition-all hover:opacity-90 active:scale-[0.98]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+        <a href="/login/forgot" className={s.submit}>
           재설정 다시 요청하기
         </a>
       </div>
@@ -83,7 +79,7 @@ export function ResetPanel() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-10 flex flex-col gap-3">
+    <form onSubmit={handleSubmit} className={s.form}>
       <label className="block">
         <span className="sr-only">새 비밀번호</span>
         <input
@@ -95,8 +91,7 @@ export function ResetPanel() {
           required
           minLength={8}
           disabled={loading}
-          className="h-[52px] w-full rounded-[14px] border border-[var(--color-apple-hairline)] bg-white px-4 text-[15px] wght-450 text-[var(--color-apple-ink)] outline-none transition-colors placeholder:text-[var(--color-apple-muted)]/70 focus:border-[var(--color-apple-action)] disabled:opacity-60"
-          style={{ letterSpacing: "-0.012em" }}
+          className={form.field}
         />
       </label>
       <label className="block">
@@ -110,29 +105,16 @@ export function ResetPanel() {
           required
           minLength={8}
           disabled={loading}
-          className="h-[52px] w-full rounded-[14px] border border-[var(--color-apple-hairline)] bg-white px-4 text-[15px] wght-450 text-[var(--color-apple-ink)] outline-none transition-colors placeholder:text-[var(--color-apple-muted)]/70 focus:border-[var(--color-apple-action)] disabled:opacity-60"
-          style={{ letterSpacing: "-0.012em" }}
+          className={form.field}
         />
       </label>
 
-      <button
-        type="submit"
-        disabled={loading}
-        className="mt-2 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-accent text-[15px] wght-620 text-on-accent shadow-[0_2px_8px_rgba(29,78,216,0.18)] transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-60"
-        style={{ letterSpacing: "-0.012em" }}
-      >
-        {loading ? (
-          <span className="inline-block h-4 w-4 animate-spin rounded-full border-[1.5px] border-white/30 border-t-white" />
-        ) : (
-          "비밀번호 바꾸고 들어가기"
-        )}
+      <button type="submit" disabled={loading} className={s.submit}>
+        {loading ? <SoftLoader size={16} /> : "비밀번호 바꾸고 들어가기"}
       </button>
 
       {errorMsg && (
-        <p
-          className="mt-2 rounded-[10px] bg-[var(--color-urgent-soft)] px-4 py-3 text-center text-[13px] wght-450 text-[var(--color-urgent-strong)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+        <p role="alert" className={s.error}>
           {errorMsg}
         </p>
       )}

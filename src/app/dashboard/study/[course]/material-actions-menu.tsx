@@ -1,10 +1,14 @@
 "use client";
 
+import { Ellipsis } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { tell } from "@/components/ask";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Modal } from "@/components/modal";
+import plain from "@/components/plain.module.css";
 import { pingSidebarCourses } from "@/components/sidebar";
+import form from "@/components/tool-form.module.css";
 import { clientErrorMessage } from "@/lib/client-error";
 
 interface CoursePick {
@@ -85,7 +89,7 @@ export function MaterialActionsMenu({
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
-        setError(json.error ?? "수정 실패");
+        setError(json.error ?? "고치지 못했어요. 다시 시도해 주세요.");
         return;
       }
       setRenaming(false);
@@ -104,14 +108,17 @@ export function MaterialActionsMenu({
       const json = await res.json();
       if (!res.ok || !json.ok) {
         onDeleteFailed?.(materialId);
-        alert(json.error ?? "삭제 실패");
+        void tell("자료를 삭제하지 못했어요", json.error);
         return;
       }
       pingSidebarCourses();
       router.refresh();
     } catch (e) {
       onDeleteFailed?.(materialId);
-      alert(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
+      void tell(
+        "자료를 삭제하지 못했어요",
+        clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."),
+      );
     }
   }
 
@@ -133,7 +140,7 @@ export function MaterialActionsMenu({
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
-        setError(json.error ?? "이동 실패");
+        setError(json.error ?? "옮기지 못했어요. 다시 시도해 주세요.");
         return;
       }
       setMoving(false);
@@ -155,15 +162,15 @@ export function MaterialActionsMenu({
           stop(e);
           setOpen((v) => !v);
         }}
-        className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[14px] text-[var(--color-apple-muted)] transition-colors"
+        className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[16px] text-[var(--color-apple-muted)] transition-colors"
       >
         <span className="inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]">
-          ⋯
+          <Ellipsis size={18} aria-hidden />
         </span>
       </button>
 
       {open && (
-        <div className="absolute right-0 top-11 z-30 min-w-[140px] rounded-[10px] border border-[var(--color-apple-hairline)] bg-white py-1 shadow-[var(--shadow-lift)]">
+        <div className="absolute right-0 top-11 z-30 min-w-[140px] rounded-[20px] bg-group py-1">
           <MenuItem
             label="이름 변경"
             onClick={() => {
@@ -200,10 +207,10 @@ export function MaterialActionsMenu({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             maxLength={160}
-            className="h-11 w-full rounded-[8px] border border-[var(--color-apple-hairline)] bg-white px-3 text-[14px] wght-560 text-[var(--color-apple-ink)] focus:border-[var(--color-apple-action)] focus:outline-none"
+            className={`${form.field} w-full`}
           />
           {error && (
-            <p className="rounded-[8px] bg-[var(--color-urgent)]/10 px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent-strong)]">
+            <p className="rounded-[16px] bg-[var(--color-urgent)]/10 px-3 py-2 text-[16px] wght-560 text-[var(--color-urgent-strong)]">
               {error}
             </p>
           )}
@@ -212,15 +219,11 @@ export function MaterialActionsMenu({
               type="button"
               onClick={() => setRenaming(false)}
               disabled={busy}
-              className="min-h-11 rounded-[8px] px-3.5 text-[13px] wght-560 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] disabled:opacity-50"
+              className="min-h-11 rounded-[16px] px-3.5 text-[16px] wght-560 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] disabled:opacity-50"
             >
               취소
             </button>
-            <button
-              type="submit"
-              disabled={busy}
-              className="min-h-11 rounded-full bg-accent px-3.5 text-[13px] wght-620 text-on-accent transition-opacity hover:opacity-90 disabled:opacity-50"
-            >
+            <button type="submit" disabled={busy} className={plain.main}>
               {busy ? "저장 중…" : "저장"}
             </button>
           </div>
@@ -237,7 +240,7 @@ export function MaterialActionsMenu({
           <select
             value={targetCourse}
             onChange={(e) => setTargetCourse(e.target.value)}
-            className="h-11 w-full rounded-[8px] border border-[var(--color-apple-hairline)] bg-white px-3 text-[14px] wght-450 text-[var(--color-apple-ink)] focus:border-[var(--color-apple-action)] focus:outline-none"
+            className={`${form.field} w-full`}
           >
             <option value="">미분류 (강의 없음)</option>
             {(courses ?? []).map((c) => (
@@ -247,7 +250,7 @@ export function MaterialActionsMenu({
             ))}
           </select>
           {error && (
-            <p className="rounded-[8px] bg-[var(--color-urgent)]/10 px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent-strong)]">
+            <p className="rounded-[16px] bg-[var(--color-urgent)]/10 px-3 py-2 text-[16px] wght-560 text-[var(--color-urgent-strong)]">
               {error}
             </p>
           )}
@@ -256,15 +259,11 @@ export function MaterialActionsMenu({
               type="button"
               onClick={() => setMoving(false)}
               disabled={busy}
-              className="min-h-11 rounded-[8px] px-3.5 text-[13px] wght-560 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] disabled:opacity-50"
+              className="min-h-11 rounded-[16px] px-3.5 text-[16px] wght-560 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] disabled:opacity-50"
             >
               취소
             </button>
-            <button
-              type="submit"
-              disabled={busy}
-              className="min-h-11 rounded-full bg-accent px-3.5 text-[13px] wght-620 text-on-accent transition-opacity hover:opacity-90 disabled:opacity-50"
-            >
+            <button type="submit" disabled={busy} className={plain.main}>
               {busy ? "이동 중…" : "이동"}
             </button>
           </div>
@@ -299,8 +298,8 @@ function MenuItem({
       onClick={onClick}
       className={
         destructive
-          ? "block min-h-11 w-full px-3.5 py-1.5 text-left text-[12.5px] wght-560 text-[var(--color-urgent-strong)] hover:bg-[var(--color-urgent)]/10"
-          : "block min-h-11 w-full px-3.5 py-1.5 text-left text-[12.5px] wght-560 text-[var(--color-apple-ink)] hover:bg-[var(--color-apple-pearl)]"
+          ? "block min-h-11 w-full px-3.5 py-1.5 text-left text-[14px] wght-560 text-[var(--color-urgent-strong)] hover:bg-[var(--color-urgent)]/10"
+          : "block min-h-11 w-full px-3.5 py-1.5 text-left text-[14px] wght-560 text-[var(--color-apple-ink)] hover:bg-[var(--color-apple-pearl)]"
       }
     >
       {label}

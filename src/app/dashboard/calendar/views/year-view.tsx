@@ -110,7 +110,7 @@ export function YearView({
                     !c.inMonth
                       ? "text-transparent"
                       : c.isToday
-                        ? "wght-620 text-white"
+                        ? "wght-620 text-on-action"
                         : c.hasEvent
                           ? "wght-620 text-[var(--color-apple-ink)] hover:bg-[var(--color-apple-pearl)]"
                           : "wght-450 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
@@ -128,7 +128,7 @@ export function YearView({
                   <span
                     className={
                       c.isToday
-                        ? "inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-[var(--color-apple-action)] px-1"
+                        ? "inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-action px-1"
                         : undefined
                     }
                   >

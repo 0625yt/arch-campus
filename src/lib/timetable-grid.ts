@@ -68,6 +68,21 @@ export function parseScheduleString(s: string): ParsedSlot | null {
   };
 }
 
+/** "월, 수 09:00-10:30": days that share a time are said once. Rooms are left out. */
+export function scheduleSummary(schedule: string[] | null | undefined): string {
+  const days = new Map<string, string[]>();
+  for (const entry of schedule ?? []) {
+    const slot = parseScheduleString(entry);
+    const time = slot ? `${slot.startLabel}-${slot.endLabel}` : entry;
+    const list = days.get(time) ?? [];
+    if (slot) list.push(weekdayKoShort(slot.weekday));
+    days.set(time, list);
+  }
+  return [...days]
+    .map(([time, list]) => [list.join(", "), time].filter(Boolean).join(" "))
+    .join(", ");
+}
+
 export interface CourseSlot {
   courseId: string;
   courseName: string;

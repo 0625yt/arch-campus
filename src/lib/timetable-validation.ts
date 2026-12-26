@@ -128,7 +128,7 @@ export function normalizeTimetableOutput(
     }
     warnings.push({
       code: "conflict",
-      message: `${conflict.names.join(" · ")}의 수업 시간이 겹쳐요. 저장 전에 학교 시간표와 확인해주세요.`,
+      message: `${conflict.names.join(", ")}의 수업 시간이 겹쳐요. 저장 전에 학교 시간표와 확인해주세요.`,
       courseNames: conflict.names,
     });
   }

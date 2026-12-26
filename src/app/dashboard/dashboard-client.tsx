@@ -1,23 +1,30 @@
 "use client";
 
+import { BarChart3, CalendarPlus } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import type { GpaSummary } from "@/lib/academic";
+import type { CourseStepInput } from "@/lib/course-steps";
 import type { EventView } from "@/lib/data/events";
 import type { CourseListItem } from "@/lib/data/materials";
 import type { SafetySignal } from "@/lib/data/semester-safety";
+import { kstDateKey } from "@/lib/kst";
 import type { MemorySummary } from "@/lib/memory-curve";
+import { buildTimetable } from "@/lib/timetable-grid";
 import { CourseSheet } from "./course-sheet";
+import { DayArch } from "./day-arch";
 import { DayFlow } from "./day-flow";
 import { DeadlinesCard } from "./deadlines-card";
-import { buildDeadlines, deriveNowState, type SkyScene, skySceneFor } from "./home-model";
-import { HomeSky } from "./home-sky";
+import { EmptyTimetable } from "./empty-timetable";
+import styles from "./home.module.css";
+import { buildDeadlines, deriveNowState } from "./home-model";
+import { DayHeader, HomeLinks } from "./home-parts";
 import { MemoryCard } from "./memory-card";
 import { NowCard } from "./now-card";
 import { QuickCapture } from "./quick-capture";
-import { TimetableHero } from "./timetable-hero";
 
 /**
- * 대시보드 단일 타이머 — NowCard·DayFlow·TimetableHero가 같은 "지금"을 공유.
+ * 대시보드 단일 타이머 — NowCard·DayFlow·DayArch가 같은 "지금"을 공유.
  */
 function useNow(initialNow: string): Date {
   const [now, setNow] = useState(() => new Date(initialNow));
@@ -29,43 +36,27 @@ function useNow(initialNow: string): Date {
   return now;
 }
 
-const dateLabel = new Intl.DateTimeFormat("ko-KR", {
-  month: "long",
-  day: "numeric",
-  weekday: "long",
-  timeZone: "Asia/Seoul",
-});
-const clockLabel = new Intl.DateTimeFormat("ko-KR", {
-  hour: "numeric",
-  minute: "2-digit",
-  hour12: true,
-  timeZone: "Asia/Seoul",
-});
-
-/** Moves the soft highlight of the glass card under the pointer to the pointer. */
-function trackPointer(event: React.PointerEvent<HTMLElement>) {
-  const card = (event.target as HTMLElement).closest<HTMLElement>(".home-glass");
-  if (!card) return;
-  const rect = card.getBoundingClientRect();
-  card.style.setProperty("--mx", `${event.clientX - rect.left}px`);
-  card.style.setProperty("--my", `${event.clientY - rect.top}px`);
-}
-
 export function DashboardClient({
   courses,
   hasTimetable,
   events,
+  weekEvents = events,
   initialNow,
   memory,
   todayReviewCount,
+  progress = {},
   currentTerm = true,
   timetableImportHref = "/dashboard/calendar/import?kind=timetable",
+  gradesHref = "/dashboard/grades",
 }: {
   courses: CourseListItem[];
   hasTimetable: boolean;
   studentName?: string | null;
   signals?: SafetySignal[];
+  /** Upcoming events, for the deadline card. */
   events: EventView[];
+  /** Everything on the seven days the arches show, finished events included. */
+  weekEvents?: EventView[];
   initialNow: string;
   semesterGpa?: GpaSummary;
   cumulativeGpa?: GpaSummary;
@@ -73,69 +64,92 @@ export function DashboardClient({
   memory: MemorySummary;
   /** Questions in today's review; falls back to the due cards when it could not load. */
   todayReviewCount?: number;
+  /** Per-course study counts, for the arches. */
+  progress?: Record<string, CourseStepInput>;
   currentTerm?: boolean;
   timetableImportHref?: string;
+  gradesHref?: string;
 }) {
   const [openCourse, setOpenCourse] = useState<CourseListItem | null>(null);
   const now = useNow(initialNow);
 
-  const scene: SkyScene = useMemo(
-    () => skySceneFor(deriveNowState(courses, now), now),
-    [courses, now],
+  // A new day needs its own events, also when the app was left open overnight.
+  const router = useRouter();
+  const newDay = kstDateKey(now) > kstDateKey(initialNow);
+  useEffect(() => {
+    if (newDay) router.refresh();
+  }, [newDay, router]);
+
+  const state = useMemo(() => deriveNowState(courses, now), [courses, now]);
+  const hasWeek = useMemo(
+    () => buildTimetable(courses.filter((c) => c.category === "semester")).slots.length > 0,
+    [courses],
   );
-  const deadlines = useMemo(() => buildDeadlines(events, now), [events, now]);
+  const upcoming = useMemo(
+    // Today's already sit in the arch above.
+    () => buildDeadlines(events, now, 3, { afterToday: true }),
+    [events, now],
+  );
 
   return (
     <>
-      <div className="relative isolate flex-1" onPointerMove={trackPointer}>
-        <HomeSky scene={scene} />
-        <div className="relative z-[2] grid min-w-0 gap-3.5 lg:gap-[18px]">
-          <header className="flex items-end justify-between gap-3 px-2 pt-1 sm:pt-3">
-            <div>
-              <p className="text-[14px] wght-500 text-fg-muted">{dateLabel.format(now)}</p>
-              <h1 className="mt-0.5 text-[clamp(32px,8vw,44px)] leading-[1.05] wght-600 tracking-[-0.03em]">
-                오늘
-              </h1>
-            </div>
-            {/* "전체 보기" lives on the 오늘 흐름 card; phones already show the clock in the
-                status bar, so the head keeps only the date and title there. */}
-            <span className="hidden whitespace-nowrap pb-1.5 text-[15px] wght-600 tabular-nums text-fg-muted sm:inline">
-              {clockLabel.format(now)}
-            </span>
-          </header>
+      <div className={styles.home}>
+        <DayHeader now={now} timetableBelow={hasWeek && currentTerm} />
+        {hasWeek && (
+          <DayArch
+            courses={courses}
+            events={weekEvents}
+            now={now}
+            currentTerm={currentTerm}
+            onPickCourse={setOpenCourse}
+          />
+        )}
+        <div className={styles.columns}>
+          <div className={styles.column}>
+            <NowCard
+              state={state}
+              dueReviewCount={todayReviewCount ?? memory.totalDue}
+              dueCourses={memory.dueCourses}
+              hasTimetable={hasTimetable && currentTerm}
+              timetableImportHref={timetableImportHref}
+              courses={courses}
+              progress={progress}
+              studyOnly={hasWeek && currentTerm}
+            />
+            {/* The arch already holds today's events. */}
+            {!(hasWeek && currentTerm) && <DayFlow courses={courses} events={events} now={now} />}
+            <DeadlinesCard items={upcoming} />
+          </div>
 
-          <div className="grid min-w-0 gap-3.5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-start lg:gap-[18px]">
-            <div className="grid min-w-0 content-start gap-3.5 lg:gap-[18px]">
-              <NowCard
-                courses={courses}
-                now={now}
-                dueReviewCount={todayReviewCount ?? memory.totalDue}
-                dueCourses={memory.dueCourses}
-                hasTimetable={hasTimetable && currentTerm}
-                timetableImportHref={timetableImportHref}
-              />
-              <QuickCapture courses={courses} />
-              <DayFlow courses={courses} events={events} now={now} />
-              <DeadlinesCard items={deadlines} />
-            </div>
-
-            <div className="grid min-w-0 content-start gap-3.5 lg:gap-[18px]">
-              <div className="hidden h-[min(640px,calc(100vh-220px))] min-h-[480px] min-w-0 flex-col overflow-hidden lg:flex">
-                <TimetableHero
-                  courses={courses}
-                  now={now}
-                  onPickCourse={setOpenCourse}
-                  currentTerm={currentTerm}
-                  timetableImportHref={timetableImportHref}
-                />
+          <div className={styles.column}>
+            {!hasWeek && (
+              <div className="hidden min-w-0 lg:block">
+                <EmptyTimetable importHref={timetableImportHref} />
               </div>
-              <MemoryCard courses={memory.courses} />
+            )}
+            <MemoryCard courses={memory.courses} />
+            <div className="sm:hidden">
+              <HomeLinks
+                links={[
+                  {
+                    href: timetableImportHref,
+                    label: hasTimetable ? "시간표 수정" : "시간표 등록",
+                    icon: <CalendarPlus size={19} strokeWidth={2} />,
+                  },
+                  {
+                    href: gradesHref,
+                    label: "성적",
+                    icon: <BarChart3 size={19} strokeWidth={2} />,
+                  },
+                ]}
+              />
             </div>
           </div>
         </div>
+        <QuickCapture courses={courses} />
       </div>
 
-      {/* Outside the isolated sky wrapper so the sheet stacks above the top bars. */}
+      {/* Outside the page wrapper so the sheet stacks above the top bars. */}
       <CourseSheet course={openCourse} onClose={() => setOpenCourse(null)} />
     </>
   );

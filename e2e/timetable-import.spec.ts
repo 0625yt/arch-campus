@@ -27,5 +27,5 @@ test("파일 없이 0학점 강의를 기존 시간표에 추가 요청한다", 
   await page.getByRole("button", { name: "과목 담기" }).click();
   await expect(page.getByRole("list", { name: "입력한 과목" })).toContainText("채플");
   await page.getByRole("button", { name: "1개 과목 저장" }).click();
-  await expect(page.getByText("강의 등록 완료.")).toBeVisible();
+  await expect(page.getByText("수업을 넣었어요")).toBeVisible();
 });

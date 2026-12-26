@@ -1,99 +1,176 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { type CSSProperties, useMemo } from "react";
+import { CourseArch } from "@/components/course-arch";
+import { Chevron, GlyphTile } from "@/components/group";
+import ui from "@/components/group.module.css";
+import { ReviewIcon } from "@/components/menu-icons";
+import { type ArchStage, archButton, archStage, archTone } from "@/lib/course-arch";
+import type { CourseStepInput } from "@/lib/course-steps";
 import type { CourseListItem } from "@/lib/data/materials";
 import { type GapCourseDue, type GapStudyPlan, recommendGapStudy } from "@/lib/gap-study";
-import { deriveNowState, formatCountdownBig, formatKoreanClock, type NowState } from "./home-model";
-
-const PRIMARY =
-  "inline-flex min-h-[50px] flex-1 basis-[150px] items-center justify-center rounded-full px-5 py-3 text-center text-[16px] wght-600 transition-transform active:scale-[0.97]";
-const SOFT =
-  "inline-flex min-h-[50px] flex-initial items-center justify-center rounded-full px-5 py-3 text-center text-[16px] wght-600 transition-transform active:scale-[0.97]";
+import { cn } from "@/lib/utils";
+import styles from "./home.module.css";
+import { formatKoreanClock, formatSpan, type NowState } from "./home-model";
 
 const courseHref = (id: string) => `/dashboard/study/${encodeURIComponent(id)}`;
 const lecturesHref = (id: string) => `${courseHref(id)}/lectures`;
+const reviewHref = (courseId: string) => `/dashboard/review?course=${encodeURIComponent(courseId)}`;
 
-/** The "now" hero: one sentence and one action that follow the day's timetable. */
-export function NowCard({
-  courses,
-  now,
-  dueReviewCount,
-  dueCourses = [],
-  hasTimetable,
-  timetableImportHref,
-}: {
-  courses: CourseListItem[];
-  now: Date;
+interface NowView {
+  /** The course whose arch stands beside the title, or a plain one. */
+  arch: { id: string } | ArchStage;
+  title: string;
+  /** The live part of the second line, in the accent colour. */
+  status?: string;
+  detail?: string | null;
+  actions: Array<{ label: string; href: string }>;
+  plan?: { lead: string; plan: GapStudyPlan } | null;
+  /** The plan when the headline itself is it. */
+  study?: { lead: string; plan: GapStudyPlan };
+}
+
+interface NowProps {
+  state: NowState;
   /** Questions in today's review (wrong-answer loop and due cards together). */
   dueReviewCount: number;
   dueCourses?: GapCourseDue[];
   hasTimetable: boolean;
   timetableImportHref: string;
-}) {
-  const state = useMemo(() => deriveNowState(courses, now), [courses, now]);
-  const ink = state.kind === "during";
-  const plan = useMemo(() => {
-    if (state.kind === "gap")
-      return recommendGapStudy({
-        minutesFree: state.minutesFree,
-        nextCourseId: state.next.courseId,
-        courses: dueCourses,
-      });
-    if (state.kind === "before")
-      return recommendGapStudy({
-        minutesFree: state.minutesUntil,
-        nextCourseId: state.slot.courseId,
-        courses: dueCourses,
-      });
-    if (state.kind === "after" && state.next && state.minutesUntilNext !== null)
-      return recommendGapStudy({
-        minutesFree: state.minutesUntilNext,
-        nextCourseId: state.next.courseId,
-        courses: dueCourses,
-      });
-    return null;
-  }, [state, dueCourses]);
+  courses: CourseListItem[];
+  progress: Record<string, CourseStepInput>;
+  /** The arch above already tells what is on, so only what to study in between is left. */
+  studyOnly?: boolean;
+}
+
+/** What is going on right now, and the one or two things to do about it. */
+export function NowCard(props: NowProps) {
+  const {
+    state,
+    dueReviewCount,
+    dueCourses,
+    hasTimetable,
+    timetableImportHref,
+    courses,
+    progress,
+  } = props;
+  const view = useMemo(
+    () => viewFor({ state, dueReviewCount, dueCourses, hasTimetable, timetableImportHref }),
+    [state, dueReviewCount, dueCourses, hasTimetable, timetableImportHref],
+  );
+
+  const archId = typeof view.arch === "object" ? view.arch.id : null;
+  const course = courses.find((c) => c.id === archId);
+  const stage =
+    typeof view.arch === "number"
+      ? view.arch
+      : course
+        ? archStage(course.id, progress[course.id] ?? firstSteps(course.materialCount))
+        : 4;
+
+  if (props.studyOnly)
+    return <StudyRow view={view} state={state} dueReviewCount={dueReviewCount} />;
+
+  const tone = course ? archTone(course.name, course.color) : "blue";
 
   return (
-    <section
-      aria-label={sectionLabel(state)}
-      className={`glass-card home-glass p-5 ${ink ? "home-glass-ink" : "text-fg"}`}
-    >
-      {!hasTimetable && state.kind === "none" ? (
-        <FirstUse href={timetableImportHref} />
-      ) : (
-        <Scene state={state} dueReviewCount={dueReviewCount} plan={plan} />
-      )}
+    <section aria-label={sectionLabel(state)} className={styles.now}>
+      <div className={styles.nowHead}>
+        <div className="min-w-0">
+          <h2>{view.title}</h2>
+          <p>
+            {view.status && <b>{view.status}</b>}
+            {view.detail && <span>{view.detail}</span>}
+          </p>
+          <div className={styles.nowActions}>
+            {view.actions.map((action, index) => (
+              <Link
+                key={action.label}
+                href={action.href}
+                className={index === 0 ? ui.stone : ui.quiet}
+                style={index === 0 ? (archButton(tone) as CSSProperties) : undefined}
+              >
+                {action.label}
+              </Link>
+            ))}
+          </div>
+        </div>
+        <CourseArch
+          name={course?.name}
+          color={course?.color}
+          tone={tone}
+          stage={stage}
+          courseId={course?.id}
+          className={styles.nowArch}
+        />
+      </div>
+      {view.plan && <PlanRow {...view.plan} />}
     </section>
   );
 }
 
-function FirstUse({ href }: { href: string }) {
+/** One row under the arch: a review that fits before the next class, or today's review. */
+function StudyRow({
+  view,
+  state,
+  dueReviewCount,
+}: {
+  view: NowView;
+  state: NowState;
+  dueReviewCount: number;
+}) {
+  const next = state.kind === "gap" ? state.next : null;
+  const plan = view.plan ?? view.study;
+  const row = plan ? (
+    <PlanRow {...plan} />
+  ) : dueReviewCount > 0 && state.kind !== "during" ? (
+    <Link href="/dashboard/review/today" className={cn(ui.row, styles.plan)}>
+      <GlyphTile>
+        <ReviewIcon />
+      </GlyphTile>
+      <span className="min-w-0">
+        <span className={ui.rowTitle}>오늘 복습 {dueReviewCount}문제</span>
+        <span className={ui.rowSub}>
+          {next ? `${next.courseName} 전까지 풀기 좋아요` : "틀린 문제와 다시 볼 때가 된 문제"}
+        </span>
+      </span>
+      <span className={ui.rowEnd}>
+        <Chevron />
+      </span>
+    </Link>
+  ) : null;
+  return row && <section aria-label="지금 할 일">{row}</section>;
+}
+
+function PlanRow({ lead, plan }: { lead: string; plan: GapStudyPlan }) {
   return (
-    <>
-      <Head
-        kicker="시작하기"
-        title="시간표를 등록해 보세요"
-        meta="수업 시간에 맞춰 홈이 바뀌어요"
-      />
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Link
-          href={href}
-          className={`${PRIMARY} bg-accent text-on-accent shadow-[0_8px_20px_-10px_rgb(29_78_216/0.7)]`}
-        >
-          시간표 등록
-        </Link>
-        <Link
-          href="/dashboard/study/unassigned#upload-zone"
-          className={`${SOFT} bg-surface-strong text-fg`}
-        >
-          자료부터 올리기
-        </Link>
-      </div>
-    </>
+    <Link href={reviewHref(plan.courseId)} className={cn(ui.row, styles.plan)}>
+      <GlyphTile>
+        <ReviewIcon />
+      </GlyphTile>
+      <span className="min-w-0">
+        <span className={ui.rowTitle}>
+          {plan.courseName} {plan.cards}문제
+        </span>
+        <span className={ui.rowSub}>{lead} 풀기 좋아요</span>
+      </span>
+      <span className={ui.rowEnd}>
+        약 {plan.minutes}분
+        <Chevron />
+      </span>
+    </Link>
   );
 }
+
+/** Before the counts load, a course with material has its first stone. */
+const firstSteps = (materials: number): CourseStepInput => ({
+  materials,
+  summarized: 0,
+  quizzes: 0,
+  dueCards: 0,
+  retention: null,
+});
 
 function sectionLabel(state: NowState): string {
   if (state.kind === "during") return "지금 수업";
@@ -101,261 +178,125 @@ function sectionLabel(state: NowState): string {
   return "지금 할 일";
 }
 
-function Head({
-  kicker,
-  title,
-  meta,
-  big,
-  bigLabel,
-  ink,
-}: {
-  kicker: string;
-  title: string;
-  meta?: string | null;
-  big?: string;
-  bigLabel?: string;
-  ink?: boolean;
-}) {
-  return (
-    <div className="flex items-start justify-between gap-3">
-      <div className="min-w-0">
-        <p className={`text-[13px] wght-600 ${ink ? "text-[#FF8A80]" : "text-accent"}`}>{kicker}</p>
-        <h2 className="mt-1 break-keep text-[24px] leading-[1.25] wght-600 tracking-[-0.02em] [overflow-wrap:anywhere]">
-          {title}
-        </h2>
-        {meta && (
-          <p
-            className={`mt-1 break-keep text-[14px] [overflow-wrap:anywhere] ${ink ? "text-white/70" : "text-fg-muted"}`}
-          >
-            {meta}
-          </p>
-        )}
-      </div>
-      {big && (
-        <div className="shrink-0 text-right">
-          <b className="block text-[44px] leading-none wght-500 tabular-nums tracking-[-0.03em] sm:text-[52px]">
-            {big}
-          </b>
-          {bigLabel && (
-            <span className={`text-[13px] wght-500 ${ink ? "text-white/65" : "text-fg-muted"}`}>
-              {bigLabel}
-            </span>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
+type ViewInput = Omit<NowProps, "courses" | "progress" | "studyOnly">;
 
-const reviewHref = (courseId: string) => `/dashboard/review?course=${encodeURIComponent(courseId)}`;
-
-function PlanLine({ plan, lead }: { plan: GapStudyPlan; lead: string }) {
-  return (
-    <Link
-      href={reviewHref(plan.courseId)}
-      className="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-[14px] bg-white/55 px-4 py-2 text-[14px]"
-    >
-      <span className="min-w-0 break-keep">
-        {lead}{" "}
-        <b className="wght-600">
-          {plan.courseName} {plan.cards}문제
-        </b>{" "}
-        <span className="text-fg-muted">약 {plan.minutes}분</span>
-      </span>
-      <span className="shrink-0 wght-600 text-accent">풀기</span>
-    </Link>
-  );
-}
-
-function planMeta(plan: GapStudyPlan): string {
-  return plan.reason === "next-class"
-    ? `약 ${plan.minutes}분 · 다음 수업 과목이에요`
-    : `약 ${plan.minutes}분 · 복습할 카드가 가장 많아요`;
-}
-
-function Scene({
+function viewFor({
   state,
   dueReviewCount,
-  plan,
-}: {
-  state: NowState;
-  dueReviewCount: number;
-  plan: GapStudyPlan | null;
-}) {
-  const primary = "bg-accent text-on-accent shadow-[0_8px_20px_-10px_rgb(29_78_216/0.7)]";
-  const soft = "bg-accent-soft text-accent";
+  dueCourses = [],
+  hasTimetable,
+  timetableImportHref,
+}: ViewInput): NowView {
+  const planFor = (minutesFree: number, nextCourseId: string) =>
+    recommendGapStudy({ minutesFree, nextCourseId, courses: dueCourses });
+  const materials = (id: string) => ({ label: "과목 자료", href: courseHref(id) });
+  const mostDue = [...dueCourses].sort((a, b) => b.dueCount - a.dueCount)[0];
+  const review = {
+    arch: mostDue ? { id: mostDue.courseId } : (3 as const),
+    title: `오늘 복습 ${dueReviewCount}문제`,
+    detail: "틀린 문제와 다시 볼 때가 된 문제",
+  };
+  const startReview = { label: "복습 시작", href: "/dashboard/review/today" };
 
   switch (state.kind) {
-    case "before":
-      return (
-        <>
-          <Head
-            kicker="다음 수업"
-            title={state.slot.courseName}
-            meta={state.slot.location}
-            big={formatCountdownBig(state.minutesUntil)}
-            bigLabel="남았어요"
-          />
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Link href={courseHref(state.slot.courseId)} className={`${PRIMARY} ${primary}`}>
-              과목 자료
-            </Link>
-            <Link href={lecturesHref(state.slot.courseId)} className={`${SOFT} ${soft}`}>
-              녹음 준비
-            </Link>
-          </div>
-          {plan && <PlanLine plan={plan} lead="수업 전에" />}
-        </>
-      );
     case "during":
-      return (
-        <>
-          <Head
-            ink
-            kicker="수업 중"
-            title={state.slot.courseName}
-            meta={[state.slot.location, `${state.slot.endLabel}까지`].filter(Boolean).join(" · ")}
-            big={formatCountdownBig(state.remaining)}
-            bigLabel={`남았어요 · ${state.elapsed}분째`}
-          />
-          <div
-            role="progressbar"
-            aria-label="수업 진행"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(state.progress * 100)}
-            className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/15"
-          >
-            <div
-              className="h-full rounded-full bg-white"
-              style={{ width: `${Math.round(state.progress * 100)}%` }}
-            />
-          </div>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Link
-              href={lecturesHref(state.slot.courseId)}
-              className={`${PRIMARY} bg-white text-[#1D1D1F]`}
-            >
-              녹음 올리기
-            </Link>
-            <Link
-              href={courseHref(state.slot.courseId)}
-              className={`${SOFT} bg-white/12 text-white`}
-            >
-              과목 자료
-            </Link>
-          </div>
-        </>
-      );
-    case "after":
-      return (
-        <>
-          <Head
-            kicker="방금 끝난 수업"
-            title={`${state.slot.courseName} 복습할 때예요`}
-            meta={`${state.minutesSince}분 전에 끝났어요`}
-          />
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Link href={lecturesHref(state.slot.courseId)} className={`${PRIMARY} ${primary}`}>
-              녹음·자료 보기
-            </Link>
-            <Link href="/dashboard/review" className={`${SOFT} ${soft}`}>
-              복습하기
-            </Link>
-          </div>
-          {plan && state.next && (
-            <PlanLine
-              plan={plan}
-              lead={`${state.next.courseName} ${state.next.startLabel} 전까지`}
-            />
-          )}
-        </>
-      );
-    case "gap":
+      return {
+        arch: { id: state.slot.courseId },
+        title: state.slot.courseName,
+        status: `수업 중, ${formatSpan(state.remaining)} 남음`,
+        detail: state.slot.location,
+        actions: [
+          { label: "녹음 올리기", href: lecturesHref(state.slot.courseId) },
+          materials(state.slot.courseId),
+        ],
+      };
+    case "before": {
+      const plan = planFor(state.minutesUntil, state.slot.courseId);
+      return {
+        arch: { id: state.slot.courseId },
+        title: state.slot.courseName,
+        status: `${formatSpan(state.minutesUntil)} 뒤 시작`,
+        detail: state.slot.location,
+        actions: [
+          materials(state.slot.courseId),
+          { label: "녹음 준비", href: lecturesHref(state.slot.courseId) },
+        ],
+        plan: plan && { lead: "수업 전에", plan },
+      };
+    }
+    case "after": {
+      const plan =
+        state.next && state.minutesUntilNext !== null
+          ? planFor(state.minutesUntilNext, state.next.courseId)
+          : null;
+      return {
+        arch: { id: state.slot.courseId },
+        title: state.slot.courseName,
+        status: `${state.minutesSince}분 전에 끝남`,
+        detail: "지금 복습하면 오래 남아요",
+        actions: [
+          { label: "녹음과 자료", href: lecturesHref(state.slot.courseId) },
+          { label: "복습하기", href: "/dashboard/review" },
+        ],
+        plan: plan &&
+          state.next && { lead: `${state.next.courseName} ${state.next.startLabel} 전까지`, plan },
+      };
+    }
+    case "gap": {
+      const free = `${formatSpan(state.minutesFree)} 뒤 ${state.next.courseName}`;
+      const plan = planFor(state.minutesFree, state.next.courseId);
       if (plan)
-        return (
-          <>
-            <Head
-              kicker={`공강 ${state.minutesFree}분 · 다음 ${state.next.courseName} ${state.next.startLabel}`}
-              title={`${plan.courseName} ${plan.cards}문제 풀어 볼까요`}
-              meta={planMeta(plan)}
-              big={formatCountdownBig(state.minutesFree)}
-              bigLabel="남았어요"
-            />
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <Link href={reviewHref(plan.courseId)} className={`${PRIMARY} ${primary}`}>
-                지금 풀기
-              </Link>
-              <Link href="/dashboard/review" className={`${SOFT} ${soft}`}>
-                다른 과목
-              </Link>
-            </div>
-          </>
-        );
-      return (
-        <>
-          <Head
-            kicker={`공강 ${state.minutesFree}분`}
-            title={`다음 수업 ${state.next.courseName}까지`}
-            meta={`${state.next.startLabel} 시작${state.next.location ? ` · ${state.next.location}` : ""}`}
-            big={formatCountdownBig(state.minutesFree)}
-            bigLabel="남았어요"
-          />
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <Link
-              href={dueReviewCount > 0 ? "/dashboard/review/today" : "/dashboard/review"}
-              className={`${PRIMARY} ${primary}`}
-            >
-              복습하기
-            </Link>
-            {dueReviewCount > 0 && (
-              <p className="text-[14px] text-fg-muted">
-                오늘 복습{" "}
-                <span className="wght-600 tabular-nums text-fg">{dueReviewCount}문제</span>
-              </p>
-            )}
-          </div>
-        </>
-      );
+        return {
+          arch: { id: plan.courseId },
+          title: `${plan.courseName} 복습 ${plan.cards}문제`,
+          status: free,
+          detail: `약 ${plan.minutes}분 걸려요`,
+          actions: [
+            { label: "지금 풀기", href: reviewHref(plan.courseId) },
+            { label: "다른 과목", href: "/dashboard/review" },
+          ],
+          study: { lead: `${state.next.courseName} ${state.next.startLabel} 전까지`, plan },
+        };
+      return {
+        arch: { id: state.next.courseId },
+        title: state.next.courseName,
+        status: `${formatSpan(state.minutesFree)} 뒤 시작`,
+        detail: state.next.location,
+        actions: [materials(state.next.courseId), { label: "복습하기", href: "/dashboard/review" }],
+      };
+    }
     case "tomorrow":
-      return (
-        <>
-          <Head
-            kicker="내일 첫 수업"
-            title={`${state.slot.courseName}, ${formatKoreanClock(state.slot.startMinute)}`}
-            meta={state.slot.location}
-          />
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <Link href={courseHref(state.slot.courseId)} className={`${PRIMARY} ${primary}`}>
-              과목 자료
-            </Link>
-            {dueReviewCount > 0 && (
-              <Link href="/dashboard/review/today" className={`${SOFT} ${soft}`}>
-                오늘 복습 {dueReviewCount}문제
-              </Link>
-            )}
-          </div>
-        </>
-      );
+      if (dueReviewCount > 0)
+        return { ...review, actions: [startReview, materials(state.slot.courseId)] };
+      return {
+        arch: { id: state.slot.courseId },
+        title: state.slot.courseName,
+        detail: ["내일", formatKoreanClock(state.slot.startMinute), state.slot.location]
+          .filter(Boolean)
+          .join(" "),
+        actions: [materials(state.slot.courseId)],
+      };
     default:
-      return (
-        <>
-          <Head
-            kicker="오늘"
-            title="오늘 남은 수업이 없어요"
-            meta="남는 시간에 일정을 정리해 두세요"
-          />
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Link href="/dashboard/calendar" className={`${PRIMARY} ${primary}`}>
-              일정 보기
-            </Link>
-            {dueReviewCount > 0 && (
-              <Link href="/dashboard/review/today" className={`${SOFT} ${soft}`}>
-                오늘 복습 {dueReviewCount}문제
-              </Link>
-            )}
-          </div>
-        </>
-      );
+      if (!hasTimetable)
+        return {
+          arch: 0,
+          title: "시간표 등록하기",
+          detail: "사진 한 장이면 수업이 채워져요",
+          actions: [
+            { label: "시간표 등록", href: timetableImportHref },
+            { label: "자료 올리기", href: "/dashboard/study/unassigned#upload-zone" },
+          ],
+        };
+      if (dueReviewCount > 0)
+        return {
+          ...review,
+          actions: [startReview, { label: "일정 보기", href: "/dashboard/calendar" }],
+        };
+      return {
+        arch: 4,
+        title: "남은 수업이 없어요",
+        detail: "다가오는 일정을 확인해 두세요",
+        actions: [{ label: "일정 보기", href: "/dashboard/calendar" }],
+      };
   }
 }
