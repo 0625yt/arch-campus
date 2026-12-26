@@ -46,10 +46,7 @@ export function UniversityPicker({
   const searching = !selection && query.length >= 2;
   return (
     <div className="grid min-w-0 gap-2">
-      <label
-        htmlFor={fieldId}
-        className="text-[15px] font-semibold tracking-wide text-[var(--color-apple-muted)]"
-      >
+      <label htmlFor={fieldId} className="text-[16px] wght-620 text-fg">
         학교
       </label>
       <div className="relative">
