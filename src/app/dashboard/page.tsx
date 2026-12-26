@@ -79,6 +79,7 @@ export default async function DashboardHomePage({
           courses={visibleCourses}
           hasTimetable={hasTimetable}
           events={today.homeEvents}
+          weekEvents={today.weekEvents}
           memory={memory}
           progress={progress}
           currentTerm={currentTerm}

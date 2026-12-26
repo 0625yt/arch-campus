@@ -4,32 +4,31 @@ import { deriveCourseSteps } from "./course-steps";
 
 /** The eight stone colours we have renders for (public/arch). */
 export const ARCH_TONES = {
-  red: "#ff4f5e",
-  orange: "#ffa024",
-  yellow: "#ffc928",
-  green: "#10b981",
-  teal: "#14b4cc",
-  blue: "#2f6bff",
-  purple: "#9a6bff",
-  pink: "#f25fa8",
+  red: "#f67878",
+  orange: "#f8a650",
+  yellow: "#f4d25c",
+  green: "#61d19a",
+  teal: "#5dcce2",
+  blue: "#6d98f5",
+  purple: "#b499ef",
+  pink: "#f290c0",
 } as const;
 
-/** A main button in the course's colour. Light stones carry dark text so both read at 4.5:1. */
-const ARCH_BUTTONS: Record<ArchTone, [fill: string, ink: string]> = {
-  red: ["#d92f45", "#ffffff"],
-  orange: ["#ffa733", "#3a1f00"],
-  yellow: ["#ffcb33", "#352700"],
-  green: ["#1cc08a", "#03291c"],
-  teal: ["#22bcd3", "#03272e"],
-  blue: ["#2f63f0", "#ffffff"],
-  purple: ["#7c4fe8", "#ffffff"],
-  pink: ["#d0337c", "#ffffff"],
+/** Text on each stone, 5:1 or more on its colour. */
+export const ARCH_INKS: Record<ArchTone, string> = {
+  red: "#430009",
+  orange: "#371c00",
+  yellow: "#332500",
+  green: "#02281b",
+  teal: "#01262d",
+  blue: "#06184a",
+  purple: "#1c0a4a",
+  pink: "#430021",
 };
 
-/** CSS variables for `.stone` buttons (group.module.css). */
+/** A main button in the course's colour: CSS variables for `.stone` buttons (group.module.css). */
 export function archButton(tone: ArchTone): Record<"--fill" | "--ink", string> {
-  const [fill, ink] = ARCH_BUTTONS[tone];
-  return { "--fill": fill, "--ink": ink };
+  return { "--fill": ARCH_TONES[tone], "--ink": ARCH_INKS[tone] };
 }
 
 export type ArchTone = keyof typeof ARCH_TONES;
@@ -91,9 +90,17 @@ export function pileStone(tone: ArchTone, size: PileSize): string {
   return file(`pile-${tone}-${size}`, false);
 }
 
-/** A class in the timetable: the middle of the picture stretches to the class's length. */
-export function keyStone(tone: ArchTone | "plain" | "plain-dark"): string {
-  return file(`key-${tone}`, false);
+/** A colour of the home timetable's stones: "over" is a finished one, "rest" the gathering one. */
+export type DayTone = ArchTone | "over" | "over-dark" | "rest";
+
+/** Stone `index` of a day with `count` stones (scripts/arch/day.py). */
+export function dayStone(count: number, index: number, tone: DayTone, small = false): string {
+  return file(`day/${count}-${index}-${tone}`, small);
+}
+
+/** What a day's arch throws on the floor. */
+export function dayShadow(count: number, small = false): string {
+  return file(`day/${count}-shadow`, small);
 }
 
 /** Uncovers the first `stage` stones of a finished arch. */

@@ -1,14 +1,18 @@
 "use client";
 
 import { BarChart3, CalendarPlus } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import type { GpaSummary } from "@/lib/academic";
 import type { CourseStepInput } from "@/lib/course-steps";
 import type { EventView } from "@/lib/data/events";
 import type { CourseListItem } from "@/lib/data/materials";
 import type { SafetySignal } from "@/lib/data/semester-safety";
+import { kstDateKey } from "@/lib/kst";
 import type { MemorySummary } from "@/lib/memory-curve";
+import { buildTimetable } from "@/lib/timetable-grid";
 import { CourseSheet } from "./course-sheet";
+import { DayArch } from "./day-arch";
 import { DayFlow } from "./day-flow";
 import { DeadlinesCard } from "./deadlines-card";
 import { EmptyTimetable } from "./empty-timetable";
@@ -18,11 +22,9 @@ import { DayHeader, HomeLinks } from "./home-parts";
 import { MemoryCard } from "./memory-card";
 import { NowCard } from "./now-card";
 import { QuickCapture } from "./quick-capture";
-import { WeekTimetable } from "./week-timetable";
-import { buildWeekGrid } from "./week-timetable-model";
 
 /**
- * 대시보드 단일 타이머 — NowCard·DayFlow·TimetableHero가 같은 "지금"을 공유.
+ * 대시보드 단일 타이머 — NowCard·DayFlow·DayArch가 같은 "지금"을 공유.
  */
 function useNow(initialNow: string): Date {
   const [now, setNow] = useState(() => new Date(initialNow));
@@ -38,6 +40,7 @@ export function DashboardClient({
   courses,
   hasTimetable,
   events,
+  weekEvents = events,
   initialNow,
   memory,
   todayReviewCount,
@@ -50,7 +53,10 @@ export function DashboardClient({
   hasTimetable: boolean;
   studentName?: string | null;
   signals?: SafetySignal[];
+  /** Upcoming events, for the deadline card. */
   events: EventView[];
+  /** Everything on the seven days the arches show, finished events included. */
+  weekEvents?: EventView[];
   initialNow: string;
   semesterGpa?: GpaSummary;
   cumulativeGpa?: GpaSummary;
@@ -67,8 +73,18 @@ export function DashboardClient({
   const [openCourse, setOpenCourse] = useState<CourseListItem | null>(null);
   const now = useNow(initialNow);
 
+  // A new day needs its own events, also when the app was left open overnight.
+  const router = useRouter();
+  const newDay = kstDateKey(now) > kstDateKey(initialNow);
+  useEffect(() => {
+    if (newDay) router.refresh();
+  }, [newDay, router]);
+
   const state = useMemo(() => deriveNowState(courses, now), [courses, now]);
-  const hasWeek = useMemo(() => buildWeekGrid(courses, 0) !== null, [courses]);
+  const hasWeek = useMemo(
+    () => buildTimetable(courses.filter((c) => c.category === "semester")).slots.length > 0,
+    [courses],
+  );
   const upcoming = useMemo(
     () =>
       buildDeadlines(events, now, 6)
@@ -81,6 +97,15 @@ export function DashboardClient({
     <>
       <div className={styles.home}>
         <DayHeader now={now} timetableBelow={hasWeek && currentTerm} />
+        {hasWeek && (
+          <DayArch
+            courses={courses}
+            events={weekEvents}
+            now={now}
+            currentTerm={currentTerm}
+            onPickCourse={setOpenCourse}
+          />
+        )}
         <div className={styles.columns}>
           <div className={styles.column}>
             <NowCard
@@ -91,35 +116,19 @@ export function DashboardClient({
               timetableImportHref={timetableImportHref}
               courses={courses}
               progress={progress}
-            >
-              {hasWeek && (
-                <div className="lg:hidden">
-                  <WeekTimetable
-                    courses={courses}
-                    now={now}
-                    currentTerm={currentTerm}
-                    onPickCourse={setOpenCourse}
-                  />
-                </div>
-              )}
-            </NowCard>
-            <DayFlow courses={courses} events={events} now={now} />
+              studyOnly={hasWeek && currentTerm}
+            />
+            {/* The arch already holds today's events. */}
+            {!(hasWeek && currentTerm) && <DayFlow courses={courses} events={events} now={now} />}
             <DeadlinesCard items={upcoming} />
           </div>
 
           <div className={styles.column}>
-            <div className="hidden min-w-0 lg:block">
-              {hasWeek ? (
-                <WeekTimetable
-                  courses={courses}
-                  now={now}
-                  currentTerm={currentTerm}
-                  onPickCourse={setOpenCourse}
-                />
-              ) : (
+            {!hasWeek && (
+              <div className="hidden min-w-0 lg:block">
                 <EmptyTimetable importHref={timetableImportHref} />
-              )}
-            </div>
+              </div>
+            )}
             <MemoryCard courses={memory.courses} />
             <div className="sm:hidden">
               <HomeLinks

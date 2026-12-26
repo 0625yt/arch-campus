@@ -12,15 +12,16 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from render import OUT
-from stones import TONES, clay, paint, rgb, save, shoot, stone, studio
+from stones import TONES, colours, front_light, rgb, save, shoot, stone, studio
 
 SIZE, SCALE = 480, 3.0
 # Thickness and turn of each slab: a thin one lies a little askew, like a hand-stacked pile.
 SLABS = {"thin": (.58, -6), "mid": (.82, -21), "thick": (1.1, -13)}
 
 
-def main(only=None):
+def main():
     studio(SIZE, samples=24)
+    front_light()
     eye = bpy.context.scene.camera
     eye.data.type, eye.data.ortho_scale = "ORTHO", SCALE
     for size, (height, turn) in SLABS.items():
@@ -28,11 +29,10 @@ def main(only=None):
         slab.location.z = .006  # Never in one plane with the floor.
         slab.rotation_euler = (0, 0, math.radians(turn))
         solid = shoot(floor=False, samples=16)[..., 3]
-        for tone, colour in TONES.items():
-            if only and f"{tone}-{size}" not in only:
-                continue
-            paint(slab, clay(colour))
-            save(contact(shoot(), solid, colour), f"{OUT}/pile-{tone}-{size}", {"": SIZE}, 92)
+        pictures, bare = colours([slab], TONES)
+        for tone, picture in pictures.items():
+            image = np.dstack([picture, bare[..., 3]])
+            save(contact(image, solid, TONES[tone]), f"{OUT}/pile-{tone}-{size}", {"": SIZE}, 92)
         bpy.data.objects.remove(slab)
 
 
@@ -48,4 +48,4 @@ def contact(image, solid, tint):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    main()

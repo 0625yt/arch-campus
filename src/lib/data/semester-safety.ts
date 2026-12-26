@@ -1,4 +1,5 @@
 import "server-only";
+import { weekRange } from "@/app/dashboard/day-arch-model";
 import { buildDailyReview } from "@/lib/daily-review";
 import {
   calendarDayHref,
@@ -12,7 +13,7 @@ import { dateKeyToDayNumber, kstDateKey, kstParts, kstTimeLabel } from "@/lib/ks
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 import { listWrongItems } from "./attempts";
-import { type EventView, listUpcomingEvents } from "./events";
+import { type EventView, listEventsBetween, listUpcomingEvents } from "./events";
 import { listReviewQueue } from "./reviews";
 import { type LoopItem, listLoopItems } from "./wrong-loop";
 
@@ -34,9 +35,10 @@ export interface SafetySignal {
 
 export async function getTodayOverview(ownerId: string) {
   const now = new Date();
-  const [upcoming, homeEvents, reviewQueue, material, loopDue] = await Promise.all([
+  const [upcoming, homeEvents, week, reviewQueue, material, loopDue] = await Promise.all([
     listUpcomingEvents({ ownerId, limit: 80 }),
     listUpcomingEvents({ ownerId, limit: 80, excludeClasses: true }),
+    listEventsBetween({ ownerId, ...weekRange(now) }).catch(() => null),
     listReviewQueue(ownerId),
     latestMaterialWithoutSummary(ownerId),
     listLoopItems(ownerId).catch(() => []),
@@ -46,6 +48,8 @@ export async function getTodayOverview(ownerId: string) {
     events: upcoming.slice(0, 6),
     // The home day flow and deadline card filter and limit these themselves.
     homeEvents,
+    // The arches also show what is already over this week.
+    weekEvents: week?.filter((event) => event.kind !== "class") ?? homeEvents,
     signals: buildSignals({ upcoming, material, dueReview, loopDue, now }),
     now,
   };

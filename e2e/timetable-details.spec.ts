@@ -2,22 +2,14 @@ import { expect, test } from "@playwright/test";
 
 test("시간표에서 강의실을 확인하고 기존 강의 수정으로 이어진다", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.clock.setFixedTime(new Date("2026-09-10T00:30:00Z"));
-  await page.goto("/dev/campus-preview");
+  const at = "2026-09-10T00:30:00Z";
+  await page.clock.setFixedTime(new Date(at));
+  await page.goto(`/dev/campus-preview?at=${at}`);
   const week = page.getByRole("region", { name: "이번 주 시간표" });
-  // The server renders its own day before the client applies the fixed clock.
-  await expect(week.locator('time[datetime="09:30"]')).toBeVisible();
-  await week.getByRole("button", { name: "9월 7일 월요일" }).click();
-  const course = week.getByRole("button", { name: /^자료구조, 09:00/ }).first();
-  await expect(course.getByText("공학관 302", { exact: true })).toBeVisible();
-  await expect(course).toHaveAccessibleName(/공학관 302/);
-
-  // Thursday's current-time marker must not cover the room in Monday's class.
-  const courseBounds = (await course.boundingBox())!;
-  const lineBounds = (await week.locator("[data-now-line]").boundingBox())!;
-  expect(lineBounds.x).toBeGreaterThan(courseBounds.x + courseBounds.width);
-  expect(courseBounds.height).toBeGreaterThan(60);
-  await course.click();
+  await week.getByRole("button", { name: "9월 7일 월요일", exact: true }).click();
+  await week.getByRole("button", { name: /^자료구조, 9:00.*공학관 302/ }).click();
+  await expect(week.getByText("공학관 302")).toBeVisible();
+  await week.getByRole("button", { name: "수업 정보" }).click();
 
   const dialog = page.getByRole("dialog", { name: "자료구조 상세" });
   await dialog.getByRole("button", { name: "강의 수정", exact: true }).click();
@@ -38,29 +30,29 @@ test("시간표에서 강의실을 확인하고 기존 강의 수정으로 이�
   );
 });
 
-test("현재 시각이 수업 위를 지나가고 매분 갱신된다", async ({ page }) => {
-  await page.clock.install({ time: new Date("2026-09-07T00:40:00Z") });
-  await page.goto("/dev/campus-preview");
+test("수업이 끝나면 돌의 색이 빠지고 남은 일정으로 넘어간다", async ({ page }) => {
+  const at = "2026-09-07T01:29:00Z"; // Monday 10:29 KST, a minute before 자료구조 ends
+  await page.clock.install({ time: new Date(at) });
+  await page.goto(`/dev/campus-preview?at=${at}`);
   const week = page.getByRole("region", { name: "이번 주 시간표" });
-  await expect(week.locator('time[datetime="09:40"]')).toBeVisible();
-  const card = (await week.getByRole("button", { name: /^자료구조.*지금 수업/ }).boundingBox())!;
-  const line = (await week.locator("[data-now-line]").boundingBox())!;
-  expect(line.y).toBeGreaterThan(card.y);
-  expect(line.y).toBeLessThan(card.y + card.height);
+  await expect(week.getByRole("heading", { name: "오늘 2개 남았어요" })).toBeVisible();
+  await expect(week.getByRole("link", { name: "녹음 올리기" })).toHaveAttribute(
+    "href",
+    "/dashboard/study/preview-structures/lectures",
+  );
   await page.clock.fastForward(60_000);
-  await expect(week.locator('time[datetime="09:41"]')).toBeVisible();
+  await expect(week.getByRole("heading", { name: "오늘 1개 남았어요" })).toBeVisible();
+  await expect(week.getByRole("button", { name: /^자료구조.*끝남$/ })).toBeVisible();
+  await expect(week.getByRole("heading", { name: "확률과 통계" })).toBeVisible();
 });
 
-test("동작 줄이기 설정에서는 요일이 움직임 없이 펼쳐진다", async ({ page }) => {
+test("동작 줄이기 설정에서는 돌이 떨어지지 않고 바로 놓인다", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/dev/campus-preview");
-  const day = page
-    .getByRole("region", { name: "이번 주 시간표" })
-    .getByRole("button", { name: /금요일$/ });
-  await day.click();
-  await expect(day).toHaveAttribute("aria-pressed", "true");
-  const duration = await day
-    .locator("..")
-    .evaluate((head) => Number.parseFloat(getComputedStyle(head).transitionDuration));
-  expect(duration).toBeLessThan(0.001);
+  const week = page.getByRole("region", { name: "이번 주 시간표" });
+  await week.getByRole("button", { name: /월 \d+일 화요일$/ }).click();
+  const moving = await week
+    .locator("[data-day-arch]")
+    .evaluate((arch) => arch.getAnimations({ subtree: true }).length);
+  expect(moving).toBe(0);
 });

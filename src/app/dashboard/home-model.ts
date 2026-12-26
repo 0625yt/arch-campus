@@ -48,9 +48,11 @@ export function kstMinuteOfDay(now: Date): number {
   return p.hour * 60 + p.minute;
 }
 
-type SemesterCourse = CourseLike & { category?: string };
+export type SemesterCourse = CourseLike & { category?: string };
 
-function slotsForWeekday(courses: SemesterCourse[], weekday: Weekday): DaySlot[] {
+/** `day` counts from Sunday, 0 to 6. */
+export function slotsForWeekday(courses: SemesterCourse[], day: number): DaySlot[] {
+  const weekday = JS_DAY_TO_WEEKDAY[day];
   return buildTimetable(courses.filter((c) => !c.category || c.category === "semester"))
     .slots.filter((s) => s.slot.weekday === weekday)
     .map((s) => ({
@@ -67,11 +69,11 @@ function slotsForWeekday(courses: SemesterCourse[], weekday: Weekday): DaySlot[]
 }
 
 export function todaySlots(courses: SemesterCourse[], now: Date): DaySlot[] {
-  return slotsForWeekday(courses, JS_DAY_TO_WEEKDAY[kstParts(now).weekday]);
+  return slotsForWeekday(courses, kstParts(now).weekday);
 }
 
 export function tomorrowSlots(courses: SemesterCourse[], now: Date): DaySlot[] {
-  return slotsForWeekday(courses, JS_DAY_TO_WEEKDAY[(kstParts(now).weekday + 1) % 7]);
+  return slotsForWeekday(courses, (kstParts(now).weekday + 1) % 7);
 }
 
 export function deriveNowState(courses: SemesterCourse[], now: Date): NowState {

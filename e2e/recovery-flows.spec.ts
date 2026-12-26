@@ -219,6 +219,10 @@ test("자료 추가 링크가 브라우저 바깥이 아닌 자료 목록 안에
   await page.goto("/dev/campus-preview?view=upload");
   const input = page.locator("#upload-zone input[type=file]");
   await expect(input).toBeAttached();
+  // A node added before React takes over the page would be thrown away again.
+  await expect
+    .poll(() => input.evaluate((node) => Object.keys(node).some((k) => k.startsWith("__react"))))
+    .toBe(true);
   await page.evaluate(() => {
     const main = document.querySelector("main")!;
     main.style.cssText = "height:100dvh;overflow:auto";

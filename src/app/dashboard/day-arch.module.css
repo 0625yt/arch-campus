@@ -1,0 +1,399 @@
+/*
+ * The home timetable: one clay arch for a day, seven for a week. The arch is a stack of pictures
+ * (public/arch/day), so every length here is a share of --q, the width of the square picture.
+ */
+.timetable {
+  --past: #63656d;
+  min-width: 0;
+  color: var(--color-fg);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+[data-theme="dark"] .timetable {
+  --past: #cfd1d8;
+}
+/* No weight of its own, so a stone's ink wins. */
+:where(.timetable) :where(button) {
+  color: inherit;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.head h2 {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 44px;
+  white-space: nowrap;
+}
+.range {
+  display: flex;
+  flex: none;
+  padding: 3px;
+  border-radius: 15px;
+  background: var(--color-group);
+}
+.range button {
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: 12px;
+  color: var(--color-sub);
+  font-size: 14px;
+  font-weight: 500;
+}
+.range [aria-pressed="true"] {
+  background: var(--color-tile);
+  color: var(--color-fg);
+  font-weight: 700;
+}
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin: 10px -8px 0;
+}
+.days button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  color: var(--color-sub);
+  font-size: 13px;
+  line-height: 18px;
+}
+.days b {
+  font-size: 18px;
+  font-weight: 450;
+  line-height: 25px;
+}
+.days [aria-pressed="true"] {
+  color: var(--color-fg);
+  font-weight: 700;
+}
+.days [aria-pressed="true"] b {
+  font-weight: 760;
+}
+.days [aria-current] {
+  color: var(--color-apple-action);
+}
+.range button,
+.days button,
+.small {
+  transition:
+    scale 200ms,
+    opacity 200ms;
+}
+.range button:active,
+.days button:active,
+.small:active {
+  opacity: 0.7;
+  scale: 0.97;
+  transition-duration: 0s;
+}
+
+/* Below 1024px one of the two shows at a time. */
+.timetable[data-view="day"] .week,
+.timetable[data-view="day"] .weekTitle,
+.timetable[data-view="week"] .dayTitle,
+.timetable[data-view="week"] .days,
+.timetable[data-view="week"] .days ~ * {
+  display: none;
+}
+
+.stage {
+  display: block;
+  position: relative;
+  height: calc(var(--high) * var(--q));
+}
+.day {
+  container-type: inline-size;
+}
+.day .stage {
+  /* As wide as the phone, unless the plan under the arch would leave the first screen. */
+  --q: min(
+    calc((100cqw + 18px) / var(--wide)),
+    calc(460px / var(--wide)),
+    max(calc(270px / var(--high)), calc((100dvh - 484px) / var(--high)))
+  );
+  margin: clamp(6px, 2.4dvh, 22px) 0 12px;
+}
+.arch {
+  display: block;
+  position: absolute;
+  top: calc(var(--top) * var(--q) * -1);
+  left: calc(50% - (var(--left) + var(--wide) / 2) * var(--q));
+  width: var(--q);
+  aspect-ratio: 1;
+  text-align: center;
+  pointer-events: none;
+}
+.shadow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  opacity: 0.75;
+}
+.clay {
+  position: absolute;
+  max-width: none;
+  height: auto;
+}
+.onDark,
+[data-theme="dark"] .onLight {
+  display: none;
+}
+[data-theme="dark"] .onDark {
+  display: block;
+}
+
+.stone {
+  position: absolute;
+  inset: 0;
+  transform-origin: var(--x) var(--y);
+}
+/* A plan that runs into the one before it stands out of the arch, toward you. */
+.stone[data-clash] {
+  z-index: 1;
+  translate: -1.2% 1.6%;
+  scale: 1.07;
+  filter: drop-shadow(0 calc(var(--q) * 0.014) calc(var(--q) * 0.018) rgb(0 0 0 / 0.28));
+}
+.face {
+  display: flex;
+  position: absolute;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  translate: -50% -50%;
+  color: var(--ink);
+  white-space: nowrap;
+}
+button.face {
+  pointer-events: auto;
+}
+/* The whole stone answers a tap, not only its words. */
+button.face::after {
+  position: absolute;
+  inset: calc(var(--q) * -0.022);
+  content: "";
+}
+button.face:focus-visible {
+  outline: 3px solid var(--color-fg);
+  outline-offset: 4px;
+  border-radius: 14px;
+}
+.face time {
+  font-size: calc(var(--q) * 0.0255);
+  font-weight: 560;
+  line-height: 1.35;
+  opacity: 0.86;
+}
+.face b {
+  font-size: calc(var(--q) * var(--size));
+  font-weight: 760;
+  letter-spacing: -0.06em;
+  line-height: 1.16;
+}
+.face b span {
+  display: block;
+}
+.face[data-next] b {
+  font-weight: 800;
+}
+.timetable .face[data-past] {
+  color: var(--past);
+}
+.face[data-past] b {
+  font-weight: 560;
+}
+
+/* A new day is built stone by stone, in the order of the day. */
+@media (prefers-reduced-motion: no-preference) {
+  .timetable:not([data-grown]) .stone {
+    animation: drop 520ms cubic-bezier(0.2, 1.25, 0.4, 1) calc(var(--i) * 70ms) backwards;
+  }
+  .timetable:not([data-grown]) button.face {
+    animation: appear 520ms ease backwards;
+  }
+  .timetable:not([data-grown]) .day .shadow {
+    animation: appear 900ms ease backwards;
+  }
+}
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-46px - var(--i) * 6px));
+  }
+  35% {
+    opacity: 1;
+  }
+}
+@keyframes appear {
+  from,
+  50% {
+    opacity: 0;
+  }
+}
+
+.say {
+  min-height: 148px;
+  padding-top: clamp(0px, 1.2dvh, 12px);
+  text-align: center;
+}
+.say h3 {
+  font-size: 25px;
+  font-weight: 760;
+  letter-spacing: -0.055em;
+  line-height: 32px;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  word-break: keep-all;
+}
+.say p {
+  color: var(--color-sub);
+  font-size: 16px;
+  line-height: 23px;
+  word-break: keep-all;
+}
+.say p > span {
+  display: inline-block;
+  margin-inline: 5px;
+}
+.say .left {
+  color: var(--color-fg);
+  font-weight: 640;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin-top: 10px;
+}
+.actions > a:first-child {
+  min-height: 44px;
+  padding-inline: 20px;
+  border-radius: 16px;
+  font-size: 15px;
+}
+.actions > * + * {
+  color: var(--color-sub);
+}
+.rest {
+  display: inline-grid;
+  grid-template-columns: auto auto;
+  gap: 0 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.rest a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 16px;
+  font-weight: 640;
+  line-height: 21px;
+  word-break: keep-all;
+}
+.rest span {
+  color: var(--color-sub);
+  font-weight: 450;
+}
+
+/* Seven arches, two to a row on a phone. */
+.week {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.small {
+  display: block;
+  width: 100%;
+  container-type: inline-size;
+}
+.small .stage {
+  --row: clamp(122px, calc((100dvh - 304px) / 4), 168px);
+  --q: min(calc((100cqw + 4px) / var(--wide)), calc((var(--row) - 6px) / var(--high)));
+  height: var(--row);
+}
+.date {
+  position: absolute;
+  translate: -50% -50%;
+  color: var(--color-sub);
+  font-size: 13px;
+  line-height: 16px;
+}
+.date b {
+  display: block;
+  color: var(--color-fg);
+  font-size: 17px;
+  font-weight: 640;
+  letter-spacing: -0.055em;
+  line-height: 20px;
+}
+.date[data-many] b {
+  font-size: 15px;
+}
+[aria-current] > .stage .date,
+[aria-current] > .stage .date b {
+  color: var(--color-apple-action);
+  font-weight: 780;
+}
+
+@media (min-width: 768px) {
+  .week {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .small .stage {
+    --row: 190px;
+  }
+}
+/* On a computer the day and the week stand side by side. */
+@media (min-width: 1024px) {
+  .timetable,
+  .timetable[data-view] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    align-items: start;
+    gap: 56px;
+  }
+  .range {
+    display: none;
+  }
+  .timetable[data-view] .week,
+  .timetable[data-view] .days {
+    display: grid;
+  }
+  .timetable[data-view] .days ~ *,
+  .timetable[data-view] .dayTitle {
+    display: block;
+  }
+  .timetable[data-view] .weekTitle {
+    display: none;
+  }
+  .day .stage {
+    --q: min(
+      calc(min(100cqw, 460px) / var(--wide)),
+      max(calc(300px / var(--high)), calc((100dvh - 440px) / var(--high)))
+    );
+  }
+  .week {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px 16px;
+    margin: 0;
+  }
+  .small .stage {
+    --row: 176px;
+  }
+}

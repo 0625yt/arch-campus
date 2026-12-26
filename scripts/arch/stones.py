@@ -14,8 +14,8 @@ from PIL import Image
 
 # Must match ARCH_TONES in src/lib/course-arch.ts.
 TONES = {
-    "red": "#FF4F5E", "orange": "#FFA024", "yellow": "#FFC928", "green": "#10B981",
-    "teal": "#14B4CC", "blue": "#2F6BFF", "purple": "#9A6BFF", "pink": "#F25FA8",
+    "red": "#F67878", "orange": "#F8A650", "yellow": "#F4D25C", "green": "#61D19A",
+    "teal": "#5DCCE2", "blue": "#6D98F5", "purple": "#B499EF", "pink": "#F290C0",
 }
 VOXEL = 0.016
 
@@ -70,6 +70,20 @@ def studio(size, samples=40, lens=92, look=(0, 0, 1.12)):
     return scene
 
 
+def aim(thing, place, at):
+    thing.location = place
+    thing.rotation_euler = (Vector(at) - Vector(place)).to_track_quat("-Z", "Y").to_euler()
+
+
+def front_light():
+    """Lifts the face of a stone, so its colour is the tone itself and text on it reads."""
+    front = bpy.data.lights.new("front", "AREA")
+    front.size, front.energy = 4, 70
+    lamp = bpy.data.objects.new("front", front)
+    aim(lamp, (-2, -8, 4), (0, 0, 1.1))
+    bpy.context.scene.collection.objects.link(lamp)
+
+
 def clay(colour, matte=False):
     """Soft and slightly translucent, like a silicone toy. Matte for the empty places."""
     material = bpy.data.materials.new("clay")
@@ -82,6 +96,57 @@ def clay(colour, matte=False):
     }.items():
         node.inputs[name].default_value = value
     return material
+
+
+def decode(values):
+    return np.where(values <= .04045, values / 12.92, ((values + .055) / 1.055) ** 2.4)
+
+
+def encode(values):
+    values = np.clip(values, 0, 1)
+    return np.where(values <= .0031308, values * 12.92, 1.055 * values ** (1 / 2.4) - .055)
+
+
+GREYS = (.03, .12, .3, .55, 1.0)
+
+
+def colours(blocks, wanted):
+    """Pictures of the same scene in any number of colours, from five grey ones.
+
+    Light mixes per channel, so what a channel looks like depends only on how much of it the clay
+    returns. Each channel is read between the greys around it. Also returns the middle grey frame."""
+    greys, bare = [], None
+    for level in GREYS:
+        material = clay("#808080")
+        node = material.node_tree.nodes["Principled BSDF"].inputs
+        node["Base Color"].default_value = (level, level, level, 1)
+        for block in blocks:
+            paint(block, material)
+        frame = shoot()
+        greys.append(decode(frame[..., :3]))
+        bare = frame if level == GREYS[2] else bare
+    pictures = {}
+    for name, colour in wanted.items():
+        channels = []
+        for c, value in enumerate(linear(colour)[:3]):
+            near = min(max(int(np.searchsorted(GREYS, value)) - 1, 0), len(GREYS) - 3)
+            at = GREYS[near:near + 3]
+            channel = 0
+            for i in range(3):
+                weight = np.prod([(value - at[j]) / (at[i] - at[j]) for j in range(3) if j != i])
+                channel = channel + greys[near + i][..., c] * weight
+            channels.append(encode(channel))
+        pictures[name] = tinted(np.dstack(channels).astype(np.float32), colour)
+    return pictures, bare
+
+
+def tinted(picture, colour):
+    """Glare fades to a light tint of the clay. Pure white would melt into a white page."""
+    tone = np.array(rgb(colour), dtype=np.float32)
+    most = tone + (1 - tone) * .5
+    knee = tone + (1 - tone) * .15
+    soft = knee + (most - knee) * (1 - np.exp(-np.maximum(picture - knee, 0) / (most - knee)))
+    return np.where(picture > knee, soft, picture)
 
 
 def flat(value):

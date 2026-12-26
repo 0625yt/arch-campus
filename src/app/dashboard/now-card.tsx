@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type CSSProperties, type ReactNode, useMemo } from "react";
+import { type CSSProperties, useMemo } from "react";
 import { CourseArch } from "@/components/course-arch";
 import { Chevron, GlyphTile } from "@/components/group";
 import ui from "@/components/group.module.css";
@@ -27,6 +27,8 @@ interface NowView {
   detail?: string | null;
   actions: Array<{ label: string; href: string }>;
   plan?: { lead: string; plan: GapStudyPlan } | null;
+  /** The plan when the headline itself is it. */
+  study?: { lead: string; plan: GapStudyPlan };
 }
 
 interface NowProps {
@@ -38,8 +40,8 @@ interface NowProps {
   timetableImportHref: string;
   courses: CourseListItem[];
   progress: Record<string, CourseStepInput>;
-  /** Follows the headline; phones put the timetable here. */
-  children?: ReactNode;
+  /** The arch above already tells what is on, so only what to study in between is left. */
+  studyOnly?: boolean;
 }
 
 /** What is going on right now, and the one or two things to do about it. */
@@ -66,6 +68,9 @@ export function NowCard(props: NowProps) {
       : course
         ? archStage(course.id, progress[course.id] ?? firstSteps(course.materialCount))
         : 4;
+
+  if (props.studyOnly)
+    return <StudyRow view={view} state={state} dueReviewCount={dueReviewCount} />;
 
   const tone = course ? archTone(course.name, course.color) : "blue";
 
@@ -100,25 +105,61 @@ export function NowCard(props: NowProps) {
           className={styles.nowArch}
         />
       </div>
-      {props.children}
-      {view.plan && (
-        <Link href={reviewHref(view.plan.plan.courseId)} className={cn(ui.row, styles.plan)}>
-          <GlyphTile>
-            <ReviewIcon />
-          </GlyphTile>
-          <span className="min-w-0">
-            <span className={ui.rowTitle}>
-              {view.plan.plan.courseName} {view.plan.plan.cards}문제
-            </span>
-            <span className={ui.rowSub}>{view.plan.lead} 풀기 좋아요</span>
-          </span>
-          <span className={ui.rowEnd}>
-            약 {view.plan.plan.minutes}분
-            <Chevron />
-          </span>
-        </Link>
-      )}
+      {view.plan && <PlanRow {...view.plan} />}
     </section>
+  );
+}
+
+/** One row under the arch: a review that fits before the next class, or today's review. */
+function StudyRow({
+  view,
+  state,
+  dueReviewCount,
+}: {
+  view: NowView;
+  state: NowState;
+  dueReviewCount: number;
+}) {
+  const next = state.kind === "gap" ? state.next : null;
+  const plan = view.plan ?? view.study;
+  const row = plan ? (
+    <PlanRow {...plan} />
+  ) : dueReviewCount > 0 && state.kind !== "during" ? (
+    <Link href="/dashboard/review/today" className={cn(ui.row, styles.plan)}>
+      <GlyphTile>
+        <ReviewIcon />
+      </GlyphTile>
+      <span className="min-w-0">
+        <span className={ui.rowTitle}>오늘 복습 {dueReviewCount}문제</span>
+        <span className={ui.rowSub}>
+          {next ? `${next.courseName} 전까지 풀기 좋아요` : "틀린 문제와 다시 볼 때가 된 문제"}
+        </span>
+      </span>
+      <span className={ui.rowEnd}>
+        <Chevron />
+      </span>
+    </Link>
+  ) : null;
+  return row && <section aria-label="지금 할 일">{row}</section>;
+}
+
+function PlanRow({ lead, plan }: { lead: string; plan: GapStudyPlan }) {
+  return (
+    <Link href={reviewHref(plan.courseId)} className={cn(ui.row, styles.plan)}>
+      <GlyphTile>
+        <ReviewIcon />
+      </GlyphTile>
+      <span className="min-w-0">
+        <span className={ui.rowTitle}>
+          {plan.courseName} {plan.cards}문제
+        </span>
+        <span className={ui.rowSub}>{lead} 풀기 좋아요</span>
+      </span>
+      <span className={ui.rowEnd}>
+        약 {plan.minutes}분
+        <Chevron />
+      </span>
+    </Link>
   );
 }
 
@@ -137,7 +178,7 @@ function sectionLabel(state: NowState): string {
   return "지금 할 일";
 }
 
-type ViewInput = Omit<NowProps, "courses" | "progress" | "children">;
+type ViewInput = Omit<NowProps, "courses" | "progress" | "studyOnly">;
 
 function viewFor({
   state,
@@ -214,6 +255,7 @@ function viewFor({
             { label: "지금 풀기", href: reviewHref(plan.courseId) },
             { label: "다른 과목", href: "/dashboard/review" },
           ],
+          study: { lead: `${state.next.courseName} ${state.next.startLabel} 전까지`, plan },
         };
       return {
         arch: { id: state.next.courseId },

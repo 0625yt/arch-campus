@@ -10,7 +10,8 @@ import {
   archMask,
   archStage,
   archTone,
-  keyStone,
+  dayShadow,
+  dayStone,
   pileStone,
   shelfColumns,
   stoneMask,
@@ -35,9 +36,20 @@ describe("course arch", () => {
         expect(existsSync(join("public", pileStone(tone, size)))).toBe(true);
   });
 
-  it("has a class stone for every colour and for classes that are over", () => {
-    for (const tone of [...(Object.keys(ARCH_TONES) as ArchTone[]), "plain", "plain-dark"] as const)
-      expect(existsSync(join("public", keyStone(tone)))).toBe(true);
+  it("has every stone of a day in every colour", () => {
+    for (let count = 1; count <= 8; count++) {
+      for (const small of [false, true]) {
+        expect(existsSync(join("public", dayShadow(count, small)))).toBe(true);
+        for (let i = 0; i < count; i++)
+          for (const tone of [
+            ...(Object.keys(ARCH_TONES) as ArchTone[]),
+            "over",
+            "over-dark",
+          ] as const)
+            expect(existsSync(join("public", dayStone(count, i, tone, small)))).toBe(true);
+      }
+    }
+    expect(existsSync(join("public", dayStone(8, 7, "rest")))).toBe(true);
   });
 
   it("keeps its own colours", () => {

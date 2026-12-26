@@ -11,7 +11,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from stones import TONES, arc, clay, flat, paint, save, settle, shoot, stone, studio
+from stones import TONES, arc, clay, colours, flat, front_light, paint, save, settle, shoot, stone, studio
 
 OUT = "public/arch"
 EMPTY = {"light": "#E9EAEE", "dark": "#565862"}
@@ -19,9 +19,10 @@ SIZES = {"": 960, "-s": 264}
 OUTER, INNER, LEG = 1.34, .5, 1.0
 
 
-def main(size=960, only=None):
+def main(size=960):
     os.makedirs(OUT, exist_ok=True)
     studio(size)
+    front_light()
     stones = [
         stone([(-OUTER, 0), (-INNER, 0), (-INNER, LEG), (-OUTER, LEG)], 1, "in"),
         stone(arc(math.pi / 2, math.pi, OUTER, INNER, LEG - .03), 1, "summary"),
@@ -29,12 +30,11 @@ def main(size=960, only=None):
         stone([(INNER, 0), (OUTER, 0), (OUTER, LEG), (INNER, LEG)], 1, "review"),
     ]
 
-    def picture(name, colour, tint, matte=False):
-        if only and name not in only:
-            return
-        for block in stones:
-            paint(block, clay(colour, matte))
-        save(settle(shoot(), solid, tint), f"{OUT}/{name}", SIZES)
+    def every_tone(suffix=""):
+        pictures, bare = colours(stones, TONES)
+        for tone, picture in pictures.items():
+            image = np.dstack([picture, bare[..., 3]])
+            save(settle(image, solid, TONES[tone]), f"{OUT}/{tone}{suffix}", SIZES)
 
     solid = shoot(floor=False, samples=32)[..., 3]
     # Masks: the first n stones, and stone n alone for the moment it lands.
@@ -50,15 +50,15 @@ def main(size=960, only=None):
             mask[..., 3] = seen[..., 0] * (seen[..., 3] > 0)
             save(mask, f"{OUT}/{name}", {"": 720, "-s": 264}, 100)
     for theme, colour in EMPTY.items():
-        picture(theme, colour, "#3A4256", True)
-    for tone, colour in TONES.items():
-        picture(tone, colour, colour)
+        for block in stones:
+            paint(block, clay(colour, matte=True))
+        save(settle(shoot(), solid, "#3A4256"), f"{OUT}/{theme}", SIZES)
+    every_tone()
     # Review: the stone that is slipping from memory has lifted out of a finished arch.
     stones[2].location = (.22, 0, .34)
     stones[2].rotation_euler = (0, math.radians(10), 0)
     solid = shoot(floor=False, samples=32)[..., 3]
-    for tone, colour in TONES.items():
-        picture(f"{tone}-loose", colour, colour)
+    every_tone("-loose")
 
 
 if __name__ == "__main__":

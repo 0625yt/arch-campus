@@ -16,7 +16,7 @@ export function DayHeader({
   timetableBelow = false,
 }: {
   now: Date;
-  /** The timetable already carries this week's dates, and on small screens today's too. */
+  /** The timetable below already shows this week's dates and which one is today. */
   timetableBelow?: boolean;
 }) {
   const noon = new Date(kstDateKeyToIso(kstDateKey(now), "12:00")).getTime();
@@ -26,7 +26,7 @@ export function DayHeader({
     return { name, date, day: kstParts(date).day, month: kstParts(date).month };
   });
   return (
-    <header className={timetableBelow ? "max-lg:sr-only" : undefined}>
+    <header className={timetableBelow ? "sr-only" : undefined}>
       <h1 className={styles.title}>
         {today.month}월 {today.day}일 <span>{WEEKDAY_KO[today.weekday]}요일</span>
       </h1>

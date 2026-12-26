@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { weekDateKeys } from "@/app/dashboard/day-arch-model";
 import { AppleShell } from "@/components/apple-shell";
 import { GlobalTopbar } from "@/components/global-topbar";
 import { LectureUploadStrip } from "@/components/lecture-upload-status";
@@ -8,7 +9,7 @@ import type { CourseListItem } from "@/lib/data/materials";
 import type { QuizSolveView } from "@/lib/data/quizzes";
 import { DISCRETE_MATH_R3 } from "@/lib/exam-paper/fixtures/discrete-math-r3";
 import { MULTI_SUBJECT_SAMPLE } from "@/lib/exam-paper/fixtures/multi-subject-sample";
-import { kstDateKey } from "@/lib/kst";
+import { addDaysToDateKey, kstDateKey, kstDateKeyToIso } from "@/lib/kst";
 import { CalendarBoard } from "../../dashboard/calendar/calendar-board";
 import styles from "../../dashboard/campus.module.css";
 import { DashboardClient } from "../../dashboard/dashboard-client";
@@ -218,6 +219,56 @@ function homeDemoEvents(): EventView[] {
   ];
 }
 
+/** A student's full week for `?demo=week`: 4, 3, 5, 7, 11, 0 and 2 plans, Monday to Sunday. */
+function homeDemoWeek(now: Date): EventView[] {
+  const monday = weekDateKeys(now)[0];
+  const plan = (
+    day: number,
+    title: string,
+    from: string,
+    to: string | null,
+    location: string | null = null,
+    kind: EventView["kind"] = "etc",
+    color: string | null = null,
+  ): EventView => ({
+    ...todayDemoEvent,
+    id: `week-${day}-${from}-${title}`,
+    kind,
+    title,
+    location,
+    color,
+    courseId: null,
+    courseName: null,
+    courseColor: null,
+    startsAt: kstDateKeyToIso(addDaysToDateKey(monday, day), from),
+    endsAt: to && kstDateKeyToIso(addDaysToDateKey(monday, day), to),
+  });
+  return [
+    plan(0, "헬스장", "17:00", "18:00", "체육관", "etc", "#5dcce2"),
+    plan(0, "카페 알바", "19:00", "22:00", "정문 앞", "etc", "#f8a650"),
+    plan(1, "동아리 모임", "18:00", "20:00", "학생회관 2층", "etc", "#f290c0"),
+    plan(2, "팀플 회의", "15:00", "16:00", "중앙도서관 3층"),
+    plan(2, "카페 알바", "17:00", "21:00", "정문 앞", "etc", "#f8a650"),
+    plan(2, "스택 보고서", "23:59", null, null, "assignment", "#6d98f5"),
+    plan(3, "점심 약속", "12:00", "13:00", "학생식당", "etc", "#f4d25c"),
+    plan(3, "교수님 면담", "16:30", "17:30", "공학관 410", "etc", "#61d19a"),
+    plan(3, "운영체제 스터디", "18:00", "19:30", "스터디룸 B", "etc", "#5dcce2"),
+    plan(3, "카페 알바", "20:00", "22:00", "정문 앞", "etc", "#f8a650"),
+    plan(3, "발표 영상", "23:59", null, null, "assignment", "#f290c0"),
+    plan(4, "알고리즘 과제", "09:00", null, null, "assignment"),
+    plan(4, "점심 약속", "12:00", "12:50", "학생식당", "etc", "#f4d25c"),
+    plan(4, "도서관 반납", "14:40", null, "중앙도서관", "etc", "#6d98f5"),
+    plan(4, "팀플 회의", "15:00", "16:00", "중앙도서관 3층"),
+    plan(4, "헬스장", "17:00", "18:00", "체육관", "etc", "#5dcce2"),
+    plan(4, "저녁 약속", "18:30", "20:00", "홍대입구역", "etc", "#f4d25c"),
+    plan(4, "동아리 모임", "20:00", "21:00", "학생회관 2층", "etc", "#f290c0"),
+    plan(4, "장보기", "21:00", "21:30", "집 앞", "etc", "#61d19a"),
+    plan(4, "독후감", "23:59", null, null, "assignment", "#f67878"),
+    plan(6, "장보기", "14:00", "15:00", "집 앞", "etc", "#f4d25c"),
+    plan(6, "운영체제 스터디", "19:00", "21:00", "스터디룸 B", "etc", "#5dcce2"),
+  ];
+}
+
 const homeDemoMemory = {
   totalCards: 62,
   totalDue: 14,
@@ -328,6 +379,8 @@ export default async function CampusPreviewPage({
     view?: string;
     chrome?: string;
     demo?: string;
+    /** Server clock for the home, so a test can fix both sides to one moment. */
+    at?: string;
     step?: string;
     sample?: string;
   }>;
@@ -335,7 +388,8 @@ export default async function CampusPreviewPage({
   if (process.env.NODE_ENV === "production") notFound();
   const params = await searchParams;
   const view = params.view;
-  const demo = params.demo === "1";
+  const demo = params.demo === "1" || params.demo === "week";
+  const now = params.at ? new Date(params.at) : new Date();
   if (view === "tool-conversations") {
     return (
       <main className="mx-auto max-w-[1120px] px-4 py-7">
@@ -676,11 +730,11 @@ export default async function CampusPreviewPage({
               개발용 화면 확인 · 예시 데이터
             </p>
             <DashboardClient
-              initialNow={new Date().toISOString()}
+              initialNow={now.toISOString()}
               courses={courses}
               progress={previewProgress}
               hasTimetable
-              events={demo ? homeDemoEvents() : []}
+              events={params.demo === "week" ? homeDemoWeek(now) : demo ? homeDemoEvents() : []}
               memory={demo ? homeDemoMemory : { courses: [], totalCards: 0, totalDue: 0 }}
             />
           </div>

@@ -7,7 +7,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from stones import TONES, clay, paint, save, settle, shoot, stone, studio
+from stones import TONES, clay, front_light, paint, save, settle, shoot, stone, studio
 
 OUT = "public/tools"
 WHITE = "#F0F1F5"
@@ -62,6 +62,7 @@ def main(names, size=480, samples=40):
     for name in names or TOOLS:
         tint, parts = TOOLS[name]
         studio(size, samples)
+        front_light()
         for i, (outline, depth, colour, softness, y) in enumerate(parts):
             paint(stone(outline, depth, f"part-{i}", softness, y), clay(colour))
         save(settle(shoot(), shoot(floor=False, samples=32)[..., 3], tint), f"{OUT}/{name}", {"": size})

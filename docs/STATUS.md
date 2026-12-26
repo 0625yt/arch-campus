@@ -75,7 +75,7 @@
 | 비밀번호 재설정·전체 로그아웃·계정 삭제 | 구현 | `login/forgot`, `auth/reset`, `settings/security`, `api/account`; 실제 계정 삭제는 이번 점검에서 실행하지 않음 |
 | MFA | **부분** | 로그인 challenge·서버/API AAL2 강제, 실제 TOTP, 운영 DB restrictive policy 0027과 AAL1/AAL2 검사 완료. 복구 코드는 미구현 |
 | 기기별 세션 목록·선택 로그아웃 | 미구현 | 현재는 모든 기기 로그아웃 버튼 |
-| 학기별 시간표·강의실·과목 수정 | 구현 | `dashboard/page.tsx`, `week-timetable.tsx`, `course-sheet.tsx`; 최근 6년+다음 학년도 학기 선택, 요일을 누르면 시간과 강의실이 펼쳐짐 |
+| 학기별 시간표·강의실·과목 수정 | 구현 | `dashboard/page.tsx`, `day-arch.tsx`, `course-sheet.tsx`; 최근 6년+다음 학년도 학기 선택, 하루 일정이 아치의 돌이고 누르면 시간과 강의실이 보임 |
 | 학기 성적·평점 | 구현 | `dashboard/grades`, `lib/academic.ts`; 무학점 과목을 포함한 0.5 단위 학점·등급, 4.5 만점 학기/누적 평점, P/NP 제외 |
 | 오늘의 우선순위 | 구현 | `dashboard/today/page.tsx`; 실제 safety 신호+다가오는 일정. 9월 15일 누락 라우트 복구 |
 | 시험 준비실·공부 실행 계획 | **부분** | `dashboard/study/plans`, `components/study-workspace`, `api/study-plans`; 공통 하루 시간·완료/미룸·타이머·출제 범위·풀이 결과 연결. 0043 운영 적용·배포 확인. 실제 학생 사용·재방문 검증은 남음 |
