@@ -127,15 +127,15 @@ test("도구 목록에서 작업을 골라 필터와 관계없이 정확한 화�
   await page.goto("/dashboard/tools");
   await expect(page.getByRole("heading", { level: 1, name: "도구", exact: true })).toBeVisible();
 
-  const hero = page.getByRole("region", { name: "과제 안내를 넣으면 제출 조건을 표로 정리해요" });
-  const assignmentTools = page.getByRole("list", { name: "과제 쓰기" });
+  const hero = page.getByRole("region", { name: "과제 공지 정리" });
+  const assignmentTools = page.getByRole("region", { name: "과제 쓰기" });
   const hrefs = [];
   for (const area of [
     hero,
     assignmentTools,
-    page.getByRole("list", { name: "발표 준비" }),
-    page.getByRole("list", { name: "시험 공부" }),
-    page.getByRole("list", { name: "내가 만든 도구" }),
+    page.getByRole("region", { name: "발표 준비" }),
+    page.getByRole("region", { name: "시험 공부" }),
+    page.getByRole("region", { name: "내가 만든 도구" }),
   ]) {
     await expect(area).toBeVisible();
     hrefs.push(
