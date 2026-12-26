@@ -385,7 +385,8 @@ export default async function CampusPreviewPage({
     sample?: string;
   }>;
 }) {
-  if (process.env.NODE_ENV === "production") notFound();
+  // Sample data only, so a Vercel preview may show it too. The live site never does.
+  if (process.env.NODE_ENV === "production" && process.env.VERCEL_ENV !== "preview") notFound();
   const params = await searchParams;
   const view = params.view;
   const demo = params.demo === "1" || params.demo === "week";
