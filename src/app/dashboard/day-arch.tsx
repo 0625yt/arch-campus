@@ -273,7 +273,9 @@ function OneDay({
   courses: CourseListItem[];
   onPickCourse: (course: CourseListItem) => void;
 }) {
-  const stones = stonesOf(day);
+  // Time moves the stones of a busy day along, but never away from the keyboard focus.
+  const [held, setHeld] = useState<string | null>(null);
+  const stones = stonesOf(day, held);
   const layout = layoutOf(stones.length);
   const next = nextPlan(day);
   const rest = stones.find((stone) => stone.rest)?.rest;
@@ -307,6 +309,11 @@ function OneDay({
                   data-past={plan?.past || undefined}
                   data-next={(day.isToday && plan && plan === next) || undefined}
                   aria-pressed={plan ? plan === picked : !picked}
+                  onFocus={() => setHeld(key)}
+                  onBlur={(event) => {
+                    const arch = event.currentTarget.closest("[data-day-arch]");
+                    if (!arch?.contains(event.relatedTarget)) setHeld(null);
+                  }}
                   aria-label={plan ? planLabel(plan) : `나머지 일정 ${stone.rest?.length}개 보기`}
                   onClick={(event) => {
                     onPick(key);
@@ -419,11 +426,18 @@ function Picked({
       plan.current || plan.past
         ? { label: plan.current ? "녹음 올리기" : "녹음과 자료", href: `${study}/lectures` }
         : { label: "과목 자료", href: study };
-    more = plan.current && (
-      <Link href={study} className={ui.quiet}>
-        과목 자료
-      </Link>
-    );
+    if (plan.current)
+      more = (
+        <Link href={study} className={ui.quiet}>
+          과목 자료
+        </Link>
+      );
+    else if (isToday && !plan.past)
+      more = (
+        <Link href={`${study}/lectures`} className={ui.quiet}>
+          녹음 준비
+        </Link>
+      );
   }
   const left = isToday && !plan.allDay ? timeLeft(plan, kstMinuteOfDay(now)) : null;
   return (

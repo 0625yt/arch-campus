@@ -140,6 +140,28 @@ describe("an event on a day", () => {
     expect(eventOnDay(untilMidnight, "2026-12-09")).toBeNull();
   });
 
+  it("shows last night on both days until it is really over", () => {
+    const party = span(["2026-12-08", "22:00"], ["2026-12-09", "02:00"]);
+    const [, tuesday, today] = buildWeek([], [party], new Date(kst("2026-12-09", "01:00")));
+    expect(tuesday.plans[0]).toMatchObject({ current: true, past: false });
+    expect(today.plans[0]).toMatchObject({ start: 0, end: 120, current: true, past: false });
+    const [, before, after] = buildWeek([], [party], new Date(kst("2026-12-09", "02:00")));
+    expect(before.plans[0]).toMatchObject({ current: false, past: true });
+    expect(after.plans).toEqual([]);
+  });
+
+  it("keeps the focused stone when the day moves on", () => {
+    const hours = Array.from({ length: 11 }, (_, i) =>
+      event({ id: `h${i}`, startsAt: kst("2026-12-09", `${String(8 + i).padStart(2, "0")}:00`) }),
+    );
+    const day = wednesday(hours, [], new Date(kst("2026-12-09", "16:30")));
+    const keys = (held?: string) => stonesOf(day, held).map((stone) => stone.plan?.key);
+    expect(keys()).not.toContain("event-h1");
+    expect(keys("event-h1")).toContain("event-h1");
+    expect(keys("event-h1")).toHaveLength(8);
+    expect(stonesOf(day, "event-h1").at(-1)?.rest).toHaveLength(4);
+  });
+
   it("shows a season only on its first day", () => {
     const vacation = span(["2026-12-09", "00:00"], ["2027-02-28", "23:59"], true);
     expect(eventOnDay(vacation, "2026-12-09")).toMatchObject({ allDay: true });

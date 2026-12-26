@@ -164,6 +164,14 @@ textarea.field {
   font-weight: 560;
   letter-spacing: -0.02em;
 }
+/* A pressed one says so, like a picked choice. */
+.soft[aria-pressed="true"] {
+  background: var(--color-action);
+  color: var(--color-on-action);
+}
+.soft[aria-pressed="true"] * {
+  color: inherit;
+}
 .soft:disabled {
   color: var(--color-sub);
 }

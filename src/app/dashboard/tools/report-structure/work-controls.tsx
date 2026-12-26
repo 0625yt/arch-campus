@@ -46,7 +46,7 @@ export function OutputChoice({
             type="button"
             aria-pressed={value === option}
             onClick={() => onChange(option)}
-            className={`${plain.button} text-left`}
+            className={`${plain.button} !justify-start py-3 text-left`}
           >
             <Icon size={17} aria-hidden className="mt-0.5 shrink-0 text-accent" />
             <span className="min-w-0">

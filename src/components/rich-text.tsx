@@ -97,7 +97,10 @@ function renderInline(segments: RichSegment[]) {
       );
     if (item.kind === "code")
       return (
-        <code key={key} className="rounded-[6px] bg-group px-1.5 py-0.5 font-mono text-[0.9em]">
+        <code
+          key={key}
+          className="rounded-[6px] bg-group px-1.5 py-0.5 font-mono text-[0.9em] text-fg"
+        >
           {item.code}
         </code>
       );

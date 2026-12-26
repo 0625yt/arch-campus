@@ -129,6 +129,7 @@ export function buildWeek(
 ): Day[] {
   const today = kstDateKey(now);
   const nowMinute = kstMinuteOfDay(now);
+  const nowDay = dateKeyToDayNumber(today);
   return weekDateKeys(now).map((key) => {
     const weekday = weekdayOfDateKey(key);
     const { month, day } = kstParts(kstDateKeyToIso(key));
@@ -151,7 +152,8 @@ export function buildWeek(
     if (dated) {
       for (const event of events) {
         if (event.kind === "class") continue; // The timetable already has it.
-        const slice = eventOnDay(event, key);
+        const slice =
+          eventOnDay(event, key) ?? (key === today ? stillOn(event, now, nowMinute) : null);
         if (!slice) continue;
         plans.push({
           ...slice,
@@ -174,17 +176,22 @@ export function buildWeek(
       for (const plan of plans) {
         // Without an end, give a plan an hour before calling it over.
         const over = plan.due || plan.end > plan.start ? plan.end : plan.start + 60;
-        plan.past = key < today || (key === today && !plan.allDay && over <= nowMinute);
-        plan.current =
-          key === today &&
-          plan.start >= 0 &&
-          plan.start <= nowMinute &&
-          nowMinute < over &&
-          !plan.due;
+        // Counted from this day's midnight, so a night that runs into the next day stays on.
+        const minute = nowMinute + (nowDay - dateKeyToDayNumber(key)) * DAY_END;
+        plan.past = plan.allDay ? key < today : over <= minute;
+        plan.current = !plan.allDay && !plan.due && plan.start <= minute && minute < over;
       }
     }
     return { key, weekday, month, day, isToday: dated && key === today, plans };
   });
+}
+
+/** A night that began yesterday and is not over yet. It leaves today's arch when it ends. */
+function stillOn(event: EventView, now: Date, nowMinute: number): Slice | null {
+  if (event.allDay || event.kind === "assignment" || !event.endsAt) return null;
+  const left = Math.ceil((Date.parse(event.endsAt) - now.getTime()) / 60_000);
+  if (Date.parse(studyTargetTime(event)) > now.getTime() || left <= 0) return null;
+  return { start: 0, end: nowMinute + left, allDay: false, due: false };
 }
 
 function markClashes(plans: Plan[]) {
@@ -212,14 +219,19 @@ export function nextPlan(day: Day): Plan | null {
   );
 }
 
-/** At most eight stones, always with the next plan among them. */
-export function stonesOf(day: Day): Stone[] {
+/**
+ * At most eight stones, always with the next plan among them. `held` is the stone with the
+ * keyboard focus: it stays when the window would move on without it.
+ */
+export function stonesOf(day: Day, held?: string | null): Stone[] {
   const { plans } = day;
   if (plans.length <= MOST_STONES) return plans.map((plan) => ({ plan }));
   const shown = MOST_STONES - 1;
   const upcoming = nextPlan(day);
   const next = upcoming ? plans.indexOf(upcoming) : 0;
-  const from = Math.min(Math.max(0, next - 1), plans.length - shown);
+  let from = Math.min(Math.max(0, next - 1), plans.length - shown);
+  const kept = plans.findIndex((plan) => plan.key === held);
+  if (kept >= 0) from = Math.max(kept - shown + 1, Math.min(from, kept));
   return [
     ...plans.slice(from, from + shown).map((plan) => ({ plan })),
     { rest: [...plans.slice(0, from), ...plans.slice(from + shown)] },
