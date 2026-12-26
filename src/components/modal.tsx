@@ -174,7 +174,7 @@ export function Modal({
         aria-hidden
         tabIndex={-1}
         onClick={onClose}
-        className="absolute inset-0 bg-[var(--color-apple-ink)]/30 backdrop-blur-[2px] fade-up"
+        className="absolute inset-0 bg-black/30 dark-dim backdrop-blur-[2px] fade-up"
       />
 
       {/* Panel — 모바일 bottom sheet (상단 코너만 둥글게) / sm+ 중앙 카드 */}
@@ -224,7 +224,7 @@ export function Modal({
                 type="button"
                 onClick={onClose}
                 aria-label="닫기"
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] sm:h-9 sm:w-9"
+                className="inline-flex -m-1 h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
               >
                 <X aria-hidden size={18} strokeWidth={1.8} />
               </button>

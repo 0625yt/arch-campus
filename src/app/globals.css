@@ -229,12 +229,12 @@ html[data-theme="dark"] {
 
   --color-apple-ink: #f4f6fb;
   --color-apple-muted: #aeb4c0;
-  --color-apple-pearl: #1b1f2a;
+  --color-apple-pearl: #1b1c1f;
   --color-apple-hairline: rgba(255, 255, 255, 0.13);
   --color-apple-hairline-soft: rgba(255, 255, 255, 0.075);
-  --color-surface-mist: #151821;
-  --color-surface-cream: #232835;
-  --color-day-cell: #1b1f2a;
+  --color-surface-mist: #16171a;
+  --color-surface-cream: #26272b;
+  --color-day-cell: #1b1c1f;
   --color-apple-action-soft: rgba(98, 168, 255, 0.14);
   --color-accent-soft: rgba(121, 179, 255, 0.16);
   --color-highlight: #26334d;
@@ -1002,6 +1002,27 @@ body {
    inside it. */
 [role="dialog"]:focus-visible {
   outline: none;
+}
+/* What is behind a dialog gets darker, not greyer. */
+html[data-theme="dark"] .dark-dim {
+  background-color: rgb(0 0 0 / 0.6);
+}
+/*
+ * A dialog floats above the page, so in dark mode it and everything in it sit one step lighter.
+ * Without this the grey fields inside a dialog were as dark as the dialog itself.
+ */
+html[data-theme="dark"] :is([role="dialog"], [data-elevated]) {
+  --color-bg: #1f2023;
+  --color-group: #2a2b30;
+  --color-tile: #383a40;
+  --color-apple-pearl: #2a2b30;
+  --color-surface-cream: #2f3035;
+}
+html[data-theme="dark"] :is([role="dialog"], [data-elevated]).bg-white {
+  background-color: var(--color-bg);
+}
+html[data-theme="dark"] :is([role="dialog"], [data-elevated]) .bg-white:not(.dark-keep-white) {
+  background-color: var(--color-tile);
 }
 /* 텍스트 입력 필드만 outline 제거 — 컨테이너에서 focus 표현
    button/a/role=button은 키보드 사용자 식별 위해 outline 유지 (WCAG 2.4.7) */

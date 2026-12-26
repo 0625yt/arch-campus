@@ -68,7 +68,7 @@ export function FeedbackModal({
 
   return (
     <Modal open onClose={onClose} title="결과 피드백" size="sm" chromeless>
-      <div className="w-full max-w-md bg-[var(--color-tile)] p-6 pb-7">
+      <div className="w-full max-w-md p-6 pb-7">
         <h2 className={plain.title}>이 결과 어땠어요?</h2>
         <p className={plain.lead}>남겨 준 의견은 관리자만 봐요.</p>
 

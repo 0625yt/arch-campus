@@ -81,7 +81,7 @@ export function CourseSheet({
         type="button"
         aria-label="닫기"
         onClick={editing ? undefined : onClose}
-        className="backdrop-in fixed inset-0 z-40 bg-black/30 backdrop-blur-[6px]"
+        className="backdrop-in fixed inset-0 z-40 bg-black/30 dark-dim backdrop-blur-[6px]"
       />
       <aside
         ref={sheetRef}
@@ -228,14 +228,18 @@ export function CourseSheet({
               </section>
 
               <div className="sheet-item-in mt-auto flex flex-col gap-2 pt-2 sm:flex-row">
-                <Link href={courseHref} onClick={onClose} className={`${plain.main} flex-1`}>
+                <Link
+                  href={courseHref}
+                  onClick={onClose}
+                  className={`${plain.main} min-w-0 flex-1`}
+                >
                   강의로 들어가기
                   <span aria-hidden>›</span>
                 </Link>
                 <Link
                   href={`/dashboard/study/${course.id}#upload-zone`}
                   onClick={onClose}
-                  className={`${plain.button} flex-1`}
+                  className={`${plain.button} min-w-0 flex-1`}
                 >
                   자료 올리기
                 </Link>
@@ -452,41 +456,45 @@ function EditForm({
         </div>
         <ul className="mt-3 flex flex-col gap-2">
           {slots.map((s, idx) => (
-            <li key={s.id} className="flex items-center gap-2 rounded-[16px] bg-group px-2.5 py-2">
-              <select
-                value={s.weekday}
-                onChange={(e) => updateSlot(idx, { weekday: e.target.value as Weekday })}
-                className={form.field}
-              >
-                {(Object.keys(WEEKDAYS_KO) as Weekday[]).map((w) => (
-                  <option key={w} value={w}>
-                    {WEEKDAYS_KO[w]}요일
-                  </option>
-                ))}
-              </select>
-              <input
-                type="time"
-                value={s.start}
-                onChange={(e) => updateSlot(idx, { start: e.target.value })}
-                className={`${form.field} flex-1`}
-              />
-              <span className="text-[15px] text-[var(--color-apple-muted)]">–</span>
-              <input
-                type="time"
-                value={s.end}
-                onChange={(e) => updateSlot(idx, { end: e.target.value })}
-                className={`${form.field} flex-1`}
-              />
-              {slots.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => removeSlot(idx)}
-                  className="spring-press flex h-11 w-9 shrink-0 items-center justify-center rounded-full text-[var(--color-apple-muted)] transition-colors hover:text-[var(--color-urgent-strong)]"
-                  aria-label="이 시간 삭제"
+            <li key={s.id} className="flex flex-col gap-2 rounded-[16px] bg-group p-2.5">
+              <div className="flex items-center gap-2">
+                <select
+                  value={s.weekday}
+                  onChange={(e) => updateSlot(idx, { weekday: e.target.value as Weekday })}
+                  className={form.field}
                 >
-                  <CloseIcon />
-                </button>
-              )}
+                  {(Object.keys(WEEKDAYS_KO) as Weekday[]).map((w) => (
+                    <option key={w} value={w}>
+                      {WEEKDAYS_KO[w]}요일
+                    </option>
+                  ))}
+                </select>
+                {slots.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => removeSlot(idx)}
+                    className="spring-press flex h-11 w-9 shrink-0 items-center justify-center rounded-full text-[var(--color-apple-muted)] transition-colors hover:text-[var(--color-urgent-strong)]"
+                    aria-label="이 시간 삭제"
+                  >
+                    <CloseIcon />
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="time"
+                  value={s.start}
+                  onChange={(e) => updateSlot(idx, { start: e.target.value })}
+                  className={`${form.field} min-w-0 flex-1`}
+                />
+                <span className="text-[15px] text-[var(--color-apple-muted)]">–</span>
+                <input
+                  type="time"
+                  value={s.end}
+                  onChange={(e) => updateSlot(idx, { end: e.target.value })}
+                  className={`${form.field} min-w-0 flex-1`}
+                />
+              </div>
             </li>
           ))}
         </ul>
@@ -495,14 +503,19 @@ function EditForm({
       {error && <p className={plain.alert}>{error}</p>}
 
       <div className="mt-auto flex flex-col gap-2 pt-2 sm:flex-row">
-        <button type="button" onClick={save} disabled={busy} className={`${plain.main} flex-1`}>
+        <button
+          type="button"
+          onClick={save}
+          disabled={busy}
+          className={`${plain.main} min-w-0 flex-1`}
+        >
           {busy ? "저장 중…" : "저장"}
         </button>
         <button
           type="button"
           onClick={onCancel}
           disabled={busy}
-          className={`${plain.button} flex-1`}
+          className={`${plain.button} min-w-0 flex-1`}
         >
           취소
         </button>

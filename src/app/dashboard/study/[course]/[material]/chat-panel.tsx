@@ -287,7 +287,7 @@ export function ChatPanel({
       <button
         type="button"
         aria-label="자료 챗 닫기"
-        className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm md:hidden print:hidden"
+        className="fixed inset-0 z-40 bg-black/30 dark-dim backdrop-blur-sm md:hidden print:hidden"
         onClick={onClose}
       />
 
@@ -297,6 +297,7 @@ export function ChatPanel({
           데스크탑(md↑)에선 sidebar fixed라 무관. */}
       <aside
         className="fixed inset-x-0 top-0 z-50 flex h-dvh flex-col bg-white md:inset-y-0 md:right-0 md:left-auto md:h-auto md:w-[380px] md:border-l md:border-[var(--color-apple-hairline)] md:shadow-xl print:hidden"
+        data-elevated
         aria-label="자료 챗"
       >
         <header className="border-b border-line px-5 py-3.5">

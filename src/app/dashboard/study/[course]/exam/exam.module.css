@@ -199,6 +199,20 @@
   align-items: center;
   padding: 0 2px 4px;
 }
+.section label[for] {
+  margin-block-end: 8px;
+}
+.section label[for] + textarea {
+  margin-block-end: 18px;
+}
+.section label[for] span {
+  color: var(--color-fg-muted);
+  font-size: 14px;
+  font-weight: 450;
+}
+.manualCard h3 {
+  margin-block: 20px 10px;
+}
 .examPicker > label {
   display: flex;
   grid-column: 1;

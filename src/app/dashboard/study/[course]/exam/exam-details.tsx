@@ -218,7 +218,7 @@ export function MaterialMetadata({
 }) {
   return (
     <details>
-      <summary>파일명과 별도로 주차, 단원, 버전 지정</summary>
+      <summary className="min-h-11 py-2.5">파일명과 별도로 주차, 단원, 버전 지정</summary>
       <p>이번 시험의 자료 연결에 사용합니다. 버전 이름과 별도로 실제 본문 변경도 확인합니다.</p>
       {materials.map((m) => {
         const tag = tags.find((t) => t.materialId === m.id) ?? {

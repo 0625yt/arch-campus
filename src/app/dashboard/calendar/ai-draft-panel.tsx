@@ -860,7 +860,7 @@ function CardIconButton({
       onClick={onClick}
       aria-label={ariaLabel}
       title={ariaLabel}
-      className={`inline-flex size-11 items-center justify-center rounded-lg sm:size-9 text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] ${
+      className={`inline-flex size-11 items-center justify-center rounded-lg text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] ${
         destructive
           ? "hover:bg-[var(--color-urgent-soft)] hover:text-[var(--color-urgent-strong)]"
           : ""

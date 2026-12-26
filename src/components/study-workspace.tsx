@@ -296,9 +296,15 @@ export function StudyWorkspacePanel({ compact = false }: { compact?: boolean }) 
             <>
               <div className={s.heading}>
                 <h2>준비 중인 시험</h2>
-                <button type="button" disabled={busy} onClick={() => setShowForm((open) => !open)}>
-                  {showForm ? "입력 닫기" : "시험 계획 추가"}
-                </button>
+                {activePlans.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setShowForm((open) => !open)}
+                  >
+                    {showForm ? "입력 닫기" : "시험 계획 추가"}
+                  </button>
+                )}
               </div>
               {(showForm || activePlans.length === 0) && (
                 <PlanForm

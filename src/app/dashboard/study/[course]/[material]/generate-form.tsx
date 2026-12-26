@@ -379,7 +379,7 @@ export function GenerateForm({
                     className={plain.chip}
                   >
                     {label}
-                    <span className="ml-1.5 text-[16px] opacity-70">{subtitle}</span>
+                    <span className="ml-1.5 opacity-85">{subtitle}</span>
                   </button>
                 </li>
               );

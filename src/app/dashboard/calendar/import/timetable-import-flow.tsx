@@ -1034,14 +1034,17 @@ function CourseEditCard({
 
       <ul className="flex flex-col gap-1.5">
         {slots.map((s, i) => (
-          <li key={s.editorId} className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <li
+            key={s.editorId}
+            className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5 sm:grid-cols-[92px_minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,1.1fr)_44px]"
+          >
             <select
               aria-label={`수업 ${i + 1} 요일`}
               value={s.weekday}
               onChange={(e) =>
                 updateSlot(i, { weekday: e.target.value as Course["slots"][number]["weekday"] })
               }
-              className={form.field}
+              className={`${form.field} col-span-3 sm:col-span-1`}
             >
               {(["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] as const).map((w) => (
                 <option key={w} value={w}>
@@ -1064,34 +1067,36 @@ function CourseEditCard({
               onChange={(e) => updateSlot(i, { endTime: e.target.value })}
               className={form.field}
             />
-            <input
-              aria-label="이 수업의 강의실"
-              placeholder="수업별 강의실"
-              value={s.location ?? ""}
-              onChange={(e) => updateSlot(i, { location: e.target.value || null })}
-              maxLength={120}
-              className={`${form.field} min-w-0 flex-1`}
-            />
-            <button
-              type="button"
-              onClick={() => removeSlot(i)}
-              aria-label="이 시간 삭제"
-              className="ml-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-urgent-strong)]"
-            >
-              <Trash2 aria-hidden size={16} strokeWidth={1.8} />
-            </button>
+            <div className="col-span-3 flex items-center gap-1.5 sm:contents">
+              <input
+                aria-label="이 수업의 강의실"
+                placeholder="수업별 강의실"
+                value={s.location ?? ""}
+                onChange={(e) => updateSlot(i, { location: e.target.value || null })}
+                maxLength={120}
+                className={`${form.field} min-w-0 flex-1`}
+              />
+              <button
+                type="button"
+                onClick={() => removeSlot(i)}
+                aria-label="이 시간 삭제"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-urgent-strong)]"
+              >
+                <Trash2 aria-hidden size={16} strokeWidth={1.8} />
+              </button>
+            </div>
           </li>
         ))}
-        <button
-          type="button"
-          onClick={addSlot}
-          disabled={slots.length >= 14}
-          className={`${plain.button} self-start`}
-        >
-          <Plus aria-hidden size={15} strokeWidth={1.8} />
-          시간 추가
-        </button>
       </ul>
+      <button
+        type="button"
+        onClick={addSlot}
+        disabled={slots.length >= 14}
+        className={`${plain.button} self-start`}
+      >
+        <Plus aria-hidden size={15} strokeWidth={1.8} />
+        시간 추가
+      </button>
 
       {formError && (
         <p role="alert" className="text-[15px] wght-560 text-[var(--color-urgent-strong)]">

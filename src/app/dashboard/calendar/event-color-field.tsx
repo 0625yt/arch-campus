@@ -50,7 +50,7 @@ export function EventColorField({
       ? "과목 색상"
       : !value
         ? "자동"
-        : (selectedName ?? value.toUpperCase());
+        : (selectedName ?? "직접 고른 색");
   const autoRgb = course ? courseAccentRgb(course.name, course.color) : null;
   const autoColor = autoRgb
     ? `#${[autoRgb.r, autoRgb.g, autoRgb.b].map((channel) => channel.toString(16).padStart(2, "0")).join("")}`
@@ -101,7 +101,7 @@ export function EventColorField({
                 className="flex min-h-11 min-w-0 items-center justify-center rounded-[16px] hover:bg-surface-strong focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
               >
                 <span
-                  className="flex size-7 items-center justify-center rounded-[5px]"
+                  className="flex size-8 items-center justify-center rounded-[11px]"
                   style={{ backgroundColor: color }}
                 >
                   {value.toLowerCase() === color && (

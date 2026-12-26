@@ -162,18 +162,14 @@ export function QuizCompositionEditor({
               {result?.error}
             </p>
           )}
-          <button
-            type="button"
-            className="min-h-11 underline underline-offset-2"
-            onClick={() => edit(null)}
-          >
+          <button type="button" className="min-h-11" onClick={() => edit(null)}>
             유형별 구성 해제
           </button>
         </>
       ) : (
         <button
           type="button"
-          className="ml-3 min-h-11 underline underline-offset-2"
+          className="ml-3 min-h-11"
           onClick={() =>
             edit({
               mode: "counts",

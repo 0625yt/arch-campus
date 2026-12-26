@@ -54,6 +54,7 @@ import {
   leadingWords,
   splitBalancedWords,
 } from "@/lib/format-event";
+import { useDialogFocus } from "@/lib/hooks/use-dialog-focus";
 import {
   addDaysToDateKey,
   dateKeyToDayNumber,
@@ -1041,7 +1042,7 @@ export function CalendarBoard({
                     <button
                       type="button"
                       onClick={() => jumpToDate(kstDateKey(studyTargetTime(event)))}
-                      className="inline-flex min-h-9 items-center gap-2 rounded-full px-2 text-[13px] text-fg hover:bg-[var(--color-surface-cream)]"
+                      className="inline-flex min-h-11 items-center gap-2 rounded-full px-2 text-[13px] text-fg hover:bg-[var(--color-surface-cream)]"
                     >
                       <span
                         className={`text-[13px] wght-600 tabular-nums ${
@@ -2225,6 +2226,7 @@ function CalendarInspector({
   useEffect(() => {
     setPortalReady(true);
   }, []);
+  useDialogFocus(sheetRef, open && portalReady);
 
   useEffect(() => {
     if (!open) return;
@@ -2289,7 +2291,7 @@ function CalendarInspector({
         type="button"
         aria-label="닫기"
         onClick={onClose}
-        className="pointer-events-auto absolute inset-0 hidden bg-[var(--color-apple-ink)]/15 transition-opacity duration-200 md:block"
+        className="pointer-events-auto absolute inset-0 hidden bg-black/15 transition-opacity duration-200 md:block"
       />
 
       {/* 데스크톱: 우측 float panel — Apple Inspector 톤. 그릇 그림자 최소화. */}
@@ -2305,7 +2307,10 @@ function CalendarInspector({
       {/* 모바일: bottom sheet — 화면 절반 정도 차지. 캘린더 위쪽이 살아있어 그대로 보임. */}
       <div
         ref={sheetRef}
-        className="pointer-events-auto absolute inset-x-0 bottom-0 md:hidden"
+        role="dialog"
+        aria-label="일정"
+        tabIndex={-1}
+        className="pointer-events-auto absolute inset-x-0 bottom-0 outline-none md:hidden"
         style={{
           transform: `translateY(${dragOffset}px)`,
           transition: dragOffset === 0 ? "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)" : "none",
@@ -2318,7 +2323,7 @@ function CalendarInspector({
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
       >
-        <div className="max-h-[60vh] overflow-y-auto rounded-t-[18px] border-t border-[var(--color-apple-hairline)] bg-white">
+        <div className="max-h-[60vh] overflow-y-auto rounded-t-[24px] border-t border-[var(--color-apple-hairline)] bg-bg">
           {/* Grabber bar — swipe down affordance. 동그라미 점(●) 아니라 가로 bar이므로
               DESIGN.md §10 가드와 충돌 X (점 금지는 좌측 카테고리 점 패턴 한정). */}
           <div className="flex justify-center pt-2.5 pb-1">
