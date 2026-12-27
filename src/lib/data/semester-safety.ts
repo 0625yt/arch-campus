@@ -32,12 +32,11 @@ export interface SafetySignal {
   cta: string;
 }
 
-export async function getTodayOverview(ownerId: string) {
+/** What the 오늘 page shows: only the queries it needs. */
+export async function getTodayPriorities(ownerId: string) {
   const now = new Date();
-  const [upcoming, homeEvents, week, reviewQueue, material, loopDue] = await Promise.all([
+  const [upcoming, reviewQueue, material, loopDue] = await Promise.all([
     listUpcomingEvents({ ownerId, limit: 80 }),
-    listUpcomingEvents({ ownerId, limit: 80, excludeClasses: true }),
-    listEventsBetween({ ownerId, ...weekRange(now) }).catch(() => null),
     listReviewQueue(ownerId),
     latestMaterialWithoutSummary(ownerId),
     listLoopItems(ownerId).catch(() => []),
@@ -45,12 +44,24 @@ export async function getTodayOverview(ownerId: string) {
   const dueReview = reviewQueue.filter((item) => Date.parse(item.dueAt) <= now.getTime());
   return {
     events: upcoming.slice(0, 6),
+    signals: buildSignals({ upcoming, material, dueReview, loopDue, now }),
+    now,
+  };
+}
+
+/** The same, plus the events the home arches and deadline card draw. */
+export async function getTodayOverview(ownerId: string) {
+  const [priorities, homeEvents, week] = await Promise.all([
+    getTodayPriorities(ownerId),
+    listUpcomingEvents({ ownerId, limit: 80, excludeClasses: true }),
+    listEventsBetween({ ownerId, ...weekRange(new Date()) }).catch(() => null),
+  ]);
+  return {
+    ...priorities,
     // The home day flow and deadline card filter and limit these themselves.
     homeEvents,
     // The arches also show what is already over this week.
     weekEvents: week?.filter((event) => event.kind !== "class") ?? homeEvents,
-    signals: buildSignals({ upcoming, material, dueReview, loopDue, now }),
-    now,
   };
 }
 
