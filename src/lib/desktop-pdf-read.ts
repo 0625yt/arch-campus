@@ -154,8 +154,13 @@ export async function readPdfWithDesktopAi(
   if (!readPdf) return { ok: false, reason: "unsupported" };
   let renderer: PdfPageRenderer | null = null;
   let timedOut = false;
+  let stopWaiting = () => {};
+  const stopped = new Promise<null>((resolve) => {
+    stopWaiting = () => resolve(null);
+  });
   const deadline = setTimeout(() => {
     timedOut = true;
+    stopWaiting();
     void bridge?.ai.cancel({ kind: "read-pdf" });
   }, OVERALL_DEADLINE_MS);
   try {
@@ -164,7 +169,7 @@ export async function readPdfWithDesktopAi(
     if (pageCount < 1) return { ok: false, reason: "no-pages" };
     if (pageCount > MAX_LOCAL_READ_PAGES) return { ok: false, reason: "too-many-pages" };
     const stop = (): string | null => (cancelled() ? "cancelled" : timedOut ? "deadline" : null);
-    return await readAll(readPdf, renderer, onProgress, stop);
+    return await readAll(readPdf, renderer, onProgress, stop, stopped);
   } catch (error) {
     return { ok: false, reason: error instanceof Error ? error.name : "error" };
   } finally {
@@ -178,6 +183,7 @@ async function readAll(
   renderer: PdfPageRenderer,
   onProgress: (done: number, total: number) => void,
   stop: () => string | null,
+  stopped: Promise<null>,
 ): Promise<DesktopPdfReadResult> {
   const pageCount = renderer.pageCount;
   const all = Array.from({ length: pageCount }, (_, i) => i + 1);
@@ -196,12 +202,16 @@ async function readAll(
     onProgress(finished, total);
     const images: { page: number; image: Uint8Array }[] = [];
     for (const page of pages) {
-      const stopped = stop();
-      if (stopped) return stopped;
+      const reason = stop();
+      if (reason) return reason;
       images.push({ page, image: await renderer.render(page, PAGE_LONG_SIDE) });
     }
     // The app runs one job at a time, so take turns with summaries already being made.
-    const result = await runInTurn(async () => (stop() ? null : readPdf({ pages: images, model })));
+    // Waiting for that turn ends at the deadline too; a late turn then does nothing.
+    const result = await Promise.race([
+      runInTurn(async () => (stop() ? null : readPdf({ pages: images, model }))),
+      stopped,
+    ]);
     const after = stop();
     if (after) return after;
     if (!result) return "cancelled";

@@ -78,6 +78,9 @@ const OCR_MAX_TOKENS = 32_768;
 /** 청크가 잘리면 절반으로 재시도. 최대 N단계까지 (4→2→1). 1페이지도 잘리면 unpdf 폴백. */
 const MAX_SPLIT_DEPTH = 4;
 
+/** The desktop transcript cannot be used; the caller reads the PDF without it. */
+export class LocalTranscriptRejectedError extends Error {}
+
 export async function parsePdf(input: ParseInput): Promise<ParsedDocument> {
   // Leave time to persist an actionable failure before the 300s function limit.
   const controller = new AbortController();
@@ -122,12 +125,12 @@ async function parsePdfWithinDeadline(
   const unpdfResult = await extractWithUnpdf(unpdfBytes);
 
   // 2) A transcription from the student's own AI (desktop app) replaces server OCR
-  //    only when it covers every page. Anything less falls back to server OCR.
+  //    only when it covers every page. Otherwise parseDocument reads the file without it.
   const local =
     input.localTranscript === undefined
       ? null
       : acceptLocalTranscript(input.localTranscript, unpdfResult.pageCount);
-  if (local && !local.ok) console.warn("[pdf.local] transcript rejected; reading on the server");
+  if (local && !local.ok) throw new LocalTranscriptRejectedError(local.reason);
 
   let ocr: ChunkedOcrResult;
   let stillMarked: number[] = [];

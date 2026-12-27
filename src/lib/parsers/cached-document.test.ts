@@ -65,3 +65,14 @@ it("does not retain rejected extraction so a corrected response can succeed late
   // The rejected response was still paid and is still accounted for.
   expect(mocks.usage).toHaveBeenCalledTimes(2);
 });
+it("reads on the server when a desktop transcript is refused, and reuses that read", async () => {
+  mocks.extract.mockResolvedValue({ text: ["", ""], totalPages: 2 });
+  mocks.generate.mockResolvedValue({
+    ...output,
+    text: "=== Page 1 ===\n서버가 읽은 첫 쪽\n=== Page 2 ===\n서버가 읽은 둘째 쪽",
+  });
+  const refused = { ...input, localTranscript: "=== Page 1 ===\n한 쪽만" };
+  expect((await parseDocument(refused)).text).toContain("서버가 읽은 둘째 쪽");
+  expect((await parseDocument(refused)).text).not.toContain("한 쪽만");
+  expect(mocks.generate).toHaveBeenCalledOnce();
+});

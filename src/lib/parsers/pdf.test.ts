@@ -20,7 +20,12 @@ vi.mock("../claude", () => ({
 }));
 
 import { ProviderBillingError } from "../llm-efficiency";
-import { acceptLocalTranscript, nativeTextCovered, parsePdf } from "./pdf";
+import {
+  acceptLocalTranscript,
+  LocalTranscriptRejectedError,
+  nativeTextCovered,
+  parsePdf,
+} from "./pdf";
 import { ExtractionUsageError } from "./types";
 
 const destroy = vi.fn();
@@ -381,20 +386,17 @@ describe("parsePdf with a desktop transcript", () => {
     expect(parsed.text).toContain("Threshold is 0.017.");
   });
 
-  it("falls back to server OCR when a page is missing", async () => {
+  it("refuses a transcript that misses a page, before any server OCR", async () => {
     vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "test");
     extractText.mockResolvedValue({ text: ["One", "Two"], totalPages: 2 });
-    generateWithFile.mockResolvedValue({
-      text: "=== Page 1 ===\nServer one\n=== Page 2 ===\nServer two",
-      finishReason: "stop",
-    });
-    const parsed = await parsePdf({
-      bytes: new Uint8Array([1]),
-      filename: "lecture.pdf",
-      localTranscript: "=== Page 1 ===\nOnly one",
-    });
-    expect(generateWithFile).toHaveBeenCalled();
-    expect(parsed.text).toContain("Server two");
+    await expect(
+      parsePdf({
+        bytes: new Uint8Array([1]),
+        filename: "lecture.pdf",
+        localTranscript: "=== Page 1 ===\nOnly one",
+      }),
+    ).rejects.toBeInstanceOf(LocalTranscriptRejectedError);
+    expect(generateWithFile).not.toHaveBeenCalled();
   });
 });
 

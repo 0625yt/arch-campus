@@ -284,6 +284,24 @@ describe("readPdfWithDesktopAi", () => {
     expect(readPdf).toHaveBeenCalledTimes(1);
   });
 
+  it("stops waiting for its turn at the deadline", async () => {
+    vi.useFakeTimers();
+    let finish = () => {};
+    const other = runInTurn(() => new Promise<void>((resolve) => (finish = resolve)));
+    try {
+      const readPdf = withReader(async () => ({ ok: true, data: { text: "", durationMs: 1 } }));
+      const read = readPdfWithDesktopAi(file, () => {}, { openRenderer: fakeRenderer(2).open });
+      await vi.advanceTimersByTimeAsync(6 * 60_000);
+      expect(await read).toEqual({ ok: false, reason: "deadline" });
+      finish();
+      await other;
+      expect(readPdf).not.toHaveBeenCalled();
+    } finally {
+      finish();
+      vi.useRealTimers();
+    }
+  });
+
   it("leaves long PDFs to the server without running Claude", async () => {
     const readPdf = withReader(async () => ({ ok: true, data: { text: "x", durationMs: 1 } }));
     expect(

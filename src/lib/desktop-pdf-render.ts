@@ -13,6 +13,9 @@ export type PdfPageRenderer = {
   destroy(): Promise<void>;
 };
 
+/** Decoder for JPEG 2000 scans, copied from pdfjs-dist/wasm. Without it those images draw blank. */
+export const PDF_WASM_URL = "/pdfjs/";
+
 const JPEG_QUALITY = 0.8;
 /** A pixel darker than this (0-255 luminance) counts as content when cropping. */
 const INK_THRESHOLD = 240;
@@ -68,7 +71,7 @@ export async function openPdfRenderer(bytes: Uint8Array): Promise<PdfPageRendere
     "pdfjs-dist/build/pdf.worker.min.mjs",
     import.meta.url,
   ).toString();
-  const task = pdfjs.getDocument({ data: bytes });
+  const task = pdfjs.getDocument({ data: bytes, wasmUrl: PDF_WASM_URL });
   const doc = await task.promise.catch(async (error: unknown) => {
     await task.destroy().catch(() => {});
     throw error;
@@ -95,6 +98,13 @@ export async function openPdfRenderer(bytes: Uint8Array): Promise<PdfPageRendere
               full.height,
             )
           : null;
+        // pdf.js skips a picture it cannot decode. Never pass that off as an empty page.
+        if (!box) {
+          const { fnArray } = await page.getOperatorList();
+          const { paintImageXObject, paintInlineImageXObject, paintImageMaskXObject } = pdfjs.OPS;
+          const pictures = [paintImageXObject, paintInlineImageXObject, paintImageMaskXObject];
+          if (fnArray.some((op) => pictures.includes(op))) throw new Error("blank_picture");
+        }
         // Crop without rescaling: text keeps its size and the image only gets smaller.
         let target = full;
         // Skip tiny boxes (a stray dot): the page is as good as blank.
