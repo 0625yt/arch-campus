@@ -84,9 +84,10 @@ export async function proxy(request: NextRequest) {
     return redirectWithCookies(`/auth/mfa?next=${encodeURIComponent(next)}`);
   }
 
-  // The sample-data page opens without a login on Vercel previews, never on the live site.
+  // The sample-data pages open without a login on Vercel previews, never on the live site.
   const isPreviewSample =
-    process.env.VERCEL_ENV === "preview" && pathname === "/dev/campus-preview";
+    process.env.VERCEL_ENV === "preview" &&
+    (pathname === "/dev/campus-preview" || pathname === "/dev/profile-preview");
   const isPublic =
     isPreviewSample || PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
