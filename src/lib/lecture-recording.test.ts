@@ -8,6 +8,7 @@ import {
   type LectureNotesModelT,
   lectureMonthlyMinutesFor,
   materialsToPrompt,
+  mergeLectureNotes,
   mergeTranscripts,
   normalizeAudioMime,
   parseClock,
@@ -17,6 +18,7 @@ import {
   readAudioRetentionDays,
   readLectureMonthlyMinutes,
   splitMaterialPages,
+  splitTranscript,
   stripSectionTags,
   transcribeWindows,
   transcriptToPrompt,
@@ -321,5 +323,46 @@ describe("kst month start", () => {
     parseTranscriptLines(`${"\t0:0".repeat(1500)}\t`, { start: 0, end: 4500 });
     parseTranscriptLines(`${"\t0:0\t".repeat(1000)}`, { start: 0, end: 4500 });
     expect(performance.now() - started).toBeLessThan(500);
+  });
+});
+
+describe("long transcripts", () => {
+  const segments = Array.from({ length: 300 }, (_, i) => ({
+    start: i * 40,
+    text: `${i}번째 말 ${"가".repeat(900)}`,
+  }));
+
+  it("keeps every segment and fits each part in one call", () => {
+    const parts = splitTranscript(segments);
+    expect(parts).toHaveLength(3);
+    expect(parts.flat()).toEqual(segments);
+    for (const part of parts) expect(transcriptToPrompt(part)).not.toContain("이후 생략");
+  });
+
+  it("fits the longest transcript we accept, with the longest segments", () => {
+    const long = Array.from({ length: 200 }, (_, i) => ({ start: i, text: "나".repeat(2000) }));
+    for (const part of splitTranscript(long)) {
+      expect(transcriptToPrompt(part)).not.toContain("이후 생략");
+    }
+  });
+
+  it("leaves a normal transcript in one part", () => {
+    expect(splitTranscript(segments.slice(0, 50))).toEqual([segments.slice(0, 50)]);
+  });
+
+  it("gives every part a share of the notes, in order and without repeated terms", () => {
+    const part = (n: number) => ({
+      ...fallbackLectureNotes([], []),
+      summary: Array.from({ length: 5 }, (_, i) => `${n}-${i}`),
+      keyConcepts: [
+        { term: "스택", explanation: "같은 말", at: n },
+        { term: `개념 ${n}`, explanation: "다른 말", at: n },
+      ],
+      droppedItems: 1,
+    });
+    const merged = mergeLectureNotes([part(1), part(2), part(3)]);
+    expect(merged.summary).toEqual(["1-0", "1-1", "2-0", "2-1", "3-0"]);
+    expect(merged.keyConcepts.map((c) => c.term)).toEqual(["스택", "개념 1", "개념 2", "개념 3"]);
+    expect(merged.droppedItems).toBe(3);
   });
 });

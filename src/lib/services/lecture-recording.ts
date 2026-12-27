@@ -42,11 +42,13 @@ import {
   type LinkedMaterialView,
   type MaterialCandidate,
   materialsToPrompt,
+  mergeLectureNotes,
   mergeTranscripts,
   parseTranscriptLines,
   rankMaterialsForLecture,
   readAudioRetentionDays,
   splitMaterialPages,
+  splitTranscript,
   stripSectionTags,
   TranscriptSegment,
   type TranscriptSegmentT,
@@ -372,8 +374,15 @@ export async function organizeLectureNotes(opts: {
   bookmarks: LectureBookmarkT[];
   linkedMaterialIds: string[];
   signal: AbortSignal;
-}): Promise<{ notes: LectureNotes; costUsd: number; materialIds: string[]; failed: boolean }> {
-  const transcriptText = transcriptToPrompt(opts.segments);
+}): Promise<{
+  notes: LectureNotes;
+  costUsd: number;
+  materialIds: string[];
+  failed: boolean;
+  /** Some parts of a long transcript could not be organized. */
+  partial: boolean;
+}> {
+  const parts = splitTranscript(opts.segments);
   const rows = opts.courseId
     ? await listCourseMaterialsForLecture(opts.ownerId, opts.courseId)
     : [];
@@ -385,7 +394,11 @@ export async function organizeLectureNotes(opts: {
   }));
   const chosen = opts.linkedMaterialIds.length
     ? candidates.filter((m) => opts.linkedMaterialIds.includes(m.id))
-    : rankMaterialsForLecture(transcriptText, candidates, 3);
+    : rankMaterialsForLecture(
+        parts.map((part) => transcriptToPrompt(part)).join("\n"),
+        candidates,
+        3,
+      );
   const materials: LinkedMaterialView[] = chosen.map((material, i) => ({
     key: `M${i + 1}`,
     id: material.id,
@@ -396,65 +409,89 @@ export async function organizeLectureNotes(opts: {
       ...splitMaterialPages(material.fullText).map((p) => p.page),
     ),
   }));
-  const hints = findEmphasisCandidates(opts.segments, opts.bookmarks)
-    .map(
-      (c) =>
-        `[${formatClock(c.at)}] ${c.source === "bookmark" ? "학생 표시" : "강조 후보"}${c.note ? ` (메모: ${stripSectionTags(c.note)})` : ""}: ${stripSectionTags(c.quote)}`,
-    )
-    .join("\n");
 
-  try {
-    const result = await generate({
-      tool: "lecture-notes",
-      rulePrompt: loadStandalonePrompt("lecture-notes"),
-      dynamicContext: `강의 제목: ${opts.title}\n녹음 길이: ${formatClock(opts.durationSeconds)} (${Math.ceil(opts.durationSeconds)}초)`,
-      userInput: [
-        `<transcript>\n${transcriptText}\n</transcript>`,
-        `<materials>\n${materialsToPrompt(chosen)}\n</materials>`,
-        `<emphasis_hints>\n${hints || "(없음)"}\n</emphasis_hints>`,
-      ].join("\n\n"),
-      responseSchema: LectureNotesModel,
-      maxTokens: 12_000,
-      temperature: 0.2,
-      timeoutMs: 120_000,
-      abortSignal: opts.signal,
-    });
-    const costUsd = estimateCost(result.usage, result.modelId);
-    let notes: LectureNotes;
-    let failed = false;
+  const organizePart = async (
+    segments: TranscriptSegmentT[],
+    index: number,
+  ): Promise<{ notes: LectureNotes | null; costUsd: number }> => {
+    const from = index === 0 ? 0 : segments[0].start;
+    const until = parts[index + 1]?.[0].start ?? Number.POSITIVE_INFINITY;
+    const hints = findEmphasisCandidates(
+      segments,
+      opts.bookmarks.filter((mark) => mark.at >= from && mark.at < until),
+    )
+      .map(
+        (c) =>
+          `[${formatClock(c.at)}] ${c.source === "bookmark" ? "학생 표시" : "강조 후보"}${c.note ? ` (메모: ${stripSectionTags(c.note)})` : ""}: ${stripSectionTags(c.quote)}`,
+      )
+      .join("\n");
     try {
-      notes = groundLectureNotes(parseModelJson(LectureNotesModel, result.text), {
-        segments: opts.segments,
-        durationSeconds: opts.durationSeconds,
-        materials,
+      const result = await generate({
+        tool: "lecture-notes",
+        rulePrompt: loadStandalonePrompt("lecture-notes"),
+        dynamicContext: [
+          `강의 제목: ${opts.title}`,
+          `녹음 길이: ${formatClock(opts.durationSeconds)} (${Math.ceil(opts.durationSeconds)}초)`,
+          ...(parts.length > 1
+            ? [
+                `긴 강의라 ${parts.length}부분으로 나눴고, 이 글은 ${index + 1}번째 부분이다. 이 부분에 나온 내용만 정리하고, 시각은 적힌 그대로 쓴다.`,
+              ]
+            : []),
+        ].join("\n"),
+        userInput: [
+          `<transcript>\n${transcriptToPrompt(segments)}\n</transcript>`,
+          `<materials>\n${materialsToPrompt(chosen)}\n</materials>`,
+          `<emphasis_hints>\n${hints || "(없음)"}\n</emphasis_hints>`,
+        ].join("\n\n"),
+        responseSchema: LectureNotesModel,
+        maxTokens: 12_000,
+        temperature: 0.2,
+        timeoutMs: 120_000,
+        abortSignal: opts.signal,
       });
-    } catch {
-      notes = { ...fallbackLectureNotes(opts.segments, opts.bookmarks), materials };
-      failed = true;
+      const costUsd = estimateCost(result.usage, result.modelId);
+      let notes: LectureNotes | null = null;
+      try {
+        notes = groundLectureNotes(parseModelJson(LectureNotesModel, result.text), {
+          segments: opts.segments,
+          durationSeconds: opts.durationSeconds,
+          materials,
+        });
+      } catch {
+        // An unreadable answer was still paid for, so it is logged below as an error.
+      }
+      await logGeneration({
+        ownerId: opts.ownerId,
+        tool: "lecture-notes",
+        modelId: result.modelId,
+        usage: result.usage,
+        costUsd,
+        status: notes ? "ok" : "error",
+        payload: {
+          recordingId: opts.recordingId,
+          materials: materials.length,
+          dropped: notes?.droppedItems ?? 0,
+          ...(parts.length > 1 ? { part: index + 1, parts: parts.length } : {}),
+        },
+      });
+      return { notes, costUsd };
+    } catch (error) {
+      logServerError("[lecture] organize failed", error);
+      return { notes: null, costUsd: 0 };
     }
-    await logGeneration({
-      ownerId: opts.ownerId,
-      tool: "lecture-notes",
-      modelId: result.modelId,
-      usage: result.usage,
-      costUsd,
-      status: failed ? "error" : "ok",
-      payload: {
-        recordingId: opts.recordingId,
-        materials: materials.length,
-        dropped: notes.droppedItems,
-      },
-    });
-    return { notes, costUsd, materialIds: materials.map((m) => m.id), failed };
-  } catch (error) {
-    logServerError("[lecture] organize failed", error);
-    return {
-      notes: { ...fallbackLectureNotes(opts.segments, opts.bookmarks), materials },
-      costUsd: 0,
-      materialIds: materials.map((m) => m.id),
-      failed: true,
-    };
-  }
+  };
+
+  const results = await Promise.all(parts.map(organizePart));
+  const organized = results.flatMap((result) => (result.notes ? [result.notes] : []));
+  return {
+    notes: organized.length
+      ? mergeLectureNotes(organized)
+      : { ...fallbackLectureNotes(opts.segments, opts.bookmarks), materials },
+    costUsd: results.reduce((sum, result) => sum + result.costUsd, 0),
+    materialIds: materials.map((m) => m.id),
+    failed: organized.length === 0,
+    partial: organized.length > 0 && organized.length < parts.length,
+  };
 }
 
 /**
@@ -545,11 +582,13 @@ export async function processLectureRecording(opts: {
       cost_usd: costUsd + organized.costUsd,
       error_message: organized.failed
         ? "자동 정리를 끝내지 못해 받아쓰기와 강조 표시만 보여 드려요. 다시 정리할 수 있어요."
-        : cutShort
-          ? "녹음 뒷부분 일부가 받아쓰기에서 빠졌을 수 있어요. 필요하면 나눠서 다시 올려 주세요."
-          : null,
+        : organized.partial
+          ? "긴 강의라 일부 구간은 정리하지 못했어요. 다시 정리하면 채울 수 있어요."
+          : cutShort
+            ? "녹음 뒷부분 일부가 받아쓰기에서 빠졌을 수 있어요. 필요하면 나눠서 다시 올려 주세요."
+            : null,
     });
-    return !organized.failed;
+    return !organized.failed && !organized.partial;
   } catch (error) {
     logServerError("[lecture] processing failed", error);
     await save({

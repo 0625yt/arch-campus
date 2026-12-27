@@ -247,11 +247,20 @@ export function stripSectionTags(text: string): string {
   return text.replace(SECTION_TAG, " ");
 }
 
-export function transcriptToPrompt(segments: TranscriptSegmentT[], maxChars = 120_000): string {
+const PROMPT_MAX_CHARS = 120_000;
+
+function promptLine(seg: TranscriptSegmentT): string {
+  return `[${formatClock(seg.start)}] ${stripSectionTags(seg.text)}`;
+}
+
+export function transcriptToPrompt(
+  segments: TranscriptSegmentT[],
+  maxChars = PROMPT_MAX_CHARS,
+): string {
   const lines: string[] = [];
   let used = 0;
   for (const seg of segments) {
-    const line = `[${formatClock(seg.start)}] ${stripSectionTags(seg.text)}`;
+    const line = promptLine(seg);
     if (used + line.length > maxChars) {
       lines.push("[…이후 생략…]");
       break;
@@ -260,6 +269,27 @@ export function transcriptToPrompt(segments: TranscriptSegmentT[], maxChars = 12
     used += line.length + 1;
   }
   return lines.join("\n");
+}
+
+/** Cuts a long transcript into parts that each fit one organizing call, so nothing is left out. */
+export function splitTranscript(
+  segments: TranscriptSegmentT[],
+  maxChars = PROMPT_MAX_CHARS,
+): TranscriptSegmentT[][] {
+  const sizes = segments.map((seg) => promptLine(seg).length + 1);
+  const total = sizes.reduce((sum, size) => sum + size, 0);
+  if (total <= maxChars) return [segments];
+  // Even parts: a short leftover at the end would get as much of the notes as a full part.
+  const target = total / Math.ceil(total / (maxChars * 0.95));
+  const parts: TranscriptSegmentT[][] = [[]];
+  let used = 0;
+  for (const [i, seg] of segments.entries()) {
+    const current = parts[parts.length - 1];
+    if (current.length && used + sizes[i] / 2 > target * parts.length) parts.push([seg]);
+    else current.push(seg);
+    used += sizes[i];
+  }
+  return parts;
 }
 
 export interface MaterialPage {
@@ -505,6 +535,63 @@ export function groundLectureNotes(
     materials: ctx.materials,
     droppedItems: dropped,
     generatedAt: (ctx.now ?? new Date()).toISOString(),
+  };
+}
+
+/** Takes items from every list in turn until `max`, and keeps them in list order. */
+function takeFairly<T>(lists: T[][], max: number): T[] {
+  const counts = lists.map(() => 0);
+  let left = Math.min(
+    max,
+    lists.reduce((sum, list) => sum + list.length, 0),
+  );
+  while (left > 0) {
+    for (const [i, list] of lists.entries()) {
+      if (left > 0 && counts[i] < list.length) {
+        counts[i] += 1;
+        left -= 1;
+      }
+    }
+  }
+  return lists.flatMap((list, i) => list.slice(0, counts[i]));
+}
+
+/** Joins the notes of consecutive transcript parts into one set, within the usual limits. */
+export function mergeLectureNotes(parts: LectureNotes[]): LectureNotes {
+  if (parts.length === 1) return parts[0];
+  const terms = new Set<string>();
+  const concepts = parts.map((part) =>
+    part.keyConcepts.filter((concept) => {
+      const key = normalizeForMatch(concept.term);
+      if (terms.has(key)) return false;
+      terms.add(key);
+      return true;
+    }),
+  );
+  return {
+    ...parts[0],
+    summary: takeFairly(
+      parts.map((part) => part.summary),
+      5,
+    ),
+    keyConcepts: takeFairly(concepts, 15),
+    sections: takeFairly(
+      parts.map((part) => part.sections),
+      20,
+    ),
+    emphasis: takeFairly(
+      parts.map((part) => part.emphasis),
+      20,
+    ),
+    beyondMaterial: takeFairly(
+      parts.map((part) => part.beyondMaterial),
+      15,
+    ),
+    reviewQuestions: takeFairly(
+      parts.map((part) => part.reviewQuestions),
+      8,
+    ),
+    droppedItems: parts.reduce((sum, part) => sum + part.droppedItems, 0),
   };
 }
 
