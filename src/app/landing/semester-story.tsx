@@ -2,34 +2,39 @@
 
 import { FileText } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import styles from "./home.module.css";
+import { BuildingArch } from "@/components/course-arch";
+import type { ArchStage } from "@/lib/course-arch";
+import styles from "./landing.module.css";
 
 const STEPS = [
   {
-    title: "강의계획서를 올리면",
-    body: "PDF든 사진이든 그대로 올려요. 날짜와 시험 범위를 먼저 읽어 둡니다.",
+    name: "넣기",
+    title: "강의자료를 넣으면",
+    body: "PDF든 사진이든 그대로 올려요. 강의계획서라면 시험과 과제 날짜가 일정 후보로 나와요.",
   },
   {
-    title: "날짜는 일정이 되고",
-    body: "시험·과제·발표 날짜를 캘린더 후보로 보여 줘요. 확인한 것만 저장돼요.",
+    name: "요약",
+    title: "핵심이 요약되고",
+    body: "강의자료를 핵심만 정리하고, 문장마다 원문 쪽수를 붙여 둬요.",
   },
   {
-    title: "본문은 요약이 되고",
-    body: "강의자료를 핵심만 정리하고, 문장마다 원문 페이지를 붙여 둡니다.",
+    name: "문제",
+    title: "요약은 문제가 되고",
+    body: "내 자료로 연습 문제를 만들고, 틀린 문제는 근거와 함께 보여 줘요.",
   },
   {
-    title: "요약은 문제가 됩니다",
-    body: "내 자료로 연습 문제를 만들고, 틀린 문제는 근거와 함께 다시 보여 줘요.",
+    name: "복습",
+    title: "잊을 때쯤 다시 나와요",
+    body: "틀렸거나 헷갈린 문제가 알맞은 날 복습으로 돌아오고, 아치가 완성돼요.",
   },
 ] as const;
 
 /**
- * 랜딩의 단 하나의 큰 장면. 스크롤하는 동안 화면이 고정되고, 강의계획서 한 장이
- * 일정 → 요약 → 문제로 바뀐다. 단계 제목은 버튼이라 키보드로도 이동할 수 있다.
+ * The one big scene: while you scroll, the screen stays and a course's arch is built, one stone
+ * for each study step. The step titles are buttons, so the keyboard gets there too.
  */
 export function SemesterStory() {
   const sectionRef = useRef<HTMLElement>(null);
-  const progressRef = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState(0);
 
   useEffect(() => {
@@ -41,9 +46,6 @@ export function SemesterStory() {
       const rect = section.getBoundingClientRect();
       const travel = rect.height - window.innerHeight;
       const p = travel > 0 ? Math.min(1, Math.max(0, -rect.top / travel)) : 0;
-      progressRef.current?.style.setProperty("--p", p.toFixed(3));
-      // 고정 무대가 상단바 아래에 있는 동안 상단바를 어두운 유리로 바꾼다.
-      section.toggleAttribute("data-under-nav", rect.top <= 52 && rect.bottom > 52);
       setStep(Math.min(STEPS.length - 1, Math.floor(p * STEPS.length)));
     };
     const onScroll = () => {
@@ -74,118 +76,84 @@ export function SemesterStory() {
   return (
     <section id="story" ref={sectionRef} className={styles.story} aria-labelledby="story-title">
       <div className={styles.storySticky}>
-        <div>
-          <h2 id="story-title" className={styles.storyIntro}>
+        <div className={styles.storyText}>
+          <h2 id="story-title" className={styles.headline}>
             자료 한 장이
             <br />
             학기 전체가 됩니다
           </h2>
           <ol className={styles.storySteps}>
             {STEPS.map((item, index) => (
-              <li key={item.title}>
+              <li key={item.name}>
                 <button
                   type="button"
-                  className={styles.storyStep}
                   aria-current={index === step ? "step" : undefined}
                   onClick={() => goTo(index)}
                 >
-                  <span className={styles.storyStepNo}>{index + 1}</span>
-                  <span className={styles.storyStepTitle}>{item.title}</span>
-                  <span className={styles.storyStepBody}>{item.body}</span>
+                  <span className={styles.stepName}>{item.name}</span>
+                  <span className={styles.stepTitle}>{item.title}</span>
+                  <span className={styles.stepBody}>{item.body}</span>
                 </button>
               </li>
             ))}
           </ol>
-          <div ref={progressRef} className={styles.storyProgress} aria-hidden>
-            <span />
-          </div>
-          {/* 좁은 화면에서는 단계 버튼이 번호만 보이므로 현재 단계 설명을 따로 보여 준다. */}
-          <div className={styles.storyNow} aria-hidden>
-            <p className={styles.storyStepTitle}>{STEPS[step].title}</p>
-            <p className={styles.storyNowBody}>{STEPS[step].body}</p>
-          </div>
         </div>
 
-        <div className={styles.stage} data-step={step} data-illustration aria-hidden>
-          <div className={styles.sheet}>
-            <div className={styles.scan} />
-            <p className={styles.sheetFile}>
-              <FileText size={13} />
-              자료구조_강의계획서.pdf
-            </p>
-            <p className={styles.sheetTitle}>자료구조 강의계획서</p>
-            <span className={styles.sheetRow} style={{ width: "92%" }} />
-            <span className={styles.sheetRow} style={{ width: "74%" }} />
-            <p className={styles.sheetDate}>
-              <b>10월 21일</b> 중간고사
-            </p>
-            <span className={styles.sheetRow} style={{ width: "86%" }} />
-            <p className={styles.sheetDate}>
-              <b>11월 4일</b> 과제 3 마감
-            </p>
-            <span className={styles.sheetRow} style={{ width: "64%" }} />
-            <span className={styles.sheetRow} style={{ width: "80%" }} />
-            <p className={styles.sheetDate}>
-              <b>12월 16일</b> 기말고사
-            </p>
+        <div className={styles.stage} data-illustration aria-hidden>
+          <BuildingArch placed={(step + 1) as ArchStage} className={styles.stageArch} />
+          <div className={styles.now}>
+            <b>{STEPS[step].title}</b>
+            <span>{STEPS[step].body}</span>
           </div>
-
-          <div className={styles.cal}>
-            <p className={styles.calHead}>
-              다가오는 일정 <span>자료구조</span>
-            </p>
-            <div className={styles.calEvent} data-urgent>
-              <i />
-              <span>
-                <strong>중간고사</strong>
-                <small>10월 21일 10:00</small>
-              </span>
-              <em>D-4</em>
+          <div className={styles.panels}>
+            <div className={styles.panel} data-on={step === 0 || undefined}>
+              <p className={styles.panelFile}>
+                <FileText size={15} />
+                자료구조_강의계획서.pdf
+              </p>
+              <p className={styles.panelRow}>
+                중간고사 <b>10월 21일</b>
+              </p>
+              <p className={styles.panelRow}>
+                과제 3 마감 <b>11월 4일</b>
+              </p>
+              <p className={styles.panelRow}>
+                기말고사 <b>12월 16일</b>
+              </p>
             </div>
-            <div className={styles.calEvent}>
-              <i />
-              <span>
-                <strong>과제 3 마감</strong>
-                <small>11월 4일 23:59</small>
-              </span>
-              <em>D-18</em>
+            <div className={styles.panel} data-on={step === 1 || undefined}>
+              <p className={styles.panelTitle}>3주차 스택과 큐</p>
+              <p className={styles.panelRow}>
+                스택은 나중에 넣은 것이 먼저 나와요 <b>3쪽</b>
+              </p>
+              <p className={styles.panelRow}>
+                큐는 먼저 넣은 것이 먼저 나와요 <b>4쪽</b>
+              </p>
+              <p className={styles.panelRow}>
+                원형 큐는 앞쪽 빈칸을 다시 써요 <b>6쪽</b>
+              </p>
             </div>
-            <div className={styles.calEvent}>
-              <i />
-              <span>
-                <strong>기말고사</strong>
-                <small>12월 16일 10:00</small>
-              </span>
-              <em>D-60</em>
+            <div className={styles.panel} data-on={step === 2 || undefined}>
+              <p className={styles.panelTitle}>A, B, C 순서로 넣은 스택에서 먼저 나오는 것은?</p>
+              <p className={styles.choices}>
+                <span>A</span>
+                <span>B</span>
+                <span data-right>C 맞았어요</span>
+              </p>
+              <p className={styles.panelWhy}>근거 3쪽, 나중에 넣은 것이 먼저 나와요</p>
             </div>
-          </div>
-
-          <div className={styles.summary}>
-            <p className={styles.summaryTitle}>3주차 스택과 큐</p>
-            <p className={styles.summaryItem}>
-              스택은 나중에 넣은 데이터가 먼저 나오는 구조예요.
-              <span className={styles.pageTag}>p.3</span>
-            </p>
-            <p className={styles.summaryItem}>
-              큐는 먼저 넣은 데이터가 먼저 나와요. 줄 서기를 떠올리면 쉬워요.
-              <span className={styles.pageTag}>p.4</span>
-            </p>
-            <p className={styles.summaryItem}>
-              원형 큐는 배열 앞쪽 빈 칸을 다시 써서 공간을 아껴요.
-              <span className={styles.pageTag}>p.6</span>
-            </p>
-          </div>
-
-          <div className={styles.quiz}>
-            <p className={styles.quizQ}>스택에 A, B, C 순서로 넣었다면 가장 먼저 꺼내지는 것은?</p>
-            <p className={styles.quizChoice}>A</p>
-            <p className={styles.quizChoice}>B</p>
-            <p className={styles.quizChoice} data-state="right">
-              C <small>맞았어요</small>
-            </p>
-            <p className={styles.quizWhy}>
-              <b>근거 p.3</b> 나중에 넣은 데이터가 먼저 나와요
-            </p>
+            <div className={styles.panel} data-on={step === 3 || undefined}>
+              <p className={styles.panelTitle}>오늘 다시 볼 문제</p>
+              <p className={styles.panelRow}>
+                원형 큐가 가득 찬 때 <b>어제 틀림</b>
+              </p>
+              <p className={styles.panelRow}>
+                스택과 큐의 차이 <b>3일 전</b>
+              </p>
+              <p className={styles.panelRow}>
+                재귀가 쌓이는 곳 <b>일주일 전</b>
+              </p>
+            </div>
           </div>
         </div>
       </div>

@@ -10,13 +10,21 @@ import {
 import { keyedItems } from "@/lib/keyed-items";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
-
+import styles from "../admin.module.css";
 import { AdminAutoRefresh } from "../auto-refresh";
+import { toolLabel } from "../tool-labels";
 
 export const dynamic = "force-dynamic";
 
 type JobRow = Database["public"]["Tables"]["jobs"]["Row"];
 const STATUSES = ["all", "pending", "running", "error", "done", "cancelled"] as const;
+const STATUS_TONE = {
+  pending: "wait",
+  running: "run",
+  done: "good",
+  error: "bad",
+  cancelled: undefined,
+} as const;
 
 export default async function AdminJobsPage({
   searchParams,
@@ -53,7 +61,7 @@ export default async function AdminJobsPage({
 
   if (error) {
     return (
-      <div className="rounded-2xl bg-red-50 p-5 text-sm text-red-700">
+      <div role="alert" className={styles.alert}>
         작업 기록을 불러오지 못했어요: {error.message}
       </div>
     );
@@ -63,148 +71,116 @@ export default async function AdminJobsPage({
   const tools = Array.from(new Set((rows ?? []).map((row) => row.tool))).sort();
 
   return (
-    <div>
-      <header className="flex flex-wrap items-end justify-between gap-4">
+    <main className={styles.stack}>
+      <header className={styles.head}>
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-blue-600">
-            Operations · 7 days
-          </p>
-          <h1 className="mt-2 text-3xl font-bold tracking-[-0.03em] text-neutral-950">
-            백그라운드 작업
-          </h1>
-          <p className="mt-2 text-sm text-neutral-500">
-            실패한 단계와 자동 재시도 결과를 최근 작업부터 확인합니다.
-          </p>
+          <h1>백그라운드 작업</h1>
+          <p>최근 7일 동안 실패한 단계와 자동 재시도 결과</p>
         </div>
         <AdminAutoRefresh />
       </header>
 
-      <section className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <dl className={styles.metrics}>
         <Metric label="전체" value={summary.total} detail="최근 7일" />
-        <Metric label="진행 중" value={summary.active} detail="대기 포함" tone="blue" />
-        <Metric label="실패" value={summary.failed} detail="원인 확인 필요" tone="red" />
+        <Metric label="진행 중" value={summary.active} detail="대기 포함" />
+        <Metric label="실패" value={summary.failed} detail="원인 확인 필요" />
         <Metric
           label="자동 복구"
           value={summary.retried}
           detail={`완료 평균 ${formatDuration(summary.averageDurationMs)}`}
-          tone="green"
         />
-      </section>
+      </dl>
 
-      <section className="mt-7 flex flex-wrap items-center gap-2 rounded-2xl border border-neutral-200 bg-white p-3">
-        {STATUSES.map((item) => (
-          <Link
-            key={item}
-            href={jobFilterHref(item, tool)}
-            className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-              status === item
-                ? "bg-neutral-950 text-white"
-                : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
-            }`}
-          >
-            {statusLabel(item)}
-          </Link>
-        ))}
-        {tools.length > 0 && (
-          <form className="ml-auto flex items-center gap-2" action="/admin/jobs">
+      <section aria-label="작업 필터" className={`${styles.card} grid gap-3`}>
+        <nav aria-label="상태" className={styles.chips}>
+          {STATUSES.map((item) => (
+            <Link
+              key={item}
+              href={jobFilterHref(item, tool)}
+              aria-current={status === item ? "true" : undefined}
+              className={styles.chip}
+            >
+              {statusLabel(item)}
+            </Link>
+          ))}
+        </nav>
+        {(tools.length > 0 || tool) && (
+          <form className="flex items-end gap-2" action="/admin/jobs">
             {status !== "all" && <input type="hidden" name="status" value={status} />}
-            <label className="sr-only" htmlFor="job-tool-filter">
-              도구 필터
+            <label className={`${styles.field} flex-1 sm:max-w-xs`}>
+              도구
+              <select name="tool" defaultValue={tool}>
+                <option value="">모든 도구</option>
+                {tools.map((item) => (
+                  <option key={item} value={item}>
+                    {toolLabel(item)}
+                  </option>
+                ))}
+              </select>
             </label>
-            <select
-              id="job-tool-filter"
-              name="tool"
-              defaultValue={tool}
-              className="h-8 rounded-full border border-neutral-200 bg-white px-3 text-xs text-neutral-700"
-            >
-              <option value="">모든 도구</option>
-              {tools.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
-            <button
-              type="submit"
-              className="h-8 rounded-full bg-neutral-900 px-3 text-xs font-semibold text-white"
-            >
+            <button type="submit" className={styles.stone}>
               적용
             </button>
           </form>
         )}
       </section>
 
-      <section className="mt-4 overflow-hidden rounded-2xl border border-neutral-200 bg-white">
-        {(rows ?? []).length === 0 ? (
-          <div className="p-12 text-center text-sm text-neutral-400">
-            조건에 맞는 작업이 없어요.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[920px] text-left text-xs">
-              <thead className="border-b border-neutral-200 bg-neutral-50 text-[11px] uppercase tracking-[0.06em] text-neutral-500">
-                <tr>
-                  <Th>상태</Th>
-                  <Th>도구 / 사용자</Th>
-                  <Th>마지막 단계</Th>
-                  <Th>오류</Th>
-                  <Th>재시도</Th>
-                  <Th>처리 시간</Th>
-                  <Th>시작</Th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-100">
-                {(rows ?? []).map((job) => (
-                  <JobTableRow key={job.id} job={job} />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-      <p className="mt-3 text-[11px] text-neutral-400">
-        최대 200건을 표시합니다. 사용자 ID와 오류 메시지는 운영 점검에 필요한 범위만 노출합니다.
+      {(rows ?? []).length === 0 ? (
+        <p className={styles.empty}>조건에 맞는 작업이 없어요.</p>
+      ) : (
+        <ul className={styles.list} aria-label="작업 목록">
+          {(rows ?? []).map((job) => (
+            <JobRowItem key={job.id} job={job} />
+          ))}
+        </ul>
+      )}
+      <p className={styles.sub}>
+        최대 200건을 보여 줘요. 사용자 ID와 오류는 운영 점검에 필요한 만큼만 나와요.
       </p>
-    </div>
+    </main>
   );
 }
 
-function JobTableRow({ job }: { job: JobRow }) {
-  const duration = durationMs(job);
+function JobRowItem({ job }: { job: JobRow }) {
   const history = parseJobCheckpoints(job.checkpoint_history);
   const interrupted =
     job.status === "error" ? lastProcessingCheckpoint(job.checkpoint_history) : null;
   const stage = interrupted?.stage ?? job.checkpoint_stage;
   const progress = interrupted?.progress ?? job.checkpoint_progress;
+  const failed = job.status === "error";
   return (
-    <tr className="align-top hover:bg-neutral-50/70">
-      <td className="px-4 py-3">
-        <StatusBadge status={job.status} />
-      </td>
-      <td className="px-4 py-3">
-        <p className="font-semibold text-neutral-800">{job.tool}</p>
-        <p className="mt-1 font-mono text-[10px] text-neutral-400">{job.owner_id.slice(0, 8)}…</p>
-      </td>
-      <td className="w-[230px] px-4 py-3">
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-medium text-neutral-700">{jobStageLabel(stage)}</span>
-          <span className="tabular-nums text-neutral-400">{progress}%</span>
+    <li className={styles.row} data-cols="job">
+      <div className="min-w-0">
+        <p className="flex flex-wrap items-center gap-2">
+          <span className={styles.badge} data-tone={STATUS_TONE[job.status]}>
+            {statusLabel(job.status)}
+          </span>
+          <span className={styles.title}>{toolLabel(job.tool)}</span>
+        </p>
+        <p className={`${styles.facts} mt-1`}>
+          <time dateTime={job.created_at}>{formatDate(job.created_at)}</time>
+          <span>걸린 시간 {formatDuration(durationMs(job))}</span>
+          {job.retry_count > 0 && <span>재시도 {job.retry_count}번</span>}
+          <span>계정 {job.owner_id.slice(0, 8)}</span>
+        </p>
+      </div>
+      <div className="min-w-0">
+        <p className="flex justify-between gap-2 text-[14px]">
+          <span>{jobStageLabel(stage)}</span>
+          <span className="tabular-nums">{progress}%</span>
+        </p>
+        <div className={`${styles.progress} mt-1.5`} data-bad={failed || undefined}>
+          <div style={{ width: `${progress}%` }} />
         </div>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-neutral-100">
-          <div
-            className={`h-full rounded-full ${job.status === "error" ? "bg-red-500" : "bg-blue-600"}`}
-            style={{ width: `${progress}%` }}
-          />
-        </div>
-        {job.checkpoint_message && job.status !== "error" && (
-          <p className="mt-1.5 line-clamp-2 text-[10px] leading-4 text-neutral-400">
-            {job.checkpoint_message}
-          </p>
+        {job.checkpoint_message && !failed && (
+          <p className={`${styles.sub} mt-1.5`}>{job.checkpoint_message}</p>
         )}
         {history.length > 0 && (
-          <details className="mt-2 text-[10px] text-neutral-500">
-            <summary className="cursor-pointer">단계 이력 {history.length}개</summary>
-            <ol className="mt-2 space-y-1 border-l border-neutral-200 pl-2">
+          <details className={styles.sub}>
+            <summary className="flex min-h-11 cursor-pointer items-center">
+              단계 이력 {history.length}개
+            </summary>
+            <ol className="grid gap-1 pb-2">
               {keyedItems(history).map(({ item, key }) => (
                 <li key={key} className="flex justify-between gap-2">
                   <span>{jobStageLabel(item.stage)}</span>
@@ -216,75 +192,24 @@ function JobTableRow({ job }: { job: JobRow }) {
             </ol>
           </details>
         )}
-      </td>
-      <td className="max-w-[280px] px-4 py-3">
-        {job.status === "error" || job.retry_count > 0 ? (
-          <Link
-            href={`/admin/incidents?job=${job.id}`}
-            className="inline-flex min-h-11 items-center font-semibold text-blue-700 hover:underline"
-          >
-            오류 이력 보기
-          </Link>
-        ) : (
-          <span className="text-neutral-300">—</span>
-        )}
-      </td>
-      <td className="px-4 py-3 text-center tabular-nums text-neutral-600">{job.retry_count}</td>
-      <td className="whitespace-nowrap px-4 py-3 tabular-nums text-neutral-600">
-        {formatDuration(duration)}
-      </td>
-      <td className="whitespace-nowrap px-4 py-3 text-neutral-500">{formatDate(job.created_at)}</td>
-    </tr>
+      </div>
+      {failed || job.retry_count > 0 ? (
+        <Link href={`/admin/incidents?job=${job.id}`} className={styles.link}>
+          오류 이력 보기
+        </Link>
+      ) : null}
+    </li>
   );
 }
 
-function Metric({
-  label,
-  value,
-  detail,
-  tone = "neutral",
-}: {
-  label: string;
-  value: number;
-  detail: string;
-  tone?: "neutral" | "blue" | "red" | "green";
-}) {
-  const colors = {
-    neutral: "border-neutral-200 bg-white",
-    blue: "border-blue-200 bg-blue-50/60",
-    red: "border-red-200 bg-red-50/60",
-    green: "border-emerald-200 bg-emerald-50/60",
-  };
+function Metric({ label, value, detail }: { label: string; value: number; detail: string }) {
   return (
-    <div className={`rounded-2xl border p-4 ${colors[tone]}`}>
-      <p className="text-xs font-semibold text-neutral-500">{label}</p>
-      <p className="mt-2 text-3xl font-bold tabular-nums tracking-[-0.03em] text-neutral-950">
-        {value.toLocaleString()}
-      </p>
-      <p className="mt-1 text-[11px] text-neutral-400">{detail}</p>
+    <div className={styles.metric}>
+      <dt>{label}</dt>
+      <dd>{value.toLocaleString()}</dd>
+      <dd>{detail}</dd>
     </div>
   );
-}
-
-function StatusBadge({ status }: { status: JobRow["status"] }) {
-  const styles = {
-    pending: "bg-amber-100 text-amber-800",
-    running: "bg-blue-100 text-blue-800",
-    done: "bg-emerald-100 text-emerald-800",
-    error: "bg-red-100 text-red-800",
-    cancelled: "bg-neutral-100 text-neutral-600",
-  };
-  return (
-    <span
-      className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold ${styles[status]}`}
-    >
-      {statusLabel(status)}
-    </span>
-  );
-}
-
-function Th({ children }: { children: React.ReactNode }) {
-  return <th className="px-4 py-3 font-semibold">{children}</th>;
 }
 
 function summarize(
@@ -314,7 +239,7 @@ function durationMs(row: Pick<JobRow, "started_at" | "finished_at">): number | n
 }
 
 function formatDuration(ms: number | null): string {
-  if (ms === null) return "—";
+  if (ms === null) return "없음";
   const seconds = Math.round(ms / 1000);
   if (seconds < 60) return `${seconds}초`;
   const minutes = Math.floor(seconds / 60);

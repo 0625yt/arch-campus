@@ -7,6 +7,7 @@ import { isAdminUserId } from "@/lib/auth/admin";
 import { listAdminAiUsage } from "@/lib/data/admin-ai-usage";
 import { getMonthlyAiUsage } from "@/lib/data/ai-usage";
 import { kstDateKey } from "@/lib/kst";
+import styles from "../admin.module.css";
 
 export const dynamic = "force-dynamic";
 
@@ -56,24 +57,22 @@ export default async function AdminUsagePage({
   }
 
   return (
-    <main className="space-y-6 text-fg">
-      <header>
-        <h1 className="text-2xl font-semibold sm:text-3xl">AI 사용량과 비용</h1>
-        <p className="mt-1.5 text-sm text-fg-muted">
-          {label} · 한국 시간 기준 · 앱에 기록된 USD 추정 비용
-        </p>
+    <main className={styles.stack}>
+      <header className={styles.head}>
+        <div>
+          <h1>AI 사용량과 비용</h1>
+          <p>{label}, 한국 시간 기준으로 앱에 기록된 달러 추정 비용</p>
+        </div>
       </header>
-      <form action="/admin/usage" className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-1 text-sm font-medium">
+      <form
+        action="/admin/usage"
+        className={`${styles.card} grid items-end gap-3 sm:grid-cols-[200px_1fr_auto]`}
+      >
+        <label className={styles.field}>
           조회 월
-          <input
-            name="month"
-            type="month"
-            defaultValue={month}
-            className="min-h-11 rounded-lg border border-line bg-surface px-3 text-base"
-          />
+          <input name="month" type="month" defaultValue={month} />
         </label>
-        <label className="grid min-w-0 flex-1 gap-1 text-sm font-medium sm:max-w-sm">
+        <label className={styles.field}>
           계정 검색
           <input
             name="q"
@@ -81,19 +80,15 @@ export default async function AdminUsagePage({
             defaultValue={query}
             maxLength={120}
             placeholder="이메일, 이름 또는 계정 ID"
-            className="min-h-11 min-w-0 rounded-lg border border-line bg-surface px-3 text-base"
           />
         </label>
-        <button
-          type="submit"
-          className="min-h-11 rounded-lg bg-[var(--color-apple-action)] px-4 text-sm font-semibold text-on-accent"
-        >
+        <button type="submit" className={styles.stone}>
           조회
         </button>
       </form>
       {usage ? (
         <>
-          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <dl className={styles.metrics}>
             {[
               ["월간 추정 비용", usd.format(usage.totals.cost_usd)],
               [
@@ -106,61 +101,52 @@ export default async function AdminUsagePage({
                 `${integer.format(usage.totals.input_tokens)} / ${integer.format(usage.totals.output_tokens)}`,
               ],
             ].map(([name, value]) => (
-              <div
-                key={name}
-                className="min-w-0 rounded-xl border border-line bg-surface p-3 sm:p-4"
-              >
-                <dt className="text-xs text-fg-muted">{name}</dt>
-                <dd className="mt-1.5 break-words text-lg font-semibold tabular-nums">{value}</dd>
+              <div key={name} className={styles.metric}>
+                <dt>{name}</dt>
+                <dd>{value}</dd>
               </div>
             ))}
           </dl>
 
           {account && (
-            <section
-              aria-labelledby="account-usage"
-              className="rounded-xl border border-line bg-surface p-4"
-            >
+            <section aria-labelledby="account-usage" className={styles.card}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <h2 id="account-usage" className="font-semibold">
+                  <h2 id="account-usage" className={styles.heading}>
                     {usage.accounts.find((item) => item.id === account)?.email ?? "선택한 계정"}의
                     도구별 사용량
                   </h2>
-                  <p className="break-all text-xs text-fg-muted">{account}</p>
+                  <p className={`${styles.sub} break-all`}>{account}</p>
                 </div>
-                <Link
-                  href={href(page)}
-                  className="inline-flex min-h-11 items-center px-2 text-sm text-[var(--color-apple-action)]"
-                >
+                <Link href={href(page)} className={styles.link}>
                   상세 닫기
                 </Link>
               </div>
               {details ? (
                 <>
-                  <p className="mt-2 text-sm font-semibold">
-                    {usd.format(details.costUsd)} · {integer.format(details.calls)}건
-                  </p>
-                  <p className="mt-1 text-sm text-fg-muted">
-                    캐시 읽기 {integer.format(details.cacheReadTokens)} · 캐시 쓰기{" "}
-                    {integer.format(details.cacheCreationTokens)}
+                  <p className={`${styles.title} mt-2`}>{usd.format(details.costUsd)}</p>
+                  <p className={styles.facts}>
+                    <span>{integer.format(details.calls)}건</span>
+                    <span>캐시 읽기 {integer.format(details.cacheReadTokens)}</span>
+                    <span>캐시 쓰기 {integer.format(details.cacheCreationTokens)}</span>
                   </p>
                   {details.breakdown.length ? (
-                    <ul className="mt-3 divide-y divide-line">
+                    <ul className="mt-3 divide-y divide-[var(--color-rule)]">
                       {details.breakdown.map((tool) => (
                         <li
                           key={tool.tool}
                           className="flex flex-wrap justify-between gap-2 py-2 text-sm"
                         >
                           <span>{tool.label}</span>
-                          <span className="tabular-nums">
-                            {integer.format(tool.calls)}건 · {usd.format(tool.costUsd)}
+                          <span className={styles.facts}>
+                            <span>{integer.format(tool.calls)}건</span>
+                            <span>{usd.format(tool.costUsd)}</span>
                           </span>
                         </li>
                       ))}
                     </ul>
                   ) : (
-                    <p className="mt-2 text-sm text-fg-muted">이 달의 기록이 없어요.</p>
+                    <p className={`${styles.sub} mt-2`}>이 달의 기록이 없어요.</p>
                   )}
                 </>
               ) : (
@@ -171,72 +157,65 @@ export default async function AdminUsagePage({
             </section>
           )}
           <section aria-labelledby="usage-accounts">
-            <h2 id="usage-accounts" className="text-lg font-semibold">
+            <h2 id="usage-accounts" className={styles.heading}>
               계정별 사용량
             </h2>
-            <p className="mt-1 text-sm text-fg-muted">
-              {integer.format(usage.matching_accounts)}개 계정 · 현재 계정당 월 비용 상한{" "}
-              {budget === null ? "미설정" : usd.format(budget)}
+            <p className={styles.facts}>
+              <span>계정 {integer.format(usage.matching_accounts)}개</span>
+              <span>계정마다 한 달 상한 {budget === null ? "없음" : usd.format(budget)}</span>
             </p>
             {usage.accounts.length ? (
-              <ul className="mt-3 divide-y divide-line rounded-xl border border-line bg-surface">
+              <ul className={`${styles.list} mt-3`}>
                 {usage.accounts.map((item) => (
                   <li key={item.id}>
                     <Link
                       href={href(page, item.id)}
                       aria-current={account === item.id ? "true" : undefined}
-                      className="grid min-w-0 gap-2 px-4 py-3 hover:bg-surface-strong sm:grid-cols-[minmax(12rem,1.6fr)_0.8fr_1fr_1fr] sm:items-center sm:gap-3"
+                      className={styles.row}
+                      data-cols="account"
                     >
                       <div className="min-w-0">
-                        <p className="break-words font-medium">
+                        <p className={styles.title}>
                           {item.display_name || item.email || "이름 없는 계정"}
                         </p>
-                        <p className="break-all text-xs text-fg-muted">{item.email ?? item.id}</p>
+                        <p className={`${styles.sub} break-all`}>{item.email ?? item.id}</p>
                       </div>
-                      <p className="text-sm font-semibold tabular-nums">
-                        {usd.format(item.cost_usd)}
-                      </p>
-                      <p className="text-xs text-fg-muted">기록 {integer.format(item.calls)}건</p>
-                      <p className="text-xs tabular-nums text-fg-muted">
-                        입력 {integer.format(item.input_tokens)} · 출력{" "}
-                        {integer.format(item.output_tokens)}
+                      <p className={`${styles.title} tabular-nums`}>{usd.format(item.cost_usd)}</p>
+                      <p className={styles.facts}>
+                        <span>기록 {integer.format(item.calls)}건</span>
+                        <span>입력 {integer.format(item.input_tokens)}</span>
+                        <span>출력 {integer.format(item.output_tokens)}</span>
                       </p>
                     </Link>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="mt-3 text-sm text-fg-muted">표시할 계정이 없어요.</p>
+              <p className={`${styles.sub} mt-3`}>표시할 계정이 없어요.</p>
             )}
             {(page > 1 || page * PAGE_SIZE < usage.matching_accounts) && (
-              <nav aria-label="계정 페이지" className="mt-3 flex gap-2 text-sm">
+              <nav aria-label="계정 페이지" className={`${styles.pages} mt-3`}>
                 {page > 1 && (
-                  <Link
-                    href={href(page - 1)}
-                    className="inline-flex min-h-11 items-center rounded-lg border border-line px-3"
-                  >
+                  <Link href={href(page - 1)} className={styles.plain}>
                     이전
                   </Link>
                 )}
-                <span className="self-center px-2">{page}쪽</span>
+                <span>{page}쪽</span>
                 {page * PAGE_SIZE < usage.matching_accounts && (
-                  <Link
-                    href={href(page + 1)}
-                    className="inline-flex min-h-11 items-center rounded-lg border border-line px-3"
-                  >
+                  <Link href={href(page + 1)} className={styles.plain}>
                     다음
                   </Link>
                 )}
               </nav>
             )}
           </section>
-          <p className="text-xs leading-relaxed text-fg-muted">
-            생성·자료 챗 기록을 합산합니다. 여러 모델 호출이 한 작업에 포함될 수 있으며 공급자
-            청구서와 차이가 날 수 있어요.
+          <p className={styles.sub}>
+            생성과 자료 챗 기록을 더한 값이에요. 한 작업에 모델 호출이 여러 번 들어갈 수 있어서
+            공급자 청구서와 다를 수 있어요.
           </p>
         </>
       ) : (
-        <p role="alert" className="rounded-xl border border-line bg-surface p-4 text-sm">
+        <p role="alert" className={styles.alert}>
           AI 사용량을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.
         </p>
       )}
