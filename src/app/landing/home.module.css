@@ -3,6 +3,9 @@
  * The landing sections themselves are in landing.module.css.
  */
 .page {
+  /* The front door uses the logo blue with white words, same as clay.module.css. */
+  --color-action: #3a69e4;
+  --color-on-action: #fff;
   --ink: var(--color-landing-text-strong);
   --muted: var(--color-landing-text-muted);
   --paper: var(--color-bg);

@@ -46,7 +46,7 @@ export function TopNav({ onLanding = true }: { onLanding?: boolean }) {
           )}
           <Link
             href="/plans"
-            className={`${clay.clay} ${styles.navStart}`}
+            className={`${clay.white} ${styles.navStart}`}
             aria-current={onLanding ? undefined : "page"}
           >
             구독 및 설치
