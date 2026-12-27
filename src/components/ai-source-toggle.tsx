@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import plain from "@/components/plain.module.css";
+import form from "@/components/tool-form.module.css";
 import { preferOwnAi, useOwnAi } from "@/lib/own-ai/use-own-ai";
 import { cn } from "@/lib/utils";
 
@@ -18,12 +20,7 @@ export function AiSourceToggle({
   if (own.status === "none") return null;
   if (own.status !== "ready" && own.status !== "checking")
     return (
-      <p
-        className={cn(
-          "text-[12px] leading-[1.55] wght-450 text-[var(--color-apple-muted)]",
-          className,
-        )}
-      >
+      <p className={cn(plain.note, className)}>
         {own.status === "update" ? (
           "PC 앱을 새 버전으로 바꾸면 내 AI로 만들고 저장할 수 있어요. 앱을 껐다 켜면 업데이트가 확인돼요."
         ) : (
@@ -41,8 +38,8 @@ export function AiSourceToggle({
     );
   return (
     <fieldset disabled={disabled} className={className}>
-      <legend className="text-[12px] wght-700 text-[var(--color-apple-muted)]">만들 AI</legend>
-      <div className="mt-2 inline-flex gap-1 rounded-full bg-surface-strong p-1">
+      <legend className={form.label}>만들 AI</legend>
+      <div className={cn(plain.segments, "mt-2 mb-0!")}>
         {[
           { mine: true, label: `내 ${own.label}` },
           { mine: false, label: "arch AI" },
@@ -52,18 +49,13 @@ export function AiSourceToggle({
             type="button"
             aria-pressed={own.preferred === mine}
             onClick={() => preferOwnAi(mine)}
-            className={cn(
-              "min-h-10 rounded-full px-4 text-[13px] wght-620 transition-colors disabled:cursor-not-allowed disabled:opacity-60",
-              own.preferred === mine
-                ? "bg-white text-[var(--color-apple-ink)] shadow-sm"
-                : "text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]",
-            )}
+            className="disabled:cursor-not-allowed disabled:opacity-60"
           >
             {label}
           </button>
         ))}
       </div>
-      <p className="mt-2 text-[11.5px] leading-[1.5] wght-450 text-[var(--color-apple-muted)]">
+      <p className={cn(plain.note, "mt-2!")}>
         {own.checking
           ? "내 AI 연결을 확인하고 있어요. 잠깐만 기다려 주세요."
           : own.preferred

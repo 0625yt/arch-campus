@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AiSourceToggle } from "@/components/ai-source-toggle";
 import { readChatResponse } from "@/lib/chat-client";
@@ -348,7 +349,7 @@ export function ChatPanel({
       <button
         type="button"
         aria-label="자료 챗 닫기"
-        className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm md:hidden print:hidden"
+        className="fixed inset-0 z-40 bg-black/30 dark-dim backdrop-blur-sm md:hidden print:hidden"
         onClick={onClose}
       />
 
@@ -358,17 +359,17 @@ export function ChatPanel({
           데스크탑(md↑)에선 sidebar fixed라 무관. */}
       <aside
         className="fixed inset-x-0 top-0 z-50 flex h-dvh flex-col bg-white md:inset-y-0 md:right-0 md:left-auto md:h-auto md:w-[380px] md:border-l md:border-[var(--color-apple-hairline)] md:shadow-xl print:hidden"
+        data-elevated
         aria-label="자료 챗"
       >
-        <header className="border-b border-[var(--color-apple-hairline)] px-5 py-3.5">
+        <header className="border-b border-line px-5 py-3.5">
           <div className="flex items-start justify-between">
             <div className="min-w-0">
-              <p className="text-[11px] wght-560 text-[var(--color-apple-muted)]">
+              <p className="text-[16px] wght-560 text-[var(--color-apple-muted)]">
                 이 자료 같이 보기
               </p>
               <h2
-                className="mt-0.5 truncate text-[14px] wght-620 text-[var(--color-apple-ink)]"
-                style={{ letterSpacing: "-0.012em" }}
+                className="mt-0.5 break-keep [overflow-wrap:anywhere] text-[16px] wght-620 text-[var(--color-apple-ink)]"
                 title={materialTitle}
               >
                 {materialTitle}
@@ -377,10 +378,10 @@ export function ChatPanel({
             <button
               type="button"
               onClick={onClose}
-              className="ml-3 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-surface,#f5f5f7)] hover:text-[var(--color-apple-ink)]"
+              className="ml-3 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-surface,#f5f5f7)] hover:text-[var(--color-apple-ink)]"
               aria-label="닫기"
             >
-              ✕
+              <X size={18} aria-hidden />
             </button>
           </div>
           <fieldset disabled={busy} className="mt-2 flex justify-end disabled:opacity-50">
@@ -397,10 +398,7 @@ export function ChatPanel({
 
         <div ref={scrollRef} className="flex-1 overflow-y-auto px-5 py-4">
           {!hydrated && (
-            <p
-              className="mt-8 text-center text-[12px] wght-450 text-[var(--color-apple-muted)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
+            <p className="mt-8 text-center text-[16px] wght-450 text-[var(--color-apple-muted)]">
               불러오는 중…
             </p>
           )}
@@ -415,13 +413,13 @@ export function ChatPanel({
             />
           )}
           {answering && !pendingAssistant && (
-            <p role="status" className="mt-4 text-[12px] text-[var(--color-apple-muted)]">
+            <p role="status" className="mt-4 text-[16px] text-[var(--color-apple-muted)]">
               {ownTask ? ownAiStageLabel(ownTask) : "자료를 살펴보고 있어요…"}
               {ownTask && (
                 <button
                   type="button"
                   onClick={() => cancelOwnAiTask(ownTask.id)}
-                  className="ml-2 min-h-10 px-1 wght-560 text-[var(--color-apple-action)]"
+                  className="ml-2 min-h-11 px-1 wght-560 text-[var(--color-apple-action)]"
                 >
                   취소
                 </button>
@@ -435,12 +433,7 @@ export function ChatPanel({
             role="alert"
             className="border-t border-[var(--color-apple-hairline)] bg-[var(--color-urgent)]/5 px-5 py-2"
           >
-            <p
-              className="text-[12px] wght-450 text-[var(--color-urgent-strong)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              {error}
-            </p>
+            <p className="text-[16px] wght-450 text-[var(--color-urgent-strong)]">{error}</p>
           </div>
         )}
 

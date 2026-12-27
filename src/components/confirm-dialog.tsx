@@ -34,7 +34,8 @@ export function ConfirmDialog({
   title: string;
   description?: string;
   confirmLabel?: string;
-  cancelLabel?: string;
+  /** null leaves only the confirm button, for something to read. */
+  cancelLabel?: string | null;
   destructive?: boolean;
   focusCancel?: boolean;
   onConfirm: () => Promise<void> | void;
@@ -68,10 +69,7 @@ export function ConfirmDialog({
     <Modal open={open} onClose={busy ? () => {} : onClose} title={title}>
       <div className="flex flex-col gap-5">
         {description && (
-          <p
-            className="whitespace-pre-wrap text-[14px] wght-450 leading-[1.55] text-[var(--color-apple-muted)] wrap-anywhere"
-            style={{ letterSpacing: "-0.011em" }}
-          >
+          <p className="whitespace-pre-wrap text-[16px] wght-450 leading-[1.55] text-[var(--color-apple-muted)] wrap-anywhere">
             {description}
           </p>
         )}
@@ -84,15 +82,17 @@ export function ConfirmDialog({
           모바일 한 손 사용 시 primary가 위에 와야 엄지 닿기 좋음.
         */}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button
-            ref={cancelRef}
-            type="button"
-            onClick={onClose}
-            disabled={busy}
-            className="inline-flex min-h-[44px] items-center justify-center rounded-full px-5 text-[13.5px] wght-560 text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] disabled:opacity-50 sm:min-h-[36px]"
-          >
-            {cancelLabel}
-          </button>
+          {cancelLabel !== null && (
+            <button
+              ref={cancelRef}
+              type="button"
+              onClick={onClose}
+              disabled={busy}
+              className="inline-flex min-h-[44px] items-center justify-center rounded-[16px] px-5 text-[16px] wght-560 text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] disabled:opacity-50"
+            >
+              {cancelLabel}
+            </button>
+          )}
           <button
             ref={confirmRef}
             type="button"
@@ -100,8 +100,8 @@ export function ConfirmDialog({
             disabled={busy}
             className={
               destructive
-                ? "inline-flex min-h-[44px] items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--color-apple-coral)_86%,#2a2a2a)] px-5 text-[13.5px] wght-620 text-white shadow-[0_1px_2px_color-mix(in_srgb,var(--color-apple-coral)_18%,transparent),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all hover:-translate-y-px hover:shadow-[0_4px_12px_-2px_color-mix(in_srgb,var(--color-apple-coral)_35%,transparent)] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:transform-none sm:min-h-[36px]"
-                : "inline-flex min-h-[44px] items-center justify-center rounded-full bg-accent px-5 text-[13.5px] wght-620 text-on-accent shadow-[0_1px_2px_rgba(0,0,0,0.18),inset_0_1px_0_rgba(255,255,255,0.18)] transition-all hover:-translate-y-px hover:shadow-[0_4px_12px_-2px_rgba(0,0,0,0.28)] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:transform-none sm:min-h-[36px]"
+                ? "inline-flex min-h-[44px] items-center justify-center rounded-[16px] bg-[color-mix(in_srgb,var(--color-apple-coral)_86%,#2a2a2a)] px-5 text-[15px] wght-620 text-white transition-all disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:transform-none"
+                : "inline-flex min-h-[44px] items-center justify-center rounded-[16px] bg-action px-5 text-[15px] wght-620 text-on-action transition-all disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:transform-none"
             }
           >
             {busy ? "진행 중…" : confirmLabel}

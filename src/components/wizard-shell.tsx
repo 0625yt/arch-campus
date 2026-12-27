@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import form from "@/components/tool-form.module.css";
 import { WATERMARK } from "@/lib/watermark";
 import { AI_DRAFT_NOTICE } from "@/lib/wizard-limits";
 
@@ -15,10 +16,10 @@ import { AI_DRAFT_NOTICE } from "@/lib/wizard-limits";
 export function WizardWatermark({ modelText }: { modelText?: string | null }) {
   const safe = modelText?.includes(WATERMARK)
     ? modelText
-    : `${WATERMARK} 본인이 다시 검토·수정해야 학습이 완성돼요.`;
+    : `${WATERMARK} 본인이 다시 검토하고 고쳐야 학습이 완성돼요.`;
   return (
     <p
-      className="mt-2 text-[11px] wght-450 italic leading-[1.55] text-[var(--color-apple-muted)]"
+      className="mt-2 text-[13px] wght-450 leading-[1.55] text-[var(--color-apple-muted)]"
       style={{ letterSpacing: "-0.012em" }}
     >
       {safe}
@@ -62,8 +63,7 @@ export function RewriteInOwnWordsButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="min-h-12 rounded-full bg-accent px-6 text-[15px] wght-620 text-on-accent transition-all hover:-translate-y-px hover:shadow-[0_8px_20px_-6px_rgba(0,0,0,0.3)] active:translate-y-0 disabled:cursor-not-allowed disabled:bg-[var(--color-apple-hairline)] disabled:text-[var(--color-apple-muted)] disabled:hover:translate-y-0 disabled:hover:shadow-none"
-      style={{ letterSpacing: "-0.012em" }}
+      className={`${form.go} min-h-[62px] w-full text-[19px] sm:w-auto sm:px-10`}
     >
       {disabled && busyLabel ? busyLabel : "내 표현으로 다시 쓰기"}
     </button>

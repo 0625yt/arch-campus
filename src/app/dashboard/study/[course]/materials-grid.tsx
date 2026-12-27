@@ -1,20 +1,13 @@
 "use client";
 
-import {
-  Check,
-  CheckCheck,
-  ChevronRight,
-  FileText,
-  LoaderCircle,
-  Plus,
-  Search,
-  X,
-} from "lucide-react";
+import { Check, CheckCheck, ChevronRight, FileText, Plus, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { pingSidebarCourses } from "@/components/sidebar";
+import { SoftLoader } from "@/components/soft-loader";
+import form from "@/components/tool-form.module.css";
 import { clientErrorMessage } from "@/lib/client-error";
 import type { CourseMaterialItem } from "@/lib/data/materials";
 import { useActiveJobs } from "@/lib/hooks/use-active-jobs";
@@ -289,7 +282,7 @@ export function MaterialsGrid({
               {allowPeriodActions && (
                 <select
                   aria-label="선택 자료 이동"
-                  className="min-h-11 rounded-lg border border-line bg-transparent px-2 text-xs text-fg"
+                  className={form.field}
                   value=""
                   disabled={selected.size === 0 || moving}
                   onChange={(event) => {
@@ -452,7 +445,9 @@ function CardInner({
           </span>
           <span>{TYPE_LABEL[material.type]}</span>
           {material.pageCount != null && <span>{material.pageCount}쪽</span>}
-          <time dateTime={material.uploadedAt}>{formatRelative(material.uploadedAt)}</time>
+          <time dateTime={material.uploadedAt} suppressHydrationWarning>
+            {formatRelative(material.uploadedAt)}
+          </time>
         </span>
       </span>
       {!selectMode && (
@@ -472,7 +467,7 @@ function PendingCard({ title }: { title: string }) {
   return (
     <div aria-busy="true" className={styles.pendingCard}>
       <div className={styles.pendingLabel}>
-        <LoaderCircle size={17} aria-hidden /> 생성 중
+        <SoftLoader size={17} /> 생성 중
       </div>
       <h3>{title}</h3>
       <p>자료를 분석하고 있어요</p>

@@ -230,7 +230,7 @@ test("녹음하면서 표시한 곳이 끝낸 뒤에도 남는다", async ({ pag
     for (const track of fakeMic.getTracks()) track.stop();
   });
   await expect(page.getByText(/마이크 연결이 끊겨서/)).toBeVisible();
-  await expect(page.getByText(/00:0[3-9] · 중요 표시 2개/)).toBeVisible();
+  await expect(page.getByText("녹음을 마쳤어요, 중요 표시 2개")).toBeVisible();
   await expect(page.getByText(/동안 마이크가 멈춰 있었어요/)).toBeVisible();
   await expect(page.getByLabel("방금 녹음 들어 보기")).toBeVisible();
 });

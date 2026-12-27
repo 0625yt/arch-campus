@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AiSourceToggle } from "@/components/ai-source-toggle";
 import { OperationReport } from "@/components/operation-report";
+import plain from "@/components/plain.module.css";
+import { SoftLoader } from "@/components/soft-loader";
 import { clientErrorMessage } from "@/lib/client-error";
 import { useJob } from "@/lib/hooks/use-job";
 import type { SummaryStyle } from "@/lib/material-policy";
@@ -126,7 +128,7 @@ export function SummarizeNowButton({
           : job?.status === "done"
             ? "요약 다시 만들기"
             : job?.status === "error" || pollError
-              ? "요약 실패 — 다시 시도"
+              ? "요약 다시 시도"
               : "요약 만드는 중… 다른 메뉴 가도 돼요";
 
   const errorMsg =
@@ -134,25 +136,27 @@ export function SummarizeNowButton({
 
   return (
     <div className="flex flex-col items-center gap-2">
-      <AiSourceToggle disabled={isRunning} className="mb-2 max-w-[460px] text-center" />
+      <AiSourceToggle
+        disabled={isRunning}
+        className="mb-2 max-w-[460px] text-center [&>div]:mx-auto"
+      />
       <button
         type="button"
         onClick={handle}
         disabled={Boolean(isRunning) || ownAi.checking}
-        className="inline-flex h-[44px] items-center gap-2 rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-on-accent transition-all hover:bg-[var(--color-apple-action-hover)] active:scale-[0.97] disabled:opacity-60"
-        style={{ letterSpacing: "-0.012em" }}
+        className={plain.main}
       >
         {isRunning && <Spinner />}
         {label}
       </button>
       {isError && errorMsg && (
-        <p className="text-[12px] wght-450 text-[var(--color-urgent-strong)]">{errorMsg}</p>
+        <p className="text-[16px] wght-450 text-[var(--color-urgent-strong)]">{errorMsg}</p>
       )}
       {ownError && ownTask && (
         <button
           type="button"
           onClick={() => retryOwnAiTask(ownTask.id)}
-          className="min-h-10 px-3 text-[12.5px] wght-560 text-[var(--color-apple-action)]"
+          className={plain.plainButton}
         >
           하던 작업 이어서 하기
         </button>
@@ -162,23 +166,20 @@ export function SummarizeNowButton({
       )}
       {ownRunning && ownTask && (
         <>
-          <p className="text-[12px] wght-450 text-[var(--color-apple-muted)]">
+          <p className="text-[16px] wght-450 text-[var(--color-apple-muted)]">
             다른 메뉴로 가도 이어져요. 앱은 켜 두세요.
           </p>
           <button
             type="button"
             onClick={() => cancelOwnAiTask(ownTask.id)}
-            className="min-h-10 px-3 text-[12.5px] wght-560 text-[var(--color-apple-action)]"
+            className={plain.plainButton}
           >
             취소
           </button>
         </>
       )}
       {isRunning && !ownRunning && (
-        <p
-          className="text-[12px] wght-450 text-[var(--color-apple-muted)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+        <p className="text-[16px] wght-450 text-[var(--color-apple-muted)]">
           백그라운드에서 진행 중이에요. 이 페이지를 떠나도 이어집니다.
         </p>
       )}
@@ -187,11 +188,5 @@ export function SummarizeNowButton({
 }
 
 function Spinner() {
-  return (
-    <span
-      role="status"
-      aria-label="진행 중"
-      className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-[1.5px] border-white/40 border-t-white"
-    />
-  );
+  return <SoftLoader size={14} label="진행 중" />;
 }

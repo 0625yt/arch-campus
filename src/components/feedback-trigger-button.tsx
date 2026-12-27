@@ -28,10 +28,9 @@ export function FeedbackTriggerButton({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`spring-press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--color-apple-hairline)] bg-white px-3 text-[11.5px] wght-450 text-[var(--color-apple-muted)] transition-colors hover:border-[var(--color-apple-action)]/40 hover:text-[var(--color-apple-action)] ${className}`}
-        style={{ letterSpacing: 0 }}
+        className={`spring-press inline-flex min-h-11 items-center gap-1.5 text-[14px] tracking-[-0.02em] wght-500 text-sub hover:text-fg ${className}`}
       >
-        <MessageCircle aria-hidden size={14} strokeWidth={1.8} />
+        <MessageCircle aria-hidden size={17} strokeWidth={1.9} />
         {label}
       </button>
       {open && (

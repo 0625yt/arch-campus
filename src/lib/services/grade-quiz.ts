@@ -245,7 +245,7 @@ function gradeShortAnswer(
       gradingNote: correct
         ? `${requiredSlots.length}개 모두 맞았어요.`
         : matchedParts.length > 0
-          ? `맞은 답: ${matchedParts.join(", ")} · 빠진 답: ${missingParts.join(", ")}`
+          ? `맞은 답: ${matchedParts.join(", ")}, 빠진 답: ${missingParts.join(", ")}`
           : `정답 ${requiredSlots.length}개를 모두 놓쳤어요: ${missingParts.join(", ")}`,
       whyWrong: correct
         ? undefined

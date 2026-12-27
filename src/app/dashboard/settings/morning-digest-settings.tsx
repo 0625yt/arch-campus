@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import styles from "@/components/plain.module.css";
 import { clientErrorMessage } from "@/lib/client-error";
 
 const HOURS = [6, 7, 8, 9, 10, 11];
@@ -52,11 +53,11 @@ export function MorningDigestSettings() {
 
   if (!value && !error) return null;
   return (
-    <div className="mt-5 border-t border-[var(--color-apple-hairline)] pt-5">
+    <div className="mt-6">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-[15px] wght-600 text-[var(--color-apple-ink)]">아침 한 줄 알림</h3>
-          <p className="mt-1 break-keep text-[12.5px] leading-[1.6] text-[var(--color-apple-muted)]">
+          <h3 className={styles.name}>아침 한 줄 알림</h3>
+          <p className={styles.sub}>
             {value?.available === false
               ? "아침 알림을 준비 중이에요. 준비가 끝나면 여기에서 켤 수 있어요"
               : "오늘 복습할 문제 수와 이틀 안의 마감을 하루 한 번 알려 드려요"}
@@ -71,7 +72,7 @@ export function MorningDigestSettings() {
             disabled={busy}
             onClick={() => save({ enabled: !value.enabled, hour: value.hour })}
             className={`relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors disabled:opacity-50 ${
-              value.enabled ? "bg-[var(--color-apple-action)]" : "bg-[#e5e5ea]"
+              value.enabled ? "bg-action" : "bg-fg/15"
             }`}
           >
             <span
@@ -83,13 +84,13 @@ export function MorningDigestSettings() {
         )}
       </div>
       {value?.available && value.enabled && (
-        <label className="mt-3 flex min-h-11 items-center gap-3 text-[13px] text-[var(--color-apple-ink)]">
+        <label className="mt-3 flex min-h-11 items-center gap-3 text-[16px] text-fg">
           받을 시각
           <select
             value={value.hour}
             disabled={busy}
             onChange={(event) => save({ enabled: true, hour: Number(event.target.value) })}
-            className="min-h-11 rounded-[10px] border border-[var(--color-apple-hairline)] bg-white px-3 text-[13px]"
+            className="min-h-12 rounded-[17px] bg-group px-4 text-[16px]"
           >
             {HOURS.map((hour) => (
               <option key={hour} value={hour}>
@@ -100,12 +101,12 @@ export function MorningDigestSettings() {
         </label>
       )}
       {value?.available && value.enabled && (
-        <p className="mt-2 text-[11px] leading-[1.5] text-[var(--color-apple-muted)]">
+        <p className={styles.note}>
           복습도 마감도 없는 날은 보내지 않아요. 잠금 화면에는 개수만 보여요
         </p>
       )}
       {error && (
-        <p role="alert" className="mt-3 text-[12px] text-[var(--color-urgent-strong)]">
+        <p role="alert" className={styles.alert}>
           {error}
         </p>
       )}

@@ -59,10 +59,7 @@
   display: grid;
   gap: 8px;
   border-radius: 18px;
-  border: 1px solid var(--glass-border);
-  background: var(--glass-bg);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: blur(24px) saturate(170%);
+  background: var(--color-group);
   padding: 16px 19px;
   transition:
     background-color 160ms,
@@ -138,10 +135,7 @@
   align-items: flex-start;
   gap: 6px;
   border-radius: 18px;
-  border: 1px solid var(--glass-border);
-  background: var(--glass-bg);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: blur(24px) saturate(170%);
+  background: var(--color-group);
   padding: 17px 19px 11px;
 }
 

@@ -4,10 +4,12 @@ import { CalendarPlus, Download, FileUp, Link2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Modal } from "@/components/modal";
+import plain from "@/components/plain.module.css";
+import form from "@/components/tool-form.module.css";
 import { clientErrorMessage } from "@/lib/client-error";
 
 const rowClass =
-  "flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-sm wght-560 text-fg hover:bg-surface-strong";
+  "flex min-h-12 w-full items-center gap-3 rounded-[16px] px-3 text-left text-sm wght-560 text-fg hover:bg-surface-strong";
 
 export function CalendarLinksDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [subscription, setSubscription] = useState(false);
@@ -79,7 +81,7 @@ export function CalendarLinksDialog({ open, onClose }: { open: boolean; onClose:
     <Modal
       open={open}
       onClose={close}
-      title={subscription ? "외부 캘린더 구독" : "가져오기·연동"}
+      title={subscription ? "외부 캘린더 구독" : "가져오기"}
       initialFocus="dialog"
       size="sm"
     >
@@ -92,7 +94,7 @@ export function CalendarLinksDialog({ open, onClose }: { open: boolean; onClose:
             <FileUp size={19} aria-hidden /> 강의계획서에서 일정 가져오기
           </Link>
           <button type="button" onClick={() => setSubscription(true)} className={rowClass}>
-            <Link2 size={19} aria-hidden /> Google·Apple 캘린더에 연결
+            <Link2 size={19} aria-hidden /> Google, Apple 캘린더에 연결
           </button>
           <a href="/api/export/calendar" download className={rowClass}>
             <Download size={19} aria-hidden /> 일정 파일 내려받기 (.ics)
@@ -120,12 +122,12 @@ export function CalendarLinksDialog({ open, onClose }: { open: boolean; onClose:
                       value={address}
                       readOnly
                       onFocus={(event) => event.currentTarget.select()}
-                      className="mt-1 block w-full rounded-lg border border-line px-3 py-2 text-base font-normal text-fg"
+                      className={`${form.field} mt-1 w-full`}
                     />
                   </label>
                   <button
                     type="button"
-                    className="min-h-11 rounded-lg bg-[var(--color-apple-action)] px-4 font-semibold text-on-accent"
+                    className={plain.main}
                     onClick={async () => {
                       try {
                         await navigator.clipboard.writeText(address);
@@ -148,18 +150,18 @@ export function CalendarLinksDialog({ open, onClose }: { open: boolean; onClose:
                     type="button"
                     onClick={() => void change("POST")}
                     disabled={loading}
-                    className="min-h-11 rounded-lg bg-[var(--color-apple-action)] px-4 font-semibold text-on-accent disabled:opacity-60"
+                    className={plain.main}
                   >
                     {issuedAt ? "새 주소 발급" : "구독 주소 만들기"}
                   </button>
                 </>
               )}
-              <div className="grid gap-2 rounded-lg bg-surface-strong p-3 text-fg">
+              <div className="grid gap-2 rounded-[16px] bg-surface-strong p-3 text-fg">
                 <p>
-                  <strong>Google Calendar</strong> · 컴퓨터에서 다른 캘린더 → URL로 추가
+                  <strong>Google Calendar</strong>: 컴퓨터에서 “다른 캘린더”의 “URL로 추가”
                 </p>
                 <p>
-                  <strong>Apple 캘린더</strong> · 캘린더 → 캘린더 추가 → 구독 캘린더 추가
+                  <strong>Apple 캘린더</strong>: “캘린더 추가”의 “구독 캘린더 추가”
                 </p>
               </div>
               {issuedAt && (
@@ -167,7 +169,7 @@ export function CalendarLinksDialog({ open, onClose }: { open: boolean; onClose:
                   type="button"
                   onClick={() => void change("DELETE")}
                   disabled={loading}
-                  className="min-h-11 rounded-lg px-3 text-[var(--color-urgent-strong)] hover:bg-surface-strong disabled:opacity-60"
+                  className="min-h-11 rounded-[16px] px-3 text-[var(--color-urgent-strong)] hover:bg-surface-strong disabled:opacity-60"
                 >
                   구독 해제
                 </button>

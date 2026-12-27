@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppleShell } from "@/components/apple-shell";
-import { PageHeader } from "@/components/page-header";
+import { BackLink, PageHeader } from "@/components/page-header";
 import { StudyWorkspacePanel } from "@/components/study-workspace";
 import { tryGetOwnerId } from "@/lib/auth";
 
@@ -12,14 +11,11 @@ export default async function StudyPlansPage() {
   return (
     <AppleShell>
       <header className="mb-6">
-        <Link href="/dashboard/today" className="text-[13px] text-[var(--color-apple-muted)]">
-          ← 오늘의 공부
-        </Link>
+        <BackLink href="/dashboard/study" label="공부" />
         <PageHeader
-          className="mt-4"
-          eyebrow="시험까지, 한 번에 한 과목씩"
+          className="mt-3"
           title="시험 준비실"
-          description="시험 범위와 자료를 묶고, 오늘 가능한 시간만큼 공부하세요. 끝낸 내용과 미룬 내용은 다음 계획에 이어져요"
+          description="시험 범위와 자료를 묶고 오늘 할 수 있는 만큼만 공부해요. 미룬 내용은 다음 계획으로 이어져요"
         />
       </header>
       <StudyWorkspacePanel />

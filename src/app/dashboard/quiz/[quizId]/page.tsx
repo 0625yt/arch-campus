@@ -34,11 +34,10 @@ export default async function QuizSolvePage({ params }: { params: Promise<{ quiz
         {quiz.examReport && (
           <section
             aria-label="시험 대비 범위"
-            className="mb-8 rounded-xl border border-black/10 p-5 text-sm leading-relaxed"
+            className="mb-8 rounded-[20px] border-black/10 p-5 text-sm leading-relaxed bg-group"
           >
             <h2 className="mb-2 text-xl font-semibold">
-              시험 대비 연습 · {quiz.examReport.generatedPoints}/{quiz.examReport.totalPoints}점
-              범위
+              시험 대비 연습, {quiz.examReport.generatedPoints}/{quiz.examReport.totalPoints}점 범위
             </h2>
             <p>
               배점은 교수님 안내의 문항별 배점입니다. 연습 채점 결과는 교수님의 공식 점수와
@@ -50,7 +49,7 @@ export default async function QuizSolvePage({ params }: { params: Promise<{ quiz
                 <ul className="list-disc pl-5">
                   {quiz.examReport.missing.map((i) => (
                     <li key={i.number}>
-                      {i.number}번 {i.label} ({i.points}점) · {i.reason ?? "자료 확인 필요"} ·{" "}
+                      {i.number}번 {i.label} ({i.points}점), {i.reason ?? "자료 확인 필요"},{" "}
                       {i.sourceRequirement}
                     </li>
                   ))}
@@ -63,7 +62,7 @@ export default async function QuizSolvePage({ params }: { params: Promise<{ quiz
           quiz={quiz}
           practiceNotes={
             quiz.examReport ? (
-              <details className="mb-5 rounded-xl border border-black/10 p-4 text-sm leading-relaxed">
+              <details className="mb-5 rounded-[20px] border-black/10 p-4 text-sm leading-relaxed bg-group">
                 <summary className="cursor-pointer py-2 font-medium">
                   깊이 공부할 내용과 답안 점검 기준 보기
                 </summary>
@@ -73,7 +72,7 @@ export default async function QuizSolvePage({ params }: { params: Promise<{ quiz
                   .map((q) => (
                     <div key={q.id} className="mt-4 border-t border-black/10 pt-4">
                       <h3 className="font-semibold">
-                        {q.exam?.number}번 · {q.exam?.label}
+                        {q.exam?.number}번 {q.exam?.label}
                       </h3>
                       <ul className="my-2 list-disc pl-5">
                         {q.exam?.focus.map((f) => (
@@ -93,7 +92,7 @@ export default async function QuizSolvePage({ params }: { params: Promise<{ quiz
                             href={`/dashboard/study/${quiz.courseId}/${s.id}`}
                           >
                             {s.title}
-                            {s.page ? ` · ${s.page}쪽` : ""}
+                            {s.page ? `, ${s.page}쪽` : ""}
                           </Link>
                           <br />
                           <q>{s.quote}</q>

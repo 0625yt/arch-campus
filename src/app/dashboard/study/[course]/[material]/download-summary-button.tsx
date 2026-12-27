@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
+import { tell } from "@/components/ask";
 
 /**
  * 요약을 PDF로 저장 — window.print() 기반.
@@ -26,7 +27,7 @@ export function DownloadSummaryButton({
     if (typeof window === "undefined") return;
     const target = document.querySelector<HTMLElement>(".arch-print-target");
     if (!target) {
-      window.alert("요약 영역을 찾지 못했어요. 페이지를 새로고침한 뒤 다시 시도해주세요.");
+      void tell("요약을 찾지 못했어요", "페이지를 새로고침한 뒤 다시 시도해 주세요.");
       return;
     }
 
@@ -63,12 +64,11 @@ export function DownloadSummaryButton({
       onClick={handle}
       className={
         className ??
-        "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--color-apple-hairline)] bg-white px-3 text-[12px] wght-560 text-[var(--color-apple-ink)] hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-action)]"
+        "inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap text-[16px] tracking-[-0.02em] wght-560 text-fg"
       }
-      style={{ letterSpacing: "-0.012em" }}
       aria-label="요약을 PDF로 저장"
     >
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
         <title>아이콘</title>
         <path
           d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"

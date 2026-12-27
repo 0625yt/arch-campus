@@ -51,15 +51,15 @@ test("오늘 복습: 섞인 보기로 다시 풀고, 비슷한 새 문제를 만
   await expect(page.getByText("시험 범위")).toBeVisible();
 
   // Labels follow screen position even though the options are shuffled.
-  const labels = page.locator("label:has(input[type=radio]) > span.wght-620");
-  await expect(labels).toHaveText(["A.", "B.", "C.", "D."]);
+  const labels = page.locator("label:has(input[type=radio]) > b");
+  await expect(labels).toHaveText(["A", "B", "C", "D"]);
 
   // Twins are made only on tap.
   expect(twinCalls).toBe(0);
   await page.getByRole("button", { name: "비슷한 새 문제 1개 만들기" }).click();
   await expect.poll(() => twinCalls).toBe(1);
 
-  await page.getByText("나머지가 같은 두 수가 반드시 있다").click();
+  await page.getByRole("radio", { name: /나머지가 같은 두 수가 반드시 있다/ }).check();
   await page.getByRole("button", { name: "확인", exact: true }).click();
   await expect(page.getByRole("button", { name: "결과 보기" })).toBeVisible();
   await page.getByRole("button", { name: "결과 보기" }).click();
@@ -68,7 +68,7 @@ test("오늘 복습: 섞인 보기로 다시 풀고, 비슷한 새 문제를 만
   await expect(next).toHaveAttribute("href", "/dashboard/review/today");
   // In today's session a miss comes back tomorrow, so no instant "오답만 다시 풀기".
   await expect(page.getByRole("link", { name: /오답 .*다시 풀기/ })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /비슷한 새 문제 · 이산수학 5장/ })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: /비슷한 새 문제 이산수학 5장/ })).toHaveAttribute(
     "href",
     `/dashboard/review/today?block=${encodeURIComponent("twin:00000000-0000-4000-8000-0000000000e2")}`,
   );

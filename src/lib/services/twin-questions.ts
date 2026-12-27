@@ -320,7 +320,7 @@ async function makeTwinQuiz(
   const first = group[0];
   const title =
     new Set(group.map((o) => o.item.quizTitle)).size === 1
-      ? `비슷한 새 문제 · ${first.item.quizTitle}`.slice(0, 200)
+      ? `비슷한 새 문제, ${first.item.quizTitle}`.slice(0, 200)
       : `비슷한 새 문제 ${shipped.length}개`;
   const { data: quiz, error } = await admin
     .from("quizzes")
