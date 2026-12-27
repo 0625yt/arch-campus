@@ -1,0 +1,937 @@
+/*
+ * The landing page: white paper, and the clay arch of the app as the only thing with a body.
+ * Colours, the bar and the footer are in home.module.css. Rules: docs/design/SOFT-MOTION.md.
+ */
+
+/* Type */
+.headline {
+  font-size: clamp(32px, 4.6vw, 54px);
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 1.16;
+  text-wrap: balance;
+  word-break: keep-all;
+}
+.lede {
+  max-width: 32em;
+  color: var(--muted);
+  font-size: clamp(17px, 1.6vw, 20px);
+  letter-spacing: -0.025em;
+  line-height: 1.55;
+  text-wrap: balance;
+  word-break: keep-all;
+}
+.sectionHead {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  text-align: center;
+}
+.ctaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+}
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 58px;
+  padding: 0 30px;
+  border-radius: 22px;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+.textLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 48px;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 560;
+  letter-spacing: -0.03em;
+}
+.textLink svg {
+  color: var(--muted);
+}
+.inlineLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 6px;
+  color: var(--ink);
+  font-weight: 620;
+}
+
+/* Hero: a day, built stone by stone */
+.hero {
+  display: grid;
+  justify-items: center;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 10px 20px 0;
+  text-align: center;
+}
+.heroCopy {
+  display: grid;
+  justify-items: center;
+}
+.kicker {
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 560;
+  letter-spacing: -0.03em;
+}
+.hero h1 {
+  margin: 8px 0 14px;
+  font-size: clamp(36px, 5vw, 64px);
+  font-weight: 740;
+  letter-spacing: -0.058em;
+  line-height: 1.12;
+  word-break: keep-all;
+}
+.hero .ctaRow {
+  justify-content: center;
+  margin-top: 24px;
+}
+.heroNote {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 14px;
+  letter-spacing: -0.02em;
+  line-height: 21px;
+  text-wrap: balance;
+  word-break: keep-all;
+}
+/* --q is the width of the square render; the box shows only the part with the arch in it. */
+.heroArch {
+  --q: min(112vw, 62svh, 560px);
+  position: relative;
+  width: calc(var(--wide) * var(--q));
+  height: calc(var(--high) * var(--q) + 26px);
+  -webkit-tap-highlight-color: transparent;
+}
+.heroArch > div {
+  position: absolute;
+  top: calc(var(--top) * var(--q) * -1);
+  left: calc(var(--left) * var(--q) * -1);
+  width: var(--q);
+  aspect-ratio: 1;
+}
+.heroArch img {
+  position: absolute;
+  max-width: none;
+  height: auto;
+}
+.heroArch .heroShadow {
+  inset: 0;
+  width: 100%;
+  opacity: 0.75;
+  animation: appear 900ms ease backwards;
+}
+.heroStone {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: drop 560ms cubic-bezier(0.2, 1.25, 0.4, 1) calc(120ms + var(--i) * 90ms) backwards;
+}
+.heroFace {
+  display: flex;
+  position: absolute;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  translate: -50% -50%;
+  cursor: default;
+  letter-spacing: -0.06em;
+  line-height: 1.16;
+  pointer-events: auto;
+  user-select: none;
+  white-space: nowrap;
+}
+.heroFace::after {
+  position: absolute;
+  inset: calc(var(--q) * -0.022);
+  content: "";
+}
+.heroFace small {
+  font-size: calc(var(--q) * 0.0276);
+  font-weight: 560;
+  letter-spacing: -0.03em;
+  line-height: 1.35;
+}
+.heroFace b {
+  font-size: calc(var(--q) * 0.04);
+  font-weight: 760;
+}
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-54px - var(--i) * 8px));
+  }
+  35% {
+    opacity: 1;
+  }
+}
+@keyframes appear {
+  from,
+  40% {
+    opacity: 0;
+  }
+}
+
+/* Three ways to start */
+.start,
+.compare,
+.promise {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: clamp(96px, 13vw, 160px) 20px 0;
+}
+.paths {
+  display: grid;
+  gap: 14px;
+  margin: 36px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.paths li {
+  display: grid;
+  position: relative;
+  align-content: start;
+  padding: 26px 24px 24px;
+  border-radius: 32px;
+  background: var(--color-group);
+}
+.paths img {
+  position: absolute;
+  top: 10px;
+  right: 8px;
+  width: 116px;
+  height: auto;
+}
+.paths h3 {
+  max-width: calc(100% - 100px);
+  font-size: 21px;
+  font-weight: 680;
+  letter-spacing: -0.045em;
+  line-height: 27px;
+  word-break: keep-all;
+}
+.paths p {
+  color: var(--muted);
+  font-size: 16px;
+  letter-spacing: -0.025em;
+  line-height: 24px;
+  text-wrap: pretty;
+  word-break: keep-all;
+}
+.paths .pathPlan {
+  max-width: calc(100% - 100px);
+  margin: 4px 0 24px;
+  color: var(--ink);
+}
+.pathPlan strong {
+  font-weight: 680;
+}
+.paths .pathNote {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 21px;
+}
+.pathButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 54px;
+  margin-top: 20px;
+  border-radius: 20px;
+  font-size: 17px;
+  font-weight: 640;
+  letter-spacing: -0.03em;
+}
+.startMore {
+  margin-top: 12px;
+  text-align: center;
+}
+
+/* The arch that is built while you scroll */
+.story {
+  position: relative;
+  height: 340svh;
+  margin-top: clamp(64px, 9vw, 110px);
+}
+.storySticky {
+  position: sticky;
+  top: 60px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: clamp(8px, 2svh, 20px);
+  height: calc(100svh - 60px);
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+.storyText {
+  text-align: center;
+}
+.story .headline {
+  font-size: clamp(29px, 4.4vw, 52px);
+}
+.storySteps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  width: min(360px, 100%);
+  margin: clamp(4px, 1.6svh, 16px) auto 0;
+  padding: 0;
+  list-style: none;
+}
+.storySteps button {
+  width: 100%;
+  min-height: 44px;
+  color: var(--muted);
+  letter-spacing: -0.03em;
+  transition: color 200ms;
+}
+.storySteps [aria-current] {
+  color: var(--ink);
+}
+.stepName {
+  font-size: 16px;
+  font-weight: 520;
+}
+[aria-current] .stepName {
+  font-weight: 720;
+}
+/* On a phone the step's words stand under the arch; screen readers still get them here. */
+.stepTitle,
+.stepBody {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.stage {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+}
+/* The render has room for its shadow, so the neighbours are pulled in. */
+.stageArch {
+  width: clamp(150px, 36svh, 320px);
+  margin: clamp(-34px, -3.6svh, -14px) 0 clamp(-30px, -3.2svh, -12px);
+}
+.now {
+  display: grid;
+  gap: 4px;
+  min-height: 78px;
+  max-width: 24em;
+  text-align: center;
+  word-break: keep-all;
+}
+.now b {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 27px;
+}
+.now span {
+  color: var(--muted);
+  font-size: 15px;
+  letter-spacing: -0.025em;
+  line-height: 22px;
+  text-wrap: balance;
+}
+.panels {
+  display: grid;
+  width: min(360px, 100%);
+  margin-top: clamp(10px, 2svh, 18px);
+}
+.panel {
+  display: grid;
+  grid-area: 1 / 1;
+  align-content: center;
+  padding: 16px 20px;
+  border-radius: 28px;
+  background: var(--color-group);
+  opacity: 0;
+  scale: 0.95;
+  translate: 0 14px;
+  transition:
+    opacity 180ms,
+    scale 420ms cubic-bezier(0.3, 1.4, 0.5, 1),
+    translate 420ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.panel[data-on] {
+  opacity: 1;
+  scale: 1;
+  translate: 0 0;
+}
+.panelFile,
+.panelTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  font-size: 16px;
+  font-weight: 660;
+  letter-spacing: -0.035em;
+  line-height: 22px;
+  word-break: keep-all;
+}
+.panelFile {
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 520;
+}
+.panelRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  font-size: 15px;
+  letter-spacing: -0.03em;
+  line-height: 22px;
+  word-break: keep-all;
+}
+.panelRow b {
+  flex: none;
+  color: var(--color-apple-action);
+  font-weight: 600;
+}
+.choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr 2fr;
+  gap: 8px;
+  margin: 12px 0 10px;
+}
+.choices span {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border-radius: 16px;
+  background: var(--color-tile);
+  font-size: 15px;
+  font-weight: 560;
+}
+.choices [data-right] {
+  background: #61d19a;
+  color: #02281b;
+  font-weight: 680;
+}
+.panelWhy {
+  color: var(--muted);
+  font-size: 14px;
+  letter-spacing: -0.025em;
+  line-height: 20px;
+}
+
+/* The real screens */
+.screens {
+  padding-top: clamp(96px, 13vw, 160px);
+}
+.screensHead {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 16px;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+.railNav {
+  display: none;
+  gap: 10px;
+}
+.railNav button {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 19px;
+}
+.railNav button:disabled {
+  opacity: 0.4;
+}
+.rail {
+  --edge: max(20px, calc((100vw - 1120px) / 2 + 20px));
+  display: flex;
+  gap: 18px;
+  margin: 0;
+  padding: 32px var(--edge) 12px;
+  overflow-x: auto;
+  list-style: none;
+  scroll-padding-inline: var(--edge);
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.rail::-webkit-scrollbar {
+  display: none;
+}
+.rail > li {
+  flex: 0 0 min(72vw, 286px);
+  scroll-snap-align: start;
+}
+.rail h3 {
+  margin-top: 20px;
+  font-size: 19px;
+  font-weight: 680;
+  letter-spacing: -0.04em;
+}
+.rail p {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 15px;
+  letter-spacing: -0.025em;
+  line-height: 23px;
+  text-wrap: pretty;
+  word-break: keep-all;
+}
+/* A phone of white clay. */
+.phone,
+.wide > div {
+  overflow: hidden;
+  background: var(--color-bg);
+  box-shadow:
+    inset 0 2px 3px rgb(255 255 255 / 0.9),
+    inset 0 -5px 9px rgb(20 24 40 / 0.1),
+    0 0 0 1px rgb(20 24 40 / 0.06),
+    0 24px 44px -26px rgb(20 24 40 / 0.4);
+}
+.phone {
+  padding: 9px;
+  border-radius: 46px;
+}
+.phone img,
+.wide img {
+  width: 100%;
+  height: auto;
+}
+.phone img {
+  border-radius: 37px;
+}
+html[data-theme="dark"] :is(.phone, .wide > div) {
+  background: #2a2c33;
+  box-shadow:
+    inset 0 2px 3px rgb(255 255 255 / 0.18),
+    inset 0 -5px 9px rgb(0 0 0 / 0.3);
+}
+.onDark,
+html[data-theme="dark"] .onLight {
+  display: none;
+}
+html[data-theme="dark"] .onDark {
+  display: block;
+}
+.wide {
+  display: none;
+  max-width: 1120px;
+  margin: 64px auto 0;
+  padding: 0 20px;
+}
+.wide > div {
+  padding: 12px;
+  border-radius: 38px;
+}
+.wide img {
+  border-radius: 27px;
+}
+.wide figcaption {
+  margin-top: 18px;
+  color: var(--muted);
+  font-size: 16px;
+  letter-spacing: -0.025em;
+  text-align: center;
+}
+
+/* The same work in two piles */
+.piles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: end;
+  max-width: 680px;
+  margin: 28px auto 0;
+}
+.piles figure {
+  display: grid;
+  justify-items: center;
+  margin: 0;
+}
+.piles figcaption {
+  color: var(--muted);
+  font-size: 15px;
+  letter-spacing: -0.025em;
+  text-align: center;
+}
+.piles b {
+  display: block;
+  margin-top: 1px;
+  color: var(--ink);
+  font-size: clamp(30px, 5vw, 44px);
+  font-weight: 740;
+  letter-spacing: -0.055em;
+  line-height: 1.15;
+}
+.pile {
+  --w: min(40vw, 230px);
+  display: flex;
+  flex-direction: column-reverse;
+  width: var(--w);
+  padding: calc(var(--w) * 0.19) 0 calc(var(--w) * 0.13);
+}
+.pile > span {
+  /* The share of the square picture that the stone's own height takes. */
+  --rise: 0.178;
+  position: relative;
+  height: calc(var(--w) * var(--rise));
+}
+.pile > [data-size="mid"] {
+  --rise: 0.254;
+}
+.pile > [data-size="thick"] {
+  --rise: 0.342;
+}
+.pile img {
+  position: absolute;
+  bottom: calc(var(--w) * -0.1);
+  left: 0;
+  width: 100%;
+  max-width: none;
+  height: auto;
+}
+.pile > :nth-child(even) img {
+  left: 5px;
+}
+.saved {
+  margin-top: 26px;
+  font-size: clamp(20px, 2.6vw, 27px);
+  font-weight: 690;
+  letter-spacing: -0.045em;
+  line-height: 1.3;
+  text-align: center;
+  word-break: keep-all;
+}
+.basis {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 14px;
+  letter-spacing: -0.02em;
+  line-height: 21px;
+  text-align: center;
+  text-wrap: balance;
+  word-break: keep-all;
+}
+.chores {
+  display: grid;
+  margin: 40px 0 0;
+  padding: 10px 20px;
+  border-radius: 32px;
+  background: var(--color-group);
+  list-style: none;
+}
+.chores li {
+  display: grid;
+  position: relative;
+  grid-template-columns: 58px 1fr 1fr;
+  gap: 8px 14px;
+  padding: 18px 0;
+}
+.chores li + li::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 72px;
+  height: 1px;
+  background: var(--color-rule);
+  content: "";
+}
+.chores img {
+  grid-row: 1 / span 2;
+  width: 58px;
+  height: auto;
+  margin-top: -8px;
+}
+.chores strong {
+  grid-column: 2 / -1;
+  font-size: 17px;
+  font-weight: 620;
+  letter-spacing: -0.035em;
+  line-height: 24px;
+  word-break: keep-all;
+}
+.chores span {
+  color: var(--muted);
+  font-size: 15px;
+  letter-spacing: -0.025em;
+  line-height: 21px;
+  word-break: keep-all;
+}
+.chores small {
+  display: block;
+  font-size: 13px;
+  line-height: 20px;
+}
+.chores [data-arch] {
+  color: var(--ink);
+  font-weight: 580;
+}
+.chores [data-arch] small {
+  color: var(--muted);
+  font-weight: 450;
+}
+.price {
+  max-width: 620px;
+  margin: 36px auto 0;
+  color: var(--muted);
+  font-size: 15px;
+  letter-spacing: -0.025em;
+  line-height: 23px;
+  text-align: center;
+  text-wrap: balance;
+  word-break: keep-all;
+}
+.price b {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--ink);
+  font-size: clamp(26px, 3.4vw, 36px);
+  font-weight: 720;
+  letter-spacing: -0.05em;
+  line-height: 1.3;
+}
+.price a {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* What we keep */
+.promise > h2 {
+  text-align: center;
+}
+.promises {
+  display: grid;
+  gap: 28px 48px;
+  margin: 36px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.promises h3 {
+  font-size: 19px;
+  font-weight: 670;
+  letter-spacing: -0.04em;
+  line-height: 26px;
+}
+.promises p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 16px;
+  letter-spacing: -0.025em;
+  line-height: 25px;
+  text-wrap: pretty;
+  word-break: keep-all;
+}
+
+/* The end: a whole term, finished */
+.closing {
+  display: grid;
+  justify-items: center;
+  padding: clamp(96px, 13vw, 160px) 20px clamp(80px, 10vw, 120px);
+  text-align: center;
+}
+.closing .ctaRow {
+  justify-content: center;
+  margin-top: 26px;
+}
+.term {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+.term img {
+  width: clamp(88px, 25vw, 190px);
+  height: auto;
+  margin: 0 calc(clamp(88px, 25vw, 190px) * -0.11);
+}
+
+@media (min-width: 640px) {
+  .railNav {
+    display: flex;
+  }
+  .screensHead {
+    justify-content: space-between;
+  }
+  .rail {
+    gap: 26px;
+  }
+  .promises {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (min-width: 768px) {
+  .wide {
+    display: block;
+  }
+  .chores {
+    padding: 10px 28px;
+  }
+  .chores li {
+    grid-template-columns: 72px 1.7fr 1fr 1.2fr;
+    align-items: center;
+    gap: 20px;
+  }
+  .chores li + li::before {
+    left: 92px;
+  }
+  .chores img {
+    grid-row: auto;
+    width: 72px;
+    margin: -14px 0;
+  }
+  .chores strong {
+    grid-column: auto;
+  }
+}
+@media (min-width: 900px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    min-height: min(760px, calc(100svh - 60px));
+    padding: 0 20px;
+    text-align: left;
+  }
+  .heroCopy {
+    grid-area: 1 / 1;
+    justify-items: start;
+    justify-self: start;
+  }
+  .heroArch {
+    --q: min(56vw, 84svh, 720px);
+    grid-area: 1 / 2;
+  }
+  .hero .ctaRow {
+    justify-content: start;
+  }
+  .kicker {
+    font-size: 19px;
+  }
+  .hero h1 {
+    margin: 12px 0 20px;
+  }
+  .hero .lede {
+    max-width: 22em;
+  }
+  .paths {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .paths li {
+    /* One line for each part, so prices and buttons meet across the three. */
+    grid-template-rows: auto auto auto 1fr auto;
+    padding: 0 26px 26px;
+  }
+  .paths img {
+    position: static;
+    width: 190px;
+    margin: 4px auto -6px;
+  }
+  .paths h3,
+  .paths .pathPlan {
+    max-width: none;
+  }
+  .paths .pathPlan {
+    margin-bottom: 14px;
+  }
+  .pathButton {
+    grid-row: 6;
+  }
+  .promises {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 44px 48px;
+    margin-top: 48px;
+  }
+  .storySticky {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 40px;
+  }
+  .storyText {
+    justify-self: start;
+    text-align: left;
+  }
+  .storySteps {
+    grid-template-columns: 1fr;
+    gap: 2px;
+    width: auto;
+    margin-top: 30px;
+  }
+  .storySteps button {
+    padding: 9px 0;
+    text-align: left;
+  }
+  .stepName {
+    display: none;
+  }
+  .stepTitle,
+  .stepBody {
+    display: block;
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+  .stepTitle {
+    font-size: 21px;
+    font-weight: 560;
+    letter-spacing: -0.04em;
+  }
+  [aria-current] .stepTitle {
+    font-weight: 700;
+  }
+  .stepBody {
+    display: none;
+    max-width: 25em;
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 16px;
+    line-height: 24px;
+    word-break: keep-all;
+  }
+  [aria-current] .stepBody {
+    display: block;
+  }
+  .now {
+    display: none;
+  }
+  .stageArch {
+    width: min(48svh, 420px);
+    margin: -30px 0 -34px;
+  }
+  .panels {
+    width: min(400px, 100%);
+  }
+  .panel {
+    padding: 20px 26px;
+  }
+}
+/* A phone lying on its side has no room for the panel under the arch. */
+@media (max-height: 560px) {
+  .panels {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .heroStone,
+  .heroArch .heroShadow {
+    animation: none;
+  }
+  .panel {
+    transition: none;
+  }
+}

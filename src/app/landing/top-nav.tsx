@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BrandMark } from "@/components/brand-mark";
+import clay from "@/components/clay.module.css";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AccountLink } from "../plans/account-link";
 import styles from "./home.module.css";
@@ -45,7 +46,7 @@ export function TopNav({ onLanding = true }: { onLanding?: boolean }) {
           )}
           <Link
             href="/plans"
-            className={styles.navStart}
+            className={`${clay.clay} ${styles.navStart}`}
             aria-current={onLanding ? undefined : "page"}
           >
             구독 및 설치
