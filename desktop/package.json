@@ -15,7 +15,8 @@
     "dist:win": "npx --yes electron-builder@26.18.0 --win"
   },
   "devDependencies": {
-    "electron": "^45.6.1"
+    "electron": "^45.6.1",
+    "playwright-core": "^1.66.0"
   },
   "build": {
     "appId": "kr.archcampus.desktop",
