@@ -2,7 +2,7 @@ import type { PalForm } from "@/lib/pal";
 import { clamp, type Face, type Field, FORMS, mix, PUDDLE } from "./forms";
 import { unit, type Vec3 } from "./vec";
 
-const G = { x0: -1.24, y0: -1.1, z0: -0.12, s: 0.036, nx: 70, ny: 56, nz: 62 };
+const G = { x0: -1.24, y0: -0.84, z0: -0.12, s: 0.036, nx: 70, ny: 48, nz: 62 };
 const SIZE = G.nx * G.ny * G.nz,
   row = G.nx,
   floor2 = G.nx * G.ny;
@@ -16,7 +16,7 @@ const sample = (field: Field): Float32Array => {
 };
 type GridName = PalForm | "puddle";
 const grids: Partial<Record<GridName, Float32Array>> = {};
-/** Sampled once per form and kept: about 970 KB each. */
+/** Sampled once per form and kept: about 830 KB each. */
 export function gridOf(name: GridName): Float32Array {
   grids[name] ??= sample(name === "puddle" ? PUDDLE : FORMS[name].field);
   return grids[name];
@@ -42,10 +42,10 @@ function look(f: Float32Array, x: number, y: number, z: number): number {
   return v;
 }
 
-const PUDDLE_FACE: Face = { eye: 0.4, gap: 0.33, size: 0.085 };
+const PUDDLE_FACE: Face = { eye: 0.3, gap: 0.215, size: 0.1 };
 const MAX_POINTS = 24000;
-/** A surface rebuilt from a sampled field. */
-class Skin {
+/** The pal's skin: a mesh rebuilt from the grid whenever the shape changes. */
+export class Body {
   readonly f = new Float32Array(SIZE);
   private readonly cell = new Int32Array(SIZE);
   readonly p = new Float32Array(3 * MAX_POINTS);
@@ -53,11 +53,36 @@ class Skin {
   /** How open the space in front of each point is, 0 in a crease to 1. */
   readonly open = new Float32Array(MAX_POINTS);
   readonly tris = new Uint16Array(150000);
+  face: Face = { eye: 0, gap: 0, size: 0 };
   count = 0;
   edge = 0;
   version = 0;
 
-  build() {
+  constructor(form: PalForm) {
+    this.set(form);
+  }
+  set(form: PalForm) {
+    const { eye, gap, size } = FORMS[form];
+    this.f.set(gridOf(form));
+    this.face = { eye, gap, size };
+    this.build();
+  }
+  /** t runs 0 to 1: down into a puddle, then up as the next form. */
+  blend(from: PalForm, to: PalForm, t: number) {
+    const a = gridOf(from),
+      b = gridOf(to),
+      m = gridOf("puddle"),
+      low = Math.sin(Math.PI * t) ** 0.8 * 0.88,
+      s = t * t * (3 - 2 * t),
+      wa = (1 - low) * (1 - s),
+      wb = (1 - low) * s,
+      { f } = this;
+    for (let i = 0; i < SIZE; i++) f[i] = a[i] * wa + b[i] * wb + m[i] * low;
+    for (const k of ["eye", "gap", "size"] as const)
+      this.face[k] = mix(mix(FORMS[from][k], FORMS[to][k], s), PUDDLE_FACE[k], low);
+    this.build();
+  }
+  private build() {
     const { f, cell, p, n, open, tris } = this,
       { nx, ny, nz, s } = G;
     let v = 0,
@@ -165,57 +190,6 @@ class Skin {
     this.edge = t;
     this.version++;
   }
-}
-
-/** A finished mesh of one field, for things that never change shape. */
-export function solidOf(field: Field) {
-  // The grid stands on the floor; a thing on its own is modelled around its middle.
-  const dy = G.y0 + (G.ny * G.s) / 2,
-    dz = G.z0 + (G.nz * G.s) / 2;
-  const skin = new Skin();
-  skin.f.set(sample((x, y, z) => field(x, y - dy, z - dz)));
-  skin.build();
-  const { p, n, tris, count, edge } = skin;
-  for (let i = 0; i < count * 3; i += 3) {
-    p[i + 1] -= dy;
-    p[i + 2] -= dz;
-  }
-  return {
-    points: p.slice(0, count * 3),
-    normals: n.slice(0, count * 3),
-    tris: tris.slice(0, edge),
-  };
-}
-
-/** The pal's own body, which blends from one pose to the next. */
-export class Body extends Skin {
-  face: Face = { eye: 0, gap: 0, size: 0 };
-
-  constructor(form: PalForm) {
-    super();
-    this.set(form);
-  }
-  set(form: PalForm) {
-    const { eye, gap, size } = FORMS[form];
-    this.f.set(gridOf(form));
-    this.face = { eye, gap, size };
-    this.build();
-  }
-  /** t runs 0 to 1: down into a puddle, then up as the next form. */
-  blend(from: PalForm, to: PalForm, t: number) {
-    const a = gridOf(from),
-      b = gridOf(to),
-      m = gridOf("puddle"),
-      low = Math.sin(Math.PI * t) ** 0.8 * 0.88,
-      s = t * t * (3 - 2 * t),
-      wa = (1 - low) * (1 - s),
-      wb = (1 - low) * s,
-      { f } = this;
-    for (let i = 0; i < SIZE; i++) f[i] = a[i] * wa + b[i] * wb + m[i] * low;
-    for (const k of ["eye", "gap", "size"] as const)
-      this.face[k] = mix(mix(FORMS[from][k], FORMS[to][k], s), PUDDLE_FACE[k], low);
-    this.build();
-  }
   /** Where the front of the body is at (x, z), and which way it faces. */
   front(x: number, z: number) {
     const { f } = this;
@@ -241,7 +215,7 @@ export class Body extends Skin {
       const x = o[0] + d[0] * t,
         y = o[1] + d[1] * t,
         z = o[2] + d[2] * t;
-      const away = Math.max(Math.abs(x) - 1.22, Math.abs(y) - 1.05, z - 2.05, -0.1 - z);
+      const away = Math.max(Math.abs(x) - 1.22, Math.abs(y) - 0.8, z - 2.05, -0.1 - z);
       const v = away > 0 ? away + 0.02 : look(this.f, x, y, z);
       if (v < 0.004) return [x, y, z];
       t += Math.max(0.006, v * 0.7);

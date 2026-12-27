@@ -194,7 +194,6 @@ html[data-theme="dark"] .desktopPill {
   width: 40px;
   height: 40px;
   overflow: hidden;
-  border-radius: 14px;
   transition: transform 180ms ease-out;
 }
 .profileTrigger:hover .palAvatar,
@@ -211,7 +210,6 @@ html[data-theme="dark"] .desktopPill {
   width: 52px;
   height: 52px;
   overflow: hidden;
-  border-radius: 18px;
 }
 
 .profilePanel {

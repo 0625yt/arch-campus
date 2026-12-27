@@ -20,7 +20,7 @@ export async function GET() {
       email: profile.email,
       department: profile.department,
       year: profile.year,
-      pal: { form: palForm(pal, day), tone: pal.tone },
+      pal: { form: palForm(pal, day), tone: pal.tone, face: pal.face },
     },
   });
 }

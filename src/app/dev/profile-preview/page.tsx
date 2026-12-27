@@ -24,7 +24,7 @@ const lines: Partial<Record<PalForm, string>> = {
 
 /**
  * `/dev/profile-preview` shows the profile with sample data; `?view=edit` the editor.
- * `form` and `tone` pick the pal, `day` the form the sample day turns it into.
+ * `form`, `tone` and `face` pick the pal, `day` the form the sample day turns it into.
  */
 export default async function ProfilePreviewPage({
   searchParams,

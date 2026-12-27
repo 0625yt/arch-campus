@@ -15,6 +15,7 @@ export function PalHero({ name, pal, day }: { name: string; pal: Pal; day: PalDa
       from={pal.form}
       form={palForm(pal, day)}
       tone={pal.tone}
+      face={pal.face}
       label={`${name}의 말랑이`}
       className={styles.hero}
     />

@@ -8,6 +8,8 @@ type Tone = PalColors;
 interface Options {
   form: PalForm;
   tone: Tone;
+  /** Null lets each form wear its own. */
+  face: PalFace | null;
   /** A long press ended: the owner may call become() with another form. */
   onMelt: () => void;
   /** The graphics context went away and the canvas is gone. */
@@ -49,6 +51,7 @@ export class PalMotion {
   private readonly watchers: { disconnect(): void }[] = [];
   private form: PalForm;
   private tone: Tone;
+  private chosen: PalFace | null;
   // The body is one loose spring per direction: whatever happens is a push, and it wobbles back.
   private readonly at = { z: 0, x: 0, y: 0, dent: 0 };
   private readonly speed = { z: 0, x: 0, y: 0, dent: 0 };
@@ -67,8 +70,6 @@ export class PalMotion {
   private startTimer = 0;
   private raf = 0;
   private last = 0;
-  /** Slow frames in a row. */
-  private late = 0;
   private awakeUntil = 0;
 
   constructor(
@@ -77,6 +78,7 @@ export class PalMotion {
   ) {
     this.form = options.form;
     this.tone = options.tone;
+    this.chosen = options.face;
     this.stage = new Stage(this.canvas);
     this.body = new Body(this.form);
     this.resize();
@@ -101,7 +103,9 @@ export class PalMotion {
       this.render();
     });
     size.observe(box);
-    this.watchers.push(size);
+    const theme = new MutationObserver(() => this.render());
+    theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    this.watchers.push(size, theme);
 
     this.render();
     this.blinkSoon(2);
@@ -122,6 +126,14 @@ export class PalMotion {
   paint(tone: Tone) {
     if (tone === this.tone) return;
     this.tone = tone;
+    this.nudge(0.1);
+    this.wake();
+  }
+
+  /** Pull another face, with a little hop. */
+  feel(face: PalFace | null) {
+    if (face === this.chosen) return;
+    this.chosen = face;
     this.nudge(0.1);
     this.wake();
   }
@@ -174,12 +186,6 @@ export class PalMotion {
 
   private tick(now: number) {
     const dt = clamp((now - this.last) / 1000, 0.001, 0.034);
-    // A phone that cannot keep up gets a thinner coat instead of a stutter.
-    this.late = now - this.last > 28 ? this.late + 1 : 0;
-    if (this.late > 6 && this.stage.shells > 12) {
-      this.stage.shells -= 7;
-      this.late = 0;
-    }
     this.last = now;
     const { held } = this;
     if (held && !held.moved) {
@@ -242,12 +248,15 @@ export class PalMotion {
       }
   }
 
+  private mood(): PalFace {
+    return this.chosen ?? PAL_FORMS[this.form].face;
+  }
   private face(now: number): PalFace {
     const { morph, held } = this;
     if (morph && morph.t > 0.06 && morph.t < 0.8) return "sleepy";
     if (held?.on && held.time > 0.06) return "wow";
     if (now < this.blinkUntil) return "sleepy";
-    return PAL_FORMS[this.form].face;
+    return this.mood();
   }
   private render(now = performance.now()) {
     const { stage, canvas, at } = this;
@@ -261,23 +270,13 @@ export class PalMotion {
     stage.draw(this.body, {
       tone: this.tone,
       face: this.face(now),
-      ...this.wear(),
+      dark: document.documentElement.dataset.theme === "dark",
       wob: [clamp(at.z, -0.3, 0.35), at.x, at.y],
       poke: [...this.poke, at.dent],
       pokeDir: this.pokeDir,
       spin: this.spin,
       gaze: this.gaze,
     });
-  }
-  /** Its things shrink away as it sinks and pop out again, dressed for the new form, as it rises. */
-  private wear(): { wear: PalForm; grown: number; sunk: number } {
-    const { morph } = this;
-    if (!morph) return { wear: this.form, grown: 1, sunk: 0 };
-    const sunk = Math.sin(Math.PI * morph.t) ** 0.8;
-    if (morph.t < 0.5) return { wear: morph.from, grown: 1 - clamp(morph.t / 0.25, 0, 1), sunk };
-    const rise = clamp((morph.t - 0.68) / 0.32, 0, 1);
-    const grown = rise * (1 + 0.9 * (1 - rise) * Math.sin(rise * Math.PI));
-    return { wear: morph.to, grown, sunk };
   }
   /** A few blinks after something happens, then it rests: nothing moves forever. */
   private blinkSoon(count = this.blinksLeft) {
@@ -286,7 +285,7 @@ export class PalMotion {
     if (count <= 0 || this.calm.matches) return;
     this.blinkTimer = window.setTimeout(
       () => {
-        const { face } = PAL_FORMS[this.form];
+        const face = this.mood();
         if (face !== "smile" && face !== "sleepy") {
           this.blinkUntil = performance.now() + 130;
           this.wake(220);

@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
-import { PalPicture } from "@/components/pal/pal-picture";
+import { PalEyes, PalPicture } from "@/components/pal/pal-picture";
 import { PalStage } from "@/components/pal/pal-stage";
 import { archButton } from "@/lib/course-arch";
 import {
   DEFAULT_PAL,
+  PAL_FACE_KEYS,
+  PAL_FACES,
   PAL_FORM_KEYS,
   PAL_FORMS,
   PAL_SAVED_EVENT,
@@ -64,7 +66,9 @@ export function PalEditor({
 
   async function save() {
     if (preview) {
-      router.push(`/dev/profile-preview?form=${pal.form}&tone=${pal.tone}`);
+      router.push(
+        `/dev/profile-preview?form=${pal.form}&tone=${pal.tone}${pal.face ? `&face=${pal.face}` : ""}`,
+      );
       return;
     }
     setSaving(true);
@@ -109,16 +113,27 @@ export function PalEditor({
         <PalStage
           form={shown}
           tone={pal.tone}
+          face={pal.face}
           label={`${name}의 말랑이`}
           onMelt={next}
           className={styles.editorPal}
         />
         <p className={styles.editorLine} aria-live="polite">
-          {step === null ? "콕 눌러 보세요. 오래 누르면 다른 모습이 돼요." : PAL_FORMS[shown].when}
+          {step === null
+            ? "콕 눌러 보세요. 오래 누르면 다른 친구로 변해요."
+            : PAL_FORMS[shown].when}
         </p>
       </div>
 
-      <div className={styles.editorPanel}>
+      <div
+        className={styles.editorPanel}
+        style={
+          {
+            "--top": PAL_TONES[pal.tone].colors[0],
+            "--low": PAL_TONES[pal.tone].colors[2],
+          } as CSSProperties
+        }
+      >
         <fieldset className={styles.group}>
           <legend>색</legend>
           <div className={styles.tones}>
@@ -131,12 +146,40 @@ export function PalEditor({
                 aria-pressed={pal.tone === tone}
                 style={
                   {
-                    "--wall": PAL_TONES[tone].colors.wall,
-                    "--prop": PAL_TONES[tone].colors.prop,
+                    "--top": PAL_TONES[tone].colors[0],
+                    "--mid": PAL_TONES[tone].colors[1],
+                    "--low": PAL_TONES[tone].colors[2],
                   } as CSSProperties
                 }
                 onClick={() => set({ tone })}
               />
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset className={styles.group}>
+          <legend>표정</legend>
+          <div className={styles.faces}>
+            <button
+              type="button"
+              className={styles.face}
+              aria-pressed={pal.face === null}
+              onClick={() => set({ face: null })}
+            >
+              <PalEyes face={PAL_FORMS[pal.form].face} className={styles.eyes} />
+              알아서
+            </button>
+            {PAL_FACE_KEYS.map((face) => (
+              <button
+                key={face}
+                type="button"
+                className={styles.face}
+                aria-pressed={pal.face === face}
+                onClick={() => set({ face })}
+              >
+                <PalEyes face={face} className={styles.eyes} />
+                {PAL_FACES[face]}
+              </button>
             ))}
           </div>
         </fieldset>
@@ -152,7 +195,13 @@ export function PalEditor({
                 aria-pressed={pal.form === form}
                 onClick={() => set({ form })}
               >
-                <PalPicture form={form} tone={pal.tone} small className={styles.formPic} />
+                <PalPicture
+                  form={form}
+                  tone={pal.tone}
+                  face={pal.face}
+                  small
+                  className={styles.formPic}
+                />
                 {PAL_FORMS[form].name}
               </button>
             ))}

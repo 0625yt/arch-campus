@@ -109,7 +109,7 @@ type Profile = {
   department: string | null;
   year: number | null;
   /** The form it has right now, which the day may have picked. */
-  pal: Pick<Pal, "form" | "tone"> | null;
+  pal: Pick<Pal, "form" | "tone" | "face"> | null;
 };
 
 let reading: Promise<Profile | null> | null = null;
@@ -217,7 +217,12 @@ export function ProfileMenu() {
       >
         {profile?.pal ? (
           <span aria-hidden className={styles.palAvatar}>
-            <PalPicture form={profile.pal.form} tone={profile.pal.tone} small />
+            <PalPicture
+              form={profile.pal.form}
+              tone={profile.pal.tone}
+              face={profile.pal.face}
+              small
+            />
           </span>
         ) : (
           <span aria-hidden className={styles.avatar}>
@@ -242,7 +247,12 @@ export function ProfileMenu() {
           >
             {profile?.pal && (
               <span aria-hidden className={styles.palHeader}>
-                <PalPicture form={profile.pal.form} tone={profile.pal.tone} small />
+                <PalPicture
+                  form={profile.pal.form}
+                  tone={profile.pal.tone}
+                  face={profile.pal.face}
+                  small
+                />
               </span>
             )}
             <span className="min-w-0">

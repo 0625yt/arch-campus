@@ -1,83 +1,81 @@
 /**
- * The profile pal: a fluffy chick that squishes down and pops back up dressed for the student's day.
+ * The profile pal: a soft jelly friend that melts and turns into whatever the student's day is.
  * It is drawn live by src/components/pal; still pictures (public/pal) come from
  * scripts/arch/pal-stills.mjs, so names here must match those files.
  */
 
 export type PalForm = "arch" | "coffee" | "clock" | "phones" | "flame" | "toast" | "cloud" | "star";
-export type PalFace = "bright" | "smile" | "sleepy" | "wink" | "wow";
+export type PalFace =
+  | "half"
+  | "open"
+  | "smile"
+  | "sleepy"
+  | "wink"
+  | "wow"
+  | "cross"
+  | "teary"
+  | "love";
 
-/** `when` is the part of a student's day each form stands for. */
+/**
+ * `when` is the part of a student's day each form stands for; `face` is how it feels about it,
+ * shown while the student leaves the face to the pal.
+ */
 export const PAL_FORMS: Record<PalForm, { name: string; when: string; face: PalFace }> = {
-  arch: { name: "기본", when: "평소", face: "bright" },
-  coffee: { name: "커피", when: "시험 기간", face: "wow" },
+  arch: { name: "몽글이", when: "평소", face: "half" },
+  coffee: { name: "커피", when: "시험 기간", face: "cross" },
   clock: { name: "알람시계", when: "마감 임박", face: "wow" },
-  phones: { name: "헤드폰", when: "강의 중", face: "smile" },
-  flame: { name: "열공 머리띠", when: "복습 연속", face: "wink" },
+  phones: { name: "헤드폰", when: "강의 중", face: "half" },
+  flame: { name: "불꽃", when: "복습 연속", face: "wink" },
   toast: { name: "식빵", when: "공강", face: "sleepy" },
-  cloud: { name: "잠옷 모자", when: "쉬는 날", face: "sleepy" },
+  cloud: { name: "구름", when: "쉬는 날", face: "sleepy" },
   star: { name: "별", when: "다 했을 때", face: "smile" },
+};
+
+export const PAL_FACES: Record<PalFace, string> = {
+  half: "시큰둥",
+  open: "말똥",
+  smile: "방긋",
+  wink: "찡긋",
+  sleepy: "쿨쿨",
+  wow: "깜짝",
+  cross: "불끈",
+  teary: "글썽",
+  love: "반함",
 };
 
 export type PalTone = "pink" | "blue" | "yellow" | "mint" | "purple" | "sky" | "orange" | "red";
 
-/** The wall behind the pal, its down, what it wears, and the light partner of that. */
-export interface PalColors {
-  wall: string;
-  coat: string;
-  prop: string;
-  pale: string;
-}
-
+/** Three colours that melt into each other from top to bottom, like light through jelly. */
+export type PalColors = readonly [string, string, string];
 export const PAL_TONES: Record<PalTone, { name: string; colors: PalColors }> = {
-  yellow: {
-    name: "노랑",
-    colors: { wall: "#FBDD55", coat: "#FFF6E8", prop: "#2B45E8", pale: "#FFF3D6" },
-  },
-  pink: {
-    name: "분홍",
-    colors: { wall: "#FF9DBE", coat: "#FFF3EC", prop: "#E8304F", pale: "#FFE9EF" },
-  },
-  blue: {
-    name: "파랑",
-    colors: { wall: "#5F8DFF", coat: "#FFE072", prop: "#FF5A3C", pale: "#FFF6E0" },
-  },
-  mint: {
-    name: "민트",
-    colors: { wall: "#7FDDB7", coat: "#FFF6E8", prop: "#FF7A2F", pale: "#FFF3D6" },
-  },
-  purple: {
-    name: "보라",
-    colors: { wall: "#B79BFF", coat: "#FFF4EE", prop: "#FFC928", pale: "#FFF8E0" },
-  },
-  sky: {
-    name: "하늘",
-    colors: { wall: "#86D3F8", coat: "#FFC9DA", prop: "#2B45E8", pale: "#F2F7FF" },
-  },
-  orange: {
-    name: "주황",
-    colors: { wall: "#FFA057", coat: "#FFF3DF", prop: "#0F9D78", pale: "#F1FFE9" },
-  },
-  red: {
-    name: "빨강",
-    colors: { wall: "#F4665C", coat: "#BFE3FF", prop: "#FFD23F", pale: "#FFF6E0" },
-  },
+  mint: { name: "민트 라벤더", colors: ["#B9F5DC", "#B4D3F7", "#A794F6"] },
+  pink: { name: "복숭아 분홍", colors: ["#FFDDBE", "#FFB6CB", "#F487C8"] },
+  blue: { name: "하늘 파랑", colors: ["#C3F2FA", "#96C6FF", "#6D8DFA"] },
+  yellow: { name: "레몬 살구", colors: ["#FFF3A8", "#FFD590", "#FFA08E"] },
+  purple: { name: "분홍 보라", colors: ["#FFCBE8", "#D3B0FA", "#9088F8"] },
+  sky: { name: "연두 바다", colors: ["#E3F8A6", "#9BE6C5", "#5DBFE6"] },
+  orange: { name: "귤 자몽", colors: ["#FFE2A0", "#FFB389", "#FA7F95"] },
+  red: { name: "딸기 우유", colors: ["#FFE6EA", "#FFB1B8", "#F4749A"] },
 };
 
 export const PAL_FORM_KEYS = Object.keys(PAL_FORMS) as PalForm[];
 export const PAL_TONE_KEYS = Object.keys(PAL_TONES) as PalTone[];
 
+export const PAL_FACE_KEYS = Object.keys(PAL_FACES) as PalFace[];
+
 export interface Pal {
   /** What it looks like when the day asks for nothing else. */
   form: PalForm;
   tone: PalTone;
+  /** Always this face, or null to let each form wear its own. */
+  face: PalFace | null;
   /** Let the day change the form (see pal-day.ts). */
   auto: boolean;
 }
 
-export const DEFAULT_PAL: Pal = { form: "arch", tone: "yellow", auto: true };
+export const DEFAULT_PAL: Pal = { form: "arch", tone: "mint", face: null, auto: true };
 
-function pick<T extends string>(table: Record<T, unknown>, value: unknown, fallback: T): T {
+function pick<T extends string, F>(table: Record<T, unknown>, value: unknown, fallback: F): T | F {
   return typeof value === "string" && Object.hasOwn(table, value) ? (value as T) : fallback;
 }
 
@@ -87,6 +85,7 @@ export function parsePal(value: unknown): Pal {
   return {
     form: pick(PAL_FORMS, raw.form, DEFAULT_PAL.form),
     tone: pick(PAL_TONES, raw.tone, DEFAULT_PAL.tone),
+    face: pick(PAL_FACES, raw.face, DEFAULT_PAL.face),
     auto: typeof raw.auto === "boolean" ? raw.auto : DEFAULT_PAL.auto,
   };
 }

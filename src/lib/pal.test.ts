@@ -12,12 +12,15 @@ import {
 
 describe("parsePal", () => {
   it("keeps known values and falls back on anything else", () => {
-    expect(parsePal({ form: "star", tone: "mint", auto: false })).toEqual({
+    expect(parsePal({ form: "star", tone: "mint", face: "wink", auto: false })).toEqual({
       form: "star",
       tone: "mint",
+      face: "wink",
       auto: false,
     });
-    expect(parsePal({ form: "toString", tone: 3, auto: "no", extra: 1 })).toEqual(DEFAULT_PAL);
+    expect(parsePal({ form: "toString", tone: 3, face: "angry", auto: "no", extra: 1 })).toEqual(
+      DEFAULT_PAL,
+    );
     for (const value of [null, undefined, "arch", 4, []])
       expect(parsePal(value)).toEqual(DEFAULT_PAL);
   });

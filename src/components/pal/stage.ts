@@ -1,17 +1,14 @@
-import type { PalColors, PalFace, PalForm } from "@/lib/pal";
-import { type Body, solidOf } from "./body";
-import { FORMS } from "./forms";
-import { FLOOR, FLOOR_VERT, FUR, FUR_VERT, PART, VERT } from "./shaders";
+import { PAL_FACE_KEYS, type PalColors, type PalFace } from "@/lib/pal";
+import type { Body } from "./body";
+import { EYE_INK, EYE_LINE, EYES } from "./faces";
+import { BODY, FLOOR, FLOOR_VERT, VERT } from "./shaders";
 import { cross, dot, mul, sub, unit, type Vec3 } from "./vec";
 
 export interface PalLook {
   tone: PalColors;
-  face: PalFace;
-  /** Whose things it has on, and how far they have grown, 0 to 1. */
-  wear: PalForm;
-  grown?: number;
-  /** How far the body has sunk, 0 to 1; its things sink along. */
-  sunk?: number;
+  /** Null draws no eyes: still pictures get theirs on top. */
+  face: PalFace | null;
+  dark?: boolean;
   /** Stretch, then lean in x and y. */
   wob?: Vec3;
   /** Where a finger presses, and how deep. */
@@ -31,11 +28,6 @@ interface Mesh {
   b: WebGLBuffer[];
   e: WebGLBuffer;
   count: number;
-}
-interface Solid {
-  points: Float32Array;
-  normals: Float32Array;
-  tris: Uint16Array;
 }
 interface Seat {
   o: Vec3;
@@ -60,15 +52,10 @@ const REST = {
   pokeDir: [0, 1, 0] as Vec3,
   spin: 0,
   gaze: [0, 0] as [number, number],
-  grown: 1,
-  sunk: 0,
+  dark: false,
 };
 /** Where the pal is seen from when nobody turns it. The still pictures use the same view. */
 export const VIEW = { yaw: -0.17, pitch: 0.13, far: 8.5 };
-
-const FUR_LENGTH = 0.115;
-const SHADE_CELLS = 12;
-const BEAK = "#FF9A3D";
 
 const hex = (h: string) =>
   [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2) as Vec3;
@@ -87,19 +74,12 @@ const frame = (x: Vec3, y: Vec3, z: Vec3, o: Vec3, s: Vec3) =>
 /** Draws one pal on a canvas with WebGL2. Throws when the device has none. */
 export class Stage {
   private readonly gl: WebGL2RenderingContext;
-  private readonly fur: Program;
-  private readonly strands: WebGLTexture;
-  private readonly props = new Map<PalForm, Mesh[]>();
-  private readonly part: Program;
+  private readonly body: Program;
   private readonly ground: Program;
   private readonly map: WebGLTexture;
+  private readonly eyes: WebGLTexture;
   private readonly none: WebGLVertexArrayObject;
   private readonly skin: Mesh;
-  private readonly ball: Mesh;
-  private readonly smile: Mesh;
-  private readonly lid: Mesh;
-  /** Layers of down. Fewer still look fluffy and draw faster. */
-  shells = 26;
   private seen = -1;
   private owner: Body | null = null;
   private cam: Camera | null = null;
@@ -116,16 +96,12 @@ export class Stage {
     });
     if (!gl) throw new Error("WebGL2 is not available");
     this.gl = gl;
-    this.fur = this.program(FUR_VERT, FUR);
-    this.part = this.program(VERT, PART);
+    this.body = this.program(VERT, BODY);
     this.ground = this.program(FLOOR_VERT, FLOOR);
     this.map = gl.createTexture();
-    this.strands = this.strandMap();
+    this.eyes = this.eyeSheet();
     this.none = gl.createVertexArray();
     this.skin = this.buffers();
-    this.ball = this.mesh(ballMesh());
-    this.smile = this.mesh(bowMesh(1));
-    this.lid = this.mesh(bowMesh(-1));
     gl.enable(gl.DEPTH_TEST);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
@@ -184,68 +160,40 @@ export class Stage {
     gl.bindVertexArray(null);
     return m;
   }
-  private mesh({ points, normals, tris }: Solid): Mesh {
-    const open = new Float32Array(points.length / 3).fill(1);
-    return this.fill(this.buffers(), [points, normals, open], tris, this.gl.STATIC_DRAW);
-  }
-  /** Where each strand stands and how tall it is, as a small solid texture that tiles. */
-  private strandMap(): WebGLTexture {
+  /** Every face on one sheet: a row each, left eye then right. */
+  private eyeSheet(): WebGLTexture {
     const { gl } = this,
-      C = SHADE_CELLS,
-      N = C * 5,
-      px = new Uint8Array(N * N * N * 2);
-    // The same down every time: pictures and the live pal must match.
-    const roll = (i: number, salt: number) => {
-      const v = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453;
-      return v - Math.floor(v);
-    };
-    const at = (i: number, j: number, k: number) =>
-      ((i + C) % C) + ((j + C) % C) * C + ((k + C) % C) * C * C;
-    let o = 0;
-    for (let z = 0; z < N; z++)
-      for (let y = 0; y < N; y++)
-        for (let x = 0; x < N; x++) {
-          const u = (x + 0.5) / 5,
-            v = (y + 0.5) / 5,
-            w = (z + 0.5) / 5,
-            i = Math.floor(u),
-            j = Math.floor(v),
-            k = Math.floor(w);
-          let tall = 0,
-            shade = 0;
-          for (let c = -1; c <= 1; c++)
-            for (let b = -1; b <= 1; b++)
-              for (let a = -1; a <= 1; a++) {
-                const id = at(i + a, j + b, k + c);
-                const d = Math.hypot(
-                  i + a + roll(id, 1) - u,
-                  j + b + roll(id, 2) - v,
-                  k + c + roll(id, 3) - w,
-                );
-                const t = (0.6 + 0.4 * roll(id, 4)) * (1.25 - d * 1.15);
-                if (t > tall) {
-                  tall = t;
-                  shade = roll(id, 5);
-                }
-              }
-          px[o++] = Math.min(255, Math.max(0, tall * 255));
-          px[o++] = shade * 255;
-        }
+      cell = 192,
+      sheet = document.createElement("canvas"),
+      pen = sheet.getContext("2d");
+    if (!pen) throw new Error("No 2D canvas");
+    sheet.width = cell * 2;
+    sheet.height = cell * PAL_FACE_KEYS.length;
+    pen.lineCap = "round";
+    pen.lineWidth = EYE_LINE;
+    pen.strokeStyle = EYE_INK;
+    PAL_FACE_KEYS.forEach((face, row) => {
+      EYES[face].forEach(({ ink, tint, line, light }, side) => {
+        const u = cell / 3;
+        pen.setTransform(u, 0, 0, u, (side + 0.5) * cell, (row + 0.5) * cell);
+        pen.fillStyle = tint ?? EYE_INK;
+        if (ink) pen.fill(new Path2D(ink));
+        if (line) pen.stroke(new Path2D(line));
+        if (!light) return;
+        pen.fillStyle = "#fff";
+        pen.fill(new Path2D(light));
+      });
+    });
     const map = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_3D, map);
-    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RG8, N, N, N, 0, gl.RG, gl.UNSIGNED_BYTE, px);
-    gl.generateMipmap(gl.TEXTURE_3D);
-    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.bindTexture(gl.TEXTURE_2D, map);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     return map;
-  }
-  private worn(form: PalForm): Mesh[] {
-    let list = this.props.get(form);
-    if (!list) {
-      list = FORMS[form].props.map((prop) => this.mesh(solidOf(prop.field)));
-      this.props.set(form, list);
-    }
-    return list;
   }
   private sync(b: Body) {
     if (this.seen === b.version && this.owner === b) return;
@@ -352,185 +300,92 @@ export class Stage {
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const [top, waist, low] = L.tone.map(hex);
     this.bind(this.ground);
     gl.enable(gl.BLEND);
     gl.depthMask(false);
     gl.bindVertexArray(this.none);
     gl.uniformMatrix4fv(this.ground.at.view, false, C.view);
-    gl.uniform3fv(this.ground.at.low, hex(L.tone.wall));
+    gl.uniform3fv(this.ground.at.low, low);
+    gl.uniform1f(this.ground.at.dark, L.dark ? 1 : 0);
     gl.bindTexture(gl.TEXTURE_2D, this.map);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
-    const set = (at: Uniforms) => {
-      gl.uniformMatrix4fv(at.view, false, C.view);
-      gl.uniform3fv(at.eye, C.eye);
-      gl.uniform3fv(at.wob, L.wob);
-      gl.uniform4fv(at.poke, L.poke);
-      gl.uniform3fv(at.pokeDir, L.pokeDir);
-      gl.uniform1f(at.spin, L.spin);
-    };
-    const { eye, gap, size: r } = body.face;
-    const seat = (x: number, z: number): Seat => {
-      const { at, n } = body.front(x, z),
-        y = unit([-n[0], Math.max(0.4, -n[1]), -n[2] * 0.8]),
-        X = unit(cross(y, [0, 0, 1]));
-      return { o: at, x: X, y, z: cross(X, y) };
-    };
-    const at = this.part.at;
-    this.bind(this.part);
-    set(at);
-    const put = (m: Mesh, model: Float32Array, col: Vec3, flat = 0) => {
-      gl.uniformMatrix4fv(at.model, false, model);
-      gl.uniform3fv(at.colour, col);
-      gl.uniform1f(at.flat_, flat);
-      gl.bindVertexArray(m.vao);
-      gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0);
-    };
-    const flatFrame = (o: Vec3, size: Vec3) => frame([1, 0, 0], [0, 1, 0], [0, 0, 1], o, size);
-    if (L.grown > 0.02)
-      this.worn(L.wear).forEach((m, i) => {
-        const { at: spot, size, tint } = FORMS[L.wear].props[i];
-        const k = size * L.grown;
-        put(
-          m,
-          flatFrame([spot[0], spot[1], spot[2] * (1 - 0.62 * L.sunk)], [k, k, k]),
-          hex(tint[0] === "#" ? tint : L.tone[tint as "prop"]),
-        );
-      });
-    const orange = hex(BEAK);
-    for (const side of [-1, 1])
-      put(this.ball, flatFrame([side * 0.3, -0.62, 0.055], [0.15, 0.2, 0.075]), orange);
-    const ink = hex("#1B1822"),
-      lip = hex("#43202E"),
-      on = (s: Seat, a: number, b: number, c: number) =>
-        ([0, 1, 2] as const).map((i) => s.o[i] + s.x[i] * a + s.y[i] * b + s.z[i] * c) as Vec3;
-    for (const side of [-1, 1]) {
-      const s = seat(side * gap, eye),
-        style = L.face;
-      if (style === "smile" || (style === "wink" && side > 0)) {
-        put(this.smile, frame(s.x, s.y, s.z, on(s, 0, -r * 0.35, 0), [r, r, r]), ink);
-        continue;
-      }
-      if (style === "sleepy") {
-        put(this.lid, frame(s.x, s.y, s.z, on(s, 0, -r * 0.35, 0), [r, r, r]), ink);
-        continue;
-      }
-      const k = style === "wow" ? 1.14 : 1,
-        gx = L.gaze[0] * r * 0.25,
-        gz = L.gaze[1] * r * 0.25;
-      put(
-        this.ball,
-        frame(s.x, s.y, s.z, on(s, gx, -r * 0.1, gz), [r * k, r * 0.7, r * 1.04 * k]),
-        ink,
-      );
-      put(
-        this.ball,
-        frame(s.x, s.y, s.z, on(s, gx * 1.4 - r * 0.3, -r * 0.66, gz * 1.4 + r * 0.38 * k), [
-          r * 0.24 * k,
-          r * 0.12,
-          r * 0.24 * k,
-        ]),
-        [1, 1, 1],
-        1,
-      );
-    }
-    const m = seat(0, eye - r * 1.15),
-      gape = L.face === "wow" ? 0.55 : L.face === "smile" ? 0.35 : 0;
-    if (gape)
-      put(
-        this.ball,
-        frame(m.x, m.y, m.z, on(m, 0, -r * 0.5, -r * 0.3), [r * 1.1, r * 0.8, r * 0.5]),
-        lip,
-      );
-    put(
-      this.ball,
-      frame(m.x, m.y, m.z, on(m, 0, -r * 0.6, r * 0.12), [r * 1.35, r * 1.3, r * 0.6]),
-      orange,
-    );
-    put(
-      this.ball,
-      frame(m.x, m.y, m.z, on(m, 0, -r * 0.5, -r * (0.5 + gape)), [r * 1, r * 1, r * 0.46]),
-      orange,
-    );
-
-    this.bind(this.fur);
-    const fur = this.fur.at;
-    set(fur);
-    gl.uniformMatrix4fv(fur.model, false, flatFrame([0, 0, 0], [1, 1, 1]));
-    gl.uniform3fv(fur.coat, hex(L.tone.coat));
-    gl.uniform3fv(fur.blushA, body.front(-gap - r * 1.1, eye - r * 2.1).at);
-    gl.uniform3fv(fur.blushB, body.front(gap + r * 1.1, eye - r * 2.1).at);
-    gl.uniform1f(fur.blushR, r * 2);
-    gl.uniform3fv(fur.bareA, seat(-gap, eye).o);
-    gl.uniform3fv(fur.bareB, seat(gap, eye).o);
-    gl.uniform3fv(fur.beak, m.o);
-    gl.uniform1f(fur.len, FUR_LENGTH);
-    gl.uniform1i(fur.shells, this.shells);
-    gl.uniform1i(fur.strands, 0);
-    gl.bindTexture(gl.TEXTURE_3D, this.strands);
+    const { eye, gap, size } = body.face,
+      { at } = this.body,
+      seats = seatsOf(body);
+    this.bind(this.body);
     gl.enable(gl.BLEND);
     gl.enable(gl.CULL_FACE);
+    gl.uniformMatrix4fv(at.view, false, C.view);
+    gl.uniformMatrix4fv(
+      at.model,
+      false,
+      frame([1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0], [1, 1, 1]),
+    );
+    gl.uniform3fv(at.eye, C.eye);
+    gl.uniform3fv(at.wob, L.wob);
+    gl.uniform4fv(at.poke, L.poke);
+    gl.uniform3fv(at.pokeDir, L.pokeDir);
+    gl.uniform1f(at.spin, L.spin);
+    gl.uniform3fv(at.top, top);
+    gl.uniform3fv(at.waist, waist);
+    gl.uniform3fv(at.low, low);
+    gl.uniform1f(at.dark, L.dark ? 1 : 0);
+    gl.uniform1f(at.mid, eye * 0.85);
+    gl.uniform1f(at.faceRow, L.face ? PAL_FACE_KEYS.indexOf(L.face) : -1);
+    gl.uniform1f(at.eyeSize, size);
+    const shift = [L.gaze[0] * gap * 0.28, L.gaze[1] * gap * 0.28];
+    gl.uniform3fv(
+      at["seatO[0]"],
+      seats.flatMap(({ o, x, z }) =>
+        ([0, 1, 2] as const).map((i) => o[i] + x[i] * shift[0] + z[i] * shift[1]),
+      ),
+    );
+    gl.uniform3fv(
+      at["seatX[0]"],
+      seats.flatMap(({ x }) => x),
+    );
+    gl.uniform3fv(
+      at["seatZ[0]"],
+      seats.flatMap(({ z }) => z),
+    );
+    gl.bindTexture(gl.TEXTURE_2D, this.eyes);
     gl.bindVertexArray(this.skin.vao);
-    gl.drawElementsInstanced(gl.TRIANGLES, this.skin.count, gl.UNSIGNED_SHORT, 0, this.shells + 1);
+    gl.drawElements(gl.TRIANGLES, this.skin.count, gl.UNSIGNED_SHORT, 0);
     gl.disable(gl.CULL_FACE);
     gl.disable(gl.BLEND);
     gl.bindVertexArray(null);
   }
+  /** Where the eyes land on the picture, 0 to 1 from the top left: middle, then right and down. */
+  eyeSpots(body: Body): number[][] {
+    const { cam } = this;
+    if (!cam) return [];
+    const { x, y, z, eye, f, fit, aspect } = cam;
+    const to = (p: Vec3) => {
+      const d = sub(p, eye),
+        k = (f * fit) / -dot(d, z);
+      return [(1 + (dot(d, x) * k) / aspect) / 2, (1 - dot(d, y) * k) / 2];
+    };
+    const { size } = body.face;
+    return seatsOf(body).map((s) => {
+      const move = (a: Vec3, k: number) => s.o.map((v, i) => v + a[i] * k) as Vec3;
+      const [cx, cy] = to(s.o),
+        [rx, ry] = to(move(s.x, size)),
+        [dx, dy] = to(move(s.z, -size));
+      return [cx, cy, rx - cx, ry - cy, dx - cx, dy - cy].map((v) => Math.round(v * 1e4) / 1e4);
+    });
+  }
 }
 
-function ballMesh(): Solid {
-  const points: number[] = [],
-    tris: number[] = [],
-    U = 28,
-    V = 16;
-  for (let v = 0; v <= V; v++)
-    for (let u = 0; u <= U; u++) {
-      const a = (v / V) * Math.PI,
-        b = (u / U) * Math.PI * 2;
-      points.push(Math.sin(a) * Math.cos(b), Math.sin(a) * Math.sin(b), Math.cos(a));
-    }
-  for (let v = 0; v < V; v++)
-    for (let u = 0; u < U; u++) {
-      const o = v * (U + 1) + u;
-      tris.push(o, o + U + 1, o + 1, o + 1, o + U + 1, o + U + 2);
-    }
-  return {
-    points: new Float32Array(points),
-    normals: new Float32Array(points),
-    tris: new Uint16Array(tris),
-  };
-}
-/** A curved line for closed eyes and the mouth: up for a smile, down for a resting lid. */
-function bowMesh(way: 1 | -1): Solid {
-  const points: number[] = [],
-    normals: number[] = [],
-    tris: number[] = [],
-    N = 26,
-    R = 10,
-    r = 0.23;
-  for (let i = 0; i <= N; i++) {
-    const t = i / N,
-      a = 0.3 + (Math.PI - 0.6) * t,
-      c: Vec3 = [Math.cos(a) * 1.05, 0, (Math.sin(a) - 0.6) * 0.9 * way],
-      d = unit([-Math.sin(a) * 1.05, 0, Math.cos(a) * 0.9 * way]),
-      q = [-d[2], 0, d[0]],
-      k = Math.sqrt(1 - (2 * t - 1) ** 14) * 0.999 + 0.001;
-    for (let j = 0; j <= R; j++) {
-      const b = (j / R) * Math.PI * 2,
-        n = [q[0] * Math.cos(b), Math.sin(b), q[2] * Math.cos(b)];
-      normals.push(...n);
-      points.push(c[0] + n[0] * r * k, n[1] * r * k, c[2] + n[2] * r * k);
-    }
-  }
-  for (let i = 0; i < N; i++)
-    for (let j = 0; j < R; j++) {
-      const o = i * (R + 1) + j;
-      tris.push(o, o + 1, o + R + 1, o + 1, o + R + 2, o + R + 1);
-    }
-  return {
-    points: new Float32Array(points),
-    normals: new Float32Array(normals),
-    tris: new Uint16Array(tris),
-  };
+/** The skin under each eye, tilted only part of the way so the eyes stay readable. */
+function seatsOf(body: Body): Seat[] {
+  const { eye, gap } = body.face;
+  return [-gap, gap].map((side) => {
+    const { at, n } = body.front(side, eye),
+      y = unit([-n[0] * 0.6, Math.max(0.5, -n[1]), -n[2] * 0.5]),
+      x = unit(cross(y, [0, 0, 1]));
+    return { o: at, x, y, z: cross(x, y) };
+  });
 }

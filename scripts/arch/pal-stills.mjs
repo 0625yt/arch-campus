@@ -3,7 +3,8 @@
  * Run from the repository root: node scripts/arch/pal-stills.mjs
  * (CHROMIUM_PATH picks a browser other than the one Playwright installed.)
  *
- * One picture per form and tone: the large one matches the live canvas exactly, so the page can
+ * One picture per form and tone, without eyes: those are laid on top at the places written to
+ * src/components/pal/eye-spots.json, so every face works with every picture. In sizes, the large one matches the live canvas exactly, so the page can
  * show it first and swap; the small one (-s) is closer up, for thumbnails and the account button.
  */
 import { mkdir, writeFile } from "node:fs/promises";
@@ -35,27 +36,32 @@ const page = await browser.newPage();
 await page.addScriptTag({ content: outputFiles[0].text });
 await mkdir(OUT, { recursive: true });
 
-const shots = await page.evaluate(() => {
+const { shots, spots } = await page.evaluate(() => {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 1280;
+  canvas.width = canvas.height = 1120;
   const stage = new Stage(canvas, true);
   const body = new Body("arch");
   const out = [];
-  for (const [form, { face }] of Object.entries(PAL_FORMS)) {
+  const spots = {};
+  for (const form of Object.keys(PAL_FORMS)) {
     body.set(form);
-    for (const [tone, { colors }] of Object.entries(PAL_TONES))
-      for (const [suffix, far] of [
-        ["", VIEW.far],
-        ["-s", 7.7],
-      ]) {
-        stage.camera(VIEW.yaw, VIEW.pitch, far, 1, 1);
-        stage.draw(body, { tone: colors, face, wear: form });
+    spots[form] = {};
+    for (const [size, suffix, far] of [
+      ["large", "", VIEW.far],
+      ["small", "-s", 7],
+    ]) {
+      stage.camera(VIEW.yaw, VIEW.pitch, far, 1, 1);
+      spots[form][size] = stage.eyeSpots(body);
+      for (const [tone, { colors }] of Object.entries(PAL_TONES)) {
+        stage.draw(body, { tone: colors, face: null });
         out.push([`${form}-${tone}${suffix}`, canvas.toDataURL("image/png").split(",")[1]]);
       }
+    }
   }
-  return out;
+  return { shots: out, spots };
 });
 await browser.close();
+await writeFile("src/components/pal/eye-spots.json", `${JSON.stringify(spots)}\n`);
 await Promise.all(
   shots.map(async ([name, png]) => {
     const size = name.endsWith("-s") ? 176 : 560;

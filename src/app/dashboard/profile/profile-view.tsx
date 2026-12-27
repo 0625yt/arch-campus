@@ -93,7 +93,13 @@ export function ProfileView({
                   className={styles.form}
                   aria-current={(day && form === now) || undefined}
                 >
-                  <PalPicture form={form} tone={pal.tone} small className={styles.formPic} />
+                  <PalPicture
+                    form={form}
+                    tone={pal.tone}
+                    face={pal.face}
+                    small
+                    className={styles.formPic}
+                  />
                   {PAL_FORMS[form].when}
                 </li>
               ))}
