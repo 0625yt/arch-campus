@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { PalEditor } from "@/app/dashboard/profile/edit/pal-editor";
+import { PalWash } from "@/app/dashboard/profile/pal-wash";
 import { ProfileView } from "@/app/dashboard/profile/profile-view";
 import { AppleShell } from "@/components/apple-shell";
 import { GlobalTopbar } from "@/components/global-topbar";
@@ -43,20 +44,23 @@ export default async function ProfilePreviewPage({
       <GlobalTopbar />
       <MobileTopbar />
       <main data-dashboard-scroll className={DASHBOARD_SCROLL}>
-        <AppleShell width="default">
-          {params.view === "edit" ? (
-            <PalEditor name="윤서" initial={pal} preview />
-          ) : (
-            <ProfileView
-              name="윤서"
-              meta="한빛대 건축학과 3학년"
-              pal={pal}
-              day={day}
-              arches={arches}
-              editHref="/dev/profile-preview?view=edit"
-            />
-          )}
-        </AppleShell>
+        {params.view === "edit" ? (
+          <PalEditor name="윤서" initial={pal} preview />
+        ) : (
+          <>
+            <PalWash tone={pal.tone} />
+            <AppleShell width="default">
+              <ProfileView
+                name="윤서"
+                meta="한빛대 건축학과 3학년"
+                pal={pal}
+                day={day}
+                arches={arches}
+                editHref="/dev/profile-preview?view=edit"
+              />
+            </AppleShell>
+          </>
+        )}
       </main>
       <MobileTabBar />
     </div>

@@ -76,7 +76,7 @@ export function parsePal(value: unknown): Pal {
   const raw = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
   return {
     tone: pick(PAL_TONES, raw.tone, DEFAULT_PAL.tone),
-    face: pick(PAL_FACES, raw.face, DEFAULT_PAL.face),
+    face: PAL_FACE_PICKS.find((face) => face === raw.face) ?? DEFAULT_PAL.face,
     auto: typeof raw.auto === "boolean" ? raw.auto : DEFAULT_PAL.auto,
   };
 }

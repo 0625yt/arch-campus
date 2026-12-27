@@ -1,5 +1,4 @@
 import { redirect } from "next/navigation";
-import { AppleShell } from "@/components/apple-shell";
 import { tryGetOwnerId } from "@/lib/auth";
 import { getPal } from "@/lib/data/pal";
 import { getProfile } from "@/lib/data/profile";
@@ -14,9 +13,5 @@ export default async function PalEditPage() {
   const ownerId = await tryGetOwnerId();
   if (!ownerId) redirect("/login");
   const [profile, pal] = await Promise.all([getProfile(ownerId), getPal(ownerId)]);
-  return (
-    <AppleShell width="default">
-      <PalEditor name={profileName(profile)} initial={pal ?? DEFAULT_PAL} />
-    </AppleShell>
-  );
+  return <PalEditor name={profileName(profile)} initial={pal ?? DEFAULT_PAL} />;
 }

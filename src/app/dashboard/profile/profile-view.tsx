@@ -6,7 +6,6 @@ import { PalPicture } from "@/components/pal/pal-picture";
 import { type ArchStage, archButton } from "@/lib/course-arch";
 import { PAL_DAYS, type Pal, type PalDay } from "@/lib/pal";
 import { PalHero } from "./pal-hero";
-import { PalWash } from "./pal-wash";
 import styles from "./profile.module.css";
 
 export interface ProfileArch {
@@ -43,7 +42,6 @@ export function ProfileView({
   const line = arches && archLine(arches);
   return (
     <div className={styles.profile}>
-      <PalWash tone={pal.tone} />
       <div className={styles.heroSide}>
         {pal.auto && day && <p className={styles.bubble}>{day.line}</p>}
         <PalHero name={name} pal={pal} day={day} />

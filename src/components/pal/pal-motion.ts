@@ -148,6 +148,11 @@ export class PalMotion {
       return;
     }
     if (face === this.mood && !this.melted) return;
+    // Under a finger it stays a puddle, and comes back with this face.
+    if (this.held && this.melted) {
+      this.mood = face;
+      return;
+    }
     const rising = this.melted;
     this.mood = face;
     this.melted = false;

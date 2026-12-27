@@ -264,6 +264,7 @@
   font-size: 15px;
 }
 .editorStage {
+  scroll-margin-top: 56px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -405,6 +406,13 @@
     margin: 0 -20px calc(-180px - env(safe-area-inset-bottom));
     padding-bottom: calc(188px + env(safe-area-inset-bottom));
     border-radius: 32px 32px 0 0;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 767px) {
+  .sheet {
+    margin: 0 -32px calc(-196px - env(safe-area-inset-bottom));
+    padding-inline: 32px;
   }
 }
 

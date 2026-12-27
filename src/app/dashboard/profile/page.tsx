@@ -3,6 +3,7 @@ import { AppleShell } from "@/components/apple-shell";
 import { BackLink } from "@/components/page-header";
 import { tryGetOwnerId } from "@/lib/auth";
 import { loadProfile } from "./load";
+import { PalWash } from "./pal-wash";
 import { ProfileView } from "./profile-view";
 
 export const dynamic = "force-dynamic";
@@ -13,9 +14,12 @@ export default async function ProfilePage() {
   if (!ownerId) redirect("/login");
   const data = await loadProfile(ownerId);
   return (
-    <AppleShell width="default">
-      <BackLink href="/dashboard/settings" label="설정" />
-      <ProfileView {...data} />
-    </AppleShell>
+    <>
+      <PalWash tone={data.pal.tone} />
+      <AppleShell width="default">
+        <BackLink href="/dashboard/settings" label="설정" />
+        <ProfileView {...data} />
+      </AppleShell>
+    </>
   );
 }
