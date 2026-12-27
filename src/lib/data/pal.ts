@@ -57,29 +57,22 @@ async function classesToday(ownerId: string, now: Date) {
   return todaySlots(courses, now);
 }
 
-/**
- * Korean days among the last two weeks with at least one review. One count per day, so a student
- * with thousands of reviews is read as exactly as one with a few.
- */
-async function reviewDays(ownerId: string, now: Date): Promise<Set<string>> {
-  const admin = getAdminSupabase();
-  const today = kstDateKey(now);
-  const keys = Array.from({ length: STREAK_LOOKBACK + 1 }, (_, back) =>
-    addDaysToDateKey(today, -back),
-  );
-  const counts = await Promise.all(
-    keys.map((key) =>
-      admin
-        .from("review_logs")
-        .select("id", { count: "exact", head: true })
-        .eq("owner_id", ownerId)
-        .gte("reviewed_at", kstDateKeyToIso(key))
-        .lt("reviewed_at", kstDateKeyToIso(addDaysToDateKey(key, 1))),
-    ),
-  );
-  const failed = counts.find((result) => result.error);
-  if (failed) throw new Error("pal: reviews read failed", { cause: failed.error });
-  return new Set(keys.filter((_, i) => (counts[i].count ?? 0) > 0));
+/** Days in a row with a review, today included. One count per day, so nothing is cut off. */
+async function readStreak(ownerId: string, today: string): Promise<number> {
+  const back = Array.from({ length: STREAK_LOOKBACK }, (_, i) => addDaysToDateKey(today, -1 - i));
+  const counts = await Promise.all(back.map((key) => countReviews(ownerId, key)));
+  return reviewStreak(new Set([today, ...back.filter((_, i) => counts[i] > 0)]), today);
+}
+
+async function countReviews(ownerId: string, dateKey: string): Promise<number> {
+  const { count, error } = await getAdminSupabase()
+    .from("review_logs")
+    .select("id", { count: "exact", head: true })
+    .eq("owner_id", ownerId)
+    .gte("reviewed_at", kstDateKeyToIso(dateKey))
+    .lt("reviewed_at", kstDateKeyToIso(addDaysToDateKey(dateKey, 1)));
+  if (error) throw new Error("pal: reviews read failed", { cause: error });
+  return count ?? 0;
 }
 
 /**
@@ -89,14 +82,14 @@ async function reviewDays(ownerId: string, now: Date): Promise<Set<string>> {
 export async function getPalDay(ownerId: string, now = new Date()): Promise<PalDay | null> {
   const today = kstDateKey(now);
   try {
-    const [slots, events, days, due] = await Promise.all([
+    const [slots, events, reviews, due] = await Promise.all([
       classesToday(ownerId, now),
       listEventsBetween({
         ownerId,
         fromIso: kstDateKeyToIso(today),
         toIso: kstDateKeyToIso(addDaysToDateKey(today, 4)),
       }),
-      reviewDays(ownerId, now),
+      countReviews(ownerId, today),
       getAdminSupabase()
         .from("review_cards")
         .select("id", { count: "exact", head: true })
@@ -104,14 +97,11 @@ export async function getPalDay(ownerId: string, now = new Date()): Promise<PalD
         .lte("due_at", now.toISOString()),
     ]);
     if (due.error) throw new Error("pal: due cards read failed", { cause: due.error });
-    return readPalDay({
-      now,
-      slots,
-      events,
-      reviewedToday: days.has(today),
-      dueNow: due.count ?? 0,
-      streak: reviewStreak(days, today),
-    });
+    const input = { now, slots, events, reviewedToday: reviews > 0, dueNow: due.count ?? 0 };
+    const day = readPalDay({ ...input, streak: 0 });
+    // Only a quiet day can turn into the flame, so count back through the days only then.
+    if (reviews === 0 || (day && day.form !== "cloud")) return day;
+    return readPalDay({ ...input, streak: await readStreak(ownerId, today) });
   } catch (error) {
     logServerError("[pal] day read failed", error instanceof Error ? error.message : String(error));
     return null;

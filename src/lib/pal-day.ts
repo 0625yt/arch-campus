@@ -1,7 +1,7 @@
 import { type DaySlot, formatSpan, kstMinuteOfDay } from "@/app/dashboard/home-model";
 import type { EventView } from "@/lib/data/events";
 import { studyTargetTime } from "@/lib/format-event";
-import { addDaysToDateKey, dateKeyToDayNumber, kstDateKey } from "@/lib/kst";
+import { addDaysToDateKey, dateKeyToDayNumber, kstDateKey, kstDateKeyToIso } from "@/lib/kst";
 import type { PalDay } from "./pal";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -44,12 +44,16 @@ export function readPalDay(input: PalDayInput): PalDay | null {
   const ahead = input.events
     .filter((e) => e.kind !== "class" && e.kind !== "etc")
     .map((e) => {
-      const target = new Date(studyTargetTime(e));
-      const days = dateKeyToDayNumber(kstDateKey(target)) - dateKeyToDayNumber(today);
-      return { ...e, days, left: target.getTime() - now.getTime() };
+      const target = studyTargetTime(e);
+      const away = (key: string) => dateKeyToDayNumber(key) - dateKeyToDayNumber(today);
+      // An all-day item lasts to the end of its day; one that began earlier is still on today.
+      const onNow = e.allDay && touches(e, today);
+      const days = onNow && e.kind !== "assignment" ? 0 : away(kstDateKey(target));
+      const until = e.allDay ? kstDateKeyToIso(addDaysToDateKey(today, days + 1)) : target;
+      return { ...e, days, left: new Date(until).getTime() - now.getTime() };
     })
-    .filter((e) => (e.allDay ? e.days >= 0 : e.left > 0))
-    .sort((a, b) => a.days - b.days || a.left - b.left);
+    .filter((e) => e.left > 0)
+    .sort((a, b) => a.left - b.left);
 
   const due = ahead.find(
     (e) => e.kind !== "exam" && (e.allDay ? e.days <= 1 : e.left <= 24 * HOUR_MS),
@@ -73,7 +77,7 @@ export function readPalDay(input: PalDayInput): PalDay | null {
   const plans = input.events.filter((e) => e.kind !== "class" && touches(e, today));
   const allOver =
     !next &&
-    plans.every((e) => e.allDay || new Date(e.endsAt ?? e.startsAt).getTime() <= now.getTime());
+    plans.every((e) => !e.allDay && new Date(e.endsAt ?? e.startsAt).getTime() <= now.getTime());
   if (input.reviewedToday && input.dueNow === 0 && allOver)
     return {
       form: "star",

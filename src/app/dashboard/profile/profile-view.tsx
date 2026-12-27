@@ -35,11 +35,12 @@ export function ProfileView({
   meta: string | null;
   pal: Pal;
   day: PalDay | null;
-  arches: ProfileArch[];
+  /** Null when they could not be read. */
+  arches: ProfileArch[] | null;
   editHref?: string;
 }) {
   const now = palForm(pal, day);
-  const line = archLine(arches);
+  const line = arches && archLine(arches);
   return (
     <div className={styles.profile}>
       <div className={styles.heroSide}>
@@ -56,9 +57,11 @@ export function ProfileView({
         <section>
           <h2 className={styles.h2}>이번 학기 아치</h2>
           <p className={styles.lead}>
-            {line ?? "과목을 넣으면 공부 단계를 마칠 때마다 돌이 하나씩 놓여요."}
+            {arches
+              ? (line ?? "과목을 넣으면 공부 단계를 마칠 때마다 돌이 하나씩 놓여요.")
+              : "지금은 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요."}
           </p>
-          {arches.length > 0 && (
+          {arches && arches.length > 0 && (
             <ul className={styles.arches}>
               {arches.map((arch) => (
                 <li key={arch.id}>
@@ -99,7 +102,7 @@ export function ProfileView({
         )}
 
         <nav className={styles.links} aria-label="계정">
-          <Link href="/onboarding?next=/dashboard/profile">
+          <Link href="/onboarding?edit=1&next=/dashboard/profile">
             이름과 학교 고치기 <ChevronRight size={16} aria-hidden />
           </Link>
           <Link href="/dashboard/settings">

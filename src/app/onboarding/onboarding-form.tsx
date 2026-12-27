@@ -3,7 +3,16 @@ import { cloneElement, isValidElement, type ReactElement, useActionState, useId 
 import s from "@/components/auth-shell.module.css";
 import form from "@/components/tool-form.module.css";
 import { UniversityPicker } from "@/components/university-picker";
+import type { UniversityOption } from "@/lib/university";
 import type { OnboardingState } from "./actions";
+
+/** What a student saved before, when they come back to change it. */
+export interface SavedProfile {
+  school: UniversityOption | null;
+  university: string;
+  department: string;
+  year: number | null;
+}
 
 const TERM_LABEL: Record<"spring" | "fall", string> = {
   spring: "봄학기 (1학기)",
@@ -17,6 +26,7 @@ export function OnboardingForm({
   defaultDisplayName,
   defaultSemesterYear,
   defaultSemesterTerm,
+  saved,
 }: {
   action: (prev: OnboardingState, formData: FormData) => Promise<OnboardingState>;
   /** Page to open once the school is saved. */
@@ -25,6 +35,7 @@ export function OnboardingForm({
   defaultDisplayName: string;
   defaultSemesterYear: number;
   defaultSemesterTerm: "spring" | "fall";
+  saved?: SavedProfile;
 }) {
   const [state, formAction, pending] = useActionState<OnboardingState, FormData>(action, undefined);
 
@@ -42,13 +53,14 @@ export function OnboardingForm({
         />
       </Field>
 
-      <UniversityPicker allowManual />
+      <UniversityPicker allowManual initial={saved?.school} initialText={saved?.university} />
 
       <Field label="전공" required>
         <input
           type="text"
           name="department"
           required
+          defaultValue={saved?.department}
           placeholder="예: 컴퓨터공학과"
           className={inputClass}
           maxLength={60}
@@ -58,7 +70,7 @@ export function OnboardingForm({
       <Field label="학년" required>
         <div className="grid grid-cols-3 gap-2">
           {[1, 2, 3, 4, 5, 6].map((y) => (
-            <YearChip key={y} year={y} />
+            <YearChip key={y} year={y} chosen={saved?.year === y} />
           ))}
         </div>
       </Field>
@@ -88,11 +100,13 @@ export function OnboardingForm({
 
       <div className="mt-2 flex flex-col gap-3">
         <button type="submit" disabled={pending} className={s.submit}>
-          {pending ? "저장 중…" : "시작하기"}
+          {pending ? "저장 중…" : saved ? "저장" : "시작하기"}
         </button>
-        <p className="break-keep text-center text-[14px] leading-[1.5] text-sub">
-          수강 과목은 시간표 또는 강의계획서를 올리면 한 번에 채워져요.
-        </p>
+        {!saved && (
+          <p className="break-keep text-center text-[14px] leading-[1.5] text-sub">
+            수강 과목은 시간표 또는 강의계획서를 올리면 한 번에 채워져요.
+          </p>
+        )}
       </div>
     </form>
   );
@@ -121,10 +135,17 @@ function Field({
   );
 }
 
-function YearChip({ year }: { year: number }) {
+function YearChip({ year, chosen }: { year: number; chosen: boolean }) {
   return (
     <label className="relative">
-      <input type="radio" name="year" value={year} required className="peer sr-only" />
+      <input
+        type="radio"
+        name="year"
+        value={year}
+        required
+        defaultChecked={chosen}
+        className="peer sr-only"
+      />
       <span className="flex h-[52px] cursor-pointer items-center justify-center rounded-[16px] bg-group text-[16px] wght-560 text-fg peer-checked:bg-action peer-checked:text-on-action peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent">
         {year}학년
       </span>

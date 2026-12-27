@@ -333,6 +333,9 @@ export class PalMotion {
       // under the finger, nobody asked for a change.
       if (e.type !== "pointercancel") this.options.onMelt();
       this.startTimer = window.setTimeout(() => this.become(this.form), 80);
+    } else if (held.on && this.calm.matches && held.time > MELT_AFTER_SECONDS) {
+      // Reduced motion: no melting, just the next form.
+      if (e.type !== "pointercancel") this.options.onMelt();
     } else if (held.on) this.nudge(0.1);
     this.blinkSoon(3);
     this.wake();

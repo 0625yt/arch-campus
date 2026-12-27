@@ -114,7 +114,7 @@ export function PalEditor({
           className={styles.editorPal}
         />
         <p className={styles.editorLine} aria-live="polite">
-          {step === null ? "콕 눌러 보세요. 오래 누르면 녹아서 변신해요." : PAL_FORMS[shown].when}
+          {step === null ? "콕 눌러 보세요. 오래 누르면 다른 모양이 돼요." : PAL_FORMS[shown].when}
         </p>
       </div>
 

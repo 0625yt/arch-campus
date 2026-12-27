@@ -4,6 +4,7 @@ import { getOwnerId } from "@/lib/auth";
 import { safeAuthRedirect, withNext } from "@/lib/auth-redirect";
 import { ensureConsent } from "@/lib/data/consent";
 import { getProfile } from "@/lib/data/profile";
+import { getUniversity } from "@/lib/data/universities";
 import { inferSemester } from "@/lib/semester";
 import { saveOnboarding } from "./actions";
 import { OnboardingForm } from "./onboarding-form";
@@ -13,9 +14,10 @@ export const dynamic = "force-dynamic";
 export default async function OnboardingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; edit?: string }>;
 }) {
-  const next = safeAuthRedirect((await searchParams).next);
+  const params = await searchParams;
+  const next = safeAuthRedirect(params.next);
   let ownerId: string;
   try {
     ownerId = await getOwnerId();
@@ -28,18 +30,28 @@ export default async function OnboardingPage({
   }
 
   const profile = await getProfile(ownerId);
-  if (profile?.onboarded) redirect(next);
+  // The profile page sends a student back here with `edit` to change what they saved.
+  const editing = Boolean(profile?.onboarded && params.edit);
+  if (profile?.onboarded && !editing) redirect(next);
+  const school =
+    editing && profile?.universityId
+      ? await getUniversity(profile.universityId).catch(() => null)
+      : null;
 
   const defaultSemester = inferSemester(new Date());
 
   return (
     <AuthShell
       title={
-        <>
-          안녕하세요,
-          <br />
-          어디서 공부하나요?
-        </>
+        editing ? (
+          "이름과 학교 고치기"
+        ) : (
+          <>
+            안녕하세요,
+            <br />
+            어디서 공부하나요?
+          </>
+        )
       }
       lead="학교를 알려 주면 캘린더에 우리 학교 학사 일정도 같이 보여 드려요."
     >
@@ -50,6 +62,16 @@ export default async function OnboardingPage({
         defaultDisplayName={profile?.displayName ?? ""}
         defaultSemesterYear={defaultSemester.year}
         defaultSemesterTerm={defaultSemester.term}
+        saved={
+          editing && profile
+            ? {
+                school,
+                university: profile.university ?? "",
+                department: profile.department ?? "",
+                year: profile.year,
+              }
+            : undefined
+        }
       />
     </AuthShell>
   );

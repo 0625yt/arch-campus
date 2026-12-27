@@ -66,6 +66,22 @@ describe("readPalDay", () => {
     expect(read("23:30", { events: [today] })?.line).toBe("발표, 오늘이에요.");
   });
 
+  it("does not let an all-day item today hide what is due in minutes", () => {
+    const talk = event("presentation", "발표", kst(14, "00:00"), { allDay: true });
+    const due = event("assignment", "과제", kst(14, "10:20"));
+    expect(read("10:00", { events: [talk, due] })?.line).toBe("과제, 20분 남았어요.");
+  });
+
+  it("keeps drinking coffee through an exam period, and never calls it a finished day", () => {
+    const period = event("exam", "기말고사 기간", kst(12, "00:00"), {
+      ends: kst(16, "23:59"),
+      allDay: true,
+    });
+    expect(read("22:00", { events: [period], reviewedToday: true })?.form).toBe("coffee");
+    const festival = event("etc", "축제", kst(14, "00:00"), { allDay: true });
+    expect(read("22:00", { events: [festival], reviewedToday: true })).toBeNull();
+  });
+
   it("needs coffee up to three days before an exam", () => {
     const exam = (day: number) => [event("exam", "중간고사", kst(day, "10:00"))];
     expect(read("13:00", { events: exam(17) })?.line).toBe("중간고사, 3일 남았어요.");

@@ -115,7 +115,8 @@ type Profile = {
 let reading: Promise<Profile | null> | null = null;
 /** The desktop and the phone bar are both mounted and ask at the same moment: read once. */
 function readProfile(): Promise<Profile | null> {
-  reading ??= fetch("/api/profile")
+  if (reading) return reading;
+  const mine: Promise<Profile | null> = fetch("/api/profile")
     .then((response) => (response.ok ? response.json() : null))
     .then((result) => {
       const found = result?.ok ? result.profile : null;
@@ -123,9 +124,10 @@ function readProfile(): Promise<Profile | null> {
     })
     .catch(() => null)
     .finally(() => {
-      reading = null;
+      if (reading === mine) reading = null;
     });
-  return reading;
+  reading = mine;
+  return mine;
 }
 
 /** Desktop and mobile use the same account controls and keyboard behavior. */
@@ -184,10 +186,14 @@ export function ProfileMenu() {
     readProfile().then((found) => {
       if (found && !gone) setProfile(found);
     });
-    window.addEventListener(PAL_SAVED_EVENT, refresh);
+    const onSaved = () => {
+      reading = null; // A read that began before the save would bring the old pal back.
+      refresh();
+    };
+    window.addEventListener(PAL_SAVED_EVENT, onSaved);
     return () => {
       gone = true;
-      window.removeEventListener(PAL_SAVED_EVENT, refresh);
+      window.removeEventListener(PAL_SAVED_EVENT, onSaved);
     };
   }, [stale, refresh]);
 

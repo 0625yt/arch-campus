@@ -1,11 +1,11 @@
 import "server-only";
+import { inferAcademicTerm, isCourseInTerm } from "@/lib/academic";
 import { archStage } from "@/lib/course-arch";
 import { listCoursesGrouped } from "@/lib/data/materials";
 import { getPal, getPalDay } from "@/lib/data/pal";
 import { getProfile } from "@/lib/data/profile";
 import { getStudyProgress } from "@/lib/data/study-progress";
 import { DEFAULT_PAL } from "@/lib/pal";
-import { inferSemester } from "@/lib/semester";
 import type { ProfileArch } from "./profile-view";
 
 const EMPTY = { materials: 0, summarized: 0, quizzes: 0, dueCards: 0, retention: null };
@@ -22,26 +22,28 @@ export async function loadProfile(ownerId: string) {
     getProfile(ownerId),
     getPal(ownerId),
     getPalDay(ownerId),
-    listCoursesGrouped({ ownerId }).catch(() => ({ semester: [], personal: [] })),
-    getStudyProgress(ownerId).catch(() => ({}) as Awaited<ReturnType<typeof getStudyProgress>>),
+    listCoursesGrouped({ ownerId }).catch(() => null),
+    getStudyProgress(ownerId).catch(() => null),
   ]);
-  // This semester only: the student's own pick, or the one the calendar says. Unknown terms stay.
-  const term =
-    profile?.semesterYear && profile.semesterTerm
-      ? { year: profile.semesterYear, term: profile.semesterTerm }
-      : inferSemester();
-  const current = courses.semester.filter(
-    (course) =>
-      course.semesterYear === null ||
-      course.semesterTerm === null ||
-      (course.semesterYear === term.year && course.semesterTerm === term.term),
-  );
-  const arches: ProfileArch[] = current.slice(0, 12).map((course) => ({
-    id: course.id,
-    name: course.name,
-    color: course.color,
-    stage: archStage(course.id, progress[course.id] ?? EMPTY),
-  }));
+  // This semester only, by the calendar like the home screen. Courses without a term stay.
+  const { year, term } = inferAcademicTerm();
+  const arches: ProfileArch[] | null =
+    courses &&
+    progress &&
+    courses.semester
+      .filter(
+        (course) =>
+          course.semesterYear === null ||
+          course.semesterTerm === null ||
+          isCourseInTerm(course, year, term),
+      )
+      .slice(0, 12)
+      .map((course) => ({
+        id: course.id,
+        name: course.name,
+        color: course.color,
+        stage: archStage(course.id, progress[course.id] ?? EMPTY),
+      }));
   const meta =
     [profile?.university, profile?.department, profile?.year ? `${profile.year}학년` : null]
       .filter(Boolean)
