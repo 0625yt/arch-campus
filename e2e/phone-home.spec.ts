@@ -98,7 +98,10 @@ test("브라우저 막대가 보이는 짧은 화면에서도 다음 일정 버�
 }) => {
   test.skip(page.viewportSize()!.width >= 768, "휴대폰에서만 입력 줄이 떠 있다");
   await page.setViewportSize({ width: 390, height: 700 });
-  await page.goto("/dev/campus-preview?demo=today");
+  // Fixed at 15:48 KST, with a job next: on the real clock the next plan, and its button, change by the hour.
+  const at = "2026-12-09T06:48:00Z";
+  await page.clock.setFixedTime(new Date(at));
+  await page.goto(`/dev/campus-preview?demo=today&at=${at}`);
   const action = page.getByRole("link", { name: "일정 보기" }).first();
   await expect(action).toBeVisible();
   const entry = page.getByPlaceholder("일정이나 할 일 적기");
