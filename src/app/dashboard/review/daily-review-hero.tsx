@@ -23,7 +23,7 @@ export function dailyMix(
       .filter((block) => block.kind === kind)
       .reduce((sum, block) => sum + block.questionIds.length, 0);
   return [
-    { label: "어제 틀린 문제", count: count("retry") },
+    { label: "틀렸던 문제", count: count("retry") },
     { label: "비슷한 새 문제", count: count("twin") + daily.waitingTwins },
     { label: "잊기 전에 다시", count: count("memory") },
   ].filter((part) => part.count > 0);
