@@ -100,6 +100,13 @@ html[data-theme="dark"] .form input:not([type="checkbox"]) {
   font-size: 14px;
   text-align: center;
 }
+/* Sign-up offers Google first, so it takes the form's place under the sentence. */
+.first {
+  margin-top: 26px;
+}
+.or + .form {
+  margin-top: 0;
+}
 .links {
   display: flex;
   flex-wrap: wrap;

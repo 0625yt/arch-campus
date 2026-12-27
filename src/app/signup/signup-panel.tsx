@@ -30,7 +30,8 @@ export function SignupPanel({ next, error }: { next?: string; error?: string }) 
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
   const [loading, setLoading] = useState<"none" | "email" | "google">("none");
-  const [formError, setFormError] = useState<string | null>(error ?? null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [googleError, setGoogleError] = useState<string | null>(error ?? null);
   const [agreed, setAgreed] = useState({ terms: false, privacy: false, age14: false });
   const allAgreed = agreed.terms && agreed.privacy && agreed.age14;
 
@@ -55,6 +56,7 @@ export function SignupPanel({ next, error }: { next?: string; error?: string }) 
     e.preventDefault();
     if (loading !== "none") return;
     setFormError(null);
+    setGoogleError(null);
     const validation = validate();
     if (validation) {
       setFormError(validation);
@@ -107,6 +109,7 @@ export function SignupPanel({ next, error }: { next?: string; error?: string }) 
   async function handleGoogleSignup() {
     if (loading !== "none") return;
     setFormError(null);
+    setGoogleError(null);
     setLoading("google");
     const supabase = getBrowserSupabase();
     const redirectTo = new URL("/auth/callback", window.location.origin);
@@ -118,7 +121,7 @@ export function SignupPanel({ next, error }: { next?: string; error?: string }) 
       options: { redirectTo: redirectTo.toString() },
     });
     if (oauthError) {
-      setFormError(friendlyAuthError(oauthError));
+      setGoogleError(friendlyAuthError(oauthError));
       setLoading("none");
     }
   }
@@ -127,6 +130,29 @@ export function SignupPanel({ next, error }: { next?: string; error?: string }) 
 
   return (
     <div>
+      <button
+        type="button"
+        onClick={handleGoogleSignup}
+        disabled={busy}
+        className={`${s.other} ${s.first}`}
+      >
+        {loading === "google" ? (
+          <Spinner />
+        ) : (
+          <>
+            <GoogleIcon />
+            구글로 가입하기
+          </>
+        )}
+      </button>
+      {googleError && (
+        <p role="alert" className={s.error}>
+          {googleError}
+        </p>
+      )}
+
+      <p className={s.or}>또는</p>
+
       <form onSubmit={handleEmailSignup} className={s.form}>
         <label className="block">
           <span className="sr-only">이메일</span>
@@ -202,19 +228,6 @@ export function SignupPanel({ next, error }: { next?: string; error?: string }) 
           {loading === "email" ? <Spinner /> : "가입하기"}
         </button>
       </form>
-
-      <p className={s.or}>또는</p>
-
-      <button type="button" onClick={handleGoogleSignup} disabled={busy} className={s.other}>
-        {loading === "google" ? (
-          <Spinner />
-        ) : (
-          <>
-            <GoogleIcon />
-            구글로 가입하기
-          </>
-        )}
-      </button>
 
       {formError && (
         <p role="alert" className={s.error}>
