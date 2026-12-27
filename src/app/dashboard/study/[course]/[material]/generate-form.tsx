@@ -191,6 +191,8 @@ export function GenerateForm({
         if (!cancelled) {
           setDefaultRequest(effectiveExamRequest(b.profile));
           const savedComposition = effectiveExamComposition(b.profile);
+          // The course's split applies to ordinary quizzes, so a remembered paper style gives way.
+          if (savedComposition) setStyle("classic");
           changeComposition(
             savedComposition &&
               initialCount !== undefined &&

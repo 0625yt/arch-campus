@@ -119,30 +119,32 @@ export function TimetableImportFlow({
     return defaultTerm ?? { year: current.year, term: current.term };
   });
   const [manualEntry, setManualEntry] = useState(0);
-  // Courses typed by hand, kept until they are saved.
-  const typed = extracted?.parser === "manual" && phase !== "done" ? extracted.courses : [];
+  // Courses typed by hand, kept until they are saved, also while a file is tried instead.
+  const [typed, setTyped] = useState<Course[]>([]);
   // Reading the file takes a while and costs money, so a reload picks the same job up again.
   useSessionDraft(
-    draftKeyFor(ownerId, "import-timetable"),
+    draftKeyFor(
+      ownerId,
+      defaultTerm ? `import-timetable:${defaultTerm.year}-${defaultTerm.term}` : "import-timetable",
+    ),
     { jobId, typed, typedTerm: manualTerm },
     (saved) => {
+      const courses = saved.typed ?? [];
+      const term = saved.typedTerm ?? manualTerm;
+      setTyped(courses);
+      setManualTerm(term);
       if (saved.jobId) {
         setJobId(saved.jobId);
         setPhase("extracting");
-        return;
-      }
-      const term = saved.typedTerm;
-      if (!saved.typed?.length || !term) return;
-      // Opened for another term: those courses do not belong here.
-      if (defaultTerm && (defaultTerm.year !== term.year || defaultTerm.term !== term.term)) return;
-      setManualTerm(term);
-      openManual(saved.typed, term);
+      } else if (courses.length) openManual(courses, term);
     },
   );
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
 
   function openManual(courses: Course[], term: { year: number; term: SemesterTerm }) {
     setError(null);
+    // A failed file's job must not come back in place of these courses.
+    setJobId(null);
     setManual(true);
     setExtracted({
       materialId: null,
@@ -174,6 +176,7 @@ export function TimetableImportFlow({
     const next = extracted.courses.slice();
     next[index] = { name: "", slots: [], ...course };
     setExtracted({ ...extracted, courses: next });
+    setTyped(next);
     setKeepIds((prev) => new Set([...prev, index]));
     setEditingIndex(null);
     setManualEntry((prev) => prev + 1);
@@ -346,6 +349,7 @@ export function TimetableImportFlow({
       });
       setPhase("done");
       setJobId(null);
+      if (manual) setTyped([]);
       // 일정 페이지로 보내서 사용자가 실제로 박힌 수업을 본다 (예전엔 study로 갔는데
       // "시간표가 안 들어갔다"는 인상을 줌). prefetch + replace로 뒤로가기 깔끔.
       router.prefetch("/dashboard/calendar");
@@ -503,6 +507,7 @@ export function TimetableImportFlow({
                     onClick={() => {
                       const courses = extracted.courses.filter((_, i) => i !== index);
                       setExtracted({ ...extracted, courses });
+                      setTyped(courses);
                       setKeepIds(new Set(courses.map((_, i) => i)));
                       setEditingIndex(null);
                       setManualEntry((prev) => prev + 1);
