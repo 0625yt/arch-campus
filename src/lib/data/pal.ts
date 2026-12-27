@@ -45,28 +45,27 @@ export async function getPalStats(
 ): Promise<PalStats> {
   const admin = getAdminSupabase();
   const todayStart = kstDayStartIso(now, 0);
-  const [recordings, timed, allDay, days, progress] = await Promise.all([
+  const [recordings, past, days, progress] = await Promise.all([
     // A row exists before its audio is uploaded; only a saved recording counts.
     admin
       .from("lecture_recordings")
       .select("id", { count: "exact", head: true })
       .eq("owner_id", ownerId)
       .in("status", ["processing", "ready"]),
+    // A deadline is over at its end when it has one (a multi-day all-day item ends at 23:59 KST
+    // of its last day); otherwise at its time, or after its Korean day for an all-day item.
     admin
       .from("events")
       .select("id", { count: "exact", head: true })
       .eq("owner_id", ownerId)
       .in("kind", DEADLINE_KINDS)
-      .eq("all_day", false)
-      .lt("starts_at", now.toISOString()),
-    // An all-day deadline lasts until its Korean day is over.
-    admin
-      .from("events")
-      .select("id", { count: "exact", head: true })
-      .eq("owner_id", ownerId)
-      .in("kind", DEADLINE_KINDS)
-      .eq("all_day", true)
-      .lt("starts_at", todayStart),
+      .or(
+        [
+          `ends_at.lt.${now.toISOString()}`,
+          `and(ends_at.is.null,all_day.eq.false,starts_at.lt.${now.toISOString()})`,
+          `and(ends_at.is.null,all_day.eq.true,starts_at.lt.${todayStart})`,
+        ].join(","),
+      ),
     reviewDays(ownerId, now),
     (progressRead ?? getStudyProgress(ownerId)).catch(() => ({})),
   ]);
@@ -78,7 +77,7 @@ export async function getPalStats(
     recordings: recordings.error ? 0 : (recordings.count ?? 0),
     finishedArches,
     reviewStreak: reviewStreak(days, kstDateKey(now)),
-    pastDeadlines: timed.error || allDay.error ? 0 : (timed.count ?? 0) + (allDay.count ?? 0),
+    pastDeadlines: past.error ? 0 : (past.count ?? 0),
   };
 }
 
@@ -121,24 +120,23 @@ export async function getEarnedRewards(ownerId: string): Promise<Set<PalReward>>
 export async function getPalDay(ownerId: string, now = new Date()): Promise<PalDay | null> {
   const admin = getAdminSupabase();
   const todayStart = kstDayStartIso(now, 0);
-  const [soon, soonAllDay, reviewedToday, due] = await Promise.all([
+  const inADay = new Date(now.getTime() + DAY_MS).toISOString();
+  const twoDays = new Date(new Date(todayStart).getTime() + 2 * DAY_MS).toISOString();
+  const [soon, reviewedToday, due] = await Promise.all([
+    // Due within a day: a timed item by its time, an all-day item by its end, or an all-day
+    // item without one that falls today or tomorrow.
     admin
       .from("events")
       .select("id", { count: "exact", head: true })
       .eq("owner_id", ownerId)
       .in("kind", DEADLINE_KINDS)
-      .eq("all_day", false)
-      .gte("starts_at", now.toISOString())
-      .lt("starts_at", new Date(now.getTime() + DAY_MS).toISOString()),
-    // All-day deadlines today or tomorrow (Korean days).
-    admin
-      .from("events")
-      .select("id", { count: "exact", head: true })
-      .eq("owner_id", ownerId)
-      .in("kind", DEADLINE_KINDS)
-      .eq("all_day", true)
-      .gte("starts_at", todayStart)
-      .lt("starts_at", new Date(new Date(todayStart).getTime() + 2 * DAY_MS).toISOString()),
+      .or(
+        [
+          `and(all_day.eq.false,starts_at.gte.${now.toISOString()},starts_at.lt.${inADay})`,
+          `and(all_day.eq.true,ends_at.gte.${now.toISOString()},ends_at.lt.${inADay})`,
+          `and(all_day.eq.true,ends_at.is.null,starts_at.gte.${todayStart},starts_at.lt.${twoDays})`,
+        ].join(","),
+      ),
     admin
       .from("review_logs")
       .select("id", { count: "exact", head: true })
@@ -150,10 +148,10 @@ export async function getPalDay(ownerId: string, now = new Date()): Promise<PalD
       .eq("owner_id", ownerId)
       .lte("due_at", now.toISOString()),
   ]);
-  if (soon.error || soonAllDay.error || reviewedToday.error || due.error) return null;
+  if (soon.error || reviewedToday.error || due.error) return null;
   return {
     hour: kstParts(now).hour,
-    deadlineSoon: (soon.count ?? 0) + (soonAllDay.count ?? 0) > 0,
+    deadlineSoon: (soon.count ?? 0) > 0,
     doneToday: (reviewedToday.count ?? 0) > 0 && (due.count ?? 0) === 0,
   };
 }
