@@ -118,7 +118,7 @@ function OwnAiRow({ task }: { task: OwnAiTask }) {
       {task.status === "active" && <Spinner />}
       <div className="min-w-0 flex-1">
         <p className="break-keep text-[15px] wght-560 text-[var(--color-apple-ink)]">
-          내 AI · {name}
+          내 AI {name}
         </p>
         <p
           className={`break-keep text-[15px] leading-[1.45] wght-450 ${
