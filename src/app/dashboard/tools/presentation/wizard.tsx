@@ -863,17 +863,14 @@ export function PresentationResultCard({
                             {s.purpose}
                           </p>
                           <ul
-                            className="mt-3 flex flex-col gap-1.5 text-[15px] leading-[1.55] wght-450 text-[var(--color-apple-ink)]"
+                            className="mt-3 flex flex-col gap-2 text-[15px] leading-[1.55] wght-450 text-[var(--color-apple-ink)]"
                             style={{ letterSpacing: "-0.012em" }}
                           >
                             {keyedItems(s.structure).map(({ item: line, key: contentKey0 }) => (
-                              <li key={contentKey0} className="flex gap-2">
-                                <span className="mt-[10px] h-1 w-1 shrink-0 rounded-full bg-[var(--color-apple-muted)]" />
-                                <span>{line}</span>
-                              </li>
+                              <li key={contentKey0}>{line}</li>
                             ))}
                           </ul>
-                          <div className="mt-3 rounded-[8px] border-l-2 border-[var(--color-apple-action)] bg-[var(--color-apple-pearl)] px-3 py-2">
+                          <div className="mt-3 rounded-[8px] bg-[var(--color-apple-pearl)] px-3 py-2">
                             <p className="text-[13px] wght-700 text-[var(--color-apple-muted)]">
                               스피커 노트
                             </p>

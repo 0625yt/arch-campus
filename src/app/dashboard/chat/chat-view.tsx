@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChatText } from "@/components/chat-text";
 import plain from "@/components/plain.module.css";
+import { SoftLoader } from "@/components/soft-loader";
 import { prepareChatHistory, readChatResponse } from "@/lib/chat-client";
 import { clientErrorMessage } from "@/lib/client-error";
 import { isImeComposing } from "@/lib/ime";
@@ -308,7 +309,7 @@ function AssistantBubble({ m }: { m: Message }) {
     <div>
       <div className="min-w-0">
         {m.pending && !m.text ? (
-          <TypingDots />
+          <TypingIndicator />
         ) : m.text ? (
           <p className="whitespace-pre-wrap break-words text-[16px] leading-[1.65] wght-450 text-[var(--color-apple-ink)]">
             <ChatText text={m.text} />
@@ -327,18 +328,10 @@ function AssistantBubble({ m }: { m: Message }) {
   );
 }
 
-function TypingDots() {
+function TypingIndicator() {
   return (
-    <span role="status" aria-label="답변 작성 중" className="inline-flex items-center gap-1 py-2">
-      <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-apple-muted)] pulse-dot" />
-      <span
-        className="h-1.5 w-1.5 rounded-full bg-[var(--color-apple-muted)] pulse-dot"
-        style={{ animationDelay: "200ms" }}
-      />
-      <span
-        className="h-1.5 w-1.5 rounded-full bg-[var(--color-apple-muted)] pulse-dot"
-        style={{ animationDelay: "400ms" }}
-      />
+    <span className="inline-flex py-2 text-[var(--color-apple-muted)]">
+      <SoftLoader label="답변 작성 중" />
     </span>
   );
 }

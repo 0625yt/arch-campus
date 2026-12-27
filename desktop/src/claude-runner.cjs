@@ -13,9 +13,10 @@ const { existsSync } = require("node:fs");
 const { mkdtemp, rm } = require("node:fs/promises");
 const { homedir, tmpdir, userInfo } = require("node:os");
 const { join } = require("node:path");
-const { buildStudyPrompt, PromptInputError } = require("./prompts.cjs");
+const { buildStudyPrompt, checkPromptInput, PromptInputError } = require("./prompts.cjs");
 
 const RUN_TIMEOUT_MS = 180_000;
+const PROMPT_TIMEOUT_MS = 300_000;
 const STATUS_TIMEOUT_MS = 15_000;
 const LOGIN_TIMEOUT_MS = 5 * 60_000;
 const MAX_STDOUT_BYTES = 2 * 1024 * 1024;
@@ -32,6 +33,13 @@ const TASK_MODEL = Object.freeze({
   summarize: "sonnet",
   quiz: "sonnet",
 });
+
+/** Model per tier for ready-made prompts from the web app. */
+const TIER_MODEL = Object.freeze({ light: "haiku", standard: "sonnet" });
+
+const ASSISTANT_PROMPT = "You are a study helper inside the arch-campus desktop app.";
+const SYSTEM_PROMPT = `${ASSISTANT_PROMPT} Answer in Korean.`;
+const JSON_SYSTEM_PROMPT = `${ASSISTANT_PROMPT} Reply with one JSON value only, no Markdown fence.`;
 
 const ALLOWED_MODELS = new Set(["haiku", "sonnet"]);
 
@@ -51,6 +59,16 @@ class RunnerError extends Error {
   constructor(code, message) {
     super(message);
     this.code = code;
+  }
+}
+
+/** Runs an input builder or check, turning its input errors into RunnerErrors. */
+function checkedInput(build) {
+  try {
+    return build();
+  } catch (error) {
+    if (error instanceof PromptInputError) throw new RunnerError(error.code, error.message);
+    throw error;
   }
 }
 
@@ -287,6 +305,9 @@ function stopLogin() {
 
 function classifyFailure(result) {
   const text = String(result?.result ?? "");
+  if (/output token (maximum|limit)|max_output_tokens/i.test(text)) {
+    return new RunnerError("too_large", "답이 너무 길어요. 자료를 나눠서 다시 시도해 주세요.");
+  }
   if (/sign(ed)? in|log ?in|authenticat|\/login/i.test(text)) {
     return new RunnerError("login_required", "Claude에 로그인한 뒤 다시 시도해 주세요.");
   }
@@ -303,7 +324,7 @@ function classifyFailure(result) {
 }
 
 /** Flags that turn Claude Code into a plain question-and-answer call. */
-function studyArgs(model = DEFAULT_MODEL) {
+function studyArgs(model = DEFAULT_MODEL, systemPrompt = SYSTEM_PROMPT) {
   return [
     "-p",
     "--output-format",
@@ -319,23 +340,12 @@ function studyArgs(model = DEFAULT_MODEL) {
     "",
     "--no-session-persistence",
     "--system-prompt",
-    "You are a study helper inside the arch-campus desktop app. Answer in Korean.",
+    systemPrompt,
   ];
 }
 
-/**
- * @param {{task: string, material: string, question?: string}} input
- * @returns {Promise<{text: string, durationMs: number|null}>}
- */
-async function runStudyTask(input, options = {}) {
-  let prompt;
-  try {
-    prompt = buildStudyPrompt(input);
-  } catch (error) {
-    if (error instanceof PromptInputError) throw new RunnerError(error.code, error.message);
-    throw error;
-  }
-
+/** The one path every Claude run takes: find the CLI, run it in an empty folder, read the answer. */
+async function execute(prompt, { model, systemPrompt, timeoutMs }, options) {
   const bin = options.bin ?? (await findClaude(options));
   if (!bin) throw new RunnerError("not_installed", "Claude Code가 설치되어 있지 않아요.");
   if (options.signal?.aborted) throw new RunnerError("cancelled", "취소했어요.");
@@ -343,16 +353,11 @@ async function runStudyTask(input, options = {}) {
   // An empty folder, so Claude Code finds no project files or CLAUDE.md.
   const cwd = await mkdtemp(join(tmpdir(), "arch-campus-ai-"));
   try {
-    const child = spawnClaude(
-      bin,
-      studyArgs(checkedModel(options.model ?? modelForTask(input.task))),
-      {
-        cwd,
-        timeoutMs: options.timeoutMs ?? RUN_TIMEOUT_MS,
-      },
-    );
+    const child = spawnClaude(bin, studyArgs(checkedModel(model), systemPrompt), {
+      cwd,
+      timeoutMs,
+    });
     child.on("error", () => {});
-    const timeoutMs = options.timeoutMs ?? RUN_TIMEOUT_MS;
     const collected = collect(child, MAX_STDOUT_BYTES, timeoutMs + 10_000);
     // Cancel may have come while we were still finding claude or making the folder.
     if (options.signal?.aborted) killTree(child);
@@ -381,6 +386,41 @@ async function runStudyTask(input, options = {}) {
   }
 }
 
+/**
+ * @param {{task: string, material: string, question?: string}} input
+ * @returns {Promise<{text: string, durationMs: number|null}>}
+ */
+async function runStudyTask(input, options = {}) {
+  const prompt = checkedInput(() => buildStudyPrompt(input));
+  return execute(
+    prompt,
+    {
+      model: options.model ?? modelForTask(input.task),
+      systemPrompt: SYSTEM_PROMPT,
+      timeoutMs: options.timeoutMs ?? RUN_TIMEOUT_MS,
+    },
+    options,
+  );
+}
+
+/**
+ * Runs a complete prompt built by the arch-campus web app.
+ * @param {{prompt: string, tier?: "light"|"standard", json?: boolean}} input
+ * @returns {Promise<{text: string, durationMs: number|null}>}
+ */
+async function runPrompt(input, options = {}) {
+  const { prompt, tier, json } = checkedInput(() => checkPromptInput(input));
+  return execute(
+    prompt,
+    {
+      model: TIER_MODEL[tier],
+      systemPrompt: json ? JSON_SYSTEM_PROMPT : SYSTEM_PROMPT,
+      timeoutMs: options.timeoutMs ?? PROMPT_TIMEOUT_MS,
+    },
+    options,
+  );
+}
+
 module.exports = {
   RunnerError,
   collect,
@@ -393,6 +433,10 @@ module.exports = {
   startLogin,
   stopLogin,
   runStudyTask,
+  runPrompt,
+  checkedInput,
+  PROMPT_TIMEOUT_MS,
+  JSON_SYSTEM_PROMPT,
   studyArgs,
   modelForTask,
   TASK_MODEL,

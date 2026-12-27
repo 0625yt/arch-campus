@@ -42,7 +42,7 @@ export function PaperQuestionHead({
           {header.instructions && header.instructions.length > 0 && (
             <ul className="mt-2 space-y-1 text-[14px] leading-[1.55] text-[var(--color-apple-muted)] break-keep">
               {header.instructions.map((line) => (
-                <li key={line}>· {line}</li>
+                <li key={line}>{line}</li>
               ))}
             </ul>
           )}

@@ -27,6 +27,7 @@ const {
   startLogin,
   stopLogin,
   runStudyTask,
+  runPrompt,
   RunnerError,
 } = require("./claude-runner.cjs");
 const codex = require("./codex-runner.cjs");
@@ -194,25 +195,41 @@ handle("ai:cancel", () => {
   running?.abort();
   return null;
 });
-handle("ai:run", async (input) => {
+/** AI work runs one at a time, and ai:cancel stops whichever it is. */
+async function runExclusive(input, work) {
   if (running) throw new RunnerError("busy", "이전 작업이 끝난 뒤에 다시 시도해 주세요.");
   running = new AbortController();
   try {
-    const provider = providerOf(input);
+    return await work(providerOf(input), running.signal);
+  } finally {
+    running = null;
+  }
+}
+handle("ai:run", (input) =>
+  runExclusive(input, (provider, signal) => {
     const task = { task: input?.task, material: input?.material, question: input?.question };
     // The page is ours, but check sizes here too before anything is spawned or sent.
     if (typeof task.material === "string" && task.material.length > 200_000) {
       throw new RunnerError("material_too_long", "자료가 너무 길어요. 나눠서 넣어 주세요.");
     }
-    if (provider === "codex") return await codex.runStudyTask(task, { signal: running.signal });
+    if (provider === "codex") return codex.runStudyTask(task, { signal });
     if (provider === "gemini") {
-      return await gemini.runStudyTask(task, { store: geminiKeys(), signal: running.signal });
+      return gemini.runStudyTask(task, { store: geminiKeys(), signal });
     }
-    return await runStudyTask(task, { signal: running.signal });
-  } finally {
-    running = null;
-  }
-});
+    return runStudyTask(task, { signal });
+  }),
+);
+// A complete prompt built by our web app; the runners check its size.
+handle("ai:generate", (input) =>
+  runExclusive(input, (provider, signal) => {
+    const request = { prompt: input?.prompt, tier: input?.tier, json: input?.json };
+    if (provider === "codex") return codex.runPrompt(request, { signal });
+    if (provider === "gemini") {
+      return gemini.runPrompt(request, { store: geminiKeys(), signal });
+    }
+    return runPrompt(request, { signal });
+  }),
+);
 
 function createWindow() {
   mainWindow = new BrowserWindow({

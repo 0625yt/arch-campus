@@ -12,8 +12,13 @@
 
 const { readFile, writeFile, rename, rm, mkdir } = require("node:fs/promises");
 const { join, dirname } = require("node:path");
-const { buildStudyPrompt, PromptInputError } = require("./prompts.cjs");
-const { RunnerError } = require("./claude-runner.cjs");
+const { buildStudyPrompt, checkPromptInput } = require("./prompts.cjs");
+const {
+  RunnerError,
+  checkedInput,
+  PROMPT_TIMEOUT_MS,
+  JSON_SYSTEM_PROMPT,
+} = require("./claude-runner.cjs");
 
 const API_BASE = "https://generativelanguage.googleapis.com/v1beta";
 const RUN_TIMEOUT_MS = 180_000;
@@ -30,6 +35,10 @@ const TASK_MODEL = Object.freeze({
   summarize: "gemini-4-hydrogen",
   quiz: "gemini-4-hydrogen",
 });
+/** A ready-made prompt borrows the model of the matching study task. */
+const TIER_MODEL = Object.freeze({ light: TASK_MODEL.ask, standard: TASK_MODEL.quiz });
+/** Room for about 30k tokens of Korean JSON; thinking tokens count against it too. */
+const PROMPT_MAX_OUTPUT_TOKENS = 65_536;
 /** Hydrogen defaults to high thinking, billed to the student as output; medium is enough here. */
 function generationConfigFor(model) {
   return model.startsWith("gemini-4-")
@@ -226,7 +235,7 @@ async function saveKey(rawKey, { store, fetchImpl, stillWanted = () => true } = 
   return { saved: saved !== false };
 }
 
-async function generate(key, model, prompt, { signal, fetchImpl = fetch, timeoutMs }) {
+async function generate(key, model, prompt, { signal, fetchImpl = fetch, timeoutMs, request }) {
   // One deadline for the whole call, body included.
   const deadline = withTimeout(signal, timeoutMs);
   try {
@@ -236,9 +245,9 @@ async function generate(key, model, prompt, { signal, fetchImpl = fetch, timeout
         method: "POST",
         headers: { "content-type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          systemInstruction: { parts: [{ text: request.systemPrompt }] },
           contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: generationConfigFor(model),
+          generationConfig: { ...generationConfigFor(model), ...request.config },
         }),
         // Never follow a redirect: it would carry the key and the material elsewhere.
         redirect: "error",
@@ -269,37 +278,31 @@ function answerText(body) {
   return { text, finishReason: candidate?.finishReason ?? body?.promptFeedback?.blockReason };
 }
 
-/**
- * @param {{task: string, material: string, question?: string}} input
- * @returns {Promise<{text: string, durationMs: number|null}>}
- */
-async function runStudyTask(input, { store, signal, fetchImpl, timeoutMs = RUN_TIMEOUT_MS } = {}) {
-  let prompt;
-  try {
-    prompt = buildStudyPrompt(input);
-  } catch (error) {
-    if (error instanceof PromptInputError) throw new RunnerError(error.code, error.message);
-    throw error;
-  }
+/** The one path every Gemini run takes. */
+async function execute(prompt, { model, request }, { store, signal, fetchImpl, timeoutMs }) {
   const key = await store.load();
   if (!key) throw new RunnerError("login_required", "먼저 내 Gemini API 키를 넣어 주세요.");
   if (signal?.aborted) throw new RunnerError("cancelled", "취소했어요.");
 
   const started = Date.now();
-  let result = await generate(key, modelForTask(input.task), prompt, {
-    signal,
-    fetchImpl,
-    timeoutMs,
-  });
+  let result = await generate(key, model, prompt, { signal, fetchImpl, timeoutMs, request });
   if (result.status === 404) {
     // The fallback gets only what is left of the same time budget.
     const left = Math.max(1_000, timeoutMs - (Date.now() - started));
-    result = await generate(key, FALLBACK_MODEL, prompt, { signal, fetchImpl, timeoutMs: left });
+    result = await generate(key, FALLBACK_MODEL, prompt, {
+      signal,
+      fetchImpl,
+      timeoutMs: left,
+      request,
+    });
   }
   if (signal?.aborted) throw new RunnerError("cancelled", "취소했어요.");
   if (!result.ok) throw failureFor(result.status, result.body);
 
   const { text, finishReason } = answerText(result.body);
+  if (request.rejectTruncated && finishReason === "MAX_TOKENS") {
+    throw new RunnerError("too_large", "답이 너무 길어요. 자료를 나눠서 다시 시도해 주세요.");
+  }
   if (!text) {
     if (
       finishReason === "SAFETY" ||
@@ -316,6 +319,42 @@ async function runStudyTask(input, { store, signal, fetchImpl, timeoutMs = RUN_T
   return { text, durationMs: Date.now() - started };
 }
 
+/**
+ * @param {{task: string, material: string, question?: string}} input
+ * @returns {Promise<{text: string, durationMs: number|null}>}
+ */
+async function runStudyTask(input, { store, signal, fetchImpl, timeoutMs = RUN_TIMEOUT_MS } = {}) {
+  const prompt = checkedInput(() => buildStudyPrompt(input));
+  return execute(
+    prompt,
+    { model: modelForTask(input.task), request: { systemPrompt: SYSTEM_PROMPT } },
+    { store, signal, fetchImpl, timeoutMs },
+  );
+}
+
+/**
+ * Runs a complete prompt built by the arch-campus web app. A cut-off answer is an
+ * error here, because half of a JSON value is of no use to the page.
+ * @param {{prompt: string, tier?: "light"|"standard", json?: boolean}} input
+ * @returns {Promise<{text: string, durationMs: number|null}>}
+ */
+async function runPrompt(input, { store, signal, fetchImpl, timeoutMs = PROMPT_TIMEOUT_MS } = {}) {
+  const { prompt, tier, json } = checkedInput(() => checkPromptInput(input));
+  const request = {
+    systemPrompt: json ? JSON_SYSTEM_PROMPT : SYSTEM_PROMPT,
+    config: {
+      maxOutputTokens: PROMPT_MAX_OUTPUT_TOKENS,
+      ...(json ? { responseMimeType: "application/json" } : {}),
+    },
+    rejectTruncated: true,
+  };
+  return execute(
+    prompt,
+    { model: TIER_MODEL[tier], request },
+    { store, signal, fetchImpl, timeoutMs },
+  );
+}
+
 module.exports = {
   TASK_MODEL,
   FALLBACK_MODEL,
@@ -325,6 +364,7 @@ module.exports = {
   saveKey,
   getStatus,
   runStudyTask,
+  runPrompt,
   modelForTask,
   answerText,
 };

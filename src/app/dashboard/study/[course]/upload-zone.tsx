@@ -4,6 +4,7 @@ import { CloudUpload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type DragEvent, useEffect, useRef, useState } from "react";
+import { AiSourceToggle } from "@/components/ai-source-toggle";
 import { Modal } from "@/components/modal";
 import { OperationReport } from "@/components/operation-report";
 import plain from "@/components/plain.module.css";
@@ -16,6 +17,8 @@ import { clientErrorMessage } from "@/lib/client-error";
 import { addOptimisticJob, pingActiveJobs, removeOptimisticJob } from "@/lib/hooks/use-active-jobs";
 import { useLeaveWarning } from "@/lib/hooks/use-leave-warning";
 import { keyedItems } from "@/lib/keyed-items";
+import { startOwnAiTask } from "@/lib/own-ai/tasks";
+import { useOwnAi } from "@/lib/own-ai/use-own-ai";
 import type { StudyPeriod } from "@/lib/study-period";
 import type { SummaryScope } from "@/lib/summary-scope";
 import { finalizeUploadedMaterial } from "@/lib/upload-finalization";
@@ -26,6 +29,10 @@ type Phase = "idle" | "uploading" | "done" | "error";
 type MaterialType = "lecture" | "exam";
 /** 파일 2개 이상일 때 사용자가 고름. 1개면 항상 separate(=N=1). */
 type MergeMode = "separate" | "merge";
+
+interface UploadJobs {
+  summarize?: { id: string };
+}
 
 interface UploadedItem {
   filename: string;
@@ -155,6 +162,25 @@ export function UploadZone({
   // 모달에서 입력 → finalize/finalize-merged의 intentNote로 전달 → 첫 요약부터 반영.
   const [intentNote, setIntentNote] = useState("");
   const [summaryScope, setSummaryScope] = useState<SummaryScope>("full");
+  const ownAi = useOwnAi();
+
+  /** The student's own AI writes the summary once our server has read the file. */
+  function queueOwnSummary(
+    materialId: string,
+    title: string,
+    jobs: UploadJobs | undefined,
+    note: string,
+    scope: SummaryScope,
+  ) {
+    void startOwnAiTask({
+      kind: "summary",
+      materialId,
+      title,
+      courseId,
+      body: { materialId, styles: [], intentNote: note, summaryScope: scope },
+      waitForJobId: jobs?.summarize?.id,
+    });
+  }
 
   /**
    * 한 파일 업로드 — 성공이면 materialId 반환, 실패면 throw.
@@ -165,9 +191,10 @@ export function UploadZone({
     type: MaterialType,
     note: string,
     scope: SummaryScope,
+    own: boolean,
     attempt: { source?: MaterialSource },
   ): Promise<string> {
-    if (attempt.source) return registerUploadedFile(attempt.source, type, note, scope);
+    if (attempt.source) return registerUploadedFile(attempt.source, type, note, scope, own);
     const invalid = validateMaterialUpload(file);
     if (invalid) throw new Error(invalid);
     // 1) signed URL 발급
@@ -219,7 +246,7 @@ export function UploadZone({
         mimeType: file.type || undefined,
         materialId: urlBody.materialId,
       };
-      return await registerUploadedFile(attempt.source, type, note, scope);
+      return await registerUploadedFile(attempt.source, type, note, scope, own);
     } catch (error) {
       removeOptimisticJob(optimisticId);
       throw error;
@@ -231,6 +258,7 @@ export function UploadZone({
     type: MaterialType,
     note: string,
     scope: SummaryScope,
+    own: boolean,
   ) {
     const response = await finalizeUploadedMaterial(
       "/api/materials/finalize",
@@ -241,16 +269,18 @@ export function UploadZone({
         studyPeriod: courseId ? period : undefined,
         intentNote: note || undefined,
         summaryScope: scope,
+        ...(own ? { ownAiSummary: true } : {}),
       },
       setRetryNotice,
     );
     const body = (await response.json().catch(() => null)) as
-      | { ok: true; materialId: string }
+      | { ok: true; materialId: string; jobs?: UploadJobs }
       | { ok: false; error: string }
       | null;
     if (!response.ok || !body?.ok) {
       throw new Error(body?.ok === false ? body.error : `등록 실패 (HTTP ${response.status})`);
     }
+    if (own) queueOwnSummary(body.materialId, source.filename, body.jobs, note, scope);
     return body.materialId;
   }
 
@@ -270,6 +300,7 @@ export function UploadZone({
     type: MaterialType,
     note: string,
     scope: SummaryScope,
+    own: boolean,
   ): Promise<void> {
     setPhase("uploading");
     setErrorMsg(null);
@@ -380,11 +411,18 @@ export function UploadZone({
           type,
           intentNote: note || undefined,
           summaryScope: scope,
+          ...(own ? { ownAiSummary: true } : {}),
         },
         setRetryNotice,
       );
       const mergeBody = (await mergeRes.json().catch(() => null)) as
-        | { ok: true; materialId: string; mergeMode: "pdf" | "text-concat"; mergedCount: number }
+        | {
+            ok: true;
+            materialId: string;
+            mergeMode: "pdf" | "text-concat";
+            mergedCount: number;
+            jobs?: UploadJobs;
+          }
         | { ok: false; error: string; reason?: string }
         | null;
 
@@ -398,7 +436,7 @@ export function UploadZone({
             sources.map((source) => ({
               filename: source.filename,
               retryable: true,
-              run: () => registerUploadedFile(source, type, note, scope),
+              run: () => registerUploadedFile(source, type, note, scope, own),
             })),
           );
           return;
@@ -412,6 +450,14 @@ export function UploadZone({
         return;
       }
 
+      if (own)
+        queueOwnSummary(
+          mergeBody.materialId,
+          `${primary.filename} 외 ${sources.length - 1}개`,
+          mergeBody.jobs,
+          note,
+          scope,
+        );
       pingActiveJobs();
       pingSidebarCourses();
       // The 과목 미분류 page lists uploads from the server; show the new ones at once.
@@ -435,7 +481,13 @@ export function UploadZone({
     }
   }
 
-  function uploadAll(files: File[], type: MaterialType, note: string, scope: SummaryScope) {
+  function uploadAll(
+    files: File[],
+    type: MaterialType,
+    note: string,
+    scope: SummaryScope,
+    own: boolean,
+  ) {
     return runUploadTasks(
       files.map((file) => {
         // Finalize retries reuse the first Storage path and material ID.
@@ -443,7 +495,7 @@ export function UploadZone({
         return {
           filename: file.name,
           retryable: !validateMaterialUpload(file),
-          run: () => uploadOne(file, type, note, scope, attempt),
+          run: () => uploadOne(file, type, note, scope, own, attempt),
         };
       }),
     );
@@ -535,11 +587,12 @@ export function UploadZone({
     const mode = mergeMode;
     const note = type === "exam" ? "" : intentNote.trim();
     const scope = type === "exam" ? "full" : summaryScope;
+    const own = type !== "exam" && ownAi.active;
     setPendingFiles([]);
     if (files.length > 1 && mode === "merge") {
-      void uploadMerged(files, type, note, scope);
+      void uploadMerged(files, type, note, scope, own);
     } else {
-      void uploadAll(files, type, note, scope);
+      void uploadAll(files, type, note, scope, own);
     }
   }
 
@@ -752,7 +805,12 @@ export function UploadZone({
             <button type="button" onClick={cancelType} className={plain.plainButton}>
               취소
             </button>
-            <button type="button" onClick={confirmType} className={plain.main}>
+            <button
+              type="button"
+              onClick={confirmType}
+              disabled={pickedType !== "exam" && ownAi.checking}
+              className={plain.main}
+            >
               {pendingFiles.length > 1
                 ? mergeMode === "merge" && detectCompatibility(pendingFiles) !== "incompatible"
                   ? `${pendingFiles.length}개 합치기`
@@ -895,6 +953,7 @@ export function UploadZone({
           {pickedType !== "exam" && (
             <div className="mt-6">
               <SummaryScopePicker value={summaryScope} onChange={setSummaryScope} />
+              <AiSourceToggle className="mt-6" />
             </div>
           )}
           {/* 첫 요약 한 줄 요청 — 자료 안에서 어디를 강조할지. 자료 밖 생성은 서버 가드가 거부.

@@ -1179,7 +1179,7 @@ export function AssignmentChat({
                         <summary className="cursor-pointer py-2.5 text-[16px] wght-620">
                           확인한 조건 {plan.confirmedConditions.length}개
                         </summary>
-                        <ul className="list-disc space-y-1.5 break-words pb-3 pl-4 text-[16px] text-fg-muted">
+                        <ul className="list-[''] space-y-2 break-words pb-3 text-[16px] text-fg-muted">
                           {keyedItems(plan.confirmedConditions).map(({ item, key }) => (
                             <li key={key}>{item}</li>
                           ))}
