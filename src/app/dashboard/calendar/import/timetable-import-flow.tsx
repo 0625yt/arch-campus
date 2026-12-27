@@ -112,12 +112,6 @@ export function TimetableImportFlow({
   const [jobId, setJobId] = useState<string | null>(null);
   const { job, error: jobPollError, retry } = useJob(jobId);
 
-  // Reading the file takes a while and costs money, so a reload picks the same job up again.
-  useSessionDraft(draftKeyFor(ownerId, "import-timetable"), { jobId }, (saved) => {
-    if (!saved.jobId) return;
-    setJobId(saved.jobId);
-    setPhase("extracting");
-  });
   const [periodSchedule, setPeriodSchedule] = useState("");
   const [manual, setManual] = useState(false);
   const [manualTerm, setManualTerm] = useState(() => {
@@ -125,20 +119,40 @@ export function TimetableImportFlow({
     return defaultTerm ?? { year: current.year, term: current.term };
   });
   const [manualEntry, setManualEntry] = useState(0);
+  // Courses typed by hand, kept until they are saved.
+  const typed = extracted?.parser === "manual" && phase !== "done" ? extracted.courses : [];
+  // Reading the file takes a while and costs money, so a reload picks the same job up again.
+  useSessionDraft(
+    draftKeyFor(ownerId, "import-timetable"),
+    { jobId, typed, typedTerm: manualTerm },
+    (saved) => {
+      if (saved.jobId) {
+        setJobId(saved.jobId);
+        setPhase("extracting");
+        return;
+      }
+      const term = saved.typedTerm;
+      if (!saved.typed?.length || !term) return;
+      // Opened for another term: those courses do not belong here.
+      if (defaultTerm && (defaultTerm.year !== term.year || defaultTerm.term !== term.term)) return;
+      setManualTerm(term);
+      openManual(saved.typed, term);
+    },
+  );
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
 
-  function startManual() {
+  function openManual(courses: Course[], term: { year: number; term: SemesterTerm }) {
     setError(null);
     setManual(true);
     setExtracted({
       materialId: null,
-      termYear: manualTerm.year,
-      termLabel: academicTermLabel(manualTerm.year, manualTerm.term),
-      courses: [],
+      termYear: term.year,
+      termLabel: academicTermLabel(term.year, term.term),
+      courses,
       parser: "manual",
       usage: { costUsd: 0 },
     });
-    setKeepIds(new Set());
+    setKeepIds(new Set(courses.map((_, i) => i)));
     setPhase("review");
   }
 
@@ -385,7 +399,7 @@ export function TimetableImportFlow({
           onSubmit={handleUpload}
           periodSchedule={periodSchedule}
           setPeriodSchedule={setPeriodSchedule}
-          onManual={startManual}
+          onManual={() => openManual(typed, manualTerm)}
         />
       )}
 
@@ -466,7 +480,7 @@ export function TimetableImportFlow({
                   className="flex flex-wrap items-center gap-3 rounded p-2 bg-group"
                 >
                   <span className="flex-1">
-                    {course.name} ·{" "}
+                    {course.name},{" "}
                     {course.slots
                       .map(
                         (slot) => `${WEEKDAY_KO[slot.weekday]} ${slot.startTime}–${slot.endTime}`,

@@ -14,6 +14,7 @@ import form from "@/components/tool-form.module.css";
 import { clientErrorMessage } from "@/lib/client-error";
 import { effectiveExamComposition, effectiveExamRequest } from "@/lib/course-exam";
 import { useJob } from "@/lib/hooks/use-job";
+import { useSessionDraft } from "@/lib/hooks/use-session-draft";
 import {
   cancelOwnAiTask,
   dismissOwnAiTask,
@@ -26,6 +27,7 @@ import {
   type QuizCompositionT,
   resolveQuizComposition,
 } from "@/lib/quiz-composition";
+import { readQuizSettings, saveQuizSettings } from "@/lib/quiz-settings";
 import { type StudyWorkspace, studyQuizHref } from "@/lib/study-plan";
 
 type Difficulty = "쉬움" | "보통" | "어려움";
@@ -152,6 +154,28 @@ export function GenerateForm({
       }
     }
   }, []);
+
+  // Start from what the student chose last time. A course's own exam format, read below, wins.
+  useEffect(() => {
+    const saved = isExamMaterial ? null : readQuizSettings();
+    if (!saved) return;
+    setDifficulty(saved.difficulty);
+    setKinds(new Set(saved.kinds));
+    if (initialCount !== undefined) return;
+    setStyle(saved.style);
+    setPaperMode(saved.paperMode);
+    setCount(saved.count);
+  }, [initialCount, isExamMaterial]);
+
+  // What was typed stays through a reload. A plan or an exam brings its own scope instead.
+  useSessionDraft(
+    isExamMaterial || examId || studyPlanId ? undefined : `draft:quiz:${materialId}`,
+    { scope, intentNote },
+    (saved) => {
+      setScope(saved.scope ?? "");
+      setIntentNote(saved.intentNote ?? "");
+    },
+  );
 
   useEffect(() => {
     if (!courseId || isExamMaterial) return;
@@ -297,6 +321,9 @@ export function GenerateForm({
     if (submitting.current) return;
     setSubmitError(null);
     setJobId(null);
+    // An exact split comes from the course or this one set, so it is not the student's habit.
+    if (!isExamMaterial && !(style === "classic" && composition))
+      saveQuizSettings({ difficulty, count, kinds: Array.from(kinds), style, paperMode });
     const request = {
       composition: style === "paper" ? null : composition,
       examId,
