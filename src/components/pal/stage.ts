@@ -338,6 +338,7 @@ export class Stage {
     gl.uniform3fv(at.top, top);
     gl.uniform3fv(at.waist, waist);
     gl.uniform3fv(at.low, low);
+    gl.uniform3fv(at.sway, [L.wob[1] * -0.5, L.wob[2] * -0.5, 0]);
     gl.uniform1f(at.faceRow, PAL_FACE_KEYS.indexOf(L.face));
     gl.uniform1f(at.lid, Math.max(0.07, L.lid));
     gl.uniform1f(at.tall, body.face.tall);

@@ -15,7 +15,7 @@ export interface Eye {
   light?: string;
 }
 /** Where the lamp catches the ink, and the ink itself. */
-export const INK = ["#5A5060", "#241D29"] as const;
+export const INK = ["#6A6478", "#15111C"] as const;
 export const EYE_LINE = 0.56;
 
 const oval = (x: number, y: number, a: number, b: number) =>

@@ -188,6 +188,19 @@
 .sheet {
   background: var(--color-bg);
 }
+/* Lit from above: a hairline edge, a tight shade and a wide one. */
+.bubble,
+.round,
+.tag {
+  box-shadow:
+    0 0 0 0.5px rgb(30 40 90 / 0.07),
+    0 1px 2px rgb(30 40 90 / 0.06),
+    0 10px 26px -6px rgb(30 40 90 / 0.14);
+}
+.round:not(.save),
+.tag {
+  background: linear-gradient(#fff, #f6f7fa);
+}
 :root[data-theme="dark"] :is(.bubble, .round:not(.save), .tag, .sheet) {
   background: var(--color-group);
 }
@@ -202,7 +215,6 @@
   margin: 10px 0 0;
   padding: 11px 18px;
   border-radius: 20px;
-  box-shadow: 0 6px 20px rgb(30 40 90 / 0.08);
   font-size: 15px;
   font-weight: 550;
   line-height: 1.4;
@@ -241,7 +253,6 @@
   min-height: 46px;
   padding: 0 11px;
   border-radius: 23px;
-  box-shadow: 0 4px 16px rgb(30 40 90 / 0.08);
   font-size: 15px;
   font-weight: 600;
 }
@@ -278,7 +289,6 @@
   margin: 0;
   padding: 8px 20px;
   border-radius: 20px;
-  box-shadow: 0 4px 16px rgb(30 40 90 / 0.08);
   font-size: 16px;
   font-weight: 650;
   letter-spacing: -0.02em;
@@ -292,24 +302,30 @@
 }
 .group {
   min-width: 0;
-  margin: 0 0 12px;
+  margin: 0 0 14px;
   padding: 0;
   border: 0;
 }
 .tones {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 10px;
+  gap: 11px;
 }
 .tone {
   min-height: 48px;
   border-radius: 20px;
-  background: linear-gradient(160deg, var(--top), var(--mid) 48%, var(--low));
+  /* The same jelly: colour at the skin, milk in the middle. */
+  background:
+    radial-gradient(farthest-side, rgb(255 255 255 / 0.72), transparent 92%),
+    linear-gradient(160deg, var(--top), var(--mid) 45%, var(--low));
+  box-shadow:
+    inset 0 0 0 0.5px rgb(30 40 90 / 0.06),
+    inset 0 1.5px 1px rgb(255 255 255 / 0.7);
   transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 .tone[aria-pressed="true"] {
-  outline: 3px solid var(--color-fg);
-  outline-offset: 3px;
+  outline: 2.5px solid var(--color-fg);
+  outline-offset: 2.5px;
 }
 .faces {
   display: grid;
