@@ -809,7 +809,7 @@ export function ReportStructureResultCard({
                             </ul>
                           </div>
                           {s.citationHint && (
-                            <div className="mt-3 rounded-[16px] border-l-2 border-[var(--color-apple-hairline)] bg-group px-3 py-2">
+                            <div className="mt-3 rounded-[16px] bg-group px-3 py-2">
                               <p className="text-[16px] wght-700 text-[var(--color-apple-muted)]">
                                 인용 단서
                               </p>

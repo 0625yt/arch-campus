@@ -1007,7 +1007,7 @@ export function AssignmentWorkspace({
                           {item.title}
                           {item.page ? `, PDF ${item.page}쪽` : ""}
                         </p>
-                        <blockquote className="mt-1 break-words border-l pl-3 text-[16px]">
+                        <blockquote className="mt-1 break-words rounded-[16px] bg-tile px-3 py-2 text-[16px]">
                           {item.quote}
                         </blockquote>
                       </details>
@@ -1019,7 +1019,7 @@ export function AssignmentWorkspace({
             {!!brief?.uncertainties.length && (
               <div className="mt-4 rounded-[16px] bg-group p-3 text-[16px]">
                 <p className="wght-620">직접 확인할 조건</p>
-                <ul className="mt-1 list-disc space-y-1 pl-5">
+                <ul className="mt-1 list-[''] space-y-1.5">
                   {keyedItems(brief.uncertainties).map(({ item, key }) => (
                     <li key={key}>{item}</li>
                   ))}

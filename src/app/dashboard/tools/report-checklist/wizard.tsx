@@ -373,7 +373,7 @@ export function ReportChecklistResultCard({
                     >
                       {req.why}
                     </p>
-                    <p className="mt-2 rounded-[8px] border-l-2 border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)] px-3 py-2 text-[14px] wght-450 italic leading-[1.5] text-[var(--color-apple-muted)]">
+                    <p className="mt-2 rounded-[8px] bg-[var(--color-apple-pearl)] px-3 py-2 text-[14px] wght-450 italic leading-[1.5] text-[var(--color-apple-muted)]">
                       공지 인용: &quot;{req.quote}&quot;
                     </p>
                   </li>
