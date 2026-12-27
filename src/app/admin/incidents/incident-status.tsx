@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { type ChangeEvent, useOptimistic, useState, useTransition } from "react";
 import { incidentStatuses, incidentStatusLabels } from "@/lib/operation-incident";
+import styles from "../admin.module.css";
 
 type Status = (typeof incidentStatuses)[number];
 
@@ -40,14 +41,9 @@ export function IncidentStatus({
   }
 
   return (
-    <label className="grid content-start gap-1 whitespace-nowrap text-xs text-neutral-600">
+    <label className={`${styles.field} content-start whitespace-nowrap`}>
       처리 상태
-      <select
-        value={displayedStatus}
-        disabled={pending || !canEdit}
-        onChange={update}
-        className="min-h-11 rounded-lg border border-line bg-white px-2 text-sm font-semibold text-fg"
-      >
+      <select value={displayedStatus} disabled={pending || !canEdit} onChange={update}>
         {incidentStatuses.map((item) => (
           <option key={item} value={item}>
             {incidentStatusLabels[item]}
@@ -55,7 +51,7 @@ export function IncidentStatus({
         ))}
       </select>
       {error && (
-        <span role="alert" className="text-red-700">
+        <span role="alert" className="text-[var(--color-urgent-strong)]">
           저장에 실패했어요.
         </span>
       )}

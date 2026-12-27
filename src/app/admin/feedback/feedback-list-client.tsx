@@ -3,8 +3,10 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { FEEDBACK_STATUSES, type FeedbackStatus } from "@/lib/schemas/feedback";
+import styles from "../admin.module.css";
 import { AnalyzeButton } from "./analyze-button";
 import { FeedbackDetailSheet } from "./feedback-detail-sheet";
+import { categoryLabel, STATUS_LABELS, targetLabel } from "./labels";
 
 export interface FeedbackItem {
   id: string;
@@ -47,59 +49,60 @@ export function FeedbackListClient({
   }
 
   return (
-    <div>
-      <div className="mb-4 flex items-center justify-between">
-        <div className="flex gap-1">
+    <div className={styles.stack}>
+      <section aria-label="피드백 필터" className={`${styles.card} grid gap-3`}>
+        <fieldset className={styles.chips}>
+          <legend className="sr-only">상태</legend>
           {FEEDBACK_STATUSES.map((s) => (
             <button
               key={s}
               type="button"
+              aria-pressed={currentStatus === s}
               onClick={() => setStatus(s)}
-              className={`rounded-full px-3 py-1 text-xs font-medium ${
-                currentStatus === s
-                  ? "bg-neutral-900 text-white"
-                  : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
-              }`}
+              className={styles.chip}
             >
-              {s}
+              {STATUS_LABELS[s]}
             </button>
           ))}
-        </div>
+        </fieldset>
         <AnalyzeButton selectedIds={Array.from(selected)} />
-      </div>
+      </section>
 
       {items.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-neutral-200 p-8 text-center text-sm text-neutral-400">
-          해당 상태의 피드백이 없어요
-        </div>
+        <p className={styles.empty}>이 상태의 피드백이 없어요.</p>
       ) : (
-        <div className="divide-y divide-neutral-100 overflow-hidden rounded-lg border border-neutral-200">
+        <ul className={styles.list}>
           {items.map((it) => (
-            <div key={it.id} className="flex items-start gap-3 bg-white p-3 hover:bg-neutral-50">
-              <input
-                type="checkbox"
-                checked={selected.has(it.id)}
-                onChange={() => toggle(it.id)}
-                className="mt-1"
-              />
-              <button type="button" onClick={() => setDetail(it)} className="flex-1 text-left">
-                <div className="flex items-center gap-2 text-sm">
-                  <span className="text-amber-500">{"★".repeat(it.rating)}</span>
-                  <span className="text-neutral-400">·</span>
-                  <span className="font-medium text-neutral-700">{it.target_type}</span>
-                  <span className="text-neutral-400">·</span>
-                  <span className="text-neutral-500">{it.category}</span>
-                </div>
-                <div className="mt-1 line-clamp-1 text-sm text-neutral-600">
-                  {it.body ?? <span className="text-neutral-300">(본문 없음)</span>}
-                </div>
-                <div className="mt-1 text-xs text-neutral-400">
-                  {new Date(it.created_at).toLocaleString("ko-KR")}
-                </div>
+            <li key={it.id} className="flex items-start">
+              <label className={styles.pick}>
+                <input
+                  type="checkbox"
+                  aria-label={`${targetLabel(it.target_type)} ${categoryLabel(it.target_type, it.category)} 피드백 고르기`}
+                  checked={selected.has(it.id)}
+                  onChange={() => toggle(it.id)}
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => setDetail(it)}
+                className="min-w-0 flex-1 py-3.5 text-left"
+              >
+                <span className={`${styles.title} block`}>
+                  {it.body ?? "내용 없이 평가만 남김"}
+                </span>
+                <span className={`${styles.facts} mt-1`}>
+                  <span>5점 중 {it.rating}점</span>
+                  <span>
+                    {targetLabel(it.target_type)}, {categoryLabel(it.target_type, it.category)}
+                  </span>
+                  <span>
+                    {new Date(it.created_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}
+                  </span>
+                </span>
               </button>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
 
       {detail && <FeedbackDetailSheet item={detail} onClose={() => setDetail(null)} />}
