@@ -21,6 +21,7 @@ vi.mock("../claude", () => ({
 
 import { ProviderBillingError } from "../llm-efficiency";
 import { acceptLocalTranscript, nativeTextCovered, parsePdf } from "./pdf";
+import { ExtractionUsageError } from "./types";
 
 const destroy = vi.fn();
 beforeEach(() => {
@@ -413,6 +414,10 @@ describe("nativeTextCovered", () => {
   it("still appends native text when a local transcript misses real content", () => {
     expect(nativeTextCovered(body.slice(0, 60), plain, true)).toBe(false);
   });
+  it("keeps the native text when it has only single characters to compare", () => {
+    expect(nativeTextCovered("x = 2", "x = 1", true)).toBe(false);
+    expect(nativeTextCovered("x=1", "x = 1", true)).toBe(true);
+  });
 });
 
 describe("parsePdf re-reads pages the model marked [unreadable]", () => {
@@ -499,6 +504,19 @@ describe("parsePdf re-reads pages the model marked [unreadable]", () => {
     ]);
     expect(parsed.text).toContain("A [unreadable]");
     expect(parsed.text).toContain("=== Page 2 ===\nB");
+  });
+
+  it("stops the file when a re-read's cost cannot be recorded", async () => {
+    generateWithFile
+      .mockResolvedValueOnce(reply("=== Page 1 ===\nA [unreadable]\n\n=== Page 2 ===\nB"))
+      .mockResolvedValueOnce(reply("=== Page 1 ===\nA"));
+    const onUsage = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new ExtractionUsageError("기록 실패"));
+    await expect(
+      parsePdf({ bytes: await twoPagePdf(), filename: "book.pdf", onUsage }),
+    ).rejects.toBeInstanceOf(ExtractionUsageError);
   });
 
   it("skips Haiku when there is no Anthropic key", async () => {

@@ -380,7 +380,7 @@ async function rereadMarkedPages(
     ...Array<string>(MARKED_PAGE_REREADS).fill(routed),
     ...(lastModel ? [lastModel] : []),
   ];
-  // A usage cap stops every extra read; a spent provider balance stops only that vendor.
+  // A failed usage record stops every extra read; a spent provider balance stops only that vendor.
   let stop = false;
   const spentVendors = new Set<string>();
   const limit = pLimit(3);
@@ -403,11 +403,12 @@ async function rereadMarkedPages(
           try {
             result = await ocrOnce(pageBytes, 1, rereadSignal, onUsage, modelId);
           } catch (e) {
-            // The first read stays when an extra read hits a cap or a spent balance.
+            // An unrecorded cost stops the file, as it does for the first read.
             if (e instanceof ExtractionUsageError) {
               stop = true;
-              return null;
+              throw e;
             }
+            // The first read stays when an extra read meets a spent balance.
             if (e instanceof ProviderBillingError) {
               spentVendors.add(getModelVendor(modelId));
               continue;
@@ -777,7 +778,8 @@ export function nativeTextCovered(body: string, plain: string, local: boolean): 
     .normalize("NFKC")
     .split(/\s+/)
     .filter((word) => word.length >= 2);
-  if (words.length === 0) return true;
+  // Only single characters ("x = 1"): nothing to judge by, so keep the native text too.
+  if (words.length === 0) return false;
   const present = words.filter((word) => compactBody.includes(word)).length;
   return present / words.length >= LOCAL_NATIVE_COVERAGE;
 }
