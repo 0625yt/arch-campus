@@ -6,7 +6,7 @@ contextBridge.exposeInMainWorld("archDesktop", {
   version: 1,
   platform: process.platform,
   // Features added after version 1. Older apps have no list.
-  capabilities: ["generate"],
+  capabilities: ["generate", "read-pdf"],
   ai: {
     // Which AIs this app can run. Older apps have no list and run Claude only.
     providers: ["claude", "codex", "gemini"],
@@ -28,7 +28,10 @@ contextBridge.exposeInMainWorld("archDesktop", {
         json: input?.json === true,
         prompt: typeof input?.prompt === "string" ? input.prompt.slice(0, 200_001) : "",
       }),
-    cancel: () => ipcRenderer.invoke("ai:cancel"),
+    // Reads JPEG page images of one PDF with the student's Claude; main checks count and size.
+    readPdf: (input) =>
+      ipcRenderer.invoke("ai:read-pdf", { pages: input?.pages, model: input?.model }),
+    cancel: (input) => ipcRenderer.invoke("ai:cancel", { kind: input?.kind }),
     openInstallGuide: (provider) => ipcRenderer.invoke("ai:install-guide", { provider }),
     // Opens the app's own key window; resolves to { saved } and never carries the key.
     promptGeminiKey: () => ipcRenderer.invoke("ai:gemini-key-prompt"),

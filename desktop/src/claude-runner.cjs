@@ -10,13 +10,24 @@
 
 const { spawn } = require("node:child_process");
 const { existsSync } = require("node:fs");
-const { mkdtemp, rm } = require("node:fs/promises");
+const { mkdtemp, rm, writeFile } = require("node:fs/promises");
 const { homedir, tmpdir, userInfo } = require("node:os");
 const { join } = require("node:path");
-const { buildStudyPrompt, checkPromptInput, PromptInputError } = require("./prompts.cjs");
+const {
+  buildPageImagesPrompt,
+  buildStudyPrompt,
+  checkPromptInput,
+  MAX_PDF_PAGES_PER_RUN,
+  pageImageName,
+  PromptInputError,
+} = require("./prompts.cjs");
 
 const RUN_TIMEOUT_MS = 180_000;
 const PROMPT_TIMEOUT_MS = 300_000;
+/** Reading up to 10 image-heavy pages takes longer than answering about text. */
+const PDF_RUN_TIMEOUT_MS = 300_000;
+/** A 1024px JPEG page is well under 1 MB; anything bigger is not what the web app sends. */
+const MAX_PAGE_IMAGE_BYTES = 4 * 1024 * 1024;
 const STATUS_TIMEOUT_MS = 15_000;
 const LOGIN_TIMEOUT_MS = 5 * 60_000;
 const MAX_STDOUT_BYTES = 2 * 1024 * 1024;
@@ -344,8 +355,11 @@ function studyArgs(model = DEFAULT_MODEL, systemPrompt = SYSTEM_PROMPT) {
   ];
 }
 
-/** The one path every Claude run takes: find the CLI, run it in an empty folder, read the answer. */
-async function execute(prompt, { model, systemPrompt, timeoutMs }, options) {
+/**
+ * The one path every Claude run takes: find the CLI, run it in a new folder holding only
+ * `files`, read the answer. `args` replaces the plain question-and-answer flags.
+ */
+async function execute(prompt, { model, systemPrompt, args, files = [], timeoutMs }, options) {
   const bin = options.bin ?? (await findClaude(options));
   if (!bin) throw new RunnerError("not_installed", "Claude Code가 설치되어 있지 않아요.");
   if (options.signal?.aborted) throw new RunnerError("cancelled", "취소했어요.");
@@ -353,7 +367,8 @@ async function execute(prompt, { model, systemPrompt, timeoutMs }, options) {
   // An empty folder, so Claude Code finds no project files or CLAUDE.md.
   const cwd = await mkdtemp(join(tmpdir(), "arch-campus-ai-"));
   try {
-    const child = spawnClaude(bin, studyArgs(checkedModel(model), systemPrompt), {
+    for (const { name, bytes } of files) await writeFile(join(cwd, name), bytes);
+    const child = spawnClaude(bin, args ?? studyArgs(checkedModel(model), systemPrompt), {
       cwd,
       timeoutMs,
     });
@@ -384,6 +399,90 @@ async function execute(prompt, { model, systemPrompt, timeoutMs }, options) {
   } finally {
     await rm(cwd, { recursive: true, force: true });
   }
+}
+
+/**
+ * Models the web app may ask for. Measured 2026-12-11 on Discrete Math PDFs: Haiku on
+ * 768px page images matched Sonnet's text (0.96-0.98 similarity) at about 1/15-1/20
+ * of the cost, so Haiku reads first and Sonnet re-reads only weak pages.
+ */
+const PDF_READ_MODELS = new Set(["haiku", "sonnet"]);
+
+/**
+ * Flags for reading one PDF: the Read tool only, and nothing that needs approval.
+ * Reads inside the working folder need no approval; reads anywhere else do, and
+ * --permission-mode dontAsk denies every approval. There is deliberately no
+ * --allowedTools entry: a bare "Read" allow rule would approve reads of any path.
+ * So Claude can read the page images in the empty temp folder and nothing else.
+ */
+function pdfReadArgs(model = "haiku") {
+  if (!PDF_READ_MODELS.has(model))
+    throw new RunnerError("bad_model", "읽기 모델이 올바르지 않아요.");
+  return [
+    "-p",
+    "--output-format",
+    "json",
+    "--model",
+    model,
+    "--tools",
+    "Read",
+    "--permission-mode",
+    "dontAsk",
+    "--strict-mcp-config",
+    "--setting-sources",
+    "",
+    "--no-session-persistence",
+    "--system-prompt",
+    "You transcribe page images of one PDF for the arch-campus desktop app. Read only the files you are told to read. Answer in Korean.",
+  ];
+}
+
+function toBytes(value) {
+  if (value instanceof Uint8Array) return value;
+  if (value instanceof ArrayBuffer) return new Uint8Array(value);
+  return null;
+}
+
+/**
+ * Transcribes up to 10 page images of a PDF with the student's own Claude.
+ * The web app renders each page to a JPEG; N is the page number in the original PDF.
+ * @param {{pages: Array<{page: number, image: Uint8Array|ArrayBuffer}>, model?: "haiku"|"sonnet"}} input
+ * @returns {Promise<{text: string, durationMs: number|null}>}
+ */
+async function runPdfRead(input, options = {}) {
+  const model = input?.model ?? "haiku";
+  const args = pdfReadArgs(model);
+  const pages = Array.isArray(input?.pages) ? input.pages : null;
+  if (!pages || pages.length === 0) throw new RunnerError("empty_material", "읽을 쪽이 없어요.");
+  if (pages.length > MAX_PDF_PAGES_PER_RUN) {
+    throw new RunnerError("too_many_pages", "한 번에 10쪽까지만 읽을 수 있어요.");
+  }
+  const images = pages.map((entry) => {
+    const bytes = toBytes(entry?.image);
+    if (!bytes || bytes.byteLength === 0) {
+      throw new RunnerError("empty_material", "쪽 이미지가 비어 있어요.");
+    }
+    if (bytes.byteLength > MAX_PAGE_IMAGE_BYTES) {
+      throw new RunnerError("too_large", "쪽 이미지가 너무 커요.");
+    }
+    // JPEG magic: only images reach Claude Code's Read tool.
+    if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) {
+      throw new RunnerError("bad_file", "쪽 이미지가 JPEG가 아니에요.");
+    }
+    return bytes;
+  });
+  const numbers = pages.map((entry) => entry?.page);
+  const prompt = checkedInput(() => buildPageImagesPrompt(numbers));
+
+  return execute(
+    prompt,
+    {
+      args,
+      files: images.map((bytes, i) => ({ name: pageImageName(numbers[i]), bytes })),
+      timeoutMs: options.timeoutMs ?? PDF_RUN_TIMEOUT_MS,
+    },
+    options,
+  );
 }
 
 /**
@@ -422,6 +521,9 @@ async function runPrompt(input, options = {}) {
 }
 
 module.exports = {
+  MAX_PDF_PAGES_PER_RUN,
+  pdfReadArgs,
+  runPdfRead,
   RunnerError,
   collect,
   killTree,

@@ -17,6 +17,12 @@ export interface ParseInput {
   /** Server-authenticated owner, never copied from a client request body. */
   ownerId?: string;
   onUsage?: (result: GenerateResult) => Promise<void>;
+  /**
+   * PDF only: a page-by-page transcription the student's own AI made on their
+   * computer (desktop app). Used in place of server OCR only when every page is
+   * present and readable; otherwise the server reads the PDF as usual.
+   */
+  localTranscript?: string;
 }
 
 export class ParserRejectedError extends Error {
