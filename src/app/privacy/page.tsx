@@ -207,7 +207,7 @@ function Header({ title }: { title: string }) {
         href="/"
         className="inline-flex items-center gap-2 text-[13px] wght-620 text-[var(--color-apple-muted)] transition-colors hover:text-[var(--color-apple-ink)]"
       >
-        <BrandMark size={26} />
+        <BrandMark size={26} monochrome className="text-accent" />
         arch
       </Link>
       <h1 className="mt-12 text-[38px] leading-[1.06] wght-760 tracking-[-0.045em] sm:text-[52px]">

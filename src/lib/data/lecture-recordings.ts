@@ -9,6 +9,7 @@ import {
   TranscriptSegment,
   type TranscriptSegmentT,
 } from "@/lib/lecture-recording";
+import { getAccountPlan, planLimitsEnforced } from "@/lib/plan-quota";
 import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
@@ -239,16 +240,30 @@ export async function getLectureMinutesUsage(
   /** Leave this recording's own in-flight reservation out (its billed rows still count). */
   excludeRecordingId?: string,
 ): Promise<LectureMinutesUsage> {
-  const limitMinutes = lectureMonthlyMinutesFor();
+  const { limitMinutes, periodStart } = await lectureMinutesAllowance(ownerId, now);
   const { data, error } = await getAdminSupabase().rpc("lecture_seconds_used", {
     p_owner_id: ownerId,
-    p_month_start: kstMonthStartIso(now),
+    p_month_start: periodStart,
     p_stale_before: new Date(now.getTime() - LECTURE_STALE_MS).toISOString(),
     ...(excludeRecordingId ? { p_exclude_recording: excludeRecordingId } : {}),
   });
   if (error) throw new Error("이번 달 받아쓰기 사용량을 확인하지 못했어요.");
   const usedMinutes = Math.ceil((Number(data) || 0) / 60);
   return { usedMinutes, limitMinutes, remainingMinutes: Math.max(0, limitMinutes - usedMinutes) };
+}
+
+/** Minutes and the start of the month they count from. A paid month starts on its billing day. */
+export async function lectureMinutesAllowance(
+  ownerId: string,
+  now = new Date(),
+): Promise<{ limitMinutes: number; periodStart: string }> {
+  if (!planLimitsEnforced())
+    return { limitMinutes: lectureMonthlyMinutesFor(), periodStart: kstMonthStartIso(now) };
+  const account = await getAccountPlan(ownerId, now);
+  return {
+    limitMinutes: lectureMonthlyMinutesFor(account.plan),
+    periodStart: account.startsAt,
+  };
 }
 
 export type LectureTranscriptionClaim =
@@ -265,11 +280,11 @@ export async function claimLectureTranscription(
   id: string,
   now = new Date(),
 ): Promise<LectureTranscriptionClaim> {
-  const limitMinutes = lectureMonthlyMinutesFor();
+  const { limitMinutes, periodStart } = await lectureMinutesAllowance(ownerId, now);
   const { data, error } = await getAdminSupabase().rpc("claim_lecture_transcription", {
     p_owner_id: ownerId,
     p_recording_id: id,
-    p_month_start: kstMonthStartIso(now),
+    p_month_start: periodStart,
     p_limit_minutes: limitMinutes,
     p_stale_before: new Date(now.getTime() - LECTURE_STALE_MS).toISOString(),
   });

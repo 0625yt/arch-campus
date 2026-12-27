@@ -4,7 +4,8 @@ import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { effectiveExamComposition, effectiveExamRequest } from "@/lib/course-exam";
 import { getExamProfile } from "@/lib/data/course-exams";
-import { enqueueJob, markJobError, markJobRunning, recordJobCheckpoint } from "@/lib/data/jobs";
+import { markJobError, markJobRunning, recordJobCheckpoint } from "@/lib/data/jobs";
+import { enqueueMeteredJob } from "@/lib/data/metered-jobs";
 import { hasUnreadablePdfPages } from "@/lib/parsers/content";
 import { type KindCounts, QuizComposition, resolveQuizComposition } from "@/lib/quiz-composition";
 import { guardRateLimit } from "@/lib/ratelimit";
@@ -140,12 +141,17 @@ export async function POST(
         },
         { status: 400 },
       );
-    const { job, isNew } = await enqueueJob({
-      ownerId,
-      materialId: primary.id,
-      tool: "quiz",
-      inputParams: { materialId: primary.id, mode: "extract-exam" },
-    });
+    const queued = await enqueueMeteredJob(
+      { meter: "summary" },
+      {
+        ownerId,
+        materialId: primary.id,
+        tool: "quiz",
+        inputParams: { materialId: primary.id, mode: "extract-exam" },
+      },
+    );
+    if (!queued.ok) return queued.response;
+    const { job, isNew } = queued;
     if (isNew) after(() => runRecoveredMaterialJob(job));
     return NextResponse.json({ ok: true, jobId: job.id, reused: !isNew, status: job.status });
   }
@@ -217,25 +223,30 @@ export async function POST(
   const kinds = body.style === "paper" ? [] : resolved?.ok ? resolved.kinds : body.kinds;
   const kindCounts: KindCounts | undefined = resolved?.ok ? resolved.counts : undefined;
   // 작업 큐 등록 (난이도·개수·kinds·scope·extraIds 다른 요청도 primary 자료면 1개만)
-  const { job, isNew } = await enqueueJob({
-    ownerId,
-    materialId: primary.id,
-    tool: "quiz",
-    inputParams: {
+  const queued = await enqueueMeteredJob(
+    { meter: "question", units: count },
+    {
+      ownerId,
       materialId: primary.id,
-      examId: body.examId ?? null,
-      difficulty: body.difficulty,
-      count,
-      kinds,
-      kindCounts: kindCounts ?? null,
-      scope: body.scope,
-      intentNote: body.intentNote,
-      examInstruction: courseDefaultRequest,
-      extraMaterialIds: extras.map((m) => m.id),
-      style: body.style,
-      paperMode: body.paperMode,
+      tool: "quiz",
+      inputParams: {
+        materialId: primary.id,
+        examId: body.examId ?? null,
+        difficulty: body.difficulty,
+        count,
+        kinds,
+        kindCounts: kindCounts ?? null,
+        scope: body.scope,
+        intentNote: body.intentNote,
+        examInstruction: courseDefaultRequest,
+        extraMaterialIds: extras.map((m) => m.id),
+        style: body.style,
+        paperMode: body.paperMode,
+      },
     },
-  });
+  );
+  if (!queued.ok) return queued.response;
+  const { job, isNew } = queued;
 
   if (!isNew) {
     const existingCounts = job.inputParams.kindCounts;

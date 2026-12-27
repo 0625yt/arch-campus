@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { AppleHeroTopBar } from "@/components/apple-hero";
 import { AppleShell } from "@/components/apple-shell";
+import { ToolHead } from "@/components/tool-form";
 import { tryGetOwnerId } from "@/lib/auth";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import { ToolWorkbench } from "../tool-workbench";
@@ -44,15 +45,14 @@ export default async function ReportStructurePage() {
 
   return (
     <AppleShell width="wide">
-      <AppleHeroTopBar back={{ href: "/dashboard/tools", label: "도구" }} chip="과제 · Word" />
+      <AppleHeroTopBar back={{ href: "/dashboard/tools", label: "도구" }} />
       <ToolWorkbench tool="report-structure" materials={materials} ownerId={ownerId}>
-        <header className="pt-2">
-          <h1 className="text-3xl wght-700 tracking-tight text-fg sm:text-4xl">리포트 작성</h1>
-          <p className="mt-2 max-w-2xl break-keep text-sm leading-relaxed text-fg-muted">
-            분석문·실험 보고서·프로젝트 제안서의 흐름을 잡고 Word로 이어서 작업할 수 있어요.
-          </p>
-        </header>
-        <div className="mt-4 sm:mt-5">
+        <ToolHead
+          tool="report-structure"
+          title="리포트 구조 설계"
+          sub="글의 흐름을 잡고 Word로 이어서 써요"
+        />
+        <div className="fade-up">
           <Wizard courses={courses} materials={materials} ownerId={ownerId} />
         </div>
       </ToolWorkbench>

@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   dispatch: vi.fn(),
   digest: vi.fn(),
   purge: vi.fn(),
+  cleanup: vi.fn(),
 }));
 vi.mock("@/lib/push", () => ({ getPushConfig: mocks.config }));
 vi.mock("@/lib/services/push-reminders", () => ({ dispatchPushReminders: mocks.dispatch }));
@@ -12,6 +13,7 @@ vi.mock("@/lib/services/daily-digest", () => ({ dispatchDailyDigests: mocks.dige
 vi.mock("@/lib/data/lecture-recordings", () => ({
   purgeExpiredLectureAudioForAllOwners: mocks.purge,
 }));
+vi.mock("@/lib/services/unused-files", () => ({ removeUnusedMaterialFiles: mocks.cleanup }));
 
 import { GET, POST } from "./route";
 
@@ -31,6 +33,7 @@ describe("scheduled reminder worker", () => {
     mocks.digest.mockResolvedValue({ sent: 0, skipped: 1, retried: 0, closed: 0 });
     // resetAllMocks clears this too; the route purges on minutes ending in 7.
     mocks.purge.mockResolvedValue(0);
+    mocks.cleanup.mockResolvedValue(0);
   });
   afterEach(() => vi.unstubAllEnvs());
   it("rejects missing configuration and bad worker credentials without claiming deliveries", async () => {
@@ -70,6 +73,20 @@ describe("scheduled reminder worker", () => {
       const response = await POST(request());
       expect(response.status).toBe(200);
       expect(mocks.purge).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("cleans unused files once an hour, and a failure does not hide reminder results", async () => {
+    mocks.cleanup.mockRejectedValue(new Error("down"));
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-13T05:22:00Z"));
+      await POST(request());
+      expect(mocks.cleanup).not.toHaveBeenCalled();
+      vi.setSystemTime(new Date("2026-12-13T05:23:00Z"));
+      expect((await POST(request())).status).toBe(200);
+      expect(mocks.cleanup).toHaveBeenCalledOnce();
     } finally {
       vi.useRealTimers();
     }

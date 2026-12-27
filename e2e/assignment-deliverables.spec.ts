@@ -131,7 +131,7 @@ test("과제 조건과 요청한 형식을 그대로 사용해 Word와 PPTX를 �
     expect(body.request_id).toBe(body.assignment_project_id);
     return route.fulfill({ json: { event: { startsAt: body.starts_at } } });
   });
-  await page.getByRole("button", { name: "마감 날짜·알림 수정" }).click();
+  await page.getByRole("button", { name: "마감 날짜와 알림 수정" }).click();
   await expect(page.getByLabel("마감일")).toHaveValue("2030-11-27");
   await expect(page.getByLabel("시간 (선택)")).toHaveValue("18:00");
   await page.getByRole("combobox", { name: "알림", exact: true }).selectOption("60");
@@ -140,18 +140,18 @@ test("과제 조건과 요청한 형식을 그대로 사용해 Word와 PPTX를 �
     "href",
     /date=2030-11-27/,
   );
-  await page.getByRole("button", { name: /리포트 · Word/ }).click();
-  await page.getByRole("button", { name: /발표 · PowerPoint/ }).click();
+  await page.getByRole("button", { name: /리포트, Word/ }).click();
+  await page.getByRole("button", { name: /발표, PowerPoint/ }).click();
   await page.getByRole("spinbutton", { name: "목표 쪽수" }).fill("2");
   await page.getByRole("spinbutton", { name: "발표 시간 (분)" }).fill("5");
   await page.getByRole("spinbutton", { name: "슬라이드 수 (선택)" }).fill("4");
-  await page.getByRole("textbox", { name: "반영할 평가·제출 조건" }).fill(condition);
+  await page.getByRole("textbox", { name: "반영할 평가와 제출 조건" }).fill(condition);
   await page.getByRole("button", { name: "요청 작성" }).click();
   await page.getByRole("button", { name: "편집할 초안", exact: false }).first().click();
   await page.getByRole("button", { name: "작성 가이드로 바꾸기" }).click();
   await page.getByRole("button", { name: "작성 가이드 만들기" }).click();
 
-  await expect(page.getByRole("tab", { name: "목차·작성 가이드" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "목차와 작성 가이드" })).toBeVisible();
   expect(requests.get("report-structure")).toMatchObject({
     topic,
     targetPages: 2,
@@ -171,12 +171,12 @@ test("과제 조건과 요청한 형식을 그대로 사용해 Word와 PPTX를 �
     page.getByRole("note").filter({ hasText: "본인 표현으로 다시 쓰지 않으면" }),
   ).toHaveCount(2);
   await page.getByRole("button", { name: "내 표현으로 다시 쓰기" }).first().click();
-  await expect(page.getByRole("tab", { name: "편집·다운로드" })).toHaveAttribute(
+  await expect(page.getByRole("tab", { name: "편집하고 받기" })).toHaveAttribute(
     "aria-selected",
     "true",
   );
   await expect(page.locator("[role=tabpanel]:not([hidden]) textarea").first()).toBeFocused();
-  await page.getByRole("tab", { name: "편집·다운로드" }).click();
+  await page.getByRole("tab", { name: "편집하고 받기" }).click();
   await expect(page.getByRole("textbox", { name: /비교 기준/ })).toHaveValue(
     /같은 기준을 어떻게 적용할까/,
   );
@@ -192,9 +192,9 @@ test("과제 조건과 요청한 형식을 그대로 사용해 Word와 PPTX를 �
   expect(wordFile.suggestedFilename()).toMatch(/\.docx$/);
   await wordFile.saveAs(testInfo.outputPath("guide.docx"));
 
-  await page.getByRole("button", { name: /발표 · PowerPoint/ }).click();
+  await page.getByRole("button", { name: /발표, PowerPoint/ }).click();
   await expect(page.getByRole("tab", { name: "슬라이드 흐름" })).toBeVisible();
-  await page.getByRole("tab", { name: "편집·다운로드" }).click();
+  await page.getByRole("tab", { name: "편집하고 받기" }).click();
   const deck = page.waitForEvent("download");
   await page.getByRole("button", { name: "PPTX 구성 다운로드" }).click();
   const deckFile = await deck;
@@ -207,8 +207,8 @@ test("과제 조건과 요청한 형식을 그대로 사용해 Word와 PPTX를 �
   await expect.poll(() => saved.get(`projects/${projectId}`)?.snapshot.activeResult).toBe("slides");
   await page.evaluate(() => localStorage.clear());
   await page.goto(`/dashboard/tools/assignment?project=${projectId}`);
-  await page.getByRole("button", { name: /리포트 · Word/ }).click();
-  await page.getByRole("tab", { name: "편집·다운로드" }).click();
+  await page.getByRole("button", { name: /리포트, Word/ }).click();
+  await page.getByRole("tab", { name: "편집하고 받기" }).click();
   await expect(page.getByRole("textbox", { name: /비교 기준/ })).toHaveValue(
     "내가 수정한 비교 기준과 관찰 기록",
   );
@@ -217,7 +217,7 @@ test("과제 조건과 요청한 형식을 그대로 사용해 Word와 PPTX를 �
   await page.getByRole("button", { name: "새 과제 시작" }).click();
   await expect(pasted).toHaveValue("");
   await page.getByRole("combobox", { name: "저장한 과제" }).selectOption({ label: topic });
-  await expect(page.getByRole("tab", { name: "목차·작성 가이드" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "목차와 작성 가이드" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     page.viewportSize()!.width + 1,
   );

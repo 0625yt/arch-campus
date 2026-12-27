@@ -7,6 +7,7 @@ import {
   ProviderBillingError,
   ProviderCooldownError,
 } from "@/lib/llm-efficiency";
+import { withPlanUsage } from "@/lib/plan-quota";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
 import { startChatFreeTurn } from "@/lib/services/chat-free";
 import { studentMessage } from "@/lib/student-error";
@@ -70,15 +71,18 @@ export async function POST(
   }
 
   try {
-    const result = await startChatFreeTurn({
-      ownerId,
-      userMessage: body.message.trim(),
-      history: body.history,
+    return await withPlanUsage(ownerId, [{ meter: "chat" }], async (claim) => {
+      const result = await startChatFreeTurn({
+        ownerId,
+        userMessage: body.message.trim(),
+        history: body.history,
+        onFailed: claim.release,
+      });
+      if (!result.ok) {
+        return NextResponse.json({ ok: false, error: result.error }, { status: result.status });
+      }
+      return result.response;
     });
-    if (!result.ok) {
-      return NextResponse.json({ ok: false, error: result.error }, { status: result.status });
-    }
-    return result.response;
   } catch (error) {
     if (error instanceof ProviderBillingError)
       return NextResponse.json({ ok: false, error: error.message }, { status: 502 });

@@ -2,6 +2,7 @@
 
 import { Pause, Play } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import form from "@/components/tool-form.module.css";
 import { type HighlightPoint, type LectureHighlight, spokenLength } from "@/lib/lecture-highlights";
 import { formatClock } from "@/lib/lecture-recording";
 import type { LecturePlayerApi } from "./lecture-player";
@@ -34,19 +35,16 @@ export function LectureHighlightsCard({
   const [showAll, setShowAll] = useState(false);
   const all = showAll || highlights.length <= SHOWN_FIRST + 1 || (reelIndex ?? 0) >= SHOWN_FIRST;
   return (
-    <section
-      aria-labelledby="highlight-title"
-      className="glass-card home-glass overflow-hidden text-fg"
-    >
-      <div className="flex items-center gap-4 p-5 sm:p-6">
+    <section aria-labelledby="highlight-title" className="text-fg">
+      <div className="mb-2 flex items-center gap-4 py-2">
         <div className="min-w-0 flex-1">
           <h2
             id="highlight-title"
-            className="break-keep text-[24px] leading-tight wght-600 tracking-[-0.025em]"
+            className="break-keep text-[26px] leading-[32px] wght-700 tracking-[-0.045em]"
           >
             중요한 곳만 듣기
           </h2>
-          <p className="mt-1 break-keep text-[15px] text-fg-muted">
+          <p className="mt-1 break-keep text-[16px] tracking-[-0.02em] text-sub">
             {spokenLength(player.duration)} 수업을 {spokenLength(total)}
             {total % 60 === 0 || total >= 600 ? "으로" : "로"}
           </p>
@@ -55,7 +53,7 @@ export function LectureHighlightsCard({
           type="button"
           onClick={() => (playing ? player.toggle() : player.playReel(ranges, 0))}
           aria-label={playing && player.playing ? "일시정지" : "중요한 곳만 이어 듣기"}
-          className="grid h-[60px] w-[60px] shrink-0 place-items-center rounded-full bg-accent text-on-accent transition-transform active:scale-95"
+          className={`${form.go} h-[68px] w-[68px] shrink-0 rounded-[24px]! p-0!`}
         >
           {playing && player.playing ? (
             <Pause size={24} fill="currentColor" strokeWidth={0} aria-hidden />
@@ -68,13 +66,13 @@ export function LectureHighlightsCard({
         {(all ? highlights : highlights.slice(0, SHOWN_FIRST)).map((item, index) => {
           const current = index === player.reelIndex;
           return (
-            <li key={item.start} className="border-t border-fg/10">
+            <li key={item.start} className="border-t border-[var(--color-rule)]">
               <button
                 type="button"
                 aria-current={current ? "true" : undefined}
                 aria-label={`${formatClock(item.start)}, ${item.points.map((p) => p.point).join(", ")}, 여기부터 듣기`}
                 onClick={() => player.playReel(ranges, index)}
-                className={`flex w-full gap-4 px-5 py-4 text-left transition-colors sm:px-6 ${current ? "bg-accent-soft" : "active:bg-fg/5"}`}
+                className={`flex w-full gap-3 py-4 text-left`}
               >
                 <span
                   className={`w-12 shrink-0 pt-px text-[15px] tabular-nums ${current ? "wght-600 text-accent" : "text-fg-muted"}`}
@@ -84,7 +82,7 @@ export function LectureHighlightsCard({
                 <span className="min-w-0 flex-1 space-y-3">
                   {item.points.map((p) => (
                     <span key={`${p.reason}-${p.point}-${p.quote}`} className="block">
-                      <span className="block break-keep text-[16px] leading-snug wght-600 [overflow-wrap:anywhere]">
+                      <span className="block break-keep text-[17px] leading-[24px] tracking-[-0.03em] wght-600 [overflow-wrap:anywhere]">
                         {p.point}
                       </span>
                       {p.quote && p.quote !== p.point ? (
@@ -93,7 +91,7 @@ export function LectureHighlightsCard({
                         </span>
                       ) : null}
                       <span
-                        className={`mt-1.5 block text-[13px] wght-600 ${p.reason === "bookmark" ? "text-accent" : "text-warn"}`}
+                        className={`mt-1.5 block text-[14px] wght-560 ${p.reason === "bookmark" ? "text-accent" : "text-warn"}`}
                       >
                         {REASON[p.reason]}
                       </span>
@@ -109,7 +107,7 @@ export function LectureHighlightsCard({
         <button
           type="button"
           onClick={() => setShowAll(true)}
-          className="min-h-[52px] w-full border-t border-fg/10 text-[15px] wght-600 text-accent active:bg-fg/5"
+          className="min-h-[52px] w-full border-t border-[var(--color-rule)] text-[16px] wght-600 text-accent active:bg-fg/5"
         >
           {highlights.length}곳 모두 보기
         </button>

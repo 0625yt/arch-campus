@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useFocusStaysInside } from "@/lib/hooks/use-dialog-focus";
 import { cn } from "@/lib/utils";
 
 /**
@@ -45,6 +46,7 @@ export function Modal({
   const onCloseRef = useRef(onClose);
   const [mounted, setMounted] = useState(false);
   const titleId = useId();
+  useFocusStaysInside(panelRef, open && mounted);
   const descriptionId = useId();
 
   useEffect(() => {
@@ -172,7 +174,7 @@ export function Modal({
         aria-hidden
         tabIndex={-1}
         onClick={onClose}
-        className="absolute inset-0 bg-[var(--color-apple-ink)]/30 backdrop-blur-[2px] fade-up"
+        className="absolute inset-0 bg-black/30 dark-dim backdrop-blur-[2px] fade-up"
       />
 
       {/* Panel — 모바일 bottom sheet (상단 코너만 둥글게) / sm+ 중앙 카드 */}
@@ -186,8 +188,8 @@ export function Modal({
         tabIndex={-1}
         className={cn(
           // pb-safe로 iOS 홈 인디케이터 영역 보호. max-h는 모바일에서 더 여유 있게(키보드 떴을 때 대비).
-          "relative flex w-full max-h-[92%] flex-col overflow-hidden rounded-t-[20px] bg-white shadow-[var(--shadow-lift)] fade-up",
-          "sm:max-h-full sm:rounded-2xl",
+          "relative flex w-full max-h-[92%] flex-col overflow-hidden rounded-t-[28px] bg-white outline-none fade-up",
+          "sm:max-h-full sm:rounded-[28px]",
           "pb-[env(safe-area-inset-bottom)] sm:pb-0",
           size === "sm" && "sm:max-w-[440px]",
           size === "md" && "sm:max-w-[560px]",
@@ -201,18 +203,18 @@ export function Modal({
         ) : (
           <>
             {/* Header */}
-            <div className="flex shrink-0 items-center justify-between gap-4 border-b border-[var(--color-apple-hairline)] px-5 py-3 sm:px-6 sm:py-4">
+            <div className="flex shrink-0 items-start justify-between gap-4 px-5 pb-1 pt-5 sm:px-6 sm:pt-6">
               <div className="min-w-0 flex-1">
                 <h2
                   id={titleId}
-                  className="text-[16px] wght-700 text-[var(--color-apple-ink)] sm:text-[17px]"
+                  className="text-[22px] wght-700 leading-7 tracking-[-0.04em] text-fg"
                 >
                   {title}
                 </h2>
                 {description && (
                   <p
                     id={descriptionId}
-                    className="mt-0.5 truncate text-[12px] wght-450 text-[var(--color-apple-muted)]"
+                    className="mt-1 text-[15px] leading-[1.45] text-sub [overflow-wrap:anywhere]"
                   >
                     {description}
                   </p>
@@ -222,7 +224,7 @@ export function Modal({
                 type="button"
                 onClick={onClose}
                 aria-label="닫기"
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] sm:h-9 sm:w-9"
+                className="inline-flex -m-1 h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
               >
                 <X aria-hidden size={18} strokeWidth={1.8} />
               </button>
@@ -232,11 +234,7 @@ export function Modal({
             <div className="min-h-0 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6 sm:py-6">
               {children}
             </div>
-            {footer && (
-              <div className="shrink-0 border-t border-[var(--color-apple-hairline)] px-5 py-2 sm:px-6">
-                {footer}
-              </div>
-            )}
+            {footer && <div className="shrink-0 px-5 pb-4 pt-2 sm:px-6 sm:pb-5">{footer}</div>}
           </>
         )}
       </div>

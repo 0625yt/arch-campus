@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { Modal } from "@/components/modal";
+import plain from "@/components/plain.module.css";
+import form from "@/components/tool-form.module.css";
 import {
   type FeedbackTargetType,
   QUIZ_ITEM_CATEGORIES,
@@ -66,43 +68,41 @@ export function FeedbackModal({
 
   return (
     <Modal open onClose={onClose} title="결과 피드백" size="sm" chromeless>
-      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-        <h2 className="text-lg font-bold">이 결과 어땠어요?</h2>
-        <p className="mt-1 text-sm text-neutral-500">
-          별점·분류·한 줄 의견을 남겨주세요. 관리자만 봅니다.
-        </p>
+      <div className="w-full max-w-md p-6 pb-7">
+        <h2 className={plain.title}>이 결과 어땠어요?</h2>
+        <p className={plain.lead}>남겨 준 의견은 관리자만 봐요.</p>
 
         <div className="mt-4">
-          <div className="text-xs font-medium text-neutral-700">별점</div>
-          <div className="mt-1 flex gap-1">
+          <div className="text-[15px] wght-560 text-fg">별점</div>
+          <div className="mt-1 -ml-1.5 flex">
             {[1, 2, 3, 4, 5].map((n) => (
               <button
                 key={n}
                 type="button"
                 aria-label={`${n}점`}
                 onClick={() => setRating(n)}
-                className={`text-2xl transition ${
-                  n <= rating ? "text-amber-400" : "text-neutral-300"
+                className={`grid h-12 w-12 place-items-center text-[34px] leading-none ${
+                  n <= rating ? "text-[#ffb224]" : "text-fg/15"
                 }`}
               >
                 ★
               </button>
             ))}
-            <span className="ml-2 self-center text-xs text-neutral-500">
+            <span className="ml-2 self-center text-[15px] text-sub">
               {rating > 0 ? `${rating}점` : "선택"}
             </span>
           </div>
         </div>
 
         <div className="mt-4">
-          <label className="text-xs font-medium text-neutral-700" htmlFor="fb-cat">
+          <label className="text-[15px] wght-560 text-fg" htmlFor="fb-cat">
             분류
           </label>
           <select
             id="fb-cat"
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm"
+            className={`${form.field} mt-1 w-full`}
           >
             {categories.map((c) => (
               <option key={c.value} value={c.value}>
@@ -113,7 +113,7 @@ export function FeedbackModal({
         </div>
 
         <div className="mt-4">
-          <label className="text-xs font-medium text-neutral-700" htmlFor="fb-body">
+          <label className="text-[15px] wght-560 text-fg" htmlFor="fb-body">
             한 줄 의견 (선택, 500자)
           </label>
           <textarea
@@ -122,27 +122,18 @@ export function FeedbackModal({
             onChange={(e) => setBody(e.target.value.slice(0, 500))}
             rows={3}
             placeholder="구체적일수록 빠르게 고칠 수 있어요"
-            className="mt-1 w-full resize-none rounded-lg border border-neutral-200 px-3 py-2 text-sm"
+            className={`${form.field} mt-1 w-full`}
           />
-          <div className="mt-1 text-right text-xs text-neutral-400">{body.length}/500</div>
+          <div className="mt-1 text-right text-[13px] text-sub">{body.length}/500</div>
         </div>
 
-        {err && <div className="mt-2 text-sm text-red-600">{err}</div>}
+        {err && <div className="mt-2 text-[15px] text-urgent">{err}</div>}
 
         <div className="mt-4 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg px-4 py-2 text-sm text-neutral-600 hover:bg-neutral-100"
-          >
+          <button type="button" onClick={onClose} className={plain.plainButton}>
             취소
           </button>
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={submit}
-            className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-          >
+          <button type="button" disabled={submitting} onClick={submit} className={plain.main}>
             {submitting ? "보내는 중…" : "보내기"}
           </button>
         </div>

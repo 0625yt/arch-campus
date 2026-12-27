@@ -247,15 +247,19 @@ export async function POST(
     await applyWrongLoop({
       ownerId,
       quizId,
-      grades: graded.results.map((result) => ({
-        questionId: result.questionId,
-        correct: result.correct,
-        topic: topicById.get(result.questionId),
-      })),
+      // An answer no one judged says nothing about what the student knows.
+      grades: graded.results
+        .filter((result) => !result.gradingSkipped)
+        .map((result) => ({
+          questionId: result.questionId,
+          correct: result.correct,
+          topic: topicById.get(result.questionId),
+        })),
     });
   }
 
   if (!saved) {
+    await graded.refund?.();
     return NextResponse.json(
       { ok: false, error: "시도 기록 실패 — 잠시 후 다시 시도해주세요." },
       { status: 500 },
@@ -267,10 +271,12 @@ export async function POST(
     await rateUnratedDueCards({
       ownerId,
       quizId,
-      results: saved.results.map((result) => ({
-        questionId: result.questionId,
-        correct: result.correct || result.selfAssessment?.accepted === true,
-      })),
+      results: saved.results
+        .filter((result) => !result.gradingSkipped || result.selfAssessment)
+        .map((result) => ({
+          questionId: result.questionId,
+          correct: result.correct || result.selfAssessment?.accepted === true,
+        })),
       since: new Date(Date.now() - (body.durationMs ?? 0) - 60_000),
     }).catch(() => console.error("[submit] review auto-rate failed"));
   }

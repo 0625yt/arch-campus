@@ -2,14 +2,13 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
-import { LECTURE_AUDIO_BUCKET } from "@/lib/data/lecture-recordings";
+import { LECTURE_AUDIO_BUCKET, lectureMinutesAllowance } from "@/lib/data/lecture-recordings";
 import {
   audioExtension,
   LECTURE_MAX_BYTES,
   LECTURE_MAX_SECONDS,
   LECTURE_TITLE_MAX,
   LectureBookmarks,
-  lectureMonthlyMinutesFor,
   normalizeAudioMime,
   normalizeUploadedTranscript,
   TRANSCRIPT_FILE_MAX_BYTES,
@@ -126,7 +125,7 @@ export async function POST(req: Request) {
 
   if (body.uploadAudio) {
     // No server minutes on this plan: do not take the file only to refuse it at processing.
-    if (lectureMonthlyMinutesFor() === 0) {
+    if ((await lectureMinutesAllowance(ownerId)).limitMinutes === 0) {
       return NextResponse.json(
         {
           ok: false,

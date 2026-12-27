@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import s from "@/components/auth-shell.module.css";
 import { friendlyAuthError } from "@/lib/auth-errors";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
@@ -51,28 +52,24 @@ export function ResendButton({ email }: { email: string }) {
   const disabled = status === "sending" || cooldown > 0;
 
   return (
-    <div className="flex flex-col items-center gap-2">
+    <div className="grid gap-2">
       <button
         type="button"
         onClick={handleResend}
         disabled={disabled || !email}
-        className="rounded-full bg-white px-5 py-2 text-[13px] wght-560 text-[var(--color-apple-ink)] shadow-[0_1px_2px_rgba(0,0,0,0.04),0_0_0_1px_rgba(0,0,0,0.06)] transition-all hover:-translate-y-[1px] hover:shadow-[0_2px_4px_rgba(0,0,0,0.04),0_0_0_1px_rgba(0,0,0,0.08)] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-[0_1px_2px_rgba(0,0,0,0.04),0_0_0_1px_rgba(0,0,0,0.06)]"
-        style={{ letterSpacing: "-0.012em" }}
+        className={s.other}
       >
         {cooldown > 0
           ? `${cooldown}초 후 다시 보낼 수 있어요`
           : status === "sending"
-            ? "보내는 중..."
+            ? "보내는 중…"
             : "메일 다시 보내기"}
       </button>
       {message && (
         <p
-          className={`text-[12px] wght-450 ${
-            status === "error"
-              ? "text-[var(--color-urgent-strong)]"
-              : "text-[var(--color-apple-action)]"
+          className={`text-center text-[14px] ${
+            status === "error" ? "text-[var(--color-urgent-strong)]" : "text-sub"
           }`}
-          style={{ letterSpacing: "-0.012em" }}
         >
           {message}
         </p>

@@ -3,7 +3,8 @@ import { ZodError, z } from "zod";
 import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { listWrongItems } from "@/lib/data/attempts";
-import { enqueueJob, markJobDone, markJobError, markJobRunning } from "@/lib/data/jobs";
+import { markJobDone, markJobError, markJobRunning } from "@/lib/data/jobs";
+import { enqueueMeteredJob } from "@/lib/data/metered-jobs";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { logServerError } from "@/lib/server-log";
 import { type ExamCramWrongHint, runExamCram } from "@/lib/services/exam-cram";
@@ -82,17 +83,22 @@ export async function POST(req: Request): Promise<NextResponse> {
     );
   }
 
-  const { job } = await enqueueJob({
-    ownerId,
-    materialId: null, // 위저드는 자료 N개라 단일 material_id가 없음
-    tool: "wizard-cram",
-    inputParams: {
-      subject: body.subject,
-      remainingMin: body.remainingMin,
-      weakSpots: body.weakSpots ?? null,
-      materialIds: body.materialIds,
+  const queued = await enqueueMeteredJob(
+    { meter: "exam_prep" },
+    {
+      ownerId,
+      materialId: null, // 위저드는 자료 N개라 단일 material_id가 없음
+      tool: "wizard-cram",
+      inputParams: {
+        subject: body.subject,
+        remainingMin: body.remainingMin,
+        weakSpots: body.weakSpots ?? null,
+        materialIds: body.materialIds,
+      },
     },
-  });
+  );
+  if (!queued.ok) return queued.response;
+  const { job } = queued;
 
   after(async () => {
     try {

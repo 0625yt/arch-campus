@@ -23,7 +23,7 @@ export default async function CalendarImportPage({
 
   return (
     <div>
-      <div className="mx-auto w-full max-w-[920px] px-6 pb-32 pt-8 sm:px-10 sm:pb-40 sm:pt-12 md:px-12">
+      <div className="mx-auto w-full max-w-[920px] px-5 pb-24 pt-6 sm:px-10 sm:pt-8 md:px-12">
         <ImportTabs
           initialKind={initialKind}
           existingCourseCount={existingCourseCount}

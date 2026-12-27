@@ -2,6 +2,7 @@
 
 import { Flag } from "lucide-react";
 import { useId, useRef, useState } from "react";
+import plain from "@/components/plain.module.css";
 import type { OperationReportContext } from "@/lib/operation-incident";
 
 export function OperationReport({ context }: { context: OperationReportContext }) {
@@ -49,7 +50,7 @@ export function OperationReport({ context }: { context: OperationReportContext }
 
   if (state === "sent") {
     return (
-      <p role="status" className="self-center text-sm font-medium text-emerald-700">
+      <p role="status" className="self-center text-sm font-medium text-sub">
         오류 제보를 보냈어요.
       </p>
     );
@@ -63,14 +64,14 @@ export function OperationReport({ context }: { context: OperationReportContext }
         aria-controls={open ? id : undefined}
         disabled={state === "sending"}
         onClick={() => setOpen(!open)}
-        className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-fg hover:bg-surface-strong"
+        className={plain.plainButton}
       >
         <Flag aria-hidden size={15} />
         오류 제보
       </button>
       {open && (
-        <div id={id} className="mt-2 rounded-lg border border-line bg-surface p-3 text-fg">
-          <p className="text-xs leading-relaxed text-fg-muted">
+        <div id={id} className="mt-3 rounded-[24px] bg-group p-5 text-fg">
+          <p className="text-[14px] leading-[21px] text-sub">
             파일명과 오류 메시지가 관리자에게 전달돼요. 비밀번호는 적지 마세요.
           </p>
           <label htmlFor={`${id}-notes`} className="mt-3 block text-sm font-medium">
@@ -83,10 +84,10 @@ export function OperationReport({ context }: { context: OperationReportContext }
             disabled={state === "sending"}
             value={notes}
             onChange={(event) => setNotes(event.currentTarget.value)}
-            className="mt-1.5 w-full resize-y rounded-md border border-line bg-white px-3 py-2 text-base"
+            className="mt-1.5 w-full resize-y rounded-[16px] bg-[var(--color-tile)] px-4 py-3 text-[16px]"
           />
           {error && (
-            <p role="alert" className="mt-2 text-sm text-red-700">
+            <p role="alert" className="mt-2 text-sm text-urgent">
               {error}
             </p>
           )}
@@ -94,7 +95,7 @@ export function OperationReport({ context }: { context: OperationReportContext }
             type="button"
             disabled={state === "sending"}
             onClick={submit}
-            className="mt-2 min-h-11 rounded-lg bg-neutral-900 px-4 text-sm font-semibold text-white disabled:opacity-60"
+            className={`${plain.main} mt-3`}
           >
             {state === "sending" ? "보내는 중…" : "제보 보내기"}
           </button>

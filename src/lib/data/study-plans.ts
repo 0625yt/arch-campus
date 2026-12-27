@@ -1,4 +1,5 @@
 import "server-only";
+import { currentTermFirst } from "@/lib/academic";
 import { kstDateKey, kstStartOfDay } from "@/lib/kst";
 import {
   emptyStudyWorkspace,
@@ -78,7 +79,7 @@ export async function getStudyCatalog(ownerId: string): Promise<StudyCatalog> {
   const [courses, materials, events, reviews] = await Promise.all([
     admin
       .from("courses")
-      .select("id, name")
+      .select("id, name, semester_year, semester_term")
       .eq("owner_id", ownerId)
       .eq("archived", false)
       .order("created_at", { ascending: false })
@@ -106,7 +107,8 @@ export async function getStudyCatalog(ownerId: string): Promise<StudyCatalog> {
   const due = reviews.filter((item) => Date.parse(item.dueAt) <= now.getTime());
   const courseIds = new Set((courses.data ?? []).map((course) => course.id));
   return {
-    courses: courses.data ?? [],
+    // This semester first: forms preselect the first course.
+    courses: currentTermFirst(courses.data ?? [], now).map(({ id, name }) => ({ id, name })),
     materials: (materials.data ?? []).flatMap((material) =>
       material.course_id && courseIds.has(material.course_id)
         ? [{ id: material.id, courseId: material.course_id, title: material.title }]

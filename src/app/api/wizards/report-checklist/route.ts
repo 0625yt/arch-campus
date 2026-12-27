@@ -2,7 +2,8 @@ import { after, NextResponse } from "next/server";
 import { ZodError, z } from "zod";
 import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
-import { enqueueJob, markJobDone, markJobError, markJobRunning } from "@/lib/data/jobs";
+import { markJobDone, markJobError, markJobRunning } from "@/lib/data/jobs";
+import { enqueueMeteredJob } from "@/lib/data/metered-jobs";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { logServerError } from "@/lib/server-log";
 import { runReportChecklist } from "@/lib/services/report-checklist";
@@ -59,17 +60,22 @@ export async function POST(req: Request): Promise<NextResponse> {
     );
   }
 
-  const { job } = await enqueueJob({
-    ownerId,
-    materialId: null,
-    tool: "wizard-assignment",
-    inputParams: {
-      assignmentTitle: body.assignmentTitle,
-      dueAt: body.dueAt ?? null,
-      noticeLength: body.noticeText.length,
-      noticeText: body.noticeText,
+  const queued = await enqueueMeteredJob(
+    { meter: "helper" },
+    {
+      ownerId,
+      materialId: null,
+      tool: "wizard-assignment",
+      inputParams: {
+        assignmentTitle: body.assignmentTitle,
+        dueAt: body.dueAt ?? null,
+        noticeLength: body.noticeText.length,
+        noticeText: body.noticeText,
+      },
     },
-  });
+  );
+  if (!queued.ok) return queued.response;
+  const { job } = queued;
 
   after(async () => {
     try {

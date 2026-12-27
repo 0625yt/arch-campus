@@ -2,7 +2,8 @@
  * Plan names, prices and limits shown on /plans and the landing page.
  * Payment is not open yet (beta is free). Prices are the planned ones from
  * the 2026-12-13 pricing review; change them here only.
- * Limits here are display copy. Enforcement will live server-side when billing opens.
+ * PLAN_LIMITS is what the server enforces (lib/plan-quota.ts) once BETA_FREE is false; the
+ * copy below must say the same numbers (plans.test.ts checks it).
  */
 
 export type PlanId = "free" | "plus" | "max";
@@ -36,9 +37,103 @@ export interface Plan {
   ownAi: readonly string[];
 }
 
+/** What one unit is: see docs/AI-OPERATIONS.md. */
+export type PlanMeter =
+  | "material"
+  | "summary"
+  | "question"
+  | "chat"
+  | "grade"
+  | "helper"
+  | "exam_prep"
+  | "transcript";
+
+export interface PlanLimits {
+  month: Record<PlanMeter, number>;
+  /** Only chat questions have a daily cap. */
+  chatPerDay: number | null;
+  /** Transcription of recordings, minutes per month. */
+  lectureMinutes: number;
+  /** Book-review drafts and draft checks are part of Max only. */
+  draftHelpers: boolean;
+}
+
+export const PLAN_LIMITS: Record<PlanId, PlanLimits> = {
+  free: {
+    month: {
+      material: 2,
+      summary: 2,
+      question: 10,
+      chat: 15,
+      grade: 10,
+      helper: 0,
+      exam_prep: 0,
+      transcript: 2,
+    },
+    chatPerDay: null,
+    lectureMinutes: 0,
+    draftHelpers: false,
+  },
+  plus: {
+    month: {
+      material: 50,
+      summary: 50,
+      question: 300,
+      chat: 250,
+      grade: 80,
+      helper: 5,
+      exam_prep: 6,
+      transcript: 12,
+    },
+    chatPerDay: 40,
+    lectureMinutes: 180,
+    draftHelpers: false,
+  },
+  max: {
+    month: {
+      material: 100,
+      summary: 100,
+      question: 800,
+      chat: 400,
+      grade: 200,
+      helper: 10,
+      exam_prep: 10,
+      transcript: 30,
+    },
+    chatPerDay: 70,
+    lectureMinutes: 420,
+    draftHelpers: true,
+  },
+};
+
+/** Uploads, transcription and transcript notes stay the same on the own-AI price. */
+const HALVED: readonly PlanMeter[] = [
+  "summary",
+  "question",
+  "chat",
+  "grade",
+  "helper",
+  "exam_prep",
+];
+
+export function planLimits(plan: PlanId, ownAi = false): PlanLimits {
+  const base = PLAN_LIMITS[plan];
+  if (!ownAi || plan === "free") return base;
+  const month = { ...base.month };
+  for (const meter of HALVED) month[meter] = Math.ceil(month[meter] / 2);
+  return {
+    ...base,
+    month,
+    chatPerDay: base.chatPerDay === null ? null : Math.ceil(base.chatPerDay / 2),
+  };
+}
+
 export const SEMESTER_MONTHS = 4;
 
-/** True until billing opens. Every paid CTA then says the beta is free. */
+/**
+ * True until billing opens. Every paid CTA then says the beta is free, and plan limits are
+ * recorded but never block anyone.
+ */
 export const BETA_FREE = true;
 
 /** Own AI runs only in the Mac/Windows PC app (it drives the student's own CLI or key). */
@@ -57,7 +152,7 @@ export const PLANS: readonly Plan[] = [
   {
     id: "free",
     name: "무료",
-    where: "웹 · 휴대폰 · 아이패드 · PC",
+    where: "웹, 휴대폰, 아이패드, PC",
     month: 0,
     semester: 0,
     byoMonth: 0,
@@ -75,7 +170,7 @@ export const PLANS: readonly Plan[] = [
   {
     id: "plus",
     name: "플러스",
-    where: "웹 · 휴대폰 · 아이패드 · PC",
+    where: "웹, 휴대폰, 아이패드, PC",
     month: 9_900,
     semester: 36_900,
     byoMonth: 6_900,
@@ -101,7 +196,7 @@ export const PLANS: readonly Plan[] = [
   {
     id: "max",
     name: "맥스",
-    where: "웹 · 휴대폰 · 아이패드 · PC",
+    where: "웹, 휴대폰, 아이패드, PC",
     month: 19_900,
     /** Monthly only at launch: the 4-month pass waits for real exam-season usage (GPT review 12/13). */
     semester: 0,

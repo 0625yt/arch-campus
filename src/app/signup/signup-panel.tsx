@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import s from "@/components/auth-shell.module.css";
+import { SoftLoader } from "@/components/soft-loader";
+import form from "@/components/tool-form.module.css";
 import { friendlyAuthError } from "@/lib/auth-errors";
 import { safeAuthRedirect } from "@/lib/auth-redirect";
 import { getDesktopBridge } from "@/lib/desktop-bridge";
@@ -109,8 +112,8 @@ export function SignupPanel({ next, error }: { next?: string; error?: string }) 
   const busy = loading !== "none";
 
   return (
-    <div className="mt-10">
-      <form onSubmit={handleEmailSignup} className="flex flex-col gap-3">
+    <div>
+      <form onSubmit={handleEmailSignup} className={s.form}>
         <label className="block">
           <span className="sr-only">이메일</span>
           <input
@@ -121,8 +124,7 @@ export function SignupPanel({ next, error }: { next?: string; error?: string }) 
             autoComplete="email"
             required
             disabled={busy}
-            className="h-[52px] w-full rounded-[14px] border border-[var(--color-apple-hairline)] bg-white px-4 text-[15px] wght-450 text-[var(--color-apple-ink)] outline-none transition-colors placeholder:text-[var(--color-apple-muted)]/70 focus:border-[var(--color-apple-action)] disabled:opacity-60"
-            style={{ letterSpacing: "-0.012em" }}
+            className={form.field}
           />
         </label>
         <label className="block">
@@ -136,8 +138,7 @@ export function SignupPanel({ next, error }: { next?: string; error?: string }) 
             required
             minLength={8}
             disabled={busy}
-            className="h-[52px] w-full rounded-[14px] border border-[var(--color-apple-hairline)] bg-white px-4 text-[15px] wght-450 text-[var(--color-apple-ink)] outline-none transition-colors placeholder:text-[var(--color-apple-muted)]/70 focus:border-[var(--color-apple-action)] disabled:opacity-60"
-            style={{ letterSpacing: "-0.012em" }}
+            className={form.field}
           />
         </label>
         <label className="block">
@@ -151,8 +152,7 @@ export function SignupPanel({ next, error }: { next?: string; error?: string }) 
             required
             minLength={8}
             disabled={busy}
-            className="h-[52px] w-full rounded-[14px] border border-[var(--color-apple-hairline)] bg-white px-4 text-[15px] wght-450 text-[var(--color-apple-ink)] outline-none transition-colors placeholder:text-[var(--color-apple-muted)]/70 focus:border-[var(--color-apple-action)] disabled:opacity-60"
-            style={{ letterSpacing: "-0.012em" }}
+            className={form.field}
           />
         </label>
 
@@ -165,11 +165,10 @@ export function SignupPanel({ next, error }: { next?: string; error?: string }) 
               ["age14", "[필수] 만 14세 이상이에요", null],
             ] as const
           ).map(([key, label, href]) => (
-            <div key={key} className="flex items-center justify-between gap-3">
-              <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-3 text-[13.5px] wght-450 text-[var(--color-apple-ink)]">
+            <div key={key} className={s.agree}>
+              <label>
                 <input
                   type="checkbox"
-                  className="size-[18px] accent-[var(--color-apple-action)]"
                   checked={agreed[key]}
                   disabled={busy}
                   onChange={(e) => setAgreed((a) => ({ ...a, [key]: e.target.checked }))}
@@ -177,12 +176,7 @@ export function SignupPanel({ next, error }: { next?: string; error?: string }) 
                 {label}
               </label>
               {href ? (
-                <a
-                  href={href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="shrink-0 text-[12.5px] wght-560 text-[var(--color-apple-action)] underline-offset-2 hover:underline"
-                >
+                <a href={href} target="_blank" rel="noreferrer">
                   보기
                 </a>
               ) : null}
@@ -190,34 +184,14 @@ export function SignupPanel({ next, error }: { next?: string; error?: string }) 
           ))}
         </fieldset>
 
-        <button
-          type="submit"
-          disabled={busy}
-          className="mt-2 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-accent text-[15px] wght-620 text-on-accent shadow-[0_2px_8px_rgba(29,78,216,0.18)] transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-60"
-          style={{ letterSpacing: "-0.012em" }}
-        >
-          {loading === "email" ? <Spinner light /> : "가입하기"}
+        <button type="submit" disabled={busy} className={s.submit}>
+          {loading === "email" ? <Spinner /> : "가입하기"}
         </button>
       </form>
 
-      <div className="mt-5 flex items-center gap-3">
-        <span className="h-px flex-1 bg-[var(--color-apple-hairline)]" />
-        <span
-          className="text-[11.5px] wght-450 text-[var(--color-apple-muted)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
-          또는
-        </span>
-        <span className="h-px flex-1 bg-[var(--color-apple-hairline)]" />
-      </div>
+      <p className={s.or}>또는</p>
 
-      <button
-        type="button"
-        onClick={handleGoogleSignup}
-        disabled={busy}
-        className="mt-5 flex h-[52px] w-full items-center justify-center gap-3 rounded-full bg-white text-[15px] wght-560 text-[var(--color-apple-ink)] shadow-[0_1px_2px_rgba(0,0,0,0.04),0_2px_12px_rgba(122,166,214,0.10),0_0_0_1px_rgba(0,0,0,0.06)] transition-all hover:-translate-y-[1px] hover:shadow-[0_2px_4px_rgba(0,0,0,0.04),0_6px_20px_rgba(122,166,214,0.18),0_0_0_1px_rgba(0,0,0,0.08)] active:translate-y-0 active:scale-[0.98] disabled:opacity-60"
-        style={{ letterSpacing: "-0.012em" }}
-      >
+      <button type="button" onClick={handleGoogleSignup} disabled={busy} className={s.other}>
         {loading === "google" ? (
           <Spinner />
         ) : (
@@ -229,34 +203,23 @@ export function SignupPanel({ next, error }: { next?: string; error?: string }) 
       </button>
 
       {formError && (
-        <p
-          className="mt-5 rounded-[10px] bg-[var(--color-urgent-soft)] px-4 py-3 text-center text-[13px] wght-450 text-[var(--color-urgent-strong)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+        <p role="alert" className={s.error}>
           {formError}
         </p>
       )}
 
-      <div className="mt-7 text-center text-[13px]">
-        <span
-          className="wght-450 text-[var(--color-apple-muted)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
-          이미 가입하셨나요?{" "}
-        </span>
+      <div className={s.links}>
+        <span>이미 가입하셨나요?</span>
         <Link
           href={`/login${next ? `?next=${encodeURIComponent(next)}` : ""}`}
-          className="wght-560 text-[var(--color-apple-action)] underline-offset-2 hover:underline"
-          style={{ letterSpacing: "-0.012em" }}
+          className={s.link}
+          data-strong
         >
-          로그인 ›
+          로그인
         </Link>
       </div>
 
-      <p
-        className="mt-8 text-center text-[11.5px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]"
-        style={{ letterSpacing: "-0.012em" }}
-      >
+      <p className={`${s.note} text-center`}>
         Google로 가입하면 다음 화면에서 같은 항목에 동의를 받아요.
       </p>
     </div>
@@ -287,16 +250,6 @@ function GoogleIcon() {
   );
 }
 
-function Spinner({ light = false }: { light?: boolean }) {
-  return (
-    <span
-      role="status"
-      aria-label="처리 중"
-      className={`inline-block h-4 w-4 animate-spin rounded-full border-[1.5px] ${
-        light
-          ? "border-white/30 border-t-white"
-          : "border-[var(--color-apple-hairline)] border-t-[var(--color-apple-ink)]"
-      }`}
-    />
-  );
+function Spinner() {
+  return <SoftLoader size={16} label="처리 중" />;
 }

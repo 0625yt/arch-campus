@@ -34,6 +34,7 @@ export type AuditAction =
   | "material.upload"
   | "material.delete"
   | "material.download"
+  | "material.cleanup"
   | "course.delete"
   // 계정
   | "account.delete";

@@ -18,7 +18,7 @@ export function ItemAssessmentFields({
 }) {
   return (
     <details className="my-4">
-      <summary>출제 목표·페이지 범위·평가 기준</summary>
+      <summary>출제 목표, 페이지 범위, 평가 기준</summary>
       <label>
         핵심 개념
         <input
@@ -64,7 +64,7 @@ export function ItemAssessmentFields({
           return (
             <div key={m.id} className="border-t border-[var(--color-line-strong)] py-3">
               <p>
-                {m.title} · {m.pageCount ?? "쪽수 미확인"}
+                {m.title}, {m.pageCount ?? "쪽수 미확인"}
                 {m.pageCount ? "쪽" : ""}
               </p>
               <label className="!flex-row">
@@ -218,7 +218,7 @@ export function MaterialMetadata({
 }) {
   return (
     <details>
-      <summary>파일명과 별도로 주차·단원·버전 지정</summary>
+      <summary className="min-h-11 py-2.5">파일명과 별도로 주차, 단원, 버전 지정</summary>
       <p>이번 시험의 자료 연결에 사용합니다. 버전 이름과 별도로 실제 본문 변경도 확인합니다.</p>
       {materials.map((m) => {
         const tag = tags.find((t) => t.materialId === m.id) ?? {
@@ -294,7 +294,7 @@ export function AssessmentBlueprint({ profile }: { profile: CourseExamProfileT }
           const items = profile.items.filter((i) => i.cognitiveLevel === key);
           return (
             <li key={key}>
-              {text}: {items.length}문항 · {items.reduce((n, i) => n + i.points, 0)}점
+              {text}: {items.length}문항, {items.reduce((n, i) => n + i.points, 0)}점
             </li>
           );
         })}
