@@ -1,12 +1,14 @@
 "use client";
 
-import { cloneElement, isValidElement, type ReactElement, useId, useState } from "react";
+import { cloneElement, isValidElement, type ReactElement, useId, useRef, useState } from "react";
+import { JobCheckError } from "@/components/job-check-error";
 import { SoftLoader } from "@/components/soft-loader";
 import { ToolSteps } from "@/components/tool-form";
 import form from "@/components/tool-form.module.css";
 import { WizardWatermark } from "@/components/wizard-shell";
 import { clientErrorMessage } from "@/lib/client-error";
 import { useJob } from "@/lib/hooks/use-job";
+import { draftKeyFor, useSessionDraft } from "@/lib/hooks/use-session-draft";
 import { keyedItems } from "@/lib/keyed-items";
 import type { ChecklistOutputT, ChecklistRequirementT } from "@/lib/schemas";
 
@@ -23,7 +25,7 @@ const CATEGORY_LABEL: Record<ChecklistRequirementT["category"], string> = {
   기타: "기타",
 };
 
-export function ReportChecklistWizard() {
+export function ReportChecklistWizard({ ownerId }: { ownerId?: string }) {
   const [step, setStep] = useState<Step>(1);
   const [assignmentTitle, setAssignmentTitle] = useState("");
   const [dueAt, setDueAt] = useState("");
@@ -32,20 +34,43 @@ export function ReportChecklistWizard() {
   const [jobId, setJobId] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const { job, error: pollError } = useJob(jobId);
+  const submitting = useRef(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const { job, error: pollError, retry } = useJob(jobId);
+
+  useSessionDraft(
+    draftKeyFor(ownerId, "report-checklist"),
+    { step, assignmentTitle, dueAt, noticeText, extraNotes, jobId },
+    (saved) => {
+      if (saved.assignmentTitle) setAssignmentTitle(saved.assignmentTitle);
+      if (saved.dueAt) setDueAt(saved.dueAt);
+      if (saved.noticeText) setNoticeText(saved.noticeText);
+      if (saved.extraNotes) setExtraNotes(saved.extraNotes);
+      if (saved.jobId) {
+        setJobId(saved.jobId);
+        setStep(2);
+      }
+    },
+  );
 
   const canSubmit = assignmentTitle.trim().length > 0 && noticeText.trim().length >= 30;
 
   const isRunning =
-    jobId !== null && (job?.status === "pending" || job?.status === "running" || !job);
+    jobId !== null &&
+    !pollError &&
+    (job?.status === "pending" || job?.status === "running" || !job);
   const isDone = job?.status === "done";
 
   const output = isDone
     ? ((job.result as { output?: ChecklistOutputT } | null)?.output ?? null)
     : null;
-  const errorMsg = submitError ?? pollError ?? (job?.status === "error" ? job.errorMessage : null);
+  const errorMsg = submitError ?? (job?.status === "error" ? job.errorMessage : null);
 
   async function handleSubmit() {
+    if (submitting.current) return;
+    submitting.current = true;
+    setIsSubmitting(true);
     setSubmitError(null);
     try {
       const res = await fetch("/api/wizards/report-checklist", {
@@ -67,6 +92,9 @@ export function ReportChecklistWizard() {
       setStep(2);
     } catch (e) {
       setSubmitError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
+    } finally {
+      submitting.current = false;
+      setIsSubmitting(false);
     }
   }
 
@@ -77,7 +105,7 @@ export function ReportChecklistWizard() {
   }
 
   if (output) {
-    return <ReportChecklistResultCard output={output} onRestart={resetToForm} />;
+    return <ReportChecklistResultCard output={output} onRestart={resetToForm} ownerId={ownerId} />;
   }
 
   return (
@@ -96,7 +124,7 @@ export function ReportChecklistWizard() {
           setExtraNotes={setExtraNotes}
           onSubmit={handleSubmit}
           canSubmit={canSubmit}
-          isRunning={Boolean(isRunning)}
+          isRunning={isSubmitting || Boolean(isRunning)}
           errorMsg={errorMsg}
         />
       )}
@@ -107,6 +135,8 @@ export function ReportChecklistWizard() {
           isRunning={Boolean(isRunning)}
           errorMsg={errorMsg}
           onRetry={resetToForm}
+          pollError={pollError}
+          onCheckAgain={retry}
         />
       )}
     </div>
@@ -214,11 +244,15 @@ function RunningStep({
   isRunning,
   errorMsg,
   onRetry,
+  pollError,
+  onCheckAgain,
 }: {
   assignmentTitle: string;
   isRunning: boolean;
   errorMsg: string | null;
   onRetry: () => void;
+  pollError: string | null;
+  onCheckAgain: () => void;
 }) {
   return (
     <div className="flex flex-col gap-6 py-4">
@@ -241,6 +275,8 @@ function RunningStep({
         </div>
       )}
 
+      <JobCheckError error={pollError} onRetry={onCheckAgain} className="" />
+
       {errorMsg && (
         <div className="flex flex-col gap-3">
           <p className="text-[13px] wght-450 text-[var(--color-urgent-strong)]">{errorMsg}</p>
@@ -256,11 +292,22 @@ function RunningStep({
 export function ReportChecklistResultCard({
   output,
   onRestart,
+  ownerId,
 }: {
   output: ChecklistOutputT;
   onRestart?: () => void;
+  ownerId?: string;
 }) {
   const [checked, setChecked] = useState<Set<string>>(() => new Set());
+  // Ticks belong to this checklist only, so its headline is stored with them.
+  const headline = output.rejected ? "" : output.headline;
+  useSessionDraft(
+    draftKeyFor(ownerId, "report-checklist-ticks"),
+    { headline, ticks: [...checked] },
+    (saved) => {
+      if (saved.headline === headline && saved.ticks) setChecked(new Set(saved.ticks));
+    },
+  );
   if (output.rejected) {
     return (
       <div className="min-w-0">

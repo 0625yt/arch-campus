@@ -15,6 +15,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { ask } from "@/components/ask";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ContextMenu, type ContextMenuItem, useContextMenu } from "@/components/context-menu";
 import ui from "@/components/group.module.css";
@@ -1968,7 +1969,7 @@ function DayCell({
   onDragEnd?: () => void;
 }) {
   // Phones keep three titled rows per day (spans included) and fold the rest into "+N".
-  const maxChips = interactiveEvents ? Math.max(1, 5 - spanRows) : Math.max(0, 3 - spanRows);
+  const maxChips = interactiveEvents ? Math.max(1, 5 - spanRows) : Math.max(1, 3 - spanRows);
   const singleDay = events
     .filter((event) => {
       const { start, end } = eventDateRange(event);
@@ -3503,6 +3504,10 @@ function EventCreateForm({
   // 사용자가 명시한 날짜에 한 건 추가 의도가 명확하니 AI를 굳이 거치게 하지 않음.
   const [manualEntry, setManualEntry] = useState(false);
   const manualMode = Boolean(prefillDateIso) || manualEntry;
+  const panelDirty = useRef(false);
+  const trackPanel = useCallback((dirty: boolean) => {
+    panelDirty.current = dirty;
+  }, []);
 
   // No forced choice: the kind follows the title ("중간고사" → 시험) until the user taps one.
   const [kind, setKind] = useState<"exam" | "assignment" | "presentation" | "etc" | "">("");
@@ -3635,15 +3640,30 @@ function EventCreateForm({
 
   const course = courses.find((item) => item.id === courseId);
 
+  // A tap beside the sheet closes it, so ask before typed words go with it.
+  async function dismiss() {
+    if (busy) return;
+    const typed = manualMode
+      ? Boolean(title.trim() || notes.trim() || location.trim())
+      : panelDirty.current;
+    if (typed) {
+      const leave = await ask({
+        title: "적던 일정을 버릴까요?",
+        description: "아직 캘린더에 넣지 않았어요.",
+        confirmLabel: "버리기",
+        destructive: true,
+      });
+      if (!leave) return;
+    }
+    panelDirty.current = false;
+    reset();
+    onClose();
+  }
+
   return (
     <Modal
       open={open}
-      onClose={() => {
-        if (!busy) {
-          reset();
-          onClose();
-        }
-      }}
+      onClose={() => void dismiss()}
       // AI 모드: header 안 그림. 패널 자체가 popover 톤(헤더 X, 본문 padding 자기 책임).
       // manual 모드: chromeless로 통일 — macOS Calendar 새 이벤트 popover처럼 그릇 없이 콘텐츠가 헤더.
       // 사용자 요청 (2026-05-23): "폼 좀 더 타이트하게" — 440px sm 사이즈로 압축.
@@ -3656,11 +3676,8 @@ function EventCreateForm({
           courses={courses}
           busy={busy}
           setBusy={setBusy}
-          onClose={() => {
-            if (busy) return;
-            reset();
-            onClose();
-          }}
+          onClose={() => void dismiss()}
+          onDirtyChange={trackPanel}
           onDone={(result) => {
             if (result.complete) reset();
             onSaved(result);

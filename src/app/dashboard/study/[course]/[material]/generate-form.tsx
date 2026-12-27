@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { JobCheckError } from "@/components/job-check-error";
 import { OperationReport } from "@/components/operation-report";
 import plain from "@/components/plain.module.css";
 import { Arrow } from "@/components/primitives";
@@ -190,7 +191,9 @@ export function GenerateForm({
     Boolean(studyPlanId && UUID_RE.test(studyPlanId) && !isExamMaterial),
   );
   const [planScopeFailed, setPlanScopeFailed] = useState(false);
-  const { job, error: pollError } = useJob(jobId);
+  const { job, error: pollError, retry } = useJob(jobId);
+  const submitting = useRef(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const EXTRA_MAX = 5;
   // siblings에서 현재 자료·기출은 제외 (기출은 별도 추출 흐름)
   const eligibleSiblings = (siblingMaterials ?? []).filter(
@@ -257,7 +260,11 @@ export function GenerateForm({
   }
 
   const isReal = UUID_RE.test(materialId);
-  const busy = jobId !== null && job?.status !== "done" && job?.status !== "error";
+  const busy =
+    isSubmitting ||
+    (jobId !== null &&
+      !pollError &&
+      (!job || job.status === "pending" || job.status === "running"));
 
   async function handleGenerate() {
     if (defaultsLoading || defaultFailed || compositionInvalid) return;
@@ -269,6 +276,9 @@ export function GenerateForm({
       return;
     }
 
+    if (submitting.current) return;
+    submitting.current = true;
+    setIsSubmitting(true);
     setSubmitError(null);
     setJobId(null);
     try {
@@ -325,6 +335,9 @@ export function GenerateForm({
       setJobId(json.jobId);
     } catch (e) {
       setSubmitError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
+    } finally {
+      submitting.current = false;
+      setIsSubmitting(false);
     }
   }
 
@@ -341,7 +354,7 @@ export function GenerateForm({
     if (quizId) router.push(studyQuizHref(quizId, studyPlanId, studyTaskId));
   }, [job?.status, job?.result, router, isExamMaterial, studyPlanId, studyTaskId]);
 
-  const errorMsg = submitError ?? pollError ?? (job?.status === "error" ? job.errorMessage : null);
+  const errorMsg = submitError ?? (job?.status === "error" ? job.errorMessage : null);
 
   // 새 퀴즈 done 상태인데 자동 navigate가 실패했을 때 (브라우저 prefetch 취소·focus 잃음 등)
   // 사용자가 직접 클릭할 수 있는 Link도 박는다.
@@ -667,6 +680,7 @@ export function GenerateForm({
       )}
 
       {errorMsg && <p className={`${plain.alert} mt-6`}>{errorMsg}</p>}
+      <JobCheckError error={pollError} onRetry={retry} className="mt-6" />
       {job?.status === "error" && (
         <div className="mt-3">
           <OperationReport key={job.id} context={{ source: "job", jobId: job.id }} />
@@ -685,7 +699,10 @@ export function GenerateForm({
         </button>
       )}
 
-      <div className="-mx-5 -mb-5 mt-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--color-rule)] bg-[var(--color-tile)] px-5 py-4 sm:-mx-6 sm:-mb-6 sm:px-6 sm:py-5">
+      <div
+        data-go
+        className="-mx-5 -mb-5 mt-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--color-rule)] bg-[var(--color-tile)] px-5 py-4 sm:-mx-6 sm:-mb-6 sm:px-6 sm:py-5"
+      >
         {doneQuizId && !isExamMaterial ? (
           <Link href={studyQuizHref(doneQuizId, studyPlanId, studyTaskId)} className={plain.main}>
             새 문제 풀러가기

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { JobCheckError } from "@/components/job-check-error";
 import { OperationReport } from "@/components/operation-report";
 import plain from "@/components/plain.module.css";
 import { SoftLoader } from "@/components/soft-loader";
@@ -39,7 +40,7 @@ export function SummarizeNowButton({
   const [submitting, setSubmitting] = useState(false);
   const [jobId, setJobId] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const { job, error: pollError } = useJob(jobId);
+  const { job, error: pollError, retry } = useJob(jobId);
 
   async function handle() {
     if (submittingRef.current) return;
@@ -80,7 +81,7 @@ export function SummarizeNowButton({
     Boolean(
       jobId && !pollError && (job?.status === "pending" || job?.status === "running" || !job),
     );
-  const isError = job?.status === "error" || submitError !== null || pollError !== null;
+  const isError = job?.status === "error" || submitError !== null;
 
   const label = submitting
     ? "요청 중…"
@@ -92,7 +93,7 @@ export function SummarizeNowButton({
           ? "요약 다시 시도"
           : "요약 만드는 중… 다른 메뉴 가도 돼요";
 
-  const errorMsg = submitError ?? pollError ?? (job?.status === "error" ? job.errorMessage : null);
+  const errorMsg = submitError ?? (job?.status === "error" ? job.errorMessage : null);
 
   return (
     <div className="flex flex-col items-center gap-2">
@@ -100,6 +101,7 @@ export function SummarizeNowButton({
         {isRunning && <Spinner />}
         {label}
       </button>
+      <JobCheckError error={pollError} onRetry={retry} className="items-center text-center" />
       {isError && errorMsg && (
         <p className="text-[16px] wght-450 text-[var(--color-urgent-strong)]">{errorMsg}</p>
       )}

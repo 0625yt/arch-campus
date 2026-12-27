@@ -86,6 +86,8 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
   const router = useRouter();
   const inputId = useId();
   const [text, setText] = useState("");
+  /** The sentence the drafts on screen came from. */
+  const [parsedText, setParsedText] = useState("");
   const [phase, setPhase] = useState<"idle" | "parsing" | "review" | "saving">("idle");
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const patchDraft = (editorId: string, patch: Partial<Draft>) =>
@@ -115,7 +117,8 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
     abortRef.current = controller;
     setPhase("parsing");
     setError(null);
-    setDrafts([]);
+    // The drafts stay until a new reading replaces them, so a failed try loses nothing.
+    const back = drafts.length ? "review" : "idle";
     try {
       const res = await fetch("/api/events/draft", {
         method: "POST",
@@ -126,13 +129,13 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.ok) {
         setError(json.error ?? "정리하지 못했어요. 잠시 뒤에 다시 해 주세요");
-        setPhase("idle");
+        setPhase(back);
         return;
       }
       const list = (json.events as Partial<Omit<Draft, "editorId" | "course_id">>[]) ?? [];
       if (list.length === 0) {
         setError("일정으로 보이는 내용을 못 찾았어요. 날짜나 시간을 함께 적어 주세요");
-        setPhase("idle");
+        setPhase(back);
         return;
       }
       setDrafts(
@@ -155,6 +158,7 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
           course_id: guessCourseId(d.title ?? "", courses),
         })),
       );
+      setParsedText(trimmed);
       setPhase("review");
     } catch (e) {
       if (controller.signal.aborted) return;
@@ -163,7 +167,7 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
           ? "연결이 불안정해요. 잠시 뒤에 다시 해 주세요"
           : "연결이 불안정해요",
       );
-      setPhase("idle");
+      setPhase(back);
     }
   }
 
@@ -223,6 +227,11 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
     }
     if (failure) {
       setDrafts((prev) => prev.filter((d) => !saved.has(d.editorId)));
+      // Some are already in: reading the same sentence again would add those twice.
+      if (saved.size) {
+        setText("");
+        setParsedText("");
+      }
       setError(failure);
       setPhase("review");
       return;
@@ -233,6 +242,7 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
   }
 
   const busy = phase === "parsing" || phase === "saving";
+  const changed = !!text.trim() && text.trim() !== parsedText;
 
   return (
     <section aria-label="무엇이든 적기" className={styles.composer}>
@@ -355,6 +365,11 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
                 </li>
               ))}
             </ul>
+            {phase === "review" && changed && (
+              <p className="mt-3 break-keep text-[14px] text-sub">
+                문장을 바꿨어요. 화살표를 누르면 바꾼 문장으로 다시 정리해요.
+              </p>
+            )}
             <div className="mt-4 flex flex-wrap gap-2">
               <button
                 type="button"
@@ -389,13 +404,7 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
           id={inputId}
           value={text}
           readOnly={busy}
-          onChange={(e) => {
-            setText(e.target.value);
-            if (phase === "review") {
-              setPhase("idle");
-              setDrafts([]);
-            }
-          }}
+          onChange={(e) => setText(e.target.value)}
           autoComplete="off"
           enterKeyHint="send"
           maxLength={500}
@@ -403,7 +412,7 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
         />
         <button
           type="submit"
-          disabled={busy || phase === "review" || !text.trim()}
+          disabled={busy || !text.trim() || (phase === "review" && !changed)}
           aria-label={phase === "parsing" ? "정리하는 중" : "정리"}
           className={styles.send}
         >

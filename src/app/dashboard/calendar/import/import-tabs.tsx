@@ -31,10 +31,12 @@ export function ImportTabs({
   initialKind,
   existingCourseCount,
   defaultTerm,
+  ownerId,
 }: {
   initialKind: Kind;
   existingCourseCount: number;
   defaultTerm: { year: number; term: SemesterTerm } | null;
+  ownerId?: string;
 }) {
   const router = useRouter();
   const [kind, setKind] = useState<Kind>(initialKind);
@@ -112,11 +114,13 @@ export function ImportTabs({
         </div>
       </div>
 
-      {kind === "timetable" ? (
-        <TimetableImportFlow defaultTerm={defaultTerm} />
-      ) : (
-        <SyllabusImportFlow />
-      )}
+      {/* Both stay mounted so a look at the other tab keeps the file, the result and the edits. */}
+      <div hidden={kind !== "timetable"}>
+        <TimetableImportFlow defaultTerm={defaultTerm} ownerId={ownerId} />
+      </div>
+      <div hidden={kind !== "syllabus"}>
+        <SyllabusImportFlow ownerId={ownerId} />
+      </div>
 
       {existingCourseCount > 0 && (
         <ResetPanel resetting={resetting} message={resetMessage} onReset={resetImportedData} />

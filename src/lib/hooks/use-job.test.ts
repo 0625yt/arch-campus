@@ -21,6 +21,7 @@ vi.mock("react", () => ({
     ];
   },
   useRef: (current: unknown) => ({ current }),
+  useCallback: (callback: unknown) => callback,
   useEffect: (effect: () => () => void) => {
     h.cleanup = effect();
   },
@@ -95,6 +96,21 @@ describe("useJob fetch failures", () => {
     expect(fetchMock).toHaveBeenCalledTimes(6);
     expect(h.state[ERROR]).toBe("작업 진행 상황을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.");
     expect(h.state[LOADING]).toBe(false);
+  });
+
+  it("looks the same job up again when asked after giving up", async () => {
+    fetchMock.mockResolvedValue(fail(404));
+    const first = useJob("j1");
+    await run(0);
+    first.retry();
+    // The new attempt number reruns the effect; this mock has no renderer, so run it by hand.
+    fetchMock.mockResolvedValue(reply("done"));
+    h.slot = 0;
+    useJob("j1");
+    await run(0);
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/jobs/j1", { cache: "no-store" });
+    expect(h.state[JOB]).toMatchObject({ status: "done" });
+    expect(h.state[ERROR]).toBeNull();
   });
 
   it("does not retry a 404 on the first fetch", async () => {

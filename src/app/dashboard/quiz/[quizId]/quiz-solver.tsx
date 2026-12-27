@@ -113,13 +113,20 @@ type SolverProps = {
   practiceNotes?: ReactNode;
   /** Shown first on the result screen, e.g. back to the rest of today's questions. */
   continueHref?: string;
+  continueLabel?: string;
 };
 
 const subscribeToHydration = () => () => {};
 const clientIsReady = () => true;
 const serverIsReady = () => false;
 
-export function QuizSolver({ quiz, scope = "quiz", practiceNotes, continueHref }: SolverProps) {
+export function QuizSolver({
+  quiz,
+  scope = "quiz",
+  practiceNotes,
+  continueHref,
+  continueLabel,
+}: SolverProps) {
   const ready = useSyncExternalStore(subscribeToHydration, clientIsReady, serverIsReady);
   if (!ready)
     return (
@@ -143,6 +150,7 @@ export function QuizSolver({ quiz, scope = "quiz", practiceNotes, continueHref }
       practiceNotes={practiceNotes}
       draftKey={scopeKey}
       continueHref={continueHref}
+      continueLabel={continueLabel}
     />
   );
 }
@@ -153,6 +161,7 @@ function QuizSession({
   practiceNotes,
   draftKey,
   continueHref,
+  continueLabel,
 }: SolverProps & { draftKey: string }) {
   const router = useRouter();
   const [draft] = useState(() => readDraft(draftKey));
@@ -234,7 +243,8 @@ function QuizSession({
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key !== "Escape" || submitDialogOpen || !quiz.materialId) return;
+      // A review session belongs to 복습, so Escape does not send it to the material.
+      if (e.key !== "Escape" || submitDialogOpen || !quiz.materialId || scope !== "quiz") return;
       // Escape belongs to the IME, the text field or the open dialog, not to page navigation.
       if (e.isComposing || document.querySelector('[aria-modal="true"]')) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
@@ -243,7 +253,7 @@ function QuizSession({
     // Capture phase: runs before a dialog's own Escape handler removes it from the DOM.
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [quiz, router, submitDialogOpen]);
+  }, [quiz, router, scope, submitDialogOpen]);
 
   // step-by-step에서 헤더가 보여줄 카운트 — 채점 완료 문제 수가 정신 모델.
   // answers·flagged는 자식이 직접 다루고, 헤더는 보고용으로만 본다.
@@ -416,6 +426,7 @@ function QuizSession({
             result={result}
             durationLabel={elapsedLabel}
             continueHref={continueHref}
+            continueLabel={continueLabel}
           />
         </div>
       )}
@@ -1516,11 +1527,13 @@ function ResultSection({
   result,
   durationLabel,
   continueHref,
+  continueLabel,
 }: {
   quiz: QuizSolveView;
   result: SubmitOk;
   durationLabel: string;
   continueHref?: string;
+  continueLabel?: string;
 }) {
   const merged: ResultQuestion[] = quiz.questions.flatMap((question) => {
     const graded = result.results.find((item) => item.questionId === question.id);
@@ -1567,6 +1580,7 @@ function ResultSection({
       attemptId={result.attemptId}
       durationLabel={durationLabel}
       continueHref={continueHref}
+      continueLabel={continueLabel}
     />
   );
 }

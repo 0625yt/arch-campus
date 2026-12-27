@@ -12,12 +12,15 @@ const TERM_LABEL: Record<"spring" | "fall", string> = {
 
 export function OnboardingForm({
   action,
+  next,
   defaultEmail,
   defaultDisplayName,
   defaultSemesterYear,
   defaultSemesterTerm,
 }: {
   action: (prev: OnboardingState, formData: FormData) => Promise<OnboardingState>;
+  /** Page to open once the school is saved. */
+  next?: string;
   defaultEmail: string;
   defaultDisplayName: string;
   defaultSemesterYear: number;
@@ -27,6 +30,7 @@ export function OnboardingForm({
 
   return (
     <form action={formAction} className="mt-8 flex flex-col gap-6">
+      {next && <input type="hidden" name="next" value={next} />}
       <Field label="표시 이름">
         <input
           type="text"

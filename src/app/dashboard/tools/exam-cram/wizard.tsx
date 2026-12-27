@@ -1,12 +1,23 @@
 "use client";
 
-import { cloneElement, isValidElement, type ReactElement, useId, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  cloneElement,
+  isValidElement,
+  type ReactElement,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { JobCheckError } from "@/components/job-check-error";
 import { SoftLoader } from "@/components/soft-loader";
 import { ToolSteps } from "@/components/tool-form";
 import form from "@/components/tool-form.module.css";
 import { WizardWatermark } from "@/components/wizard-shell";
 import { clientErrorMessage } from "@/lib/client-error";
 import { useJob } from "@/lib/hooks/use-job";
+import { draftKeyFor, useSessionDraft } from "@/lib/hooks/use-session-draft";
 import { keyedItems } from "@/lib/keyed-items";
 import type { ExamCramOutputT } from "@/lib/schemas";
 
@@ -47,10 +58,12 @@ export function ExamCramWizard({
   courses,
   materials,
   upcomingExams = [],
+  ownerId,
 }: {
   courses: CourseOption[];
   materials: MaterialOption[];
   upcomingExams?: UpcomingExam[];
+  ownerId?: string;
 }) {
   const [step, setStep] = useState<Step>(1);
   const [subject, setSubject] = useState("");
@@ -60,7 +73,26 @@ export function ExamCramWizard({
   const [jobId, setJobId] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const { job, error: pollError } = useJob(jobId);
+  const submitting = useRef(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const { job, error: pollError, retry } = useJob(jobId);
+
+  // Leaving for 자료 올리기 and coming back, or a reload, keeps the answers and the running job.
+  useSessionDraft(
+    draftKeyFor(ownerId, "exam-cram"),
+    { step, subject, remainingMin, selectedIds: [...selectedIds], weakSpots, jobId },
+    (saved) => {
+      const known = new Set(materials.map((material) => material.id));
+      if (saved.step) setStep(saved.step);
+      if (saved.subject) setSubject(saved.subject);
+      if (saved.remainingMin) setRemainingMin(saved.remainingMin);
+      if (saved.selectedIds)
+        setSelectedIds(new Set(saved.selectedIds.filter((id) => known.has(id))));
+      if (saved.weakSpots) setWeakSpots(saved.weakSpots);
+      if (saved.jobId) setJobId(saved.jobId);
+    },
+  );
 
   const courseMap = useMemo(() => new Map(courses.map((c) => [c.id, c])), [courses]);
   const groupedMaterials = useMemo(() => {
@@ -76,7 +108,9 @@ export function ExamCramWizard({
   const canGoStep2 = subject.trim().length > 0 && remainingMin >= 30;
   const canGoStep3 = selectedIds.size > 0;
   const isRunning =
-    jobId !== null && (job?.status === "pending" || job?.status === "running" || !job);
+    jobId !== null &&
+    !pollError &&
+    (job?.status === "pending" || job?.status === "running" || !job);
   const isDone = job?.status === "done";
 
   const output = isDone
@@ -84,6 +118,9 @@ export function ExamCramWizard({
     : null;
 
   async function handleSubmit() {
+    if (submitting.current) return;
+    submitting.current = true;
+    setIsSubmitting(true);
     setSubmitError(null);
     try {
       const res = await fetch("/api/wizards/exam-cram", {
@@ -104,6 +141,9 @@ export function ExamCramWizard({
       setJobId(j.jobId);
     } catch (e) {
       setSubmitError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
+    } finally {
+      submitting.current = false;
+      setIsSubmitting(false);
     }
   }
 
@@ -121,7 +161,7 @@ export function ExamCramWizard({
     });
   }
 
-  const errorMsg = submitError ?? pollError ?? (job?.status === "error" ? job.errorMessage : null);
+  const errorMsg = submitError ?? (job?.status === "error" ? job.errorMessage : null);
 
   // 결과 도착하면 결과 화면. resetToForm()으로 다시 폼.
   if (output) {
@@ -176,8 +216,10 @@ export function ExamCramWizard({
           materialCount={selectedIds.size}
           onBack={() => setStep(2)}
           onSubmit={handleSubmit}
-          isRunning={Boolean(isRunning)}
+          isRunning={isSubmitting || Boolean(isRunning)}
           errorMsg={errorMsg}
+          pollError={pollError}
+          onCheckAgain={retry}
         />
       )}
     </div>
@@ -328,14 +370,17 @@ function StepTwo({
           className="text-[14px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]"
           style={{ letterSpacing: "-0.012em" }}
         >
-          업로드된 자료가 없어요. 시험 범위 자료를 먼저 올려주세요.
+          올린 자료가 없어요. 시험 범위 자료를 먼저 올려 주세요. 적은 내용은 그대로 남아 있어요.
         </p>
-        <a
-          href="/dashboard/study"
-          className="inline-flex h-11 w-fit items-center rounded-[16px] bg-action px-5 text-[15px] wght-560 text-on-action hover:opacity-90"
-        >
-          자료 올리러 가기
-        </a>
+        <div className="flex items-center justify-between gap-3">
+          <SecondaryButton onClick={onBack}>이전</SecondaryButton>
+          <Link
+            href="/dashboard/study"
+            className="inline-flex h-11 w-fit items-center rounded-[16px] bg-action px-5 text-[15px] wght-560 text-on-action hover:opacity-90"
+          >
+            자료 올리러 가기
+          </Link>
+        </div>
       </div>
     );
   }
@@ -437,6 +482,8 @@ function StepThree({
   onSubmit,
   isRunning,
   errorMsg,
+  pollError,
+  onCheckAgain,
 }: {
   weakSpots: string;
   setWeakSpots: (v: string) => void;
@@ -447,6 +494,8 @@ function StepThree({
   onSubmit: () => void;
   isRunning: boolean;
   errorMsg: string | null;
+  pollError: string | null;
+  onCheckAgain: () => void;
 }) {
   return (
     <div className="flex flex-col gap-6">
@@ -460,7 +509,7 @@ function StepThree({
           className={`${textareaClass}`}
         />
         <p className="mt-1.5 text-[13px] wght-450 text-[var(--color-apple-muted)]">
-          비워두면 위 자료 기준으로만 짜요. 약점·중점·문제 유형 등을 적으면 결과에 반영돼요.
+          비워두면 위 자료 기준으로만 짜요. 약점, 중점, 문제 유형을 적으면 결과에 반영돼요.
         </p>
       </Field>
 
@@ -485,6 +534,7 @@ function StepThree({
       {errorMsg && (
         <p className="text-[14px] wght-450 text-[var(--color-urgent-strong)]">{errorMsg}</p>
       )}
+      <JobCheckError error={pollError} onRetry={onCheckAgain} className="" />
 
       <div className="mt-2 flex items-center justify-between gap-3">
         <SecondaryButton onClick={onBack} disabled={isRunning}>

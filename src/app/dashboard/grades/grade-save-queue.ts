@@ -44,6 +44,11 @@ export function onGradeSaveStatus(courseId: string, listener: (status: SaveStatu
   };
 }
 
+/** True while an edit has not reached the server: leaving the site now would lose it. */
+export function hasUnsavedGrades() {
+  return queues.size > 0;
+}
+
 /** Adds `patch` to the unsaved edits and sends them, one request at a time. */
 export async function saveGradeEdits(courseId: string, patch: Partial<GradeValues>) {
   const queue = queues.get(courseId) ?? { running: false, unsaved: {} };

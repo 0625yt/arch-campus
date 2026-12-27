@@ -99,7 +99,8 @@ export function NewQuizLauncher({
                 수 있어요.
               </p>
             ) : (
-              <div className="mt-7 border-t border-[var(--color-apple-hairline)] pt-6">
+              // The sheet is taller than a phone, so its button stays in reach.
+              <div className="mt-7 border-t border-[var(--color-apple-hairline)] pt-6 [&_[data-go]]:sticky [&_[data-go]]:-bottom-5 [&_[data-go]]:z-10 sm:[&_[data-go]]:-bottom-6">
                 <GenerateForm
                   key={selected.id}
                   courseSlug={selected.courseName ?? "개인 공부"}

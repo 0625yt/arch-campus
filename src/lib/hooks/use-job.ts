@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { clientErrorMessage } from "@/lib/client-error";
 import type { getBrowserSupabase } from "@/lib/supabase/client";
 
@@ -58,6 +58,7 @@ export function useJob(jobId: string | null) {
   const [job, setJob] = useState<ClientJobView | null>(null);
   const [loading, setLoading] = useState<boolean>(Boolean(jobId));
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const fallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Realtime channel은 inner async에서 만들어지므로 ref로 보관 → effect cleanup에서 제거.
   // 이걸 안 하면 jobId 변경·언마운트 시 channel이 누적돼 누수.
@@ -66,6 +67,7 @@ export function useJob(jobId: string | null) {
   );
   const supabaseRef = useRef<ReturnType<typeof getBrowserSupabase> | null>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt reruns the same lookup.
   useEffect(() => {
     if (!jobId) {
       setJob(null);
@@ -220,7 +222,10 @@ export function useJob(jobId: string | null) {
       }
       releaseRealtime();
     };
-  }, [jobId]);
+  }, [jobId, attempt]);
 
-  return { job, loading, error };
+  /** Looks the same job up again after `error`, without starting new work. */
+  const retry = useCallback(() => setAttempt((count) => count + 1), []);
+
+  return { job, loading, error, retry };
 }

@@ -14,6 +14,7 @@ import { SummaryScopePicker } from "@/components/summary-scope-picker";
 import form from "@/components/tool-form.module.css";
 import { clientErrorMessage } from "@/lib/client-error";
 import { addOptimisticJob, pingActiveJobs, removeOptimisticJob } from "@/lib/hooks/use-active-jobs";
+import { useLeaveWarning } from "@/lib/hooks/use-leave-warning";
 import { keyedItems } from "@/lib/keyed-items";
 import type { StudyPeriod } from "@/lib/study-period";
 import type { SummaryScope } from "@/lib/summary-scope";
@@ -488,6 +489,8 @@ export function UploadZone({
   }
 
   const busy = phase === "uploading";
+  // The files live only in this page until the server has them.
+  useLeaveWarning(busy);
   const retryableFiles = failed.filter((item) => item.retryable);
 
   function retryFailedFiles() {

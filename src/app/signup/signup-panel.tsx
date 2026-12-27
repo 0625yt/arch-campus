@@ -98,7 +98,9 @@ export function SignupPanel({ next, error }: { next?: string; error?: string }) 
       router.push(targetPath);
       router.refresh();
     } else {
-      router.push(`/signup/verify?email=${encodeURIComponent(trimmedEmail)}`);
+      const params = new URLSearchParams({ email: trimmedEmail });
+      if (next) params.set("next", targetPath);
+      router.push(`/signup/verify?${params}`);
     }
   }
 

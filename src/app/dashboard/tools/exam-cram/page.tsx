@@ -72,7 +72,12 @@ export default async function ExamCramPage() {
           sub="남은 시간에 맞춰 공부 순서와 점검 질문을 정리해요"
         />
         <div className="fade-up">
-          <ExamCramWizard courses={courses} materials={materials} upcomingExams={upcomingExams} />
+          <ExamCramWizard
+            courses={courses}
+            materials={materials}
+            upcomingExams={upcomingExams}
+            ownerId={ownerId}
+          />
         </div>
       </ToolWorkbench>
     </AppleShell>

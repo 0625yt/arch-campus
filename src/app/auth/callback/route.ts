@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { safeAuthRedirect } from "@/lib/auth-redirect";
+import { safeAuthRedirect, withNext } from "@/lib/auth-redirect";
 import { getProfile } from "@/lib/data/profile";
 import { requiresMfa } from "@/lib/mfa";
 import { getServerSupabase } from "@/lib/supabase/server";
@@ -51,7 +51,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.redirect(new URL(`/auth/mfa?next=${encodeURIComponent(next)}`, url.origin));
   }
   const profile = await getProfile(data.user.id);
-  const target = profile?.onboarded ? next : "/onboarding";
+  // First visit: consent and school come first, and the page they wanted waits behind them.
+  const target = profile?.onboarded ? next : withNext("/onboarding", next);
   return NextResponse.redirect(new URL(target, url.origin));
 }
 

@@ -77,6 +77,7 @@ export interface ResultViewProps {
   durationLabel?: string;
   /** Today's wrong-answer session: go on with the rest instead of retrying these now. */
   continueHref?: string;
+  continueLabel?: string;
 }
 
 /**
@@ -100,6 +101,7 @@ export function QuizResultView({
   pageTitle = false,
   durationLabel,
   continueHref,
+  continueLabel = "오늘 남은 문제 이어서",
 }: ResultViewProps) {
   const [questions, setQuestions] = useState(initialQuestions);
   const score = questions.length ? questions.filter((q) => q.correct).length : initialScore;
@@ -124,7 +126,7 @@ export function QuizResultView({
       : null;
   /* In today's session a miss comes back tomorrow: an instant retry only tests memory. */
   const main = continueHref
-    ? { href: continueHref, label: "오늘 남은 문제 이어서" }
+    ? { href: continueHref, label: continueLabel }
     : missedCount > 0
       ? {
           href: `/dashboard/quiz/${quizId}/wrong`,

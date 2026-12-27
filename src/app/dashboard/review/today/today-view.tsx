@@ -16,7 +16,7 @@ export const todayPath = "/dashboard/review/today";
 export const blockKey = dailyBlockKey;
 
 const blockLabel: Record<DailyReviewBlock["kind"], string> = {
-  retry: "어제 틀린 문제",
+  retry: "틀렸던 문제",
   twin: "비슷한 새 문제",
   memory: "잊기 전에 다시",
 };
@@ -83,6 +83,7 @@ export function TodaySessionView({
             quiz={quiz}
             scope={current.block.kind === "memory" ? "review" : "loop"}
             continueHref={todayPath}
+            continueLabel={others.length > 0 ? "오늘 남은 문제 이어서" : "오늘 복습 마치기"}
           />
           {others.length > 0 && (
             <section aria-labelledby="next-blocks" className="mt-12">

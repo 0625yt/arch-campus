@@ -14,9 +14,9 @@ export const dynamic = "force-dynamic";
 export default async function VerifyPage({
   searchParams,
 }: {
-  searchParams: Promise<{ email?: string }>;
+  searchParams: Promise<{ email?: string; next?: string }>;
 }) {
-  const { email } = await searchParams;
+  const { email, next } = await searchParams;
   const masked = email ? maskEmail(email) : "방금 적은 이메일";
 
   return (
@@ -33,7 +33,7 @@ export default async function VerifyPage({
       }
     >
       <div className={s.form}>
-        <ResendButton email={email ?? ""} />
+        <ResendButton email={email ?? ""} next={next} />
         <Link href="/login" className={s.link}>
           로그인 화면으로
         </Link>

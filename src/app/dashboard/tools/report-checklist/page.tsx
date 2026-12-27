@@ -22,7 +22,7 @@ export default async function ReportChecklistPage() {
           sub="공지에서 분량, 형식, 마감을 뽑아요. 본문은 직접 써요"
         />
         <div className="fade-up">
-          <ReportChecklistWizard />
+          <ReportChecklistWizard ownerId={ownerId} />
         </div>
       </ToolWorkbench>
     </AppleShell>

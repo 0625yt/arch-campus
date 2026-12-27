@@ -27,6 +27,7 @@ import type { CourseListItem } from "@/lib/data/materials";
 import type { SemesterGoal } from "@/lib/data/semester-goals";
 import {
   type GradeValues,
+  hasUnsavedGrades,
   onGradeSaveStatus,
   onGradesSaved,
   pendingGradeEdits,
@@ -59,6 +60,14 @@ export function Gradebook({
       ),
     [],
   );
+
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (hasUnsavedGrades()) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, []);
 
   const selected = parseAcademicTermKey(selectedKey) ?? inferAcademicTerm();
   const terms = useMemo(() => buildTermOptions(courses, selected), [courses, selected]);
@@ -118,7 +127,7 @@ export function Gradebook({
         <dl className={styles.stats}>
           <Stat label="누적 평점" value={cumulative.gpa?.toFixed(2) ?? "없음"} />
           <Stat label="신청 학점" value={`${semester.registeredCredits}`} />
-          <Stat label="목표 달성 시" value={projected.gpa?.toFixed(2) ?? "없음"} />
+          {projected.gpa !== null && <Stat label="목표 달성 시" value={projected.gpa.toFixed(2)} />}
         </dl>
       </section>
 
@@ -174,6 +183,8 @@ export function Gradebook({
       </section>
 
       <SemesterGoalPanel
+        // Its fields belong to one semester; a new key starts them from that semester's goal.
+        key={selectedKey}
         year={selected.year}
         term={selected.term}
         initialGoal={goal}
@@ -191,7 +202,8 @@ export function Gradebook({
 
 /** Decoration for the rows below, which carry the same numbers as text. */
 function GradeStones({ courses }: { courses: CourseListItem[] }) {
-  if (!courses.length) return null;
+  // A row of blank stones says nothing; the row appears with the first grade.
+  if (!courses.some((course) => course.grade)) return null;
   return (
     <div className={styles.stones} aria-hidden>
       {courses.map((course) => {

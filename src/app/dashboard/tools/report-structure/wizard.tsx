@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { JobCheckError } from "@/components/job-check-error";
 import { Kbd } from "@/components/primitives";
 import { SoftLoader } from "@/components/soft-loader";
 import { ToolSteps } from "@/components/tool-form";
@@ -19,6 +20,7 @@ import {
 import { REPORT_TYPES, type ReportType } from "@/lib/assignment-types";
 import { clientErrorMessage } from "@/lib/client-error";
 import { useJob } from "@/lib/hooks/use-job";
+import { draftKeyFor, useSessionDraft } from "@/lib/hooks/use-session-draft";
 import { isImeComposing } from "@/lib/ime";
 import { keyedItems } from "@/lib/keyed-items";
 import { ownWordsStorageKey } from "@/lib/own-words";
@@ -113,7 +115,26 @@ export function Wizard({
   const topicInputRef = useRef<HTMLInputElement>(null);
   const constraintsInputRef = useRef<HTMLTextAreaElement>(null);
 
-  const { job, error: pollError } = useJob(jobId);
+  const { job, error: pollError, retry } = useJob(jobId);
+
+  // A reload or a look at another menu keeps the answers and the running job.
+  useSessionDraft(
+    draftKeyFor(ownerId, "report-structure"),
+    { step, answers: { ...answers, materialIds: [...answers.materialIds] }, jobId },
+    (saved) => {
+      const known = new Set(materials.map((material) => material.id));
+      if (saved.answers) {
+        const { materialIds = [], ...rest } = saved.answers;
+        setAnswers((now) => ({
+          ...now,
+          ...rest,
+          materialIds: new Set(materialIds.filter((id) => known.has(id))),
+        }));
+      }
+      if (saved.step) setStep(saved.step);
+      if (saved.jobId) setJobId(saved.jobId);
+    },
+  );
 
   const courseMap = useMemo(() => new Map(courses.map((c) => [c.id, c])), [courses]);
   const groupedMaterials = useMemo(() => {
@@ -142,7 +163,7 @@ export function Wizard({
   const output = isDone
     ? ((job.result as { output?: ReportStructureOutputT } | null)?.output ?? null)
     : null;
-  const errorMsg = submitError ?? pollError ?? (job?.status === "error" ? job.errorMessage : null);
+  const errorMsg = submitError ?? (job?.status === "error" ? job.errorMessage : null);
 
   const canStep1 = answers.topic.trim().length >= 2;
   const pages = Number(answers.targetPages);
@@ -275,6 +296,8 @@ export function Wizard({
           onBack={() => setStep(2)}
           onSubmit={handleSubmit}
           errorMsg={errorMsg}
+          pollError={pollError}
+          onCheckAgain={retry}
           isSubmitting={isSubmitting}
         />
       )}
@@ -466,6 +489,8 @@ function StepMaterials({
   onBack,
   onSubmit,
   errorMsg,
+  pollError,
+  onCheckAgain,
   isSubmitting,
 }: {
   groupedMaterials: [string | null, MaterialOption[]][];
@@ -479,6 +504,8 @@ function StepMaterials({
   onBack: () => void;
   onSubmit: () => void;
   errorMsg: string | null;
+  pollError: string | null;
+  onCheckAgain: () => void;
   isSubmitting: boolean;
 }) {
   const [query, setQuery] = useState("");
@@ -599,6 +626,7 @@ function StepMaterials({
           {errorMsg}
         </p>
       )}
+      <JobCheckError error={pollError} onRetry={onCheckAgain} />
 
       <ActionRow>
         <SecondaryButton onClick={onBack}>이전</SecondaryButton>

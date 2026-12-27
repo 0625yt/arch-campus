@@ -13,7 +13,7 @@ const ITEMS = [
 
 type Key = (typeof ITEMS)[number]["key"];
 
-export function ConsentForm({ userId }: { userId: string }) {
+export function ConsentForm({ userId, next = "/dashboard" }: { userId: string; next?: string }) {
   const router = useRouter();
   const [checked, setChecked] = useState<Record<Key, boolean>>({
     terms: false,
@@ -46,7 +46,7 @@ export function ConsentForm({ userId }: { userId: string }) {
         setSaving(false);
         return;
       }
-      router.replace("/dashboard");
+      router.replace(next);
       router.refresh();
     } catch {
       setError("연결이 끊겼어요. 잠시 후 다시 시도해 주세요.");

@@ -81,6 +81,7 @@ export function EventAIDraftPanel({
   busy: saving,
   setBusy,
   onClose,
+  onDirtyChange,
   onDone,
   onSwitchToManual,
 }: {
@@ -88,6 +89,8 @@ export function EventAIDraftPanel({
   busy: boolean;
   setBusy: (busy: boolean) => void;
   onClose: () => void;
+  /** Tells the sheet whether closing it would lose something. */
+  onDirtyChange?: (dirty: boolean) => void;
   onDone: (result: DraftSaveResult) => void;
   onSwitchToManual: () => void;
 }) {
@@ -98,6 +101,10 @@ export function EventAIDraftPanel({
   const [savedCount, setSavedCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const dirty = Boolean(text.trim()) || drafts.length > 0;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
   const reviewTitleRef = useRef<HTMLHeadingElement>(null);
   const parseRequest = useRef<AbortController | null>(null);
   const busy = parsing || saving;
