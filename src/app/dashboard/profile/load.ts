@@ -6,6 +6,7 @@ import { getPal, getPalDay, getPalStats } from "@/lib/data/pal";
 import { getProfile } from "@/lib/data/profile";
 import { getStudyProgress } from "@/lib/data/study-progress";
 import { DEFAULT_PAL, earnedRewards, wearable } from "@/lib/pal";
+import { inferSemester } from "@/lib/semester";
 import type { NextArch } from "./edit/pal-editor";
 import type { ProfileArch } from "./profile-view";
 
@@ -24,7 +25,18 @@ export async function loadProfile(ownerId: string) {
   ]);
   const earned = earnedRewards(stats);
   const pal = wearable(stored ?? DEFAULT_PAL, earned);
-  const arches: ProfileArch[] = courses.semester.slice(0, 12).map((course) => ({
+  // This semester only: the student's own pick, or the one the calendar says. Unknown terms stay.
+  const term =
+    profile?.semesterYear && profile.semesterTerm
+      ? { year: profile.semesterYear, term: profile.semesterTerm }
+      : inferSemester();
+  const current = courses.semester.filter(
+    (course) =>
+      course.semesterYear === null ||
+      course.semesterTerm === null ||
+      (course.semesterYear === term.year && course.semesterTerm === term.term),
+  );
+  const arches: ProfileArch[] = current.slice(0, 12).map((course) => ({
     id: course.id,
     name: course.name,
     color: course.color,

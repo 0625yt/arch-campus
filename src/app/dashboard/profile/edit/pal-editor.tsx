@@ -14,6 +14,7 @@ import {
   PAL_HATS,
   PAL_ITEMS,
   PAL_REWARDS,
+  PAL_SAVED_EVENT,
   PAL_SHAPES,
   PAL_TONES,
   type Pal,
@@ -114,6 +115,7 @@ export function PalEditor({
       });
       const result = await response.json().catch(() => null);
       if (!response.ok || !result?.ok) throw new Error(result?.error ?? "저장하지 못했어요.");
+      window.dispatchEvent(new CustomEvent(PAL_SAVED_EVENT, { detail: result.pal }));
       router.push("/dashboard/profile");
       router.refresh();
     } catch (e) {

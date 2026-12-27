@@ -169,3 +169,6 @@ export function reviewStreak(days: Set<string>, today: string): number {
   }
   return count;
 }
+
+/** Fired on window after a save, so the account button shows the new pal without a reload. */
+export const PAL_SAVED_EVENT = "arch:pal-saved";

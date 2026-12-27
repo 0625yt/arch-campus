@@ -17,7 +17,7 @@ import { PalFigure } from "@/components/pal-figure";
 import { SearchTrigger } from "@/components/search-trigger";
 import { SoftIndicator, useTappedPath } from "@/components/soft-indicator";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { type Pal, parsePal } from "@/lib/pal";
+import { PAL_SAVED_EVENT, type Pal, parsePal } from "@/lib/pal";
 import { cn } from "@/lib/utils";
 import styles from "./navigation.module.css";
 
@@ -165,7 +165,16 @@ export function ProfileMenu() {
         if (found) setProfile({ ...found, pal: found.pal ? parsePal(found.pal) : null });
       })
       .catch(() => {});
-    return () => controller.abort();
+    // The layout stays mounted across pages, so take a saved pal from the editor directly.
+    const onSaved = (event: Event) => {
+      const pal = parsePal((event as CustomEvent).detail);
+      setProfile((current) => (current ? { ...current, pal } : current));
+    };
+    window.addEventListener(PAL_SAVED_EVENT, onSaved);
+    return () => {
+      controller.abort();
+      window.removeEventListener(PAL_SAVED_EVENT, onSaved);
+    };
   }, []);
 
   const name = profile?.displayName || profile?.email?.split("@")[0] || "내 계정";

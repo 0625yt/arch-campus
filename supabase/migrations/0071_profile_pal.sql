@@ -12,3 +12,12 @@ alter table public.profiles
   add constraint profiles_pal_size check (
     pal is null or (jsonb_typeof(pal) = 'object' and pg_column_size(pal) <= 1024)
   );
+
+-- The books reward counts review days, so students must not write their own review history.
+-- Reviews are recorded only by apply_review_rating (0067, service role); the app never writes
+-- review_logs with a student's own client. Students keep reading their rows.
+drop policy if exists review_logs_owner_all on public.review_logs;
+drop policy if exists review_logs_owner_read on public.review_logs;
+create policy review_logs_owner_read on public.review_logs
+  for select to authenticated
+  using (owner_id = (select auth.uid()));
