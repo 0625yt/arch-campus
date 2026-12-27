@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
+import { PDF_WASM_URL } from "@/lib/desktop-pdf-render";
 import { PdfLoading } from "./pdf-loading";
 
 // Turbopack에서 same-origin 200으로 emit됨이 스텝 0에서 검증된 패턴 — 모듈 스코프 1회.
@@ -11,6 +12,9 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
   import.meta.url,
 ).toString();
+
+/** Stable object: react-pdf reloads the file whenever it changes. */
+const PDF_OPTIONS = { wasmUrl: PDF_WASM_URL };
 
 /**
  * 강의자료 PDF를 react-pdf 캔버스로 렌더. iframe PdfViewer 대체 (스텝 1).
@@ -122,6 +126,7 @@ export function PdfCanvasViewer({
     >
       <Document
         file={src}
+        options={PDF_OPTIONS}
         loading={<PdfLoading />}
         error={null}
         onLoadSuccess={async (doc) => {

@@ -26,6 +26,7 @@ const {
   getStatus,
   startLogin,
   stopLogin,
+  runPdfRead,
   runStudyTask,
   runPrompt,
   RunnerError,
@@ -92,6 +93,7 @@ function openOutside(url) {
 
 let mainWindow = null;
 let running = null;
+let runningKind = null;
 let pendingAuthLink = null;
 
 /** Finish a sign-in the system browser handed back through archcampus://. */
@@ -191,20 +193,33 @@ handle("ai:gemini-key-clear", async () => {
   await geminiKeys().remove();
   return null;
 });
-handle("ai:cancel", () => {
-  running?.abort();
+handle("ai:cancel", (input) => {
+  // A page may cancel only its own kind of work ("read-pdf"), so leaving the upload
+  // page never stops a summary another page started. No kind cancels anything.
+  const kind = typeof input?.kind === "string" ? input.kind : null;
+  if (!kind || runningKind === kind) running?.abort();
   return null;
 });
 /** AI work runs one at a time, and ai:cancel stops whichever it is. */
-async function runExclusive(input, work) {
+async function runExclusive(input, work, kind = "study") {
   if (running) throw new RunnerError("busy", "이전 작업이 끝난 뒤에 다시 시도해 주세요.");
   running = new AbortController();
+  runningKind = kind;
   try {
     return await work(providerOf(input), running.signal);
   } finally {
     running = null;
+    runningKind = null;
   }
 }
+// Page images go only to the student's Claude Code; the page checks that it is the chosen AI.
+handle("ai:read-pdf", (input) =>
+  runExclusive(
+    input,
+    (_provider, signal) => runPdfRead({ pages: input?.pages, model: input?.model }, { signal }),
+    "read-pdf",
+  ),
+);
 handle("ai:run", (input) =>
   runExclusive(input, (provider, signal) => {
     const task = { task: input?.task, material: input?.material, question: input?.question };

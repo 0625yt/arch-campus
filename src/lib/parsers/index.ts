@@ -4,7 +4,7 @@ import { extractionCacheKey, reuseExtraction } from "./cache";
 import { isHwpEnabled, parseHwp } from "./hwp";
 import { parseImage } from "./image";
 import { parseDocx, parsePptx, parseXlsx } from "./office";
-import { parsePdf } from "./pdf";
+import { LocalTranscriptRejectedError, parsePdf } from "./pdf";
 import { parseText } from "./text";
 import {
   MAX_PARSE_BYTES,
@@ -89,6 +89,18 @@ export async function parseDocument(input: ParseInput): Promise<ParseResult> {
       ? (result) => recordExtractionUsage(input.ownerId!, result)
       : input.onUsage,
   };
+  if (kind === "pdf" && normalized.localTranscript !== undefined) {
+    // A desktop transcription is per upload; never mix it into the shared extraction cache.
+    try {
+      const parsed = await parsePdf(normalized);
+      return { ...parsed, sanitizedText: sanitizeDocumentForPrompt(parsed.text) };
+    } catch (error) {
+      if (!(error instanceof LocalTranscriptRejectedError)) throw error;
+      // Read on the server as if there were none, so a file read before still costs nothing.
+      console.warn("[pdf.local] transcript rejected; reading on the server");
+      normalized.localTranscript = undefined;
+    }
+  }
   if ((kind === "pdf" || kind === "image") && input.ownerId) {
     const parsed = await reuseExtraction(
       extractionCacheKey({

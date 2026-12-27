@@ -111,6 +111,16 @@ function unlock(): void {
   else locked = false;
 }
 
+/** For a PDF being read while the student waits to upload: next in line, one run at a time. */
+export async function runInTurn<T>(work: () => Promise<T>): Promise<T> {
+  await lock(true);
+  try {
+    return await work();
+  } finally {
+    unlock();
+  }
+}
+
 /** For the box in settings, which calls the app directly. Null when a task is using it. */
 export async function runWhenIdle<T>(work: () => Promise<T>): Promise<T | null> {
   if (locked) return null;

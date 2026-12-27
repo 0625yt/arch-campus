@@ -85,7 +85,7 @@
   max-width: none;
   height: auto;
   pointer-events: none;
-  animation: pile-land 380ms calc(60ms + var(--nth) * 90ms) cubic-bezier(0.3, 0, 0.6, 1) backwards;
+  animation: pile-land 300ms calc(var(--nth) * 40ms) cubic-bezier(0.3, 0, 0.6, 1) backwards;
 }
 .pile li:nth-child(even) img {
   left: 5px;
