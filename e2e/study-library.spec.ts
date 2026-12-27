@@ -21,7 +21,7 @@ test("자료 검색과 요약 필터를 함께 적용하고 선택한 결과만 
   await page.getByRole("searchbox", { name: "자료 제목 검색" }).fill("기출");
   await expect(page.getByRole("heading", { level: 3 })).toHaveCount(1);
   await expect(page.getByRole("heading", { name: "중간고사 기출문제", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "선택 모드", exact: true }).click();
+  await page.getByRole("button", { name: "여러 개 고르기", exact: true }).click();
   await page.getByRole("button", { name: "전체 선택", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("1개 선택됨");
   await page.getByRole("button", { name: "선택 삭제", exact: true }).click();
@@ -40,7 +40,7 @@ test("일괄 삭제 실패 자료를 복구하고 다른 자료를 계속 사용
       : route.fulfill({ json: { ok: true } });
   });
   await page.goto("/dev/study-preview");
-  await page.getByRole("button", { name: "선택 모드", exact: true }).click();
+  await page.getByRole("button", { name: "여러 개 고르기", exact: true }).click();
   await page.getByRole("button", { name: "전체 선택", exact: true }).click();
   await page.getByRole("button", { name: "선택 삭제", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "삭제", exact: true }).click();

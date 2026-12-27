@@ -34,6 +34,9 @@ interface MaterialItem {
   summaryStatus?: CourseMaterialItem["summaryStatus"];
 }
 
+/** Up to this many files the list has no search or status filter. */
+const FEW = 5;
+
 export function MaterialsGrid({
   courseId,
   materials,
@@ -216,45 +219,48 @@ export function MaterialsGrid({
 
   return (
     <>
-      <div className={styles.libraryToolbar}>
-        <fieldset className={styles.filters} aria-label="요약 상태 필터">
-          {(
-            [
-              { value: "all", label: "전체" },
-              { value: "ready", label: "요약 완료" },
-              { value: "unread", label: "요약 전" },
-              { value: "processing", label: "처리 중" },
-              { value: "failed", label: "처리 실패" },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              aria-pressed={filter === item.value}
-              onClick={() => {
-                setFilter(item.value);
+      {/* A handful of files is quicker to read than to filter. */}
+      {(visibleMaterials.length > FEW || filter !== "all" || query) && (
+        <div className={styles.libraryToolbar}>
+          <fieldset className={styles.filters} aria-label="요약 상태 필터">
+            {(
+              [
+                { value: "all", label: "전체" },
+                { value: "ready", label: "요약 완료" },
+                { value: "unread", label: "요약 전" },
+                { value: "processing", label: "처리 중" },
+                { value: "failed", label: "처리 실패" },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                aria-pressed={filter === item.value}
+                onClick={() => {
+                  setFilter(item.value);
+                  setSelected(new Set());
+                }}
+              >
+                {item.label}
+                {item.value === "all" && <span>{visibleMaterials.length}</span>}
+              </button>
+            ))}
+          </fieldset>
+          <label className={styles.searchBox}>
+            <Search size={15} aria-hidden />
+            <input
+              type="search"
+              aria-label="자료 제목 검색"
+              placeholder="자료 제목 검색"
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
                 setSelected(new Set());
               }}
-            >
-              {item.label}
-              {item.value === "all" && <span>{visibleMaterials.length}</span>}
-            </button>
-          ))}
-        </fieldset>
-        <label className={styles.searchBox}>
-          <Search size={15} aria-hidden />
-          <input
-            type="search"
-            aria-label="자료 제목 검색"
-            placeholder="자료 제목 검색"
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setSelected(new Set());
-            }}
-          />
-        </label>
-      </div>
+            />
+          </label>
+        </div>
+      )}
       <div className={styles.selectionToolbar}>
         <span className={styles.resultCount} role="status">
           {selectMode ? `${selected.size}개 선택됨` : `${filteredMaterials.length}개의 자료`}
@@ -319,7 +325,7 @@ export function MaterialsGrid({
               onClick={() => setSelectMode(true)}
               disabled={filteredMaterials.length === 0}
             >
-              <CheckCheck size={15} aria-hidden /> 선택 모드
+              <CheckCheck size={15} aria-hidden /> 여러 개 고르기
             </button>
           )}
         </div>

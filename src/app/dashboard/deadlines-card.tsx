@@ -12,6 +12,7 @@ export function DeadlinesCard({ items }: { items: Deadline[] }) {
     <section aria-labelledby="deadlines-title">
       <div className={ui.caption}>
         <h2 id="deadlines-title">다가오는 시험과 마감</h2>
+        <Link href="/dashboard/today">오늘 할 일</Link>
       </div>
       <ul aria-label="다가오는 시험과 마감" className={ui.group}>
         {items.map((item) => (

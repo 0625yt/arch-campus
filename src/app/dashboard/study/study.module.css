@@ -181,11 +181,12 @@
   overflow-wrap: anywhere;
 }
 
-.emptyActions > a.emptyQuiet {
-  padding: 0 6px;
-  background: transparent;
-  color: var(--color-accent);
-  box-shadow: none;
+.emptyActions > .emptyQuiet {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-sub);
+  font-size: 15px;
 }
 .libraryActions {
   display: flex;
@@ -254,25 +255,28 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 40px 22px;
-  border-radius: 24px;
+  padding: 8px 4px 20px;
   text-align: center;
 }
-.empty > svg {
-  color: var(--color-accent);
-  margin-bottom: 16px;
+.emptyArch {
+  --width: min(340px, 96%);
+  width: var(--width);
+  margin: -44px 0 -40px;
 }
 .empty h3 {
-  font-size: 19px;
-  letter-spacing: -0.02em;
-  font-weight: 600;
+  color: var(--color-fg);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 32px;
 }
 .empty p {
-  max-width: 390px;
-  margin-top: 8px;
-  font-size: 14px;
-  color: var(--color-fg-muted);
-  line-height: 1.6;
+  max-width: 340px;
+  margin-top: 6px;
+  color: var(--color-sub);
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  line-height: 24px;
   word-break: keep-all;
 }
 .empty > button {
@@ -287,18 +291,11 @@
   align-items: center;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 12px;
-  margin-top: 18px;
+  gap: 8px 24px;
+  margin-top: 20px;
 }
-.emptyActions > a {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 18px;
-  border-radius: 22px;
-  background: var(--color-action);
-  color: var(--color-on-action);
-  font-size: 14px;
-  font-weight: 600;
+/* The way most students begin gets a line of its own; the two others sit under it. */
+.emptyActions > a:first-child {
+  min-width: 208px;
+  margin-inline: max(0px, 50% - 104px);
 }

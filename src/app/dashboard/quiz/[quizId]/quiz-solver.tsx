@@ -998,9 +998,11 @@ function SolveSection({
           )}
 
           {/* 액션 행 — 좌측 보조(이전·자료로) / 우측 주액션(확인·다음).
-              휴대폰에서는 탭 바 바로 위에 붙어서 확인과 다음 문제가 같은 자리에 머문다.
-              채점 결과가 길어져도 스크롤해서 버튼을 찾을 필요가 없다. */}
-          <div className="sticky bottom-0 z-10 -mx-5 mt-4 flex flex-wrap items-center justify-between gap-2 bg-[linear-gradient(transparent,var(--color-bg)_14px)] px-5 pb-3 pt-5 sm:-mx-6 sm:px-6 md:static md:mx-0 md:border-0 md:bg-none md:px-0 md:py-0 print:hidden">
+              답을 고른 뒤에만 탭 바 위에 붙는다. 고르기 전에 붙으면 아래쪽 보기를 가린다. */}
+          <div
+            data-docked={isReviewing || isAnswered(currentQuestion, value) || undefined}
+            className="-mx-5 mt-4 flex flex-wrap items-center justify-between gap-2 bg-[linear-gradient(transparent,var(--color-bg)_14px)] px-5 pb-3 pt-5 data-docked:sticky data-docked:bottom-0 data-docked:z-10 sm:-mx-6 sm:px-6 md:static! md:mx-0 md:border-0 md:bg-none md:px-0 md:py-0 print:hidden"
+          >
             {/* 좌측 — 보조 버튼 */}
             <div className="flex flex-wrap items-center gap-2">
               {stepIndex > 0 && (

@@ -126,10 +126,10 @@
   padding: 0 2px 6px;
   border-radius: 16px;
   color: var(--color-sub);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
-  letter-spacing: -0.04em;
-  line-height: 15px;
+  letter-spacing: -0.045em;
+  line-height: 16px;
   text-align: center;
   word-break: keep-all;
   overflow-wrap: anywhere;

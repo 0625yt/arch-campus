@@ -170,18 +170,19 @@
   .composer {
     bottom: 0;
   }
-  .composer::before {
-    position: absolute;
-    z-index: -1;
-    inset: -20px -20px -120px;
-    background: linear-gradient(
-      transparent,
-      color-mix(in srgb, var(--color-bg) 88%, transparent) 30px,
-      var(--color-bg) 62px
-    );
-    content: "";
-    pointer-events: none;
-  }
+}
+/* What scrolls under the field fades out, so no line is cut in half behind it. */
+.composer::before {
+  position: absolute;
+  z-index: -1;
+  inset: -20px -20px -120px;
+  background: linear-gradient(
+    transparent,
+    color-mix(in srgb, var(--color-bg) 88%, transparent) 30px,
+    var(--color-bg) 62px
+  );
+  content: "";
+  pointer-events: none;
 }
 .field {
   display: flex;

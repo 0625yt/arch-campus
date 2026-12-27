@@ -131,11 +131,16 @@ export function DashboardClient({
             <div className="sm:hidden">
               <HomeLinks
                 links={[
-                  {
-                    href: timetableImportHref,
-                    label: hasTimetable ? "시간표 수정" : "시간표 등록",
-                    icon: <CalendarPlus size={19} strokeWidth={2} />,
-                  },
+                  // Without a timetable the card above already asks for it.
+                  ...(hasTimetable
+                    ? [
+                        {
+                          href: timetableImportHref,
+                          label: "시간표 수정",
+                          icon: <CalendarPlus size={19} strokeWidth={2} />,
+                        },
+                      ]
+                    : []),
                   {
                     href: gradesHref,
                     label: "성적",
