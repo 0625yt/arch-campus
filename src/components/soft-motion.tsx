@@ -83,6 +83,8 @@ function snapshot(main: HTMLElement): HTMLElement {
   page.removeAttribute("data-dashboard-scroll");
   page.inert = true;
   page.setAttribute("aria-hidden", "true");
+  // A copied canvas is blank, so a pal goes back to its still picture.
+  for (const stage of page.querySelectorAll("[data-live]")) stage.removeAttribute("data-live");
   for (const media of page.querySelectorAll("video, audio, iframe")) media.remove();
   Object.assign(page.style, {
     position: "absolute",

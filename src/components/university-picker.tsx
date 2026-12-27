@@ -8,13 +8,18 @@ import type { UniversityOption } from "@/lib/university";
 export function UniversityPicker({
   onSelect,
   allowManual = false,
+  initial = null,
+  initialText = "",
 }: {
   onSelect?: (school: UniversityOption | null) => void;
   allowManual?: boolean;
+  /** The school already saved, or its name when it was typed by hand. */
+  initial?: UniversityOption | null;
+  initialText?: string;
 }) {
   const fieldId = useId();
-  const [text, setText] = useState("");
-  const [selection, setSelection] = useState<UniversityOption | null>(null);
+  const [text, setText] = useState(initial?.name ?? initialText);
+  const [selection, setSelection] = useState<UniversityOption | null>(initial);
   const [result, setResult] = useState<{
     query: string;
     schools: UniversityOption[];

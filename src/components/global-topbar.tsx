@@ -11,11 +11,14 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { BrandMark } from "@/components/brand-mark";
+import { PalPicture } from "@/components/pal/pal-picture";
 import { SearchTrigger } from "@/components/search-trigger";
 import { SoftIndicator, useTappedPath } from "@/components/soft-indicator";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { PAL_SAVED_EVENT, type Pal, parsePal } from "@/lib/pal";
+import { useFresh } from "@/lib/use-fresh";
 import { cn } from "@/lib/utils";
 import styles from "./navigation.module.css";
 
@@ -105,7 +108,27 @@ type Profile = {
   email: string | null;
   department: string | null;
   year: number | null;
+  /** The face it has right now, which the day may have picked. */
+  pal: Pick<Pal, "tone" | "face"> | null;
 };
+
+let reading: Promise<Profile | null> | null = null;
+/** The desktop and the phone bar are both mounted and ask at the same moment: read once. */
+function readProfile(): Promise<Profile | null> {
+  if (reading) return reading;
+  const mine: Promise<Profile | null> = fetch("/api/profile")
+    .then((response) => (response.ok ? response.json() : null))
+    .then((result) => {
+      const found = result?.ok ? result.profile : null;
+      return found ? { ...found, pal: found.pal ? parsePal(found.pal) : null } : null;
+    })
+    .catch(() => null)
+    .finally(() => {
+      if (reading === mine) reading = null;
+    });
+  reading = mine;
+  return mine;
+}
 
 /** Desktop and mobile use the same account controls and keyboard behavior. */
 export function ProfileMenu() {
@@ -152,17 +175,27 @@ export function ProfileMenu() {
     };
   }, [open]);
 
+  // The trigger shows the student's pal, so read it when the bar mounts, after a save, and again
+  // as the day goes on: the layout stays mounted across pages.
+  const [stale, setStale] = useState(0);
+  const refresh = useCallback(() => setStale((n) => n + 1), []);
+  useFresh(refresh);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `stale` asks for another read
   useEffect(() => {
-    if (!open || profile) return;
-    const controller = new AbortController();
-    fetch("/api/profile", { signal: controller.signal })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((result) => {
-        if (result?.ok && result.profile) setProfile(result.profile);
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, [open, profile]);
+    let gone = false;
+    readProfile().then((found) => {
+      if (found && !gone) setProfile(found);
+    });
+    const onSaved = () => {
+      reading = null; // A read that began before the save would bring the old pal back.
+      refresh();
+    };
+    window.addEventListener(PAL_SAVED_EVENT, onSaved);
+    return () => {
+      gone = true;
+      window.removeEventListener(PAL_SAVED_EVENT, onSaved);
+    };
+  }, [stale, refresh]);
 
   const name = profile?.displayName || profile?.email?.split("@")[0] || "내 계정";
   const sub = profile?.department
@@ -182,9 +215,15 @@ export function ProfileMenu() {
         aria-controls={open ? panelId : undefined}
         className={styles.profileTrigger}
       >
-        <span aria-hidden className={styles.avatar}>
-          {initial || <UserRound size={17} strokeWidth={1.8} />}
-        </span>
+        {profile?.pal ? (
+          <span aria-hidden className={styles.palAvatar}>
+            <PalPicture tone={profile.pal.tone} face={profile.pal.face} small />
+          </span>
+        ) : (
+          <span aria-hidden className={styles.avatar}>
+            {initial || <UserRound size={17} strokeWidth={1.8} />}
+          </span>
+        )}
       </button>
 
       {open && (
@@ -195,13 +234,24 @@ export function ProfileMenu() {
           aria-label="계정 메뉴"
           className={styles.profilePanel}
         >
-          <div className={styles.profileHeader}>
-            <p className={styles.profileName}>{name}</p>
-            <p className={styles.profileMeta}>{sub}</p>
-          </div>
+          <Link
+            ref={firstLinkRef}
+            href="/dashboard/profile"
+            onClick={() => setOpenedOnPath(null)}
+            className={cn(styles.profileHeader, styles.profileHeaderLink)}
+          >
+            {profile?.pal && (
+              <span aria-hidden className={styles.palHeader}>
+                <PalPicture tone={profile.pal.tone} face={profile.pal.face} small />
+              </span>
+            )}
+            <span className="min-w-0">
+              <span className={styles.profileName}>{name}</span>
+              <span className={styles.profileMeta}>{sub}</span>
+            </span>
+          </Link>
           <div className={styles.profileLinks}>
             <Link
-              ref={firstLinkRef}
               href="/dashboard/settings"
               onClick={() => setOpenedOnPath(null)}
               className={styles.menuLink}

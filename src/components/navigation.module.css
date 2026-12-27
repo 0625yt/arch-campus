@@ -10,6 +10,10 @@
   background: var(--color-bg);
   backdrop-filter: none;
 }
+/* On the profile the pal's colour runs up behind the bar. */
+body:has([data-pal-wash]) .topbar {
+  background: transparent;
+}
 
 .desktopInner {
   display: grid;
@@ -188,6 +192,30 @@ html[data-theme="dark"] .desktopPill {
   transform: translateY(-1px);
 }
 
+/* The student's pal stands in for the initial: no ring, a little larger than it. */
+.palAvatar {
+  display: block;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  transition: transform 180ms ease-out;
+}
+.profileTrigger:hover .palAvatar,
+.profileTrigger[aria-expanded="true"] .palAvatar {
+  transform: translateY(-1px);
+}
+.profileHeaderLink {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.palHeader {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  overflow: hidden;
+}
+
 .profilePanel {
   max-height: calc(100dvh - 80px - env(safe-area-inset-top));
   position: absolute;
@@ -211,6 +239,7 @@ html[data-theme="dark"] .desktopPill {
 }
 
 .profileName {
+  display: block;
   overflow: hidden;
   margin-top: 7px;
   color: var(--color-fg);
@@ -222,6 +251,7 @@ html[data-theme="dark"] .desktopPill {
 }
 
 .profileMeta {
+  display: block;
   overflow: hidden;
   margin-top: 3px;
   color: var(--color-fg-muted);
@@ -375,6 +405,7 @@ html[data-theme="dark"] .desktopPill {
   .desktopTab,
   .desktopTab::after,
   .avatar,
+  .palAvatar,
   .profilePanel,
   .desktopPill,
   .mobilePill,

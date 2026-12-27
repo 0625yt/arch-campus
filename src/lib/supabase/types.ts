@@ -635,6 +635,7 @@ export interface Database {
           weak_spots: string[] | null;
           preferred_style: "visual" | "text" | "practice" | null;
           weekly_hours: number | null;
+          pal: Json | null;
           created_at: string;
           updated_at: string;
         };
@@ -651,6 +652,7 @@ export interface Database {
           weak_spots?: string[] | null;
           preferred_style?: "visual" | "text" | "practice" | null;
           weekly_hours?: number | null;
+          pal?: Json | null;
         };
         Update: Partial<Database["public"]["Tables"]["profiles"]["Insert"]>;
         Relationships: [];
