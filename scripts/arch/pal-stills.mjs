@@ -66,4 +66,4 @@ await Promise.all(
     );
   }),
 );
-console.info(`${shots.length} pictures in ${OUT}`);
+console.info("Pal pictures written to public/pal");

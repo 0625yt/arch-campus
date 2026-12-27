@@ -277,7 +277,8 @@ export class PalMotion {
         }
         this.blinkSoon(count - 1);
       },
-      1500 + Math.random() * 2400,
+      // Uneven pauses, so it does not look like a clock.
+      1700 + ((performance.now() * 7) % 2200),
     );
   }
 
