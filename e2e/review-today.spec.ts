@@ -47,7 +47,7 @@ test("오늘 복습: 섞인 보기로 다시 풀고, 비슷한 새 문제를 만
   await page.goto("/dev/review-today-preview");
   await expect(page.getByRole("heading", { name: "오늘 복습", exact: true })).toBeVisible();
   await expect(page.getByText("9문제", { exact: true })).toBeVisible();
-  await expect(page.getByText("어제 틀린 문제", { exact: true })).toBeVisible();
+  await expect(page.getByText("틀렸던 문제", { exact: true })).toBeVisible();
   await expect(page.getByText("시험 범위")).toBeVisible();
 
   // Labels follow screen position even though the options are shuffled.

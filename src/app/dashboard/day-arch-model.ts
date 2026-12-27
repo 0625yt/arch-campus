@@ -35,8 +35,8 @@ export interface Plan {
   href: string;
   past: boolean;
   current: boolean;
-  /** The earlier plan this one runs into, and for how many minutes. */
-  clash: { name: string; minutes: number } | null;
+  /** The plan this one shares time with, for how many minutes, and whether this one began later. */
+  clash: { name: string; minutes: number; later: boolean } | null;
 }
 
 export interface Day {
@@ -86,8 +86,9 @@ export function eventOnDay(event: EventView, dateKey: string): Slice | null {
       : { ...point, end: point.start, due };
   }
 
-  // The end is exclusive: midnight belongs to the day before.
-  const endsAt = new Date(Date.parse(event.endsAt) - 1);
+  // A clock time ends before it: midnight belongs to the day before. An all-day range names its
+  // last day, whatever the hour stored with it, as in the calendar.
+  const endsAt = new Date(Date.parse(event.endsAt) - (event.allDay ? 0 : 1));
   const last = kstDateKey(endsAt);
   if (dateKey < first || dateKey > last) return null;
   const length = dateKeyToDayNumber(last) - dateKeyToDayNumber(first) + 1;
@@ -198,11 +199,12 @@ function markClashes(plans: Plan[]) {
   let longest: Plan | null = null;
   for (const plan of plans) {
     if (plan.allDay || plan.end <= plan.start) continue;
-    if (longest && plan.start < longest.end)
-      plan.clash = {
-        name: longest.name,
-        minutes: Math.min(longest.end, plan.end) - plan.start,
-      };
+    if (longest && plan.start < longest.end) {
+      const minutes = Math.min(longest.end, plan.end) - plan.start;
+      plan.clash = { name: longest.name, minutes, later: true };
+      // Both sides say so: the first one is usually the plan on screen.
+      longest.clash ??= { name: plan.name, minutes, later: false };
+    }
     if (!longest || plan.end > longest.end) longest = plan;
   }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import plain from "@/components/plain.module.css";
 import form from "@/components/tool-form.module.css";
 import { studentMessage } from "@/lib/student-error";
@@ -22,9 +22,9 @@ import { getBrowserSupabase } from "@/lib/supabase/client";
  */
 export function MfaSection({ className }: { className?: string }) {
   const supabase = getBrowserSupabase();
-  const [status, setStatus] = useState<"loading" | "off" | "enrolling" | "on" | "verifying">(
-    "loading",
-  );
+  const [status, setStatus] = useState<
+    "loading" | "unknown" | "off" | "enrolling" | "on" | "verifying"
+  >("loading");
   const [factorId, setFactorId] = useState<string | null>(null);
   const [qrSvg, setQrSvg] = useState<string | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
@@ -33,23 +33,47 @@ export function MfaSection({ className }: { className?: string }) {
   const [confirmingDisable, setConfirmingDisable] = useState(false);
 
   // 현재 등록된 TOTP factor 조회
-  useEffect(() => {
-    (async () => {
-      const { data, error } = await supabase.auth.mfa.listFactors();
-      if (error) {
-        setError(studentMessage(error, "2단계 인증 상태를 불러오지 못했어요. 새로고침해 주세요."));
-        setStatus("off");
-        return;
-      }
-      const totp = data.totp?.[0];
-      if (totp && totp.status === "verified") {
-        setFactorId(totp.id);
-        setStatus("on");
-      } else {
-        setStatus("off");
-      }
-    })();
+  const load = useCallback(async () => {
+    setError(null);
+    setStatus("loading");
+    const { data, error } = await supabase.auth.mfa
+      .listFactors()
+      .catch((cause: unknown) => ({ data: null, error: cause }));
+    if (error || !data) {
+      // Not "off": telling a protected student that protection is off would be wrong.
+      setError(studentMessage(error, "2단계 인증 상태를 불러오지 못했어요."));
+      setStatus("unknown");
+      return;
+    }
+    const totp = data.totp?.[0];
+    if (totp && totp.status === "verified") {
+      setFactorId(totp.id);
+      setStatus("on");
+    } else {
+      setStatus("off");
+    }
   }, [supabase]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // One request at a time: a second tap would enroll or remove twice.
+  const working = useRef(false);
+  const [busy, setBusy] = useState(false);
+  async function once(task: () => Promise<void>) {
+    if (working.current) return;
+    working.current = true;
+    setBusy(true);
+    try {
+      await task();
+    } catch (cause) {
+      setError(studentMessage(cause, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
+      setStatus((now) => (now === "verifying" ? "enrolling" : now));
+    } finally {
+      working.current = false;
+      setBusy(false);
+    }
+  }
 
   async function startEnroll() {
     setError(null);
@@ -101,6 +125,7 @@ export function MfaSection({ className }: { className?: string }) {
 
   async function disableMfa() {
     if (!factorId) return;
+    setError(null);
     const { error } = await supabase.auth.mfa.unenroll({ factorId });
     if (error) {
       setError(studentMessage(error, "2단계 인증을 끄지 못했어요. 잠시 후 다시 시도해 주세요."));
@@ -121,7 +146,13 @@ export function MfaSection({ className }: { className?: string }) {
             color: status === "on" ? "var(--color-apple-success)" : "var(--color-apple-muted)",
           }}
         >
-          {status === "on" ? "켜짐" : status === "loading" ? "조회 중" : "꺼짐"}
+          {status === "on"
+            ? "켜짐"
+            : status === "loading"
+              ? "조회 중"
+              : status === "unknown"
+                ? "조회 실패"
+                : "꺼짐"}
         </p>
       </div>
       <p className={plain.lead}>
@@ -129,10 +160,23 @@ export function MfaSection({ className }: { className?: string }) {
         로그인 후 인증 코드를 확인해야 학습 자료에 접근할 수 있어요.
       </p>
 
+      {status === "unknown" && (
+        <div className="mt-6">
+          <button type="button" onClick={() => void load()} className={plain.button}>
+            다시 확인
+          </button>
+        </div>
+      )}
+
       {status === "off" && (
         <div className="mt-6">
-          <button type="button" onClick={startEnroll} className={plain.main}>
-            2단계 인증 켜기
+          <button
+            type="button"
+            onClick={() => void once(startEnroll)}
+            disabled={busy}
+            className={plain.main}
+          >
+            {busy ? "준비 중…" : "2단계 인증 켜기"}
           </button>
         </div>
       )}
@@ -186,28 +230,31 @@ export function MfaSection({ className }: { className?: string }) {
           <div className="flex gap-2">
             <button
               type="button"
-              onClick={verifyCode}
-              disabled={code.length !== 6 || status === "verifying"}
+              onClick={() => void once(verifyCode)}
+              disabled={code.length !== 6 || busy}
               className={plain.main}
             >
               {status === "verifying" ? "검증 중…" : "확인하고 활성화"}
             </button>
             <button
               type="button"
-              onClick={async () => {
-                if (factorId) {
-                  const { error } = await supabase.auth.mfa.unenroll({ factorId });
-                  if (error) {
-                    setError("등록 취소에 실패했어요. 다시 시도해주세요.");
-                    return;
+              disabled={busy}
+              onClick={() =>
+                void once(async () => {
+                  if (factorId) {
+                    const { error } = await supabase.auth.mfa.unenroll({ factorId });
+                    if (error) {
+                      setError("등록 취소에 실패했어요. 다시 시도해주세요.");
+                      return;
+                    }
                   }
-                }
-                setFactorId(null);
-                setStatus("off");
-                setQrSvg(null);
-                setSecret(null);
-                setCode("");
-              }}
+                  setFactorId(null);
+                  setStatus("off");
+                  setQrSvg(null);
+                  setSecret(null);
+                  setCode("");
+                })
+              }
               className={plain.button}
             >
               취소
@@ -230,8 +277,13 @@ export function MfaSection({ className }: { className?: string }) {
             MFA를 해제하면 비밀번호 또는 Google 로그인 후 추가 코드 확인이 사라져요.
           </p>
           <div className="mt-4 flex gap-2">
-            <button type="button" onClick={disableMfa} className={plain.confirm}>
-              해제
+            <button
+              type="button"
+              onClick={() => void once(disableMfa)}
+              disabled={busy}
+              className={plain.confirm}
+            >
+              {busy ? "해제하는 중…" : "해제"}
             </button>
             <button
               type="button"

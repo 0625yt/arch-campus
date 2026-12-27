@@ -37,6 +37,7 @@ const TOOL_LABELS: Record<string, string> = {
   "pdf-ocr": "자료 문자 인식",
   "classify-material": "자료 분류",
   summarize: "자료 요약",
+  "summary-core": "핵심 요약",
   quiz: "문제 생성",
   chat: "자료 질문",
   "chat-free": "자유 질문",

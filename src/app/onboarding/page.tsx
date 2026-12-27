@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { AuthShell } from "@/components/auth-shell";
 import { getOwnerId } from "@/lib/auth";
+import { safeAuthRedirect, withNext } from "@/lib/auth-redirect";
 import { ensureConsent } from "@/lib/data/consent";
 import { getProfile } from "@/lib/data/profile";
 import { inferSemester } from "@/lib/semester";
@@ -9,7 +10,12 @@ import { OnboardingForm } from "./onboarding-form";
 
 export const dynamic = "force-dynamic";
 
-export default async function OnboardingPage() {
+export default async function OnboardingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const next = safeAuthRedirect((await searchParams).next);
   let ownerId: string;
   try {
     ownerId = await getOwnerId();
@@ -18,11 +24,11 @@ export default async function OnboardingPage() {
   }
 
   if (process.env.NODE_ENV === "production" && (await ensureConsent(ownerId)) === "required") {
-    redirect("/consent");
+    redirect(withNext("/consent", withNext("/onboarding", next)));
   }
 
   const profile = await getProfile(ownerId);
-  if (profile?.onboarded) redirect("/dashboard");
+  if (profile?.onboarded) redirect(next);
 
   const defaultSemester = inferSemester(new Date());
 
@@ -39,6 +45,7 @@ export default async function OnboardingPage() {
     >
       <OnboardingForm
         action={saveOnboarding}
+        next={next}
         defaultEmail={profile?.email ?? ""}
         defaultDisplayName={profile?.displayName ?? ""}
         defaultSemesterYear={defaultSemester.year}

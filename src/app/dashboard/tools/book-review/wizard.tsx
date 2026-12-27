@@ -1,7 +1,8 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { JobCheckError } from "@/components/job-check-error";
 import { OwnWordsField, useOwnWords } from "@/components/own-words";
 import plain from "@/components/plain.module.css";
 import { SoftLoader } from "@/components/soft-loader";
@@ -10,6 +11,7 @@ import { AiDraftNotice, RewriteInOwnWordsButton } from "@/components/wizard-shel
 import { clientErrorMessage } from "@/lib/client-error";
 import { copyDraftText } from "@/lib/draft-clipboard";
 import { useJob } from "@/lib/hooks/use-job";
+import { draftKeyFor, useSessionDraft } from "@/lib/hooks/use-session-draft";
 import { ownWordsStorageKey } from "@/lib/own-words";
 import type { BookReviewOutputT } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
@@ -40,24 +42,45 @@ export function BookReviewWizard({ ownerId }: { ownerId?: string }) {
 
   const [jobId, setJobId] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [output, setOutput] = useState<BookReviewOutputT | null>(null);
+  // The draft on screen and the job it came from. It stays until a newer job is done, so a failed
+  // rewrite never takes the student's current draft away.
+  const [shown, setShown] = useState<{ jobId: string; output: BookReviewOutputT } | null>(null);
+  const output = shown?.output ?? null;
+  const submitting = useRef(false);
+  const requestId = useRef(0);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const { job, loading, error: jobError } = useJob(jobId);
+  const { job, error: pollError, retry } = useJob(jobId);
 
-  // 작업 끝나면 결과 캐싱 — 다시 쓰기 후에도 이전 초안과 비교 가능
-  if (job?.status === "done" && job.result && !output) {
-    const out = (job.result as { output?: BookReviewOutputT }).output;
-    if (out) setOutput(out);
+  useSessionDraft(
+    draftKeyFor(ownerId, "book-review"),
+    { bookTitle, bookAuthor, feeling, notes, lengthHint, jobId, shown },
+    (saved) => {
+      if (saved.bookTitle) setBookTitle(saved.bookTitle);
+      if (saved.bookAuthor) setBookAuthor(saved.bookAuthor);
+      if (saved.feeling) setFeeling(saved.feeling);
+      if (saved.notes?.length) setNotes(saved.notes);
+      if (saved.lengthHint) setLengthHint(saved.lengthHint);
+      if (saved.shown) setShown(saved.shown);
+      if (saved.jobId) setJobId(saved.jobId);
+    },
+  );
+
+  if (job?.status === "done" && job.id === jobId && shown?.jobId !== job.id) {
+    const out = (job.result as { output?: BookReviewOutputT } | null)?.output;
+    if (out) setShown({ jobId: job.id, output: out });
   }
 
   const validNotes = notes.filter((n) => n.trim().length >= 5);
   const canSubmit = bookTitle.trim().length > 0 && validNotes.length > 0;
 
   async function onGenerate(req: DraftRequest | { sourceJobId: string }) {
+    if (submitting.current) return;
+    submitting.current = true;
+    const id = ++requestId.current;
+    setIsSubmitting(true);
     setSubmitError(null);
-    setJobId(null);
     const rewriting = "sourceJobId" in req;
-    if (rewriting) setOutput(null);
 
     try {
       const endpoint = rewriting
@@ -69,19 +92,26 @@ export function BookReviewWizard({ ownerId }: { ownerId?: string }) {
         body: JSON.stringify(req),
       });
       const j = (await r.json()) as { ok: boolean; jobId?: string; error?: string };
+      if (id !== requestId.current) return;
       if (!j.ok || !j.jobId) {
         setSubmitError(j.error ?? "요청 실패");
         return;
       }
       setJobId(j.jobId);
     } catch (e) {
+      if (id !== requestId.current) return;
       setSubmitError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
+    } finally {
+      if (id === requestId.current) {
+        submitting.current = false;
+        setIsSubmitting(false);
+      }
     }
   }
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!canSubmit) return;
+    if (!canSubmit || isRunning) return;
     onGenerate({
       bookTitle: bookTitle.trim(),
       bookAuthor: bookAuthor.trim(),
@@ -92,18 +122,28 @@ export function BookReviewWizard({ ownerId }: { ownerId?: string }) {
   }
 
   function onParaphrase() {
-    if (output && jobId) onGenerate({ sourceJobId: jobId });
+    if (shown) onGenerate({ sourceJobId: shown.jobId });
   }
 
   function resetWizard() {
-    setOutput(null);
+    // A draft still on its way belongs to the old book; its answer must not open over the new one.
+    requestId.current++;
+    submitting.current = false;
+    setIsSubmitting(false);
+    setShown(null);
     setJobId(null);
     setSubmitError(null);
   }
 
   // ─── 렌더 분기 ───────────────────────────────────────────────────
-  const isRunning = loading || job?.status === "pending" || job?.status === "running";
-  const hasError = submitError || jobError || job?.errorMessage;
+  const isRunning =
+    isSubmitting ||
+    (jobId !== null && (job?.id !== jobId || job.status === "pending" || job.status === "running"));
+  const errorMsg =
+    submitError ??
+    (isRunning || pollError || job?.id !== jobId || job?.status !== "error"
+      ? null
+      : (job.errorMessage ?? "초안을 만들지 못했어요. 다시 시도해 주세요."));
 
   if (output) {
     return (
@@ -113,6 +153,10 @@ export function BookReviewWizard({ ownerId }: { ownerId?: string }) {
         onParaphrase={onParaphrase}
         onReset={resetWizard}
         isParaphrasing={isRunning}
+        error={errorMsg}
+        pollError={pollError}
+        onCheckAgain={retry}
+        onStartOver={() => setJobId(null)}
       />
     );
   }
@@ -235,11 +279,12 @@ export function BookReviewWizard({ ownerId }: { ownerId?: string }) {
         </button>
       </div>
 
-      {hasError && (
-        <p className="mt-3 text-[14px] wght-560 text-[var(--color-urgent-strong)]">
-          {String(submitError || jobError || job?.errorMessage)}
+      {errorMsg && (
+        <p role="alert" className="mt-3 text-[14px] wght-560 text-[var(--color-urgent-strong)]">
+          {errorMsg}
         </p>
       )}
+      <JobCheckError error={pollError} onRetry={retry} onStartOver={() => setJobId(null)} />
 
       {isRunning && <RunningBar status={job?.status ?? "pending"} />}
     </form>
@@ -334,12 +379,21 @@ export function BookReviewResultView({
   onParaphrase,
   onReset,
   isParaphrasing = false,
+  error = null,
+  pollError = null,
+  onCheckAgain,
+  onStartOver,
 }: {
   output: BookReviewOutputT;
   ownerId?: string;
   onParaphrase?: () => void;
   onReset?: () => void;
   isParaphrasing?: boolean;
+  /** Why the last "AI 초안 새로 받기" did not work; the draft on screen is still the old one. */
+  error?: string | null;
+  pollError?: string | null;
+  onCheckAgain?: () => void;
+  onStartOver?: () => void;
 }) {
   const bodyText = bookReviewBodyText(output);
   const own = useOwnWords(ownerId ? ownWordsStorageKey(ownerId, "book-review", output) : undefined);
@@ -427,6 +481,15 @@ export function BookReviewResultView({
               <Paragraph key={`${p.role}-${i}`} paragraph={p} />
             ))}
           </div>
+        )}
+
+        {error && (
+          <p role="alert" className="mt-5 text-[15px] text-[var(--color-urgent-strong)]">
+            {error} 지금 초안은 그대로 있어요.
+          </p>
+        )}
+        {onCheckAgain && onStartOver && (
+          <JobCheckError error={pollError} onRetry={onCheckAgain} onStartOver={onStartOver} />
         )}
 
         {/* 꼬리 경고 */}

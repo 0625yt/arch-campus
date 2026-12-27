@@ -8,6 +8,7 @@ import { ExamFigure } from "@/components/exam-figure";
 import { PaperSolution } from "@/components/exam-paper-question";
 import { ExamRubricFeedback } from "@/components/exam-rubric-feedback";
 import ui from "@/components/group.module.css";
+import plain from "@/components/plain.module.css";
 import { QuizQuestionPrompt } from "@/components/quiz-passage";
 import { RichText } from "@/components/rich-text";
 import { SelfAssessmentControl } from "@/components/self-assessment-control";
@@ -71,11 +72,12 @@ export interface ResultViewProps {
   quizId: string;
   /** Persisted attempt for the post-exam reflection entry point. */
   attemptId?: string;
-  /** 화면에 들어왔을 때 스크롤 헤더 */
-  showHero?: boolean;
+  /** The page has no title of its own, so the one here is its h1. */
+  pageTitle?: boolean;
   durationLabel?: string;
   /** Today's wrong-answer session: go on with the rest instead of retrying these now. */
   continueHref?: string;
+  continueLabel?: string;
 }
 
 /**
@@ -96,12 +98,20 @@ export function QuizResultView({
   courseName,
   quizId,
   attemptId,
-  showHero = true,
+  pageTitle = false,
   durationLabel,
   continueHref,
+  continueLabel = "오늘 남은 문제 이어서",
 }: ResultViewProps) {
   const [questions, setQuestions] = useState(initialQuestions);
   const score = questions.length ? questions.filter((q) => q.correct).length : initialScore;
+  const Title = pageTitle ? "h1" : "p";
+  // Fixed when the screen opens: marking an answer as right must not make it vanish.
+  const [missedIds] = useState(
+    () => new Set(initialQuestions.filter((q) => !q.correct).map((q) => q.id)),
+  );
+  const canNarrow = missedIds.size > 0 && missedIds.size < initialQuestions.length;
+  const [onlyMissed, setOnlyMissed] = useState(canNarrow);
   const points = examPracticePoints(questions);
   const missedCount = questions.filter((q) => !q.correct).length;
   const unansweredCount = questions.filter((q) => !q.correct && q.submitted === null).length;
@@ -116,7 +126,7 @@ export function QuizResultView({
       : null;
   /* In today's session a miss comes back tomorrow: an instant retry only tests memory. */
   const main = continueHref
-    ? { href: continueHref, label: "오늘 남은 문제 이어서" }
+    ? { href: continueHref, label: continueLabel }
     : missedCount > 0
       ? {
           href: `/dashboard/quiz/${quizId}/wrong`,
@@ -156,33 +166,31 @@ export function QuizResultView({
         </section>
       )}
       {attemptId && <StudyTaskCompletion materialId={materialId} weakTopics={weakTopics} />}
-      {showHero && (
-        <header className={styles.result}>
-          <p className="text-[15px] text-sub">{title}</p>
-          <CourseArch tone="blue" stage={4} loose={missedCount > 0} className={styles.resultArch} />
-          <p className={styles.score}>
-            {score}
-            <span>/{total}</span>
+      <header className={styles.result}>
+        <Title className="break-keep text-[17px] wght-560 text-sub">{title}</Title>
+        <CourseArch tone="blue" stage={4} loose={missedCount > 0} className={styles.resultArch} />
+        <p className={styles.score}>
+          {score}
+          <span>/{total}</span>
+        </p>
+        <p className="mt-2 text-[16px] text-sub">
+          {missedCount === 0
+            ? "다 맞혔어요"
+            : [
+                wrongCount > 0 && `오답 ${wrongCount}문제`,
+                unansweredCount > 0 && `미응답 ${unansweredCount}문제`,
+              ]
+                .filter(Boolean)
+                .join(", ")}
+          {durationLabel ? `, ${durationLabel}` : ""}
+        </p>
+        {weakTopics.length > 0 && (
+          <p className="mt-1 break-keep text-[16px] text-fg">
+            다시 볼 주제: {weakTopics.join(", ")}
           </p>
-          <p className="mt-2 text-[16px] text-sub">
-            {missedCount === 0
-              ? "다 맞혔어요"
-              : [
-                  wrongCount > 0 && `오답 ${wrongCount}문제`,
-                  unansweredCount > 0 && `미응답 ${unansweredCount}문제`,
-                ]
-                  .filter(Boolean)
-                  .join(", ")}
-            {durationLabel ? `, ${durationLabel}` : ""}
-          </p>
-          {weakTopics.length > 0 && (
-            <p className="mt-1 break-keep text-[16px] text-fg">
-              다시 볼 주제: {weakTopics.join(", ")}
-            </p>
-          )}
-          {mainLink}
-        </header>
-      )}
+        )}
+        {mainLink}
+      </header>
 
       {attemptId && (
         <Link
@@ -200,8 +208,19 @@ export function QuizResultView({
       )}
 
       <div className={styles.answers}>
+        {canNarrow && (
+          // biome-ignore lint/a11y/useSemanticElements: a fieldset would bring its own box
+          <div className={`${plain.segments} mb-0!`} role="group" aria-label="볼 문제">
+            <button type="button" aria-pressed={onlyMissed} onClick={() => setOnlyMissed(true)}>
+              놓친 문제 {missedIds.size}
+            </button>
+            <button type="button" aria-pressed={!onlyMissed} onClick={() => setOnlyMissed(false)}>
+              전체 {initialQuestions.length}
+            </button>
+          </div>
+        )}
         {questions.map((q, idx) => (
-          <div key={q.id}>
+          <div key={q.id} hidden={onlyMissed && !missedIds.has(q.id)}>
             <ResultCard q={q} idx={idx + 1} />
             {attemptId && q.submitted && (
               <SelfAssessmentControl
@@ -225,7 +244,6 @@ export function QuizResultView({
       <WizardWatermark modelText={watermark} />
 
       <nav aria-label="다음에 할 일" className={styles.links}>
-        {!showHero && mainLink}
         {others.map((link) => (
           <Link key={link.label} href={link.href} className={ui.quiet}>
             {link.label}

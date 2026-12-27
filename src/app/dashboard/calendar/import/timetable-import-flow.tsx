@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ask } from "@/components/ask";
+import { JobCheckError } from "@/components/job-check-error";
 import plain from "@/components/plain.module.css";
 import form from "@/components/tool-form.module.css";
 import {
@@ -15,6 +16,7 @@ import {
 } from "@/lib/academic";
 import { clientErrorMessage } from "@/lib/client-error";
 import { useJob } from "@/lib/hooks/use-job";
+import { draftKeyFor, useSessionDraft } from "@/lib/hooks/use-session-draft";
 import { inferSemester } from "@/lib/semester";
 import { isValidTimeRange } from "@/lib/timetable-validation";
 import { ConfidenceBadge, countByConfidence } from "./confidence-badge";
@@ -96,8 +98,10 @@ const WEEKDAY_ORDER: Weekday[] = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN
 
 export function TimetableImportFlow({
   defaultTerm,
+  ownerId,
 }: {
   defaultTerm?: { year: number; term: SemesterTerm } | null;
+  ownerId?: string;
 }) {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>("upload");
@@ -106,7 +110,14 @@ export function TimetableImportFlow({
   const [extracted, setExtracted] = useState<ExtractedResponse | null>(null);
   const [keepIds, setKeepIds] = useState<Set<number>>(new Set());
   const [jobId, setJobId] = useState<string | null>(null);
-  const { job, error: jobPollError } = useJob(jobId);
+  const { job, error: jobPollError, retry } = useJob(jobId);
+
+  // Reading the file takes a while and costs money, so a reload picks the same job up again.
+  useSessionDraft(draftKeyFor(ownerId, "import-timetable"), { jobId }, (saved) => {
+    if (!saved.jobId) return;
+    setJobId(saved.jobId);
+    setPhase("extracting");
+  });
   const [periodSchedule, setPeriodSchedule] = useState("");
   const [manual, setManual] = useState(false);
   const [manualTerm, setManualTerm] = useState(() => {
@@ -158,6 +169,8 @@ export function TimetableImportFlow({
     if (!file) return;
     setPhase("extracting");
     setError(null);
+    // The previous file's finished job must not be read as this file's result.
+    setJobId(null);
 
     const form = new FormData();
     form.append("file", file);
@@ -188,12 +201,7 @@ export function TimetableImportFlow({
 
   useEffect(() => {
     if (phase !== "extracting") return;
-    if (jobPollError) {
-      setError(jobPollError);
-      setPhase("upload");
-      return;
-    }
-    if (!job) return;
+    if (jobPollError || !job || job.id !== jobId) return;
     if (job.status === "error") {
       setError(job.errorMessage ?? "시간표 분석 실패");
       setPhase("upload");
@@ -218,7 +226,7 @@ export function TimetableImportFlow({
     );
     setKeepIds(new Set(payload.courses.map((_, i) => i)));
     setPhase("review");
-  }, [defaultTerm, job, jobPollError, phase]);
+  }, [defaultTerm, job, jobId, jobPollError, phase]);
 
   // Replace preview: the registered courses this upload would take off the calendar.
   // Keeps the exact courses the preview was asked about, so the save matches what was shown.
@@ -323,6 +331,7 @@ export function TimetableImportFlow({
         events: json.insertedEvents ?? 0,
       });
       setPhase("done");
+      setJobId(null);
       // 일정 페이지로 보내서 사용자가 실제로 박힌 수업을 본다 (예전엔 study로 갔는데
       // "시간표가 안 들어갔다"는 인상을 줌). prefetch + replace로 뒤로가기 깔끔.
       router.prefetch("/dashboard/calendar");
@@ -353,9 +362,20 @@ export function TimetableImportFlow({
     });
   }
 
+  const checkError = phase === "extracting" ? jobPollError : null;
+
   return (
     <>
       {error && <ErrorBanner message={error} />}
+
+      <JobCheckError
+        error={checkError}
+        onRetry={retry}
+        onStartOver={() => {
+          setJobId(null);
+          setPhase("upload");
+        }}
+      />
 
       {(phase === "upload" || phase === "extracting") && (
         <UploadCard

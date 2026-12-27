@@ -428,8 +428,8 @@ button.face:focus-visible {
     );
   }
   .week {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 18px 16px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px 12px;
     margin: 0;
   }
   .small .stage {

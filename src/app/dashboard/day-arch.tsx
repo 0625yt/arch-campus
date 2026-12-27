@@ -84,6 +84,11 @@ export function DayArch({
     week.find((d) => d.plans.length > 0) ??
     week[0];
 
+  // A stone picked yesterday must not hide what is on now.
+  const todayKey = week.find((d) => d.isToday)?.key;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the date changes
+  useEffect(() => setPick(null), [todayKey]);
+
   useWarmPictures(week);
 
   // The arch you tap in the week grows into the day, and shrinks back.
@@ -212,13 +217,17 @@ export function DayArch({
   );
 }
 
-/** Fetches the other days' pictures once the screen is quiet, so a day builds without gaps. */
+/**
+ * Fetches the small week pictures and tomorrow's arch once the screen is quiet. The other days load
+ * when they are opened: warming all of them costs a phone over a hundred files.
+ */
 function useWarmPictures(week: Day[]) {
   const sources = useMemo(() => {
-    const paths = week.flatMap((day) => {
+    const today = week.findIndex((day) => day.isToday);
+    const paths = week.flatMap((day, index) => {
       const stones = stonesOf(day);
       const count = Math.max(1, stones.length);
-      return [true, false].flatMap((small) => [
+      return (today >= 0 && index === today + 1 ? [true, false] : [true]).flatMap((small) => [
         dayShadow(count, small),
         ...stones.flatMap(({ plan }, i) =>
           plan?.past ? [] : [dayStone(count, i, plan?.tone ?? "rest", small)],
@@ -298,7 +307,7 @@ function OneDay({
               <div
                 key={key}
                 className={styles.stone}
-                data-clash={plan?.clash ? "" : undefined}
+                data-clash={plan?.clash?.later ? "" : undefined}
                 style={{ "--i": i, "--x": percent(x), "--y": percent(y) } as CSSProperties}
               >
                 <Clay count={stones.length} index={i} stone={stone} layout={layout} />
@@ -477,7 +486,8 @@ function timeLeft(plan: Plan, minute: number): string {
   if (plan.past) return plan.due ? "마감이 지났어요" : "끝났어요";
   if (plan.current && plan.end <= plan.start) return "지금이에요";
   if (plan.current) return `${formatSpan(plan.end - minute)} 남았어요`;
-  return `${formatSpan(plan.start - minute)} ${plan.due ? "남았어요" : "뒤"}`;
+  const left = formatSpan(plan.start - minute);
+  return plan.due ? `마감까지 ${left}` : `${left} 뒤에 시작해요`;
 }
 
 function WeekArch({ day, dated }: { day: Day; dated: boolean }) {

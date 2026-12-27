@@ -16,7 +16,7 @@ export interface CourseNextStep {
   href: string;
 }
 
-const LABELS = ["넣기", "요약", "문제", "복습"] as const;
+const LABELS = ["자료", "요약", "문제", "복습"] as const;
 const TONES: readonly StepTone[] = ["add", "summary", "quiz", "review"];
 
 /** Turns a course's counts into the four study steps and the one thing to do next. */

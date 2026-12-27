@@ -4,7 +4,6 @@ import {
   BookOpen,
   CalendarPlus,
   ChevronDown,
-  ChevronRight,
   ClipboardList,
   FileUp,
   RotateCcw,
@@ -14,9 +13,10 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { AppleShell } from "@/components/apple-shell";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { CourseArch } from "@/components/course-arch";
 import { Chevron, GlyphTile } from "@/components/group";
 import ui from "@/components/group.module.css";
 import { pingSidebarCourses } from "@/components/sidebar";
@@ -28,6 +28,7 @@ import {
   type SemesterTerm,
 } from "@/lib/academic";
 import { clientErrorMessage } from "@/lib/client-error";
+import { archButton } from "@/lib/course-arch";
 import type { CourseStepInput } from "@/lib/course-steps";
 import type { Activity } from "@/lib/data/activity";
 import type { CourseListItem } from "@/lib/data/materials";
@@ -190,77 +191,78 @@ export function StudyWorkspace({
           )}
           <CourseStage
             toolbar={
-              <>
-                {" "}
-                <div className={s.toolbar}>
-                  <div className={s.toolbarControls}>
-                    {personalCount > 0 && (
-                      <fieldset className={s.filters} aria-label="과목 분류">
-                        {filters.map((item) => {
-                          const count =
-                            item.id === "personal"
-                              ? personalCount
-                              : item.id === "semester"
-                                ? visibleSemesterCount
-                                : visibleSemesterCount + personalCount;
-                          return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              aria-pressed={filter === item.id}
-                              onClick={() => setFilter(item.id)}
-                            >
-                              {item.label}
-                              <span>{count}</span>
-                            </button>
-                          );
-                        })}
-                      </fieldset>
-                    )}
-                    <button
-                      ref={searchToggleRef}
-                      type="button"
-                      className={s.iconButton}
-                      aria-label="과목 검색"
-                      aria-expanded={searchOpen || Boolean(query)}
-                      onClick={() => {
-                        setSearchOpen((open) => !open);
-                        requestAnimationFrame(() => searchRef.current?.focus());
-                      }}
-                    >
-                      <Search size={19} aria-hidden />
-                    </button>
-                  </div>
-                  {(searchOpen || query) && (
-                    <div className={s.search}>
-                      <Search size={16} aria-hidden />
-                      <input
-                        ref={searchRef}
-                        aria-label="과목 검색어"
-                        placeholder="과목, 교수님, 강의실 검색"
-                        value={query}
-                        onChange={(event) => setQuery(event.target.value)}
-                      />
+              courses.length > 0 && (
+                <>
+                  <div className={s.toolbar}>
+                    <div className={s.toolbarControls}>
+                      {personalCount > 0 && (
+                        <fieldset className={s.filters} aria-label="과목 분류">
+                          {filters.map((item) => {
+                            const count =
+                              item.id === "personal"
+                                ? personalCount
+                                : item.id === "semester"
+                                  ? visibleSemesterCount
+                                  : visibleSemesterCount + personalCount;
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                aria-pressed={filter === item.id}
+                                onClick={() => setFilter(item.id)}
+                              >
+                                {item.label}
+                                <span>{count}</span>
+                              </button>
+                            );
+                          })}
+                        </fieldset>
+                      )}
                       <button
+                        ref={searchToggleRef}
                         type="button"
-                        aria-label="검색 닫기"
+                        className={s.iconButton}
+                        aria-label="과목 검색"
+                        aria-expanded={searchOpen || Boolean(query)}
                         onClick={() => {
-                          setQuery("");
-                          setSearchOpen(false);
-                          searchToggleRef.current?.focus();
+                          setSearchOpen((open) => !open);
+                          requestAnimationFrame(() => searchRef.current?.focus());
                         }}
                       >
-                        <X size={15} aria-hidden />
+                        <Search size={19} aria-hidden />
                       </button>
                     </div>
+                    {(searchOpen || query) && (
+                      <div className={s.search}>
+                        <Search size={16} aria-hidden />
+                        <input
+                          ref={searchRef}
+                          aria-label="과목 검색어"
+                          placeholder="과목, 교수님, 강의실 검색"
+                          value={query}
+                          onChange={(event) => setQuery(event.target.value)}
+                        />
+                        <button
+                          type="button"
+                          aria-label="검색 닫기"
+                          onClick={() => {
+                            setQuery("");
+                            setSearchOpen(false);
+                            searchToggleRef.current?.focus();
+                          }}
+                        >
+                          <X size={15} aria-hidden />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  {searchTerms.length > 0 && (
+                    <p role="status" className={s.resultCount}>
+                      “{query.trim()}” 검색 결과 {visible.length}개
+                    </p>
                   )}
-                </div>
-                {searchTerms.length > 0 && (
-                  <p role="status" className={s.resultCount}>
-                    “{query.trim()}” 검색 결과 {visible.length}개
-                  </p>
-                )}
-              </>
+                </>
+              )
             }
             items={ordered.map((course) => ({
               course,
@@ -274,8 +276,10 @@ export function StudyWorkspace({
               today: todayKey ? todayLabel(course, todayKey) : null,
             }))}
             empty={
-              <div className={cn(ui.panel, s.empty)}>
-                <BookOpen size={30} strokeWidth={1.2} aria-hidden />
+              <div className={s.empty}>
+                {searchTerms.length === 0 && (
+                  <CourseArch tone="blue" stage={0} className={s.emptyArch} />
+                )}
                 <h3>
                   {searchTerms.length > 0
                     ? "찾는 과목이 없어요"
@@ -308,8 +312,12 @@ export function StudyWorkspace({
                 ) : (
                   <div className={s.emptyActions}>
                     {filter !== "personal" && (
-                      <Link href={timetableHref}>
-                        시간표로 시작하기 <ChevronRight size={15} aria-hidden />
+                      <Link
+                        href={timetableHref}
+                        className={ui.stone}
+                        style={archButton("blue") as CSSProperties}
+                      >
+                        시간표로 시작하기
                       </Link>
                     )}
                     <AddPersonalButton variant={filter === "personal" ? "primary" : "ghost"} />
@@ -323,39 +331,42 @@ export function StudyWorkspace({
               </div>
             }
           />
-          <div className={s.libraryActions}>
-            <Link href={timetableHref}>
-              <CalendarPlus size={15} aria-hidden />
-              <span>시간표 등록</span>
-            </Link>
-            <AddPersonalButton variant="ghost" />
-            <Link href={hasUnassigned ? "/dashboard/study/unassigned" : UPLOAD_WITHOUT_COURSE}>
-              <FileUp size={15} aria-hidden />
-              <span>{hasUnassigned ? "과목 미분류 자료" : "과목 없이 올리기"}</span>
-            </Link>
-            {selectedTerm && visibleSemesterCount > 0 && filter !== "personal" && (
-              <details className={s.management}>
-                <summary>
-                  <Settings2 size={15} aria-hidden />
-                  학기 관리
-                </summary>
-                <button
-                  type="button"
-                  className="min-h-11 rounded-[16px] px-2 text-xs text-fg-muted hover:bg-surface-strong hover:text-[var(--color-urgent-strong)]"
-                  onClick={() => {
-                    setSemesterNotice(null);
-                    setSemesterConfirmation({
-                      term: activeTermKey,
-                      label: academicTermLabel(selectedTerm.year, selectedTerm.term),
-                      ids: semesterCourses.map((course) => course.id),
-                    });
-                  }}
-                >
-                  이 학기 과목 전체 삭제
-                </button>
-              </details>
-            )}
-          </div>
+          {/* With no course yet, the panel above offers the same three ways to begin. */}
+          {courses.length > 0 && (
+            <div className={s.libraryActions}>
+              <Link href={timetableHref}>
+                <CalendarPlus size={15} aria-hidden />
+                <span>시간표 등록</span>
+              </Link>
+              <AddPersonalButton variant="ghost" />
+              <Link href={hasUnassigned ? "/dashboard/study/unassigned" : UPLOAD_WITHOUT_COURSE}>
+                <FileUp size={15} aria-hidden />
+                <span>{hasUnassigned ? "과목 미분류 자료" : "과목 없이 올리기"}</span>
+              </Link>
+              {selectedTerm && visibleSemesterCount > 0 && filter !== "personal" && (
+                <details className={s.management}>
+                  <summary>
+                    <Settings2 size={15} aria-hidden />
+                    학기 관리
+                  </summary>
+                  <button
+                    type="button"
+                    className="min-h-11 rounded-[16px] px-2 text-xs text-fg-muted hover:bg-surface-strong hover:text-[var(--color-urgent-strong)]"
+                    onClick={() => {
+                      setSemesterNotice(null);
+                      setSemesterConfirmation({
+                        term: activeTermKey,
+                        label: academicTermLabel(selectedTerm.year, selectedTerm.term),
+                        ids: semesterCourses.map((course) => course.id),
+                      });
+                    }}
+                  >
+                    이 학기 과목 전체 삭제
+                  </button>
+                </details>
+              )}
+            </div>
+          )}
         </section>
 
         <aside className={s.side} aria-label="이어서 하기와 시험 준비">

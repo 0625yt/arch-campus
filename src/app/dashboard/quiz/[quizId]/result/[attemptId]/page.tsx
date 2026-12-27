@@ -70,7 +70,6 @@ export default async function AttemptReviewPage({
   }));
 
   const ratio = summary.total > 0 ? Math.round((summary.score / summary.total) * 100) : 0;
-  const wrongCount = summary.total - summary.score;
   const attemptedAt = new Date(summary.attemptedAt);
   const weakTopics = Array.from(
     new Set(questions.filter((question) => !question.correct).map((question) => question.topic)),
@@ -89,32 +88,16 @@ export default async function AttemptReviewPage({
           </p>
         </header>
 
-        <div className="mb-6 fade-up">
-          <h1
-            className="text-[26px] wght-620 text-[var(--color-apple-ink)] sm:text-[32px]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
-            {summary.quizTitle}
-          </h1>
-          <p className="mt-2 text-[13px] wght-450 text-[var(--color-apple-muted)]">
-            {summary.difficulty}, {summary.total}문제, 정답률 {ratio}%, 오답 {wrongCount}문제
-            {summary.durationMs ? `, ${formatDuration(summary.durationMs)}` : ""}
-          </p>
-        </div>
-
         {summary.questions.length === 0 ||
         questions.every((q) => q.submitted === null && !q.correct) ? (
-          <LegacyAttemptNotice />
+          <>
+            <h1 className="mb-6 break-keep text-[26px] wght-620 text-fg">{summary.quizTitle}</h1>
+            <LegacyAttemptNotice />
+          </>
         ) : (
           <>
-            <AttemptReflectionCard
-              attemptId={summary.attemptId}
-              initial={reflection}
-              ratio={ratio}
-              weakTopics={weakTopics}
-            />
             <QuizResultView
-              title={`${summary.quizTitle} 다시보기`}
+              title={summary.quizTitle}
               score={summary.score}
               total={summary.total}
               questions={questions}
@@ -122,8 +105,14 @@ export default async function AttemptReviewPage({
               materialId={summary.materialId}
               courseName={courseName}
               quizId={summary.quizId}
-              showHero={false}
+              pageTitle
               durationLabel={summary.durationMs ? formatDuration(summary.durationMs) : undefined}
+            />
+            <AttemptReflectionCard
+              attemptId={summary.attemptId}
+              initial={reflection}
+              ratio={ratio}
+              weakTopics={weakTopics}
             />
           </>
         )}

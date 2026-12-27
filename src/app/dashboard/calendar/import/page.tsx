@@ -28,6 +28,7 @@ export default async function CalendarImportPage({
           initialKind={initialKind}
           existingCourseCount={existingCourseCount}
           defaultTerm={defaultTerm}
+          ownerId={ownerId}
         />
       </div>
     </div>

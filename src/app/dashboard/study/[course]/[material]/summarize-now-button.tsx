@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AiSourceToggle } from "@/components/ai-source-toggle";
+import { JobCheckError } from "@/components/job-check-error";
 import { OperationReport } from "@/components/operation-report";
 import plain from "@/components/plain.module.css";
 import { SoftLoader } from "@/components/soft-loader";
@@ -48,7 +49,7 @@ export function SummarizeNowButton({
   const [submitting, setSubmitting] = useState(false);
   const [jobId, setJobId] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const { job, error: pollError } = useJob(jobId);
+  const { job, error: pollError, retry } = useJob(jobId);
   const ownAi = useOwnAi();
   // Found by material, so a summary queued at upload shows up here too.
   const ownTask = useOwnAiTask("summary", materialId);
@@ -111,12 +112,9 @@ export function SummarizeNowButton({
   const isRunning =
     ownRunning ||
     submitting ||
-    Boolean(
-      jobId && !pollError && (job?.status === "pending" || job?.status === "running" || !job),
-    );
+    Boolean(jobId && (job?.status === "pending" || job?.status === "running" || !job));
   const ownError = ownStatus === "error" ? (ownTask?.error ?? null) : null;
-  const isError =
-    job?.status === "error" || submitError !== null || pollError !== null || ownError !== null;
+  const isError = job?.status === "error" || submitError !== null || ownError !== null;
 
   const label =
     ownRunning && ownTask
@@ -127,12 +125,11 @@ export function SummarizeNowButton({
           ? "요약 만들기"
           : job?.status === "done"
             ? "요약 다시 만들기"
-            : job?.status === "error" || pollError
+            : job?.status === "error"
               ? "요약 다시 시도"
               : "요약 만드는 중… 다른 메뉴 가도 돼요";
 
-  const errorMsg =
-    ownError ?? submitError ?? pollError ?? (job?.status === "error" ? job.errorMessage : null);
+  const errorMsg = ownError ?? submitError ?? (job?.status === "error" ? job.errorMessage : null);
 
   return (
     <div className="flex flex-col items-center gap-2">
@@ -149,6 +146,12 @@ export function SummarizeNowButton({
         {isRunning && <Spinner />}
         {label}
       </button>
+      <JobCheckError
+        error={pollError}
+        onRetry={retry}
+        onStartOver={() => setJobId(null)}
+        className="items-center text-center"
+      />
       {isError && errorMsg && (
         <p className="text-[16px] wght-450 text-[var(--color-urgent-strong)]">{errorMsg}</p>
       )}

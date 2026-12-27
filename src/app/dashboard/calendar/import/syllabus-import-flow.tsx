@@ -5,9 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { ask } from "@/components/ask";
+import { JobCheckError } from "@/components/job-check-error";
 import plain from "@/components/plain.module.css";
 import { clientErrorMessage } from "@/lib/client-error";
 import { useJob } from "@/lib/hooks/use-job";
+import { draftKeyFor, useSessionDraft } from "@/lib/hooks/use-session-draft";
 
 type Phase = "upload" | "extracting" | "review" | "saving" | "done";
 
@@ -71,7 +73,7 @@ const KIND_TONE: Record<Kind, string> = {
   etc: "var(--color-apple-muted)",
 };
 
-export function SyllabusImportFlow() {
+export function SyllabusImportFlow({ ownerId }: { ownerId?: string }) {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>("upload");
   const [file, setFile] = useState<File | null>(null);
@@ -84,12 +86,21 @@ export function SyllabusImportFlow() {
   const [savedCourseName, setSavedCourseName] = useState<string | null>(null);
   const [keepIds, setKeepIds] = useState<Set<number>>(new Set());
   const [jobId, setJobId] = useState<string | null>(null);
-  const { job, error: jobPollError } = useJob(jobId);
+  const { job, error: jobPollError, retry } = useJob(jobId);
+
+  // Reading the file takes a while and costs money, so a reload picks the same job up again.
+  useSessionDraft(draftKeyFor(ownerId, "import-syllabus"), { jobId }, (saved) => {
+    if (!saved.jobId) return;
+    setJobId(saved.jobId);
+    setPhase("extracting");
+  });
 
   async function handleUpload() {
     if (!file) return;
     setPhase("extracting");
     setError(null);
+    // The previous file's finished job must not be read as this file's result.
+    setJobId(null);
 
     const form = new FormData();
     form.append("file", file);
@@ -116,12 +127,7 @@ export function SyllabusImportFlow() {
 
   useEffect(() => {
     if (phase !== "extracting") return;
-    if (jobPollError) {
-      setError(humanizeImportError(jobPollError));
-      setPhase("upload");
-      return;
-    }
-    if (!job) return;
+    if (jobPollError || !job || job.id !== jobId) return;
     if (job.status === "error") {
       setError(humanizeImportError(job.errorMessage ?? "강의계획서 분석 실패"));
       setPhase("upload");
@@ -139,7 +145,7 @@ export function SyllabusImportFlow() {
     setEditing(payload.events);
     setKeepIds(new Set(payload.events.map((_, i) => i)));
     setPhase("review");
-  }, [job, jobPollError, phase]);
+  }, [job, jobId, jobPollError, phase]);
 
   async function handleConfirm() {
     if (!extracted) return;
@@ -190,6 +196,7 @@ export function SyllabusImportFlow() {
       setSkippedDuplicates(json.skippedDuplicates ?? 0);
       setSavedCourseName(extracted.course?.name ?? null);
       setPhase("done");
+      setJobId(null);
       // 자동 redirect 제거 — 사용자가 결과를 한 번 확인하고 본인이 이동.
       // 캘린더 prefetch만 (버튼 누르면 즉시 전환).
       router.prefetch("/dashboard/calendar");
@@ -217,11 +224,22 @@ export function SyllabusImportFlow() {
     setEditing((prev) => alignEventsToNearestCourseDay(prev, extracted.course, keepIds));
   }
 
+  const checkError = phase === "extracting" ? jobPollError : null;
+
   return (
     <>
       <ProgressBar phase={phase} />
 
       {error && <ErrorBanner message={error} />}
+
+      <JobCheckError
+        error={checkError}
+        onRetry={retry}
+        onStartOver={() => {
+          setJobId(null);
+          setPhase("upload");
+        }}
+      />
 
       {(phase === "upload" || phase === "extracting") && (
         <UploadCard

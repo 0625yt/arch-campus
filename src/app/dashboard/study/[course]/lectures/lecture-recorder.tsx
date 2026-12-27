@@ -3,7 +3,8 @@
 import { Upload } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { ask } from "@/components/ask";
 import { LectureUploadCard, useLectureUpload } from "@/components/lecture-upload-status";
 import plain from "@/components/plain.module.css";
 import { SoftLoader } from "@/components/soft-loader";
@@ -115,6 +116,16 @@ function RecordingCheck({ recorded, muted }: { recorded: Blob; muted: number }) 
   );
 }
 
+/** A lecture cannot be recorded twice, so throwing one away always asks first. */
+function confirmDiscard() {
+  return ask({
+    title: "이 녹음을 버릴까요?",
+    description: "버린 녹음은 되돌릴 수 없어요.",
+    confirmLabel: "버리기",
+    destructive: true,
+  });
+}
+
 export function LectureRecorder({
   courseId,
   courseName,
@@ -135,6 +146,7 @@ export function LectureRecorder({
   const [liveSupported, setLiveSupported] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [draftInfo, setDraftInfo] = useState<{ seconds: number } | null>(null);
+  const [draftFailed, setDraftFailed] = useState(false);
   const [title, setTitle] = useState("");
   const [mode, setMode] = useState<"gemini" | "live">("gemini");
   const [opening, setOpening] = useState(false);
@@ -151,12 +163,20 @@ export function LectureRecorder({
     setLiveSupported(supported);
     // Phones usually cannot share the microphone between recording and recognition.
     setLiveOn(supported && !/Android|iPhone|iPad/i.test(navigator.userAgent));
-    loadDraft(courseId)
-      .then((draft) => {
-        if (draft?.chunks.length) setDraftInfo({ seconds: draft.elapsedSeconds });
-      })
-      .catch(() => undefined);
+  }, []);
+
+  const lookForDraft = useCallback(async () => {
+    try {
+      const draft = await loadDraft(courseId);
+      setDraftInfo(draft?.chunks.length ? { seconds: draft.elapsedSeconds } : null);
+      setDraftFailed(false);
+    } catch {
+      setDraftFailed(true);
+    }
   }, [courseId]);
+  useEffect(() => {
+    void lookForDraft();
+  }, [lookForDraft]);
 
   function review(next: Pending) {
     setPending(next);
@@ -168,7 +188,13 @@ export function LectureRecorder({
   }
 
   async function recoverDraft() {
-    const draft = await loadDraft(courseId);
+    let draft: Awaited<ReturnType<typeof loadDraft>>;
+    try {
+      draft = await loadDraft(courseId);
+    } catch {
+      return setDraftFailed(true);
+    }
+    setDraftFailed(false);
     if (!draft?.chunks.length) return setDraftInfo(null);
     const blob = new Blob(draft.chunks, { type: draft.mimeType });
     setDraftInfo(null);
@@ -187,8 +213,13 @@ export function LectureRecorder({
   }
 
   async function discardDraft() {
-    await clearDraft(courseId);
-    setDraftInfo(null);
+    if (!(await confirmDiscard())) return;
+    try {
+      await clearDraft(courseId);
+      setDraftInfo(null);
+    } catch {
+      setError("녹음을 지우지 못했어요. 잠시 후 다시 시도해 주세요.");
+    }
   }
 
   function acceptConsent() {
@@ -253,7 +284,12 @@ export function LectureRecorder({
     if (file.size > TRANSCRIPT_FILE_MAX_BYTES) {
       return setError("받아쓴 글 파일이 너무 커요. 2MB 이하로 올려 주세요.");
     }
-    const parsed = parseTranscriptFile(decodeTranscriptBytes(await file.arrayBuffer()));
+    let parsed: ReturnType<typeof parseTranscriptFile>;
+    try {
+      parsed = parseTranscriptFile(decodeTranscriptBytes(await file.arrayBuffer()));
+    } catch {
+      return setError("파일을 읽지 못했어요. 파일이 기기에 있는지 확인하고 다시 골라 주세요.");
+    }
     if (!parsed.segments.length) return setError("파일에서 받아쓴 글을 찾지 못했어요.");
     if (parsed.truncated) {
       return setError("받아쓴 글이 너무 길어요. 강의 하나씩 나눠서 올려 주세요.");
@@ -497,6 +533,7 @@ export function LectureRecorder({
             type="button"
             onClick={async () => {
               const wasRecording = pending.source === "record";
+              if (wasRecording && !(await confirmDiscard())) return;
               setPending(null);
               setError(null);
               // Resetting the recorder clears the saved draft; an uploaded file is not it.
@@ -534,6 +571,20 @@ export function LectureRecorder({
         void onFile(e.dataTransfer.files?.[0]);
       }}
     >
+      {draftFailed ? (
+        <div role="alert" className={`${plain.box} mb-4`}>
+          <span className="block text-[16px] leading-relaxed break-keep">
+            이 기기에 남은 녹음이 있는지 확인하지 못했어요. 새로 녹음하기 전에 다시 확인해 주세요.
+          </span>
+          <button
+            type="button"
+            onClick={() => void lookForDraft()}
+            className={`${plain.button} mt-3.5`}
+          >
+            다시 확인
+          </button>
+        </div>
+      ) : null}
       {draftInfo ? (
         <div className={`${plain.box} mb-4`}>
           <span className="block text-[17px] wght-560 break-keep">

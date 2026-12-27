@@ -1,8 +1,10 @@
 import { ChevronRight, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import type { CSSProperties } from "react";
 import { AppleShell } from "@/components/apple-shell";
 import { CourseArch } from "@/components/course-arch";
+import ui from "@/components/group.module.css";
 import { PageHeader, ReviewSectionTabs } from "@/components/page-header";
 import plain from "@/components/plain.module.css";
 import {
@@ -12,6 +14,7 @@ import {
   parseAcademicTermKey,
 } from "@/lib/academic";
 import { tryGetOwnerId } from "@/lib/auth";
+import { archButton } from "@/lib/course-arch";
 import { buildDailyReview } from "@/lib/daily-review";
 import { listWrongItems, type WrongItem } from "@/lib/data/attempts";
 import { listReviewQueue, type ReviewQueueItem } from "@/lib/data/reviews";
@@ -348,15 +351,16 @@ export default async function ReviewPage({
         <TopicNote topics={loopTopics} courseName={selected ? null : courseName} />
       )}
       {!hasItems && (
-        <section className="mt-6">
-          <h2 className="text-xl wght-600 text-fg">
-            {termKey ? "이 폴더에서 복습할 문제가 없어요" : "복습할 문제가 아직 없어요"}
-          </h2>
-          <p className="mt-2 text-sm leading-relaxed text-fg-muted">
-            문제를 풀고 틀린 문제가 생기면 여기에 모여요.
-          </p>
-          <Link className={`${primaryAction} mt-5`} href="/dashboard/study">
-            자료에서 문제 만들기 <ChevronRight aria-hidden size={15} />
+        <section className={styles.none}>
+          <CourseArch tone="orange" stage={0} className={styles.arch} />
+          <h2>{termKey ? "이 폴더에서 복습할 문제가 없어요" : "복습할 문제가 아직 없어요"}</h2>
+          <p>문제를 풀고 틀린 문제가 생기면 여기에 모여요.</p>
+          <Link
+            className={ui.stone}
+            style={archButton("orange") as CSSProperties}
+            href="/dashboard/study"
+          >
+            공부하러 가기
           </Link>
         </section>
       )}

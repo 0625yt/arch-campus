@@ -48,6 +48,7 @@ export function UniversityPicker({
     <div className="grid min-w-0 gap-2">
       <label htmlFor={fieldId} className="text-[16px] wght-620 text-fg">
         학교
+        {allowManual && <span className="ml-1.5 text-[var(--color-urgent-strong)]">*</span>}
       </label>
       <div className="relative">
         <Search
@@ -75,13 +76,13 @@ export function UniversityPicker({
       </div>
       {allowManual && <input type="hidden" name="universityId" value={selection?.id ?? ""} />}
       {selection && (
-        <p className="inline-flex items-center gap-1.5 text-xs text-[var(--color-accent)]">
+        <p className="inline-flex items-center gap-1.5 text-[14px] text-[var(--color-accent)]">
           <Check size={15} aria-hidden />{" "}
           {[selection.region, selection.campus].filter(Boolean).join(", ")} 선택됨
         </p>
       )}
       {searching && !current?.schools.length && (
-        <p role="status" className="text-xs text-fg-muted">
+        <p role="status" className="break-keep text-[14px] leading-[1.5] text-fg-muted">
           {current?.failed
             ? "학교 검색을 잠시 사용할 수 없어요."
             : current
@@ -99,15 +100,15 @@ export function UniversityPicker({
             <li key={school.id}>
               <button
                 type="button"
-                className="flex min-h-11 w-full flex-wrap items-center justify-between gap-1 px-3 py-2 text-left hover:bg-surface"
+                className="flex min-h-12 w-full flex-wrap items-center justify-between gap-1 px-4 py-2 text-left hover:bg-surface"
                 onClick={() => {
                   setSelection(school);
                   setText(school.name);
                   onSelect?.(school);
                 }}
               >
-                <span className="text-sm font-semibold text-fg">{school.name}</span>
-                <span className="text-xs text-fg-muted">
+                <span className="text-[16px] font-semibold text-fg">{school.name}</span>
+                <span className="text-[14px] text-fg-muted">
                   {[school.region, school.campus].filter(Boolean).join(", ")}
                 </span>
               </button>

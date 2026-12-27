@@ -3,13 +3,14 @@
 import { useState } from "react";
 import s from "@/components/auth-shell.module.css";
 import { friendlyAuthError } from "@/lib/auth-errors";
+import { safeAuthRedirect } from "@/lib/auth-redirect";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
 /**
  * 인증 메일 재전송 버튼 — 60초 쿨다운.
  * Supabase가 자체적으로 rate limit을 걸기 때문에 클라이언트도 가드.
  */
-export function ResendButton({ email }: { email: string }) {
+export function ResendButton({ email, next }: { email: string; next?: string }) {
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [message, setMessage] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
@@ -24,11 +25,12 @@ export function ResendButton({ email }: { email: string }) {
     setStatus("sending");
     setMessage(null);
     const supabase = getBrowserSupabase();
-    const emailRedirectTo = new URL("/auth/callback", window.location.origin).toString();
+    const emailRedirectTo = new URL("/auth/callback", window.location.origin);
+    if (next) emailRedirectTo.searchParams.set("next", safeAuthRedirect(next));
     const { error } = await supabase.auth.resend({
       type: "signup",
       email,
-      options: { emailRedirectTo },
+      options: { emailRedirectTo: emailRedirectTo.toString() },
     });
     if (error) {
       setStatus("error");

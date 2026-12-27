@@ -110,7 +110,11 @@ describe("the week of arches", () => {
       ],
       [course("캡스톤", ["수 14:00-17:00"])],
     );
-    expect(day.plans.map((p) => p.clash)).toEqual([null, null, { name: "캡스톤", minutes: 30 }]);
+    expect(day.plans.map((p) => p.clash)).toEqual([
+      { name: "면담", minutes: 30, later: false },
+      null,
+      { name: "캡스톤", minutes: 30, later: true },
+    ]);
   });
 });
 
@@ -125,6 +129,12 @@ describe("an event on a day", () => {
     expect(eventOnDay(trip, "2026-12-09")).toMatchObject({ allDay: true });
     expect(eventOnDay(trip, "2026-12-10")).toMatchObject({ start: 0, end: 1080 });
     expect(eventOnDay(trip, "2026-12-11")).toBeNull();
+  });
+
+  it("keeps an all-day event on its last day, as the calendar does", () => {
+    const festival = span(["2026-12-08", "00:00"], ["2026-12-10", "00:00"], true);
+    expect(eventOnDay(festival, "2026-12-10")).toMatchObject({ allDay: true });
+    expect(eventOnDay(festival, "2026-12-11")).toBeNull();
   });
 
   it("keeps a late night with the evening it began", () => {

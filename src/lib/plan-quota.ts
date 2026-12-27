@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { secondsUntilReset } from "@/lib/ai-budget";
 import { kstParts } from "@/lib/kst";
+import { particle } from "@/lib/particle";
 import { type AccountPlan, type AccountPlanRow, resolveAccountPlan } from "@/lib/plan-period";
 import { BETA_FREE, type PlanLimits, type PlanMeter, planLimits } from "@/lib/plans";
 import type { RateLimitErrBody } from "@/lib/ratelimit";
@@ -70,11 +71,6 @@ const METER_COPY: Record<PlanMeter, { name: string; unit: string }> = {
   transcript: { name: "받아쓴 글 정리", unit: "개" },
 };
 
-function particle(word: string): string {
-  const code = word.charCodeAt(word.length - 1) - 0xac00;
-  return code >= 0 && code % 28 > 0 ? "을" : "를";
-}
-
 export function limitMessage(input: {
   meter: PlanMeter;
   scope: "month" | "day";
@@ -85,15 +81,15 @@ export function limitMessage(input: {
 }): string {
   const { name, unit } = METER_COPY[input.meter];
   if (input.limit === 0)
-    return `${name}${particle(name) === "을" ? "은" : "는"} 플러스 요금제부터 쓸 수 있어요.`;
+    return `${name}${particle(name, "은", "는")} 플러스 요금제부터 쓸 수 있어요.`;
   const left = Math.max(0, input.limit - input.used);
   if (input.scope === "day")
-    return `오늘 ${name} ${input.limit}${unit}${particle(unit)} 다 썼어요. 내일 다시 쓸 수 있어요.`;
+    return `오늘 ${name} ${input.limit}${unit}${particle(unit, "을", "를")} 다 썼어요. 내일 다시 쓸 수 있어요.`;
   const { month, day } = kstParts(input.resetsAt);
   const reset = `${month}월 ${day}일에 다시 채워져요.`;
   if (left > 0 && input.asked > left)
     return `이번 달 ${name} 한도가 ${left}${unit} 남았어요. ${left}${unit} 이하로 줄여 주세요. ${reset}`;
-  return `이번 달 ${name} ${input.limit}${unit}${particle(unit)} 다 썼어요. ${reset}`;
+  return `이번 달 ${name} ${input.limit}${unit}${particle(unit, "을", "를")} 다 썼어요. ${reset}`;
 }
 
 function refuse(status: number, body: QuotaErrBody): Extract<QuotaResult, { ok: false }> {

@@ -53,7 +53,7 @@ export function LectureHighlightsCard({
           type="button"
           onClick={() => (playing ? player.toggle() : player.playReel(ranges, 0))}
           aria-label={playing && player.playing ? "일시정지" : "중요한 곳만 이어 듣기"}
-          className={`${form.go} h-[68px] w-[68px] shrink-0 rounded-[24px]! p-0!`}
+          className={`${form.go} h-[68px] w-[68px] shrink-0 rounded-[24px]! p-0! ${player.status === "missing" || player.status === "error" ? "bg-group! bg-none! text-sub! shadow-none!" : ""}`}
         >
           {playing && player.playing ? (
             <Pause size={24} fill="currentColor" strokeWidth={0} aria-hidden />

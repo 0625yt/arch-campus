@@ -12,6 +12,7 @@ import {
 } from "@/lib/assignment-submission";
 import { assignmentResponse } from "@/lib/assignment-workspace-client";
 import { clientErrorMessage } from "@/lib/client-error";
+import { draftKeyFor, useSessionDraft } from "@/lib/hooks/use-session-draft";
 import { kstDateKey, kstTimeLabel } from "@/lib/kst";
 
 const labels = { met: "충족", missing: "빠짐", uncertain: "확인 필요" };
@@ -28,11 +29,14 @@ export function SubmissionReviewForm({
   title,
   draft,
   onEditSection,
+  ownerId,
 }: {
   initialCriteria?: string;
   title?: string;
   draft?: { text: string; sections: { id: number; heading: string }[] };
   onEditSection?: (id: number) => void;
+  /** Set on the tool's own page only: keeps the pasted text over a reload. */
+  ownerId?: string;
 }) {
   const [criteria, setCriteria] = useState(initialCriteria);
   const [body, setBody] = useState("");
@@ -41,6 +45,10 @@ export function SubmissionReviewForm({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const resultId = useId();
+  useSessionDraft(draftKeyFor(ownerId, "submission-review"), { criteria, body }, (saved) => {
+    if (saved.criteria) setCriteria(saved.criteria);
+    if (saved.body) setBody(saved.body);
+  });
   const lines = [
     ...new Set(
       criteria

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AiSourceToggle } from "@/components/ai-source-toggle";
+import { JobCheckError } from "@/components/job-check-error";
 import { OperationReport } from "@/components/operation-report";
 import plain from "@/components/plain.module.css";
 import { Arrow } from "@/components/primitives";
@@ -198,7 +199,9 @@ export function GenerateForm({
     Boolean(studyPlanId && UUID_RE.test(studyPlanId) && !isExamMaterial),
   );
   const [planScopeFailed, setPlanScopeFailed] = useState(false);
-  const { job, error: pollError } = useJob(jobId);
+  const { job, error: pollError, retry } = useJob(jobId);
+  const submitting = useRef(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   // Exam files and exam papers stay on our AI: they need steps the student's AI does not run.
   const ownAi = useOwnAi();
   const canUseOwnAi = !isExamMaterial && style === "classic";
@@ -276,7 +279,10 @@ export function GenerateForm({
   }
 
   const isReal = UUID_RE.test(materialId);
-  const busy = ownRunning || (jobId !== null && job?.status !== "done" && job?.status !== "error");
+  const busy =
+    ownRunning ||
+    isSubmitting ||
+    (jobId !== null && (!job || job.status === "pending" || job.status === "running"));
 
   async function handleGenerate() {
     if (defaultsLoading || defaultFailed || compositionInvalid) return;
@@ -288,6 +294,7 @@ export function GenerateForm({
       return;
     }
 
+    if (submitting.current) return;
     setSubmitError(null);
     setJobId(null);
     const request = {
@@ -316,6 +323,8 @@ export function GenerateForm({
       });
       return;
     }
+    submitting.current = true;
+    setIsSubmitting(true);
     if (ownTask) dismissOwnAiTask(ownTask.id);
     try {
       const endpoint = isExamMaterial
@@ -354,6 +363,9 @@ export function GenerateForm({
       setJobId(json.jobId);
     } catch (e) {
       setSubmitError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
+    } finally {
+      submitting.current = false;
+      setIsSubmitting(false);
     }
   }
 
@@ -384,7 +396,6 @@ export function GenerateForm({
   const errorMsg =
     submitError ??
     (ownTask?.status === "error" ? ownTask.error : null) ??
-    pollError ??
     (job?.status === "error" ? job.errorMessage : null);
 
   // 새 퀴즈 done 상태인데 자동 navigate가 실패했을 때 (브라우저 prefetch 취소·focus 잃음 등)
@@ -729,6 +740,12 @@ export function GenerateForm({
       )}
 
       {errorMsg && <p className={`${plain.alert} mt-6`}>{errorMsg}</p>}
+      <JobCheckError
+        error={pollError}
+        onRetry={retry}
+        onStartOver={() => setJobId(null)}
+        className="mt-6"
+      />
       {job?.status === "error" && (
         <div className="mt-3">
           <OperationReport key={job.id} context={{ source: "job", jobId: job.id }} />
@@ -747,7 +764,10 @@ export function GenerateForm({
         </button>
       )}
 
-      <div className="-mx-5 -mb-5 mt-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--color-rule)] bg-[var(--color-tile)] px-5 py-4 sm:-mx-6 sm:-mb-6 sm:px-6 sm:py-5">
+      <div
+        data-go
+        className="-mx-5 -mb-5 mt-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--color-rule)] bg-[var(--color-tile)] px-5 py-4 sm:-mx-6 sm:-mb-6 sm:px-6 sm:py-5"
+      >
         {doneQuizId && !isExamMaterial ? (
           <Link
             href={studyQuizHref(doneQuizId, studyPlanId, studyTaskId)}

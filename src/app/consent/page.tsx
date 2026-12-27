@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { AuthShell } from "@/components/auth-shell";
 import { getOwnerId } from "@/lib/auth";
+import { safeAuthRedirect } from "@/lib/auth-redirect";
 import { hasCurrentConsent } from "@/lib/data/consent";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { ConsentExit } from "./consent-exit";
@@ -8,14 +9,19 @@ import { ConsentForm } from "./consent-form";
 
 export const dynamic = "force-dynamic";
 
-export default async function ConsentPage() {
+export default async function ConsentPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const next = safeAuthRedirect((await searchParams).next);
   let ownerId: string;
   try {
     ownerId = await getOwnerId();
   } catch {
     redirect("/login");
   }
-  if ((await hasCurrentConsent(ownerId)) === true) redirect("/dashboard");
+  if ((await hasCurrentConsent(ownerId)) === true) redirect(next);
   const user = await getCurrentUser().catch(() => null);
   const email = user?.id === ownerId ? (user.email ?? null) : null;
 
@@ -36,7 +42,7 @@ export default async function ConsentPage() {
         </>
       }
     >
-      <ConsentForm userId={ownerId} />
+      <ConsentForm userId={ownerId} next={next} />
       <ConsentExit userEmail={email} userId={ownerId} />
     </AuthShell>
   );

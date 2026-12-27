@@ -191,6 +191,10 @@ export function LectureView({
     />
   );
 
+  // Without the file there is nothing to play, so the note stays in the page instead of covering it.
+  // Tapping a time brings it back into view.
+  const docked = player.missed || (player.status !== "missing" && player.status !== "error");
+
   return (
     <div>
       <header className="flex flex-wrap items-start gap-3">
@@ -210,6 +214,7 @@ export function LectureView({
           </p>
         </div>
       </header>
+      {!wide && !docked ? <div className="mt-5">{playerBar}</div> : null}
 
       {processing ? (
         <div className="mt-8" role="status">
@@ -434,7 +439,9 @@ export function LectureView({
           />
         </section>
       </div>
-      {wide ? null : <div className="sticky bottom-1 z-20 mt-6 md:bottom-5">{playerBar}</div>}
+      {!wide && docked ? (
+        <div className="sticky bottom-1 z-20 mt-6 md:bottom-5">{playerBar}</div>
+      ) : null}
     </div>
   );
 }
