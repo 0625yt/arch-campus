@@ -494,7 +494,7 @@ detector.check_for_regression({"accuracy": 0.91, "toxicity": 0.40})  # toxicity 
 
 ```python
 from langsmith import Client
-from langsmith.evaluation import evaluate, LangChainStringEvaluator
+from langsmith.evaluation import aevaluate, LangChainStringEvaluator
 
 # Initialize LangSmith client
 client = Client()
@@ -519,7 +519,7 @@ async def target_function(inputs: dict) -> dict:
     result = await your_chain.ainvoke(inputs)
     return {"answer": result}
 
-experiment_results = await evaluate(
+experiment_results = await aevaluate(
     target_function,
     data=dataset.name,
     evaluators=evaluators,

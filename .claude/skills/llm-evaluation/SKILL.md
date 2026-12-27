@@ -76,22 +76,27 @@ from dataclasses import dataclass
 from typing import Callable
 import numpy as np
 
+# Every metric is called with prediction, reference and context, and returns one number.
+# The functions in references/details.md use other argument names, so adapt them here.
 @dataclass
 class Metric:
     name: str
-    fn: Callable
+    fn: Callable[..., float]
 
     @staticmethod
     def accuracy():
-        return Metric("accuracy", calculate_accuracy)
+        return Metric("accuracy", lambda prediction, reference, **_: float(prediction == reference))
 
     @staticmethod
     def bleu():
-        return Metric("bleu", calculate_bleu)
+        return Metric("bleu", lambda prediction, reference, **_: calculate_bleu(reference, prediction))
 
     @staticmethod
     def bertscore():
-        return Metric("bertscore", calculate_bertscore)
+        return Metric(
+            "bertscore",
+            lambda prediction, reference, **_: calculate_bertscore([reference], [prediction])["f1"],
+        )
 
     @staticmethod
     def custom(name: str, fn: Callable):
@@ -125,7 +130,10 @@ suite = EvaluationSuite([
     Metric.accuracy(),
     Metric.bleu(),
     Metric.bertscore(),
-    Metric.custom("groundedness", check_groundedness)
+    Metric.custom(
+        "groundedness",
+        lambda prediction, context, **_: calculate_groundedness(prediction, context),
+    )
 ])
 
 test_cases = [
@@ -146,3 +154,4 @@ Detailed pattern documentation lives in `references/details.md`. Read that file 
 
 ---
 Source: https://github.com/wshobson/agents/tree/6bd882757248cbe78282d8625b61fec169bf3045/plugins/llm-application-dev/skills/llm-evaluation (MIT, commit 6bd882757248cbe78282d8625b61fec169bf3045)
+Local changes: metric adapters in Quick Start, async LangSmith call.
