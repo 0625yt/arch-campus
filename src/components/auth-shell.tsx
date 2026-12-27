@@ -19,7 +19,9 @@ export function AuthShell({
 }) {
   return (
     <main className={s.page} data-arch={arch === "form" ? "form" : arch || undefined}>
-      <Link href="/" className={s.brand} aria-label="arch 첫 화면">
+      {/* No prefetch: for a student who is still signing up, "/" leads to a redirect back to
+          this step, and the router would replay that stored redirect after they finish. */}
+      <Link href="/" prefetch={false} className={s.brand} aria-label="arch 첫 화면">
         <BrandMark size={28} monochrome className="text-accent" />
         <span>arch</span>
       </Link>
