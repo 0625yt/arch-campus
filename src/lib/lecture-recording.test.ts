@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  canReorganize,
   fallbackLectureNotes,
   findEmphasisCandidates,
   formatClock,
@@ -10,6 +11,8 @@ import {
   materialsToPrompt,
   mergeLectureNotes,
   mergeTranscripts,
+  NOTES_FAILED_MESSAGE,
+  NOTES_PARTIAL_MESSAGE,
   normalizeAudioMime,
   parseClock,
   parseTranscriptLines,
@@ -364,5 +367,14 @@ describe("long transcripts", () => {
     expect(merged.summary).toEqual(["1-0", "1-1", "2-0", "2-1", "3-0"]);
     expect(merged.keyConcepts.map((c) => c.term)).toEqual(["스택", "개념 1", "개념 2", "개념 3"]);
     expect(merged.droppedItems).toBe(3);
+  });
+});
+
+describe("canReorganize", () => {
+  it("offers a retry only where organizing again can help", () => {
+    expect(canReorganize(NOTES_PARTIAL_MESSAGE)).toBe(true);
+    expect(canReorganize(NOTES_FAILED_MESSAGE)).toBe(true);
+    expect(canReorganize("녹음 뒷부분 일부가 받아쓰기에서 빠졌을 수 있어요.")).toBe(false);
+    expect(canReorganize(null)).toBe(false);
   });
 });

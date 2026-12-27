@@ -870,3 +870,13 @@ export function normalizeUploadedTranscript(
   const valid = TranscriptSegment.array().safeParse(out);
   return valid.success ? valid.data : null;
 }
+
+/** Saved on a finished recording when organizing the same transcript again can fill what is missing. */
+export const NOTES_FAILED_MESSAGE =
+  "자동 정리를 끝내지 못해 받아쓰기와 강조 표시만 보여 드려요. 다시 정리할 수 있어요.";
+export const NOTES_PARTIAL_MESSAGE =
+  "긴 강의라 일부 구간은 정리하지 못했어요. 다시 정리하면 채울 수 있어요.";
+
+export function canReorganize(message: string | null): boolean {
+  return message === NOTES_FAILED_MESSAGE || message === NOTES_PARTIAL_MESSAGE;
+}

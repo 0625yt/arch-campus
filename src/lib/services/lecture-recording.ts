@@ -44,6 +44,8 @@ import {
   materialsToPrompt,
   mergeLectureNotes,
   mergeTranscripts,
+  NOTES_FAILED_MESSAGE,
+  NOTES_PARTIAL_MESSAGE,
   parseTranscriptLines,
   rankMaterialsForLecture,
   readAudioRetentionDays,
@@ -581,9 +583,9 @@ export async function processLectureRecording(opts: {
       linked_material_ids: organized.materialIds,
       cost_usd: costUsd + organized.costUsd,
       error_message: organized.failed
-        ? "자동 정리를 끝내지 못해 받아쓰기와 강조 표시만 보여 드려요. 다시 정리할 수 있어요."
+        ? NOTES_FAILED_MESSAGE
         : organized.partial
-          ? "긴 강의라 일부 구간은 정리하지 못했어요. 다시 정리하면 채울 수 있어요."
+          ? NOTES_PARTIAL_MESSAGE
           : cutShort
             ? "녹음 뒷부분 일부가 받아쓰기에서 빠졌을 수 있어요. 필요하면 나눠서 다시 올려 주세요."
             : null,

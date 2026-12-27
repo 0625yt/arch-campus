@@ -11,7 +11,7 @@ import { StepRail } from "@/components/step-rail";
 import { clientErrorMessage } from "@/lib/client-error";
 import type { LectureRecordingView } from "@/lib/data/lecture-recordings";
 import { buildHighlights, spokenLength } from "@/lib/lecture-highlights";
-import { formatClock, MAX_LINKED_MATERIALS } from "@/lib/lecture-recording";
+import { canReorganize, formatClock, MAX_LINKED_MATERIALS } from "@/lib/lecture-recording";
 import { deleteLectureAudio } from "@/lib/lecture-store";
 import { LectureHighlightsCard } from "./lecture-highlights-card";
 import { LecturePlayer, useLecturePlayer } from "./lecture-player";
@@ -127,7 +127,7 @@ export function LectureView({
       const res = await fetch(`/api/lectures/${recording.id}/process`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ reorganize: withLinks }),
+        body: JSON.stringify({ reorganize: withLinks || recording.status === "ready" }),
       }).then((r) => r.json());
       if (!res.ok) throw new Error(res.error ?? "다시 정리하지 못했어요.");
       setRecording((prev) => ({
@@ -239,7 +239,8 @@ export function LectureView({
           <span className="mr-auto">
             {message ?? recording.errorMessage ?? "아직 정리를 시작하지 않았어요."}
           </span>
-          {!processing ? (
+          {!processing &&
+          (recording.status !== "ready" || canReorganize(recording.errorMessage)) ? (
             <button
               type="button"
               onClick={() => rerun(false)}
