@@ -678,15 +678,16 @@ export function CalendarBoard({
     const [year, month, day] = focusDate.split("-").map(Number);
     if (scale === "day" || scale === "agenda")
       return year === thisYear ? `${month}월 ${day}일` : `${year % 100}.${month}.${day}`;
-    // Another year shows as a short "27년" prefix; a week across New Year needs none.
-    const yearPrefix = (y: number) => (y === thisYear ? "" : `${y % 100}년 `);
     const startKey = startOfWeekDateKey(focusDate);
     const [startYear, startMonth, startDay] = startKey.split("-").map(Number);
     const [endYear, endMonth, endDay] = addDaysToDateKey(startKey, 6).split("-").map(Number);
     if (startYear !== endYear) return `${startMonth}.${startDay}–${endMonth}.${endDay}`;
+    const end = startMonth === endMonth ? `${endDay}` : `${endMonth}.${endDay}`;
+    // Another year reads "27.1.3–9", like the day view, so the title still fits.
+    if (startYear !== thisYear) return `${startYear % 100}.${startMonth}.${startDay}–${end}`;
     return startMonth === endMonth
-      ? `${yearPrefix(startYear)}${startMonth}월 ${startDay}–${endDay}`
-      : `${yearPrefix(startYear)}${startMonth}.${startDay}–${endMonth}.${endDay}`;
+      ? `${startMonth}월 ${startDay}–${end}`
+      : `${startMonth}.${startDay}–${end}`;
   }, [scale, view, focusDate, todayKey]);
 
   const layerKey = layers.join(",");
