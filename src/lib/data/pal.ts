@@ -1,4 +1,5 @@
 import "server-only";
+import { archStage } from "@/lib/course-arch";
 import { kstDateKey, kstParts } from "@/lib/kst";
 import {
   earnedRewards,
@@ -62,13 +63,9 @@ export async function getPalStats(
     (progressRead ?? getStudyProgress(ownerId)).catch(() => ({})),
   ]);
   const days = new Set((reviews.data ?? []).map((row) => kstDateKey(row.reviewed_at)));
-  const finishedArches = Object.values(progress).filter(
-    (p) =>
-      p.materials > 0 &&
-      p.summarized >= p.materials &&
-      p.quizzes > 0 &&
-      p.dueCards === 0 &&
-      p.retention !== null,
+  // Same rule as the arch the student sees, so "다 쌓음" and the cap always agree.
+  const finishedArches = Object.entries(progress).filter(
+    ([courseId, p]) => archStage(courseId, p) === 4,
   ).length;
   return {
     recordings: recordings.error ? 0 : (recordings.count ?? 0),

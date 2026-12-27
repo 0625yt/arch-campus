@@ -93,7 +93,6 @@ export function PalEditor({
   const [why, setWhy] = useState<PalReward | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const changed = JSON.stringify(pal) !== JSON.stringify(initial);
 
   const set = (patch: Partial<Pal>) => {
     setError(null);
@@ -248,7 +247,7 @@ export function PalEditor({
             type="button"
             className={styles.stone}
             style={archButton("blue") as CSSProperties}
-            disabled={saving || (!changed && !preview)}
+            disabled={saving}
             onClick={save}
           >
             {saving ? "저장하는 중" : "이대로 저장"}
