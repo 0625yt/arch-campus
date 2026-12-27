@@ -1,0 +1,13 @@
+.figure {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+}
+.layer {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  pointer-events: none;
+}

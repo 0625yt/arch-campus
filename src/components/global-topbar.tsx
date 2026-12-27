@@ -13,9 +13,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { BrandMark } from "@/components/brand-mark";
+import { PalFigure } from "@/components/pal-figure";
 import { SearchTrigger } from "@/components/search-trigger";
 import { SoftIndicator, useTappedPath } from "@/components/soft-indicator";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { type Pal, parsePal } from "@/lib/pal";
 import { cn } from "@/lib/utils";
 import styles from "./navigation.module.css";
 
@@ -105,6 +107,7 @@ type Profile = {
   email: string | null;
   department: string | null;
   year: number | null;
+  pal: Pal | null;
 };
 
 /** Desktop and mobile use the same account controls and keyboard behavior. */
@@ -152,17 +155,18 @@ export function ProfileMenu() {
     };
   }, [open]);
 
+  // Read once when the bar mounts: the trigger shows the student's pal, not only the panel.
   useEffect(() => {
-    if (!open || profile) return;
     const controller = new AbortController();
     fetch("/api/profile", { signal: controller.signal })
       .then((response) => (response.ok ? response.json() : null))
       .then((result) => {
-        if (result?.ok && result.profile) setProfile(result.profile);
+        const found = result?.ok ? result.profile : null;
+        if (found) setProfile({ ...found, pal: found.pal ? parsePal(found.pal) : null });
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [open, profile]);
+  }, []);
 
   const name = profile?.displayName || profile?.email?.split("@")[0] || "내 계정";
   const sub = profile?.department
@@ -182,9 +186,15 @@ export function ProfileMenu() {
         aria-controls={open ? panelId : undefined}
         className={styles.profileTrigger}
       >
-        <span aria-hidden className={styles.avatar}>
-          {initial || <UserRound size={17} strokeWidth={1.8} />}
-        </span>
+        {profile?.pal ? (
+          <span aria-hidden className={styles.palAvatar}>
+            <PalFigure pal={profile.pal} small />
+          </span>
+        ) : (
+          <span aria-hidden className={styles.avatar}>
+            {initial || <UserRound size={17} strokeWidth={1.8} />}
+          </span>
+        )}
       </button>
 
       {open && (
@@ -195,13 +205,24 @@ export function ProfileMenu() {
           aria-label="계정 메뉴"
           className={styles.profilePanel}
         >
-          <div className={styles.profileHeader}>
-            <p className={styles.profileName}>{name}</p>
-            <p className={styles.profileMeta}>{sub}</p>
-          </div>
+          <Link
+            ref={firstLinkRef}
+            href="/dashboard/profile"
+            onClick={() => setOpenedOnPath(null)}
+            className={cn(styles.profileHeader, styles.profileHeaderLink)}
+          >
+            {profile?.pal && (
+              <span aria-hidden className={styles.palHeader}>
+                <PalFigure pal={profile.pal} small />
+              </span>
+            )}
+            <span className="min-w-0">
+              <span className={styles.profileName}>{name}</span>
+              <span className={styles.profileMeta}>{sub}</span>
+            </span>
+          </Link>
           <div className={styles.profileLinks}>
             <Link
-              ref={firstLinkRef}
               href="/dashboard/settings"
               onClick={() => setOpenedOnPath(null)}
               className={styles.menuLink}
