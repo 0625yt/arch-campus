@@ -2,42 +2,39 @@ import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_PAL,
-  PAL_FORM_KEYS,
+  PAL_FACE_KEYS,
   PAL_TONE_KEYS,
   type PalDay,
-  palForm,
+  palFace,
   palStill,
   parsePal,
 } from "./pal";
 
 describe("parsePal", () => {
   it("keeps known values and falls back on anything else", () => {
-    expect(parsePal({ form: "star", tone: "mint", face: "wink", auto: false })).toEqual({
-      form: "star",
-      tone: "mint",
+    expect(parsePal({ form: "star", tone: "pink", face: "wink", auto: false })).toEqual({
+      tone: "pink",
       face: "wink",
       auto: false,
     });
-    expect(parsePal({ form: "toString", tone: 3, face: "angry", auto: "no", extra: 1 })).toEqual(
-      DEFAULT_PAL,
-    );
+    expect(parsePal({ tone: "toString", face: 3, auto: "no", extra: 1 })).toEqual(DEFAULT_PAL);
     for (const value of [null, undefined, "arch", 4, []])
       expect(parsePal(value)).toEqual(DEFAULT_PAL);
   });
 });
 
-describe("palForm", () => {
-  const day: PalDay = { form: "clock", line: "" };
+describe("palFace", () => {
+  const day: PalDay = { face: "wow", line: "" };
   it("follows the day only when the student wants it to", () => {
-    expect(palForm(DEFAULT_PAL, day)).toBe("clock");
-    expect(palForm({ ...DEFAULT_PAL, auto: false }, day)).toBe("arch");
-    expect(palForm({ ...DEFAULT_PAL, form: "cloud" }, null)).toBe("cloud");
+    expect(palFace(DEFAULT_PAL, day)).toBe("wow");
+    expect(palFace({ ...DEFAULT_PAL, auto: false }, day)).toBe("half");
+    expect(palFace({ ...DEFAULT_PAL, face: "teary" }, null)).toBe("teary");
   });
 });
 
-it("has a still picture for every form and tone", () => {
-  for (const form of PAL_FORM_KEYS)
+it("has a still picture for every face and tone", () => {
+  for (const face of PAL_FACE_KEYS)
     for (const tone of PAL_TONE_KEYS)
       for (const small of [false, true])
-        expect(existsSync(`public${palStill(form, tone, small)}`), `${form} ${tone}`).toBe(true);
+        expect(existsSync(`public${palStill(face, tone, small)}`), `${face} ${tone}`).toBe(true);
 });

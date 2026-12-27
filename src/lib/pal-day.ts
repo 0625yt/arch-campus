@@ -7,7 +7,7 @@ import type { PalDay } from "./pal";
 const HOUR_MS = 60 * 60 * 1000;
 /** An exam this many days away (or closer) counts as exam season. */
 const EXAM_DAYS = 3;
-/** Reviewing this many days in a row lights the flame. */
+/** Reviewing this many days in a row makes it proud. */
 const STREAK_DAYS = 3;
 /** How far back reviews are read; a streak past this is not counted exactly. */
 export const STREAK_LOOKBACK = 14;
@@ -59,7 +59,7 @@ export interface PalDayInput {
 
 /**
  * Picks the one thing the day is about, the most pressing first. Null when nothing stands out:
- * the pal then keeps the form the student chose.
+ * the pal then keeps the face the student chose.
  */
 export function readPalDay(input: PalDayInput): PalDay | null {
   const { now, slots, streak } = input;
@@ -67,7 +67,7 @@ export function readPalDay(input: PalDayInput): PalDay | null {
   const today = kstDateKey(now);
 
   const inClass = slots.find((s) => minute >= s.startMinute && minute < s.endMinute);
-  if (inClass) return { form: "phones", line: `지금은 ${inClass.courseName} 수업 시간이에요.` };
+  if (inClass) return { face: "open", line: `지금은 ${inClass.courseName} 수업 시간이에요.` };
 
   const ahead = input.events
     .filter((e) => e.kind !== "class" && e.kind !== "etc")
@@ -97,15 +97,15 @@ export function readPalDay(input: PalDayInput): PalDay | null {
       : exam.days === 0
         ? "오늘이에요"
         : `${exam.days}일 남았어요`;
-    return { form: "coffee", line: `${exam.title}, ${when}.` };
+    return { face: "cross", line: `${exam.title}, ${when}.` };
   }
-  if (due) return { form: "clock", line: `${due.title}, ${dueWhen(due)}.` };
+  if (due) return { face: "wow", line: `${due.title}, ${dueWhen(due)}.` };
 
   const next = slots.find((s) => s.startMinute > minute);
   const before = slots.some((s) => s.endMinute <= minute);
   if (next && before && next.startMinute - minute >= MIN_GAP_MIN)
     return {
-      form: "toast",
+      face: "wink",
       line: `다음 수업까지 ${formatSpan(next.startMinute - minute)} 비어 있어요.`,
     };
 
@@ -113,7 +113,7 @@ export function readPalDay(input: PalDayInput): PalDay | null {
   const allOver = !next && plans.every((e) => !e.allDay && planEnd(e) <= now.getTime());
   if (input.reviewedToday && input.dueNow === 0 && allOver)
     return {
-      form: "star",
+      face: "smile",
       line:
         slots.length || plans.length
           ? "오늘 일정과 복습을 다 마쳤어요."
@@ -121,11 +121,11 @@ export function readPalDay(input: PalDayInput): PalDay | null {
     };
   if (input.reviewedToday && streak >= STREAK_DAYS)
     return {
-      form: "flame",
+      face: "love",
       line: `${streak > STREAK_LOOKBACK ? "2주 넘게" : `${streak}일째`} 이어서 복습하고 있어요.`,
     };
   if (!slots.length && !plans.length)
-    return { form: "cloud", line: "오늘은 일정이 없는 날이에요." };
+    return { face: "sleepy", line: "오늘은 일정이 없는 날이에요." };
   return null;
 }
 

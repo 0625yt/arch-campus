@@ -1,36 +1,21 @@
 /**
- * The profile pal: a soft squishy friend that melts and turns into whatever the student's day is.
- * It is drawn live by src/components/pal; still pictures (public/pal) come from
- * scripts/arch/pal-stills.mjs, so names here must match those files.
+ * The profile pal: 몽글이, one soft squishy friend whose whole body pulls the face the student
+ * picked, or the one their day asks for. It is drawn live by src/components/pal; still pictures
+ * (public/pal) come from scripts/arch/pal-stills.mjs, so names here must match those files.
  */
 
-export type PalForm = "arch" | "coffee" | "clock" | "phones" | "flame" | "toast" | "cloud" | "star";
 export type PalFace =
   | "half"
   | "open"
   | "smile"
   | "sleepy"
   | "wink"
-  | "wow"
-  | "cross"
   | "teary"
-  | "love";
+  | "cross"
+  | "love"
+  | "wow";
 
-/**
- * `when` is the part of a student's day each form stands for; `face` is how it feels about it,
- * shown while the student leaves the face to the pal.
- */
-export const PAL_FORMS: Record<PalForm, { name: string; when: string; face: PalFace }> = {
-  arch: { name: "몽글이", when: "평소", face: "half" },
-  coffee: { name: "커피", when: "시험 기간", face: "cross" },
-  clock: { name: "알람시계", when: "마감 임박", face: "wow" },
-  phones: { name: "헤드폰", when: "강의 중", face: "half" },
-  flame: { name: "불꽃", when: "복습 연속", face: "wink" },
-  toast: { name: "식빵", when: "공강", face: "sleepy" },
-  cloud: { name: "구름", when: "쉬는 날", face: "sleepy" },
-  star: { name: "별", when: "다 했을 때", face: "smile" },
-};
-
+export const PAL_NAME = "몽글이";
 export const PAL_FACES: Record<PalFace, string> = {
   half: "심드렁",
   open: "또롱",
@@ -38,10 +23,20 @@ export const PAL_FACES: Record<PalFace, string> = {
   sleepy: "꾸벅",
   wink: "찡긋",
   teary: "울먹",
-  wow: "깜짝",
   cross: "불끈",
   love: "반함",
+  wow: "깜짝",
 };
+/** The parts of a student's day that change its face, in the order a day might go. */
+export const PAL_DAYS = [
+  { face: "open", when: "강의 중" },
+  { face: "wink", when: "공강" },
+  { face: "cross", when: "시험 기간" },
+  { face: "wow", when: "마감 임박" },
+  { face: "love", when: "복습 연속" },
+  { face: "smile", when: "다 했을 때" },
+  { face: "sleepy", when: "쉬는 날" },
+] as const satisfies readonly { face: PalFace; when: string }[];
 
 export type PalTone = "mint" | "pink" | "yellow" | "green" | "purple" | "blue";
 
@@ -56,24 +51,23 @@ export const PAL_TONES: Record<PalTone, { name: string; colors: PalColors }> = {
   blue: { name: "하늘", colors: ["#BFE9FF", "#A0D0FF", "#83A5FE"] },
 };
 
-export const PAL_FORM_KEYS = Object.keys(PAL_FORMS) as PalForm[];
 export const PAL_TONE_KEYS = Object.keys(PAL_TONES) as PalTone[];
 
 export const PAL_FACE_KEYS = Object.keys(PAL_FACES) as PalFace[];
+/** What a student can pick. The startled face is for a poke and for deadlines. */
+export const PAL_FACE_PICKS = PAL_FACE_KEYS.filter((face) => face !== "wow");
 
 export interface Pal {
-  /** What it looks like when the day asks for nothing else. */
-  form: PalForm;
   tone: PalTone;
-  /** Always this face, or null to let each form wear its own. */
-  face: PalFace | null;
-  /** Let the day change the form (see pal-day.ts). */
+  /** The face it wears when the day asks for nothing else. */
+  face: PalFace;
+  /** Let the day change the face (see pal-day.ts). */
   auto: boolean;
 }
 
-export const DEFAULT_PAL: Pal = { form: "arch", tone: "mint", face: null, auto: true };
+export const DEFAULT_PAL: Pal = { tone: "mint", face: "half", auto: true };
 
-function pick<T extends string, F>(table: Record<T, unknown>, value: unknown, fallback: F): T | F {
+function pick<T extends string>(table: Record<T, unknown>, value: unknown, fallback: T): T {
   return typeof value === "string" && Object.hasOwn(table, value) ? (value as T) : fallback;
 }
 
@@ -81,25 +75,24 @@ function pick<T extends string, F>(table: Record<T, unknown>, value: unknown, fa
 export function parsePal(value: unknown): Pal {
   const raw = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
   return {
-    form: pick(PAL_FORMS, raw.form, DEFAULT_PAL.form),
     tone: pick(PAL_TONES, raw.tone, DEFAULT_PAL.tone),
     face: pick(PAL_FACES, raw.face, DEFAULT_PAL.face),
     auto: typeof raw.auto === "boolean" ? raw.auto : DEFAULT_PAL.auto,
   };
 }
 
-/** What the day turns the pal into, and one sentence that says why. */
+/** The face the day puts on the pal, and one sentence that says why. */
 export interface PalDay {
-  form: PalForm;
+  face: PalFace;
   line: string;
 }
 
-export function palForm(pal: Pal, day: PalDay | null): PalForm {
-  return pal.auto && day ? day.form : pal.form;
+export function palFace(pal: Pal, day: PalDay | null): PalFace {
+  return pal.auto && day ? day.face : pal.face;
 }
 
-export function palStill(form: PalForm, tone: PalTone, small = false): string {
-  return `/pal/${form}-${tone}${small ? "-s" : ""}.webp`;
+export function palStill(face: PalFace, tone: PalTone, small = false): string {
+  return `/pal/${face}-${tone}${small ? "-s" : ""}.webp`;
 }
 
 /** Fired on window after a save, so the account button reads the new pal without a reload. */

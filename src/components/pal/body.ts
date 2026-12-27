@@ -1,8 +1,8 @@
-import type { PalForm } from "@/lib/pal";
-import { clamp, type Face, type Field, FORMS, mix, PUDDLE } from "./forms";
+import type { PalFace } from "@/lib/pal";
+import { clamp, type Face, type Field, fieldOf, mix, POSES, PUDDLE, PUDDLE_FACE } from "./forms";
 import { unit, type Vec3 } from "./vec";
 
-const G = { x0: -1.24, y0: -0.96, z0: -0.12, s: 0.036, nx: 70, ny: 54, nz: 62 };
+const G = { x0: -1.35, y0: -0.96, z0: -0.12, s: 0.036, nx: 76, ny: 54, nz: 62 };
 const SIZE = G.nx * G.ny * G.nz,
   row = G.nx,
   floor2 = G.nx * G.ny;
@@ -14,11 +14,11 @@ const sample = (field: Field): Float32Array => {
       for (let i = 0; i < G.nx; i++) f[o++] = field(G.x0 + i * G.s, G.y0 + j * G.s, G.z0 + k * G.s);
   return f;
 };
-type GridName = PalForm | "puddle";
-const grids: Partial<Record<GridName, Float32Array>> = {};
-/** Sampled once per form and kept: about 940 KB each. */
-export function gridOf(name: GridName): Float32Array {
-  grids[name] ??= sample(name === "puddle" ? PUDDLE : FORMS[name].field);
+export type Shape = PalFace | "puddle";
+const grids: Partial<Record<Shape, Float32Array>> = {};
+/** Sampled once per pose and kept: about 1 MB each. */
+export function gridOf(name: Shape): Float32Array {
+  grids[name] ??= sample(name === "puddle" ? PUDDLE : fieldOf(POSES[name]));
   return grids[name];
 }
 
@@ -42,44 +42,48 @@ function look(f: Float32Array, x: number, y: number, z: number): number {
   return v;
 }
 
-const PUDDLE_FACE: Face = { eye: 0.3, gap: 0.215, size: 0.1 };
 const MAX_POINTS = 24000;
 /** The pal's skin: a mesh rebuilt from the grid whenever the shape changes. */
 export class Body {
   readonly f = new Float32Array(SIZE);
+  private readonly old = new Float32Array(SIZE);
+  private oldFace: Face = PUDDLE_FACE;
   private readonly cell = new Int32Array(SIZE);
   readonly p = new Float32Array(3 * MAX_POINTS);
   readonly n = new Float32Array(3 * MAX_POINTS);
   /** How open the space in front of each point is, 0 in a crease to 1. */
   readonly open = new Float32Array(MAX_POINTS);
   readonly tris = new Uint16Array(150000);
-  face: Face = { eye: 0, gap: 0, size: 0 };
+  face: Face = PUDDLE_FACE;
   count = 0;
   edge = 0;
   version = 0;
 
-  constructor(form: PalForm) {
-    this.set(form);
+  constructor(shape: Shape) {
+    this.set(shape);
   }
-  set(form: PalForm) {
-    const { eye, gap, size } = FORMS[form];
-    this.f.set(gridOf(form));
-    this.face = { eye, gap, size };
+  set(shape: Shape) {
+    this.f.set(gridOf(shape));
+    this.face = shape === "puddle" ? PUDDLE_FACE : POSES[shape];
     this.build();
   }
-  /** t runs 0 to 1: down into a puddle, then up as the next form. */
-  blend(from: PalForm, to: PalForm, t: number) {
-    const a = gridOf(from),
-      b = gridOf(to),
-      m = gridOf("puddle"),
-      low = Math.sin(Math.PI * t) ** 0.8 * 0.88,
-      s = t * t * (3 - 2 * t),
-      wa = (1 - low) * (1 - s),
-      wb = (1 - low) * s,
-      { f } = this;
-    for (let i = 0; i < SIZE; i++) f[i] = a[i] * wa + b[i] * wb + m[i] * low;
-    for (const k of ["eye", "gap", "size"] as const)
-      this.face[k] = mix(mix(FORMS[from][k], FORMS[to][k], s), PUDDLE_FACE[k], low);
+  /** Remembers how it looks right now, as the start of the next flow(). */
+  hold() {
+    this.old.set(this.f);
+    this.oldFace = this.face;
+  }
+  /** From what hold() kept to `shape`, k from 0 to 1. */
+  flow(shape: Shape, k: number) {
+    const to = gridOf(shape),
+      face = shape === "puddle" ? PUDDLE_FACE : POSES[shape],
+      { f, old, oldFace } = this;
+    for (let i = 0; i < SIZE; i++) f[i] = old[i] + (to[i] - old[i]) * k;
+    this.face = {
+      eye: mix(oldFace.eye, face.eye, k),
+      gap: mix(oldFace.gap, face.gap, k),
+      size: mix(oldFace.size, face.size, k),
+      tall: mix(oldFace.tall, face.tall, k),
+    };
     this.build();
   }
   private build() {
@@ -215,7 +219,7 @@ export class Body {
       const x = o[0] + d[0] * t,
         y = o[1] + d[1] * t,
         z = o[2] + d[2] * t;
-      const away = Math.max(Math.abs(x) - 1.22, Math.abs(y) - 0.92, z - 2.05, -0.1 - z);
+      const away = Math.max(Math.abs(x) - 1.32, Math.abs(y) - 0.92, z - 2.05, -0.1 - z);
       const v = away > 0 ? away + 0.02 : look(this.f, x, y, z);
       if (v < 0.004) return [x, y, z];
       t += Math.max(0.006, v * 0.7);

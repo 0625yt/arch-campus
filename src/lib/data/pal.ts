@@ -76,8 +76,8 @@ async function countReviews(ownerId: string, dateKey: string): Promise<number> {
 }
 
 /**
- * What the student's day turns the pal into. Null when nothing stands out or a read failed, so
- * the pal keeps its chosen form instead of claiming something about the day that may be wrong.
+ * The face the student's day puts on the pal. Null when nothing stands out or a read failed, so
+ * the pal keeps its chosen face instead of claiming something about the day that may be wrong.
  */
 export async function getPalDay(ownerId: string, now = new Date()): Promise<PalDay | null> {
   const today = kstDateKey(now);
@@ -101,8 +101,8 @@ export async function getPalDay(ownerId: string, now = new Date()): Promise<PalD
     const slots = classesOn(today, weekly, events);
     const input = { now, slots, events, reviewedToday: reviews > 0, dueNow: due.count ?? 0 };
     const day = readPalDay({ ...input, streak: 0 });
-    // Only a quiet day can turn into the flame, so count back through the days only then.
-    if (reviews === 0 || (day && day.form !== "cloud")) return day;
+    // Only a quiet day can turn into a review streak, so count back through the days only then.
+    if (reviews === 0 || (day && day.face !== "sleepy")) return day;
     return readPalDay({ ...input, streak: await readStreak(ownerId, today) });
   } catch (error) {
     logServerError("[pal] day read failed", error instanceof Error ? error.message : String(error));

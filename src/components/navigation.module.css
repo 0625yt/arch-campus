@@ -10,6 +10,10 @@
   background: var(--color-bg);
   backdrop-filter: none;
 }
+/* On the profile the pal's colour runs up behind the bar. */
+body:has([data-pal-wash]) .topbar {
+  background: transparent;
+}
 
 .desktopInner {
   display: grid;

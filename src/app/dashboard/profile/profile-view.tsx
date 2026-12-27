@@ -4,8 +4,9 @@ import type { CSSProperties } from "react";
 import { CourseArch } from "@/components/course-arch";
 import { PalPicture } from "@/components/pal/pal-picture";
 import { type ArchStage, archButton } from "@/lib/course-arch";
-import { PAL_FORM_KEYS, PAL_FORMS, type Pal, type PalDay, palForm } from "@/lib/pal";
+import { PAL_DAYS, type Pal, type PalDay } from "@/lib/pal";
 import { PalHero } from "./pal-hero";
+import { PalWash } from "./pal-wash";
 import styles from "./profile.module.css";
 
 export interface ProfileArch {
@@ -39,15 +40,15 @@ export function ProfileView({
   arches: ProfileArch[] | null;
   editHref?: string;
 }) {
-  const now = palForm(pal, day);
   const line = arches && archLine(arches);
   return (
     <div className={styles.profile}>
+      <PalWash tone={pal.tone} />
       <div className={styles.heroSide}>
+        {pal.auto && day && <p className={styles.bubble}>{day.line}</p>}
         <PalHero name={name} pal={pal} day={day} />
         <h1 className={styles.name}>{name}</h1>
         {meta && <p className={styles.meta}>{meta}</p>}
-        {pal.auto && day && <p className={styles.mood}>{day.line}</p>}
         <Link href={editHref} className={styles.stone} style={archButton("blue") as CSSProperties}>
           꾸미기
         </Link>
@@ -84,23 +85,13 @@ export function ProfileView({
 
         {pal.auto && (
           <section>
-            <h2 className={styles.h2}>이럴 때 변해요</h2>
-            <p className={styles.lead}>시간표와 마감, 복습 기록을 보고 스스로 변신해요.</p>
-            <ul className={styles.forms}>
-              {PAL_FORM_KEYS.filter((form) => form !== "arch").map((form) => (
-                <li
-                  key={form}
-                  className={styles.form}
-                  aria-current={(day && form === now) || undefined}
-                >
-                  <PalPicture
-                    form={form}
-                    tone={pal.tone}
-                    face={pal.face}
-                    small
-                    className={styles.formPic}
-                  />
-                  {PAL_FORMS[form].when}
+            <h2 className={styles.h2}>이럴 때 표정이 바뀌어요</h2>
+            <p className={styles.lead}>시간표와 마감, 복습 기록을 보고 스스로 바꿔요.</p>
+            <ul className={styles.days}>
+              {PAL_DAYS.map(({ face, when }) => (
+                <li key={face} aria-current={day?.face === face || undefined}>
+                  <PalPicture tone={pal.tone} face={face} small className={styles.dayPic} />
+                  {when}
                 </li>
               ))}
             </ul>

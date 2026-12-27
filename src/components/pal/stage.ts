@@ -1,20 +1,21 @@
 import { PAL_FACE_KEYS, type PalColors, type PalFace } from "@/lib/pal";
 import type { Body } from "./body";
-import { EYE_INK, EYE_LINE, EYES } from "./faces";
+import { EYE_LINE, EYES, INK } from "./faces";
 import { BODY, FLOOR, FLOOR_VERT, VERT } from "./shaders";
 import { cross, dot, mul, sub, unit, type Vec3 } from "./vec";
 
 export interface PalLook {
   tone: PalColors;
-  /** Null draws no eyes: still pictures get theirs on top. */
-  face: PalFace | null;
+  /** Whose eyes to draw; the body keeps its own shape. */
+  face: PalFace;
+  /** How open the eyes are, 0 to 1. */
+  lid?: number;
   dark?: boolean;
   /** Stretch, then lean in x and y. */
   wob?: Vec3;
   /** Where a finger presses, and how deep. */
   poke?: [number, number, number, number];
   pokeDir?: Vec3;
-  spin?: number;
   gaze?: [number, number];
 }
 
@@ -50,8 +51,8 @@ const REST = {
   wob: [0, 0, 0] as Vec3,
   poke: [0, 0, 0, 0] as [number, number, number, number],
   pokeDir: [0, 1, 0] as Vec3,
-  spin: 0,
   gaze: [0, 0] as [number, number],
+  lid: 1,
   dark: false,
 };
 /** Where the pal is seen from when nobody turns it. The still pictures use the same view. */
@@ -170,13 +171,16 @@ export class Stage {
     sheet.height = cell * PAL_FACE_KEYS.length;
     pen.lineCap = "round";
     pen.lineWidth = EYE_LINE;
-    pen.strokeStyle = EYE_INK;
+    const ink = pen.createRadialGradient(-0.4, -0.7, 0, -0.4, -0.7, 1.7);
+    ink.addColorStop(0, INK[0]);
+    ink.addColorStop(1, INK[1]);
+    pen.strokeStyle = INK[1];
     PAL_FACE_KEYS.forEach((face, row) => {
-      EYES[face].forEach(({ ink, paint, line, light }, side) => {
+      EYES[face].forEach(({ ink: shape, paint, line, light }, side) => {
         const u = cell / 3.2;
         pen.setTransform(u, 0, 0, u, (side + 0.5) * cell, (row + 0.5) * cell);
-        pen.fillStyle = EYE_INK;
-        if (ink) pen.fill(new Path2D(ink));
+        pen.fillStyle = ink;
+        if (shape) pen.fill(new Path2D(shape));
         for (const [path, color] of paint ?? []) {
           pen.fillStyle = color;
           pen.fill(new Path2D(path));
@@ -331,11 +335,12 @@ export class Stage {
     gl.uniform3fv(at.wob, L.wob);
     gl.uniform4fv(at.poke, L.poke);
     gl.uniform3fv(at.pokeDir, L.pokeDir);
-    gl.uniform1f(at.spin, L.spin);
     gl.uniform3fv(at.top, top);
     gl.uniform3fv(at.waist, waist);
     gl.uniform3fv(at.low, low);
-    gl.uniform1f(at.faceRow, L.face ? PAL_FACE_KEYS.indexOf(L.face) : -1);
+    gl.uniform1f(at.faceRow, PAL_FACE_KEYS.indexOf(L.face));
+    gl.uniform1f(at.lid, Math.max(0.07, L.lid));
+    gl.uniform1f(at.tall, body.face.tall);
     gl.uniform1f(at.eyeSize, size);
     const shift = [L.gaze[0] * gap * 0.28, L.gaze[1] * gap * 0.28];
     gl.uniform3fv(
@@ -358,25 +363,6 @@ export class Stage {
     gl.disable(gl.CULL_FACE);
     gl.disable(gl.BLEND);
     gl.bindVertexArray(null);
-  }
-  /** Where the eyes land on the picture, 0 to 1 from the top left: middle, then right and down. */
-  eyeSpots(body: Body): number[][] {
-    const { cam } = this;
-    if (!cam) return [];
-    const { x, y, z, eye, f, fit, aspect } = cam;
-    const to = (p: Vec3) => {
-      const d = sub(p, eye),
-        k = (f * fit) / -dot(d, z);
-      return [(1 + (dot(d, x) * k) / aspect) / 2, (1 - dot(d, y) * k) / 2];
-    };
-    const { size } = body.face;
-    return seatsOf(body).map((s) => {
-      const move = (a: Vec3, k: number) => s.o.map((v, i) => v + a[i] * k) as Vec3;
-      const [cx, cy] = to(s.o),
-        [rx, ry] = to(move(s.x, size)),
-        [dx, dy] = to(move(s.z, -size));
-      return [cx, cy, rx - cx, ry - cy, dx - cx, dy - cy].map((v) => Math.round(v * 1e4) / 1e4);
-    });
   }
 }
 

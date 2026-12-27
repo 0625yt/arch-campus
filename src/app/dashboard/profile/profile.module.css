@@ -27,11 +27,6 @@
   color: var(--color-sub);
   font-size: 15px;
 }
-.mood {
-  margin: 12px 0 0;
-  font-size: 15px;
-  color: var(--color-fg-muted);
-}
 .stone {
   display: inline-flex;
   align-items: center;
@@ -100,36 +95,29 @@
   color: var(--color-sub);
   font-size: 12px;
 }
-.forms {
+.days {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: 14px 6px;
   margin: 0;
   padding: 0;
   list-style: "";
 }
-.form {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 100%;
+.days li {
   min-width: 0;
-  padding: 4px 2px 10px;
-  border-radius: 20px;
-  background: var(--color-group);
+  color: var(--color-sub);
   font-size: 13px;
-  font-weight: 550;
   line-height: 1.3;
   text-align: center;
   word-break: keep-all;
 }
-.form[aria-current],
-.form[aria-pressed="true"] {
-  background: color-mix(in oklab, var(--color-action) 26%, var(--color-bg));
-  box-shadow: inset 0 0 0 2px var(--color-action);
+.days li[aria-current] {
+  color: var(--color-fg);
+  font-weight: 650;
 }
-.formPic {
-  width: min(100%, 84px);
+.dayPic {
+  width: min(100%, 92px);
+  margin: 0 auto -4px;
 }
 .links {
   display: flex;
@@ -169,26 +157,111 @@
   }
 }
 
+/* The pal's colour fills the top of the screen and fades into the page. */
+.wash {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: min(74vh, 640px);
+  background:
+    radial-gradient(
+      90% 60% at 50% 46%,
+      color-mix(in srgb, var(--color-bg) 78%, transparent),
+      transparent
+    ),
+    linear-gradient(
+      165deg,
+      color-mix(in oklab, var(--top) 78%, var(--color-bg)),
+      color-mix(in oklab, var(--mid) 72%, var(--color-bg)) 45%,
+      color-mix(in oklab, var(--low) 52%, var(--color-bg))
+    );
+  mask-image: linear-gradient(#000 42%, transparent);
+  pointer-events: none;
+}
+:root[data-theme="dark"] .wash {
+  opacity: 0.38;
+}
+/* White things that float on the colour. */
+.bubble,
+.round,
+.tag,
+.sheet {
+  background: var(--color-bg);
+}
+:root[data-theme="dark"] :is(.bubble, .round:not(.save), .tag, .sheet) {
+  background: var(--color-group);
+}
+:root[data-theme="dark"] .sheet :is(.toggle, .face[aria-pressed="true"]) {
+  background: color-mix(in oklab, var(--color-fg) 9%, var(--color-group));
+}
+/* What the day is about, said by the pal. */
+.bubble {
+  position: relative;
+  z-index: 1;
+  max-width: 100%;
+  margin: 10px 0 0;
+  padding: 11px 18px;
+  border-radius: 20px;
+  box-shadow: 0 6px 20px rgb(30 40 90 / 0.08);
+  font-size: 15px;
+  font-weight: 550;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.bubble::after {
+  content: "";
+  position: absolute;
+  bottom: -5px;
+  left: calc(50% - 7px);
+  width: 14px;
+  height: 14px;
+  border-radius: 0 0 5px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+
 /* Editor */
 .editor {
   display: grid;
-  gap: 0;
 }
 .editorTop {
+  position: sticky;
+  top: 8px;
+  z-index: 3;
   display: flex;
   justify-content: space-between;
   grid-column: 1 / -1;
 }
-.quiet {
+.round {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  font-size: 16px;
-  font-weight: 550;
-  color: var(--color-fg);
+  justify-content: center;
+  min-width: 46px;
+  min-height: 46px;
+  padding: 0 11px;
+  border-radius: 23px;
+  box-shadow: 0 4px 16px rgb(30 40 90 / 0.08);
+  font-size: 15px;
+  font-weight: 600;
 }
-.editorTop .quiet:first-child {
+.save {
+  min-width: 84px;
+  background: linear-gradient(var(--fill), color-mix(in oklab, var(--fill), black 7%));
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 650;
+}
+.save:disabled {
+  opacity: 0.6;
+}
+.reset {
+  display: block;
+  min-height: 44px;
+  margin: 6px auto 0;
+  padding: 0 20px;
   color: var(--color-sub);
+  font-size: 15px;
 }
 .editorStage {
   display: flex;
@@ -196,77 +269,74 @@
   align-items: center;
 }
 .editorPal {
-  width: min(300px, 70vw);
-  margin: -20px 0 -26px;
+  width: min(400px, 100%);
 }
-.editorLine {
-  min-height: 24px;
-  margin: 0 0 6px;
-  color: var(--color-sub);
-  font-size: 15px;
+.tag {
+  position: relative;
+  min-width: 84px;
+  margin: 0;
+  padding: 8px 20px;
+  border-radius: 20px;
+  box-shadow: 0 4px 16px rgb(30 40 90 / 0.08);
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
   text-align: center;
 }
-.editorPanel {
+.sheet {
   min-width: 0;
+  padding: 22px 20px 14px;
+  border-radius: 32px;
+  box-shadow: 0 -6px 30px rgb(30 40 90 / 0.07);
 }
 .group {
   min-width: 0;
-  margin: 16px 0 0;
+  margin: 0 0 12px;
   padding: 0;
   border: 0;
-}
-.group legend {
-  margin-bottom: 8px;
-  padding: 0;
-  font-size: 15px;
-  font-weight: 650;
 }
 .tones {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px;
 }
 .tone {
-  min-height: 44px;
-  border-radius: 16px;
-  background: linear-gradient(to bottom, var(--top), var(--mid) 50%, var(--low));
+  min-height: 48px;
+  border-radius: 20px;
+  background: linear-gradient(160deg, var(--top), var(--mid) 48%, var(--low));
+  transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 .tone[aria-pressed="true"] {
-  outline: 2.5px solid var(--color-action);
-  outline-offset: 2px;
+  outline: 3px solid var(--color-fg);
+  outline-offset: 3px;
 }
 .faces {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
 }
 .face {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
   min-width: 0;
-  padding: 6px 6px 8px;
-  border-radius: 18px;
-  background: var(--color-group);
-  font-size: 13px;
+  padding: 2px 0 10px;
+  border-radius: 24px;
+  color: var(--color-sub);
+  font-size: 14px;
   font-weight: 550;
   line-height: 1.3;
+  transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.tone:active,
+.face:active {
+  transform: scale(0.94);
 }
 .face[aria-pressed="true"] {
-  background: color-mix(in oklab, var(--color-action) 26%, var(--color-bg));
-  box-shadow: inset 0 0 0 2px var(--color-action);
+  background: var(--color-group);
+  color: var(--color-fg);
+  font-weight: 650;
 }
-.eyes {
+.facePic {
   width: 100%;
-  height: 40px;
-  padding: 9px 4px;
-  border-radius: 13px;
-  background: linear-gradient(
-    to bottom,
-    var(--top),
-    color-mix(in oklab, var(--top), var(--low) 60%)
-  );
+  margin-bottom: -4px;
 }
 .toggle {
   display: flex;
@@ -274,7 +344,6 @@
   justify-content: space-between;
   gap: 14px;
   width: 100%;
-  margin-top: 12px;
   padding: 14px 16px;
   border-radius: 22px;
   background: var(--color-group);
@@ -323,24 +392,19 @@
   color: var(--color-danger, #d93b3b);
   font-size: 14px;
 }
-.saveBar {
-  position: sticky;
-  bottom: 0;
-  margin: 8px -20px 0;
-  padding: 10px 20px calc(14px + env(safe-area-inset-bottom));
-  background: var(--color-bg);
-}
-.saveBar .stone {
-  max-width: none;
-  margin-top: 0;
-}
 @media (max-width: 767px) {
-  /* The tab bar floats over the lower part of the save bar on phones. */
-  .saveBar {
-    padding-bottom: calc(86px + env(safe-area-inset-bottom));
-  }
   .editorPal {
-    width: min(260px, 62vw);
+    width: min(300px, 74vw);
+    margin: -44px 0 -34px;
+  }
+  .tag {
+    margin-bottom: 16px;
+  }
+  /* A sheet that runs to the edges and off the bottom of the screen. */
+  .sheet {
+    margin: 0 -20px calc(-180px - env(safe-area-inset-bottom));
+    padding-bottom: calc(188px + env(safe-area-inset-bottom));
+    border-radius: 32px 32px 0 0;
   }
 }
 
@@ -350,22 +414,24 @@
     column-gap: 48px;
     align-items: start;
   }
+  .editorTop {
+    position: static;
+    margin-bottom: 20px;
+  }
   .editorStage {
     position: sticky;
     top: 96px;
   }
-  .editorPal {
-    width: min(420px, 100%);
-  }
-  .saveBar {
-    margin: 8px 0 0;
-    padding: 10px 0 20px;
+  .sheet {
+    padding: 30px 28px 18px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .switch,
-  .switch::after {
+  .switch::after,
+  .tone,
+  .face {
     transition: none;
   }
 }

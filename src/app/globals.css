@@ -305,6 +305,10 @@ html[data-theme="dark"] {
 .dashboard-canvas {
   background: var(--color-bg);
 }
+/* The profile's wash of colour lies behind the page and its top bar. */
+body:has([data-pal-wash]) .dashboard-canvas {
+  background: transparent;
+}
 @layer components {
   .glass-card {
     border-radius: 24px;
@@ -899,6 +903,10 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+}
+/* Keeps the profile's wash of colour above the page background. */
+body:has([data-pal-wash]) {
+  isolation: isolate;
 }
 
 /* 가변폰트 weight 유틸 — Tailwind의 font-weight 대신 사용 가능.

@@ -1,28 +1,29 @@
 "use client";
 
+import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
-import { PalEyes, PalPicture } from "@/components/pal/pal-picture";
+import { type CSSProperties, useCallback, useEffect, useState } from "react";
+import { PalPicture } from "@/components/pal/pal-picture";
 import { PalStage } from "@/components/pal/pal-stage";
 import { archButton } from "@/lib/course-arch";
 import {
   DEFAULT_PAL,
-  PAL_FACE_KEYS,
+  PAL_DAYS,
+  PAL_FACE_PICKS,
   PAL_FACES,
-  PAL_FORM_KEYS,
-  PAL_FORMS,
   PAL_SAVED_EVENT,
   PAL_TONE_KEYS,
   PAL_TONES,
   type Pal,
-  type PalForm,
+  type PalFace,
 } from "@/lib/pal";
+import { cn } from "@/lib/utils";
+import { PalWash } from "../pal-wash";
 import styles from "../profile.module.css";
 
-/** A made-up day, so a student sees what turning the change on does. */
-const SAMPLE_DAY: PalForm[] = ["phones", "toast", "coffee", "clock", "flame", "star"];
-const SAMPLE_STEP_MS = 2400;
+/** How long each part of the sample day stays when the change is turned on. */
+const SAMPLE_STEP_MS = 1700;
 
 export function PalEditor({
   name,
@@ -38,14 +39,13 @@ export function PalEditor({
   const [pal, setPal] = useState(initial);
   /** Which step of the sample day is showing, if any. */
   const [step, setStep] = useState<number | null>(null);
-  const stage = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (step === null) return;
     const timer = setTimeout(
-      () => setStep(step + 1 < SAMPLE_DAY.length ? step + 1 : null),
+      () => setStep(step + 1 < PAL_DAYS.length ? step + 1 : null),
       SAMPLE_STEP_MS,
     );
     return () => clearTimeout(timer);
@@ -59,16 +59,14 @@ export function PalEditor({
   const next = useCallback(() => {
     setStep(null);
     setPal((current) => {
-      const at = PAL_FORM_KEYS.indexOf(current.form);
-      return { ...current, form: PAL_FORM_KEYS[(at + 1) % PAL_FORM_KEYS.length] };
+      const at = (PAL_FACE_PICKS as PalFace[]).indexOf(current.face);
+      return { ...current, face: PAL_FACE_PICKS[(at + 1) % PAL_FACE_PICKS.length] };
     });
   }, []);
 
   async function save() {
     if (preview) {
-      router.push(
-        `/dev/profile-preview?form=${pal.form}&tone=${pal.tone}${pal.face ? `&face=${pal.face}` : ""}`,
-      );
+      router.push(`/dev/profile-preview?tone=${pal.tone}&face=${pal.face}&auto=${pal.auto}`);
       return;
     }
     setSaving(true);
@@ -94,48 +92,45 @@ export function PalEditor({
     }
   }
 
-  const shown = step === null ? pal.form : SAMPLE_DAY[step];
+  const sample = step === null ? null : PAL_DAYS[step];
   return (
     <div className={styles.editor}>
+      <PalWash tone={pal.tone} />
       <div className={styles.editorTop}>
-        <button type="button" className={styles.quiet} onClick={() => set(DEFAULT_PAL)}>
-          처음대로
-        </button>
         <Link
           href={preview ? "/dev/profile-preview" : "/dashboard/profile"}
-          className={styles.quiet}
+          className={styles.round}
+          aria-label="닫기"
         >
-          닫기
+          <ChevronLeft size={22} aria-hidden />
         </Link>
+        <button
+          type="button"
+          className={cn(styles.round, styles.save)}
+          style={archButton("blue") as CSSProperties}
+          disabled={saving}
+          onClick={save}
+        >
+          {saving ? "저장 중" : "저장"}
+        </button>
       </div>
 
-      <div ref={stage} className={styles.editorStage}>
+      <div className={styles.editorStage}>
         <PalStage
-          form={shown}
           tone={pal.tone}
-          face={pal.face}
-          label={`${name}의 말랑이`}
+          face={sample?.face ?? pal.face}
+          label={`${name}의`}
           onMelt={next}
           className={styles.editorPal}
         />
-        <p className={styles.editorLine} aria-live="polite">
-          {step === null
-            ? "콕 눌러 보세요. 오래 누르면 다른 친구로 변해요."
-            : PAL_FORMS[shown].when}
+        <p className={styles.tag} aria-live="polite">
+          {sample?.when ?? PAL_FACES[pal.face]}
         </p>
       </div>
 
-      <div
-        className={styles.editorPanel}
-        style={
-          {
-            "--top": PAL_TONES[pal.tone].colors[0],
-            "--low": PAL_TONES[pal.tone].colors[2],
-          } as CSSProperties
-        }
-      >
+      <div className={styles.sheet}>
         <fieldset className={styles.group}>
-          <legend>색</legend>
+          <legend className="sr-only">색</legend>
           <div className={styles.tones}>
             {PAL_TONE_KEYS.map((tone) => (
               <button
@@ -158,18 +153,9 @@ export function PalEditor({
         </fieldset>
 
         <fieldset className={styles.group}>
-          <legend>표정</legend>
+          <legend className="sr-only">표정</legend>
           <div className={styles.faces}>
-            <button
-              type="button"
-              className={styles.face}
-              aria-pressed={pal.face === null}
-              onClick={() => set({ face: null })}
-            >
-              <PalEyes face={PAL_FORMS[pal.form].face} className={styles.eyes} />
-              알아서
-            </button>
-            {PAL_FACE_KEYS.map((face) => (
+            {PAL_FACE_PICKS.map((face) => (
               <button
                 key={face}
                 type="button"
@@ -177,32 +163,8 @@ export function PalEditor({
                 aria-pressed={pal.face === face}
                 onClick={() => set({ face })}
               >
-                <PalEyes face={face} className={styles.eyes} />
+                <PalPicture tone={pal.tone} face={face} small className={styles.facePic} />
                 {PAL_FACES[face]}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-
-        <fieldset className={styles.group}>
-          <legend>평소 모습</legend>
-          <div className={styles.forms}>
-            {PAL_FORM_KEYS.map((form) => (
-              <button
-                key={form}
-                type="button"
-                className={styles.form}
-                aria-pressed={pal.form === form}
-                onClick={() => set({ form })}
-              >
-                <PalPicture
-                  form={form}
-                  tone={pal.tone}
-                  face={pal.face}
-                  small
-                  className={styles.formPic}
-                />
-                {PAL_FORMS[form].name}
               </button>
             ))}
           </div>
@@ -213,44 +175,28 @@ export function PalEditor({
           role="switch"
           className={styles.toggle}
           aria-checked={pal.auto}
-          onClick={() => set({ auto: !pal.auto })}
+          onClick={() => {
+            const auto = !pal.auto;
+            set({ auto });
+            // Turning it on runs through a day, so it shows what it does.
+            if (auto) setStep(0);
+          }}
         >
           <span>
-            <b>내 하루 따라 변신하기</b>
-            <small>강의 중엔 헤드폰, 마감 전날엔 알람시계처럼 스스로 변해요.</small>
+            <b>내 하루 따라 표정 바꾸기</b>
+            <small>시험 전엔 불끈, 쉬는 날엔 꾸벅해요.</small>
           </span>
           <span className={styles.switch} aria-hidden />
         </button>
-        {pal.auto && (
-          <button
-            type="button"
-            className={styles.quiet}
-            onClick={() => {
-              setStep(step === null ? 0 : null);
-              // On a phone the pal is a screen above this button.
-              stage.current?.scrollIntoView({ block: "center" });
-            }}
-          >
-            {step === null ? "하루 동안 어떻게 변하는지 보기" : "그만 보기"}
-          </button>
-        )}
 
         {error && (
           <p role="alert" className={styles.error}>
             {error}
           </p>
         )}
-        <div className={styles.saveBar}>
-          <button
-            type="button"
-            className={styles.stone}
-            style={archButton("blue") as CSSProperties}
-            disabled={saving}
-            onClick={save}
-          >
-            {saving ? "저장하는 중" : "이대로 저장"}
-          </button>
-        </div>
+        <button type="button" className={styles.reset} onClick={() => set(DEFAULT_PAL)}>
+          처음대로
+        </button>
       </div>
     </div>
   );

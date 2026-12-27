@@ -1,4 +1,4 @@
-import { PAL_FORMS, type PalColors, type PalFace, type PalForm } from "@/lib/pal";
+import type { PalColors, PalFace } from "@/lib/pal";
 import { Body, gridOf } from "./body";
 import { clamp } from "./forms";
 import { Stage, VIEW } from "./stage";
@@ -6,22 +6,19 @@ import { sub, unit, type Vec3 } from "./vec";
 
 type Tone = PalColors;
 interface Options {
-  form: PalForm;
   tone: Tone;
-  /** Null lets each form wear its own. */
-  face: PalFace | null;
-  /** A long press ended: the owner may call become() with another form. */
+  face: PalFace;
+  /** A long press ended: the owner may call feel() with another face. */
   onMelt: () => void;
   /** The graphics context went away and the canvas is gone. */
   onLost: () => void;
 }
-interface Morph {
-  from: PalForm;
-  to: PalForm;
-  /** 0 to 1; half way it is a puddle. */
+/** The body on its way to a pose, or down into a puddle. */
+interface Flow {
+  to: PalFace | "puddle";
+  /** 0 to 1. */
   t: number;
-  /** Stay a puddle while the finger is down. */
-  hold: boolean;
+  seconds: number;
 }
 interface Hold {
   id: number;
@@ -36,12 +33,15 @@ interface Hold {
   lean: number;
 }
 
-const MORPH_SECONDS = 0.85;
+const FEEL_SECONDS = 0.42;
+const MELT_SECONDS = 0.6;
+/** One eyelid down or up. */
+const LID_SECONDS = 0.075;
 const MELT_AFTER_SECONDS = 0.55;
 /** Pixels a finger may drift before a press becomes a turn. */
 const TURN_AFTER = 9;
 
-/** Everything the pal does: springs, melting, blinking and touch. Draws only while it moves. */
+/** Everything the pal does: springs, faces, melting, blinking and touch. Draws only while it moves. */
 export class PalMotion {
   private readonly canvas = document.createElement("canvas");
   private readonly stage: Stage;
@@ -49,25 +49,29 @@ export class PalMotion {
   private readonly calm = matchMedia("(prefers-reduced-motion: reduce)");
   private readonly off = new AbortController();
   private readonly watchers: { disconnect(): void }[] = [];
-  private form: PalForm;
   private tone: Tone;
-  private chosen: PalFace | null;
+  private mood: PalFace;
+  /** The eyes on show. They change behind closed lids, a moment after the mood. */
+  private eyes: PalFace;
+  private lid = 1;
+  private blinking = false;
   // The body is one loose spring per direction: whatever happens is a push, and it wobbles back.
   private readonly at = { z: 0, x: 0, y: 0, dent: 0 };
   private readonly speed = { z: 0, x: 0, y: 0, dent: 0 };
-  private spin = 0;
   private yaw = 0;
   private pitch = 0;
-  private morph: Morph | null = null;
+  private flow: Flow | null = null;
+  /** A puddle under the finger, or on its way to be one. */
+  private melted = false;
   private held: Hold | null = null;
   private poke: Vec3 = [0, 0, 0];
   private pokeDir: Vec3 = [0, 1, 0];
   private readonly gaze: [number, number] = [0, 0];
   private aim: [number, number] = [0, 0];
-  private blinkUntil = 0;
   private blinksLeft = 0;
   private blinkTimer = 0;
   private startTimer = 0;
+  private prepareTimer = 0;
   private raf = 0;
   private last = 0;
   private awakeUntil = 0;
@@ -76,11 +80,11 @@ export class PalMotion {
     private readonly box: HTMLElement,
     private readonly options: Options,
   ) {
-    this.form = options.form;
     this.tone = options.tone;
-    this.chosen = options.face;
+    this.mood = options.face;
+    this.eyes = options.face;
     this.stage = new Stage(this.canvas);
-    this.body = new Body(this.form);
+    this.body = new Body(this.mood);
     this.resize();
     box.append(this.canvas);
 
@@ -118,6 +122,7 @@ export class PalMotion {
     cancelAnimationFrame(this.raf);
     clearTimeout(this.blinkTimer);
     clearTimeout(this.startTimer);
+    clearTimeout(this.prepareTimer);
     this.raf = -1; // wake() does nothing from here on.
     this.canvas.remove();
     this.stage.close();
@@ -130,40 +135,45 @@ export class PalMotion {
     this.wake();
   }
 
-  /** Pull another face, with a little hop. */
-  feel(face: PalFace | null) {
-    if (face === this.chosen) return;
-    this.chosen = face;
-    this.nudge(0.1);
-    this.wake();
-  }
-
-  /** Melt and rise as `to`, after `delay` ms. */
-  become(to: PalForm, delay = 0) {
+  /** Pull another face with the whole body, after `delay` ms. */
+  feel(face: PalFace, delay = 0) {
     clearTimeout(this.startTimer);
     if (delay) {
-      this.startTimer = window.setTimeout(() => this.become(to), delay);
-      // Work out the shapes in the pause, so the first frame of the change is not late.
-      gridOf("puddle");
-      gridOf(to);
+      this.startTimer = window.setTimeout(() => this.feel(face), delay);
+      // Work out the pose in the pause, so the first frame of the change is not late.
+      gridOf(face);
       return;
     }
-    const { morph } = this;
-    if (morph) {
-      if (morph.hold) {
-        morph.to = to;
-        morph.hold = false;
-      } else if (morph.to !== to) {
-        // Before the puddle it can still aim elsewhere; after it, sink back from the same height.
-        if (morph.t < 0.5) morph.to = to;
-        else this.morph = { from: morph.to, to, t: 1 - morph.t, hold: false };
-      }
-    } else if (this.form !== to) {
-      if (this.calm.matches) this.body.set(to);
-      else this.morph = { from: this.form, to, t: 0, hold: false };
-    } else return;
-    this.form = to;
+    if (face === this.mood && !this.melted) return;
+    const rising = this.melted;
+    this.mood = face;
+    this.melted = false;
+    if (this.calm.matches) {
+      this.flow = null;
+      this.body.set(face);
+      this.eyes = face;
+    } else {
+      this.go(face, rising ? MELT_SECONDS : FEEL_SECONDS);
+      // A crouch before the change, so it comes from the belly.
+      this.speed.z += rising ? 2.4 : -1.7;
+      this.speed.x += face === "wink" ? 1.1 : 0;
+    }
+    this.blinkSoon(3);
     this.wake();
+  }
+  private go(to: Flow["to"], seconds: number) {
+    this.body.hold();
+    this.flow = { to, t: 0, seconds };
+  }
+
+  /** Works out these poses while nothing else is going on, so changing to one is never late. */
+  prepare(faces: readonly PalFace[]) {
+    const [face, ...rest] = faces;
+    if (!face) return;
+    this.prepareTimer = window.setTimeout(() => {
+      gridOf(face);
+      this.prepare(rest);
+    }, 160);
   }
 
   private resize() {
@@ -190,50 +200,46 @@ export class PalMotion {
     const { held } = this;
     if (held && !held.moved) {
       held.time += dt;
-      if (held.on && held.time > MELT_AFTER_SECONDS && !this.morph && !this.calm.matches) {
-        this.morph = { from: this.form, to: this.form, t: 0, hold: true };
+      if (held.on && held.time > MELT_AFTER_SECONDS && !this.melted && !this.calm.matches) {
+        this.melted = true;
+        this.go("puddle", MELT_SECONDS * 1.6);
         navigator.vibrate?.(12);
       }
     }
-    if (this.morph) this.flow(this.morph, dt);
+    if (this.flow) this.pour(this.flow, dt);
     this.spring(dt);
+    this.look(dt);
     if (!held) {
       this.yaw *= Math.exp(-dt * 3.2);
       this.pitch *= Math.exp(-dt * 3.2);
     }
     for (const axis of [0, 1] as const)
       this.gaze[axis] += (this.aim[axis] - this.gaze[axis]) * Math.min(1, dt * 11);
-    this.render(now);
+    this.render();
 
     const left =
       [...Object.values(this.at), ...Object.values(this.speed), this.yaw, this.pitch].reduce(
         (sum, value) => sum + Math.abs(value),
         0,
       ) + Math.abs(this.gaze[0] - this.aim[0]);
-    const still = !this.held && !this.morph && now > this.awakeUntil && left < 0.02;
+    const still =
+      !this.held && !this.flow && this.settled() && now > this.awakeUntil && left < 0.02;
     this.raf = still ? 0 : requestAnimationFrame((next) => this.tick(next));
   }
 
-  private flow(morph: Morph, dt: number) {
-    const was = morph.t;
-    morph.t = Math.min(morph.hold ? 0.5 : 1, morph.t + dt / (morph.hold ? 1.1 : MORPH_SECONDS));
-    if (morph.t !== was) {
-      this.body.blend(morph.from, morph.to, morph.t);
-      if (was < 0.5 && morph.t >= 0.5 && !morph.hold) this.speed.z += 2.2;
-    }
-    if (!morph.hold)
-      this.spin = Math.PI * 2 * (1 - (1 - Math.max(0, (morph.t - 0.35) / 0.65)) ** 3);
-    if (morph.t < 1) return;
-    this.body.set(morph.to);
-    this.morph = null;
-    this.spin = 0;
-    this.speed.z += 2.6;
-    this.blinkSoon(3);
+  private pour(flow: Flow, dt: number) {
+    flow.t = Math.min(1, flow.t + dt / flow.seconds);
+    const { t } = flow;
+    this.body.flow(flow.to, t * t * (3 - 2 * t));
+    if (t < 1) return;
+    this.flow = null;
+    // It arrives with a little too much speed and wobbles.
+    if (flow.to !== "puddle") this.speed.z += 1.5;
   }
 
   private spring(dt: number) {
     const { at, speed, held } = this;
-    const press = held?.on && !this.morph ? Math.min(0.25, 0.13 + held.time * 0.25) : 0;
+    const press = held?.on && !this.melted ? Math.min(0.25, 0.13 + held.time * 0.25) : 0;
     const pulls = [
       ["z", 0, 190, 8],
       ["x", held?.lean ?? 0, 150, 8],
@@ -248,17 +254,26 @@ export class PalMotion {
       }
   }
 
-  private mood(): PalFace {
-    return this.chosen ?? PAL_FORMS[this.form].face;
+  /** Which eyes it wants right now. */
+  private gazeOf(): PalFace {
+    if (this.melted) return "sleepy";
+    return this.held?.on && this.held.time > 0.06 ? "wow" : this.mood;
   }
-  private face(now: number): PalFace {
-    const { morph, held } = this;
-    if (morph && morph.t > 0.06 && morph.t < 0.8) return "sleepy";
-    if (held?.on && held.time > 0.06) return "wow";
-    if (now < this.blinkUntil) return "sleepy";
-    return this.mood();
+  private settled(): boolean {
+    return this.lid === 1 && !this.blinking && this.eyes === this.gazeOf();
   }
-  private render(now = performance.now()) {
+  /** Lids: close, change the eyes behind them, open. */
+  private look(dt: number) {
+    const want = this.gazeOf();
+    if (this.calm.matches) this.eyes = want;
+    else if (this.eyes !== want || this.blinking) {
+      this.lid = Math.max(0, this.lid - dt / LID_SECONDS);
+      if (this.lid) return;
+      this.eyes = want;
+      this.blinking = false;
+    } else this.lid = Math.min(1, this.lid + dt / (LID_SECONDS * 1.6));
+  }
+  private render() {
     const { stage, canvas, at } = this;
     stage.camera(
       VIEW.yaw + this.yaw,
@@ -269,12 +284,12 @@ export class PalMotion {
     );
     stage.draw(this.body, {
       tone: this.tone,
-      face: this.face(now),
+      face: this.eyes,
+      lid: this.lid,
       dark: document.documentElement.dataset.theme === "dark",
       wob: [clamp(at.z, -0.3, 0.35), at.x, at.y],
       poke: [...this.poke, at.dent],
       pokeDir: this.pokeDir,
-      spin: this.spin,
       gaze: this.gaze,
     });
   }
@@ -285,10 +300,9 @@ export class PalMotion {
     if (count <= 0 || this.calm.matches) return;
     this.blinkTimer = window.setTimeout(
       () => {
-        const face = this.mood();
-        if (face !== "smile" && face !== "sleepy") {
-          this.blinkUntil = performance.now() + 130;
-          this.wake(220);
+        if (this.mood !== "smile" && this.mood !== "sleepy") {
+          this.blinking = true;
+          this.wake(320);
         }
         this.blinkSoon(count - 1);
       },
@@ -331,7 +345,7 @@ export class PalMotion {
     if (held?.id !== e.pointerId) return;
     const dx = e.clientX - held.x;
     const dy = e.clientY - held.y;
-    if ((!held.moved && Math.hypot(dx, dy) < TURN_AFTER) || this.morph?.hold) return;
+    if ((!held.moved && Math.hypot(dx, dy) < TURN_AFTER) || this.melted) return;
     held.moved = true;
     held.on = false;
     held.lean = clamp(dx * 0.0011, -0.14, 0.14);
@@ -344,13 +358,13 @@ export class PalMotion {
     if (held?.id !== e.pointerId) return;
     this.held = null;
     this.aim = [0, 0];
-    if (this.morph?.hold) {
-      // Unless the owner picks another form, it comes back as itself. When the page scrolled away
+    if (this.melted) {
+      // Unless the owner picks another face, it comes back as itself. When the page scrolled away
       // under the finger, nobody asked for a change.
       if (e.type !== "pointercancel") this.options.onMelt();
-      this.startTimer = window.setTimeout(() => this.become(this.form), 80);
+      this.startTimer = window.setTimeout(() => this.feel(this.mood), 80);
     } else if (held.on && this.calm.matches && held.time > MELT_AFTER_SECONDS) {
-      // Reduced motion: no melting, just the next form.
+      // Reduced motion: no melting, just the next face.
       if (e.type !== "pointercancel") this.options.onMelt();
     } else if (held.on) this.nudge(0.1);
     this.blinkSoon(3);

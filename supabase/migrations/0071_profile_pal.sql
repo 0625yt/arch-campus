@@ -1,5 +1,5 @@
 -- 0071 profile pal: the squishy friend a student decorates for their profile.
--- One small JSON object per profile ({form, tone, face, auto}); the app reads it through parsePal
+-- One small JSON object per profile ({tone, face, auto}); the app reads it through parsePal
 -- (src/lib/pal.ts), which falls back to the default for anything unknown.
 -- Null means the student has not made one, and the app shows the default.
 

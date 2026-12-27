@@ -32,28 +32,28 @@ const read = (time: string, more: Partial<PalDayInput> = {}) =>
 const classes = [slot("건축사", 9, 11), slot("구조역학", 14, 16)];
 
 describe("readPalDay", () => {
-  it("wears headphones during a class, before anything else", () => {
+  it("is wide awake during a class, before anything else", () => {
     const events = [event("assignment", "과제", kst(14, "12:00"))];
     expect(read("10:59", { slots: classes, events })).toEqual({
-      form: "phones",
+      face: "open",
       line: "지금은 건축사 수업 시간이에요.",
     });
-    expect(read("11:00", { slots: classes })?.form).toBe("toast");
+    expect(read("11:00", { slots: classes })?.face).toBe("wink");
   });
 
-  it("rests between classes but not before the first or in a short break", () => {
+  it("winks between classes but not before the first or in a short break", () => {
     expect(read("12:30", { slots: classes })?.line).toBe("다음 수업까지 1시간 30분 비어 있어요.");
     expect(read("08:00", { slots: classes })).toBeNull();
     expect(read("13:45", { slots: classes })).toBeNull();
   });
 
-  it("rings when something is due within a day", () => {
+  it("is startled when something is due within a day", () => {
     const at = (when: Date) => read("13:00", { events: [event("assignment", "과제", when)] });
     expect(at(kst(14, "18:30"))?.line).toBe("과제, 5시간 남았어요.");
     expect(at(kst(14, "13:20"))?.line).toBe("과제, 20분 남았어요.");
-    expect(at(kst(15, "13:00"))?.form).toBe("clock");
-    expect(at(kst(15, "13:01"))).not.toMatchObject({ form: "clock" });
-    expect(at(kst(14, "12:59"))).not.toMatchObject({ form: "clock" });
+    expect(at(kst(15, "13:00"))?.face).toBe("wow");
+    expect(at(kst(15, "13:01"))).not.toMatchObject({ face: "wow" });
+    expect(at(kst(14, "12:59"))).not.toMatchObject({ face: "wow" });
   });
 
   it("counts an assignment by its end and an all-day one by its day", () => {
@@ -72,46 +72,46 @@ describe("readPalDay", () => {
     expect(read("10:00", { events: [talk, due] })?.line).toBe("과제, 20분 남았어요.");
   });
 
-  it("keeps drinking coffee through an exam period, and never calls it a finished day", () => {
+  it("stays fired up through an exam period, and never calls it a finished day", () => {
     const period = event("exam", "기말고사 기간", kst(12, "00:00"), {
       ends: kst(16, "23:59"),
       allDay: true,
     });
-    expect(read("22:00", { events: [period], reviewedToday: true })?.form).toBe("coffee");
+    expect(read("22:00", { events: [period], reviewedToday: true })?.face).toBe("cross");
     const due = event("assignment", "과제", kst(14, "22:20"));
     expect(read("22:00", { events: [period, due] })?.line).toBe("과제, 20분 남았어요.");
     expect(read("22:00", { events: [period] })?.line).toBe("기말고사 기간, 이어지는 중이에요.");
     const sitting = event("exam", "중간고사", kst(14, "14:00"));
     expect(read("14:01", { events: [sitting], reviewedToday: true })).toBeNull();
-    expect(read("17:00", { events: [sitting], reviewedToday: true })?.form).toBe("star");
+    expect(read("17:00", { events: [sitting], reviewedToday: true })?.face).toBe("smile");
     const festival = event("etc", "축제", kst(14, "00:00"), { allDay: true });
     expect(read("22:00", { events: [festival], reviewedToday: true })).toBeNull();
   });
 
-  it("needs coffee up to three days before an exam", () => {
+  it("fires up from three days before an exam", () => {
     const exam = (day: number) => [event("exam", "중간고사", kst(day, "10:00"))];
     expect(read("13:00", { events: exam(17) })?.line).toBe("중간고사, 3일 남았어요.");
     expect(read("08:00", { events: exam(14) })?.line).toBe("중간고사, 오늘이에요.");
-    expect(read("13:00", { events: exam(18) })?.form).not.toBe("coffee");
+    expect(read("13:00", { events: exam(18) })?.face).not.toBe("cross");
   });
 
   it("puts a deadline before tomorrow's exam, and today's exam before a deadline", () => {
     const due = event("assignment", "과제", kst(14, "23:00"));
     const exam = (day: number) => event("exam", "시험", kst(day, "20:00"));
-    expect(read("13:00", { events: [exam(15), due] })?.form).toBe("clock");
-    expect(read("13:00", { events: [exam(14), due] })?.form).toBe("coffee");
+    expect(read("13:00", { events: [exam(15), due] })?.face).toBe("wow");
+    expect(read("13:00", { events: [exam(14), due] })?.face).toBe("cross");
   });
 
-  it("is a star only when the day and its reviews are over", () => {
+  it("smiles only when the day and its reviews are over", () => {
     const work = event("etc", "알바", kst(14, "18:00"), { ends: kst(14, "21:00") });
     const day = { slots: classes, events: [work], reviewedToday: true };
-    expect(read("21:00", day)?.form).toBe("star");
+    expect(read("21:00", day)?.face).toBe("smile");
     expect(read("20:00", day)).toBeNull();
     expect(read("21:00", { ...day, dueNow: 2 })).toBeNull();
     expect(read("21:00", { ...day, reviewedToday: false })).toBeNull();
   });
 
-  it("burns from the third day of reviews in a row", () => {
+  it("is in love from the third day of reviews in a row", () => {
     const day = { slots: classes, reviewedToday: true, dueNow: 4 };
     expect(read("08:00", { ...day, streak: 3 })?.line).toBe("3일째 이어서 복습하고 있어요.");
     expect(read("08:00", { ...day, streak: 15 })?.line).toBe("2주 넘게 이어서 복습하고 있어요.");
@@ -119,12 +119,12 @@ describe("readPalDay", () => {
     expect(read("08:00", { ...day, reviewedToday: false, streak: 5 })).toBeNull();
   });
 
-  it("floats on an empty day, but not on one with a plan that started earlier", () => {
-    expect(read("13:00")?.form).toBe("cloud");
+  it("dozes on an empty day, but not on one with a plan that started earlier", () => {
+    expect(read("13:00")?.face).toBe("sleepy");
     const trip = event("etc", "엠티", kst(13, "00:00"), { ends: kst(14, "23:59"), allDay: true });
     expect(read("13:00", { events: [trip] })).toBeNull();
     const over = event("etc", "어제", kst(13, "10:00"), { ends: kst(14, "00:00") });
-    expect(read("13:00", { events: [over] })?.form).toBe("cloud");
+    expect(read("13:00", { events: [over] })?.face).toBe("sleepy");
   });
 });
 

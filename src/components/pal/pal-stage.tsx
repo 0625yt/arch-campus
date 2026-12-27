@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  PAL_FACE_KEYS,
   PAL_FACES,
-  PAL_FORMS,
+  PAL_NAME,
   PAL_TONES,
   type PalFace,
-  type PalForm,
   type PalTone,
 } from "@/lib/pal";
 import { cn } from "@/lib/utils";
@@ -15,27 +15,24 @@ import type { PalMotion } from "./pal-motion";
 import { PalPicture } from "./pal-picture";
 
 /**
- * The living pal. A tap dents it, a long press melts it, and a new `form` makes it melt into that
- * shape. The still picture shows first, and stays when the device has no WebGL2.
+ * The living pal. A tap dents it, a long press melts it, and a new `face` runs through
+ * its whole body. The still picture shows first, and stays when the device has no WebGL2.
  */
 export function PalStage({
-  form,
   tone,
-  face = null,
-  from = form,
+  face,
+  from = face,
   label,
   onMelt,
   className,
 }: {
-  form: PalForm;
   tone: PalTone;
-  /** Null lets each form wear its own. */
-  face?: PalFace | null;
-  /** Start as this form and turn into `form` right away. */
-  from?: PalForm;
+  face: PalFace;
+  /** Start with this face and change to `face` right away. */
+  from?: PalFace;
   /** What a screen reader says it is. */
   label: string;
-  /** A long press ended: pick the next form. Without it the pal comes back as itself. */
+  /** A long press ended: pick the next face. Without it the pal comes back as itself. */
   onMelt?: () => void;
   className?: string;
 }) {
@@ -44,14 +41,13 @@ export function PalStage({
   const [first] = useState(from);
   /** Null until the renderer has loaded; false when this device cannot draw it. */
   const [live, setLive] = useState<boolean | null>(null);
-  const wanted = useRef({ form, tone, face, onMelt });
+  const wanted = useRef({ tone, face, onMelt });
 
   useEffect(() => {
-    wanted.current = { form, tone, face, onMelt };
-    motion.current?.become(form);
+    wanted.current = { tone, face, onMelt };
     motion.current?.paint(PAL_TONES[tone].colors);
     motion.current?.feel(face);
-  }, [form, tone, face, onMelt]);
+  }, [tone, face, onMelt]);
 
   useEffect(() => {
     let gone = false;
@@ -59,9 +55,8 @@ export function PalStage({
       .then(({ PalMotion }) => {
         if (gone || !box.current) return;
         motion.current = new PalMotion(box.current, {
-          form: first,
           tone: PAL_TONES[wanted.current.tone].colors,
-          face: wanted.current.face,
+          face: first,
           onMelt: () => wanted.current.onMelt?.(),
           onLost: () => {
             motion.current = null;
@@ -69,7 +64,9 @@ export function PalStage({
           },
         });
         setLive(true);
-        if (wanted.current.form !== first) motion.current.become(wanted.current.form, 500);
+        // Whoever lets the student change faces will need all of them.
+        if (wanted.current.onMelt) motion.current.prepare(PAL_FACE_KEYS);
+        if (wanted.current.face !== first) motion.current.feel(wanted.current.face, 500);
       })
       // No WebGL2, or the file did not load: the still picture stays.
       .catch(() => {
@@ -87,16 +84,11 @@ export function PalStage({
     <div
       ref={box}
       role="img"
-      aria-label={`${label}, ${PAL_FORMS[form].name} 모습, ${PAL_FACES[face ?? PAL_FORMS[form].face]} 표정`}
+      aria-label={`${label} ${PAL_NAME}, ${PAL_FACES[face]} 표정`}
       data-live={live || undefined}
       className={cn(styles.stage, className)}
     >
-      <PalPicture
-        form={live === null ? first : form}
-        tone={tone}
-        face={face}
-        className={styles.still}
-      />
+      <PalPicture tone={tone} face={live === null ? first : face} className={styles.still} />
     </div>
   );
 }

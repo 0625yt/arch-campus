@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { tryGetOwnerId } from "@/lib/auth";
 import { getPal, getPalDay } from "@/lib/data/pal";
 import { getProfile } from "@/lib/data/profile";
-import { DEFAULT_PAL, palForm } from "@/lib/pal";
+import { DEFAULT_PAL, palFace } from "@/lib/pal";
 
 export async function GET() {
   const ownerId = await tryGetOwnerId();
@@ -20,7 +20,7 @@ export async function GET() {
       email: profile.email,
       department: profile.department,
       year: profile.year,
-      pal: { form: palForm(pal, day), tone: pal.tone, face: pal.face },
+      pal: { tone: pal.tone, face: palFace(pal, day) },
     },
   });
 }
