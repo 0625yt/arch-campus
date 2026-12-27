@@ -3,15 +3,16 @@ import { Modal } from "@/components/modal";
 import { keyedItems } from "@/lib/keyed-items";
 import styles from "../admin.module.css";
 
-const SEVERITY = {
+const SEVERITY: Record<string, { label: string; tone?: string }> = {
   high: { label: "급함", tone: "bad" },
   mid: { label: "보통", tone: "wait" },
-  low: { label: "낮음", tone: undefined },
-} as const;
+  low: { label: "낮음" },
+};
 
 export interface Cluster {
   title: string;
-  severity: "high" | "mid" | "low";
+  /** "high" | "mid" | "low" is asked for, but the model may answer something else. */
+  severity: string;
   feedbackIds: string[];
   suspectedPromptSection: string;
   suggestedFix: string;
@@ -36,8 +37,8 @@ export function AnalyzeResultSheet({
           {keyedItems(clusters).map(({ item: c, key }) => (
             <li key={key} className={`${styles.card} grid gap-2`}>
               <p className="flex flex-wrap items-center gap-2">
-                <span className={styles.badge} data-tone={SEVERITY[c.severity].tone}>
-                  {SEVERITY[c.severity].label}
+                <span className={styles.badge} data-tone={SEVERITY[c.severity]?.tone}>
+                  {SEVERITY[c.severity]?.label ?? "미분류"}
                 </span>
                 <span className={styles.title}>{c.title}</span>
               </p>
