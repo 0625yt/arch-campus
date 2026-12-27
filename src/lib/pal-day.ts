@@ -13,13 +13,41 @@ const STREAK_DAYS = 3;
 export const STREAK_LOOKBACK = 14;
 /** A shorter break between classes is just walking to the next room. */
 const MIN_GAP_MIN = 30;
+/** How long an exam or a plan saved without an end is taken to last. */
+const UNTIMED_MS = 3 * HOUR_MS;
 
 type PalEvent = Pick<EventView, "kind" | "title" | "startsAt" | "endsAt" | "allDay">;
+export type PalClass = Pick<DaySlot, "courseName" | "startMinute" | "endMinute">;
+
+/**
+ * Today's classes. A course whose classes are on the calendar follows the calendar, where one
+ * meeting can be moved or cancelled; any other course follows its weekly timetable.
+ */
+export function classesOn(
+  today: string,
+  weekly: (PalClass & Pick<DaySlot, "courseId">)[],
+  events: Pick<
+    EventView,
+    "kind" | "title" | "startsAt" | "endsAt" | "allDay" | "courseId" | "courseName"
+  >[],
+): PalClass[] {
+  const onCalendar = events.filter((e) => e.kind === "class");
+  const dated = new Set(onCalendar.map((e) => e.courseId));
+  const fromCalendar = onCalendar.flatMap((e) => {
+    if (e.allDay || !e.endsAt || kstDateKey(e.startsAt) !== today) return [];
+    const startMinute = kstMinuteOfDay(new Date(e.startsAt));
+    const minutes = (new Date(e.endsAt).getTime() - new Date(e.startsAt).getTime()) / 60000;
+    return [{ courseName: e.courseName ?? e.title, startMinute, endMinute: startMinute + minutes }];
+  });
+  return [...weekly.filter((slot) => !dated.has(slot.courseId)), ...fromCalendar].sort(
+    (a, b) => a.startMinute - b.startMinute,
+  );
+}
 
 export interface PalDayInput {
   now: Date;
   /** Today's classes in time order. */
-  slots: Pick<DaySlot, "courseName" | "startMinute" | "endMinute">[];
+  slots: PalClass[];
   /** Events from today through EXAM_DAYS ahead. */
   events: PalEvent[];
   reviewedToday: boolean;
@@ -50,7 +78,9 @@ export function readPalDay(input: PalDayInput): PalDay | null {
       const onNow = e.allDay && touches(e, today);
       const days = onNow && e.kind !== "assignment" ? 0 : away(kstDateKey(target));
       const until = e.allDay ? kstDateKeyToIso(addDaysToDateKey(today, days + 1)) : target;
-      return { ...e, days, left: new Date(until).getTime() - now.getTime() };
+      // A period that began on an earlier day, such as exam week.
+      const running = onNow && kstDateKey(e.startsAt) < today;
+      return { ...e, days, running, left: new Date(until).getTime() - now.getTime() };
     })
     .filter((e) => e.left > 0)
     .sort((a, b) => a.left - b.left);
@@ -58,10 +88,15 @@ export function readPalDay(input: PalDayInput): PalDay | null {
   const due = ahead.find(
     (e) => e.kind !== "exam" && (e.allDay ? e.days <= 1 : e.left <= 24 * HOUR_MS),
   );
-  const exam = ahead.find((e) => e.kind === "exam" && e.days <= EXAM_DAYS);
-  // An exam today outranks a deadline; otherwise what is due within a day comes first.
-  if (exam && (exam.days === 0 || !due)) {
-    const when = exam.days === 0 ? "오늘이에요" : `${exam.days}일 남았어요`;
+  const exams = ahead.filter((e) => e.kind === "exam" && e.days <= EXAM_DAYS);
+  const exam = exams.find((e) => !e.running) ?? exams[0];
+  // An exam today outranks a deadline, a whole exam period does not.
+  if (exam && ((exam.days === 0 && !exam.running) || !due)) {
+    const when = exam.running
+      ? "이어지는 중이에요"
+      : exam.days === 0
+        ? "오늘이에요"
+        : `${exam.days}일 남았어요`;
     return { form: "coffee", line: `${exam.title}, ${when}.` };
   }
   if (due) return { form: "clock", line: `${due.title}, ${dueWhen(due)}.` };
@@ -75,9 +110,7 @@ export function readPalDay(input: PalDayInput): PalDay | null {
     };
 
   const plans = input.events.filter((e) => e.kind !== "class" && touches(e, today));
-  const allOver =
-    !next &&
-    plans.every((e) => !e.allDay && new Date(e.endsAt ?? e.startsAt).getTime() <= now.getTime());
+  const allOver = !next && plans.every((e) => !e.allDay && planEnd(e) <= now.getTime());
   if (input.reviewedToday && input.dueNow === 0 && allOver)
     return {
       form: "star",
@@ -103,6 +136,11 @@ function dueWhen(e: { allDay: boolean; days: number; left: number; kind: string 
   }
   const minutes = Math.max(1, Math.round(e.left / 60000));
   return minutes < 60 ? `${minutes}분 남았어요` : `${Math.floor(minutes / 60)}시간 남았어요`;
+}
+
+function planEnd(e: PalEvent): number {
+  if (e.endsAt) return new Date(e.endsAt).getTime();
+  return new Date(e.startsAt).getTime() + (e.kind === "assignment" ? 0 : UNTIMED_MS);
 }
 
 /** Whether an event covers any part of a Korean day. */

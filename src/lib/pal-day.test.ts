@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type PalDayInput, readPalDay, reviewStreak } from "./pal-day";
+import { classesOn, type PalDayInput, readPalDay, reviewStreak } from "./pal-day";
 
 const kst = (day: number, time: string) => new Date(`2026-10-${day}T${time}:00+09:00`);
 const slot = (courseName: string, from: number, to: number) => ({
@@ -78,6 +78,12 @@ describe("readPalDay", () => {
       allDay: true,
     });
     expect(read("22:00", { events: [period], reviewedToday: true })?.form).toBe("coffee");
+    const due = event("assignment", "과제", kst(14, "22:20"));
+    expect(read("22:00", { events: [period, due] })?.line).toBe("과제, 20분 남았어요.");
+    expect(read("22:00", { events: [period] })?.line).toBe("기말고사 기간, 이어지는 중이에요.");
+    const sitting = event("exam", "중간고사", kst(14, "14:00"));
+    expect(read("14:01", { events: [sitting], reviewedToday: true })).toBeNull();
+    expect(read("17:00", { events: [sitting], reviewedToday: true })?.form).toBe("star");
     const festival = event("etc", "축제", kst(14, "00:00"), { allDay: true });
     expect(read("22:00", { events: [festival], reviewedToday: true })).toBeNull();
   });
@@ -119,6 +125,30 @@ describe("readPalDay", () => {
     expect(read("13:00", { events: [trip] })).toBeNull();
     const over = event("etc", "어제", kst(13, "10:00"), { ends: kst(14, "00:00") });
     expect(read("13:00", { events: [over] })?.form).toBe("cloud");
+  });
+});
+
+describe("classesOn", () => {
+  const weekly = [
+    { courseId: "a", ...slot("건축사", 9, 11) },
+    { courseId: "b", ...slot("구조역학", 14, 16) },
+  ];
+  const meeting = (courseId: string | null, starts: Date, ends: Date) => ({
+    ...event("class", "보강", starts, { ends }),
+    courseId,
+    courseName: courseId && "건축사",
+  });
+  it("follows the calendar for a course that has classes there, the timetable for others", () => {
+    const moved = [
+      meeting("a", kst(13, "09:00"), kst(13, "11:00")),
+      meeting("a", kst(14, "17:00"), kst(14, "19:00")),
+    ];
+    expect(classesOn("2026-10-14", weekly, moved)).toMatchObject([
+      { courseName: "구조역학", startMinute: 14 * 60 },
+      { courseName: "건축사", startMinute: 17 * 60, endMinute: 19 * 60 },
+    ]);
+    expect(classesOn("2026-10-14", weekly, moved.slice(0, 1))).toHaveLength(1);
+    expect(classesOn("2026-10-14", weekly, [])).toHaveLength(2);
   });
 });
 

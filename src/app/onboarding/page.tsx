@@ -35,7 +35,13 @@ export default async function OnboardingPage({
   if (profile?.onboarded && !editing) redirect(next);
   const school =
     editing && profile?.universityId
-      ? await getUniversity(profile.universityId).catch(() => null)
+      ? // Keep the saved id when the lookup fails; saving checks it again.
+        ((await getUniversity(profile.universityId).catch(() => null)) ?? {
+          id: profile.universityId,
+          name: profile.university ?? "",
+          region: "",
+          campus: "",
+        })
       : null;
 
   const defaultSemester = inferSemester(new Date());

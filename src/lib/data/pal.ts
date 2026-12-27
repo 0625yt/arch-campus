@@ -4,7 +4,7 @@ import { inferAcademicTerm } from "@/lib/academic";
 import { effectiveCourseTermEnd } from "@/lib/course-term";
 import { addDaysToDateKey, kstDateKey, kstDateKeyToIso } from "@/lib/kst";
 import { type Pal, type PalDay, parsePal } from "@/lib/pal";
-import { readPalDay, reviewStreak, STREAK_LOOKBACK } from "@/lib/pal-day";
+import { classesOn, readPalDay, reviewStreak, STREAK_LOOKBACK } from "@/lib/pal-day";
 import { logServerError } from "@/lib/server-log";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import { listEventsBetween } from "./events";
@@ -28,8 +28,8 @@ export async function savePal(ownerId: string, pal: Pal): Promise<boolean> {
   return !error;
 }
 
-/** Today's classes, from the timetable of courses whose term is running now. */
-async function classesToday(ownerId: string, now: Date) {
+/** Today in the weekly timetable of the courses whose term is running now. */
+async function weeklyClasses(ownerId: string, now: Date) {
   const term = inferAcademicTerm(now);
   const { data, error } = await getAdminSupabase()
     .from("courses")
@@ -82,12 +82,13 @@ async function countReviews(ownerId: string, dateKey: string): Promise<number> {
 export async function getPalDay(ownerId: string, now = new Date()): Promise<PalDay | null> {
   const today = kstDateKey(now);
   try {
-    const [slots, events, reviews, due] = await Promise.all([
-      classesToday(ownerId, now),
+    const [weekly, events, reviews, due] = await Promise.all([
+      weeklyClasses(ownerId, now),
       listEventsBetween({
         ownerId,
-        fromIso: kstDateKeyToIso(today),
-        toIso: kstDateKeyToIso(addDaysToDateKey(today, 4)),
+        // A week on both sides, to see which courses keep their classes on the calendar.
+        fromIso: kstDateKeyToIso(addDaysToDateKey(today, -7)),
+        toIso: kstDateKeyToIso(addDaysToDateKey(today, 8)),
       }),
       countReviews(ownerId, today),
       getAdminSupabase()
@@ -97,6 +98,7 @@ export async function getPalDay(ownerId: string, now = new Date()): Promise<PalD
         .lte("due_at", now.toISOString()),
     ]);
     if (due.error) throw new Error("pal: due cards read failed", { cause: due.error });
+    const slots = classesOn(today, weekly, events);
     const input = { now, slots, events, reviewedToday: reviews > 0, dueNow: due.count ?? 0 };
     const day = readPalDay({ ...input, streak: 0 });
     // Only a quiet day can turn into the flame, so count back through the days only then.
