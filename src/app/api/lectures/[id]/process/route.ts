@@ -10,6 +10,7 @@ import {
   LECTURE_AUDIO_BUCKET,
   type LectureMinutesUsage,
 } from "@/lib/data/lecture-recordings";
+import { usesTranscriptAllowance } from "@/lib/lecture-recording";
 import { claimPlanUsage, type QuotaClaim } from "@/lib/plan-quota";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { processLectureRecording } from "@/lib/services/lecture-recording";
@@ -110,7 +111,13 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     // Text step only: no transcription minutes are used. Notes for a transcript the student
     // brought, and a re-run, count as one organised transcript; finishing a paid transcription
     // whose notes failed does not.
-    if (row.transcript_source === "live" || body.data.reorganize) {
+    if (
+      usesTranscriptAllowance({
+        live: row.transcript_source === "live",
+        reorganize: body.data.reorganize,
+        errorMessage: row.error_message,
+      })
+    ) {
       const quota = await claimPlanUsage(ownerId, [{ meter: "transcript" }]);
       if (!quota.ok) return quota.response;
       claim = quota.claim;
