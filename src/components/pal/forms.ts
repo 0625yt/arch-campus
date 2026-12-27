@@ -32,6 +32,8 @@ const join = (a: number, b: number, k: number): number => {
   return b * (1 - h) + a * h - k * h * (1 - h);
 };
 const meet = (a: number, b: number, k: number): number => -join(-a, -b, k);
+// Math.hypot is several times slower, and this runs a quarter of a million times per pose.
+const length = (x: number, y: number, z: number): number => Math.sqrt(x * x + y * y + z * z);
 const egg = (
   x: number,
   y: number,
@@ -46,8 +48,8 @@ const egg = (
   x = (x - cx) / rx;
   y = (y - cy) / ry;
   z = (z - cz) / rz;
-  const k0 = Math.hypot(x, y, z),
-    k1 = Math.hypot(x / rx, y / ry, z / rz) + 1e-6;
+  const k0 = length(x, y, z),
+    k1 = length(x / rx, y / ry, z / rz) + 1e-6;
   return (k0 * (k0 - 1)) / k1;
 };
 const stand = (d: number, z: number): number => meet(d, -z, 0.2);
@@ -161,11 +163,7 @@ export function fieldOf({ belly: [w, h], ear, nub, cheek, eye, gap }: Pose): Fie
       v = z - ear[1];
     d = join(d, egg(u * c - v * s, y + 0.05, u * s + v * c, 0, 0, 0, 0.5, 0.48, ear[3]), 0.16);
     const q = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
-    d = join(
-      d,
-      Math.hypot(x - ax - dx * q, y - 0.03, z - az - dz * q) - mix(0.38, nub[2], q),
-      0.085,
-    );
+    d = join(d, length(x - ax - dx * q, y - 0.03, z - az - dz * q) - mix(0.38, nub[2], q), 0.085);
     // Cheeks are a swelling of the skin, never a bump on it.
     if (cheek)
       for (const side of [-1, 1])

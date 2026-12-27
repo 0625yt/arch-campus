@@ -65,7 +65,7 @@ export function PalStage({
         });
         setLive(true);
         // Whoever lets the student change faces will need all of them.
-        if (wanted.current.onMelt) motion.current.prepare(PAL_FACE_KEYS);
+        if (wanted.current.onMelt) motion.current.prepare([...PAL_FACE_KEYS, "puddle"]);
         if (wanted.current.face !== first) motion.current.feel(wanted.current.face, 500);
       })
       // No WebGL2, or the file did not load: the still picture stays.

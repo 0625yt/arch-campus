@@ -1,5 +1,5 @@
 import type { PalColors, PalFace } from "@/lib/pal";
-import { Body, gridOf } from "./body";
+import { Body, gridOf, prepareGrid, type Shape } from "./body";
 import { clamp } from "./forms";
 import { Stage, VIEW } from "./stage";
 import { sub, unit, type Vec3 } from "./vec";
@@ -33,6 +33,9 @@ interface Hold {
   lean: number;
 }
 
+/** How long to work on coming poses in one go, and how often. */
+const PREPARE_MS = 4;
+const PREPARE_EVERY_MS = 24;
 const FEEL_SECONDS = 0.42;
 const MELT_SECONDS = 0.6;
 /** One eyelid down or up. */
@@ -166,14 +169,17 @@ export class PalMotion {
     this.flow = { to, t: 0, seconds };
   }
 
-  /** Works out these poses while nothing else is going on, so changing to one is never late. */
-  prepare(faces: readonly PalFace[]) {
-    const [face, ...rest] = faces;
-    if (!face) return;
-    this.prepareTimer = window.setTimeout(() => {
-      gridOf(face);
-      this.prepare(rest);
-    }, 160);
+  /**
+   * Works out these poses ahead, so changing to one is never late. A few milliseconds at a time:
+   * the page keeps answering touches in between.
+   */
+  prepare(shapes: readonly Shape[]) {
+    const [shape, ...rest] = shapes;
+    if (!shape) return;
+    this.prepareTimer = window.setTimeout(
+      () => this.prepare(prepareGrid(shape, PREPARE_MS) ? rest : shapes),
+      PREPARE_EVERY_MS,
+    );
   }
 
   private resize() {

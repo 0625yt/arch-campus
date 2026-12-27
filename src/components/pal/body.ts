@@ -6,20 +6,37 @@ const G = { x0: -1.35, y0: -0.96, z0: -0.12, s: 0.036, nx: 76, ny: 54, nz: 62 };
 const SIZE = G.nx * G.ny * G.nz,
   row = G.nx,
   floor2 = G.nx * G.ny;
-const sample = (field: Field): Float32Array => {
-  const f = new Float32Array(SIZE);
-  let o = 0;
-  for (let k = 0; k < G.nz; k++)
+export type Shape = PalFace | "puddle";
+/** One pose's grid, filled layer by layer up to `next`. */
+interface Grid {
+  f: Float32Array;
+  field: Field;
+  next: number;
+}
+const grids: Partial<Record<Shape, Grid>> = {};
+/** Works on a pose's grid for about `ms`. True once it is complete. */
+export function prepareGrid(name: Shape, ms: number): boolean {
+  grids[name] ??= {
+    f: new Float32Array(SIZE),
+    field: name === "puddle" ? PUDDLE : fieldOf(POSES[name]),
+    next: 0,
+  };
+  const grid = grids[name],
+    { f, field } = grid,
+    end = performance.now() + ms;
+  while (grid.next < G.nz) {
+    const k = grid.next++;
+    let o = k * floor2;
     for (let j = 0; j < G.ny; j++)
       for (let i = 0; i < G.nx; i++) f[o++] = field(G.x0 + i * G.s, G.y0 + j * G.s, G.z0 + k * G.s);
-  return f;
-};
-export type Shape = PalFace | "puddle";
-const grids: Partial<Record<Shape, Float32Array>> = {};
-/** Sampled once per pose and kept: about 1 MB each. */
+    if (performance.now() >= end) break;
+  }
+  return grid.next === G.nz;
+}
+/** Sampled once per pose and kept: about 1 MB each. Finishes whatever prepareGrid() left. */
 export function gridOf(name: Shape): Float32Array {
-  grids[name] ??= sample(name === "puddle" ? PUDDLE : fieldOf(POSES[name]));
-  return grids[name];
+  prepareGrid(name, Number.POSITIVE_INFINITY);
+  return (grids[name] as Grid).f;
 }
 
 /** The value and slope of a grid anywhere, by straight blending between its points. */
