@@ -51,6 +51,16 @@ export function readSessionDraft<T>(key: string): Partial<T> | null {
   }
 }
 
+/** For an explicit "start new": the next mount opens an empty form. */
+export function clearSessionDraft(key: string | undefined) {
+  if (!key) return;
+  try {
+    window.sessionStorage.removeItem(key);
+  } catch {
+    // Storage blocked: nothing was kept.
+  }
+}
+
 /** Draft key for one tool and one account; undefined until the account is known. */
 export function draftKeyFor(ownerId: string | undefined, tool: string) {
   return ownerId ? `draft:${ownerId}:${tool}` : undefined;

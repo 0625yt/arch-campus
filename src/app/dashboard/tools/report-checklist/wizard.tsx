@@ -57,9 +57,7 @@ export function ReportChecklistWizard({ ownerId }: { ownerId?: string }) {
   const canSubmit = assignmentTitle.trim().length > 0 && noticeText.trim().length >= 30;
 
   const isRunning =
-    jobId !== null &&
-    !pollError &&
-    (job?.status === "pending" || job?.status === "running" || !job);
+    jobId !== null && (job?.status === "pending" || job?.status === "running" || !job);
   const isDone = job?.status === "done";
 
   const output = isDone
@@ -275,7 +273,7 @@ function RunningStep({
         </div>
       )}
 
-      <JobCheckError error={pollError} onRetry={onCheckAgain} className="" />
+      <JobCheckError error={pollError} onRetry={onCheckAgain} onStartOver={onRetry} className="" />
 
       {errorMsg && (
         <div className="flex flex-col gap-3">

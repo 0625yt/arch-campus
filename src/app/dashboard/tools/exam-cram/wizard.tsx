@@ -108,9 +108,7 @@ export function ExamCramWizard({
   const canGoStep2 = subject.trim().length > 0 && remainingMin >= 30;
   const canGoStep3 = selectedIds.size > 0;
   const isRunning =
-    jobId !== null &&
-    !pollError &&
-    (job?.status === "pending" || job?.status === "running" || !job);
+    jobId !== null && (job?.status === "pending" || job?.status === "running" || !job);
   const isDone = job?.status === "done";
 
   const output = isDone
@@ -220,6 +218,7 @@ export function ExamCramWizard({
           errorMsg={errorMsg}
           pollError={pollError}
           onCheckAgain={retry}
+          onStartOver={resetToForm}
         />
       )}
     </div>
@@ -484,6 +483,7 @@ function StepThree({
   errorMsg,
   pollError,
   onCheckAgain,
+  onStartOver,
 }: {
   weakSpots: string;
   setWeakSpots: (v: string) => void;
@@ -496,6 +496,7 @@ function StepThree({
   errorMsg: string | null;
   pollError: string | null;
   onCheckAgain: () => void;
+  onStartOver: () => void;
 }) {
   return (
     <div className="flex flex-col gap-6">
@@ -534,7 +535,12 @@ function StepThree({
       {errorMsg && (
         <p className="text-[14px] wght-450 text-[var(--color-urgent-strong)]">{errorMsg}</p>
       )}
-      <JobCheckError error={pollError} onRetry={onCheckAgain} className="" />
+      <JobCheckError
+        error={pollError}
+        onRetry={onCheckAgain}
+        onStartOver={onStartOver}
+        className=""
+      />
 
       <div className="mt-2 flex items-center justify-between gap-3">
         <SecondaryButton onClick={onBack} disabled={isRunning}>

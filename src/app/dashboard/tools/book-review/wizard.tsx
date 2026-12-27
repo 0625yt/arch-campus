@@ -47,6 +47,7 @@ export function BookReviewWizard({ ownerId }: { ownerId?: string }) {
   const [shown, setShown] = useState<{ jobId: string; output: BookReviewOutputT } | null>(null);
   const output = shown?.output ?? null;
   const submitting = useRef(false);
+  const requestId = useRef(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const { job, error: pollError, retry } = useJob(jobId);
@@ -76,6 +77,7 @@ export function BookReviewWizard({ ownerId }: { ownerId?: string }) {
   async function onGenerate(req: DraftRequest | { sourceJobId: string }) {
     if (submitting.current) return;
     submitting.current = true;
+    const id = ++requestId.current;
     setIsSubmitting(true);
     setSubmitError(null);
     const rewriting = "sourceJobId" in req;
@@ -90,16 +92,20 @@ export function BookReviewWizard({ ownerId }: { ownerId?: string }) {
         body: JSON.stringify(req),
       });
       const j = (await r.json()) as { ok: boolean; jobId?: string; error?: string };
+      if (id !== requestId.current) return;
       if (!j.ok || !j.jobId) {
         setSubmitError(j.error ?? "요청 실패");
         return;
       }
       setJobId(j.jobId);
     } catch (e) {
+      if (id !== requestId.current) return;
       setSubmitError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
     } finally {
-      submitting.current = false;
-      setIsSubmitting(false);
+      if (id === requestId.current) {
+        submitting.current = false;
+        setIsSubmitting(false);
+      }
     }
   }
 
@@ -120,6 +126,10 @@ export function BookReviewWizard({ ownerId }: { ownerId?: string }) {
   }
 
   function resetWizard() {
+    // A draft still on its way belongs to the old book; its answer must not open over the new one.
+    requestId.current++;
+    submitting.current = false;
+    setIsSubmitting(false);
     setShown(null);
     setJobId(null);
     setSubmitError(null);
@@ -128,9 +138,7 @@ export function BookReviewWizard({ ownerId }: { ownerId?: string }) {
   // ─── 렌더 분기 ───────────────────────────────────────────────────
   const isRunning =
     isSubmitting ||
-    (jobId !== null &&
-      !pollError &&
-      (job?.id !== jobId || job.status === "pending" || job.status === "running"));
+    (jobId !== null && (job?.id !== jobId || job.status === "pending" || job.status === "running"));
   const errorMsg =
     submitError ??
     (isRunning || pollError || job?.id !== jobId || job?.status !== "error"
@@ -148,6 +156,7 @@ export function BookReviewWizard({ ownerId }: { ownerId?: string }) {
         error={errorMsg}
         pollError={pollError}
         onCheckAgain={retry}
+        onStartOver={() => setJobId(null)}
       />
     );
   }
@@ -275,7 +284,7 @@ export function BookReviewWizard({ ownerId }: { ownerId?: string }) {
           {errorMsg}
         </p>
       )}
-      <JobCheckError error={pollError} onRetry={retry} />
+      <JobCheckError error={pollError} onRetry={retry} onStartOver={() => setJobId(null)} />
 
       {isRunning && <RunningBar status={job?.status ?? "pending"} />}
     </form>
@@ -373,6 +382,7 @@ export function BookReviewResultView({
   error = null,
   pollError = null,
   onCheckAgain,
+  onStartOver,
 }: {
   output: BookReviewOutputT;
   ownerId?: string;
@@ -383,6 +393,7 @@ export function BookReviewResultView({
   error?: string | null;
   pollError?: string | null;
   onCheckAgain?: () => void;
+  onStartOver?: () => void;
 }) {
   const bodyText = bookReviewBodyText(output);
   const own = useOwnWords(ownerId ? ownWordsStorageKey(ownerId, "book-review", output) : undefined);
@@ -477,7 +488,9 @@ export function BookReviewResultView({
             {error} 지금 초안은 그대로 있어요.
           </p>
         )}
-        {onCheckAgain && <JobCheckError error={pollError} onRetry={onCheckAgain} />}
+        {onCheckAgain && onStartOver && (
+          <JobCheckError error={pollError} onRetry={onCheckAgain} onStartOver={onStartOver} />
+        )}
 
         {/* 꼬리 경고 */}
         <AiDraftNotice className="mt-8" />

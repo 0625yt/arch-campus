@@ -368,13 +368,20 @@ export function TimetableImportFlow({
     <>
       {error && <ErrorBanner message={error} />}
 
-      <JobCheckError error={checkError} onRetry={retry} />
+      <JobCheckError
+        error={checkError}
+        onRetry={retry}
+        onStartOver={() => {
+          setJobId(null);
+          setPhase("upload");
+        }}
+      />
 
       {(phase === "upload" || phase === "extracting") && (
         <UploadCard
           file={file}
           setFile={setFile}
-          extracting={phase === "extracting" && !checkError}
+          extracting={phase === "extracting"}
           onSubmit={handleUpload}
           periodSchedule={periodSchedule}
           setPeriodSchedule={setPeriodSchedule}

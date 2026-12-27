@@ -112,9 +112,7 @@ export function SummarizeNowButton({
   const isRunning =
     ownRunning ||
     submitting ||
-    Boolean(
-      jobId && !pollError && (job?.status === "pending" || job?.status === "running" || !job),
-    );
+    Boolean(jobId && (job?.status === "pending" || job?.status === "running" || !job));
   const ownError = ownStatus === "error" ? (ownTask?.error ?? null) : null;
   const isError = job?.status === "error" || submitError !== null || ownError !== null;
 
@@ -127,7 +125,7 @@ export function SummarizeNowButton({
           ? "요약 만들기"
           : job?.status === "done"
             ? "요약 다시 만들기"
-            : job?.status === "error" || pollError
+            : job?.status === "error"
               ? "요약 다시 시도"
               : "요약 만드는 중… 다른 메뉴 가도 돼요";
 
@@ -148,7 +146,12 @@ export function SummarizeNowButton({
         {isRunning && <Spinner />}
         {label}
       </button>
-      <JobCheckError error={pollError} onRetry={retry} className="items-center text-center" />
+      <JobCheckError
+        error={pollError}
+        onRetry={retry}
+        onStartOver={() => setJobId(null)}
+        className="items-center text-center"
+      />
       {isError && errorMsg && (
         <p className="text-[16px] wght-450 text-[var(--color-urgent-strong)]">{errorMsg}</p>
       )}

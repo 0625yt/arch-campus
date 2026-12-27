@@ -53,6 +53,7 @@ import {
 } from "@/lib/assignment-workspace-client";
 import { clientErrorMessage } from "@/lib/client-error";
 import { copyDraftText } from "@/lib/draft-clipboard";
+import { clearSessionDraft, draftKeyFor } from "@/lib/hooks/use-session-draft";
 import { isImeComposing } from "@/lib/ime";
 import { keyedItems } from "@/lib/keyed-items";
 import { ownWordsStorageKey } from "@/lib/own-words";
@@ -681,7 +682,10 @@ export function AssignmentChat({
           )}
           <button
             type="button"
-            onClick={() => startNew()}
+            onClick={() => {
+              if (tool) clearSessionDraft(draftKeyFor(ownerId, tool));
+              startNew();
+            }}
             className="inline-flex min-h-11 items-center gap-1.5 px-1 text-[16px] wght-560 text-fg"
           >
             <Plus size={15} aria-hidden /> 새 채팅

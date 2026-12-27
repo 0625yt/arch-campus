@@ -155,9 +155,7 @@ export function Wizard({
   }, [step]);
 
   const isRunning =
-    jobId !== null &&
-    !pollError &&
-    (job?.status === "pending" || job?.status === "running" || !job);
+    jobId !== null && (job?.status === "pending" || job?.status === "running" || !job);
   const isDone = job?.status === "done";
 
   const output = isDone
@@ -241,7 +239,12 @@ export function Wizard({
   }
 
   if (isRunning) {
-    return <RunningCard topic={answers.topic} />;
+    return (
+      <>
+        <RunningCard topic={answers.topic} />
+        <JobCheckError error={pollError} onRetry={retry} onStartOver={resetToForm} />
+      </>
+    );
   }
 
   return (
@@ -296,8 +299,6 @@ export function Wizard({
           onBack={() => setStep(2)}
           onSubmit={handleSubmit}
           errorMsg={errorMsg}
-          pollError={pollError}
-          onCheckAgain={retry}
           isSubmitting={isSubmitting}
         />
       )}
@@ -489,8 +490,6 @@ function StepMaterials({
   onBack,
   onSubmit,
   errorMsg,
-  pollError,
-  onCheckAgain,
   isSubmitting,
 }: {
   groupedMaterials: [string | null, MaterialOption[]][];
@@ -504,8 +503,6 @@ function StepMaterials({
   onBack: () => void;
   onSubmit: () => void;
   errorMsg: string | null;
-  pollError: string | null;
-  onCheckAgain: () => void;
   isSubmitting: boolean;
 }) {
   const [query, setQuery] = useState("");
@@ -626,7 +623,6 @@ function StepMaterials({
           {errorMsg}
         </p>
       )}
-      <JobCheckError error={pollError} onRetry={onCheckAgain} />
 
       <ActionRow>
         <SecondaryButton onClick={onBack}>이전</SecondaryButton>

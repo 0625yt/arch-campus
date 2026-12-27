@@ -282,9 +282,7 @@ export function GenerateForm({
   const busy =
     ownRunning ||
     isSubmitting ||
-    (jobId !== null &&
-      !pollError &&
-      (!job || job.status === "pending" || job.status === "running"));
+    (jobId !== null && (!job || job.status === "pending" || job.status === "running"));
 
   async function handleGenerate() {
     if (defaultsLoading || defaultFailed || compositionInvalid) return;
@@ -742,7 +740,12 @@ export function GenerateForm({
       )}
 
       {errorMsg && <p className={`${plain.alert} mt-6`}>{errorMsg}</p>}
-      <JobCheckError error={pollError} onRetry={retry} className="mt-6" />
+      <JobCheckError
+        error={pollError}
+        onRetry={retry}
+        onStartOver={() => setJobId(null)}
+        className="mt-6"
+      />
       {job?.status === "error" && (
         <div className="mt-3">
           <OperationReport key={job.id} context={{ source: "job", jobId: job.id }} />
