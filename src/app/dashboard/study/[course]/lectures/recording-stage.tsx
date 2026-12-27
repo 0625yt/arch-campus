@@ -46,7 +46,7 @@ export function RecordingStage({
   return (
     <section
       aria-label="녹음 중"
-      className="glass-card home-glass home-glass-ink flex min-h-[min(620px,calc(100dvh-190px))] flex-col p-5 sm:p-8"
+      className="home-glass-ink rounded-[24px] flex min-h-[min(620px,calc(100dvh-190px))] flex-col p-5 sm:p-8"
     >
       <div className="flex items-start justify-between gap-3">
         <p className="min-w-0 break-words text-[15px] wght-600">{courseName}</p>

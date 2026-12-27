@@ -31,7 +31,7 @@ function plainLabel(value: string): string {
 function ChartPlot({ chart }: { chart: Chart }) {
   const [xLabel, yLabel] = chart.table.headers.map(plainLabel);
   const yValues = chart.points.map((point) => point.y);
-  const alt = `${yLabel} · ${chart.points.map((p) => `${plainLabel(p.label)} ${plainLabel(p.printedValue)}`).join(", ")}`;
+  const alt = `${yLabel}, ${chart.points.map((p) => `${plainLabel(p.label)} ${plainLabel(p.printedValue)}`).join(", ")}`;
   if (chart.type === "bar-chart") {
     const min = Math.min(0, ...yValues);
     const max = Math.max(0, ...yValues);
@@ -40,7 +40,7 @@ function ChartPlot({ chart }: { chart: Chart }) {
     return (
       <div role="img" aria-label={`막대 그래프. ${xLabel}, ${alt}`} className="space-y-3">
         <p className="text-xs font-semibold">
-          {xLabel} · {yLabel}
+          {xLabel}, {yLabel}
         </p>
         {chart.points.map((point) => (
           <div
@@ -48,7 +48,7 @@ function ChartPlot({ chart }: { chart: Chart }) {
             className="grid grid-cols-[minmax(3rem,6rem)_minmax(5rem,1fr)_auto] items-center gap-2 text-xs"
           >
             <span className="wrap-anywhere">{plainLabel(point.label)}</span>
-            <span className="relative h-5 rounded bg-[var(--color-apple-pearl)]">
+            <span className="relative h-5 rounded bg-group">
               <span
                 className="absolute inset-y-0 border-l border-[var(--color-apple-muted)]"
                 style={{ left: `${zero}%` }}
@@ -82,7 +82,7 @@ function ChartPlot({ chart }: { chart: Chart }) {
     <div
       role="img"
       aria-label={`선 그래프. ${xLabel}, ${alt}`}
-      className="relative mx-auto h-[210px] w-[332px] text-[11px] tabular-nums"
+      className="relative mx-auto h-[210px] w-[332px] text-[13px] tabular-nums"
     >
       <span className="absolute left-0 top-0 font-semibold">{yLabel}</span>
       <span className="absolute left-0" style={{ top: max === min ? 84 : 16 }}>
@@ -138,7 +138,7 @@ function NetworkPlot({ network }: { network: Network }) {
               directed={network.directed}
             />
             <span
-              className="absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded bg-[var(--color-apple-pearl)] px-1 text-xs font-semibold"
+              className="absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded bg-group px-1 text-xs font-semibold"
               style={{ left: (from.x + to.x) / 2 - dy * 8, top: (from.y + to.y) / 2 + dx * 8 }}
             >
               {edge.weight}
@@ -149,7 +149,7 @@ function NetworkPlot({ network }: { network: Network }) {
       {[...positions].map(([node, point]) => (
         <span
           key={node}
-          className="absolute z-10 grid size-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-[var(--color-apple-action)] bg-[var(--color-apple-pearl)] font-semibold"
+          className="absolute z-10 grid size-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-group font-semibold"
           style={{ left: point.x, top: point.y }}
         >
           {node}
@@ -170,7 +170,7 @@ export function QuizVisualView({ data }: { data: QuizVisualData }) {
         aria-label="그래프 영역"
         // biome-ignore lint/a11y/noNoninteractiveTabindex: Keep scrollable diagrams reachable by keyboard.
         tabIndex={0}
-        className="overflow-x-auto rounded-md border border-[var(--color-apple-hairline)] bg-white px-3 py-3"
+        className="overflow-x-auto rounded-[20px] bg-group px-3 py-3"
       >
         {network ? <NetworkPlot network={data} /> : <ChartPlot chart={data} />}
       </section>

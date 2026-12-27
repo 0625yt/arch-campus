@@ -152,7 +152,7 @@ export const PLANS: readonly Plan[] = [
   {
     id: "free",
     name: "무료",
-    where: "웹 · 휴대폰 · 아이패드 · PC",
+    where: "웹, 휴대폰, 아이패드, PC",
     month: 0,
     semester: 0,
     byoMonth: 0,
@@ -170,7 +170,7 @@ export const PLANS: readonly Plan[] = [
   {
     id: "plus",
     name: "플러스",
-    where: "웹 · 휴대폰 · 아이패드 · PC",
+    where: "웹, 휴대폰, 아이패드, PC",
     month: 9_900,
     semester: 36_900,
     byoMonth: 6_900,
@@ -196,7 +196,7 @@ export const PLANS: readonly Plan[] = [
   {
     id: "max",
     name: "맥스",
-    where: "웹 · 휴대폰 · 아이패드 · PC",
+    where: "웹, 휴대폰, 아이패드, PC",
     month: 19_900,
     /** Monthly only at launch: the 4-month pass waits for real exam-season usage (GPT review 12/13). */
     semester: 0,

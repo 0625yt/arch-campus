@@ -1,9 +1,11 @@
 "use client";
 
-import { CloudUpload, FileCheck2, LoaderCircle } from "lucide-react";
+import { CloudUpload, FileCheck2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type ChangeEvent, type DragEvent, useRef, useState } from "react";
+import plain from "@/components/plain.module.css";
 import { pingSidebarCourses } from "@/components/sidebar";
+import { SoftLoader } from "@/components/soft-loader";
 import { pingActiveJobs } from "@/lib/hooks/use-active-jobs";
 import { MATERIAL_EXTENSIONS, validateMaterialUpload } from "@/lib/upload-policy";
 import { cn } from "@/lib/utils";
@@ -149,12 +151,10 @@ export function ReplaceFailedMaterial({
   }
 
   return (
-    <div className="mt-7 border-t border-[var(--color-apple-hairline)] pt-6">
+    <div className="mt-12">
       <div className="flex flex-col gap-1">
-        <p className="text-[13px] wght-620 text-[var(--color-apple-ink)]">
-          원본 파일에 문제가 있다면
-        </p>
-        <p className="text-[12px] leading-[1.55] wght-450 text-[var(--color-apple-muted)]">
+        <p className={plain.title}>원본 파일에 문제가 있다면</p>
+        <p className={plain.lead}>
           이 화면에서 새 파일로 교체하면 같은 과목과 제목으로 다시 분석해요.
         </p>
       </div>
@@ -168,10 +168,8 @@ export function ReplaceFailedMaterial({
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
         className={cn(
-          "mt-4 rounded-[12px] border border-dashed p-4 transition-colors sm:flex sm:items-center sm:justify-between sm:gap-4",
-          dragging
-            ? "border-[var(--color-apple-action)] bg-[#f0f7ff]"
-            : "border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)]",
+          "mt-5 rounded-[24px] p-4 transition-colors sm:flex sm:items-center sm:justify-between sm:gap-4",
+          dragging ? "bg-accent-soft" : "bg-group",
         )}
       >
         <input
@@ -189,15 +187,15 @@ export function ReplaceFailedMaterial({
           onClick={() => inputRef.current?.click()}
           className="flex min-w-0 items-center gap-3 text-left disabled:cursor-wait"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[var(--color-apple-action)] shadow-sm">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[16px] bg-[var(--color-tile)] text-fg">
             {file ? <FileCheck2 size={17} /> : <CloudUpload size={17} />}
           </span>
           <span className="min-w-0">
-            <span className="block truncate text-[12.5px] wght-620 text-[var(--color-apple-ink)]">
+            <span className="block break-keep text-[16px] tracking-[-0.03em] wght-560 text-fg [overflow-wrap:anywhere]">
               {file?.name ?? "끌어다 놓거나 새 파일 선택"}
             </span>
-            <span className="mt-0.5 block text-[10.5px] wght-450 text-[var(--color-apple-muted)]">
-              PDF · DOCX · PPTX · XLSX · 이미지 · 최대 60MB
+            <span className="mt-0.5 block text-[16px] wght-450 text-[var(--color-apple-muted)]">
+              PDF, Word, PPT, 엑셀, 이미지, 60MB까지
             </span>
           </span>
         </button>
@@ -206,19 +204,19 @@ export function ReplaceFailedMaterial({
           type="button"
           disabled={!file || busy}
           onClick={replaceFile}
-          className="mt-3 inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-full bg-accent px-3.5 text-[12px] wght-620 text-on-accent transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35 sm:mt-0"
+          className={`${plain.main} mt-3 shrink-0 sm:mt-0`}
         >
-          {busy && <LoaderCircle size={14} className="animate-spin" />}
+          {busy && <SoftLoader size={14} />}
           {busy ? "교체하는 중" : "새 파일로 교체"}
         </button>
       </fieldset>
 
       {error && (
-        <p role="alert" className="mt-2 text-[11.5px] wght-500 text-[var(--color-urgent-strong)]">
+        <p role="alert" className="mt-2 text-[16px] wght-500 text-[var(--color-urgent-strong)]">
           {error}
         </p>
       )}
-      <p className="mt-2 text-[10.5px] wght-450 text-[var(--color-apple-muted)]">
+      <p className="mt-2 text-[16px] wght-450 text-[var(--color-apple-muted)]">
         새 자료가 등록되기 전에는 기존 자료를 삭제하지 않아요.
       </p>
     </div>

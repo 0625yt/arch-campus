@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { SoftLoader } from "@/components/soft-loader";
 import { academicTermLabel } from "@/lib/academic";
 import {
   courseGradient,
@@ -127,7 +128,7 @@ function PendingQuizCard({
   return (
     <li>
       <div
-        className="dark-surface-card course-wash elev-1 relative block overflow-hidden rounded-[14px] bg-white px-4 py-3.5"
+        className="dark-surface-card course-wash elev-1 relative block overflow-hidden rounded-[16px] bg-white px-4 py-3.5"
         style={
           {
             "--card-wash": linearWash,
@@ -144,29 +145,20 @@ function PendingQuizCard({
         />
         <div className="relative flex items-baseline justify-between gap-2">
           <p
-            className="min-w-0 flex-1 truncate text-[10.5px] wght-700"
+            className="min-w-0 flex-1 break-keep text-[15px] wght-700"
             style={{ color: `light-dark(${inkColor}, ${inkColorDark})` }}
           >
             {pending.courseName ?? "자료"}
           </p>
-          <span className="shrink-0 text-[10.5px] wght-560 tabular-nums text-[var(--color-apple-action)]">
+          <span className="shrink-0 text-[15px] wght-560 tabular-nums text-[var(--color-apple-action)]">
             생성 중…
           </span>
         </div>
-        <p
-          className="relative mt-2 flex items-center gap-2 text-[14px] leading-[1.3] wght-620 text-[var(--color-apple-ink)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
-          <span
-            aria-hidden
-            className="inline-block h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-[1.5px] border-[var(--color-apple-action)] border-t-transparent"
-          />
-          새 문제를 만들고 있어요
+        <p className="relative mt-2 flex items-center gap-2 text-[16px] leading-[1.3] wght-620 text-[var(--color-apple-ink)]">
+          <SoftLoader size={14} className="text-[var(--color-apple-action)]" />새 문제를 만들고
+          있어요
         </p>
-        <p
-          className="relative mt-2.5 text-[11.5px] wght-450 text-[var(--color-apple-muted)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+        <p className="relative mt-2.5 text-[15px] wght-450 text-[var(--color-apple-muted)]">
           다른 화면으로 가도 돼요. 다 되면 여기 떠요.
         </p>
       </div>
@@ -197,7 +189,7 @@ function QuizCard({
 
   return (
     <li
-      className="card-glow-ribbon dark-surface-card course-wash elev-1 group relative overflow-hidden rounded-[14px] bg-white transition-shadow hover:-translate-y-px hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)]"
+      className="card-glow-ribbon dark-surface-card course-wash elev-1 group relative overflow-hidden rounded-[14px] bg-white transition-shadow"
       style={
         {
           "--card-wash": linearWash,
@@ -216,50 +208,39 @@ function QuizCard({
       >
         <div className="relative flex items-baseline justify-between gap-2">
           <p
-            className="min-w-0 flex-1 truncate text-[10.5px] wght-700"
+            className="min-w-0 flex-1 break-keep text-[15px] wght-700"
             style={{ color: `light-dark(${inkColor}, ${inkColorDark})` }}
           >
             {quiz.courseName ?? "자료"}
           </p>
           {/* 시간 — ⋯ 버튼이 위에 떠 있으므로 오른쪽에 패딩 확보 */}
           <span
-            className="shrink-0 pr-7 text-[10.5px] wght-450 tabular-nums text-[var(--color-apple-muted)]"
-            style={{ letterSpacing: "-0.012em" }}
+            suppressHydrationWarning
+            className="shrink-0 pr-7 text-[15px] wght-450 tabular-nums text-[var(--color-apple-muted)]"
           >
             {formatRelative(quiz.createdAt)}
           </span>
         </div>
-        <p
-          className="mt-2 line-clamp-2 text-[14px] leading-[1.3] wght-620 text-[var(--color-apple-ink)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+        <p className="mt-2 break-keep text-[16px] leading-[1.3] wght-620 text-[var(--color-apple-ink)]">
           {quiz.title}
         </p>
-        <div
-          className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] wght-450 text-[var(--color-apple-muted)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] wght-450 text-[var(--color-apple-muted)]">
           <span className="tabular-nums">{quiz.questionCount}문제</span>
-          <span className="dot-sep">·</span>
           <span>
             {quiz.mode === "extracted"
               ? "기출 원문"
               : quiz.mode === "twin"
-                ? "오답 졸업 · 비슷한 새 문제"
-                : `${quiz.difficulty} · AI 예상문제`}
+                ? "틀린 문제로 만든 새 문제"
+                : `난이도 ${quiz.difficulty}`}
           </span>
           {quiz.semesterYear && quiz.semesterTerm ? (
-            <>
-              <span className="dot-sep">·</span>
-              <span>{academicTermLabel(quiz.semesterYear, quiz.semesterTerm)}</span>
-            </>
+            <span>{academicTermLabel(quiz.semesterYear, quiz.semesterTerm)}</span>
           ) : null}
-          <span className="dot-sep">·</span>
           {quiz.attemptCount === 0 ? (
             <span className="wght-620 text-[var(--color-apple-action)]">새 세트</span>
           ) : quiz.lastScore !== null && quiz.lastAttemptTotal !== null ? (
             <span className="tabular-nums">
-              {quiz.lastScore}/{quiz.lastAttemptTotal} · {quiz.attemptCount}회
+              {quiz.attemptCount}회 풀이, {quiz.lastScore}/{quiz.lastAttemptTotal}
             </span>
           ) : (
             <span className="tabular-nums">{quiz.attemptCount}회 풀이</span>
@@ -271,13 +252,13 @@ function QuizCard({
         <div className="relative z-10 mx-4 flex items-center justify-between gap-2 border-t border-[var(--color-apple-hairline)] py-2.5">
           <Link
             href={`/dashboard/quiz/${quiz.id}/wrong`}
-            className="inline-flex min-h-11 items-center text-[11.5px] wght-620 text-[var(--color-urgent-strong)] hover:underline"
+            className="inline-flex min-h-11 items-center text-[15px] wght-620 text-[var(--color-urgent-strong)] hover:underline"
           >
-            오답 {wrongCount}문제 복습 →
+            오답 {wrongCount}문제 복습
           </Link>
           <Link
             href={`/dashboard/quiz/${quiz.id}`}
-            className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-[var(--color-apple-pearl)] px-3 text-[10.5px] wght-560 text-[var(--color-apple-muted)] transition-colors hover:text-[var(--color-apple-ink)]"
+            className="inline-flex min-h-11 shrink-0 items-center rounded-[16px] bg-group px-3 text-[15px] wght-560 text-[var(--color-apple-muted)] transition-colors hover:text-[var(--color-apple-ink)]"
           >
             전체 다시
           </Link>

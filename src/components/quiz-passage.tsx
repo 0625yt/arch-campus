@@ -55,7 +55,7 @@ function QuizCodeFigure({ code }: { code: string }) {
         aria-label="문제 코드"
         // biome-ignore lint/a11y/noNoninteractiveTabindex: The scroll area needs keyboard access.
         tabIndex={0}
-        className="overflow-x-auto rounded-md bg-white p-3 text-[13px] leading-relaxed"
+        className="overflow-x-auto rounded-md bg-white p-3 text-[15px] leading-relaxed"
       >
         <pre>
           <code>{formatQuizCode(code)}</code>
@@ -98,10 +98,10 @@ export function QuizPassage({ passage, visual }: { passage: string; visual?: Qui
             aria-label="제시문 표"
             // biome-ignore lint/a11y/noNoninteractiveTabindex: The scroll area needs keyboard access.
             tabIndex={0}
-            className="overflow-x-auto rounded-md border border-[var(--color-apple-hairline)] bg-white"
+            className="overflow-x-auto rounded-[20px] bg-group"
           >
             <table className="w-full border-collapse text-left">
-              <thead className="bg-[var(--color-apple-pearl)]">
+              <thead className="bg-group">
                 <tr>
                   {keyedItems(table.headers).map(({ key, item }) => (
                     <th

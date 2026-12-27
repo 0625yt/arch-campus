@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  ArrowUpRight,
   BarChart3,
+  ChevronRight,
   CreditCard,
   History,
   LogOut,
@@ -14,6 +14,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { BrandMark } from "@/components/brand-mark";
 import { SearchTrigger } from "@/components/search-trigger";
+import { SoftIndicator, useTappedPath } from "@/components/soft-indicator";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 import styles from "./navigation.module.css";
@@ -50,28 +51,32 @@ export function isNavActive(pathname: string, href: string) {
 export function GlobalTopbar({ activePath }: { activePath?: string } = {}) {
   const routePath = usePathname();
   const pathname = activePath ?? routePath;
+  const { path, onTap } = useTappedPath(pathname);
+  const lit = NAV.findIndex(({ href }) => isNavActive(path, href));
 
   return (
     <header
+      data-app-topbar=""
       className={cn(styles.topbar, "sticky top-0 z-40 hidden md:block")}
       style={{ paddingTop: "env(safe-area-inset-top)" }}
     >
       <div className={styles.desktopInner}>
         <BrandLink />
         <nav aria-label="주 메뉴" className={styles.desktopNav}>
-          {NAV.map(({ href, label }) => {
-            const active = isNavActive(pathname, href);
-            return (
-              <Link
-                key={href}
-                href={href}
-                aria-current={active ? "page" : undefined}
-                className={cn(styles.desktopTab, active && styles.activeTab)}
-              >
-                {label}
-              </Link>
-            );
-          })}
+          {NAV.map(({ href, label }, index) => (
+            <Link
+              key={href}
+              href={href}
+              aria-current={isNavActive(pathname, href) ? "page" : undefined}
+              data-soft-tab
+              data-lit={index === lit || undefined}
+              onClick={onTap(href)}
+              className={styles.desktopTab}
+            >
+              {label}
+            </Link>
+          ))}
+          <SoftIndicator index={lit} className={styles.desktopPill} />
         </nav>
         <div className={styles.actions}>
           <SearchTrigger variant="compact" />
@@ -161,7 +166,7 @@ export function ProfileMenu() {
 
   const name = profile?.displayName || profile?.email?.split("@")[0] || "내 계정";
   const sub = profile?.department
-    ? `${profile.department}${profile.year ? ` · ${profile.year}학년` : ""}`
+    ? `${profile.department}${profile.year ? ` ${profile.year}학년` : ""}`
     : profile?.email || "프로필과 서비스 설정";
   const initial = profile?.displayName?.slice(0, 1) || profile?.email?.slice(0, 1);
 
@@ -203,7 +208,7 @@ export function ProfileMenu() {
             >
               <Settings2 aria-hidden size={17} strokeWidth={1.7} />
               <span>프로필 및 설정</span>
-              <ArrowUpRight aria-hidden size={15} className={styles.menuArrow} />
+              <ChevronRight aria-hidden size={15} className={styles.menuArrow} />
             </Link>
             <Link
               href="/dashboard/grades"
@@ -211,13 +216,13 @@ export function ProfileMenu() {
               className={styles.menuLink}
             >
               <BarChart3 aria-hidden size={17} strokeWidth={1.7} />
-              <span>성적·학기 목표</span>
-              <ArrowUpRight aria-hidden size={15} className={styles.menuArrow} />
+              <span>성적과 학기 목표</span>
+              <ChevronRight aria-hidden size={15} className={styles.menuArrow} />
             </Link>
             <Link href="/plans" onClick={() => setOpenedOnPath(null)} className={styles.menuLink}>
               <CreditCard aria-hidden size={17} strokeWidth={1.7} />
               <span>구독 및 설치</span>
-              <ArrowUpRight aria-hidden size={15} className={styles.menuArrow} />
+              <ChevronRight aria-hidden size={15} className={styles.menuArrow} />
             </Link>
             <Link
               href="/dashboard/history"
@@ -226,7 +231,7 @@ export function ProfileMenu() {
             >
               <History aria-hidden size={17} strokeWidth={1.7} />
               <span>활동 기록</span>
-              <ArrowUpRight aria-hidden size={15} className={styles.menuArrow} />
+              <ChevronRight aria-hidden size={15} className={styles.menuArrow} />
             </Link>
           </div>
           <div className={styles.menuFooter}>

@@ -82,10 +82,7 @@ export function EventConflictNotice({
   const items = result?.key === key ? result.items : [];
   if (!items.length) return null;
   return (
-    <div
-      role="status"
-      className="space-y-1 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-fg"
-    >
+    <div role="status" className="space-y-1 rounded-[16px] bg-group px-4 py-3 text-xs text-fg">
       <p className="wght-620">겹치는 일정 {items.length}개</p>
       <ul>
         {items.slice(0, 3).map((event) => (
@@ -93,7 +90,7 @@ export function EventConflictNotice({
             <span className="tabular-nums text-fg-muted">
               {kstDateKey(event.startsAt)} {kstTimeLabel(event.startsAt)}
             </span>
-            {" · "}
+            {", "}
             {formatEventHeading(event)}
           </li>
         ))}
