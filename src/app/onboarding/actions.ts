@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getOwnerId } from "@/lib/auth";
@@ -65,6 +66,9 @@ export async function saveOnboarding(
   if (!ok) {
     return { error: "저장에 실패했어요. 잠시 후 다시 시도해주세요." };
   }
+
+  // Drops every screen the browser stored while the profile was empty: those all lead back here.
+  revalidatePath("/", "layout");
 
   redirect("/dashboard");
 }
