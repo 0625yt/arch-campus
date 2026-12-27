@@ -44,7 +44,11 @@ export default async function OnboardingPage({
         })
       : null;
 
-  const defaultSemester = inferSemester(new Date());
+  // A saved semester stays as it is unless the student changes it themselves.
+  const defaultSemester =
+    editing && profile?.semesterYear && profile.semesterTerm
+      ? { year: profile.semesterYear, term: profile.semesterTerm }
+      : inferSemester(new Date());
 
   return (
     <AuthShell
