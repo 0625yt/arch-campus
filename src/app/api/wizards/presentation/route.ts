@@ -1,19 +1,23 @@
 import { after, NextResponse } from "next/server";
-import { z } from "zod";
+import { ZodError, z } from "zod";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import {
   PRESENTATION_MINUTES,
   PRESENTATION_SLIDE_COUNT,
   WorkspaceDraftFields,
 } from "@/lib/assignment-workspace";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
-import { enqueueJob, markJobDone, markJobError, markJobRunning } from "@/lib/data/jobs";
+import { markJobDone, markJobError, markJobRunning } from "@/lib/data/jobs";
+import { enqueueMeteredJob } from "@/lib/data/metered-jobs";
 import { guardRateLimit } from "@/lib/ratelimit";
+import { logServerError } from "@/lib/server-log";
 import {
   type PresentationAudience,
   type PresentationGoal,
   runPresentation,
 } from "@/lib/services/presentation";
 import { loadWizardMaterials, WizardMaterialIds } from "@/lib/services/wizard-sources";
+import { studentMessage } from "@/lib/student-error";
 import { WIZARD_NOTES_LIMIT, WIZARD_RUBRIC_LIMIT } from "@/lib/wizard-limits";
 
 export const runtime = "nodejs";
@@ -54,7 +58,7 @@ export async function POST(req: Request): Promise<NextResponse> {
     throw e;
   }
 
-  const blocked = await guardRateLimit("ai", ownerId);
+  const blocked = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.wizard });
   if (blocked) return blocked;
 
   let body: z.infer<typeof RequestSchema>;
@@ -63,7 +67,13 @@ export async function POST(req: Request): Promise<NextResponse> {
     body = RequestSchema.parse(json);
   } catch (e) {
     return NextResponse.json(
-      { ok: false, error: `입력 검증 실패: ${e instanceof Error ? e.message : String(e)}` },
+      {
+        ok: false,
+        error: studentMessage(
+          e instanceof ZodError ? e.issues[0]?.message : e,
+          "입력한 내용을 다시 확인해 주세요.",
+        ),
+      },
       { status: 400 },
     );
   }
@@ -79,24 +89,29 @@ export async function POST(req: Request): Promise<NextResponse> {
     return NextResponse.json({ ok: false, error: selected.error }, { status: selected.status });
   }
 
-  const { job } = await enqueueJob({
-    ownerId,
-    materialId: null,
-    tool: "presentation",
-    inputParams: {
-      topic: body.topic,
-      audience: body.audience,
-      durationMin: body.durationMin,
-      slideCount: body.slideCount ?? null,
-      goal: body.goal,
-      constraints: body.assignmentRubric ?? body.constraints ?? null,
-      additionalRequest: body.additionalRequest ?? null,
-      outputMode: body.outputMode ?? null,
-      notes: body.notes ?? null,
-      conversationTool: body.conversationTool ?? null,
-      materialIds: body.materialIds,
+  const queued = await enqueueMeteredJob(
+    { meter: "helper" },
+    {
+      ownerId,
+      materialId: null,
+      tool: "presentation",
+      inputParams: {
+        topic: body.topic,
+        audience: body.audience,
+        durationMin: body.durationMin,
+        slideCount: body.slideCount ?? null,
+        goal: body.goal,
+        constraints: body.assignmentRubric ?? body.constraints ?? null,
+        additionalRequest: body.additionalRequest ?? null,
+        outputMode: body.outputMode ?? null,
+        notes: body.notes ?? null,
+        conversationTool: body.conversationTool ?? null,
+        materialIds: body.materialIds,
+      },
     },
-  });
+  );
+  if (!queued.ok) return queued.response;
+  const { job } = queued;
 
   after(async () => {
     try {
@@ -117,7 +132,15 @@ export async function POST(req: Request): Promise<NextResponse> {
       });
 
       if (!result.ok) {
-        await markJobError({ jobId: job.id, ownerId, errorMessage: result.error });
+        logServerError("[wizards.presentation] job failed", result.error);
+        await markJobError({
+          jobId: job.id,
+          ownerId,
+          errorMessage: studentMessage(
+            result.error,
+            "발표 대본을 만들지 못했어요. 다시 시도해 주세요.",
+          ),
+        });
         return;
       }
 
@@ -130,7 +153,8 @@ export async function POST(req: Request): Promise<NextResponse> {
         costUsd: result.costUsd,
       });
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
+      logServerError("[wizards.presentation] job failed", e);
+      const msg = studentMessage(e, "발표 대본을 만들지 못했어요. 다시 시도해 주세요.");
       await markJobError({ jobId: job.id, ownerId, errorMessage: msg });
     }
   });

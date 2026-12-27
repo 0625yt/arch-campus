@@ -50,6 +50,30 @@ export interface Database {
       };
     };
     Functions: {
+      claim_plan_usage: {
+        Args: {
+          p_owner_id: string;
+          p_claim_id: string;
+          p_items: Json;
+          p_enforced: boolean;
+          p_period_start: string;
+          p_day_start: string;
+        };
+        Returns: Json;
+      };
+      settle_plan_usage: {
+        Args: {
+          p_owner_id: string;
+          p_claim_id: string;
+          p_meter?: string | null;
+          p_units?: number;
+        };
+        Returns: undefined;
+      };
+      plan_usage_totals: {
+        Args: { p_owner_id: string; p_period_start: string; p_day_start: string };
+        Returns: Array<{ meter: string; month_units: number; day_units: number }>;
+      };
       delete_assignment_project: {
         Args: { p_owner: string; p_id: string };
         Returns: undefined;
@@ -188,6 +212,28 @@ export interface Database {
         };
         Returns: string;
       };
+      update_course_and_classes: {
+        Args: {
+          p_owner_id: string;
+          p_course_id: string;
+          p_patch: Json;
+          p_expected_schedule: Json | null;
+          p_from: string;
+          p_rows: Json | null;
+        };
+        Returns: string;
+      };
+      apply_review_rating: {
+        Args: {
+          p_owner_id: string;
+          p_quiz_id: string;
+          p_question_id: number;
+          p_expected_updated_at: string | null;
+          p_card: Json;
+          p_log: Json;
+        };
+        Returns: string | null;
+      };
       claim_push_reminders: {
         Args: { p_owner_id?: string | null };
         Returns: Database["public"]["Tables"]["push_reminder_deliveries"]["Row"][];
@@ -248,6 +294,37 @@ export interface Database {
           cost_usd: number;
         }>;
       };
+      unused_material_files: {
+        Args: { p_limit?: number };
+        Returns: Array<{ name: string; size_bytes: number; uploaded_at: string }>;
+      };
+      owner_storage_bytes: {
+        Args: { p_owner_id: string };
+        Returns: number;
+      };
+      lecture_seconds_used: {
+        Args: {
+          p_owner_id: string;
+          p_month_start: string;
+          p_stale_before: string;
+          p_exclude_recording?: string | null;
+        };
+        Returns: number;
+      };
+      claim_lecture_transcription: {
+        Args: {
+          p_owner_id: string;
+          p_recording_id: string;
+          p_month_start: string;
+          p_limit_minutes: number;
+          p_stale_before: string;
+        };
+        Returns: Array<{
+          result: "claimed" | "busy" | "limit";
+          claimed_at: string | null;
+          used_minutes: number | null;
+        }>;
+      };
       reserve_monthly_ai_budget: {
         Args: {
           p_owner_id: string;
@@ -288,6 +365,20 @@ export interface Database {
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
     Tables: {
+      account_plans: {
+        Row: {
+          owner_id: string;
+          plan: "plus" | "max";
+          own_ai: boolean;
+          started_at: string;
+          ends_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       user_consents: {
         Row: {
           owner_id: string;
@@ -1030,7 +1121,7 @@ export interface Database {
           model_id: string;
           generation_id: string | null;
           /** 0013: 'generated'=AI 새 생성 / 'extracted'=PDF 본문에서 그대로 추출 */
-          mode: "generated" | "extracted";
+          mode: "generated" | "extracted" | "twin";
           created_at: string;
         };
         Insert: {
@@ -1045,7 +1136,7 @@ export interface Database {
           watermark: string;
           model_id: string;
           generation_id?: string | null;
-          mode?: "generated" | "extracted";
+          mode?: "generated" | "extracted" | "twin";
         };
         Update: Partial<Database["public"]["Tables"]["quizzes"]["Insert"]>;
         Relationships: [];
@@ -1063,6 +1154,8 @@ export interface Database {
           duration_ms: number | null;
           status: "completed" | "abandoned";
           created_at: string;
+          /** Compare-and-set counter for results writes (0067). */
+          revision: number;
         };
         Insert: {
           id?: string;
@@ -1074,6 +1167,7 @@ export interface Database {
           total: number;
           duration_ms?: number | null;
           status?: "completed" | "abandoned";
+          revision?: number;
           created_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["quiz_attempts"]["Insert"]>;
@@ -1143,6 +1237,43 @@ export interface Database {
           updated_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["review_cards"]["Insert"]>;
+        Relationships: [];
+      };
+      /** 0064: 오답 졸업 루프. retry → twin → graduated, 틀리면 retry로. */
+      wrong_answer_progress: {
+        Row: {
+          id: string;
+          owner_id: string;
+          quiz_id: string;
+          question_id: number;
+          topic: string | null;
+          stage: "retry" | "twin" | "graduated";
+          due_at: string;
+          misses: number;
+          twin_quiz_id: string | null;
+          twin_question_id: number | null;
+          last_graded_at: string | null;
+          graduated_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          owner_id: string;
+          quiz_id: string;
+          question_id: number;
+          topic?: string | null;
+          stage?: "retry" | "twin" | "graduated";
+          due_at?: string;
+          misses?: number;
+          twin_quiz_id?: string | null;
+          twin_question_id?: number | null;
+          last_graded_at?: string | null;
+          graduated_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["wrong_answer_progress"]["Insert"]>;
         Relationships: [];
       };
       review_logs: {

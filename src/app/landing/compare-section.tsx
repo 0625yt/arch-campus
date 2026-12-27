@@ -1,21 +1,28 @@
-import styles from "./home.module.css";
+import Link from "next/link";
+import type { CSSProperties } from "react";
+import { type ArchTone, type PileSize, pileStone } from "@/lib/course-arch";
+import styles from "./landing.module.css";
 import {
   ARCH_HOURS,
   CHORES,
   ESTIMATE_BASIS,
   MANUAL_HOURS,
+  PLUS_ARCH_LABEL,
   PRICE_LABEL,
   SAVED_HOURS,
 } from "./offer";
 
+/** A stone is as thick as the hours it stands for. */
+const sizeOf = (hours: number): PileSize => (hours > 10 ? "thick" : hours > 5 ? "mid" : "thin");
+
 /**
- * 차별점 장면. AI 채팅만 쓸 때 학생이 손으로 하던 일과 arch에서 바뀌는 점을 나란히 둔다.
- * 시간은 예상치라 계산 기준을 바로 아래에 적는다.
+ * What a student does by hand with only an AI chat, against the same term in arch: two piles of
+ * the same work, then the list. The hours are an estimate, so the basis stands right below.
  */
 export function CompareSection() {
   return (
     <section id="why" className={styles.compare} aria-labelledby="why-title">
-      <div className={styles.compareHead}>
+      <div className={styles.sectionHead}>
         <h2 id="why-title" className={styles.headline}>
           채팅창은 다음 주의
           <br />
@@ -27,44 +34,65 @@ export function CompareSection() {
         </p>
       </div>
 
-      <div className={styles.compareTable}>
-        <div className={styles.compareRow} data-head aria-hidden>
-          <span />
-          <span>AI 채팅만 쓸 때</span>
-          <span>arch에서는</span>
-        </div>
-        <ul className={styles.compareList}>
-          {CHORES.map((chore) => (
-            <li key={chore.task} className={styles.compareRow}>
-              <strong>{chore.task}</strong>
-              <span className={styles.compareManual}>
-                <small>AI 채팅만 쓸 때</small>
-                {chore.manual}
-              </span>
-              <span className={styles.compareArch}>
-                <small>arch에서는</small>
-                {chore.arch}
-              </span>
-            </li>
-          ))}
-        </ul>
+      <div className={styles.piles}>
+        <figure>
+          <Pile stones={CHORES.map((c) => ({ tone: c.tone, size: sizeOf(c.manualHours) }))} />
+          <figcaption>
+            AI 채팅만 쓸 때 <b>{MANUAL_HOURS}시간</b>
+          </figcaption>
+        </figure>
+        <figure>
+          <Pile stones={[{ tone: "blue", size: sizeOf(ARCH_HOURS) }]} />
+          <figcaption>
+            arch에서는 <b>{ARCH_HOURS}시간</b>
+          </figcaption>
+        </figure>
       </div>
+      <p className={styles.saved}>한 학기에 약 {SAVED_HOURS}시간을 아낄 수 있어요</p>
+      <p className={styles.basis}>{ESTIMATE_BASIS}</p>
 
-      <div className={styles.offer} id="price">
-        <div className={styles.offerHours}>
-          <p className={styles.offerLabel}>한 학기에 아끼는 시간</p>
-          <p className={styles.offerBig}>약 {SAVED_HOURS}시간</p>
-          <p className={styles.offerMeta}>
-            손으로 {MANUAL_HOURS}시간 걸리던 일이 {ARCH_HOURS}시간으로
-          </p>
-        </div>
-        <div className={styles.offerPrice}>
-          <p className={styles.offerLabel}>정식 출시 가격</p>
-          <p className={styles.offerBig}>{PRICE_LABEL}</p>
-          <p className={styles.offerMeta}>가격은 출시 때 알려 드려요. 베타 기간은 무료예요</p>
-        </div>
+      <ul className={styles.chores}>
+        {CHORES.map((chore) => (
+          <li key={chore.task}>
+            {/* biome-ignore lint/performance/noImgElement: a small render that is already sized */}
+            <img src={pileStone(chore.tone, sizeOf(chore.manualHours))} alt="" loading="lazy" />
+            <strong>{chore.task}</strong>
+            <span>
+              <small>AI 채팅만 쓸 때</small>
+              {chore.manual}
+            </span>
+            <span data-arch>
+              <small>arch에서는</small>
+              {chore.arch}
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      <div className={styles.price} id="price">
+        <p>
+          정식 출시 후 예정 가격 <b>{PRICE_LABEL}부터</b>
+        </p>
+        <p>
+          AI 구독이 있는 학생의 플러스 가격이에요. 구독이 없으면 arch의 AI가 들어간{" "}
+          {PLUS_ARCH_LABEL}이에요. 지금은 베타라 무료예요.{" "}
+          <Link href="/plans">요금제 전체 보기</Link>
+        </p>
       </div>
-      <p className={styles.offerNote}>{ESTIMATE_BASIS}</p>
     </section>
+  );
+}
+
+/** The same stones as the review pile, first one at the bottom. */
+function Pile({ stones }: { stones: Array<{ tone: ArchTone; size: PileSize }> }) {
+  return (
+    <span className={styles.pile} aria-hidden>
+      {stones.map(({ tone, size }, i) => (
+        <span key={tone} data-size={size} style={{ "--nth": i } as CSSProperties}>
+          {/* biome-ignore lint/performance/noImgElement: a layer of the pile, sized by CSS */}
+          <img src={pileStone(tone, size)} alt="" loading="lazy" />
+        </span>
+      ))}
+    </span>
   );
 }

@@ -8,7 +8,7 @@ export const toolLabels = {
   presentation: "발표자료 구조화",
   "report-structure": "리포트 구조 설계",
   "report-checklist": "교수 요구사항 확인",
-  "exam-cram": "시험 벼락치기",
+  "exam-cram": "벼락치기 학습 계획",
   "book-review": "독후감 초안",
 } as const;
 

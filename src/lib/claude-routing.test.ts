@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   estimateCost,
   getModelIdFor,
+  getModelIdForInput,
+  HAIKU55_LONG_INPUT_CHARS,
   MODELS,
   TOOL_ENV_KEY,
   TOOL_MODEL,
@@ -31,6 +33,34 @@ describe("model routing", () => {
     expect(getModelIdFor(tool)).toMatch(/^claude-/);
   });
 
+  it("moves Haiku 5.5 chat and lecture notes to Flash-Lite past the 100K price step", () => {
+    const long = "가".repeat(HAIKU55_LONG_INPUT_CHARS + 1);
+    for (const tool of ["chat", "chat-free", "lecture-notes"] as const) {
+      expect(getModelIdForInput(tool, ["짧은 질문"])).toBe(MODELS.haiku55);
+      expect(getModelIdForInput(tool, [long])).toBe(MODELS.geminiFlashLite);
+    }
+    // Summaries and quizzes chunk their input and keep Haiku 5.5.
+    expect(getModelIdForInput("summarize", [long])).toBe(MODELS.haiku55);
+  });
+
+  it("keeps an explicitly pinned model for long inputs", () => {
+    vi.stubEnv("CHAT_MODEL_ID", MODELS.haiku55);
+    expect(getModelIdForInput("chat", ["가".repeat(HAIKU55_LONG_INPUT_CHARS + 1)])).toBe(
+      MODELS.haiku55,
+    );
+  });
+
+  it("prices Gemini 4 Hydrogen and Sonnet 5.5 at their published rates", () => {
+    const usage = {
+      inputTokens: 1_000_000,
+      outputTokens: 1_000_000,
+      cacheReadTokens: 0,
+      cacheCreationTokens: 0,
+    };
+    expect(estimateCost(usage, MODELS.gemini4Hydrogen)).toBe(9);
+    expect(estimateCost(usage, MODELS.sonnet55)).toBe(12);
+  });
+
   it("allows a pinned, priced model in production and supports rollback", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("LLM_VENDOR", "google");
@@ -50,12 +80,12 @@ describe("model routing", () => {
     vi.stubEnv("EXTRACT_MODEL", "sonnet");
     vi.stubEnv("PDF_OCR_VENDOR", "anthropic");
     vi.stubEnv("CHAT_MODEL", "sonnet");
-    expect(getModelIdFor("exam-extract")).toBe(MODELS.sonnet);
-    expect(getModelIdFor("pdf-ocr")).toBe(MODELS.haiku);
-    expect(getModelIdFor("chat")).toBe(MODELS.sonnet);
+    expect(getModelIdFor("exam-extract")).toBe(MODELS.sonnet55);
+    expect(getModelIdFor("pdf-ocr")).toBe(MODELS.haiku55);
+    expect(getModelIdFor("chat")).toBe(MODELS.sonnet55);
     vi.stubEnv("LLM_VENDOR", "google");
     expect(getModelIdFor("chat")).toBe(MODELS.geminiFlashLite);
-    expect(getModelIdFor("pdf-ocr")).toBe(MODELS.haiku);
+    expect(getModelIdFor("pdf-ocr")).toBe(MODELS.haiku55);
   });
 
   it("prices 3.8 as Flash, including historical provider-prefixed IDs", () => {

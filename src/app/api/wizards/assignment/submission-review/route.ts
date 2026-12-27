@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import {
   MAX_SUBMISSION_CHARS,
   reconcileSubmissionFindings,
@@ -8,14 +9,15 @@ import {
 } from "@/lib/assignment-submission";
 import { tryGetOwnerId } from "@/lib/auth";
 import { estimateCost, generate, getModelVendor } from "@/lib/claude";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { parseDocument } from "@/lib/parsers";
 import { assertDocumentContent } from "@/lib/parsers/content";
+import { guardDraftHelper, withPlanUsage } from "@/lib/plan-quota";
 import { loadPrompt } from "@/lib/prompts";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { sanitizeForPrompt } from "@/lib/sanitize";
 import { parseModelJson } from "@/lib/schemas";
-import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -55,7 +57,9 @@ export async function POST(request: Request) {
       { error: "점검할 문서를 올리거나 본문을 20자 이상 넣어 주세요." },
       { status: 400 },
     );
-  const blocked = await guardRateLimit("ai", ownerId);
+  const notIncluded = await guardDraftHelper(ownerId);
+  if (notIncluded) return notIncluded;
+  const blocked = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.wizard });
   if (blocked) return blocked;
 
   let draft = typeof pasted === "string" ? pasted.trim() : "";
@@ -85,40 +89,39 @@ export async function POST(request: Request) {
       { status: 422 },
     );
 
-  try {
-    const result = await generate({
-      tool: "wizard-assignment",
-      rulePrompt: loadPrompt("assignment-submission"),
-      dynamicContext: "",
-      userInput: JSON.stringify({
-        criteria: criteria.data.map((requirement, index) => ({
-          criterion: index + 1,
-          requirement: sanitizeForPrompt(requirement),
-        })),
-        draft: sanitizeForPrompt(draft),
-        ...(sections.data.length ? { sections: sections.data.map(({ id }) => id) } : {}),
-      }),
-      responseSchema: SubmissionFindings,
-      maxTokens: 4800,
-      timeoutMs: 55_000,
-      temperature: 0.2,
-    });
-    const { usage, modelId } = result;
-    let output: ReturnType<typeof SubmissionFindings.parse> | undefined;
+  return await withPlanUsage(ownerId, [{ meter: "helper" }], async () => {
     try {
-      output = parseModelJson(SubmissionFindings, result.text);
-      return NextResponse.json(
-        {
-          checks: reconcileSubmissionFindings(criteria.data, draft, output, sections.data),
-          modelId,
-          checkedAt: new Date().toISOString(),
-        },
-        { headers: { "Cache-Control": "private, no-store" } },
-      );
-    } finally {
-      const { error } = await getAdminSupabase()
-        .from("generations")
-        .insert({
+      const result = await generate({
+        tool: "wizard-assignment",
+        rulePrompt: loadPrompt("assignment-submission"),
+        dynamicContext: "",
+        userInput: JSON.stringify({
+          criteria: criteria.data.map((requirement, index) => ({
+            criterion: index + 1,
+            requirement: sanitizeForPrompt(requirement),
+          })),
+          draft: sanitizeForPrompt(draft),
+          ...(sections.data.length ? { sections: sections.data.map(({ id }) => id) } : {}),
+        }),
+        responseSchema: SubmissionFindings,
+        maxTokens: 4800,
+        timeoutMs: 55_000,
+        temperature: 0.2,
+      });
+      const { usage, modelId } = result;
+      let output: ReturnType<typeof SubmissionFindings.parse> | undefined;
+      try {
+        output = parseModelJson(SubmissionFindings, result.text);
+        return NextResponse.json(
+          {
+            checks: reconcileSubmissionFindings(criteria.data, draft, output, sections.data),
+            modelId,
+            checkedAt: new Date().toISOString(),
+          },
+          { headers: { "Cache-Control": "private, no-store" } },
+        );
+      } finally {
+        await logGenerationUsage({
           owner_id: ownerId,
           tool: "assignment-submission",
           model_id: modelId,
@@ -131,14 +134,14 @@ export async function POST(request: Request) {
           status: output ? "ok" : "error",
           payload: { phase: "submission-review", criteriaCount: criteria.data.length },
         });
-      if (error) console.warn("[submission-review] usage record failed", error.code);
+      }
+    } catch (error) {
+      if (error instanceof ProviderBillingError)
+        return NextResponse.json({ error: error.message }, { status: 502 });
+      return NextResponse.json(
+        { error: "점검을 끝내지 못했어요. 잠시 후 다시 시도해 주세요." },
+        { status: 502 },
+      );
     }
-  } catch (error) {
-    if (error instanceof ProviderBillingError)
-      return NextResponse.json({ error: error.message }, { status: 502 });
-    return NextResponse.json(
-      { error: "점검을 끝내지 못했어요. 잠시 후 다시 시도해 주세요." },
-      { status: 502 },
-    );
-  }
+  });
 }

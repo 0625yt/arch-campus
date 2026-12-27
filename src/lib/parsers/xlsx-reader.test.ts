@@ -85,7 +85,7 @@ describe("readXlsx", () => {
 
   it("rejects bytes that are not an XLSX zip", () => {
     expect(() => readXlsx(new Uint8Array([1, 2, 3]))).toThrow();
-    expect(() => readXlsx(zipSync({ "hello.txt": strToU8("hi") }))).toThrow(/workbook/);
+    expect(() => readXlsx(zipSync({ "hello.txt": strToU8("hi") }))).toThrow(/시트 정보/);
   });
 
   it("converts column numbers to letters", () => {

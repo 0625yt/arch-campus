@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { getAttemptResults, upsertAttemptResults } from "@/lib/data/attempts";
+import { applySelfAssessedLoop } from "@/lib/data/wrong-loop";
 import { savePastAttempt } from "@/lib/services/save-past-attempt";
 import { applySelfAssessment } from "@/lib/services/self-assessment";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -47,5 +48,12 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
       : await upsertAttemptResults({ ...scope, newResults: [result] });
   if (!stored)
     return NextResponse.json({ error: "채점 변경을 저장하지 못했어요" }, { status: 500 });
+  if (quiz.data?.mode !== "extracted")
+    await applySelfAssessedLoop({
+      ownerId,
+      quizId,
+      questionId: body.data.questionId,
+      accepted: body.data.accepted,
+    });
   return NextResponse.json({ ok: true, result, score: stored.score, total: stored.total });
 }

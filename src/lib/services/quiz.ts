@@ -1,3 +1,4 @@
+import { logServerError } from "@/lib/server-log";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import {
@@ -6,8 +7,10 @@ import {
   classifyMaterial,
 } from "@/lib/classify-material";
 import { estimateCost, generate, getModelIdFor, getModelVendor } from "@/lib/claude";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import { commitMaterialJobResult, type MaterialJobExecution } from "@/lib/data/material-job-result";
 import { listPreviousQuizStems } from "@/lib/data/quizzes";
+import { listWeakSpots } from "@/lib/data/weak-spots";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { sanitizePromptField } from "@/lib/prompt-safety";
 import { loadPrompt } from "@/lib/prompts";
@@ -23,8 +26,15 @@ import {
 } from "@/lib/quiz-composition";
 import { QuizGenerationSchema } from "@/lib/quiz-generation-schema";
 import { parseQuizModelJson, type QuizOutputT, type QuizQuestionT } from "@/lib/schemas";
+import {
+  buildExamPaperContext,
+  type ExamPaperMode,
+  effectiveMode,
+  generateExamPaper,
+} from "@/lib/services/exam-paper";
 import { verifyQuizQuestions } from "@/lib/services/quiz-verifier";
 import { dedupeBySemanticsCached } from "@/lib/services/semantic-dedup";
+import { studentMessage } from "@/lib/student-error";
 import { detectSubject, SUBJECT_LABEL } from "@/lib/subject-detector";
 import { buildPlaybookSection } from "@/lib/subject-playbook";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -105,6 +115,13 @@ export interface QuizGenerateInput {
    * 자료 안에서의 강조 조정만 허용, 자료 밖 사실 생성은 프롬프트 가드가 거부. 120자 제한.
    */
   intentNote?: string;
+  /**
+   * "paper": exam-paper format (groups, sub-questions, figures, worked steps). Kinds and
+   * kind counts do not apply; requestedCount is the number of blanks.
+   */
+  style?: "classic" | "paper";
+  /** Paper only: aim at the student's weak spots, new types, or a mix (default). */
+  paperMode?: ExamPaperMode;
 }
 
 export type QuizGenerateResult =
@@ -213,6 +230,21 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
     classificationDomain: classification?.domain ?? null,
     materialTitle: primary.title,
   });
+  // Exam orchestration drafts stay on the classic path: they feed a different pipeline.
+  if (input.style === "paper" && !input.draftOnly)
+    return runExamPaperGeneration({
+      input,
+      primaryMaterialId: primary.materialId,
+      materialIds: usableMaterials.map((m) => m.materialId),
+      titleForRow:
+        usableMaterials.length > 1
+          ? `${primary.title} 외 ${usableMaterials.length - 1}개 묶음`
+          : primary.title,
+      sourceText: compactForQuiz(sanitizedText, 120_000),
+      subject,
+      previousStems,
+      allowOcrFuzzyEvidence: usableMaterials.some(isOcrLikeMaterial),
+    });
   // 청크 분할 — 큰 요청은 병렬 호출로 속도 단축.
   //   ≤5    : 1청크 (병렬 의미 없음)
   //   6~15  : 2청크
@@ -224,7 +256,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
 
   const tokenBudget = breakdown({
     rule: rulePrompt,
-    dynamic: buildDynamicContext({
+    dynamic: buildQuizContext({
       title: primary.title,
       type: primary.type,
       difficulty: input.difficulty,
@@ -273,7 +305,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
   const stopGeneration = new AbortController();
   const results = await Promise.all(
     chunkSizes.map(async (size, idx) => {
-      const chunkContext = buildDynamicContext({
+      const chunkContext = buildQuizContext({
         title: primary.title,
         type: primary.type,
         difficulty: input.difficulty,
@@ -343,6 +375,8 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
   const dropped: ReturnType<typeof validateEvidence>["dropped"] = [];
   const aggregated: QuizQuestionT[] = [];
   let firstResult: Awaited<ReturnType<typeof generate>> | null = null;
+  // Priced per request: long-context surcharges apply to one request, never to a job total.
+  let generationCostUsd = 0;
   let totalUsage = {
     inputTokens: 0,
     outputTokens: 0,
@@ -357,6 +391,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
   for (const r of successResults) {
     const res = r.result;
     if (!firstResult) firstResult = res;
+    generationCostUsd += estimateCost(res.usage, res.modelId);
     totalUsage = {
       inputTokens: totalUsage.inputTokens + res.usage.inputTokens,
       outputTokens: totalUsage.outputTokens + res.usage.outputTokens,
@@ -394,11 +429,19 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
       materialId: primary.materialId,
       modelId: firstResult?.modelId ?? getModelIdFor("quiz"),
       usage: totalUsage,
-      cost: estimateCost(totalUsage, firstResult?.modelId ?? getModelIdFor("quiz")),
+      cost: generationCostUsd,
       status: "rejected",
       errorMessage: firstReject.reason,
     });
-    return { ok: false, status: 422, error: firstReject.reason };
+    // The reason may carry raw schema validation text; the log above keeps it.
+    return {
+      ok: false,
+      status: 422,
+      error: studentMessage(
+        firstReject.reason,
+        "이 자료로는 문제를 만들지 못했어요. 자료를 확인하고 다시 시도해 주세요.",
+      ),
+    };
   }
   if (aggregated.length === 0) {
     await logGeneration({
@@ -406,7 +449,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
       materialId: primary.materialId,
       modelId: firstResult?.modelId ?? getModelIdFor("quiz"),
       usage: totalUsage,
-      cost: estimateCost(totalUsage, firstResult?.modelId ?? getModelIdFor("quiz")),
+      cost: generationCostUsd,
       status: "error",
       errorMessage: "모든 청크 zod 검증 실패",
       payload: { rawText: firstResult?.text.slice(0, 4000) },
@@ -533,7 +576,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
           ? allocateKindCounts(input.kindCounts, topupTarget)
           : undefined;
     const acceptedStems = collected.map((q) => q.stem);
-    const topupContext = buildDynamicContext({
+    const topupContext = buildQuizContext({
       title: primary.title,
       type: primary.type,
       difficulty: input.difficulty,
@@ -576,6 +619,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
       topupTechnicalFailure = true;
       break; // 보충 실패해도 1차 결과로 진행
     }
+    generationCostUsd += estimateCost(topupResult.usage, topupResult.modelId);
     totalUsage = {
       inputTokens: totalUsage.inputTokens + topupResult.usage.inputTokens,
       outputTokens: totalUsage.outputTokens + topupResult.usage.outputTokens,
@@ -684,7 +728,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
       materialId: primary.materialId,
       modelId: result.modelId,
       usage: totalUsage,
-      cost: estimateCost(totalUsage, result.modelId),
+      cost: generationCostUsd,
       status: "error",
       errorMessage: "evidence 검증·중복 제거 후 남은 문제 0개",
       payload: { dropped: dropped.slice(0, 10), topupCount },
@@ -738,7 +782,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
         tool: "quiz",
         rulePrompt,
         responseSchema: QuizGenerationSchema,
-        dynamicContext: buildDynamicContext({
+        dynamicContext: buildQuizContext({
           title: primary.title,
           type: primary.type,
           difficulty: input.difficulty,
@@ -771,6 +815,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
       break;
     }
     Object.assign(generationUsage, sumUsage(generationUsage, supplemental.usage));
+    generationCostUsd += estimateCost(supplemental.usage, supplemental.modelId);
     totalUsage = sumUsage(totalUsage, supplemental.usage);
     let parsed: ReturnType<typeof parseQuizModelJson>;
     try {
@@ -850,7 +895,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
       materialId: primary.materialId,
       modelId: result.modelId,
       usage: totalUsage,
-      cost: estimateCost(generationUsage, result.modelId) + verificationCostUsd,
+      cost: generationCostUsd + verificationCostUsd,
       status: "error",
       errorMessage: "2차 정답·품질 검수 기술 실패 — 미검증 문항 저장 중단",
       payload: { dropped: dropped.slice(0, 20), topupCount, verifierTechnicalFailure: true },
@@ -881,7 +926,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
       materialId: primary.materialId,
       modelId: result.modelId,
       usage: totalUsage,
-      cost: estimateCost(generationUsage, result.modelId) + verificationCostUsd,
+      cost: generationCostUsd + verificationCostUsd,
       status: "error",
       errorMessage: "2차 정답·품질 검수 후 남은 문제 0개",
       payload: { dropped: dropped.slice(0, 20), topupCount, verifierModelId: verification.modelId },
@@ -902,7 +947,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
       materialId: primary.materialId,
       modelId: result.modelId,
       usage: totalUsage,
-      cost: estimateCost(generationUsage, result.modelId) + verificationCostUsd,
+      cost: generationCostUsd + verificationCostUsd,
       status: technicalShortfall ? "error" : "rejected",
       errorMessage: "정확한 유형별 개수를 충족하지 못해 저장하지 않음",
       payload: {
@@ -946,7 +991,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
   // quizzes 저장 — owner_id 강제, RLS 정책과 같은 키
   const admin = getAdminSupabase();
   // 서로 다른 모델의 토큰을 한 모델 단가로 계산하면 비용이 틀어진다. 생성과 검수를 분리 계산.
-  const costUsd = estimateCost(generationUsage, result.modelId) + verificationCostUsd;
+  const costUsd = generationCostUsd + verificationCostUsd;
   const titleForRow =
     usableMaterials.length > 1
       ? `${primary.title} 외 ${usableMaterials.length - 1}개 묶음`
@@ -996,10 +1041,11 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
     const { data, error } = await admin.from("quizzes").insert(quizInsert).select("id").single();
 
     if (error || !data) {
+      logServerError("[quiz] quizzes insert failed", error?.message);
       return {
         ok: false,
         status: 500,
-        error: `quizzes 저장 실패: ${error?.message ?? "unknown"}`,
+        error: "문제를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.",
       };
     }
     quizRow = data;
@@ -1046,10 +1092,11 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
       }
       quizRow = { id: stored.quizId };
     } catch (error) {
+      logServerError("[quiz] job result commit failed", error);
       return {
         ok: false,
         status: 500,
-        error: error instanceof Error ? error.message : "문제를 저장하지 못했어요.",
+        error: studentMessage(error, "문제를 저장하지 못했어요. 잠시 후 다시 시도해 주세요."),
       };
     }
   } else if (generationId) {
@@ -1077,6 +1124,172 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
   };
 }
 
+const PAPER_WATERMARK =
+  "이 시험지는 학습 보조용 연습 문제예요. 직접 풀고 풀이와 원문을 확인하세요.";
+
+/** Exam-paper path: generate, check, then store and bill exactly like a classic quiz. */
+async function runExamPaperGeneration(ctx: {
+  input: QuizGenerateInput;
+  primaryMaterialId: string;
+  materialIds: string[];
+  titleForRow: string;
+  sourceText: string;
+  subject: ReturnType<typeof detectSubject>;
+  previousStems: string[];
+  allowOcrFuzzyEvidence: boolean;
+}): Promise<QuizGenerateResult> {
+  const { input } = ctx;
+  const paperInput = {
+    materialText: ctx.sourceText,
+    title: ctx.titleForRow,
+    difficulty: input.difficulty,
+    requestedCount: input.requestedCount,
+    subject: ctx.subject,
+    scope: input.scope,
+    intentNote: input.intentNote,
+    previousStems: ctx.previousStems,
+    allowOcrFuzzyEvidence: ctx.allowOcrFuzzyEvidence,
+    mode: input.paperMode ?? "mix",
+    // Only the student's own attempts on these materials; empty means "new" types.
+    weakSpots:
+      input.paperMode === "new"
+        ? []
+        : await listWeakSpots({ ownerId: input.ownerId, materialIds: ctx.materialIds }),
+  };
+  const modeApplied = effectiveMode(paperInput);
+  const generated = await generateExamPaper(paperInput);
+  const modelId = generated.generation?.modelId ?? getModelIdFor("quiz");
+  if (!generated.ok) {
+    await logGeneration({
+      ownerId: input.ownerId,
+      materialId: ctx.primaryMaterialId,
+      modelId,
+      usage:
+        generated.generation && generated.resolve
+          ? sumUsage(generated.generation.usage, generated.resolve.usage)
+          : (generated.generation?.usage ?? generated.resolve?.usage),
+      // Re-solve calls are billed even when the paper is then rejected.
+      cost: generated.costUsd,
+      status: generated.status === 422 ? "rejected" : "error",
+      errorMessage: generated.error,
+      payload: { style: "paper", mode: modeApplied },
+    });
+    if (generated.billingError) throw generated.billingError;
+    return { ok: false, status: generated.status, error: generated.error };
+  }
+
+  const usage = sumUsage(generated.generation.usage, generated.resolve.usage);
+  const quality = {
+    requested: input.requestedCount,
+    generated: generated.questions.length,
+    dropped: generated.dropped.length,
+    limitedBySource: false,
+    reason:
+      generated.questions.length >= input.requestedCount
+        ? ("complete" as const)
+        : ("generation-limited" as const),
+  };
+  const quizInsert = {
+    owner_id: input.ownerId,
+    material_id: ctx.primaryMaterialId,
+    course_id: input.courseId,
+    title: ctx.titleForRow,
+    difficulty: input.difficulty,
+    question_count: generated.questions.length,
+    questions: generated.questions,
+    watermark: PAPER_WATERMARK,
+    model_id: modelId,
+  };
+  const admin = getAdminSupabase();
+  let quizRow: { id: string };
+  if (input.jobExecution) {
+    quizRow = { id: randomUUID() };
+  } else {
+    const { data, error } = await admin.from("quizzes").insert(quizInsert).select("id").single();
+    if (error || !data) {
+      logServerError("[quiz] paper quizzes insert failed", error?.message);
+      return {
+        ok: false,
+        status: 500,
+        error: "문제를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.",
+      };
+    }
+    quizRow = data;
+  }
+  const generationId = await logGeneration({
+    ownerId: input.ownerId,
+    materialId: ctx.primaryMaterialId,
+    modelId,
+    usage,
+    cost: generated.costUsd,
+    status: "ok",
+    payload: {
+      style: "paper",
+      mode: modeApplied,
+      weakSpotCount: paperInput.weakSpots.length,
+      quizId: quizRow.id,
+      questionCount: generated.questions.length,
+      droppedCount: generated.dropped.length,
+      dropped: generated.dropped.slice(0, 30),
+      serverChecked: generated.serverChecked,
+      resolveChecked: generated.resolve.checked,
+      resolveDisagreed: generated.resolve.disagreed,
+      resolveModelId: generated.resolve.modelId,
+      resolveTechnicalFailure: generated.resolve.technicalFailure,
+      resolveUsage: generated.resolve.usage,
+      materialIds: ctx.materialIds,
+      quality,
+    },
+  });
+  if (input.jobExecution) {
+    try {
+      const stored = await commitMaterialJobResult({
+        execution: input.jobExecution,
+        ownerId: input.ownerId,
+        materialId: ctx.primaryMaterialId,
+        modelId,
+        usage,
+        costUsd: generated.costUsd,
+        generationId,
+        result: { quality },
+        quiz: { ...quizInsert, id: quizRow.id },
+      });
+      if (!stored || typeof stored.quizId !== "string")
+        return { ok: false, status: 500, error: "이전 실행의 문제는 저장하지 않았어요." };
+      quizRow = { id: stored.quizId };
+    } catch (error) {
+      logServerError("[quiz] job result commit failed", error);
+      return {
+        ok: false,
+        status: 500,
+        error: studentMessage(error, "문제를 저장하지 못했어요. 잠시 후 다시 시도해 주세요."),
+      };
+    }
+  } else if (generationId) {
+    const { error: linkError } = await admin
+      .from("quizzes")
+      .update({ generation_id: generationId })
+      .eq("id", quizRow.id)
+      .eq("owner_id", input.ownerId);
+    if (linkError) console.error("quiz generation 연결 실패");
+  }
+
+  return {
+    ok: true,
+    quizId: quizRow.id,
+    quiz: { questions: generated.questions, watermark: PAPER_WATERMARK, rejected: false as const },
+    modelId,
+    usage,
+    costUsd: generated.costUsd,
+    tokenBudget: breakdown({
+      rule: loadPrompt("exam-paper"),
+      dynamic: buildExamPaperContext(paperInput),
+      user: ctx.sourceText,
+    }),
+    quality,
+  };
+}
+
 /**
  * 본문이 maxChars를 초과하면 머리·중간·꼬리를 균등 비율로 샘플링.
  * 자료 끝부분만 잘리던 종전 동작(slice) → 학기 후반 단원도 출제 후보로 진입.
@@ -1085,7 +1298,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
  * - 초과면 5등분 → 각 구간 머리에서 maxChars/5씩 추출, 구간 사이에 "[...중략...]" 표시.
  *   evidence는 substring 검증을 통과해야 하므로 잘라낸 부분만 인용 가능 — 환각 차단 유지.
  */
-function compactForQuiz(text: string, maxChars: number): string {
+export function compactForQuiz(text: string, maxChars: number): string {
   if (text.length <= maxChars) return text;
   const segments = 5;
   const sliceSize = Math.floor(maxChars / segments);
@@ -1106,7 +1319,7 @@ function compactForQuiz(text: string, maxChars: number): string {
  * 묶음 자료 본문 합치기 — 자료별 헤더 박아서 evidence 추적 가능.
  * 단일 자료는 헤더 없이 그대로 (cache hit·기존 evidence 매칭 유지).
  */
-function mergeMaterials(materials: QuizMaterialInput[]): { text: string } {
+export function mergeMaterials(materials: QuizMaterialInput[]): { text: string } {
   if (materials.length === 1) {
     return { text: materials[0].fullText ?? "" };
   }
@@ -1123,7 +1336,7 @@ const KIND_LABEL: Record<QuestionKind, string> = {
   essay: "서술형",
 };
 
-function normalizeQuizQuestions(
+export function normalizeQuizQuestions(
   questions: QuizQuestionT[],
   difficulty: Difficulty,
 ): QuizQuestionT[] {
@@ -1144,7 +1357,7 @@ function normalizeQuizQuestions(
   return balanceMultipleChoiceAnswers(normalized);
 }
 
-function buildDynamicContext(meta: {
+export function buildQuizContext(meta: {
   title: string;
   type: string;
   difficulty: Difficulty;
@@ -1361,7 +1574,7 @@ export function hasUsableMaterialText(text: string): boolean {
   return meaningful.length >= 40;
 }
 
-function isOcrLikeMaterial(material: QuizMaterialInput): boolean {
+export function isOcrLikeMaterial(material: QuizMaterialInput): boolean {
   return (
     material.mimeType?.toLowerCase().startsWith("image/") === true ||
     /^=== Page \d+ ===$/m.test(material.fullText) ||
@@ -1376,7 +1589,7 @@ function isOcrLikeMaterial(material: QuizMaterialInput): boolean {
  *   16~30 → 세 개로 균등 분할
  *   31~50 → 네 개로 균등 분할 (청크당 ~13개로 낮춰 maxTokens 8192 안에)
  */
-function splitIntoChunks(total: number): number[] {
+export function splitIntoChunks(total: number): number[] {
   if (total <= 5) return [total];
   const chunks = total <= 15 ? 2 : total <= 30 ? 3 : 4;
   const base = Math.floor(total / chunks);
@@ -1406,9 +1619,9 @@ function detectForeignLanguage(text: string): "영어" | "중국어" | "일본�
   return null;
 }
 
-async function logGeneration(opts: {
+export async function logGeneration(opts: {
   ownerId: string;
-  materialId: string;
+  materialId: string | null;
   modelId: string;
   usage?: {
     inputTokens: number;
@@ -1421,35 +1634,27 @@ async function logGeneration(opts: {
   errorMessage?: string;
   payload?: Record<string, unknown>;
 }): Promise<string | null> {
-  const admin = getAdminSupabase();
-  const { data, error } = await admin
-    .from("generations")
-    .insert({
-      owner_id: opts.ownerId,
-      material_id: opts.materialId,
-      tool: "quiz",
-      model_id: opts.modelId,
-      // 2026-05-28: AI Gateway 도입으로 vendor 라벨도 같이 기록. 다른 도구도 후속 PR로 동일 패턴 적용 예정.
-      model_provider: getModelVendor(opts.modelId),
-      input_tokens: opts.usage?.inputTokens ?? 0,
-      output_tokens: opts.usage?.outputTokens ?? 0,
-      cache_read_tokens: opts.usage?.cacheReadTokens ?? 0,
-      cache_creation_tokens: opts.usage?.cacheCreationTokens ?? 0,
-      cost_usd: opts.cost ?? 0,
-      status: opts.status,
-      error_message: opts.errorMessage ?? null,
-      payload: opts.payload ?? {},
-    })
-    .select("id")
-    .single();
-  if (error || !data) {
-    console.error("generations 기록 실패:", error?.message ?? "unknown");
-    return null;
-  }
-  return data.id;
+  const logged = await logGenerationUsage({
+    owner_id: opts.ownerId,
+    material_id: opts.materialId,
+    tool: "quiz",
+    model_id: opts.modelId,
+    // 2026-05-28: AI Gateway 도입으로 vendor 라벨도 같이 기록. 다른 도구도 후속 PR로 동일 패턴 적용 예정.
+    model_provider: getModelVendor(opts.modelId),
+    input_tokens: opts.usage?.inputTokens ?? 0,
+    output_tokens: opts.usage?.outputTokens ?? 0,
+    cache_read_tokens: opts.usage?.cacheReadTokens ?? 0,
+    cache_creation_tokens: opts.usage?.cacheCreationTokens ?? 0,
+    cost_usd: opts.cost ?? 0,
+    status: opts.status,
+    error_message: opts.errorMessage ?? null,
+    payload: opts.payload ?? {},
+  });
+  if (!logged.complete || !logged.id) return null;
+  return logged.id;
 }
 
-function sumUsage<
+export function sumUsage<
   T extends {
     inputTokens: number;
     outputTokens: number;

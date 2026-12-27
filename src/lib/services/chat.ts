@@ -1,5 +1,6 @@
 import "server-only";
-import { type GenerateUsage, streamChatReply } from "@/lib/claude";
+import { type GenerateUsage, getModelVendor, streamChatReply } from "@/lib/claude";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import { loadPrompt } from "@/lib/prompts";
 import { extractRelevantChunks, formatChunksAsHint } from "@/lib/rag/extract-relevant";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -17,8 +18,8 @@ import type { Json } from "@/lib/supabase/types";
  * 라우트는 인증·rate limit·http만, 모델/검증/DB는 모두 여기.
  */
 
-const MAX_HISTORY_TURNS = 8; // 최근 user+assistant 페어 ×4 = 8 messages
-const MAX_USER_MESSAGE_LEN = 4000;
+export const MAX_HISTORY_TURNS = 8; // 최근 user+assistant 페어 ×4 = 8 messages
+export const MAX_USER_MESSAGE_LEN = 4000;
 
 // 응답 끝의 [CITATIONS]{...} JSON 토큰을 파싱하는 정규식.
 // 본문은 토큰을 제거한 채로 사용자에게 보이고, 인용은 별도 columns로 저장.
@@ -76,7 +77,7 @@ interface MaterialMeta {
   page_count: number | null;
 }
 
-async function fetchThreadWithOwnerGuard(
+export async function fetchThreadWithOwnerGuard(
   ownerId: string,
   threadId: string,
 ): Promise<ChatThreadRow | null> {
@@ -97,7 +98,7 @@ async function fetchThreadWithOwnerGuard(
   return data;
 }
 
-async function fetchMaterialMeta(
+export async function fetchMaterialMeta(
   ownerId: string,
   materialId: string,
 ): Promise<MaterialMeta | null> {
@@ -116,7 +117,7 @@ async function fetchMaterialMeta(
   };
 }
 
-async function fetchRecentMessages(
+export async function fetchRecentMessages(
   threadId: string,
   limit: number,
 ): Promise<Array<{ role: "user" | "assistant"; content: string }>> {
@@ -132,7 +133,7 @@ async function fetchRecentMessages(
   return data.reverse();
 }
 
-function buildMaterialBlock(thread: ChatThreadRow, meta: MaterialMeta): string {
+export function buildMaterialBlock(thread: ChatThreadRow, meta: MaterialMeta): string {
   return [
     "## 자료",
     `제목: ${meta.title}`,
@@ -153,7 +154,7 @@ function buildMaterialBlock(thread: ChatThreadRow, meta: MaterialMeta): string {
  *   - 자료가 짧거나 매칭이 없으면 hint 자체 생략 — 노이즈 X.
  *   - userMessage가 없으면(첫 메시지 전) hint 없음.
  */
-function buildDynamicContext(
+export function buildDynamicContext(
   thread: ChatThreadRow,
   meta: MaterialMeta,
   userMessage: string,
@@ -177,6 +178,8 @@ function buildDynamicContext(
 }
 
 export interface StartChatTurnInput {
+  /** The answer stream broke: the plan allowance goes back. */
+  onFailed?: () => Promise<void>;
   ownerId: string;
   threadId: string;
   userMessage: string;
@@ -238,6 +241,7 @@ export async function startChatTurn(input: StartChatTurnInput): Promise<StartCha
     userMessage: input.userMessage,
     maxTokens: 1500,
     temperature: 0.3,
+    onFailed: input.onFailed,
     onFinish: async ({ text, usage, modelId, costUsd }) => {
       // 응답 끝났을 때 — 인용 파싱 + assistant turn INSERT
       const parsed = parseChatResponse(text);
@@ -283,8 +287,22 @@ async function persistAssistantMessage(input: PersistAssistantInput): Promise<vo
     cost_usd: input.costUsd,
     model_id: input.modelId,
   });
-  if (error) {
-    console.error("[chat] assistant message insert failed", error);
-    // 실패해도 stream 응답은 이미 전송됨 — 사용자 차단 X
-  }
+  if (!error) return;
+  // Fixed text only: the Postgres error can echo row values (ids, answer text).
+  console.error("[chat] assistant message insert failed; saving usage only");
+  // 실패해도 stream 응답은 이미 전송됨 — 사용자 차단 X.
+  // 답변 중 스레드가 지워지면(FK 실패) 비용이 사라지므로 비용만 원장(generations)에 남긴다.
+  await logGenerationUsage({
+    owner_id: input.ownerId,
+    tool: "chat",
+    model_id: input.modelId,
+    model_provider: getModelVendor(input.modelId),
+    status: "ok",
+    input_tokens: input.usage.inputTokens,
+    output_tokens: input.usage.outputTokens,
+    cache_read_tokens: input.usage.cacheReadTokens,
+    cache_creation_tokens: input.usage.cacheCreationTokens,
+    cost_usd: input.costUsd,
+    payload: { usage_only: true, chat_message_lost: true },
+  });
 }

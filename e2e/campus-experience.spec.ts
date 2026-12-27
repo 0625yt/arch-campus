@@ -1,14 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-test("가입 전 소개에서 단계 버튼으로 일정·요약·문제 장면을 차례로 볼 수 있다", async ({ page }) => {
+test("가입 전 소개에서 단계 버튼으로 요약·문제·복습 장면을 차례로 볼 수 있다", async ({ page }) => {
   await page.goto("/");
   const story = page.locator("#story");
   const steps = [
-    "강의계획서를 올리면",
-    "날짜는 일정이 되고",
-    "본문은 요약이 되고",
-    "요약은 문제가 됩니다",
+    "강의자료를 넣으면",
+    "핵심이 요약되고",
+    "요약은 문제가 되고",
+    "잊을 때쯤 다시 나와요",
   ];
   for (const name of steps) {
     const button = story.getByRole("button", { name: new RegExp(name) });
@@ -27,7 +27,7 @@ test("내 캠퍼스에서 검색과 계정 설정을 키보드와 터치로 열 
     "외부 환경은 로그인 세션 필요",
   );
   await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { level: 1, name: /^오늘$/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /^\d+월 \d+일/ })).toBeVisible();
   const account = page
     .getByRole("button", { name: "내 계정", exact: true })
     .filter({ visible: true });

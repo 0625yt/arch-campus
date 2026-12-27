@@ -50,7 +50,7 @@ describe("resolveModel — vendor 분기 (via getModelIdFor)", () => {
   it.each(["anthropic", "claude"])("CLASSIFY_MODEL_VENDOR=%s로 분류만 Haiku 원복", (vendor) => {
     process.env.LLM_VENDOR = "google";
     process.env.CLASSIFY_MODEL_VENDOR = vendor;
-    expect(getModelIdFor("classify-material")).toBe(MODELS.haiku);
+    expect(getModelIdFor("classify-material")).toBe(MODELS.haiku55);
     expect(getModelIdFor("quiz")).toBe(MODELS.geminiFlashLite);
   });
 
@@ -66,7 +66,7 @@ describe("resolveModel — vendor 분기 (via getModelIdFor)", () => {
 
   it("EXAM_SOLVE_MODEL=haiku로 격하 가능", () => {
     process.env.EXAM_SOLVE_MODEL = "haiku";
-    expect(getModelIdFor("exam-solve")).toBe(MODELS.haiku);
+    expect(getModelIdFor("exam-solve")).toBe(MODELS.haiku55);
   });
 
   describe("LLM_VENDOR=google 전역 스위치 (2026-06-06 전면 Gemini 전환)", () => {
@@ -76,9 +76,9 @@ describe("resolveModel — vendor 분기 (via getModelIdFor)", () => {
       // GEMINI_BY_TOOL 제거 후 TOOL_MODEL 직접 사용 → 두 테이블 드리프트 없음.
       expect(getModelIdFor("quiz")).toBe(MODELS.geminiFlashLite);
       // 위저드 생성 — TOOL_MODEL대로 3.8 Flash
-      expect(getModelIdFor("presentation")).toBe(MODELS.gemini38Flash);
+      expect(getModelIdFor("presentation")).toBe(MODELS.gemini4Hydrogen);
       // Vision — TOOL_MODEL대로 3.1 Pro
-      expect(getModelIdFor("timetable-extract")).toBe(MODELS.gemini31Pro);
+      expect(getModelIdFor("timetable-extract")).toBe(MODELS.gemini4Hydrogen);
     });
 
     it("단순·짧은출력·판정·맥락 도구는 TOOL_MODEL대로 Flash-Lite", () => {
@@ -99,15 +99,15 @@ describe("resolveModel — vendor 분기 (via getModelIdFor)", () => {
     it("gemini 별칭도 동작 — quiz는 Flash-Lite", () => {
       process.env.LLM_VENDOR = "gemini";
       expect(getModelIdFor("quiz")).toBe(MODELS.geminiFlashLite);
-      expect(getModelIdFor("presentation")).toBe(MODELS.gemini38Flash);
+      expect(getModelIdFor("presentation")).toBe(MODELS.gemini4Hydrogen);
     });
 
     it("도구별 *_MODEL_VENDOR=anthropic으로 그 도구만 Anthropic 유지", () => {
       process.env.LLM_VENDOR = "google";
       process.env.QUIZ_MODEL_VENDOR = "anthropic";
       // quiz만 다시 Anthropic(강제 원복 시 기본 Sonnet), 나머지는 Gemini 유지
-      expect(getModelIdFor("quiz")).toBe(MODELS.sonnet);
-      expect(getModelIdFor("presentation")).toBe(MODELS.gemini38Flash);
+      expect(getModelIdFor("quiz")).toBe(MODELS.sonnet55);
+      expect(getModelIdFor("presentation")).toBe(MODELS.gemini4Hydrogen);
     });
 
     it("LLM_VENDOR 미설정이면 quiz는 Haiku 5.5", () => {
@@ -121,7 +121,7 @@ describe("resolveModel — vendor 분기 (via getModelIdFor)", () => {
 
   it("SUMMARY_MODEL_VENDOR=anthropic으로 강제하면 Haiku", () => {
     process.env.SUMMARY_MODEL_VENDOR = "anthropic";
-    expect(getModelIdFor("summarize")).toBe(MODELS.haiku);
+    expect(getModelIdFor("summarize")).toBe(MODELS.haiku55);
   });
 
   it("quiz와 summarize의 기본은 Haiku 5.5", () => {
@@ -129,17 +129,17 @@ describe("resolveModel — vendor 분기 (via getModelIdFor)", () => {
     expect(getModelIdFor("quiz")).toBe(MODELS.haiku55);
     expect(getModelIdFor("summarize")).toBe(MODELS.haiku55);
     // 위저드는 2026-07-24 실측으로 3.8 Flash로 변경(Flash-Lite는 발표 슬라이드 감각 약해 탈락).
-    expect(getModelIdFor("presentation")).toBe(MODELS.gemini38Flash);
+    expect(getModelIdFor("presentation")).toBe(MODELS.gemini4Hydrogen);
   });
 
   it("QUIZ_MODEL_VENDOR=anthropic → quiz를 Anthropic으로 원복 (기본 Sonnet)", () => {
     process.env.QUIZ_MODEL_VENDOR = "anthropic";
-    expect(getModelIdFor("quiz")).toBe(MODELS.sonnet);
+    expect(getModelIdFor("quiz")).toBe(MODELS.sonnet55);
   });
 
   it("QUIZ_MODEL_VENDOR=claude 별칭도 원복 동작", () => {
     process.env.QUIZ_MODEL_VENDOR = "claude";
-    expect(getModelIdFor("quiz")).toBe(MODELS.sonnet);
+    expect(getModelIdFor("quiz")).toBe(MODELS.sonnet55);
   });
 
   it("SUMMARY_MODEL_VENDOR=google은 summarize만 Gemini로 변경", () => {
@@ -152,7 +152,7 @@ describe("resolveModel — vendor 분기 (via getModelIdFor)", () => {
   it("anthropic 원복 시 tier override 존중 — QUIZ_MODEL_VENDOR=anthropic + QUIZ_MODEL=haiku", () => {
     process.env.QUIZ_MODEL_VENDOR = "anthropic";
     process.env.QUIZ_MODEL = "haiku";
-    expect(getModelIdFor("quiz")).toBe(MODELS.haiku);
+    expect(getModelIdFor("quiz")).toBe(MODELS.haiku55);
   });
 
   it("QUIZ_MODEL_VENDOR 없는 QUIZ_MODEL은 기본 Haiku 5.5 유지", () => {
@@ -171,17 +171,17 @@ describe("resolveModel — vendor 분기 (via getModelIdFor)", () => {
   it("한 도구 vendor 플래그가 다른 도구에 영향 X", () => {
     process.env.QUIZ_MODEL_VENDOR = "anthropic";
     // quiz만 Anthropic 원복(Sonnet), 나머진 각자 기본 유지
-    expect(getModelIdFor("quiz")).toBe(MODELS.sonnet);
+    expect(getModelIdFor("quiz")).toBe(MODELS.sonnet55);
     // 채점·검수는 2026-07-24 실측(3모델 정확도 동일)으로 Flash-Lite. QUIZ_MODEL_VENDOR과 무관.
     expect(getModelIdFor("quiz-grade")).toBe(MODELS.geminiFlashLite);
     expect(getModelIdFor("quiz-verify")).toBe(MODELS.geminiFlashLite);
-    // chat(자료 RAG)은 실측(함정 3/3 정직)으로 Flash-Lite
-    expect(getModelIdFor("chat")).toBe(MODELS.geminiFlashLite);
+    // chat moved to Haiku 5.5 on 2026-12-18 (see docs/AI-MODELS.md).
+    expect(getModelIdFor("chat")).toBe(MODELS.haiku55);
   });
 
   it("QUIZ_GRADE_MODEL=haiku로 채점을 Haiku 원복(안전판)", () => {
     process.env.QUIZ_GRADE_MODEL = "haiku";
-    expect(getModelIdFor("quiz-grade")).toBe(MODELS.haiku);
+    expect(getModelIdFor("quiz-grade")).toBe(MODELS.haiku55);
   });
 
   // 2026-07-24 — quiz는 prod 포함 Flash-Lite 확정. 강화 파이프라인이 Flash-Lite 약점을 덮음.
@@ -193,7 +193,7 @@ describe("resolveModel — vendor 분기 (via getModelIdFor)", () => {
   it("prod에서도 QUIZ_MODEL_VENDOR=anthropic이면 Sonnet으로 원복", () => {
     process.env.VERCEL_ENV = "production";
     process.env.QUIZ_MODEL_VENDOR = "anthropic";
-    expect(getModelIdFor("quiz")).toBe(MODELS.sonnet);
+    expect(getModelIdFor("quiz")).toBe(MODELS.sonnet55);
   });
 
   it("production에서도 summarize는 Haiku 5.5", () => {
@@ -204,7 +204,7 @@ describe("resolveModel — vendor 분기 (via getModelIdFor)", () => {
   it("VERCEL_ENV=production에서도 SUMMARY_MODEL_VENDOR=anthropic이면 Haiku로 복귀", () => {
     process.env.VERCEL_ENV = "production";
     process.env.SUMMARY_MODEL_VENDOR = "anthropic";
-    expect(getModelIdFor("summarize")).toBe(MODELS.haiku);
+    expect(getModelIdFor("summarize")).toBe(MODELS.haiku55);
   });
 
   it("VERCEL_ENV=preview에서도 quiz는 Flash-Lite (env 무관 FIX)", () => {
@@ -215,12 +215,12 @@ describe("resolveModel — vendor 분기 (via getModelIdFor)", () => {
 
   it("기존 tier override들 모두 보존 — syllabus·exam·chat", () => {
     process.env.SYLLABUS_MODEL = "haiku";
-    expect(getModelIdFor("syllabus-extract")).toBe(MODELS.haiku);
+    expect(getModelIdFor("syllabus-extract")).toBe(MODELS.haiku55);
     process.env.EXTRACT_MODEL = "sonnet";
-    expect(getModelIdFor("exam-extract")).toBe(MODELS.sonnet);
+    expect(getModelIdFor("exam-extract")).toBe(MODELS.sonnet55);
     process.env.CHAT_MODEL = "sonnet";
-    expect(getModelIdFor("chat")).toBe(MODELS.sonnet);
+    expect(getModelIdFor("chat")).toBe(MODELS.sonnet55);
     process.env.CHAT_FREE_MODEL = "sonnet";
-    expect(getModelIdFor("chat-free")).toBe(MODELS.sonnet);
+    expect(getModelIdFor("chat-free")).toBe(MODELS.sonnet55);
   });
 });

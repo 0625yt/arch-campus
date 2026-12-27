@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { safeAuthRedirect } from "./auth-redirect";
+import { safeAuthRedirect, withNext } from "./auth-redirect";
 
 describe("authentication return paths", () => {
   it.each([
@@ -26,4 +26,12 @@ describe("authentication return paths", () => {
   ])("preserves app destination %s", (value) => {
     expect(safeAuthRedirect(value)).toBe(value);
   });
+});
+
+it("carries the page a new student wanted behind consent and onboarding", () => {
+  expect(withNext("/onboarding", "/dashboard")).toBe("/onboarding");
+  const consent = withNext("/consent", withNext("/onboarding", "/plans?from=home"));
+  const afterConsent = safeAuthRedirect(new URL(consent, "https://a.b").searchParams.get("next"));
+  expect(afterConsent).toBe("/onboarding?next=%2Fplans%3Ffrom%3Dhome");
+  expect(new URL(afterConsent, "https://a.b").searchParams.get("next")).toBe("/plans?from=home");
 });

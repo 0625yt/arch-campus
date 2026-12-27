@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import {
   estimateCost,
@@ -9,7 +10,6 @@ import {
 } from "./claude";
 import { sanitizePromptField } from "./prompt-safety";
 import { parseModelJson } from "./schemas";
-import { getAdminSupabase } from "./supabase/admin";
 
 /**
  * 자료를 빠르게 분류 — 어떤 언어·과목·문제 형식이 어울리는지 힌트 추출.
@@ -213,23 +213,20 @@ export async function classifyMaterial(opts: {
   if (opts.ownerId) {
     try {
       const modelId = result?.modelId ?? getModelIdFor("classify-material");
-      const { error } = await getAdminSupabase()
-        .from("generations")
-        .insert({
-          owner_id: opts.ownerId,
-          material_id: opts.materialId ?? null,
-          tool: "classify-material",
-          model_id: modelId,
-          model_provider: getModelVendor(modelId),
-          input_tokens: result?.usage.inputTokens ?? 0,
-          output_tokens: result?.usage.outputTokens ?? 0,
-          cache_read_tokens: result?.usage.cacheReadTokens ?? 0,
-          cache_creation_tokens: result?.usage.cacheCreationTokens ?? 0,
-          cost_usd: result ? estimateCost(result.usage, modelId) : 0,
-          status: classification ? "ok" : "error",
-          error_message: classification ? null : "자료 분류를 완료하지 못했어요.",
-        });
-      if (error) console.error("자료 분류 비용 기록 실패:", error.code);
+      await logGenerationUsage({
+        owner_id: opts.ownerId,
+        material_id: opts.materialId ?? null,
+        tool: "classify-material",
+        model_id: modelId,
+        model_provider: getModelVendor(modelId),
+        input_tokens: result?.usage.inputTokens ?? 0,
+        output_tokens: result?.usage.outputTokens ?? 0,
+        cache_read_tokens: result?.usage.cacheReadTokens ?? 0,
+        cache_creation_tokens: result?.usage.cacheCreationTokens ?? 0,
+        cost_usd: result ? estimateCost(result.usage, modelId) : 0,
+        status: classification ? "ok" : "error",
+        error_message: classification ? null : "자료 분류를 완료하지 못했어요.",
+      });
     } catch {
       console.error("자료 분류 비용 기록 실패");
     }

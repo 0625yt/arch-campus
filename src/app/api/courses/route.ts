@@ -1,9 +1,11 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { ZodError, z } from "zod";
 import { COURSE_GRADES, SEMESTER_TERMS } from "@/lib/academic";
 import { tryGetOwnerId } from "@/lib/auth";
 import { type CourseListItem, listCoursesWithMaterialCount } from "@/lib/data/materials";
+import { logServerError } from "@/lib/server-log";
+import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -74,7 +76,13 @@ export async function POST(req: Request): Promise<NextResponse<CreateOk | ErrRes
     body = CreateBody.parse(await req.json());
   } catch (e) {
     return NextResponse.json(
-      { ok: false, error: `입력 검증 실패: ${e instanceof Error ? e.message : "unknown"}` },
+      {
+        ok: false,
+        error: studentMessage(
+          e instanceof ZodError ? e.issues[0]?.message : e,
+          "입력한 내용을 다시 확인해 주세요.",
+        ),
+      },
       { status: 400 },
     );
   }
@@ -140,8 +148,9 @@ export async function POST(req: Request): Promise<NextResponse<CreateOk | ErrRes
     .single();
 
   if (error || !created) {
+    logServerError("[courses] create failed", error);
     return NextResponse.json(
-      { ok: false, error: `과목을 만들지 못했어요: ${error?.message ?? "unknown"}` },
+      { ok: false, error: "과목을 만들지 못했어요. 잠시 후 다시 시도해 주세요." },
       { status: 500 },
     );
   }

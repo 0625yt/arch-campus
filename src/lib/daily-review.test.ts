@@ -1,0 +1,119 @@
+import { describe, expect, it } from "vitest";
+import { buildDailyReview, type DueCard } from "./daily-review";
+import type { LoopItemView } from "./wrong-loop";
+
+const now = Date.parse("2026-12-23T03:00:00.000Z");
+const past = "2026-12-22T15:00:00.000Z";
+const future = "2026-12-24T15:00:00.000Z";
+
+function loop(over: Partial<LoopItemView>): LoopItemView {
+  return {
+    id: `p-${over.quizId ?? "q1"}-${over.questionId ?? 1}`,
+    quizId: "q1",
+    questionId: 1,
+    topic: "집합",
+    stage: "retry",
+    dueAt: past,
+    misses: 1,
+    twinQuizId: null,
+    twinQuestionId: null,
+    quizTitle: "이산수학 1장",
+    courseId: "c1",
+    materialId: "m1",
+    ...over,
+  };
+}
+
+function card(over: Partial<DueCard>): DueCard {
+  return {
+    quizId: "q2",
+    quizTitle: "운영체제 3장",
+    questionId: 1,
+    courseId: "c2",
+    materialId: "m2",
+    dueAt: past,
+    ...over,
+  };
+}
+
+describe("buildDailyReview", () => {
+  it("puts the wrong-answer loop first, then due cards, one block per quiz", () => {
+    const daily = buildDailyReview(
+      [loop({ questionId: 1 }), loop({ questionId: 2 })],
+      [card({ questionId: 1 }), card({ questionId: 2 }), card({ questionId: 3, dueAt: future })],
+      new Map(),
+      now,
+    );
+    expect(daily.total).toBe(4);
+    expect(daily.blocks.map((block) => [block.kind, block.quizId, block.questionIds])).toEqual([
+      ["retry", "q1", [1, 2]],
+      ["memory", "q2", [1, 2]],
+    ]);
+    expect(daily.nextDueAt).toBe(future);
+  });
+
+  it("asks a question that is both a retry and a due card once, as the retry", () => {
+    const daily = buildDailyReview(
+      [loop({ quizId: "q1", questionId: 1 })],
+      [card({ quizId: "q1", questionId: 1 }), card({ quizId: "q1", questionId: 2 })],
+      new Map(),
+      now,
+    );
+    expect(daily.total).toBe(2);
+    expect(daily.blocks.map((block) => [block.kind, block.questionIds])).toEqual([
+      ["retry", [1]],
+      ["memory", [2]],
+    ]);
+  });
+
+  it("asks a twin question that also has a due card once, as the twin", () => {
+    const daily = buildDailyReview(
+      [loop({ stage: "twin", twinQuizId: "tw", twinQuestionId: 7 })],
+      [card({ quizId: "tw", questionId: 7 })],
+      new Map(),
+      now,
+    );
+    expect(daily.total).toBe(1);
+    expect(daily.blocks.map((block) => [block.kind, block.quizId])).toEqual([["twin", "tw"]]);
+  });
+
+  it("counts twins still to be made and keeps a due card of a question in its twin step", () => {
+    const daily = buildDailyReview(
+      [loop({ stage: "twin" })],
+      [card({ quizId: "q1", questionId: 1 })],
+      new Map(),
+      now,
+    );
+    expect(daily.waitingTwins).toBe(1);
+    expect(daily.total).toBe(2);
+    expect(daily.blocks.map((block) => block.kind)).toEqual(["memory"]);
+  });
+
+  it("puts memory blocks of a course with an exam this week first", () => {
+    const daily = buildDailyReview(
+      [],
+      [
+        card({ quizId: "big", questionId: 1 }),
+        card({ quizId: "big", questionId: 2 }),
+        card({ quizId: "exam", questionId: 1, courseId: "c9" }),
+      ],
+      new Map([["c9", { scopeMaterialIds: [] }]]),
+      now,
+    );
+    expect(daily.blocks.map((block) => [block.quizId, block.inExam])).toEqual([
+      ["exam", true],
+      ["big", false],
+    ]);
+  });
+
+  it("is empty when nothing is due", () => {
+    const daily = buildDailyReview(
+      [loop({ dueAt: future }), loop({ questionId: 2, stage: "graduated" })],
+      [card({ dueAt: future })],
+      new Map(),
+      now,
+    );
+    expect(daily.total).toBe(0);
+    expect(daily.blocks).toEqual([]);
+  });
+});

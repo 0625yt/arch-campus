@@ -1,20 +1,14 @@
 "use client";
 
-import {
-  Check,
-  CheckCheck,
-  ChevronRight,
-  FileText,
-  LoaderCircle,
-  Plus,
-  Search,
-  X,
-} from "lucide-react";
+import { Check, CheckCheck, ChevronRight, FileText, Plus, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { pingSidebarCourses } from "@/components/sidebar";
+import { SoftLoader } from "@/components/soft-loader";
+import form from "@/components/tool-form.module.css";
+import { clientErrorMessage } from "@/lib/client-error";
 import type { CourseMaterialItem } from "@/lib/data/materials";
 import { useActiveJobs } from "@/lib/hooks/use-active-jobs";
 import { type StudyPeriodView, studyPeriodLabels } from "@/lib/study-period";
@@ -39,6 +33,9 @@ interface MaterialItem {
   hasSummary: boolean;
   summaryStatus?: CourseMaterialItem["summaryStatus"];
 }
+
+/** Up to this many files the list has no search or status filter. */
+const FEW = 5;
 
 export function MaterialsGrid({
   courseId,
@@ -126,7 +123,7 @@ export function MaterialsGrid({
         router.refresh();
         pingSidebarCourses();
       } catch (error) {
-        setDeleteError(error instanceof Error ? error.message : "자료를 삭제하지 못했어요.");
+        setDeleteError(clientErrorMessage(error, "자료를 삭제하지 못했어요."));
       } finally {
         setConfirmDelete(null);
       }
@@ -182,7 +179,7 @@ export function MaterialsGrid({
       exitSelectMode();
       router.refresh();
     } catch (error) {
-      setDeleteError(error instanceof Error ? error.message : "자료를 이동하지 못했어요.");
+      setDeleteError(clientErrorMessage(error, "자료를 이동하지 못했어요."));
     } finally {
       setMoving(false);
     }
@@ -222,45 +219,48 @@ export function MaterialsGrid({
 
   return (
     <>
-      <div className={styles.libraryToolbar}>
-        <fieldset className={styles.filters} aria-label="요약 상태 필터">
-          {(
-            [
-              { value: "all", label: "전체" },
-              { value: "ready", label: "요약 완료" },
-              { value: "unread", label: "요약 전" },
-              { value: "processing", label: "처리 중" },
-              { value: "failed", label: "처리 실패" },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              aria-pressed={filter === item.value}
-              onClick={() => {
-                setFilter(item.value);
+      {/* A handful of files is quicker to read than to filter. */}
+      {(visibleMaterials.length > FEW || filter !== "all" || query) && (
+        <div className={styles.libraryToolbar}>
+          <fieldset className={styles.filters} aria-label="요약 상태 필터">
+            {(
+              [
+                { value: "all", label: "전체" },
+                { value: "ready", label: "요약 완료" },
+                { value: "unread", label: "요약 전" },
+                { value: "processing", label: "처리 중" },
+                { value: "failed", label: "처리 실패" },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                aria-pressed={filter === item.value}
+                onClick={() => {
+                  setFilter(item.value);
+                  setSelected(new Set());
+                }}
+              >
+                {item.label}
+                {item.value === "all" && <span>{visibleMaterials.length}</span>}
+              </button>
+            ))}
+          </fieldset>
+          <label className={styles.searchBox}>
+            <Search size={15} aria-hidden />
+            <input
+              type="search"
+              aria-label="자료 제목 검색"
+              placeholder="자료 제목 검색"
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
                 setSelected(new Set());
               }}
-            >
-              {item.label}
-              {item.value === "all" && <span>{visibleMaterials.length}</span>}
-            </button>
-          ))}
-        </fieldset>
-        <label className={styles.searchBox}>
-          <Search size={15} aria-hidden />
-          <input
-            type="search"
-            aria-label="자료 제목 검색"
-            placeholder="자료 제목 검색"
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setSelected(new Set());
-            }}
-          />
-        </label>
-      </div>
+            />
+          </label>
+        </div>
+      )}
       <div className={styles.selectionToolbar}>
         <span className={styles.resultCount} role="status">
           {selectMode ? `${selected.size}개 선택됨` : `${filteredMaterials.length}개의 자료`}
@@ -288,7 +288,7 @@ export function MaterialsGrid({
               {allowPeriodActions && (
                 <select
                   aria-label="선택 자료 이동"
-                  className="min-h-11 rounded-lg border border-line bg-transparent px-2 text-xs text-fg"
+                  className={form.field}
                   value=""
                   disabled={selected.size === 0 || moving}
                   onChange={(event) => {
@@ -305,19 +305,7 @@ export function MaterialsGrid({
                   <option value="unassigned">미분류</option>
                 </select>
               )}
-              <button type="button" onClick={exitSelectMode}>
-                취소 <X size={13} aria-hidden />
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={() => setSelectMode(true)}
-                disabled={filteredMaterials.length === 0}
-              >
-                <CheckCheck size={15} aria-hidden /> 선택 모드
-              </button>
+              {/* Bulk delete lives inside select mode, away from the search box (12/9 review). */}
               {allowPeriodActions && visibleMaterials.length > 0 && (
                 <button
                   type="button"
@@ -327,7 +315,18 @@ export function MaterialsGrid({
                   자료 전체 삭제
                 </button>
               )}
+              <button type="button" onClick={exitSelectMode}>
+                취소 <X size={13} aria-hidden />
+              </button>
             </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setSelectMode(true)}
+              disabled={filteredMaterials.length === 0}
+            >
+              <CheckCheck size={15} aria-hidden /> 여러 개 고르기
+            </button>
           )}
         </div>
       </div>
@@ -452,7 +451,9 @@ function CardInner({
           </span>
           <span>{TYPE_LABEL[material.type]}</span>
           {material.pageCount != null && <span>{material.pageCount}쪽</span>}
-          <time dateTime={material.uploadedAt}>{formatRelative(material.uploadedAt)}</time>
+          <time dateTime={material.uploadedAt} suppressHydrationWarning>
+            {formatRelative(material.uploadedAt)}
+          </time>
         </span>
       </span>
       {!selectMode && (
@@ -472,7 +473,7 @@ function PendingCard({ title }: { title: string }) {
   return (
     <div aria-busy="true" className={styles.pendingCard}>
       <div className={styles.pendingLabel}>
-        <LoaderCircle size={17} aria-hidden /> 생성 중
+        <SoftLoader size={17} /> 생성 중
       </div>
       <h3>{title}</h3>
       <p>자료를 분석하고 있어요</p>

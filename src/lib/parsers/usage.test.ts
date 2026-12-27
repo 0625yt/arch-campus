@@ -12,7 +12,10 @@ const result = {
   usage: { inputTokens: 100, outputTokens: 50, cacheReadTokens: 0, cacheCreationTokens: 0 },
   finishReason: "length",
 };
-beforeEach(() => insert.mockResolvedValue({ error: null }));
+const stored = (data: { id: string } | null, error: { message: string } | null) => ({
+  select: () => ({ single: async () => ({ data, error }) }),
+});
+beforeEach(() => insert.mockReturnValue(stored({ id: "generation" }, null)));
 it("records a discarded/truncated OCR response once without retaining document text", async () => {
   await recordExtractionUsage("owner-a", result);
   expect(insert).toHaveBeenCalledOnce();
@@ -30,7 +33,7 @@ it("records a discarded/truncated OCR response once without retaining document t
   expect(JSON.stringify(insert.mock.calls[0])).not.toContain(result.text);
 });
 it("surfaces a metering failure so extraction cannot silently bypass cost accounting", async () => {
-  insert.mockResolvedValue({ error: { message: "private database error" } });
+  insert.mockReturnValue(stored(null, { message: "private database error" }));
   await expect(recordExtractionUsage("owner-a", result)).rejects.toBeInstanceOf(
     ExtractionUsageError,
   );

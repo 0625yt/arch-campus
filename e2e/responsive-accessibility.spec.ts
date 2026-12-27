@@ -41,7 +41,7 @@ test("로그인 화면은 세 기기에서 깨지지 않고 접근 가능하다"
   await page.evaluate(() => localStorage.setItem("arch-theme", "dark"));
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(page.locator(".auth-light")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await expectNoSeriousAccessibilityViolations(page);
 });
@@ -55,7 +55,7 @@ test("랜딩의 고정 스크롤 장면과 실제 화면 모음은 세 기기에
     page.getByRole("heading", { name: /자료 한 장이.*학기 전체가 됩니다/ }),
   ).toBeAttached();
   await expect(page.getByRole("heading", { name: /채팅창은 다음 주의/ })).toBeAttached();
-  await expect(page.getByRole("heading", { name: /설치하고, 이번 학기를/ })).toBeAttached();
+  await expect(page.getByRole("heading", { name: /편한 방법으로/ })).toBeAttached();
   // 히어로 등장 애니메이션 중간의 반투명 글자를 대비 오류로 읽지 않도록 끝까지 기다린다.
   await page.evaluate(() =>
     Promise.all(
@@ -71,7 +71,7 @@ test("랜딩의 고정 스크롤 장면과 실제 화면 모음은 세 기기에
   // 단계 버튼으로 이동하면 그 단계가 현재 단계가 된다 (키보드·스크린리더 경로).
   const story = page.locator("#story");
   await story.scrollIntoViewIfNeeded();
-  const lastStep = story.getByRole("button", { name: /요약은 문제가 됩니다/ });
+  const lastStep = story.getByRole("button", { name: /잊을 때쯤 다시 나와요/ });
   await page.evaluate(() => {
     const s = document.getElementById("story");
     if (s) window.scrollTo(0, s.offsetTop + (s.offsetHeight - window.innerHeight) * 0.9);
@@ -81,7 +81,7 @@ test("랜딩의 고정 스크롤 장면과 실제 화면 모음은 세 기기에
 
   const highlights = page.locator("#highlights");
   await highlights.scrollIntoViewIfNeeded();
-  await expect(highlights.getByRole("img", { name: /페이지 번호가 붙은 요약/ })).toBeAttached();
+  await expect(highlights.getByRole("img", { name: /강의자료 요약과 문제 만들기/ })).toBeAttached();
   await expectNoHorizontalOverflow(page);
 
   await page.getByRole("button", { name: "다크 모드로 전환" }).click();
@@ -118,8 +118,13 @@ test("로그인 후 홈과 문제 생성 진입이 세 기기에서 유지된다
   await expect(page.getByRole("heading", { name: "내 성적" })).toBeVisible();
   const courseRow = page.getByRole("article").filter({ hasText: "검증 강의" });
   await expect(courseRow).toContainText("B+");
-  await courseRow.getByRole("button", { name: "저장", exact: true }).click();
-  await expect(courseRow.getByRole("button", { name: "저장됨" })).toBeVisible();
+  // Grades save on change; put the original value back so the fixture stays the same.
+  const grade = courseRow.getByLabel("검증 강의 성적");
+  await grade.selectOption("A0");
+  await expect(courseRow.getByText("저장됨")).toBeVisible();
+  await grade.selectOption("B+");
+  await expect(courseRow.getByText("저장 중")).toBeVisible();
+  await expect(courseRow.getByText("저장됨")).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await expectNoSeriousAccessibilityViolations(page);
 

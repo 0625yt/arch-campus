@@ -1,3 +1,5 @@
+import { kstParts } from "./kst";
+
 export const SEMESTER_TERMS = ["spring", "summer", "fall", "winter"] as const;
 export type SemesterTerm = (typeof SEMESTER_TERMS)[number];
 
@@ -44,7 +46,7 @@ const TERM_LABEL: Record<SemesterTerm, string> = {
 
 const TERM_ORDER: Record<SemesterTerm, number> = { spring: 0, summer: 1, fall: 2, winter: 3 };
 
-const GRADE_POINTS: Partial<Record<CourseGrade, number>> = {
+export const GRADE_POINTS: Partial<Record<CourseGrade, number>> = {
   "A+": 4.5,
   A0: 4,
   "B+": 3.5,
@@ -76,8 +78,8 @@ export function academicTermLabel(year: number, term: SemesterTerm): string {
 }
 
 export function inferAcademicTerm(now: Date = new Date()): { year: number; term: SemesterTerm } {
-  const month = now.getMonth() + 1;
-  const year = now.getFullYear();
+  // KST calendar date: the server runs in UTC.
+  const { year, month } = kstParts(now);
   if (month <= 2) return { year: year - 1, term: "winter" };
   if (month <= 6) return { year, term: "spring" };
   if (month <= 8) return { year, term: "summer" };
@@ -101,6 +103,15 @@ export function recentAcademicTerms(
     for (const term of SEMESTER_TERMS) values.push({ year, term });
   }
   return values.sort(compareAcademicTerms);
+}
+
+/** This semester's courses before older ones; the given order is kept within each group. */
+export function currentTermFirst<
+  T extends { semester_year: number | null; semester_term: string | null },
+>(courses: T[], now: Date = new Date()): T[] {
+  const { year, term } = inferAcademicTerm(now);
+  const current = (course: T) => course.semester_year === year && course.semester_term === term;
+  return [...courses.filter(current), ...courses.filter((course) => !current(course))];
 }
 
 export function calculateGpa(courses: AcademicCourse[]): GpaSummary {

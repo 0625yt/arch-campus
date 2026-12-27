@@ -1,10 +1,11 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { tryGetOwnerId } from "@/lib/auth";
 import { CourseExamProfile, examCoverage } from "@/lib/course-exam";
 import { examFail, examFailure } from "@/lib/course-exam-http";
 import { getExamProfile, getExamSources } from "@/lib/data/course-exams";
-import { enqueueJob } from "@/lib/data/jobs";
+import { enqueueMeteredJob } from "@/lib/data/metered-jobs";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { runCourseExamJob } from "@/lib/services/course-exam";
 import { dispatchMaterialJob } from "@/lib/services/dispatch-material-job";
@@ -61,22 +62,27 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         "자료가 확인되지 않은 문항이 있어요. 보완하거나 확인된 범위만 선택해주세요.",
         422,
       );
-    const blocked = await guardRateLimit("ai", ownerId);
+    const blocked = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.exam });
     if (blocked) return blocked;
-    const { job, isNew } = await enqueueJob({
-      ownerId,
-      materialId: profile.items.find((i) => selectedNumbers.includes(i.number))!.materialIds[0],
-      tool: "quiz",
-      inputParams: {
-        courseId: id,
-        examId: body.examId ?? null,
-        courseExamProfile: profile,
-        allowPartial: body.allowPartial,
-        reviewDigest,
-        selectedNumbers,
-        fresh: body.fresh,
+    const queued = await enqueueMeteredJob(
+      { meter: "question", units: selectedNumbers.length },
+      {
+        ownerId,
+        materialId: profile.items.find((i) => selectedNumbers.includes(i.number))!.materialIds[0],
+        tool: "quiz",
+        inputParams: {
+          courseId: id,
+          examId: body.examId ?? null,
+          courseExamProfile: profile,
+          allowPartial: body.allowPartial,
+          reviewDigest,
+          selectedNumbers,
+          fresh: body.fresh,
+        },
       },
-    });
+    );
+    if (!queued.ok) return queued.response;
+    const { job, isNew } = queued;
     const existing = CourseExamProfile.safeParse(job.inputParams.courseExamProfile);
     if (
       !isNew &&

@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { AssignmentChatRequest } from "@/lib/assignment-chat";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
+import { withPlanUsage } from "@/lib/plan-quota";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { runAssignmentChat } from "@/lib/services/assignment-chat";
 
@@ -27,10 +29,12 @@ export async function POST(request: Request) {
       { status: 400 },
     );
 
-  const blocked = await guardRateLimit("ai", ownerId);
+  const blocked = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.chat });
   if (blocked) return blocked;
   try {
-    return NextResponse.json({ reply: await runAssignmentChat(ownerId, body.data) });
+    return await withPlanUsage(ownerId, [{ meter: "chat" }], async () =>
+      NextResponse.json({ reply: await runAssignmentChat(ownerId, body.data) }),
+    );
   } catch (error) {
     if (error instanceof ProviderBillingError)
       return NextResponse.json({ error: error.message }, { status: 502 });

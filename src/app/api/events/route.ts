@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { ZodError, z } from "zod";
 import { tryGetOwnerId } from "@/lib/auth";
 import { validateEventRange, validateEventTimestamp } from "@/lib/calendar-event-time";
 import { buildRepeatOccurrences, calendarRepeatFrequencies } from "@/lib/calendar-repetition";
 import { listEventsBetween } from "@/lib/data/events";
 import { loadUniversityCalendar } from "@/lib/data/universities";
 import { ReminderMinutes } from "@/lib/push-schema";
+import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 
@@ -117,7 +118,13 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
     body = CreateBody.parse(await req.json());
   } catch (e) {
     return NextResponse.json(
-      { ok: false, error: `입력 검증 실패: ${e instanceof Error ? e.message : "unknown"}` },
+      {
+        ok: false,
+        error: studentMessage(
+          e instanceof ZodError ? e.issues[0]?.message : e,
+          "입력한 내용을 다시 확인해 주세요.",
+        ),
+      },
       { status: 400 },
     );
   }

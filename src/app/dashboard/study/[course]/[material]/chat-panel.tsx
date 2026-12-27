@@ -1,8 +1,18 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AiSourceToggle } from "@/components/ai-source-toggle";
 import { readChatResponse } from "@/lib/chat-client";
 import { clientErrorMessage } from "@/lib/client-error";
+import {
+  cancelOwnAiTask,
+  dismissOwnAiTask,
+  ownAiStageLabel,
+  ownAiTasks,
+  startOwnAiTask,
+} from "@/lib/own-ai/tasks";
+import { useOwnAi, useOwnAiTasks } from "@/lib/own-ai/use-own-ai";
 import { ChatComposer } from "./chat-composer";
 import { ChatEmptyState } from "./chat-empty-state";
 import { type ChatBubble, ChatMessageList } from "./chat-message-list";
@@ -41,6 +51,7 @@ export function ChatPanel({
   const [messages, setMessages] = useState<ChatBubble[]>([]);
   const [pendingAssistant, setPendingAssistant] = useState<string>("");
   const [busy, setBusy] = useState(false);
+  const ownAi = useOwnAi();
   const [error, setError] = useState<string | null>(null);
   // hydrated unlocks the composer after the first list attempt, even a failed one.
   const [hydrated, setHydrated] = useState(false);
@@ -90,7 +101,12 @@ export function ChatPanel({
           ...prev.filter((local) => !list.some((t) => t.id === local.id)),
           ...list,
         ]);
-        const recent = list[0];
+        // A question the student's own AI is still answering comes first after they return.
+        const answering = ownAiTasks().find(
+          (task) =>
+            task.kind === "chat" && task.materialId === materialId && task.status === "active",
+        );
+        const recent = list.find((thread) => thread.id === answering?.threadId) ?? list[0];
         if (recent && threadIdRef.current === null && !busyRef.current) {
           const history = await fetchMessages(recent.id);
           if (cancelled) return;
@@ -113,6 +129,23 @@ export function ChatPanel({
       cancelled = true;
     };
   }, [open, materialId, listLoaded]);
+
+  // The panel that asked may be gone: when its answer is saved, load it into this one.
+  const activeQuestions = useOwnAiTasks().filter(
+    (task) => task.kind === "chat" && task.materialId === materialId && task.status === "active",
+  );
+  const answeringThreads = activeQuestions.map((task) => task.threadId).join(",");
+  const lastAnsweringRef = useRef("");
+  useEffect(() => {
+    const before = lastAnsweringRef.current.split(",");
+    lastAnsweringRef.current = answeringThreads;
+    const current = threadIdRef.current;
+    if (!current || busyRef.current || !before.includes(current)) return;
+    if (!answeringThreads.split(",").includes(current)) void loadMessagesFor(current);
+  }, [answeringThreads, loadMessagesFor]);
+  const ownTask = activeQuestions.find((task) => task.threadId === threadId);
+  // A second question must wait: it would be asked without the answer still being written.
+  const answering = busy || ownTask !== undefined;
 
   // thread 선택 — 다른 대화로 전환
   const selectThread = useCallback(
@@ -191,7 +224,7 @@ export function ChatPanel({
 
   const send = useCallback(
     async (text: string) => {
-      if (busy || !hydrated) return;
+      if (answering || ownAi.checking || !hydrated) return;
       setError(null);
       setBusy(true);
 
@@ -246,6 +279,36 @@ export function ChatPanel({
       setPendingAssistant("");
       let accumulated = "";
 
+      if (ownAi.active) {
+        const task = await startOwnAiTask({
+          kind: "chat",
+          materialId,
+          title: "질문",
+          body: { threadId: useThreadId, message: text },
+        });
+        const { result } = task;
+        // Saved on the server either way; show it only if this conversation is still open.
+        if (result && "body" in result && threadIdRef.current === useThreadId)
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `tmp-asst-${task.id}`,
+              role: "assistant",
+              content: result.body,
+              citations: result.citations,
+              created_at: new Date().toISOString(),
+            },
+          ]);
+        else if (task.status === "error") {
+          // The question was not saved, so take it back out of the conversation.
+          setMessages((prev) => prev.filter((message) => message.id !== optimisticUser.id));
+          setError(task.error ?? "답변을 취소했어요.");
+        }
+        if (task.status === "done") dismissOwnAiTask(task.id);
+        setBusy(false);
+        return;
+      }
+
       try {
         const res = await fetch(`/api/chat/threads/${useThreadId}/messages`, {
           method: "POST",
@@ -275,7 +338,7 @@ export function ChatPanel({
         setBusy(false);
       }
     },
-    [busy, hydrated, materialId, threadId],
+    [answering, hydrated, materialId, threadId, ownAi.active, ownAi.checking],
   );
 
   if (!open) return null;
@@ -286,7 +349,7 @@ export function ChatPanel({
       <button
         type="button"
         aria-label="자료 챗 닫기"
-        className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm md:hidden print:hidden"
+        className="fixed inset-0 z-40 bg-black/30 dark-dim backdrop-blur-sm md:hidden print:hidden"
         onClick={onClose}
       />
 
@@ -296,17 +359,17 @@ export function ChatPanel({
           데스크탑(md↑)에선 sidebar fixed라 무관. */}
       <aside
         className="fixed inset-x-0 top-0 z-50 flex h-dvh flex-col bg-white md:inset-y-0 md:right-0 md:left-auto md:h-auto md:w-[380px] md:border-l md:border-[var(--color-apple-hairline)] md:shadow-xl print:hidden"
+        data-elevated
         aria-label="자료 챗"
       >
-        <header className="border-b border-[var(--color-apple-hairline)] px-5 py-3.5">
+        <header className="border-b border-line px-5 py-3.5">
           <div className="flex items-start justify-between">
             <div className="min-w-0">
-              <p className="text-[11px] wght-560 text-[var(--color-apple-muted)]">
+              <p className="text-[16px] wght-560 text-[var(--color-apple-muted)]">
                 이 자료 같이 보기
               </p>
               <h2
-                className="mt-0.5 truncate text-[14px] wght-620 text-[var(--color-apple-ink)]"
-                style={{ letterSpacing: "-0.012em" }}
+                className="mt-0.5 break-keep [overflow-wrap:anywhere] text-[16px] wght-620 text-[var(--color-apple-ink)]"
                 title={materialTitle}
               >
                 {materialTitle}
@@ -315,10 +378,10 @@ export function ChatPanel({
             <button
               type="button"
               onClick={onClose}
-              className="ml-3 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-surface,#f5f5f7)] hover:text-[var(--color-apple-ink)]"
+              className="ml-3 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-surface,#f5f5f7)] hover:text-[var(--color-apple-ink)]"
               aria-label="닫기"
             >
-              ✕
+              <X size={18} aria-hidden />
             </button>
           </div>
           <fieldset disabled={busy} className="mt-2 flex justify-end disabled:opacity-50">
@@ -335,10 +398,7 @@ export function ChatPanel({
 
         <div ref={scrollRef} className="flex-1 overflow-y-auto px-5 py-4">
           {!hydrated && (
-            <p
-              className="mt-8 text-center text-[12px] wght-450 text-[var(--color-apple-muted)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
+            <p className="mt-8 text-center text-[16px] wght-450 text-[var(--color-apple-muted)]">
               불러오는 중…
             </p>
           )}
@@ -352,9 +412,18 @@ export function ChatPanel({
               onJumpPage={onJumpPage}
             />
           )}
-          {busy && !pendingAssistant && (
-            <p role="status" className="mt-4 text-[12px] text-[var(--color-apple-muted)]">
-              자료를 살펴보고 있어요…
+          {answering && !pendingAssistant && (
+            <p role="status" className="mt-4 text-[16px] text-[var(--color-apple-muted)]">
+              {ownTask ? ownAiStageLabel(ownTask) : "자료를 살펴보고 있어요…"}
+              {ownTask && (
+                <button
+                  type="button"
+                  onClick={() => cancelOwnAiTask(ownTask.id)}
+                  className="ml-2 min-h-11 px-1 wght-560 text-[var(--color-apple-action)]"
+                >
+                  취소
+                </button>
+              )}
             </p>
           )}
         </div>
@@ -364,16 +433,12 @@ export function ChatPanel({
             role="alert"
             className="border-t border-[var(--color-apple-hairline)] bg-[var(--color-urgent)]/5 px-5 py-2"
           >
-            <p
-              className="text-[12px] wght-450 text-[var(--color-urgent-strong)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              {error}
-            </p>
+            <p className="text-[16px] wght-450 text-[var(--color-urgent-strong)]">{error}</p>
           </div>
         )}
 
-        <ChatComposer disabled={busy || !hydrated} onSubmit={send} />
+        <AiSourceToggle disabled={busy} className="px-5 pb-2" />
+        <ChatComposer disabled={answering || ownAi.checking || !hydrated} onSubmit={send} />
       </aside>
     </>
   );

@@ -165,7 +165,7 @@ export async function DELETE(
     // user row가 남으면 다시 로그인 가능 → 위 데이터는 비어 있지만 계정은 유지됨.
     // 사용자에게는 retry 안내.
     return NextResponse.json(
-      { ok: false, error: `계정 삭제 마무리 실패: ${authErr.message}. 다시 시도해 주세요.` },
+      { ok: false, error: "계정 삭제를 마무리하지 못했어요. 다시 시도해 주세요." },
       { status: 500 },
     );
   }

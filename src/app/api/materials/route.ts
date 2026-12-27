@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { getExamProfile } from "@/lib/data/course-exams";
 import { markJobDone, markJobError, markJobRunning, recordJobCheckpoint } from "@/lib/data/jobs";
-import { resolveQuizComposition } from "@/lib/quiz-composition";
+import { type KindCounts, QUIZ_KINDS } from "@/lib/quiz-composition";
+import { logServerError } from "@/lib/server-log";
 import { runExamExtract } from "@/lib/services/exam-extract";
 import { type Difficulty, runQuizGeneration } from "@/lib/services/quiz";
 import { runSummarize } from "@/lib/services/summarize";
+import { studentMessage } from "@/lib/student-error";
 import type { SummaryScope } from "@/lib/summary-scope";
 
 export const runtime = "nodejs";
@@ -71,14 +73,20 @@ export async function runSummarizeJob(opts: {
       summaryScope: opts.summaryScope,
     });
     if (!result.ok) {
-      await markJobError({ jobId: opts.jobId, ownerId: opts.ownerId, errorMessage: result.error });
+      logServerError("[materials.summary-job] failed", result.error);
+      await markJobError({
+        jobId: opts.jobId,
+        ownerId: opts.ownerId,
+        errorMessage: studentMessage(result.error, "요약을 만들지 못했어요. 다시 시도해 주세요."),
+      });
       return;
     }
   } catch (e) {
+    logServerError("[materials.summary-job] failed", e);
     await markJobError({
       jobId: opts.jobId,
       ownerId: opts.ownerId,
-      errorMessage: e instanceof Error ? e.message : String(e),
+      errorMessage: studentMessage(e, "요약을 만들지 못했어요. 다시 시도해 주세요."),
     });
   }
 }
@@ -97,6 +105,8 @@ export async function runQuizJob(opts: {
   parserWarnings: string[];
   difficulty: Difficulty;
   requestedCount: number;
+  /** Settled when the upload was counted; the course default must not raise it here. */
+  kindCounts: KindCounts | null;
 }): Promise<void> {
   try {
     if (!(await markJobRunning({ jobId: opts.jobId, ownerId: opts.ownerId }))) return;
@@ -131,10 +141,7 @@ export async function runQuizJob(opts: {
       return;
     }
     const profile = opts.courseId ? await getExamProfile(opts.ownerId, opts.courseId) : null;
-    const composition = profile?.questionComposition
-      ? resolveQuizComposition(profile.questionComposition)
-      : null;
-    if (composition && !composition.ok) throw new Error(composition.error);
+    const { kindCounts } = opts;
     const result = await runQuizGeneration({
       jobExecution: { jobId: opts.jobId, retryCount: 0 },
       ownerId: opts.ownerId,
@@ -151,20 +158,26 @@ export async function runQuizJob(opts: {
       ],
       parserWarnings: opts.parserWarnings,
       difficulty: opts.difficulty,
-      requestedCount: composition?.ok ? composition.total : opts.requestedCount,
-      kinds: composition?.ok ? composition.kinds : undefined,
-      kindCounts: composition?.ok ? composition.counts : undefined,
+      requestedCount: opts.requestedCount,
+      kinds: kindCounts ? QUIZ_KINDS.filter((kind) => kindCounts[kind] > 0) : undefined,
+      kindCounts: kindCounts ?? undefined,
       examInstruction: profile?.defaultRequest ?? "",
     });
     if (!result.ok) {
-      await markJobError({ jobId: opts.jobId, ownerId: opts.ownerId, errorMessage: result.error });
+      logServerError("[materials.quiz-job] failed", result.error);
+      await markJobError({
+        jobId: opts.jobId,
+        ownerId: opts.ownerId,
+        errorMessage: studentMessage(result.error, "문제를 만들지 못했어요. 다시 시도해 주세요."),
+      });
       return;
     }
   } catch (e) {
+    logServerError("[materials.quiz-job] failed", e);
     await markJobError({
       jobId: opts.jobId,
       ownerId: opts.ownerId,
-      errorMessage: e instanceof Error ? e.message : String(e),
+      errorMessage: studentMessage(e, "문제를 만들지 못했어요. 다시 시도해 주세요."),
     });
   }
 }

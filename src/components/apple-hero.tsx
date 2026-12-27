@@ -1,5 +1,4 @@
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
+import { BackLink } from "@/components/page-header";
 
 /**
  * Tool page header: back link bar plus the tool name as h1 and one plain line under it.
@@ -16,23 +15,7 @@ export function AppleHeroTopBar({
 }) {
   return (
     <header className="fade-up flex min-h-11 items-center justify-between gap-3">
-      {back ? (
-        <Link
-          href={back.href}
-          className="group -ml-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-[12px] wght-560 text-[var(--color-apple-muted)] transition-colors hover:bg-surface-strong hover:text-[var(--color-apple-ink)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
-          <ArrowLeft
-            aria-hidden
-            size={14}
-            strokeWidth={1.7}
-            className="transition-transform group-hover:-translate-x-0.5 motion-reduce:transform-none"
-          />
-          {back.label}
-        </Link>
-      ) : (
-        <span />
-      )}
+      {back ? <BackLink href={back.href} label={back.label} /> : <span />}
       {chip && <span className="text-[11px] wght-560 text-[var(--color-apple-muted)]">{chip}</span>}
     </header>
   );

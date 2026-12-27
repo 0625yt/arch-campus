@@ -100,7 +100,7 @@ test("문장으로 만든 일정을 한국 시간으로 검토하고 실패한 �
   await dialog.getByRole("textbox", { name: "일정 문장" }).fill(text);
   await dialog.getByRole("button", { name: "일정 미리보기" }).click();
   await expect(dialog.getByRole("heading", { name: "일정을 확인하고 추가하세요" })).toBeFocused();
-  await expect(dialog.getByText("1월 19일 화 · 15:00 ~ 16:00")).toBeVisible();
+  await expect(dialog.getByText("1월 19일 화 15:00 ~ 16:00")).toBeVisible();
   expect(requests).toHaveLength(0);
 
   const first = dialog.getByRole("listitem").filter({ hasText: events[0].title });

@@ -133,6 +133,15 @@ describe("recovered material execution", () => {
     expect(mocks.error).not.toHaveBeenCalled();
   });
 
+  it("closes an own-AI upload without reserving budget or calling a model", async () => {
+    await runRecoveredMaterialJob({ ...job, inputParams: { skipSummary: "own-ai" } });
+    expect(mocks.reserve).not.toHaveBeenCalled();
+    expect(mocks.summary).not.toHaveBeenCalled();
+    expect(mocks.done).toHaveBeenCalledWith(
+      expect.objectContaining({ ...execution, result: { skippedSummary: "own-ai" } }),
+    );
+  });
+
   it("records a budget denial against the retry and makes no AI call", async () => {
     mocks.reserve.mockResolvedValue({ allowed: false });
     await runRecoveredMaterialJob(job);

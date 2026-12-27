@@ -112,6 +112,13 @@ const nextConfig: NextConfig = {
           ],
         }),
       ),
+      // The arches are dozens of small pictures; without this each visit asks for all of them again.
+      ...["/arch/:path*", "/tools/:path*"].map((source) => ({
+        source,
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=2592000" },
+        ],
+      })),
       {
         source: "/sw.js",
         headers: [

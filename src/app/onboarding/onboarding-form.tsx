@@ -1,5 +1,7 @@
 "use client";
 import { cloneElement, isValidElement, type ReactElement, useActionState, useId } from "react";
+import s from "@/components/auth-shell.module.css";
+import form from "@/components/tool-form.module.css";
 import { UniversityPicker } from "@/components/university-picker";
 import type { OnboardingState } from "./actions";
 
@@ -10,12 +12,15 @@ const TERM_LABEL: Record<"spring" | "fall", string> = {
 
 export function OnboardingForm({
   action,
+  next,
   defaultEmail,
   defaultDisplayName,
   defaultSemesterYear,
   defaultSemesterTerm,
 }: {
   action: (prev: OnboardingState, formData: FormData) => Promise<OnboardingState>;
+  /** Page to open once the school is saved. */
+  next?: string;
   defaultEmail: string;
   defaultDisplayName: string;
   defaultSemesterYear: number;
@@ -24,7 +29,8 @@ export function OnboardingForm({
   const [state, formAction, pending] = useActionState<OnboardingState, FormData>(action, undefined);
 
   return (
-    <form action={formAction} className="mt-10 flex flex-col gap-7">
+    <form action={formAction} className="mt-8 flex flex-col gap-6">
+      {next && <input type="hidden" name="next" value={next} />}
       <Field label="표시 이름">
         <input
           type="text"
@@ -50,8 +56,8 @@ export function OnboardingForm({
       </Field>
 
       <Field label="학년" required>
-        <div className="grid grid-cols-4 gap-2">
-          {[1, 2, 3, 4].map((y) => (
+        <div className="grid grid-cols-3 gap-2">
+          {[1, 2, 3, 4, 5, 6].map((y) => (
             <YearChip key={y} year={y} />
           ))}
         </div>
@@ -78,19 +84,13 @@ export function OnboardingForm({
         </div>
       </Field>
 
-      {state?.error && (
-        <p className="text-[13px] wght-450 text-[var(--color-urgent-strong)]">{state.error}</p>
-      )}
+      {state?.error && <p className="text-[15px] text-urgent-strong">{state.error}</p>}
 
       <div className="mt-2 flex flex-col gap-3">
-        <button
-          type="submit"
-          disabled={pending}
-          className="inline-flex h-[52px] items-center justify-center rounded-full bg-accent text-[15px] wght-560 text-on-accent transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-60"
-        >
-          {pending ? "저장 중…" : "시작하기 →"}
+        <button type="submit" disabled={pending} className={s.submit}>
+          {pending ? "저장 중…" : "시작하기"}
         </button>
-        <p className="text-center text-[12px] wght-450 text-[var(--color-apple-muted)]">
+        <p className="break-keep text-center text-[14px] leading-[1.5] text-sub">
           수강 과목은 시간표 또는 강의계획서를 올리면 한 번에 채워져요.
         </p>
       </div>
@@ -110,7 +110,7 @@ function Field({
   const controlId = useId();
   return (
     <label htmlFor={controlId} className="flex flex-col gap-2">
-      <span className="flex items-center gap-1.5 text-[12px] wght-560 text-[var(--color-apple-muted)]">
+      <span className="flex items-center gap-1.5 text-[16px] wght-620 text-fg">
         {label}
         {required && <span className="text-[var(--color-urgent-strong)]">*</span>}
       </span>
@@ -125,12 +125,11 @@ function YearChip({ year }: { year: number }) {
   return (
     <label className="relative">
       <input type="radio" name="year" value={year} required className="peer sr-only" />
-      <span className="flex h-[52px] cursor-pointer items-center justify-center rounded-[12px] border border-[var(--color-apple-hairline)] bg-[#fff] text-[14px] wght-560 text-[var(--color-apple-ink)] transition-all hover:border-[var(--color-apple-action)] peer-checked:border-[var(--color-apple-action)] peer-checked:bg-[var(--color-apple-action)] peer-checked:text-on-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--color-apple-action)]">
+      <span className="flex h-[52px] cursor-pointer items-center justify-center rounded-[16px] bg-group text-[16px] wght-560 text-fg peer-checked:bg-action peer-checked:text-on-action peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent">
         {year}학년
       </span>
     </label>
   );
 }
 
-const inputClass =
-  "h-[52px] rounded-[12px] border border-[var(--color-apple-hairline)] bg-white px-4 text-[15px] wght-450 text-[var(--color-apple-ink)] transition-all placeholder:text-[var(--color-apple-muted)] focus:border-[var(--color-apple-action)] focus:outline-none";
+const inputClass = form.field;

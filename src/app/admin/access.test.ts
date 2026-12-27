@@ -111,7 +111,7 @@ describe("admin data access", () => {
       "2차 시도",
       "자료 본문이 비어 있어요.",
       "2주차 자료만 계속 실패해요.",
-      "원본 다운로드",
+      "원본 내려받기",
       "해결하기",
     ]) {
       expect(screen).toContain(value);

@@ -1,55 +1,25 @@
 import { z } from "zod";
 
+export { audioExtension, normalizeAudioMime } from "@/lib/audio-mime";
+
+import { BETA_FREE, PLAN_LIMITS, type PlanId } from "@/lib/plans";
+
 /** Supabase free-plan per-file ceiling; the bucket uses the same limit. */
 export const LECTURE_MAX_BYTES = 50 * 1024 * 1024;
 export const LECTURE_MAX_SECONDS = 4 * 60 * 60;
 /** One transcription call covers at most this much audio so the output fits the model limit. */
 export const TRANSCRIBE_WINDOW_SECONDS = 90 * 60;
+/**
+ * Hard stop for paid transcription of one audio file (owner decision 2026-12-18): recording
+ * stops here and longer uploads are refused before any API cost.
+ */
+export const LECTURE_TRANSCRIBE_MAX_SECONDS = 60 * 60;
 /** Recorder bitrate: speech stays clear and 75 minutes fit in about 18MB. */
 export const RECORDER_BITS_PER_SECOND = 32_000;
 export const LECTURE_TITLE_MAX = 120;
 export const MAX_LINKED_MATERIALS = 5;
 /** 1.6 Mbps covers 16-bit 48 kHz stereo WAV; anything denser is a mislabeled duration. */
 export const MAX_BYTES_PER_SECOND = 200_000;
-
-const AUDIO_EXTENSIONS: Record<string, string> = {
-  "audio/webm": "webm",
-  "video/webm": "webm",
-  "audio/ogg": "ogg",
-  "audio/mp4": "m4a",
-  "video/mp4": "m4a",
-  "audio/x-m4a": "m4a",
-  "audio/m4a": "m4a",
-  "audio/aac": "aac",
-  "audio/mpeg": "mp3",
-  "audio/mp3": "mp3",
-  "audio/wav": "wav",
-  "audio/x-wav": "wav",
-  "audio/flac": "flac",
-};
-
-const EXTENSION_MIME: Record<string, string> = {
-  webm: "audio/webm",
-  ogg: "audio/ogg",
-  m4a: "audio/mp4",
-  mp4: "audio/mp4",
-  aac: "audio/aac",
-  mp3: "audio/mpeg",
-  wav: "audio/wav",
-  flac: "audio/flac",
-};
-
-/** Drops codec parameters ("audio/webm;codecs=opus" → "audio/webm"). */
-export function normalizeAudioMime(mime: string | null | undefined, filename = ""): string | null {
-  const base = (mime ?? "").split(";")[0].trim().toLowerCase();
-  if (AUDIO_EXTENSIONS[base]) return base;
-  const ext = filename.toLowerCase().split(".").pop() ?? "";
-  return EXTENSION_MIME[ext] ?? null;
-}
-
-export function audioExtension(mime: string): string {
-  return AUDIO_EXTENSIONS[mime] ?? "bin";
-}
 
 /** Gemini accepts these container types; video/* recordings carry audio only. */
 export function geminiAudioMime(mime: string): string {
@@ -64,6 +34,12 @@ export function validateLectureUpload(input: {
   mime: string | null;
   sizeBytes: number;
   durationSeconds: number;
+  /**
+   * Audio sent for paid transcription is always capped to one window. Only an old in-app
+   * draft organised from its free live transcript (no audio upload) may be longer.
+   */
+  source?: "record" | "upload";
+  uploadAudio?: boolean;
 }): string | null {
   if (!input.mime) return "녹음 파일 형식을 알 수 없어요. m4a·mp3·webm·wav 파일을 올려 주세요.";
   if (!Number.isFinite(input.sizeBytes) || input.sizeBytes <= 0) return "빈 파일이에요.";
@@ -72,6 +48,12 @@ export function validateLectureUpload(input: {
   if (!Number.isFinite(input.durationSeconds) || input.durationSeconds < 1)
     return "녹음 길이를 확인하지 못했어요.";
   if (input.durationSeconds > LECTURE_MAX_SECONDS) return "4시간이 넘는 녹음은 나눠서 올려 주세요.";
+  // Paid transcription stops at one hour per file; longer audio must be split first.
+  if (
+    (input.source !== "record" || input.uploadAudio !== false) &&
+    input.durationSeconds > LECTURE_TRANSCRIBE_MAX_SECONDS
+  )
+    return "1시간이 넘는 녹음 파일은 나눠서 올려 주세요. 받아쓴 글(txt)은 길어도 괜찮아요.";
   // A declared length far shorter than the file would under-count the monthly minutes.
   if (input.sizeBytes / input.durationSeconds > MAX_BYTES_PER_SECOND)
     return "녹음 길이와 파일 크기가 맞지 않아요. 파일을 다시 선택해 주세요.";
@@ -84,6 +66,19 @@ export function readLectureMonthlyMinutes(raw = process.env.LECTURE_MONTHLY_MINU
   const parsed = Number(raw);
   if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100_000) return 300;
   return Math.floor(parsed);
+}
+
+/**
+ * Server transcription minutes per month for an account. During the free beta every account
+ * gets LECTURE_MONTHLY_MINUTES; once billing opens (BETA_FREE false), what /plans says.
+ */
+export function lectureMonthlyMinutesFor(
+  plan: PlanId = "free",
+  betaFree: boolean = BETA_FREE,
+  raw = process.env.LECTURE_MONTHLY_MINUTES,
+): number {
+  if (!betaFree) return PLAN_LIMITS[plan].lectureMinutes;
+  return readLectureMonthlyMinutes(raw);
 }
 
 /** 0 deletes the server copy right after transcription (the agreed default). */
@@ -172,6 +167,21 @@ export function parseTranscriptLines(raw: string, window: TranscribeWindow): Tra
   return segments;
 }
 
+/**
+ * The sentence being spoken at `time`; -1 before the first one. The small lead keeps the
+ * tapped sentence lit when a seek lands a fraction of a second early.
+ */
+export function activeSegmentIndex(segments: TranscriptSegmentT[], time: number): number {
+  let low = 0;
+  let high = segments.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (segments[middle].start <= time + 0.3) low = middle + 1;
+    else high = middle;
+  }
+  return low - 1;
+}
+
 export function mergeTranscripts(parts: TranscriptSegmentT[][]): TranscriptSegmentT[] {
   return parts
     .flat()
@@ -237,11 +247,20 @@ export function stripSectionTags(text: string): string {
   return text.replace(SECTION_TAG, " ");
 }
 
-export function transcriptToPrompt(segments: TranscriptSegmentT[], maxChars = 120_000): string {
+const PROMPT_MAX_CHARS = 120_000;
+
+function promptLine(seg: TranscriptSegmentT): string {
+  return `[${formatClock(seg.start)}] ${stripSectionTags(seg.text)}`;
+}
+
+export function transcriptToPrompt(
+  segments: TranscriptSegmentT[],
+  maxChars = PROMPT_MAX_CHARS,
+): string {
   const lines: string[] = [];
   let used = 0;
   for (const seg of segments) {
-    const line = `[${formatClock(seg.start)}] ${stripSectionTags(seg.text)}`;
+    const line = promptLine(seg);
     if (used + line.length > maxChars) {
       lines.push("[…이후 생략…]");
       break;
@@ -250,6 +269,27 @@ export function transcriptToPrompt(segments: TranscriptSegmentT[], maxChars = 12
     used += line.length + 1;
   }
   return lines.join("\n");
+}
+
+/** Cuts a long transcript into parts that each fit one organizing call, so nothing is left out. */
+export function splitTranscript(
+  segments: TranscriptSegmentT[],
+  maxChars = PROMPT_MAX_CHARS,
+): TranscriptSegmentT[][] {
+  const sizes = segments.map((seg) => promptLine(seg).length + 1);
+  const total = sizes.reduce((sum, size) => sum + size, 0);
+  if (total <= maxChars) return [segments];
+  // Even parts: a short leftover at the end would get as much of the notes as a full part.
+  const target = total / Math.ceil(total / (maxChars * 0.95));
+  const parts: TranscriptSegmentT[][] = [[]];
+  let used = 0;
+  for (const [i, seg] of segments.entries()) {
+    const current = parts[parts.length - 1];
+    if (current.length && used + sizes[i] / 2 > target * parts.length) parts.push([seg]);
+    else current.push(seg);
+    used += sizes[i];
+  }
+  return parts;
 }
 
 export interface MaterialPage {
@@ -498,6 +538,64 @@ export function groundLectureNotes(
   };
 }
 
+/** Takes items from every list in turn until `max`, and keeps them in list order. */
+function takeFairly<T>(lists: T[][], max: number): T[] {
+  const counts = lists.map(() => 0);
+  let left = Math.min(
+    max,
+    lists.reduce((sum, list) => sum + list.length, 0),
+  );
+  while (left > 0) {
+    for (const [i, list] of lists.entries()) {
+      if (left > 0 && counts[i] < list.length) {
+        counts[i] += 1;
+        left -= 1;
+      }
+    }
+  }
+  return lists.flatMap((list, i) => list.slice(0, counts[i]));
+}
+
+/** Joins the notes of consecutive transcript parts into one set, within the usual limits. */
+export function mergeLectureNotes(parts: LectureNotes[]): LectureNotes {
+  if (parts.length === 1) return parts[0];
+  const terms = new Set<string>();
+  const concepts = parts.map((part) =>
+    part.keyConcepts.filter((concept) => {
+      // Symbols stay: "C++" and "C#" are different concepts.
+      const key = concept.term.normalize("NFC").toLowerCase().replace(/\s+/g, "");
+      if (terms.has(key)) return false;
+      terms.add(key);
+      return true;
+    }),
+  );
+  return {
+    ...parts[0],
+    summary: takeFairly(
+      parts.map((part) => part.summary),
+      5,
+    ),
+    keyConcepts: takeFairly(concepts, 15),
+    sections: takeFairly(
+      parts.map((part) => part.sections),
+      20,
+    ),
+    emphasis: takeFairly(
+      parts.map((part) => part.emphasis),
+      20,
+    ),
+    beyondMaterial: takeFairly(
+      parts.map((part) => part.beyondMaterial),
+      15,
+    ),
+    reviewQuestions: takeFairly(
+      parts.map((part) => part.reviewQuestions),
+      8,
+    ),
+    droppedItems: parts.reduce((sum, part) => sum + part.droppedItems, 0),
+  };
+}
+
 /** Used when organizing fails: transcript-only notes from explicit cues and bookmarks. */
 export function fallbackLectureNotes(
   segments: TranscriptSegmentT[],
@@ -536,4 +634,262 @@ export function kstMonthStartIso(now = new Date()): string {
 /** Audio input is billed per second (32 tokens/s) at the audio rate. */
 export function audioInputTokens(durationSeconds: number): number {
   return Math.ceil(durationSeconds) * 32;
+}
+
+/** Text transcripts students export from ClovaNote, phone voice memos, or subtitle files. */
+export const TRANSCRIPT_FILE_EXTENSIONS = ["txt", "srt", "vtt"] as const;
+/** A semester lecture transcript is far below this; larger text is almost surely not one. */
+export const TRANSCRIPT_FILE_MAX_BYTES = 2 * 1024 * 1024;
+/** Upper bound on transcript characters the server accepts (about 4 hours of speech). */
+export const TRANSCRIPT_MAX_CHARS = 400_000;
+/** Korean lecture speech averages about 6 characters per second (used only without timestamps). */
+const SPOKEN_CHARS_PER_SECOND = 6;
+export const SEGMENT_MAX_CHARS = 2000;
+export const SEGMENT_MAX_COUNT = 5000;
+
+export function isTranscriptFile(name: string, mime = ""): boolean {
+  const ext = name.toLowerCase().split(".").pop() ?? "";
+  if ((TRANSCRIPT_FILE_EXTENSIONS as readonly string[]).includes(ext)) return true;
+  const base = mime.split(";")[0].trim().toLowerCase();
+  return base === "text/plain" || base === "text/vtt" || base === "application/x-subrip";
+}
+
+/** UTF-8 first; Korean Windows exports (CP949/EUC-KR) fall back to euc-kr. */
+export function decodeTranscriptBytes(bytes: ArrayBuffer): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("euc-kr").decode(bytes);
+  }
+}
+
+export interface ParsedTranscriptFile {
+  segments: TranscriptSegmentT[];
+  durationSeconds: number;
+  /** false when the file had no timestamps and times were estimated from text length. */
+  timed: boolean;
+  /** true when the text did not fit in SEGMENT_MAX_COUNT segments or TRANSCRIPT_MAX_CHARS. */
+  truncated: boolean;
+}
+
+// A clock needs two-digit minutes/seconds so ratios like "1:1" or "2:3" are never times.
+const CLOCK = String.raw`\d{1,3}:\d{2}(?::\d{2})?`;
+// "[00:12] 텍스트" or "00:12 텍스트" at the very start of a line.
+const INLINE_TIME_RE = new RegExp(
+  String.raw`^(?:\[(${CLOCK})(?:[.,]\d{1,3})?\]|(${CLOCK})(?=\s))\s?[-–:]?\s?(.*)$`,
+  "u",
+);
+// ClovaNote style header: "참석자 1 00:12" or a short name, with the speech on the next lines.
+const SPEAKER_TIME_RE = new RegExp(
+  String.raw`^((?:참석자|화자|Speaker)\s?\d{1,3}|[가-힣A-Za-z][가-힣A-Za-z.]{0,11}(?: [가-힣A-Za-z.]{1,12})?)\s(${CLOCK})$`,
+  "u",
+);
+// SRT/VTT cue timing: "00:00:01,000 --> 00:00:04,000"
+const CUE_RE = new RegExp(String.raw`^(${CLOCK})(?:[.,]\d{1,3})?\s?-->\s?(${CLOCK})?`, "u");
+const VTT_META_RE = /^(?:WEBVTT\b|Kind:|Language:|Region:|STYLE\b|NOTE\b)/u;
+const CUE_TAG_RE = /<\/?(?:v|c|i|b|u|lang|ruby|rt)(?:[\s.][^>]*)?>|<\d{1,2}:\d{2}[^>]*>/giu;
+
+function pushSegment(
+  out: TranscriptSegmentT[],
+  start: number,
+  text: string,
+  subtitles = false,
+): boolean {
+  // Cue tags exist only in subtitle files; plain lecture text may quote HTML on purpose.
+  const clean = (subtitles ? text.replace(CUE_TAG_RE, "") : text).replace(/\s+/g, " ").trim();
+  if (!clean) return true;
+  const at = Math.min(Math.max(0, Math.floor(start)), LECTURE_MAX_SECONDS);
+  for (let i = 0; i < clean.length; i += SEGMENT_MAX_CHARS) {
+    if (out.length >= SEGMENT_MAX_COUNT) return false;
+    out.push({ start: at, text: clean.slice(i, i + SEGMENT_MAX_CHARS) });
+  }
+  return true;
+}
+
+function clockStart(match: RegExpExecArray | null, ...groups: number[]): number | null {
+  if (!match) return null;
+  for (const g of groups) if (match[g]) return parseClock(match[g]);
+  return null;
+}
+
+/**
+ * Turns an exported transcript into segments. Timestamps are kept when present
+ * (inline, speaker header, or subtitle cues); lines before the first timestamp are
+ * treated as a title/date header and dropped. Plain text without times is split into
+ * paragraphs and times are estimated from text length (the UI says so).
+ */
+export function parseTranscriptFile(raw: string): ParsedTranscriptFile {
+  const lines = raw
+    .replace(/^﻿/, "")
+    .slice(0, TRANSCRIPT_MAX_CHARS * 2)
+    .split(/\r?\n/)
+    .map((l) => l.trim());
+  const segments: TranscriptSegmentT[] = [];
+  let pendingStart: number | null = null;
+  let buffer: string[] = [];
+  let timedCount = 0;
+  let last = 0;
+  let lastEnd = 0;
+  let inNote = false;
+  let fits = raw.length <= TRANSCRIPT_MAX_CHARS * 2;
+  let subtitles = false;
+  // Cue timings and speaker headers are strong signals; one is enough to trust the times.
+  let strongTimes = false;
+
+  const flush = () => {
+    if (pendingStart !== null && buffer.length && fits) {
+      fits = pushSegment(segments, pendingStart, buffer.join(" "), subtitles);
+    }
+    buffer = [];
+  };
+  const startAt = (at: number) => {
+    flush();
+    timedCount += 1;
+    // Times never go backwards; a jump back keeps the previous time instead of eating text.
+    pendingStart = Math.max(at, last);
+    last = pendingStart;
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line) {
+      flush();
+      inNote = false;
+      continue;
+    }
+    // VTT header lines only before the first cue; later "Kind:" is speech.
+    if (!subtitles && VTT_META_RE.test(line)) {
+      flush();
+      inNote = /^(?:NOTE|STYLE)\b/u.test(line);
+      continue;
+    }
+    if (inNote) continue;
+    const cue = CUE_RE.exec(line);
+    if (cue) {
+      const at = clockStart(cue, 1);
+      if (at !== null) {
+        subtitles = true;
+        strongTimes = true;
+        startAt(at);
+        const end = clockStart(cue, 2);
+        if (end !== null && end > lastEnd) lastEnd = end;
+        continue;
+      }
+    }
+    // An SRT cue number is a digit-only line directly above a cue timing line.
+    if (/^\d+$/.test(line) && CUE_RE.test(lines[i + 1] ?? "")) continue;
+    const speakerAt = clockStart(SPEAKER_TIME_RE.exec(line), 2);
+    if (speakerAt !== null) {
+      strongTimes = true;
+      startAt(speakerAt);
+      continue;
+    }
+    const inline = INLINE_TIME_RE.exec(line);
+    const inlineAt = clockStart(inline, 1, 2);
+    if (inline && inlineAt !== null) {
+      startAt(inlineAt);
+      if (inline[3]?.trim()) buffer.push(inline[3].trim());
+      continue;
+    }
+    // Before any timestamp the line is a header (title, date); keep it only for untimed text.
+    if (pendingStart === null) continue;
+    buffer.push(line);
+  }
+  flush();
+
+  if ((timedCount >= 2 || (strongTimes && timedCount >= 1)) && segments.length) {
+    const tail = segments.at(-1);
+    const tailSeconds = tail ? Math.ceil(tail.text.length / SPOKEN_CHARS_PER_SECOND) : 0;
+    const durationSeconds = Math.min(
+      LECTURE_MAX_SECONDS,
+      Math.max(1, lastEnd, (tail?.start ?? 0) + tailSeconds),
+    );
+    return { segments, durationSeconds, timed: true, truncated: !fits };
+  }
+
+  // No usable timestamps: paragraphs with estimated times.
+  const text = raw.replace(/^﻿/, "");
+  const paragraphs = text
+    .slice(0, TRANSCRIPT_MAX_CHARS)
+    .split(/\r?\n\s*\r?\n/)
+    .map((p) => p.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  const estimated: TranscriptSegmentT[] = [];
+  let clock = 0;
+  let estimatedFits = text.length <= TRANSCRIPT_MAX_CHARS;
+  for (const paragraph of paragraphs) {
+    if (!pushSegment(estimated, clock, paragraph)) {
+      estimatedFits = false;
+      break;
+    }
+    clock += paragraph.length / SPOKEN_CHARS_PER_SECOND;
+  }
+  return {
+    segments: estimated,
+    durationSeconds: Math.min(LECTURE_MAX_SECONDS, Math.max(1, Math.ceil(clock))),
+    timed: false,
+    truncated: !estimatedFits,
+  };
+}
+
+/**
+ * Server-side normalisation of a student transcript: masks personal info across
+ * segment boundaries (same-start pieces are joined first), re-splits to the schema
+ * limit and drops empty text. Returns null when the result breaks the limits.
+ */
+export function normalizeUploadedTranscript(
+  segments: TranscriptSegmentT[],
+  mask: (text: string) => string,
+): TranscriptSegmentT[] | null {
+  // Limits are checked before masking so a hostile payload cannot keep the regexes busy.
+  if (segments.length > SEGMENT_MAX_COUNT) return null;
+  let rawChars = 0;
+  for (const seg of segments) rawChars += seg.text.length;
+  if (rawChars > TRANSCRIPT_MAX_CHARS) return null;
+  // Pieces of one utterance share a start; rejoin them (with a space, so words never fuse)
+  // up to a bounded size so a number split across pieces is masked as a whole.
+  const GROUP_MAX_CHARS = SEGMENT_MAX_CHARS * 4;
+  const groups: TranscriptSegmentT[] = [];
+  for (const seg of segments) {
+    const prev = groups.at(-1);
+    if (prev && prev.start === seg.start && prev.text.length + seg.text.length < GROUP_MAX_CHARS) {
+      // A piece cut at exactly the segment limit is the same sentence; anything else is a
+      // separate cue that happens to share the second.
+      prev.text += prev.text.length % SEGMENT_MAX_CHARS === 0 ? seg.text : ` ${seg.text}`;
+    } else groups.push({ ...seg });
+  }
+  const out: TranscriptSegmentT[] = [];
+  let chars = 0;
+  for (const group of groups) {
+    const text = mask(group.text).replace(/\s+/g, " ").trim();
+    chars += text.length;
+    for (let i = 0; i < text.length; i += SEGMENT_MAX_CHARS) {
+      out.push({ start: group.start, text: text.slice(i, i + SEGMENT_MAX_CHARS) });
+    }
+  }
+  if (out.length > SEGMENT_MAX_COUNT || chars > TRANSCRIPT_MAX_CHARS) return null;
+  const valid = TranscriptSegment.array().safeParse(out);
+  return valid.success ? valid.data : null;
+}
+
+/** Saved on a finished recording when organizing the same transcript again can fill what is missing. */
+export const NOTES_FAILED_MESSAGE =
+  "자동 정리를 끝내지 못해 받아쓰기와 강조 표시만 보여 드려요. 다시 정리할 수 있어요.";
+export const NOTES_PARTIAL_MESSAGE =
+  "긴 강의라 일부 구간은 정리하지 못했어요. 다시 정리하면 채울 수 있어요.";
+
+export function canReorganize(message: string | null): boolean {
+  return message === NOTES_FAILED_MESSAGE || message === NOTES_PARTIAL_MESSAGE;
+}
+
+/**
+ * Whether organizing an existing transcript counts as one organised transcript of the plan.
+ * Finishing a paid transcription whose notes failed, in whole or in part, is free.
+ */
+export function usesTranscriptAllowance(opts: {
+  live: boolean;
+  reorganize: boolean;
+  errorMessage: string | null;
+}): boolean {
+  return opts.live || (opts.reorganize && !canReorganize(opts.errorMessage));
 }

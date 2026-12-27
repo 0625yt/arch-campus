@@ -2,6 +2,8 @@
 
 import { Check, ChevronDown } from "lucide-react";
 import { useId, useState } from "react";
+import plain from "@/components/plain.module.css";
+import form from "@/components/tool-form.module.css";
 import { courseAccentRgb } from "@/lib/course-palette";
 
 const colors = [
@@ -48,7 +50,7 @@ export function EventColorField({
       ? "과목 색상"
       : !value
         ? "자동"
-        : (selectedName ?? value.toUpperCase());
+        : (selectedName ?? "직접 고른 색");
   const autoRgb = course ? courseAccentRgb(course.name, course.color) : null;
   const autoColor = autoRgb
     ? `#${[autoRgb.r, autoRgb.g, autoRgb.b].map((channel) => channel.toString(16).padStart(2, "0")).join("")}`
@@ -71,7 +73,7 @@ export function EventColorField({
         <span className="inline-flex items-center gap-2 text-xs text-fg-muted">
           <span
             aria-hidden
-            className="h-4 w-4 rounded-[4px] border border-line"
+            className="h-4 w-4 rounded-[16px] bg-group"
             style={{ backgroundColor: value || autoColor }}
           />
           {label}
@@ -96,10 +98,10 @@ export function EventColorField({
                   setHexDraft(color);
                   setOpen(false);
                 }}
-                className="flex min-h-11 min-w-0 items-center justify-center rounded-md hover:bg-surface-strong focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
+                className="flex min-h-11 min-w-0 items-center justify-center rounded-[16px] hover:bg-surface-strong focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
               >
                 <span
-                  className="flex size-7 items-center justify-center rounded-[5px]"
+                  className="flex size-8 items-center justify-center rounded-[11px]"
                   style={{ backgroundColor: color }}
                 >
                   {value.toLowerCase() === color && (
@@ -119,7 +121,7 @@ export function EventColorField({
                 setHexDraft("");
                 setOpen(false);
               }}
-              className="min-h-11 rounded-lg border border-line px-2.5 text-xs text-fg hover:bg-surface-strong"
+              className={plain.button}
             >
               자동
             </button>
@@ -131,7 +133,7 @@ export function EventColorField({
                 onChange(event.currentTarget.value);
                 setHexDraft(event.currentTarget.value);
               }}
-              className="h-11 w-11 cursor-pointer rounded-lg border border-line bg-white p-1"
+              className={`${form.field} w-11 cursor-pointer`}
             />
             <input
               type="text"
@@ -149,7 +151,7 @@ export function EventColorField({
               title="16진수 여섯 자리 색상 코드를 입력해 주세요."
               placeholder="#236A8C"
               spellCheck={false}
-              className="min-h-11 w-[5.8rem] min-w-0 rounded-lg border border-line bg-white px-2 font-mono text-xs text-fg"
+              className={`${form.field} w-[5.8rem] min-w-0`}
             />
           </div>
         </div>

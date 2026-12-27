@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { ASSIGNMENT_PDF_MAX_BYTES, ASSIGNMENT_SOURCE_MAX_CHARS } from "@/lib/assignment-workspace";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
@@ -41,7 +42,7 @@ export async function POST(request: Request) {
       ownerId,
       bytes: new Uint8Array(await file.arrayBuffer()),
       filename: file.name,
-      allowOcr: () => guardRateLimit("ai", ownerId),
+      allowOcr: () => guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.wizard }),
     });
     if (!parsed.ok) return parsed.response;
     assertDocumentContent({ text: parsed.text, source: "pdf" });

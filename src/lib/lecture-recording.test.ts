@@ -1,13 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
+  canReorganize,
   fallbackLectureNotes,
   findEmphasisCandidates,
   formatClock,
   groundLectureNotes,
   kstMonthStartIso,
   type LectureNotesModelT,
+  lectureMonthlyMinutesFor,
   materialsToPrompt,
+  mergeLectureNotes,
   mergeTranscripts,
+  NOTES_FAILED_MESSAGE,
+  NOTES_PARTIAL_MESSAGE,
   normalizeAudioMime,
   parseClock,
   parseTranscriptLines,
@@ -16,9 +21,11 @@ import {
   readAudioRetentionDays,
   readLectureMonthlyMinutes,
   splitMaterialPages,
+  splitTranscript,
   stripSectionTags,
   transcribeWindows,
   transcriptToPrompt,
+  usesTranscriptAllowance,
   validateLectureUpload,
 } from "./lecture-recording";
 
@@ -72,7 +79,26 @@ describe("audio validation", () => {
       }),
     ).toMatch(/길이와 파일 크기/);
     expect(
-      validateLectureUpload({ mime: "audio/webm", sizeBytes: 18_000_000, durationSeconds: 4500 }),
+      validateLectureUpload({ mime: "audio/webm", sizeBytes: 18_000_000, durationSeconds: 3500 }),
+    ).toBeNull();
+  });
+
+  it("stops paid transcription at one hour per audio file", () => {
+    expect(
+      validateLectureUpload({ mime: "audio/mp4", sizeBytes: 20_000_000, durationSeconds: 3600 }),
+    ).toBeNull();
+    expect(
+      validateLectureUpload({ mime: "audio/mp4", sizeBytes: 20_000_000, durationSeconds: 3601 }),
+    ).toMatch(/1시간/);
+    // A draft organised only from its free live transcript is not sent for paid transcription.
+    expect(
+      validateLectureUpload({
+        mime: "audio/webm",
+        sizeBytes: 20_000_000,
+        durationSeconds: 5000,
+        source: "record",
+        uploadAudio: false,
+      }),
     ).toBeNull();
   });
 
@@ -83,6 +109,13 @@ describe("audio validation", () => {
     expect(readAudioRetentionDays(undefined)).toBe(0);
     expect(readAudioRetentionDays("30")).toBe(30);
     expect(readAudioRetentionDays("999")).toBe(0);
+  });
+
+  it("gives the free plan 0 server minutes once billing opens, and keeps the beta allowance", () => {
+    expect(lectureMonthlyMinutesFor("free", true, "300")).toBe(300);
+    expect(lectureMonthlyMinutesFor("free", false, "300")).toBe(0);
+    expect(lectureMonthlyMinutesFor("plus", false, "300")).toBe(180);
+    expect(lectureMonthlyMinutesFor("max", false, "300")).toBe(420);
   });
 });
 
@@ -294,5 +327,76 @@ describe("kst month start", () => {
     parseTranscriptLines(`${"\t0:0".repeat(1500)}\t`, { start: 0, end: 4500 });
     parseTranscriptLines(`${"\t0:0\t".repeat(1000)}`, { start: 0, end: 4500 });
     expect(performance.now() - started).toBeLessThan(500);
+  });
+});
+
+describe("long transcripts", () => {
+  const segments = Array.from({ length: 300 }, (_, i) => ({
+    start: i * 40,
+    text: `${i}번째 말 ${"가".repeat(900)}`,
+  }));
+
+  it("keeps every segment and fits each part in one call", () => {
+    const parts = splitTranscript(segments);
+    expect(parts).toHaveLength(3);
+    expect(parts.flat()).toEqual(segments);
+    for (const part of parts) expect(transcriptToPrompt(part)).not.toContain("이후 생략");
+  });
+
+  it("fits the longest transcript we accept, with the longest segments", () => {
+    const long = Array.from({ length: 200 }, (_, i) => ({ start: i, text: "나".repeat(2000) }));
+    for (const part of splitTranscript(long)) {
+      expect(transcriptToPrompt(part)).not.toContain("이후 생략");
+    }
+  });
+
+  it("leaves a normal transcript in one part", () => {
+    expect(splitTranscript(segments.slice(0, 50))).toEqual([segments.slice(0, 50)]);
+  });
+
+  it("gives every part a share of the notes, in order and without repeated terms", () => {
+    const part = (n: number) => ({
+      ...fallbackLectureNotes([], []),
+      summary: Array.from({ length: 5 }, (_, i) => `${n}-${i}`),
+      keyConcepts: [
+        { term: "스택", explanation: "같은 말", at: n },
+        { term: `개념 ${n}`, explanation: "다른 말", at: n },
+      ],
+      droppedItems: 1,
+    });
+    const merged = mergeLectureNotes([part(1), part(2), part(3)]);
+    expect(merged.summary).toEqual(["1-0", "1-1", "2-0", "2-1", "3-0"]);
+    expect(merged.keyConcepts.map((c) => c.term)).toEqual(["스택", "개념 1", "개념 2", "개념 3"]);
+    expect(merged.droppedItems).toBe(3);
+  });
+
+  it("keeps concepts that differ only in symbols", () => {
+    const named = (term: string) => ({
+      ...fallbackLectureNotes([], []),
+      keyConcepts: [{ term, explanation: "설명", at: 0 }],
+    });
+    const merged = mergeLectureNotes([named("C++"), named("C#"), named("c ++")]);
+    expect(merged.keyConcepts.map((c) => c.term)).toEqual(["C++", "C#"]);
+  });
+});
+
+describe("canReorganize", () => {
+  it("offers a retry only where organizing again can help", () => {
+    expect(canReorganize(NOTES_PARTIAL_MESSAGE)).toBe(true);
+    expect(canReorganize(NOTES_FAILED_MESSAGE)).toBe(true);
+    expect(canReorganize("녹음 뒷부분 일부가 받아쓰기에서 빠졌을 수 있어요.")).toBe(false);
+    expect(canReorganize(null)).toBe(false);
+  });
+});
+
+describe("usesTranscriptAllowance", () => {
+  it("does not charge for finishing the notes of a paid transcription", () => {
+    const paid = { live: false, reorganize: true };
+    expect(usesTranscriptAllowance({ ...paid, errorMessage: NOTES_FAILED_MESSAGE })).toBe(false);
+    expect(usesTranscriptAllowance({ ...paid, errorMessage: NOTES_PARTIAL_MESSAGE })).toBe(false);
+    expect(usesTranscriptAllowance({ ...paid, errorMessage: null })).toBe(true);
+    expect(
+      usesTranscriptAllowance({ live: true, reorganize: true, errorMessage: NOTES_FAILED_MESSAGE }),
+    ).toBe(true);
   });
 });

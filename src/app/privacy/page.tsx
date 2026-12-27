@@ -8,7 +8,7 @@ import {
   PRIVACY_OFFICER_NAME,
 } from "@/lib/legal";
 
-export const metadata = { title: "개인정보처리방침 · arch" };
+export const metadata = { title: "개인정보처리방침" };
 
 const PROCESSORS = [
   [
@@ -207,7 +207,7 @@ function Header({ title }: { title: string }) {
         href="/"
         className="inline-flex items-center gap-2 text-[13px] wght-620 text-[var(--color-apple-muted)] transition-colors hover:text-[var(--color-apple-ink)]"
       >
-        <BrandMark size={26} />
+        <BrandMark size={26} monochrome className="text-accent" />
         arch
       </Link>
       <h1 className="mt-12 text-[38px] leading-[1.06] wght-760 tracking-[-0.045em] sm:text-[52px]">
@@ -231,8 +231,23 @@ function PolicyBlock({ title, children }: { title: string; children: React.React
 
 function Table({ head, rows }: { head: readonly string[]; rows: readonly (readonly string[])[] }) {
   return (
-    <div className="mt-3 overflow-x-auto">
-      <table className="w-full min-w-[520px] border-collapse text-left text-[13px]">
+    <div className="mt-3 text-[13px]">
+      {/* Phones: stacked label/value blocks, so no legal text is cut off sideways. */}
+      <ul className="sm:hidden">
+        {rows.map((row) => (
+          <li key={row[0]} className="border-b border-[var(--color-apple-hairline-soft)] py-3">
+            <dl className="space-y-1.5">
+              {row.map((cell, i) => (
+                <div key={head[i]}>
+                  <dt className="wght-620 text-[var(--color-apple-ink)]">{head[i]}</dt>
+                  <dd className="break-words">{cell}</dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
+      <table className="hidden w-full border-collapse text-left sm:table">
         <thead>
           <tr>
             {head.map((h) => (

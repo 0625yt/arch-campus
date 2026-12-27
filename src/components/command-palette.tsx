@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  ArrowUpRight,
   BookOpen,
+  ChevronRight,
   FileText,
   History,
   LayoutGrid,
@@ -44,11 +44,11 @@ const PAGES: SearchItem[] = [
     id: "calendar",
     href: "/dashboard/calendar",
     title: "일정",
-    detail: "시간표·개인 일정·학사 일정",
+    detail: "시간표, 개인 일정, 학사 일정",
     keywords: "캘린더",
   },
   { id: "review", href: "/dashboard/review", title: "복습", detail: "틀린 문제와 다음 복습일" },
-  { id: "tools", href: "/dashboard/tools", title: "도구", detail: "과제·발표·시험 준비" },
+  { id: "tools", href: "/dashboard/tools", title: "도구", detail: "과제, 발표, 시험 준비" },
   {
     id: "quiz",
     href: "/dashboard/quiz",
@@ -63,7 +63,8 @@ const PAGES: SearchItem[] = [
     title: "활동 기록",
     detail: "학습과 도구 사용 기록",
   },
-  { id: "settings", href: "/dashboard/settings", title: "설정", detail: "프로필·테마·알림" },
+  { id: "settings", href: "/dashboard/settings", title: "설정", detail: "계정, 보안, 화면, 알림" },
+  { id: "plans", href: "/plans", title: "구독 및 설치", detail: "요금제, 설치형 앱 받기" },
   { id: "home", href: "/dashboard", title: "내 캠퍼스", detail: "학기와 시간표", keywords: "홈" },
 ];
 
@@ -118,19 +119,25 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
   const [activeItem, setActiveItem] = useState<string | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
   const [recent, setRecent] = useState<Activity[]>([]);
+  const [coursesFailed, setCoursesFailed] = useState(false);
   const [materialLookup, setMaterialLookup] = useState<MaterialLookup | null>(null);
   const [retry, setRetry] = useState(0);
   const query = input.trim().normalize("NFC");
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The same lists can be retried.
   useEffect(() => {
     const controller = new AbortController();
     const options = { signal: controller.signal, cache: "no-store" as const };
     void fetch("/api/courses", options)
       .then((response) => (response.ok ? response.json() : null))
       .then((result) => {
-        if (!controller.signal.aborted && result?.ok) setCourses(result.courses);
+        if (controller.signal.aborted) return;
+        setCoursesFailed(!result?.ok);
+        if (result?.ok) setCourses(result.courses);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!controller.signal.aborted) setCoursesFailed(true);
+      });
     void fetch("/api/activity?limit=4", options)
       .then((response) => (response.ok ? response.json() : null))
       .then((result) => {
@@ -138,7 +145,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
       })
       .catch(() => {});
     return () => controller.abort();
-  }, []);
+  }, [retry]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: The same query can be retried.
   useEffect(() => {
@@ -193,8 +200,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
             .map((course) => ({
               id: course.id,
               title: course.name,
-              detail:
-                [course.professor, course.location].filter(Boolean).join(" · ") || "과목 자료",
+              detail: [course.professor, course.location].filter(Boolean).join(", ") || "과목 자료",
               href: `/dashboard/study/${course.id}`,
             }))
             .filter((item) => matches(item, words))
@@ -323,31 +329,34 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
                           className="shrink-0 text-fg-muted"
                         />
                         <span className="min-w-0 flex-1">
-                          <span className="block break-words text-sm wght-650">
+                          <span className="block break-words text-sm wght-620">
                             {item.title.normalize("NFC")}
                           </span>
                           <span className="block break-words text-xs leading-relaxed text-fg-muted">
                             {item.detail}
                           </span>
                         </span>
-                        <ArrowUpRight size={15} aria-hidden className="shrink-0 text-fg-muted" />
+                        <ChevronRight size={15} aria-hidden className="shrink-0 text-fg-muted" />
                       </Link>
                     );
                   })}
                 </div>
               ))}
           </div>
-          {query && (!materialResult || (!items.length && !materialResult.failed)) && (
-            <p role="status" className="px-3 py-4 text-sm text-fg-muted">
-              {materialResult
-                ? "검색 결과가 없어요. 과목명이나 파일 제목을 짧게 입력해 보세요."
-                : "자료를 찾는 중이에요…"}
-            </p>
-          )}
-          {materialResult?.failed && (
+          {query &&
+            (!materialResult || (!items.length && !materialResult.failed && !coursesFailed)) && (
+              <p role="status" className="px-3 py-4 text-sm text-fg-muted">
+                {materialResult
+                  ? "검색 결과가 없어요. 과목명이나 파일 제목을 짧게 입력해 보세요."
+                  : "자료를 찾는 중이에요…"}
+              </p>
+            )}
+          {(materialResult?.failed || coursesFailed) && (
             <div className="flex flex-wrap items-center justify-between gap-1 px-3 py-2 text-sm">
               <p role="status" className="text-fg-muted">
-                자료 검색을 완료하지 못했어요.
+                {materialResult?.failed
+                  ? "자료 검색을 완료하지 못했어요."
+                  : "과목을 불러오지 못했어요."}
               </p>
               <button
                 type="button"

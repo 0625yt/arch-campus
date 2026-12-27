@@ -8,6 +8,7 @@ import { getBrowserSupabase } from "@/lib/supabase/client";
 export function ConsentExit({ userEmail, userId }: { userEmail: string | null; userId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
 
   async function signOut() {
     setBusy(true);
@@ -25,22 +26,33 @@ export function ConsentExit({ userEmail, userId }: { userEmail: string | null; u
   }
 
   return (
-    <div className="mt-8 text-[13px] wght-450 text-[var(--color-apple-muted)]">
+    <div className="mt-8 break-keep text-[15px] leading-[1.6] text-sub">
       <p>동의하지 않으면 서비스를 쓸 수 없어요. 로그아웃하거나 계정을 지울 수 있어요.</p>
       <button
         type="button"
         onClick={signOut}
         disabled={busy}
-        className="mt-3 min-h-11 text-[14px] wght-560 text-[var(--color-apple-action)] underline-offset-2 hover:underline disabled:opacity-40"
+        className="mt-2 min-h-11 text-[15px] wght-560 text-fg underline underline-offset-4 disabled:opacity-40"
       >
         동의하지 않고 로그아웃
       </button>
+      {userEmail && !leaving ? (
+        <button
+          type="button"
+          onClick={() => setLeaving(true)}
+          className="ml-5 min-h-11 text-[15px] wght-560 text-sub underline underline-offset-4"
+        >
+          계정 삭제
+        </button>
+      ) : null}
       {error ? (
-        <p role="alert" className="mt-2 text-[13px] text-[var(--color-apple-danger,#d70015)]">
+        <p role="alert" className="mt-2 text-[15px] text-urgent-strong">
           {error}
         </p>
       ) : null}
-      {userEmail ? <AccountSection className="mt-6" userEmail={userEmail} userId={userId} /> : null}
+      {userEmail && leaving ? (
+        <AccountSection className="mt-6" userEmail={userEmail} userId={userId} />
+      ) : null}
     </div>
   );
 }
