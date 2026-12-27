@@ -108,7 +108,7 @@ type Profile = {
   email: string | null;
   department: string | null;
   year: number | null;
-  /** The form it has right now, which the day may have picked. */
+  /** The face it has right now, which the day may have picked. */
   pal: Pick<Pal, "tone" | "face"> | null;
 };
 

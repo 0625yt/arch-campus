@@ -21,6 +21,9 @@ describe("parsePal", () => {
     for (const value of [null, undefined, "arch", 4, []])
       expect(parsePal(value)).toEqual(DEFAULT_PAL);
   });
+  it("reads every face, so the account button can look startled too", () => {
+    for (const face of PAL_FACE_KEYS) expect(parsePal({ face }).face).toBe(face);
+  });
 });
 
 describe("palFace", () => {
