@@ -14,8 +14,8 @@ test("자료 검색과 요약 필터를 함께 적용하고 선택한 결과만 
     deleted.push(route.request().url().split("/").at(-1) ?? "");
     return route.fulfill({ json: { ok: true } });
   });
-  await page.goto("/dev/study-preview");
-  await expect(page.getByRole("heading", { level: 3 })).toHaveCount(3);
+  await page.goto("/dev/study-preview?many=1");
+  await expect(page.getByRole("heading", { level: 3 })).toHaveCount(6);
   await page.getByRole("button", { name: "요약 완료", exact: true }).click();
   await expect(page.getByRole("heading", { level: 3 })).toHaveCount(2);
   await page.getByRole("searchbox", { name: "자료 제목 검색" }).fill("기출");
@@ -28,8 +28,14 @@ test("자료 검색과 요약 필터를 함께 적용하고 선택한 결과만 
   await page.getByRole("dialog").getByRole("button", { name: "삭제", exact: true }).click();
   await expect.poll(() => deleted).toEqual(["preview-exam"]);
   await page.getByRole("button", { name: "검색과 필터 초기화", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 3 })).toHaveCount(2);
+  await expect(page.getByRole("heading", { level: 3 })).toHaveCount(5);
   await expect(page.getByRole("heading", { name: "04. 트리와 그래프", exact: true })).toBeVisible();
+});
+
+test("자료가 적으면 검색과 필터를 보여 주지 않는다", async ({ page }) => {
+  await page.goto("/dev/study-preview");
+  await expect(page.getByRole("heading", { level: 3 })).toHaveCount(3);
+  await expect(page.getByRole("searchbox", { name: "자료 제목 검색" })).toHaveCount(0);
 });
 
 test("일괄 삭제 실패 자료를 복구하고 다른 자료를 계속 사용할 수 있다", async ({ page }) => {

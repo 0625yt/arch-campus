@@ -9,10 +9,10 @@ export const dynamic = "force-dynamic";
 export default async function StudyPreviewPage({
   searchParams,
 }: {
-  searchParams: Promise<{ empty?: string }>;
+  searchParams: Promise<{ empty?: string; many?: string }>;
 }) {
   if (process.env.NODE_ENV === "production") notFound();
-  const { empty } = await searchParams;
+  const { empty, many } = await searchParams;
   const materials =
     empty === "1"
       ? []
@@ -41,6 +41,17 @@ export default async function StudyPreviewPage({
             uploadedAt: "2026-09-07T01:00:00.000Z",
             hasSummary: true,
           },
+          // Search and the status filter only appear once there are more than a handful of files.
+          ...(many === "1"
+            ? [5, 6, 7].map((week) => ({
+                id: `preview-week-${week}`,
+                title: `0${week}. ${week}주차 강의`,
+                type: "lecture" as const,
+                pageCount: 20,
+                uploadedAt: `2026-09-0${week - 1}T01:00:00.000Z`,
+                hasSummary: false,
+              }))
+            : []),
         ];
   return (
     <main>
