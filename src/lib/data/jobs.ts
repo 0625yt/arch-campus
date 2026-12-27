@@ -1,4 +1,6 @@
 import "server-only";
+import type { EnqueueTool } from "@/lib/data/job-tools";
+import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 
@@ -65,7 +67,10 @@ function mapJob(row: JobRow): JobView {
     status: row.status,
     inputParams: row.input_params,
     result: row.result,
-    errorMessage: row.error_message,
+    // The row keeps the raw cause for us; students see only a Korean sentence.
+    errorMessage: row.error_message
+      ? studentMessage(row.error_message, "작업을 끝내지 못했어요. 다시 시도해 주세요.")
+      : null,
     modelId: row.model_id,
     inputTokens: row.input_tokens,
     outputTokens: row.output_tokens,
@@ -175,14 +180,33 @@ export async function claimStaleMaterialJobsForRetry(opts: {
   return claimed;
 }
 
+/** The pending or running job for this material and tool, if any. */
+export async function findActiveJob(opts: {
+  ownerId: string;
+  materialId: string;
+  tool: JobTool;
+}): Promise<JobView | null> {
+  const { data } = await getAdminSupabase()
+    .from("jobs")
+    .select("*")
+    .eq("owner_id", opts.ownerId)
+    .eq("material_id", opts.materialId)
+    .eq("tool", opts.tool)
+    .in("status", ["pending", "running"])
+    .maybeSingle();
+  return data ? mapJob(data) : null;
+}
+
 /**
  * 새 job 등록 — 같은 자료+도구에 active(pending/running) 작업 있으면 그걸 그대로 반환.
  * UNIQUE partial index가 보장하니까 race condition도 안전.
  */
 export async function enqueueJob(opts: {
+  /** Set when something (a plan usage claim) must point at the job before it exists. */
+  id?: string;
   ownerId: string;
   materialId?: string | null;
-  tool: JobTool;
+  tool: EnqueueTool;
   inputParams?: Record<string, unknown>;
 }): Promise<{ job: JobView; isNew: boolean }> {
   const admin = getAdminSupabase();
@@ -228,6 +252,7 @@ export async function enqueueJob(opts: {
   const { data, error } = await admin
     .from("jobs")
     .insert({
+      ...(opts.id ? { id: opts.id } : {}),
       owner_id: opts.ownerId,
       material_id: opts.materialId ?? null,
       tool: opts.tool,

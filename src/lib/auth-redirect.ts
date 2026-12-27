@@ -14,6 +14,11 @@ export function safeAuthRedirect(value: string | null | undefined): string {
   }
 }
 
+/** `path` with the page to open afterwards; the dashboard is where they go anyway. */
+export function withNext(path: string, next: string): string {
+  return next === "/dashboard" ? path : `${path}?next=${encodeURIComponent(next)}`;
+}
+
 function hasUnsafeCharacter(value: string): boolean {
   return [...value].some(
     (char) => char === "\\" || char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127,

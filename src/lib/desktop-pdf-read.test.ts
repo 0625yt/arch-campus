@@ -1,15 +1,23 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { bridge } = vi.hoisted(() => ({ bridge: { current: null as unknown } }));
-vi.mock("./desktop-bridge", () => ({ getDesktopBridge: () => bridge.current }));
+const { bridge } = vi.hoisted(() => ({
+  bridge: { current: null as unknown, provider: "claude" },
+}));
+vi.mock("./desktop-bridge", () => ({
+  getDesktopBridge: () => bridge.current,
+  desktopProviders: () => ["claude", "codex"],
+  savedProvider: () => bridge.provider,
+}));
 
 import {
+  canReadPdfWithDesktopAi,
   hangulCoverage,
   koreanWordCoverage,
   readPdfWithDesktopAi,
   splitTranscriptPages,
 } from "./desktop-pdf-read";
 import type { PdfPageRenderer } from "./desktop-pdf-render";
+import { runInTurn } from "./own-ai/tasks";
 
 type ReadInput = { pages: { page: number; image: Uint8Array }[]; model?: string };
 
@@ -47,6 +55,25 @@ const numbers = (input: ReadInput) => input.pages.map((entry) => entry.page);
 
 afterEach(() => {
   bridge.current = null;
+  bridge.provider = "claude";
+});
+
+describe("canReadPdfWithDesktopAi", () => {
+  const signedIn = { ok: true, data: { installed: true, loggedIn: true } };
+
+  it("needs a new enough app, a signed-in Claude, and Claude as the chosen AI", async () => {
+    expect(await canReadPdfWithDesktopAi()).toBe(false);
+    const status = vi.fn(async () => signedIn);
+    const ai = { readPdf: vi.fn(), status };
+    bridge.current = { capabilities: ["generate"], ai };
+    expect(await canReadPdfWithDesktopAi()).toBe(false);
+    bridge.current = { capabilities: ["generate", "read-pdf"], ai };
+    expect(await canReadPdfWithDesktopAi()).toBe(true);
+    expect(status).toHaveBeenLastCalledWith("claude");
+    // Someone who chose ChatGPT did not choose to send the file to Claude.
+    bridge.provider = "codex";
+    expect(await canReadPdfWithDesktopAi()).toBe(false);
+  });
 });
 
 describe("splitTranscriptPages", () => {
@@ -239,6 +266,22 @@ describe("readPdfWithDesktopAi", () => {
       }),
     ).toEqual({ ok: false, reason: "cancelled" });
     expect(readPdf).toHaveBeenCalledOnce();
+  });
+
+  it("waits for a running own-AI task instead of colliding with it", async () => {
+    const readPdf = withReader(async (input) => ({
+      ok: true,
+      data: { text: pagesText(numbers(input)), durationMs: 1 },
+    }));
+    let finish = () => {};
+    const other = runInTurn(() => new Promise<void>((resolve) => (finish = resolve)));
+    const read = readPdfWithDesktopAi(file, () => {}, { openRenderer: fakeRenderer(2).open });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(readPdf).not.toHaveBeenCalled();
+    finish();
+    await other;
+    expect((await read).ok).toBe(true);
+    expect(readPdf).toHaveBeenCalledTimes(1);
   });
 
   it("leaves long PDFs to the server without running Claude", async () => {

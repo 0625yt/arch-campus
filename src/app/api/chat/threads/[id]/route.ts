@@ -42,11 +42,11 @@ export async function PATCH(
 
   const title = typeof body.title === "string" ? body.title.trim() : "";
   if (!title) {
-    return NextResponse.json({ ok: false, error: "title이 비어있어요" }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "제목이 비어있어요" }, { status: 400 });
   }
   if (title.length > 100) {
     return NextResponse.json(
-      { ok: false, error: "title이 너무 길어요 (100자 이내)" },
+      { ok: false, error: "제목이 너무 길어요 (100자 이내)" },
       { status: 400 },
     );
   }

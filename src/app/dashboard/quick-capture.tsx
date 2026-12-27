@@ -1,11 +1,23 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { ArrowUp, Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import plain from "@/components/plain.module.css";
+import { SoftLoader } from "@/components/soft-loader";
 import { validateEventRange } from "@/lib/calendar-event-time";
+import type { CalendarRepeatFrequency } from "@/lib/calendar-repetition";
 import type { CourseListItem } from "@/lib/data/materials";
-import { kstParts, kstTimeLabel } from "@/lib/kst";
+import {
+  draftStartsAtForSave,
+  mondayOfDateKey,
+  REMINDER_LABELS,
+  repeatSummary,
+  weekDayPick,
+} from "@/lib/event-parse";
+import { addDaysToDateKey, kstDateKey, kstDateKeyToIso, kstParts, kstTimeLabel } from "@/lib/kst";
+import { particle } from "@/lib/particle";
+import styles from "./home.module.css";
 
 type Kind = "exam" | "assignment" | "presentation" | "etc";
 
@@ -18,6 +30,16 @@ interface Draft {
   all_day: boolean;
   weight_percent: number | null;
   notes: string | null;
+  location: string | null;
+  repeat: { frequency: CalendarRepeatFrequency; until: string } | null;
+  reminder_minutes: number | null;
+  /** Only the week was named; the user picks the day before saving. */
+  week_only: boolean;
+  /** HH:MM named with a week-only draft, applied once the day is picked. */
+  week_time: string | null;
+  week_end_time: string | null;
+  /** Started as week-only: the day chooser stays so a mistaken tap can be changed. */
+  week_choice: boolean;
   course_id: string | null;
 }
 
@@ -44,16 +66,33 @@ function dateToken(iso: string): string {
   return `${p.month}월 ${p.day}일 ${WEEKDAY_KO[p.weekday]}`;
 }
 
+function weekDays(startsAt: string): string[] {
+  // Monday of the draft's week, also after a day was picked inside it.
+  const start = mondayOfDateKey(kstDateKey(startsAt));
+  return Array.from({ length: 7 }, (_, index) => addDaysToDateKey(start, index));
+}
+
+function weekToken(startsAt: string): string {
+  const days = weekDays(startsAt);
+  const a = kstParts(kstDateKeyToIso(days[0], "12:00"));
+  const b = kstParts(kstDateKeyToIso(days[6], "12:00"));
+  return `${a.month}/${a.day}~${b.month}/${b.day} 중, 요일 미정`;
+}
+
 const TOKEN =
-  "inline-flex min-h-[28px] items-center rounded-full px-2.5 py-0.5 text-[13px] wght-600";
+  "inline-flex min-h-[28px] items-center rounded-[16px] px-2.5 py-0.5 text-[15px] wght-600";
 
 /** One sentence in, parsed events out. The draft API runs only when the user submits. */
 export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
   const router = useRouter();
   const inputId = useId();
   const [text, setText] = useState("");
+  /** The sentence the drafts on screen came from. */
+  const [parsedText, setParsedText] = useState("");
   const [phase, setPhase] = useState<"idle" | "parsing" | "review" | "saving">("idle");
   const [drafts, setDrafts] = useState<Draft[]>([]);
+  const patchDraft = (editorId: string, patch: Partial<Draft>) =>
+    setDrafts((prev) => prev.map((d) => (d.editorId === editorId ? { ...d, ...patch } : d)));
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -79,7 +118,8 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
     abortRef.current = controller;
     setPhase("parsing");
     setError(null);
-    setDrafts([]);
+    // The drafts stay until a new reading replaces them, so a failed try loses nothing.
+    const back = drafts.length ? "review" : "idle";
     try {
       const res = await fetch("/api/events/draft", {
         method: "POST",
@@ -90,22 +130,36 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.ok) {
         setError(json.error ?? "정리하지 못했어요. 잠시 뒤에 다시 해 주세요");
-        setPhase("idle");
+        setPhase(back);
         return;
       }
-      const list = (json.events as Omit<Draft, "editorId" | "course_id">[]) ?? [];
+      const list = (json.events as Partial<Omit<Draft, "editorId" | "course_id">>[]) ?? [];
       if (list.length === 0) {
         setError("일정으로 보이는 내용을 못 찾았어요. 날짜나 시간을 함께 적어 주세요");
-        setPhase("idle");
+        setPhase(back);
         return;
       }
       setDrafts(
         list.map((d) => ({
-          ...d,
+          title: d.title ?? "",
+          kind: d.kind ?? "etc",
+          starts_at: d.starts_at ?? "",
+          ends_at: d.ends_at ?? null,
+          all_day: d.all_day ?? true,
+          weight_percent: d.weight_percent ?? null,
+          notes: d.notes ?? null,
+          location: d.location ?? null,
+          repeat: d.repeat ?? null,
+          reminder_minutes: d.reminder_minutes ?? null,
+          week_only: d.week_only ?? false,
+          week_time: d.week_time ?? null,
+          week_end_time: d.week_end_time ?? null,
+          week_choice: d.week_only ?? false,
           editorId: crypto.randomUUID(),
-          course_id: guessCourseId(d.title, courses),
+          course_id: guessCourseId(d.title ?? "", courses),
         })),
       );
+      setParsedText(trimmed);
       setPhase("review");
     } catch (e) {
       if (controller.signal.aborted) return;
@@ -114,16 +168,18 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
           ? "연결이 불안정해요. 잠시 뒤에 다시 해 주세요"
           : "연결이 불안정해요",
       );
-      setPhase("idle");
+      setPhase(back);
     }
   }
 
   async function save() {
     if (phase !== "review" || drafts.length === 0) return;
     for (const draft of drafts) {
-      const problem = draft.title.trim()
-        ? validateEventRange(draft.starts_at, draft.ends_at, { allowDateOnly: false })
-        : "제목이 비어 있어요";
+      const problem = !draft.title.trim()
+        ? "제목이 비어 있어요"
+        : draft.week_only
+          ? "요일을 골라 주세요"
+          : validateEventRange(draft.starts_at, draft.ends_at, { allowDateOnly: false });
       if (problem) {
         setError(`"${draft.title || "이름 없음"}" ${problem}`);
         return;
@@ -144,20 +200,23 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
             kind: draft.kind,
             title: draft.title,
             notes: draft.notes,
-            starts_at: new Date(draft.starts_at).toISOString(),
+            starts_at: draftStartsAtForSave(draft.starts_at, draft.all_day),
             ends_at: draft.ends_at ? new Date(draft.ends_at).toISOString() : null,
             all_day: draft.all_day,
-            weight_percent: draft.weight_percent,
+            weight_percent: draft.repeat ? null : draft.weight_percent,
+            location: draft.location?.trim() || null,
+            reminder_minutes: draft.reminder_minutes,
+            ...(draft.repeat ? { repeat: draft.repeat } : {}),
           }),
         });
         const json = await response.json().catch(() => ({}));
         if (!response.ok || !json.ok) {
-          failure = `"${draft.title}"을 넣지 못했어요. ${json.error ?? "다시 해 주세요"}`;
+          failure = `"${draft.title}"${particle(draft.title, "을", "를")} 넣지 못했어요. ${json.error ?? "다시 해 주세요"}`;
           break;
         }
         saved.add(draft.editorId);
       } catch {
-        failure = `"${draft.title}"이 들어갔는지 확인하지 못했어요. 연결을 확인하고 다시 해 주세요`;
+        failure = `"${draft.title}"${particle(draft.title, "이", "가")} 들어갔는지 확인하지 못했어요. 연결을 확인하고 다시 해 주세요`;
         break;
       }
     }
@@ -169,6 +228,11 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
     }
     if (failure) {
       setDrafts((prev) => prev.filter((d) => !saved.has(d.editorId)));
+      // Some are already in: reading the same sentence again would add those twice.
+      if (saved.size) {
+        setText("");
+        setParsedText("");
+      }
       setError(failure);
       setPhase("review");
       return;
@@ -179,70 +243,76 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
   }
 
   const busy = phase === "parsing" || phase === "saving";
+  const changed = !!text.trim() && text.trim() !== parsedText;
 
   return (
-    <section aria-label="무엇이든 적기">
-      <form
-        onSubmit={parse}
-        className="glass-card home-glass flex items-center gap-2 rounded-[30px] py-2 pr-2 pl-[18px]"
-      >
-        <Plus size={18} strokeWidth={2.2} aria-hidden className="shrink-0 text-accent" />
-        <label htmlFor={inputId} className="sr-only">
-          일정이나 할 일을 문장으로 적기
-        </label>
-        <input
-          id={inputId}
-          value={text}
-          readOnly={phase === "parsing" || phase === "saving"}
-          onChange={(e) => {
-            setText(e.target.value);
-            if (phase === "review") {
-              setPhase("idle");
-              setDrafts([]);
-            }
-          }}
-          autoComplete="off"
-          maxLength={500}
-          placeholder="목요일 3시 운영체제 시험"
-          className="h-11 min-w-0 flex-1 border-0 bg-transparent text-[16px] wght-500 text-fg outline-none placeholder:text-fg-muted"
-        />
-        {text.trim() && phase !== "review" && (
-          <button
-            type="submit"
-            disabled={busy}
-            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-accent px-4 text-[15px] wght-600 text-on-accent disabled:opacity-60"
-          >
-            {phase === "parsing" ? "정리하는 중" : "정리"}
-          </button>
-        )}
-      </form>
-
-      <div aria-live="polite" className="px-1.5">
+    <section aria-label="무엇이든 적기" className={styles.composer}>
+      <div aria-live="polite">
         {error && (
-          <p role="alert" className="mt-2 break-keep text-[14px] text-urgent-strong">
+          <p role="alert" className={`${styles.result} break-keep text-[14px] text-urgent-strong`}>
             {error}
           </p>
         )}
         {phase === "parsing" && !error && (
-          <p className="mt-2 text-[14px] text-fg-muted">문장에서 날짜와 시간을 찾고 있어요</p>
+          <p className={`${styles.result} text-[14px] text-fg-muted`}>
+            문장에서 날짜와 시간을 찾고 있어요
+          </p>
         )}
         {(phase === "review" || phase === "saving") && drafts.length > 0 && (
-          <div className="glass-card home-glass mt-3 p-4">
+          <div className={styles.result}>
             <ul className="m-0 grid list-none gap-3 p-0">
               {drafts.map((d) => (
                 <li key={d.editorId} className="min-w-0">
-                  <p className="break-keep text-[15px] wght-600 [overflow-wrap:anywhere]">
+                  <p className="break-keep text-[16px] wght-600 [overflow-wrap:anywhere]">
                     {d.title}
                   </p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    <span className={`${TOKEN} bg-accent-soft text-accent`}>
-                      <span className="sr-only">날짜 </span>
-                      {dateToken(d.starts_at)}
-                    </span>
-                    <span className={`${TOKEN} bg-accent-soft text-accent tabular-nums`}>
-                      <span className="sr-only">시간 </span>
-                      {d.all_day ? "종일" : kstTimeLabel(d.starts_at)}
-                    </span>
+                    {d.week_only ? (
+                      <>
+                        <span className={`${TOKEN} bg-accent-soft text-accent`}>
+                          {weekToken(d.starts_at)}
+                        </span>
+                        {d.week_time && (
+                          <span className={`${TOKEN} bg-accent-soft text-accent tabular-nums`}>
+                            <span className="sr-only">시간 </span>
+                            {d.week_time}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <span className={`${TOKEN} bg-accent-soft text-accent`}>
+                          <span className="sr-only">날짜 </span>
+                          {dateToken(d.starts_at)}
+                        </span>
+                        <span className={`${TOKEN} bg-accent-soft text-accent tabular-nums`}>
+                          <span className="sr-only">시간 </span>
+                          {d.all_day ? "종일" : kstTimeLabel(d.starts_at)}
+                        </span>
+                      </>
+                    )}
+                    {d.location && (
+                      <span className={`${TOKEN} bg-surface-strong text-fg-muted`}>
+                        <span className="sr-only">장소 </span>
+                        {d.location}
+                      </span>
+                    )}
+                    {d.repeat && (
+                      <RemovableToken
+                        label={repeatSummary(d.repeat)}
+                        removeLabel="반복 빼기"
+                        disabled={phase === "saving"}
+                        onRemove={() => patchDraft(d.editorId, { repeat: null })}
+                      />
+                    )}
+                    {d.reminder_minutes != null && (
+                      <RemovableToken
+                        label={REMINDER_LABELS[d.reminder_minutes] ?? "알림"}
+                        removeLabel="알림 빼기"
+                        disabled={phase === "saving"}
+                        onRemove={() => patchDraft(d.editorId, { reminder_minutes: null })}
+                      />
+                    )}
                     <span
                       className={`${TOKEN} ${d.kind === "exam" ? "home-warn-soft" : "bg-surface-strong text-fg-muted"}`}
                     >
@@ -250,15 +320,63 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
                       {KIND_LABEL[d.kind]}
                     </span>
                   </div>
+                  {d.week_choice && (
+                    <fieldset className="mt-2 min-w-0">
+                      <legend className="text-[16px] wght-600 text-fg">
+                        {d.week_only ? "요일을 골라 주세요" : "요일"}
+                      </legend>
+                      <div className="mt-1.5 grid grid-cols-7 gap-1">
+                        {weekDays(d.starts_at).map((key) => {
+                          const picked = !d.week_only && kstDateKey(d.starts_at) === key;
+                          return (
+                            <button
+                              key={key}
+                              type="button"
+                              aria-pressed={picked}
+                              disabled={phase === "saving" || key < kstDateKey(new Date())}
+                              onClick={() =>
+                                setDrafts((prev) =>
+                                  prev.map((item) =>
+                                    item.editorId === d.editorId
+                                      ? {
+                                          ...item,
+                                          ...weekDayPick(key, item.week_time, item.week_end_time),
+                                        }
+                                      : item,
+                                  ),
+                                )
+                              }
+                              aria-label={`${dateToken(kstDateKeyToIso(key, "12:00"))}요일로 정하기`}
+                              className={`flex min-h-11 flex-col items-center justify-center rounded-[16px] disabled:opacity-35 ${picked ? "bg-action text-on-action" : "bg-surface-strong text-fg"}`}
+                            >
+                              <span
+                                className={`text-[13px] wght-600 ${picked ? "text-on-action" : "text-fg-muted"}`}
+                              >
+                                {WEEKDAY_KO[kstParts(kstDateKeyToIso(key, "12:00")).weekday]}
+                              </span>
+                              <span className="text-[16px] tabular-nums wght-600">
+                                {kstParts(kstDateKeyToIso(key, "12:00")).day}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
+                  )}
                 </li>
               ))}
             </ul>
+            {phase === "review" && changed && (
+              <p className="mt-3 break-keep text-[14px] text-sub">
+                문장을 바꿨어요. 화살표를 누르면 바꾼 문장으로 다시 정리해요.
+              </p>
+            )}
             <div className="mt-4 flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={save}
                 disabled={phase === "saving"}
-                className="inline-flex min-h-[48px] flex-1 basis-[140px] items-center justify-center rounded-full bg-accent px-5 text-[16px] wght-600 text-on-accent disabled:opacity-60"
+                className="inline-flex min-h-[48px] flex-1 basis-[140px] items-center justify-center rounded-[16px] bg-action px-5 text-[16px] wght-600 text-on-action disabled:opacity-60"
               >
                 {phase === "saving" ? "넣는 중" : "넣기"}
               </button>
@@ -269,7 +387,7 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
                   setPhase("idle");
                 }}
                 disabled={phase === "saving"}
-                className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-surface-strong px-5 text-[15px] wght-600 text-fg-muted"
+                className={plain.button}
               >
                 취소
               </button>
@@ -278,12 +396,70 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
         )}
       </div>
 
+      <form onSubmit={parse} className={styles.field}>
+        <Plus size={20} strokeWidth={2.1} aria-hidden className="shrink-0" />
+        <label htmlFor={inputId} className="sr-only">
+          일정이나 할 일을 문장으로 적기
+        </label>
+        <input
+          id={inputId}
+          value={text}
+          readOnly={busy}
+          onChange={(e) => setText(e.target.value)}
+          autoComplete="off"
+          enterKeyHint="send"
+          maxLength={500}
+          placeholder="일정이나 할 일 적기"
+        />
+        <button
+          type="submit"
+          disabled={busy || !text.trim() || (phase === "review" && !changed)}
+          aria-label={phase === "parsing" ? "정리하는 중" : "정리"}
+          className={styles.send}
+        >
+          {phase === "parsing" ? (
+            <SoftLoader size={18} />
+          ) : (
+            <ArrowUp size={20} strokeWidth={2.4} aria-hidden />
+          )}
+        </button>
+      </form>
+
       <div
         role="status"
-        className={`pointer-events-none fixed left-1/2 z-[60] -translate-x-1/2 rounded-[22px] bg-[rgb(29_29_31/0.92)] px-[18px] py-3 text-[14px] wght-600 text-white transition-all duration-300 bottom-[calc(96px+env(safe-area-inset-bottom))] ${toast ? "translate-y-0 opacity-100" : "translate-y-5 opacity-0"}`}
+        className={`pointer-events-none fixed left-1/2 z-[60] -translate-x-1/2 rounded-[22px] bg-[rgb(29_29_31/0.92)] px-[18px] py-3 text-[15px] wght-600 text-white transition-all duration-300 bottom-[calc(160px+env(safe-area-inset-bottom))] ${toast ? "translate-y-0 opacity-100" : "translate-y-5 opacity-0"}`}
       >
         {toast ? "넣었어요" : ""}
       </div>
     </section>
+  );
+}
+
+/** A parsed extra (repeat, reminder) shown before saving, with a way to drop it. */
+function RemovableToken({
+  label,
+  removeLabel,
+  disabled,
+  onRemove,
+}: {
+  label: string;
+  removeLabel: string;
+  disabled: boolean;
+  onRemove: () => void;
+}) {
+  return (
+    <span className={`${TOKEN} gap-1 bg-surface-strong pr-1 text-fg-muted`}>
+      {label}
+      <button
+        type="button"
+        onClick={onRemove}
+        disabled={disabled}
+        aria-label={removeLabel}
+        // 44px hit area around a small icon; negative margins keep the chip's height.
+        className="-my-2 -mr-2 inline-flex size-11 items-center justify-center rounded-full text-fg-muted disabled:opacity-35"
+      >
+        <X aria-hidden className="size-3.5" />
+      </button>
+    </span>
   );
 }

@@ -1,20 +1,12 @@
 "use client";
-import {
-  ArrowLeft,
-  ArrowRight,
-  CalendarDays,
-  Check,
-  ChevronDown,
-  ClipboardList,
-  PencilLine,
-  Plus,
-  SlidersHorizontal,
-} from "lucide-react";
+import { Check, ChevronDown, Plus, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/modal";
+import { BackLink } from "@/components/page-header";
 import { QuizCompositionEditor } from "@/components/quiz-composition-editor";
+import { clientErrorMessage } from "@/lib/client-error";
 import {
   ANSWER_FORMATS,
   CourseExamProfile,
@@ -80,7 +72,7 @@ export function ExamEditor({
   const manualDetailsRef = useRef<HTMLDetailsElement>(null);
   const [allowPartial, setAllowPartial] = useState(false);
   const [jobId, setJobId] = useState<string | null>(null);
-  const { job } = useJob(jobId);
+  const { job, error: jobError } = useJob(jobId);
   const dirty = JSON.stringify(profile) !== saved;
   const needsImport = instructionText.trim() !== profile.professorInstructions.trim();
   const composition = effectiveExamComposition(profile);
@@ -102,7 +94,10 @@ export function ExamEditor({
   const scopeActions = !profile.items.length && selectedScope.length > 0 && !needsImport;
   const scopeHref = `/dashboard/quiz?examCourse=${courseId}${examId ? `&examId=${examId}` : ""}`;
   const working =
-    busy || (jobId !== null && !["done", "error", "cancelled"].includes(job?.status ?? "pending"));
+    busy ||
+    (jobId !== null &&
+      !jobError &&
+      !["done", "error", "cancelled"].includes(job?.status ?? "pending"));
   const canCloseImport = hasSettings && !analysisPending && !working;
   function updateInstructionDraft(text: string) {
     setInstructionText(text);
@@ -180,6 +175,10 @@ export function ExamEditor({
     if (job?.status === "error" || job?.status === "cancelled")
       setError(job.errorMessage ?? "생성을 완료하지 못했어요.");
   }, [job, router]);
+  useEffect(() => {
+    if (jobError)
+      setError("진행 상황을 불러오지 못했어요. 새로고침하면 결과를 다시 확인할 수 있어요.");
+  }, [jobError]);
 
   const change = (patch: Partial<CourseExamProfileT>) => {
     setProfile((p) => ({ ...p, ...patch }));
@@ -220,7 +219,7 @@ export function ExamEditor({
       }
       setMessage("시험 설정을 저장했어요.");
     } catch (e) {
-      setSaveError(e instanceof Error ? e.message : "저장하지 못했어요.");
+      setSaveError(clientErrorMessage(e, "저장하지 못했어요."));
     } finally {
       setBusy(false);
     }
@@ -246,16 +245,14 @@ export function ExamEditor({
       if (!r.ok || !b.ok) throw new Error(b.error ?? "생성을 시작하지 못했어요.");
       setJobId(b.jobId);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "생성을 시작하지 못했어요.");
+      setError(clientErrorMessage(e, "생성을 시작하지 못했어요."));
     } finally {
       setBusy(false);
     }
   }
   const heading = (
     <header className={styles.hero}>
-      <Link className={styles.backLink} href={`/dashboard/study/${courseId}`}>
-        <ArrowLeft size={16} aria-hidden /> <span>{courseName}</span>
-      </Link>
+      <BackLink href={`/dashboard/study/${courseId}`} label={courseName} />
       <div className={styles.pageTitle}>
         <h1>시험 준비{examId && !loading ? <span>{profile.examName}</span> : null}</h1>
         {!loading && !loadError && (
@@ -366,7 +363,7 @@ export function ExamEditor({
             (formatComposition?.ok
               ? QUIZ_KINDS.filter((kind) => formatComposition.counts[kind] > 0)
                   .map((kind) => `${KIND_LABELS[kind]} ${formatComposition.counts[kind]}문항`)
-                  .join(" · ")
+                  .join(", ")
               : "");
           return (
             <>
@@ -427,7 +424,7 @@ export function ExamEditor({
                       }
                       onClick={save}
                     >
-                      설정 저장 <Check size={17} aria-hidden />
+                      설정 저장
                     </button>
                   )}
                   {!dirty && !needsImport && profile.items.length > 0 && (
@@ -436,7 +433,7 @@ export function ExamEditor({
                       className={styles.primary}
                       onClick={() => setPanel("practice")}
                     >
-                      연습 문제 준비하기 <ArrowRight size={16} aria-hidden />
+                      연습 문제 준비하기
                     </button>
                   )}
                   {!dirty && !needsImport && !profile.items.length && !materials.length && (
@@ -444,7 +441,7 @@ export function ExamEditor({
                       className={styles.primaryLink}
                       href={`/dashboard/study/${courseId}#upload-zone`}
                     >
-                      수업 자료 추가 <ArrowRight size={16} aria-hidden />
+                      수업 자료 추가
                     </Link>
                   )}
                 </div>
@@ -513,11 +510,11 @@ export function ExamEditor({
                       }
                       onClick={save}
                     >
-                      설정 저장 <Check size={17} aria-hidden />
+                      설정 저장
                     </button>
                   ) : scopeReady ? (
                     <Link className={styles.primaryLink} href={scopeHref}>
-                      연결 자료로 연습 문제 만들기 <ArrowRight size={16} aria-hidden />
+                      연결 자료로 연습 문제 만들기
                     </Link>
                   ) : null}
                 </>
@@ -611,7 +608,7 @@ export function ExamEditor({
                         setNewExamName("");
                         router.replace(`/dashboard/study/${courseId}/exam?examId=${b.examId}`);
                       } catch (e) {
-                        setExamError(e instanceof Error ? e.message : "시험을 추가하지 못했어요.");
+                        setExamError(clientErrorMessage(e, "시험을 추가하지 못했어요."));
                       } finally {
                         setBusy(false);
                       }
@@ -632,8 +629,7 @@ export function ExamEditor({
             className={`${styles.section} ${styles.disclosure} ${styles.card} ${styles.manualCard}`}
           >
             <summary>
-              <PencilLine size={17} aria-hidden /> 조건 직접 입력·수정{" "}
-              <ChevronDown size={16} aria-hidden />
+              조건 직접 고치기 <ChevronDown size={16} aria-hidden />
             </summary>
             {showImport && (
               <details className={styles.disclosure}>
@@ -677,7 +673,7 @@ export function ExamEditor({
             )}
             <h3>기본 요청</h3>
             <label htmlFor="exam-default">
-              추가 요청 <span>선택 · 최대 2,000자</span>
+              추가 요청 <span>선택, 최대 2,000자</span>
             </label>
             <textarea
               id="exam-default"
@@ -746,8 +742,7 @@ export function ExamEditor({
             className={`${styles.section} ${styles.disclosure} ${styles.card} ${styles.manualCard}`}
           >
             <summary>
-              <ClipboardList size={17} aria-hidden /> 문항별 출제 조건{" "}
-              <ChevronDown size={16} aria-hidden />
+              문항별 출제 조건 <ChevronDown size={16} aria-hidden />
             </summary>
             <div className={styles.heading}>
               <p className={styles.muted}>
@@ -779,7 +774,7 @@ export function ExamEditor({
               <details data-exam-item key={item.id ?? item.number} className={styles.compactItem}>
                 <summary>
                   <strong>
-                    {item.number}번 · {item.label || "평가 내용 입력"}
+                    {item.number}번 {item.label || "평가 내용 입력"}
                   </strong>
                   <span>
                     {[
@@ -791,7 +786,7 @@ export function ExamEditor({
                         : "",
                     ]
                       .filter(Boolean)
-                      .join(" · ")}
+                      .join(", ")}
                   </span>
                 </summary>
                 <fieldset className={`${styles.item} ${styles.fields}`} disabled={working}>
@@ -853,7 +848,7 @@ export function ExamEditor({
                     />
                   </label>
                   <details open={item.materialIds.length === 0}>
-                    <summary>연결 자료 {item.materialIds.length}개 · 확인 / 변경</summary>
+                    <summary>연결 자료 {item.materialIds.length}개 확인하고 바꾸기</summary>
                     {materials.length === 0 && <p>먼저 과목에 자료를 올려주세요.</p>}
                     {materials.map((m) => (
                       <label key={m.id} className={styles.check}>
@@ -956,7 +951,7 @@ export function ExamEditor({
         {profile.items.length > 0 && (
           <div className={styles.section}>
             <p>
-              배점 합계 {coverage.sum} / {profile.totalPoints ?? "미정"}점 · 준비된 범위{" "}
+              배점 합계 {coverage.sum} / {profile.totalPoints ?? "미정"}점, 준비된 범위{" "}
               {coverage.ready.length}/{profile.items.length}문항, {coverage.points}점
             </p>
             {profile.items.length > 0 && !coverage.validTotal && (
@@ -968,7 +963,7 @@ export function ExamEditor({
                 <ul>
                   {coverage.missing.map((i) => (
                     <li key={i.number}>
-                      {i.number}번 {i.label} ({i.points}점) — {i.sourceRequirement}
+                      {i.number}번 {i.label} ({i.points}점): {i.sourceRequirement}
                     </li>
                   ))}
                 </ul>
@@ -1014,7 +1009,7 @@ export function ExamEditor({
                   setReview({ reviewId: b.reviewId, report: b.report });
                   setSelectedNumbers([]);
                 } catch (e) {
-                  setError(e instanceof Error ? e.message : "자료 확인 실패");
+                  setError(clientErrorMessage(e, "자료를 확인하지 못했어요."));
                 } finally {
                   setBusy(false);
                 }
@@ -1037,10 +1032,10 @@ export function ExamEditor({
                         {row.status === "supported"
                           ? "근거 확인"
                           : row.status === "partial"
-                            ? "일부 확인·보완 필요"
+                            ? "일부 확인하고 보완할 곳 있음"
                             : "자료 필요"}
                       </strong>{" "}
-                      — {row.reason}
+                      {row.reason}
                       {row.quote && <blockquote className="my-2 text-sm">“{row.quote}”</blockquote>}
                       {row.status === "supported" && (
                         <label className={styles.check}>
@@ -1217,9 +1212,10 @@ function ExamCountdown({ nextExam }: { nextExam: NextExam | null }) {
   if (!nextExam) {
     return (
       <p className={styles.countdown} data-empty>
-        <CalendarDays size={16} aria-hidden />
         <span>시험 날짜를 일정에 넣으면 남은 날짜에 맞춰 준비할 수 있어요</span>
-        <Link href="/dashboard/calendar">일정 추가</Link>
+        <Link href="/dashboard/calendar" className="inline-flex min-h-11 items-center">
+          일정 추가
+        </Link>
       </p>
     );
   }
@@ -1228,7 +1224,7 @@ function ExamCountdown({ nextExam }: { nextExam: NextExam | null }) {
     <p className={styles.countdown} data-urgent={urgent || undefined}>
       <strong className={styles.dday}>{nextExam.dday === 0 ? "오늘" : `D-${nextExam.dday}`}</strong>
       <span>
-        {nextExam.title} · {nextExam.when}
+        {nextExam.title}, {nextExam.when}
       </span>
     </p>
   );
@@ -1244,7 +1240,7 @@ function ExamProgress({
   practiceHref: string | null;
 }) {
   const steps = [
-    { label: "공지 정리", hint: "범위·형식·배점", done: noticeDone },
+    { label: "공지 정리", hint: "범위, 형식, 배점", done: noticeDone },
     { label: "범위 자료 연결", hint: "시험에 나올 자료", done: scopeDone },
     { label: "연습 문제", hint: "공지 기준으로 출제", done: false },
   ];
@@ -1255,12 +1251,7 @@ function ExamProgress({
         const state = step.done ? "done" : index === current ? "current" : "todo";
         const body = (
           <>
-            <span className={styles.progressLabel}>
-              <span className={styles.progressNumber}>
-                {step.done ? <Check size={12} strokeWidth={3} aria-hidden /> : index + 1}
-              </span>
-              {step.label}
-            </span>
+            <span className={styles.progressLabel}>{step.label}</span>
             <span className={styles.progressHint}>
               {state === "done" ? "완료" : state === "current" ? "지금 할 일" : step.hint}
             </span>

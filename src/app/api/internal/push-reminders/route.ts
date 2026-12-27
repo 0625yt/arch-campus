@@ -5,6 +5,7 @@ import { purgeExpiredLectureAudioForAllOwners } from "@/lib/data/lecture-recordi
 import { getPushConfig } from "@/lib/push";
 import { dispatchDailyDigests } from "@/lib/services/daily-digest";
 import { dispatchPushReminders } from "@/lib/services/push-reminders";
+import { removeUnusedMaterialFiles } from "@/lib/services/unused-files";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -51,6 +52,10 @@ export async function POST(request: Request) {
     // Retention sweep for lecture audio rides here too, every 10 minutes, for all users.
     if (!parsed.data.ownerId && new Date().getUTCMinutes() % 10 === 7) {
       await purgeExpiredLectureAudioForAllOwners().catch(() => 0);
+    }
+    // Hourly, and only when UNUSED_FILE_CLEANUP=on: uploaded files nothing points at any more.
+    if (!parsed.data.ownerId && new Date().getUTCMinutes() === 23) {
+      await removeUnusedMaterialFiles().catch(() => 0);
     }
     return NextResponse.json({ ok: true, ...reminders, digest }, { headers });
   } catch {

@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   enqueue: vi.fn(),
   parse: vi.fn(),
   download: vi.fn(),
+  expiredPath: "",
   summarize: vi.fn(),
   quiz: vi.fn(),
   markError: vi.fn(),
@@ -16,21 +17,47 @@ const mocks = vi.hoisted(() => ({
   dispatch: vi.fn(),
   reuse: vi.fn(),
   insertError: null as null | { code: string; message: string },
+  claim: vi.fn(),
+  release: vi.fn(),
+  keep: vi.fn(),
+  profile: vi.fn(),
+  markDone: vi.fn(),
 }));
+vi.mock("@/lib/plan-quota", () => ({ claimPlanUsage: mocks.claim }));
+vi.mock("@/lib/data/course-exams", () => ({ getExamProfile: mocks.profile }));
 vi.mock("@/lib/auth", () => ({
   getOwnerId: mocks.owner,
   UnauthorizedError: class extends Error {},
 }));
 vi.mock("@/lib/ratelimit", () => ({ guardRateLimit: mocks.guard }));
 vi.mock("@/lib/audit", () => ({ pickRequestContext: () => ({}), recordAudit: vi.fn() }));
-vi.mock("@/lib/data/jobs", () => ({ enqueueJob: mocks.enqueue, markJobError: mocks.markError }));
-vi.mock("@/lib/storage", () => ({ downloadMaterialFile: mocks.download }));
+vi.mock("@/lib/data/jobs", () => ({
+  enqueueJob: mocks.enqueue,
+  markJobError: mocks.markError,
+  markJobDone: mocks.markDone,
+}));
+vi.mock("@/lib/storage", () => {
+  class UploadNotRegistrableError extends Error {
+    status = 410;
+  }
+  return {
+    downloadMaterialFile: mocks.download,
+    UploadNotRegistrableError,
+    assertRegistrableUploads: async ({ paths }: { paths: string[] }) => {
+      if (paths[0] === mocks.expiredPath)
+        throw new UploadNotRegistrableError("올린 지 오래된 파일이에요.");
+    },
+  };
+});
 vi.mock("@/lib/services/dispatch-material-job", () => ({ dispatchMaterialJob: mocks.dispatch }));
 vi.mock("@/lib/data/material-registrations", async (original) => ({
   ...(await original<typeof import("@/lib/data/material-registrations")>()),
   reuseMaterialRegistration: mocks.reuse,
 }));
-vi.mock("@/lib/parsers", () => ({ parseDocument: mocks.parse }));
+vi.mock("@/lib/parsers", async (original) => ({
+  ...(await original<typeof import("@/lib/parsers")>()),
+  parseDocument: mocks.parse,
+}));
 vi.mock("@/app/api/materials/route", () => ({
   runSummarizeJob: mocks.summarize,
   runQuizJob: mocks.quiz,
@@ -83,6 +110,20 @@ const request = (overrides = {}) =>
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ ...body, ...overrides }),
   });
+/** Grants what was asked, except for the meters given here. */
+const allowance = (left: Record<string, number>) =>
+  mocks.claim.mockImplementation(
+    async (_owner: string, items: Array<{ meter: string; units?: number }>) => ({
+      ok: true,
+      claim: {
+        granted: (meter: string) =>
+          left[meter] ?? items.find((item) => item.meter === meter)?.units ?? 1,
+        keep: mocks.keep,
+        release: mocks.release,
+        settle: vi.fn(),
+      },
+    }),
+  );
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.callbacks.length = 0;
@@ -91,6 +132,8 @@ beforeEach(() => {
   mocks.dispatch.mockResolvedValue(false);
   mocks.owner.mockResolvedValue(ownerId);
   mocks.guard.mockResolvedValue(null);
+  allowance({});
+  mocks.profile.mockResolvedValue(null);
   mocks.enqueue.mockImplementation(async ({ tool }: { tool: string }) => ({
     job: { id: tool, status: "pending" },
     isNew: true,
@@ -131,6 +174,48 @@ describe("direct upload finalization", () => {
     expect((await POST(request())).status).toBe(401);
     expect((await POST(request({ storagePath: "someone-else/private.pdf" }))).status).toBe(403);
     expect(mocks.insert).not.toHaveBeenCalled();
+  });
+  it("stores the text but leaves the summary to the student's own AI when asked", async () => {
+    mocks.markDone.mockResolvedValue(undefined);
+    expect((await POST(request({ ownAiSummary: true }))).status).toBe(200);
+    expect(mocks.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tool: "summarize",
+        inputParams: expect.objectContaining({ skipSummary: "own-ai" }),
+      }),
+    );
+    // The upload counts as a material, but no summary is taken from the plan.
+    expect(mocks.claim.mock.calls[0][1]).toEqual([{ meter: "material" }]);
+    await mocks.callbacks[0]();
+    expect(mocks.update).toHaveBeenCalledWith(
+      expect.objectContaining({ full_text: "CSS는 HTML의 모양을 꾸민다." }),
+    );
+    expect(mocks.markDone).toHaveBeenCalledWith(
+      expect.objectContaining({ result: { skippedSummary: "own-ai" }, costUsd: 0 }),
+    );
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+    expect(mocks.summarize).not.toHaveBeenCalled();
+  });
+  it("spends no AI budget on a text file summarised by the student's own AI", async () => {
+    const budgetUsed = async (kind: string) =>
+      kind === "ai" ? new Response(null, { status: 429 }) : null;
+    mocks.guard.mockImplementation(budgetUsed);
+    const text = { filename: "notes.txt", mimeType: "text/plain", ownAiSummary: true };
+    expect((await POST(request(text))).status).toBe(200);
+    const picture = { filename: "scan.png", mimeType: "image/png" };
+    expect((await POST(request({ ...text, ...picture }))).status).toBe(429);
+    expect((await POST(request({ ...text, ownAiSummary: false }))).status).toBe(429);
+    expect((await POST(request({ ...text, count: 10 }))).status).toBe(429);
+  });
+  it("asks for a new upload when the file waited too long to be registered", async () => {
+    mocks.expiredPath = `${ownerId}/${materialId}.pdf`;
+    try {
+      const response = await POST(request());
+      expect(response.status).toBe(410);
+      expect(mocks.insert).not.toHaveBeenCalled();
+    } finally {
+      mocks.expiredPath = "";
+    }
   });
   it("returns only a summary job by default and saves content before starting it", async () => {
     const response = await POST(request());
@@ -216,4 +301,80 @@ it("queues one extraction job for an exam upload and never starts a summary", as
   await mocks.callbacks[0]();
   expect(mocks.summarize).not.toHaveBeenCalled();
   expect(mocks.quiz).toHaveBeenCalledWith(expect.objectContaining({ type: "exam" }));
+});
+
+describe("plan limits on upload", () => {
+  it("saves the file without calling AI when this month's summaries are used up", async () => {
+    allowance({ summary: 0 });
+    expect((await POST(request())).status).toBe(200);
+    expect(mocks.enqueue.mock.calls[0]?.[0]).toMatchObject({
+      tool: "summarize",
+      inputParams: { skipSummary: "quota" },
+    });
+    await mocks.callbacks[0]!();
+    expect(mocks.update).toHaveBeenCalledWith(
+      expect.objectContaining({ full_text: "CSS는 HTML의 모양을 꾸민다." }),
+    );
+    expect(mocks.markDone).toHaveBeenCalledWith(
+      expect.objectContaining({ result: { skippedSummary: "quota" } }),
+    );
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+    expect(mocks.summarize).not.toHaveBeenCalled();
+  });
+
+  it("explains a past exam that could not be extracted, and keeps the file", async () => {
+    allowance({ summary: 0 });
+    expect((await POST(request({ type: "exam" }))).status).toBe(200);
+    await mocks.callbacks[0]!();
+    expect(mocks.markError).toHaveBeenCalledWith(
+      expect.objectContaining({ errorMessage: expect.stringContaining("한도") }),
+    );
+    expect(mocks.quiz).not.toHaveBeenCalled();
+  });
+
+  it("makes only as many questions as are left", async () => {
+    allowance({ question: 4 });
+    await POST(request({ count: 10 }));
+    expect(
+      mocks.enqueue.mock.calls.find(([job]) => job.tool === "quiz")?.[0].inputParams.count,
+    ).toBe(4);
+  });
+
+  it("counts and makes the course's saved composition, cut to what is left", async () => {
+    mocks.profile.mockResolvedValue({
+      questionComposition: {
+        mode: "counts",
+        total: 50,
+        values: { "multiple-choice": 40, "short-answer": 10, essay: 0 },
+      },
+    });
+    allowance({ question: 5 });
+    await POST(request({ count: 1 }));
+    expect(mocks.claim.mock.calls[0]?.[1]).toContainEqual(
+      expect.objectContaining({ meter: "question", units: 50 }),
+    );
+    const kindCounts = { "multiple-choice": 4, "short-answer": 1, essay: 0 };
+    expect(
+      mocks.enqueue.mock.calls.find(([job]) => job.tool === "quiz")?.[0].inputParams,
+    ).toMatchObject({ count: 5, kindCounts });
+    await mocks.callbacks[0]!();
+    expect(mocks.quiz).toHaveBeenCalledWith(
+      expect.objectContaining({ requestedCount: 5, kindCounts }),
+    );
+  });
+
+  it("records that the quiz was skipped, and keeps the saved file counted", async () => {
+    allowance({ question: 0 });
+    await POST(request({ count: 10 }));
+    expect(mocks.enqueue).toHaveBeenCalledOnce();
+    expect(mocks.enqueue.mock.calls[0]?.[0].inputParams).toMatchObject({ skipQuiz: "quota" });
+    expect(mocks.keep).toHaveBeenCalledWith("material");
+  });
+
+  it("gives the claim back when the material was already registered", async () => {
+    mocks.insertError = { code: "23505", message: "duplicate key" };
+    mocks.reuse.mockResolvedValue({ kind: "reused", pageCount: 1, jobs: {} });
+    expect((await POST(request())).status).toBe(200);
+    expect(mocks.release).toHaveBeenCalledOnce();
+  });
 });

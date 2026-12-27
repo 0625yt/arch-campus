@@ -29,7 +29,7 @@ export async function GET(
   const { id } = await ctx.params;
   const job = await getJob({ ownerId, jobId: id });
   if (!job) {
-    return NextResponse.json({ ok: false, error: "job not found" }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "작업을 찾지 못했어요." }, { status: 404 });
   }
 
   return NextResponse.json({

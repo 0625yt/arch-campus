@@ -1,8 +1,11 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { academicTermKey } from "@/lib/academic";
 import { getOwnerId } from "@/lib/auth";
+import { safeAuthRedirect } from "@/lib/auth-redirect";
 import { updateProfile } from "@/lib/data/profile";
 import { getUniversity } from "@/lib/data/universities";
 
@@ -66,5 +69,14 @@ export async function saveOnboarding(
     return { error: "저장에 실패했어요. 잠시 후 다시 시도해주세요." };
   }
 
-  redirect("/dashboard");
+  // Drops every screen the browser stored while the profile was empty: those all lead back here.
+  revalidatePath("/", "layout");
+
+  const next = safeAuthRedirect(String(formData.get("next") ?? ""));
+  const { semesterYear, semesterTerm } = parsed.data;
+  // Open home on the semester they just picked, so 시간표 넣기 goes to that semester too.
+  if (next === "/dashboard" && semesterYear && semesterTerm) {
+    redirect(`/dashboard?term=${academicTermKey(semesterYear, semesterTerm)}`);
+  }
+  redirect(next);
 }

@@ -1,4 +1,4 @@
-import { ArrowUpRight, BarChart3, CalendarPlus } from "lucide-react";
+import { BarChart3, CalendarPlus, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
@@ -11,9 +11,11 @@ import {
   type SemesterTerm,
 } from "@/lib/academic";
 import { tryGetOwnerId } from "@/lib/auth";
+import { loadDailyReview } from "@/lib/data/daily-review";
 import { listCoursesGrouped } from "@/lib/data/materials";
 import { getCourseMemory } from "@/lib/data/reviews";
 import { getTodayOverview } from "@/lib/data/semester-safety";
+import { getStudyProgress } from "@/lib/data/study-progress";
 import type { MemorySummary } from "@/lib/memory-curve";
 import { buildTimetable } from "@/lib/timetable-grid";
 import styles from "./campus.module.css";
@@ -32,10 +34,13 @@ export default async function DashboardHomePage({
   if (!ownerId) redirect("/login");
 
   const emptyMemory: MemorySummary = { courses: [], totalCards: 0, totalDue: 0 };
-  const [grouped, today, memory] = await Promise.all([
+  const memoryRead = getCourseMemory(ownerId).catch(() => emptyMemory);
+  const [grouped, today, memory, dailyReview, progress] = await Promise.all([
     listCoursesGrouped({ ownerId }),
     getTodayOverview(ownerId),
-    getCourseMemory(ownerId).catch(() => emptyMemory),
+    memoryRead,
+    loadDailyReview(ownerId).catch(() => null),
+    getStudyProgress(ownerId, memoryRead).catch(() => ({})),
   ]);
 
   const inferred = inferAcademicTerm();
@@ -73,10 +78,14 @@ export default async function DashboardHomePage({
           initialNow={today.now.toISOString()}
           courses={visibleCourses}
           hasTimetable={hasTimetable}
-          events={today.events}
+          events={today.homeEvents}
+          weekEvents={today.weekEvents}
           memory={memory}
+          progress={progress}
           currentTerm={currentTerm}
           timetableImportHref={timetableImportHref}
+          todayReviewCount={dailyReview?.total}
+          gradesHref={`/dashboard/grades?term=${selectedKey}`}
         />
       </div>
     </div>
@@ -96,20 +105,16 @@ function TopChrome({
   timetableImportHref: string;
 }) {
   return (
-    <header className={`${styles.topline} relative z-[3]`}>
-      <div className="max-sm:hidden">
-        <SemesterSwitcher terms={terms} selectedKey={selectedKey} />
-      </div>
+    <header className={styles.topline}>
+      <SemesterSwitcher terms={terms} selectedKey={selectedKey} />
       <Link href={timetableImportHref} className={styles.editTimetable}>
         <CalendarPlus size={15} aria-hidden />
         {hasTimetable ? "시간표 수정" : "시간표 등록"}
       </Link>
       <div className={styles.topActions}>
-        <div className="max-sm:hidden">
-          <Link href="/dashboard/study/plans" className={styles.todayLink}>
-            시험 준비실 <ArrowUpRight size={14} aria-hidden />
-          </Link>
-        </div>
+        <Link href="/dashboard/study/plans" className={styles.todayLink}>
+          시험 준비실 <ChevronRight size={14} aria-hidden />
+        </Link>
         <Link href={`/dashboard/grades?term=${selectedKey}`} className={styles.todayLink}>
           <BarChart3 size={14} aria-hidden /> 성적
         </Link>

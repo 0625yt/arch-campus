@@ -1,4 +1,5 @@
 import { QuizVisualView } from "@/components/quiz-visual";
+import { RichText } from "@/components/rich-text";
 import { keyedItems } from "@/lib/keyed-items";
 import {
   formatQuizCode,
@@ -9,6 +10,7 @@ import {
   readQuizStemCode,
 } from "@/lib/quiz-passage";
 import { readQuizVisual } from "@/lib/quiz-visual";
+import { hasRichContent } from "@/lib/rich-text";
 
 const figureClassName =
   "my-5 min-w-0 rounded-xl border border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)] px-4 py-3 text-sm leading-relaxed sm:px-5";
@@ -28,11 +30,18 @@ export function QuizQuestionPrompt({
     passage && !visual ? readQuizPassageCode(normalizeQuizPassage(passage)) : null;
   const stemCode = passageCode === null ? readQuizStemCode(stem) : null;
   const code = passageCode ?? stemCode?.code;
+  const question = stemCode?.question ?? stem;
 
   return (
     <>
       {code !== undefined && <QuizCodeFigure code={code} />}
-      <p className={className}>{stemCode?.question ?? stem}</p>
+      {hasRichContent(question) ? (
+        <div className={className}>
+          <RichText text={question} />
+        </div>
+      ) : (
+        <p className={className}>{question}</p>
+      )}
       {passage && passageCode === null && <QuizPassage passage={passage} visual={visual} />}
     </>
   );
@@ -46,7 +55,7 @@ function QuizCodeFigure({ code }: { code: string }) {
         aria-label="문제 코드"
         // biome-ignore lint/a11y/noNoninteractiveTabindex: The scroll area needs keyboard access.
         tabIndex={0}
-        className="overflow-x-auto rounded-md bg-white p-3 text-[13px] leading-relaxed"
+        className="overflow-x-auto rounded-md bg-white p-3 text-[15px] leading-relaxed"
       >
         <pre>
           <code>{formatQuizCode(code)}</code>
@@ -89,10 +98,10 @@ export function QuizPassage({ passage, visual }: { passage: string; visual?: Qui
             aria-label="제시문 표"
             // biome-ignore lint/a11y/noNoninteractiveTabindex: The scroll area needs keyboard access.
             tabIndex={0}
-            className="overflow-x-auto rounded-md border border-[var(--color-apple-hairline)] bg-white"
+            className="overflow-x-auto rounded-[20px] bg-group"
           >
             <table className="w-full border-collapse text-left">
-              <thead className="bg-[var(--color-apple-pearl)]">
+              <thead className="bg-group">
                 <tr>
                   {keyedItems(table.headers).map(({ key, item }) => (
                     <th

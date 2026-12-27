@@ -16,12 +16,14 @@ const { join } = require("node:path");
 const {
   buildPageImagesPrompt,
   buildStudyPrompt,
+  checkPromptInput,
   MAX_PDF_PAGES_PER_RUN,
   pageImageName,
   PromptInputError,
 } = require("./prompts.cjs");
 
 const RUN_TIMEOUT_MS = 180_000;
+const PROMPT_TIMEOUT_MS = 300_000;
 /** Reading up to 10 image-heavy pages takes longer than answering about text. */
 const PDF_RUN_TIMEOUT_MS = 300_000;
 /** A 1024px JPEG page is well under 1 MB; anything bigger is not what the web app sends. */
@@ -43,6 +45,13 @@ const TASK_MODEL = Object.freeze({
   quiz: "sonnet",
 });
 
+/** Model per tier for ready-made prompts from the web app. */
+const TIER_MODEL = Object.freeze({ light: "haiku", standard: "sonnet" });
+
+const ASSISTANT_PROMPT = "You are a study helper inside the arch-campus desktop app.";
+const SYSTEM_PROMPT = `${ASSISTANT_PROMPT} Answer in Korean.`;
+const JSON_SYSTEM_PROMPT = `${ASSISTANT_PROMPT} Reply with one JSON value only, no Markdown fence.`;
+
 const ALLOWED_MODELS = new Set(["haiku", "sonnet"]);
 
 /** Own keys only, so names like "constructor" or "__proto__" never reach --model. */
@@ -61,6 +70,16 @@ class RunnerError extends Error {
   constructor(code, message) {
     super(message);
     this.code = code;
+  }
+}
+
+/** Runs an input builder or check, turning its input errors into RunnerErrors. */
+function checkedInput(build) {
+  try {
+    return build();
+  } catch (error) {
+    if (error instanceof PromptInputError) throw new RunnerError(error.code, error.message);
+    throw error;
   }
 }
 
@@ -114,6 +133,15 @@ function collect(child, limit, deadlineMs) {
 /** On Windows a .cmd runs under cmd.exe, so kill the whole process tree. */
 function killTree(child) {
   if (child.exitCode !== null || child.signalCode !== null) return;
+  // Started with detached: true on macOS/Linux: stop its whole process group.
+  if (child.archGroup && child.pid && process.platform !== "win32") {
+    try {
+      process.kill(-child.pid, "SIGTERM");
+      return;
+    } catch {
+      // Group already gone; fall through to the child itself.
+    }
+  }
   if (process.platform === "win32" && child.pid) {
     spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true }).on(
       "error",
@@ -125,10 +153,16 @@ function killTree(child) {
 }
 
 /** Apps opened from Finder do not inherit the shell PATH, so ask a login shell. */
-async function fromLoginShell({ platform = process.platform, env = process.env } = {}) {
-  if (platform === "win32") return fromWhere();
+async function fromLoginShell(
+  { platform = process.platform, env = process.env } = {},
+  name = "claude",
+) {
+  if (platform === "win32") return fromWhere(name);
   const shell = env.SHELL || (platform === "darwin" ? "/bin/zsh" : "/bin/sh");
-  const child = spawn(shell, ["-lc", "command -v claude"], { stdio: ["ignore", "pipe", "ignore"] });
+  // `name` is a fixed program name from our code (claude, codex), never student input.
+  const child = spawn(shell, ["-lc", `command -v ${name}`], {
+    stdio: ["ignore", "pipe", "ignore"],
+  });
   const timer = setTimeout(() => child.kill(), 5_000);
   const { code, stdout } = await collect(child, 4096);
   clearTimeout(timer);
@@ -136,10 +170,10 @@ async function fromLoginShell({ platform = process.platform, env = process.env }
   return code === 0 && found?.startsWith("/") ? found : null;
 }
 
-/** Windows: ask `where` for a claude found only on PATH (pnpm, yarn, scoop). */
-async function fromWhere() {
+/** Windows: ask `where` for a program found only on PATH (pnpm, yarn, scoop). */
+async function fromWhere(name = "claude") {
   // "$PATH:" limits the search to PATH; plain `where` also looks in the current folder.
-  const child = spawn("where", ["$PATH:claude"], {
+  const child = spawn("where", [`$PATH:${name}`], {
     stdio: ["ignore", "pipe", "ignore"],
     windowsHide: true,
   });
@@ -176,9 +210,12 @@ function claudeEnv(env = process.env) {
   }
 }
 
-/** cmd.exe drops empty arguments and splits on spaces; quote our fixed flags for it. */
+/**
+ * cmd.exe drops empty arguments, splits on spaces and treats & | < > ^ ( ) as syntax;
+ * quote our fixed flags and paths for it. Student text never goes through here.
+ */
 function quoteForCmd(arg) {
-  return arg === "" || /\s/.test(arg) ? `"${arg}"` : arg;
+  return arg === "" || /[\s&|<>^(),;=!]/.test(arg) ? `"${arg}"` : arg;
 }
 
 function spawnClaude(bin, args, { cwd, timeoutMs }) {
@@ -218,7 +255,7 @@ function lastJsonLine(stdout) {
 }
 
 /**
- * @returns {Promise<{installed: false} | {installed: true, loggedIn: boolean, authMethod: string}>}
+ * @returns {Promise<{installed: false} | {installed: true, loggedIn: boolean, authMethod: string, apiKeySource?: string}>}
  */
 async function getStatus(options = {}) {
   const bin = options.bin ?? (await findClaude(options));
@@ -234,6 +271,8 @@ async function getStatus(options = {}) {
     installed: true,
     loggedIn: status?.loggedIn === true,
     authMethod: typeof status?.authMethod === "string" ? status.authMethod : "none",
+    // Our runs ignore settings files, so a key from a settings apiKeyHelper is not the one billed.
+    ...(typeof status?.apiKeySource === "string" ? { apiKeySource: status.apiKeySource } : {}),
   };
 }
 
@@ -277,6 +316,9 @@ function stopLogin() {
 
 function classifyFailure(result) {
   const text = String(result?.result ?? "");
+  if (/output token (maximum|limit)|max_output_tokens/i.test(text)) {
+    return new RunnerError("too_large", "답이 너무 길어요. 자료를 나눠서 다시 시도해 주세요.");
+  }
   if (/sign(ed)? in|log ?in|authenticat|\/login/i.test(text)) {
     return new RunnerError("login_required", "Claude에 로그인한 뒤 다시 시도해 주세요.");
   }
@@ -293,7 +335,7 @@ function classifyFailure(result) {
 }
 
 /** Flags that turn Claude Code into a plain question-and-answer call. */
-function studyArgs(model = DEFAULT_MODEL) {
+function studyArgs(model = DEFAULT_MODEL, systemPrompt = SYSTEM_PROMPT) {
   return [
     "-p",
     "--output-format",
@@ -309,23 +351,15 @@ function studyArgs(model = DEFAULT_MODEL) {
     "",
     "--no-session-persistence",
     "--system-prompt",
-    "You are a study helper inside the arch-campus desktop app. Answer in Korean.",
+    systemPrompt,
   ];
 }
 
 /**
- * @param {{task: string, material: string, question?: string}} input
- * @returns {Promise<{text: string, durationMs: number|null}>}
+ * The one path every Claude run takes: find the CLI, run it in a new folder holding only
+ * `files`, read the answer. `args` replaces the plain question-and-answer flags.
  */
-async function runStudyTask(input, options = {}) {
-  let prompt;
-  try {
-    prompt = buildStudyPrompt(input);
-  } catch (error) {
-    if (error instanceof PromptInputError) throw new RunnerError(error.code, error.message);
-    throw error;
-  }
-
+async function execute(prompt, { model, systemPrompt, args, files = [], timeoutMs }, options) {
   const bin = options.bin ?? (await findClaude(options));
   if (!bin) throw new RunnerError("not_installed", "Claude Code가 설치되어 있지 않아요.");
   if (options.signal?.aborted) throw new RunnerError("cancelled", "취소했어요.");
@@ -333,16 +367,12 @@ async function runStudyTask(input, options = {}) {
   // An empty folder, so Claude Code finds no project files or CLAUDE.md.
   const cwd = await mkdtemp(join(tmpdir(), "arch-campus-ai-"));
   try {
-    const child = spawnClaude(
-      bin,
-      studyArgs(checkedModel(options.model ?? modelForTask(input.task))),
-      {
-        cwd,
-        timeoutMs: options.timeoutMs ?? RUN_TIMEOUT_MS,
-      },
-    );
+    for (const { name, bytes } of files) await writeFile(join(cwd, name), bytes);
+    const child = spawnClaude(bin, args ?? studyArgs(checkedModel(model), systemPrompt), {
+      cwd,
+      timeoutMs,
+    });
     child.on("error", () => {});
-    const timeoutMs = options.timeoutMs ?? RUN_TIMEOUT_MS;
     const collected = collect(child, MAX_STDOUT_BYTES, timeoutMs + 10_000);
     // Cancel may have come while we were still finding claude or making the folder.
     if (options.signal?.aborted) killTree(child);
@@ -385,7 +415,6 @@ const PDF_READ_MODELS = new Set(["haiku", "sonnet"]);
  * --allowedTools entry: a bare "Read" allow rule would approve reads of any path.
  * So Claude can read the page images in the empty temp folder and nothing else.
  */
-
 function pdfReadArgs(model = "haiku") {
   if (!PDF_READ_MODELS.has(model))
     throw new RunnerError("bad_model", "읽기 모델이 올바르지 않아요.");
@@ -443,45 +472,52 @@ async function runPdfRead(input, options = {}) {
     return bytes;
   });
   const numbers = pages.map((entry) => entry?.page);
-  let prompt;
-  try {
-    prompt = buildPageImagesPrompt(numbers);
-  } catch (error) {
-    if (error instanceof PromptInputError) throw new RunnerError(error.code, error.message);
-    throw error;
-  }
+  const prompt = checkedInput(() => buildPageImagesPrompt(numbers));
 
-  const bin = options.bin ?? (await findClaude(options));
-  if (!bin) throw new RunnerError("not_installed", "Claude Code가 설치되어 있지 않아요.");
-  if (options.signal?.aborted) throw new RunnerError("cancelled", "취소했어요.");
+  return execute(
+    prompt,
+    {
+      args,
+      files: images.map((bytes, i) => ({ name: pageImageName(numbers[i]), bytes })),
+      timeoutMs: options.timeoutMs ?? PDF_RUN_TIMEOUT_MS,
+    },
+    options,
+  );
+}
 
-  const cwd = await mkdtemp(join(tmpdir(), "arch-campus-pdf-"));
-  try {
-    for (let i = 0; i < images.length; i += 1) {
-      await writeFile(join(cwd, pageImageName(numbers[i])), images[i]);
-    }
-    const timeoutMs = options.timeoutMs ?? PDF_RUN_TIMEOUT_MS;
-    const child = spawnClaude(bin, args, { cwd, timeoutMs });
-    const collected = collect(child, MAX_STDOUT_BYTES, timeoutMs + 10_000);
-    if (options.signal?.aborted) killTree(child);
-    else options.signal?.addEventListener("abort", () => killTree(child), { once: true });
-    child.stdin.end(prompt);
+/**
+ * @param {{task: string, material: string, question?: string}} input
+ * @returns {Promise<{text: string, durationMs: number|null}>}
+ */
+async function runStudyTask(input, options = {}) {
+  const prompt = checkedInput(() => buildStudyPrompt(input));
+  return execute(
+    prompt,
+    {
+      model: options.model ?? modelForTask(input.task),
+      systemPrompt: SYSTEM_PROMPT,
+      timeoutMs: options.timeoutMs ?? RUN_TIMEOUT_MS,
+    },
+    options,
+  );
+}
 
-    const { stdout, truncated } = await collected;
-    if (options.signal?.aborted) throw new RunnerError("cancelled", "취소했어요.");
-    if (truncated) throw new RunnerError("too_large", "읽은 내용이 너무 길어요.");
-    const result = parseJsonOutput(stdout);
-    if (!result) {
-      throw new RunnerError("run_failed", "Claude Code가 응답하지 않았어요.");
-    }
-    if (result.is_error || typeof result.result !== "string") throw classifyFailure(result);
-    return {
-      text: result.result,
-      durationMs: typeof result.duration_ms === "number" ? result.duration_ms : null,
-    };
-  } finally {
-    await rm(cwd, { recursive: true, force: true });
-  }
+/**
+ * Runs a complete prompt built by the arch-campus web app.
+ * @param {{prompt: string, tier?: "light"|"standard", json?: boolean}} input
+ * @returns {Promise<{text: string, durationMs: number|null}>}
+ */
+async function runPrompt(input, options = {}) {
+  const { prompt, tier, json } = checkedInput(() => checkPromptInput(input));
+  return execute(
+    prompt,
+    {
+      model: TIER_MODEL[tier],
+      systemPrompt: json ? JSON_SYSTEM_PROMPT : SYSTEM_PROMPT,
+      timeoutMs: options.timeoutMs ?? PROMPT_TIMEOUT_MS,
+    },
+    options,
+  );
 }
 
 module.exports = {
@@ -489,12 +525,20 @@ module.exports = {
   pdfReadArgs,
   runPdfRead,
   RunnerError,
+  collect,
+  killTree,
+  fromLoginShell,
+  parseJsonOutput,
   candidatePaths,
   findClaude,
   getStatus,
   startLogin,
   stopLogin,
   runStudyTask,
+  runPrompt,
+  checkedInput,
+  PROMPT_TIMEOUT_MS,
+  JSON_SYSTEM_PROMPT,
   studyArgs,
   modelForTask,
   TASK_MODEL,

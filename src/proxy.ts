@@ -40,7 +40,8 @@ export async function proxy(request: NextRequest) {
     pathname === "/terms" ||
     pathname.startsWith("/terms/") ||
     pathname === "/privacy" ||
-    pathname.startsWith("/privacy/");
+    pathname.startsWith("/privacy/") ||
+    pathname === "/plans";
   if (isAuthFreePublicPage) return response;
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -83,7 +84,11 @@ export async function proxy(request: NextRequest) {
     return redirectWithCookies(`/auth/mfa?next=${encodeURIComponent(next)}`);
   }
 
-  const isPublic = PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  // The sample-data page opens without a login on Vercel previews, never on the live site.
+  const isPreviewSample =
+    process.env.VERCEL_ENV === "preview" && pathname === "/dev/campus-preview";
+  const isPublic =
+    isPreviewSample || PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
   if (!user && !isPublic && process.env.NODE_ENV === "production") {
     const url = request.nextUrl.clone();

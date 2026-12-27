@@ -37,6 +37,7 @@ const TOOL_LABELS: Record<string, string> = {
   "pdf-ocr": "자료 문자 인식",
   "classify-material": "자료 분류",
   summarize: "자료 요약",
+  "summary-core": "핵심 요약",
   quiz: "문제 생성",
   chat: "자료 질문",
   "chat-free": "자유 질문",
@@ -57,6 +58,7 @@ const TOOL_LABELS: Record<string, string> = {
   "exam-instructions": "시험 안내 분석",
   "quiz-grade": "문제 채점",
   "quiz-verify": "문제 검수",
+  "quiz-resolve": "문제 다시 풀기",
   "summary-verify": "요약 검수",
   "lecture-transcribe": "강의 받아쓰기",
   "lecture-notes": "강의 정리",
@@ -69,7 +71,33 @@ export function readMonthlyBudgetUsd(raw = process.env.AI_MONTHLY_BUDGET_USD): n
   return parsed;
 }
 
-/** 요청 하나가 시작되기 전에 잡아두는 보수적 예상 비용. 실제 비용 기록 시 자동 정산된다. */
+/**
+ * 작업별 요청 하나에 미리 잡아두는 예상 비용(USD). 실제 비용이 기록되면 오래된 예약부터 정산되고,
+ * 남은 예약은 30분 뒤 만료된다. 측정 원가(docs/audit/2026-12-18-model-refresh.md, 질문 약 $0.0014,
+ * 문제 10개 약 $0.02, 20쪽 자료 약 $0.04, 도우미 약 $0.06)의 2~5배로 잡았다.
+ * 너무 작으면 동시 요청이 상한을 넘고, 너무 크면 남은 예약 때문에 상한 전에 막힌다.
+ */
+export const AI_RESERVE_USD = {
+  chat: 0.01,
+  small: 0.01,
+  grade: 0.03,
+  quiz: 0.05,
+  summary: 0.1,
+  calendar: 0.1,
+  wizard: 0.15,
+  material: 0.2,
+  exam: 0.25,
+} as const;
+
+/** 받아쓰기(분당 약 $0.0035) + 정리 몫. 받아쓴 글만 다시 정리하면 정리 몫만 잡는다. */
+export function lectureReserveUsd(durationSeconds: number | null, transcribe: boolean): number {
+  const notes = 0.03;
+  if (!transcribe) return notes;
+  const minutes = Math.ceil(Math.max(0, Number(durationSeconds) || 0) / 60);
+  return Math.min(10, notes + Math.max(1, minutes) * 0.004);
+}
+
+/** 작업을 지정하지 않은 요청의 예약액. 실제 비용 기록 시 자동 정산된다. */
 export function readAiRequestReserveUsd(raw = process.env.AI_REQUEST_RESERVE_USD): number {
   if (!raw?.trim()) return 0.1;
   const parsed = Number(raw);

@@ -1,12 +1,17 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
+import { lectureReserveUsd } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import {
   claimLectureForProcessing,
+  claimLectureTranscription,
   getLectureMinutesUsage,
   getLectureRow,
   LECTURE_AUDIO_BUCKET,
+  type LectureMinutesUsage,
 } from "@/lib/data/lecture-recordings";
+import { usesTranscriptAllowance } from "@/lib/lecture-recording";
+import { claimPlanUsage, type QuotaClaim } from "@/lib/plan-quota";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { processLectureRecording } from "@/lib/services/lecture-recording";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -20,6 +25,21 @@ const Body = z
     reorganize: z.boolean().default(false),
   })
   .strict();
+
+function minutesLimitResponse(usage: LectureMinutesUsage) {
+  return NextResponse.json(
+    {
+      ok: false,
+      kind: "lecture-minutes",
+      error:
+        usage.limitMinutes === 0
+          ? "지금 요금제에는 녹음 파일 받아쓰기가 없어요. 받아쓴 글(txt)을 올리면 정리해 드려요."
+          : `이번 달 받아쓰기 ${usage.limitMinutes}분 중 ${usage.usedMinutes}분을 썼어요. 실시간 받아쓰기로 정리하거나 다음 달에 이용해 주세요.`,
+      usage,
+    },
+    { status: 429 },
+  );
+}
 
 /**
  * Starts transcription + organizing in the background. A recording that already has
@@ -69,28 +89,64 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         { status: 409 },
       );
     }
-    const usage = await getLectureMinutesUsage(ownerId);
-    if (Math.ceil(row.duration_seconds / 60) > usage.remainingMinutes) {
-      return NextResponse.json(
-        {
-          ok: false,
-          kind: "lecture-minutes",
-          error: `이번 달 받아쓰기 ${usage.limitMinutes}분 중 ${usage.usedMinutes}분을 썼어요. 실시간 받아쓰기로 정리하거나 다음 달에 이용해 주세요.`,
-          usage,
-        },
-        { status: 429 },
-      );
+  }
+
+  // Turn away a recording that cannot fit before holding AI budget for it. The locked claim
+  // below stays the real check (this read can race with another start).
+  if (!hasTranscript) {
+    const usage = await getLectureMinutesUsage(ownerId, new Date(), id.data);
+    if (Math.ceil((row.duration_seconds ?? 0) / 60) > usage.remainingMinutes) {
+      return minutesLimitResponse(usage);
     }
   }
 
-  const blocked = await guardRateLimit("ai", ownerId);
+  const blocked = await guardRateLimit("ai", ownerId, {
+    aiReserveUsd: lectureReserveUsd(row.duration_seconds, !hasTranscript),
+  });
   if (blocked) return blocked;
 
-  const claimedAt = await claimLectureForProcessing(ownerId, id.data, {
-    allowReady: body.data.reorganize && hasTranscript,
-  });
-  if (!claimedAt) return NextResponse.json({ ok: true, alreadyRunning: true });
+  let claim: QuotaClaim | null = null;
+  let claimedAt: string | null;
+  if (hasTranscript) {
+    // Text step only: no transcription minutes are used. Notes for a transcript the student
+    // brought, and a re-run, count as one organised transcript; finishing a paid transcription
+    // whose notes failed does not.
+    if (
+      usesTranscriptAllowance({
+        live: row.transcript_source === "live",
+        reorganize: body.data.reorganize,
+        errorMessage: row.error_message,
+      })
+    ) {
+      const quota = await claimPlanUsage(ownerId, [{ meter: "transcript" }]);
+      if (!quota.ok) return quota.response;
+      claim = quota.claim;
+    }
+    claimedAt = await claimLectureForProcessing(ownerId, id.data, {
+      allowReady: body.data.reorganize,
+    }).catch(async (error: unknown) => {
+      await claim?.release();
+      throw error;
+    });
+  } else {
+    // Minutes check and claim happen under one per-user lock (0065).
+    const minutes = await claimLectureTranscription(ownerId, id.data);
+    if (minutes.kind === "limit") return minutesLimitResponse(minutes.usage);
+    claimedAt = minutes.kind === "claimed" ? minutes.claimedAt : null;
+  }
+  if (!claimedAt) {
+    await claim?.release();
+    return NextResponse.json({ ok: true, alreadyRunning: true });
+  }
 
-  after(() => processLectureRecording({ ownerId, recordingId: id.data, claimedAt }));
+  const runClaimedAt = claimedAt;
+  after(async () => {
+    const organized = await processLectureRecording({
+      ownerId,
+      recordingId: id.data,
+      claimedAt: runClaimedAt,
+    });
+    if (!organized) await claim?.release();
+  });
   return NextResponse.json({ ok: true });
 }

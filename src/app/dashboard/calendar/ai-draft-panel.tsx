@@ -8,9 +8,32 @@ import {
   useRef,
   useState,
 } from "react";
+import plain from "@/components/plain.module.css";
+import { SoftLoader } from "@/components/soft-loader";
+import form from "@/components/tool-form.module.css";
 import { validateEventRange } from "@/lib/calendar-event-time";
+import {
+  type CalendarRepeatFrequency,
+  calendarRepeatEndDates,
+  calendarRepeatLabels,
+} from "@/lib/calendar-repetition";
+import { clientErrorMessage } from "@/lib/client-error";
+import {
+  draftStartsAtForSave,
+  normalizeRepeat,
+  REMINDER_LABELS,
+  repeatSummary,
+  weekDayPick,
+} from "@/lib/event-parse";
 import { useSpeechInput } from "@/lib/hooks/use-speech-input";
-import { dateKeyToDayNumber, kstDateKey, kstParts, kstTimeLabel } from "@/lib/kst";
+import {
+  addDaysToDateKey,
+  dateKeyToDayNumber,
+  kstDateKey,
+  kstDateKeyToIso,
+  kstParts,
+  kstTimeLabel,
+} from "@/lib/kst";
 import type { CourseOption } from "./calendar-board";
 
 type Kind = "exam" | "assignment" | "presentation" | "etc";
@@ -24,6 +47,14 @@ interface Draft {
   all_day: boolean;
   weight_percent: number | null;
   notes: string | null;
+  location: string | null;
+  repeat: { frequency: CalendarRepeatFrequency; until: string } | null;
+  reminder_minutes: number | null;
+  /** Only the week was given ("다음 주 술약속"): the user still has to pick the day. */
+  week_only: boolean;
+  /** HH:MM named with a week-only draft, applied once the day is picked. */
+  week_time: string | null;
+  week_end_time: string | null;
   confidence: number;
   course_id: string | null;
   selected: boolean;
@@ -37,14 +68,7 @@ const KIND_CAPTION: Record<Kind, string> = {
   etc: "기타",
 };
 
-// kind별 좌측 bar 색 — calendar-board KIND_FALLBACK_COLOR와 일치.
-// 도트가 아니라 카드 좌측 4px vertical bar로 변환 (§10 우회).
-const KIND_BAR_COLOR: Record<Kind, string> = {
-  exam: "#e0445e", // coral
-  assignment: "#cca06b", // mustard
-  presentation: "#7aa6d6", // cobalt
-  etc: "#a08bc4", // mauve
-};
+const WEEKDAY_SHORT = ["일", "월", "화", "수", "목", "금", "토"];
 
 export interface DraftSaveResult {
   startsAt: string;
@@ -57,6 +81,7 @@ export function EventAIDraftPanel({
   busy: saving,
   setBusy,
   onClose,
+  onDirtyChange,
   onDone,
   onSwitchToManual,
 }: {
@@ -64,6 +89,8 @@ export function EventAIDraftPanel({
   busy: boolean;
   setBusy: (busy: boolean) => void;
   onClose: () => void;
+  /** Tells the sheet whether closing it would lose something. */
+  onDirtyChange?: (dirty: boolean) => void;
   onDone: (result: DraftSaveResult) => void;
   onSwitchToManual: () => void;
 }) {
@@ -74,6 +101,10 @@ export function EventAIDraftPanel({
   const [savedCount, setSavedCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const dirty = Boolean(text.trim()) || drafts.length > 0;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
   const reviewTitleRef = useRef<HTMLHeadingElement>(null);
   const parseRequest = useRef<AbortController | null>(null);
   const busy = parsing || saving;
@@ -130,23 +161,37 @@ export function EventAIDraftPanel({
         setError(json.error ?? "정리에 실패했어요");
         return;
       }
-      const arr = (json.events as Omit<Draft, "selected" | "course_id" | "editorId">[]) ?? [];
+      const arr =
+        (json.events as Partial<Omit<Draft, "selected" | "course_id" | "editorId">>[]) ?? [];
       if (arr.length === 0) {
         setError("일정으로 보이는 내용을 못 찾았어요");
         return;
       }
       setDrafts(
         arr.map((d) => ({
-          ...d,
+          title: d.title ?? "",
+          kind: d.kind ?? "etc",
+          starts_at: d.starts_at ?? "",
+          ends_at: d.ends_at ?? null,
+          all_day: d.all_day ?? true,
+          weight_percent: d.weight_percent ?? null,
+          notes: d.notes ?? null,
+          location: d.location ?? null,
+          repeat: d.repeat ?? null,
+          reminder_minutes: d.reminder_minutes ?? null,
+          week_only: d.week_only ?? false,
+          week_time: d.week_time ?? null,
+          week_end_time: d.week_end_time ?? null,
+          confidence: d.confidence ?? 0.5,
           editorId: crypto.randomUUID(),
-          course_id: guessCourseId(d.title, courses),
+          course_id: guessCourseId(d.title ?? "", courses),
           selected: true,
         })),
       );
       setPhase("review");
     } catch (e) {
       if (!controller.signal.aborted) {
-        setError(e instanceof Error ? e.message : "네트워크 오류");
+        setError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
       }
     } finally {
       if (!controller.signal.aborted) setParsing(false);
@@ -159,12 +204,14 @@ export function EventAIDraftPanel({
     if (picked.length === 0) return;
 
     for (const draft of picked) {
-      const problem = draft.title.trim()
-        ? validateEventRange(draft.starts_at, draft.ends_at, { allowDateOnly: false })
-        : "제목을 적어주세요.";
+      const problem = !draft.title.trim()
+        ? "제목을 적어주세요."
+        : draft.week_only
+          ? "요일을 골라 주세요."
+          : validateEventRange(draft.starts_at, draft.ends_at, { allowDateOnly: false });
       if (problem) {
         setExpandedId(draft.editorId);
-        setError(`"${draft.title || "이름 없음"}" · ${problem}`);
+        setError(`"${draft.title || "이름 없음"}" ${problem}`);
         return;
       }
     }
@@ -183,12 +230,16 @@ export function EventAIDraftPanel({
               request_id: draft.editorId,
               course_id: draft.course_id,
               kind: draft.kind,
-              title: draft.title,
+              title: draft.title.trim(),
               notes: draft.notes,
-              starts_at: new Date(draft.starts_at).toISOString(),
+              starts_at: draftStartsAtForSave(draft.starts_at, draft.all_day),
               ends_at: draft.ends_at ? new Date(draft.ends_at).toISOString() : null,
               all_day: draft.all_day,
-              weight_percent: draft.weight_percent,
+              // A grade weight belongs to one event, not to every repeat.
+              weight_percent: draft.repeat ? null : draft.weight_percent,
+              location: draft.location?.trim() || null,
+              reminder_minutes: draft.reminder_minutes,
+              ...(draft.repeat ? { repeat: draft.repeat } : {}),
             }),
           });
           const json = await response.json();
@@ -226,7 +277,19 @@ export function EventAIDraftPanel({
 
   function updateDraft(id: string, patch: Partial<Draft>) {
     setDrafts((previous) =>
-      previous.map((draft) => (draft.editorId === id ? { ...draft, ...patch } : draft)),
+      previous.map((draft) => {
+        if (draft.editorId !== id) return draft;
+        const next = { ...draft, ...patch };
+        // A new first date moves the valid range of the repeat's end date with it.
+        if (patch.starts_at && next.repeat && Number.isFinite(Date.parse(next.starts_at))) {
+          const startKey = kstDateKey(next.starts_at);
+          next.repeat =
+            normalizeRepeat(next.repeat, startKey) ??
+            normalizeRepeat({ frequency: next.repeat.frequency, until: null }, startKey) ??
+            next.repeat;
+        }
+        return next;
+      }),
     );
   }
 
@@ -247,7 +310,7 @@ export function EventAIDraftPanel({
           disabled={busy}
           aria-label="닫기"
           title="닫기"
-          className="absolute right-3 top-3 z-10 inline-flex h-7 w-7 items-center justify-center rounded-lg text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
+          className="absolute right-1.5 top-1.5 z-10 inline-flex h-11 w-11 items-center justify-center rounded-[16px] text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
         >
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
             <title>아이콘</title>
@@ -266,18 +329,13 @@ export function EventAIDraftPanel({
             ref={reviewTitleRef}
             tabIndex={-1}
             className="pr-10 text-[20px] leading-[1.25] wght-700 text-[var(--color-apple-ink)] sm:text-[22px]"
-            style={{ letterSpacing: "-0.018em" }}
           >
             일정을 확인하고 추가하세요
           </h3>
-          <p
-            className="mt-1.5 text-[13px] wght-450 text-[var(--color-apple-muted)]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
+          <p className="mt-1.5 text-[16px] wght-450 text-[var(--color-apple-muted)]">
             <span className="tabular-nums wght-560 text-[var(--color-apple-ink)]">
-              {savedCount > 0 ? `${savedCount}개 추가됨` : `후보 ${drafts.length}개`}
-            </span>
-            <span className="mx-1.5 text-[var(--color-apple-hairline)]">·</span>
+              {savedCount > 0 ? `${savedCount}개 추가됨,` : `후보 ${drafts.length}개,`}
+            </span>{" "}
             <span className="tabular-nums wght-560 text-[var(--color-apple-action)]">
               {selectedCount}개 선택됨
             </span>
@@ -307,7 +365,7 @@ export function EventAIDraftPanel({
           {error && (
             <p
               role="alert"
-              className="mt-4 rounded-[8px] bg-[var(--color-urgent-soft)] px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent-strong)]"
+              className="mt-4 rounded-[16px] bg-[var(--color-urgent-soft)] px-3 py-2 text-[15px] wght-560 text-[var(--color-urgent-strong)]"
             >
               {error}
             </p>
@@ -324,8 +382,7 @@ export function EventAIDraftPanel({
                   setError(null);
                 }}
                 disabled={busy}
-                className="rounded-[8px] px-3 py-2 text-[13px] wght-560 text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] disabled:opacity-50"
-                style={{ letterSpacing: "-0.012em" }}
+                className="rounded-[16px] px-3 py-2 text-[16px] wght-560 text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] disabled:opacity-50"
               >
                 다시 적기
               </button>
@@ -334,8 +391,7 @@ export function EventAIDraftPanel({
               type="button"
               onClick={handleConfirm}
               disabled={busy || selectedCount === 0}
-              className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-[10px] bg-[var(--color-apple-action)] px-4 py-2.5 text-[13.5px] wght-620 text-on-accent transition-colors hover:bg-[var(--color-apple-action-hover)] disabled:opacity-40"
-              style={{ letterSpacing: "-0.012em" }}
+              className={`${plain.main} ml-auto`}
             >
               {busy ? (
                 <>
@@ -361,7 +417,7 @@ export function EventAIDraftPanel({
         onClick={onClose}
         aria-label="닫기"
         title="닫기"
-        className="absolute right-3 top-3 z-10 inline-flex h-7 w-7 items-center justify-center rounded-lg text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
+        className="absolute right-1.5 top-1.5 z-10 inline-flex h-11 w-11 items-center justify-center rounded-[16px] text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
       >
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
           <title>아이콘</title>
@@ -377,30 +433,18 @@ export function EventAIDraftPanel({
       <div className="flex flex-col px-5 pb-5 pt-6 sm:px-6">
         {/* 헤더 — Cron 톤. eyebrow X. 작은 sparkle 아이콘 + 큰 한 줄. */}
         <div className="flex items-center gap-2">
-          <span
-            aria-hidden
-            className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[var(--color-apple-action-soft)] text-[var(--color-apple-action)]"
-          >
-            <SparkleIcon />
-          </span>
-          <h3
-            className="text-[20px] leading-[1.25] wght-700 text-[var(--color-apple-ink)] sm:text-[22px]"
-            style={{ letterSpacing: "-0.018em" }}
-          >
+          <h3 className="text-[20px] leading-[1.25] wght-700 text-[var(--color-apple-ink)] sm:text-[22px]">
             문장으로 일정 추가
           </h3>
         </div>
-        <p
-          className="mt-1.5 pl-8 text-[13px] wght-450 text-[var(--color-apple-muted)]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
-          한 줄에 일정 하나씩 적으면 날짜와 시간을 찾아드려요.
+        <p className="mt-1.5 text-[16px] wght-450 text-[var(--color-apple-muted)]">
+          한 줄에 일정 하나씩 적으면 날짜와 시간을 찾아요.
         </p>
 
         {/* textarea 그릇 — 12px rounded + border + focus-within cobalt ring + 패딩.
             placeholder가 곧 라벨 역할인 borderless 톤은 사용자가 비어있다고 화남 → 명시적 그릇.
             우측 하단에 mic 버튼 — 한국어 받아쓰기. 지원 안 되는 브라우저에선 자체적으로 안 보임. */}
-        <div className="mt-4 flex flex-col rounded-[12px] border border-[var(--color-apple-hairline)] bg-white px-4 py-3 transition-all duration-150 focus-within:border-[var(--color-apple-action)] focus-within:shadow-[0_0_0_3px_rgba(0,113,227,0.15)]">
+        <div className="mt-4 flex flex-col rounded-[20px] bg-group px-4 py-3 transition-all duration-150 focus-within:border-[var(--color-apple-action)]">
           <textarea
             aria-label="일정 문장"
             value={text}
@@ -410,18 +454,16 @@ export function EventAIDraftPanel({
             readOnly={busy}
             placeholder={EXAMPLE_PLACEHOLDER}
             className="w-full resize-none border-0 bg-transparent p-0 text-base leading-[1.55] wght-450 text-[var(--color-apple-ink)] outline-none placeholder:text-[var(--color-apple-muted)]"
-            style={{ letterSpacing: "-0.012em" }}
           />
           {/* interim 미리보기 + mic 버튼. interim은 회색 italic으로 "지금 듣고 있어요" 느낌만. */}
           {(speech.supported || speech.interim) && (
             <div className="mt-2 flex items-end justify-between gap-3">
               <p
-                className={`min-h-[16px] flex-1 text-[12.5px] italic wght-450 ${
+                className={`min-h-[16px] flex-1 text-[14px] italic wght-450 ${
                   speech.listening
                     ? "text-[var(--color-apple-action)]"
                     : "text-[var(--color-apple-muted)]/60"
                 }`}
-                style={{ letterSpacing: "-0.012em" }}
                 aria-live="polite"
               >
                 {speech.listening ? (speech.interim ? `“${speech.interim}”` : "듣고 있어요…") : ""}
@@ -435,8 +477,8 @@ export function EventAIDraftPanel({
                   aria-label={speech.listening ? "음성 입력 중지" : "음성 입력 시작"}
                   className={
                     speech.listening
-                      ? "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--color-urgent)] text-white shadow-[0_2px_8px_-2px_rgba(255,69,58,0.6)] transition-all duration-150 hover:scale-105"
-                      : "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--color-apple-hairline)] bg-white text-[var(--color-apple-muted)] transition-all duration-150 hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-action)]"
+                      ? "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[16px] bg-[var(--color-urgent)] text-white transition-all duration-150 hover:scale-105"
+                      : "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[16px] bg-group text-[var(--color-apple-muted)] transition-all duration-150 hover:text-[var(--color-apple-action)]"
                   }
                 >
                   <MicIcon active={speech.listening} />
@@ -448,7 +490,7 @@ export function EventAIDraftPanel({
 
         {/* 예시 칩 — 클릭 가능. 학습 어포던스를 미세 라벨로 분명히. */}
         <div className="mt-4 flex flex-col gap-2">
-          <p className="text-[11px] wght-560 text-[var(--color-apple-muted)]">눌러서 채우기</p>
+          <p className="text-[15px] wght-560 text-[var(--color-apple-muted)]">눌러서 채우기</p>
           <div className="flex flex-wrap gap-1.5">
             {EXAMPLES.map((ex) => (
               <button
@@ -464,8 +506,7 @@ export function EventAIDraftPanel({
                     return `${cur}\n${ex}`;
                   })
                 }
-                className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-apple-hairline)] bg-white px-3 py-1.5 text-[12.5px] wght-450 text-[var(--color-apple-ink)] transition-all duration-150 hover:-translate-y-px hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-action)] hover:shadow-[0_1px_2px_rgba(0,113,227,0.12)] active:translate-y-0 active:scale-[0.98]"
-                style={{ letterSpacing: "-0.012em" }}
+                className={plain.button}
               >
                 <PlusIcon />
                 <span>{ex}</span>
@@ -477,7 +518,7 @@ export function EventAIDraftPanel({
         {error && (
           <p
             role="alert"
-            className="mt-4 rounded-[8px] bg-[var(--color-urgent-soft)] px-3 py-2 text-[12px] wght-560 text-[var(--color-urgent-strong)]"
+            className="mt-4 rounded-[16px] bg-[var(--color-urgent-soft)] px-3 py-2 text-[15px] wght-560 text-[var(--color-urgent-strong)]"
           >
             {error}
           </p>
@@ -489,8 +530,7 @@ export function EventAIDraftPanel({
             type="button"
             onClick={onSwitchToManual}
             disabled={busy}
-            className="rounded-[8px] px-3 py-2 text-[13px] wght-560 text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] disabled:opacity-50"
-            style={{ letterSpacing: "-0.012em" }}
+            className="rounded-[16px] px-3 py-2 text-[16px] wght-560 text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] disabled:opacity-50"
           >
             직접 적기
           </button>
@@ -498,8 +538,7 @@ export function EventAIDraftPanel({
             type="button"
             onClick={handleParse}
             disabled={busy || !trimmedReady}
-            className="inline-flex items-center gap-2 rounded-[10px] bg-[var(--color-apple-action)] px-4 py-2.5 text-[13.5px] wght-620 text-on-accent shadow-[0_1px_2px_rgba(0,0,0,0.06),0_4px_12px_-4px_rgba(0,113,227,0.32)] transition-all duration-200 hover:bg-[var(--color-apple-action-hover)] hover:shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_20px_-4px_rgba(0,113,227,0.42)] active:scale-[0.98] disabled:opacity-40 disabled:shadow-none disabled:hover:bg-[var(--color-apple-action)]"
-            style={{ letterSpacing: "-0.012em" }}
+            className={plain.main}
           >
             {busy ? (
               <>
@@ -534,60 +573,65 @@ function DraftCard({
   onRemove: () => void;
 }) {
   const lowConfidence = draft.confidence < 0.75;
+  // The only doubt about a week-only draft was its day; once the student picks it, the
+  // "확인 필요" badge has nothing left to ask.
+  const pickDay = (dateKey: string) => ({
+    ...weekDayPick(dateKey, draft.week_time, draft.week_end_time),
+    confidence: Math.max(draft.confidence, 0.75),
+  });
   const courseName = courses.find((c) => c.id === draft.course_id)?.name;
-  const barColor = KIND_BAR_COLOR[draft.kind];
 
   const dDay = computeDDay(draft.starts_at);
   const dDayColor =
     dDay.tone === "urgent"
       ? "var(--color-urgent)"
       : dDay.tone === "warm"
-        ? barColor
+        ? "var(--color-apple-ink)"
         : "var(--color-apple-muted)";
 
-  const meta = formatMetaLine(draft.starts_at, draft.ends_at, draft.all_day);
+  const meta = draft.week_only
+    ? `${formatWeekLine(draft.starts_at)}${draft.week_time ? ` ${draft.week_time}` : ""}`
+    : formatMetaLine(draft.starts_at, draft.ends_at, draft.all_day);
+  const extras = [
+    draft.location,
+    draft.repeat ? repeatSummary(draft.repeat) : null,
+    draft.reminder_minutes != null ? (REMINDER_LABELS[draft.reminder_minutes] ?? null) : null,
+  ].filter(Boolean);
 
   return (
     <li
-      className={`group relative rounded-[12px] border bg-white transition-all duration-150 ${
+      className={`group relative rounded-[12px] bg-group transition-all duration-150 ${
         draft.selected
           ? "border-[var(--color-apple-action)] shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,113,227,0.28)]"
           : "border-[var(--color-apple-hairline-soft)] opacity-45 shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:opacity-70"
       } hover:-translate-y-px`}
     >
-      {/* 좌측 4px kind color bar — §10 도트 우회. 카드 라운드와 같은 모양. */}
-      <span
-        aria-hidden
-        className="absolute left-0 top-0 bottom-0 w-[4px] rounded-l-[12px] transition-opacity"
-        style={{
-          backgroundColor: barColor,
-          opacity: draft.selected ? 1 : 0.3,
-        }}
-      />
-
       <div className="flex items-start py-1 pl-1.5 pr-1.5">
         <button
           type="button"
           onClick={onToggle}
           aria-pressed={draft.selected}
-          className="min-w-0 flex-1 rounded-lg px-2.5 py-2 text-left"
+          className="min-w-0 flex-1 rounded-[16px] px-2.5 py-2 text-left"
         >
           <span className="flex flex-wrap items-baseline gap-x-2">
-            <span className="text-[15px] wght-700 text-[var(--color-apple-ink)] [overflow-wrap:anywhere]">
+            <span className="text-[16px] wght-700 text-[var(--color-apple-ink)] [overflow-wrap:anywhere]">
               {draft.title || "이름 없음"}
             </span>
-            {lowConfidence && (
-              <span className="text-[11px] wght-560 text-[var(--color-apple-muted)]">
+            {lowConfidence && !draft.week_only && (
+              <span className="text-[15px] wght-560 text-[var(--color-apple-muted)]">
                 확인 필요
               </span>
             )}
           </span>
-          <span className="mt-1 block text-[12.5px] wght-450 text-[var(--color-apple-muted)]">
-            <span className="tabular-nums">{meta}</span>
-            <span className="mx-1.5">·</span>
-            <span>{KIND_CAPTION[draft.kind]}</span>
-            {courseName && <span> · {courseName}</span>}
+          <span className="mt-1 block text-[15px] wght-450 text-[var(--color-apple-muted)]">
+            <span className="tabular-nums">{meta}</span> <span>{KIND_CAPTION[draft.kind]}</span>
+            {courseName && <span>, {courseName}</span>}
           </span>
+          {extras.length > 0 && (
+            <span className="mt-0.5 block text-[15px] wght-450 text-[var(--color-apple-muted)] [overflow-wrap:anywhere]">
+              {extras.join(", ")}
+            </span>
+          )}
         </button>
 
         <div className="flex shrink-0 flex-col items-end">
@@ -617,17 +661,24 @@ function DraftCard({
               </svg>
             </CardIconButton>
           </div>
-          {dDay.label && (
-            <span className="px-2 text-[13px] tabular-nums wght-700" style={{ color: dDayColor }}>
+          {dDay.label && !draft.week_only && (
+            <span className="px-2 text-[16px] tabular-nums wght-700" style={{ color: dDayColor }}>
               {dDay.label}
             </span>
           )}
         </div>
       </div>
 
+      {draft.week_only && (
+        <WeekdayPicker
+          weekStart={kstDateKey(draft.starts_at)}
+          onPick={(dateKey) => onChange(pickDay(dateKey))}
+        />
+      )}
+
       {/* 인라인 편집 트레이 — explicit expand. focus-within implicit 폐기. */}
       {expanded && (
-        <div className="relative z-[2] flex flex-col gap-3 border-t border-[var(--color-apple-hairline-soft)] px-4 py-3 pl-5">
+        <div className="relative z-[2] flex flex-col gap-3 border-t border-[var(--color-apple-hairline-soft)] px-4 py-3">
           {/* 제목 인라인 편집 */}
           <FieldRow label="제목">
             <input
@@ -635,8 +686,7 @@ function DraftCard({
               value={draft.title}
               maxLength={120}
               onChange={(e) => onChange({ title: e.target.value })}
-              className="w-full rounded-[6px] border border-[var(--color-apple-hairline)] bg-white px-2.5 py-1.5 text-base wght-560 text-[var(--color-apple-ink)] outline-none transition-colors focus:border-[var(--color-apple-action)]"
-              style={{ letterSpacing: "-0.012em" }}
+              className={`${form.field} w-full`}
             />
           </FieldRow>
           <div className="grid gap-3">
@@ -644,8 +694,16 @@ function DraftCard({
               <input
                 type={draft.all_day ? "date" : "datetime-local"}
                 value={eventTimeInputValue(draft.starts_at, draft.all_day)}
-                onChange={(e) => onChange({ starts_at: kstInputToIso(e.target.value, "00:00") })}
-                className="w-full rounded-[6px] border border-[var(--color-apple-hairline)] bg-white px-2.5 py-1.5 text-base tabular-nums text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)]"
+                onChange={(e) => {
+                  const value = e.target.value;
+                  // Typing a date for a week-only draft is the same as picking that day.
+                  if (draft.week_only && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+                    onChange(pickDay(value));
+                    return;
+                  }
+                  onChange({ starts_at: kstInputToIso(value, "09:00"), week_only: false });
+                }}
+                className={`${form.field} w-full`}
               />
             </FieldRow>
             <FieldRow label="종료 (선택)">
@@ -655,16 +713,66 @@ function DraftCard({
                 onChange={(e) =>
                   onChange({ ends_at: kstInputToIso(e.target.value, "23:59") || null })
                 }
-                className="w-full rounded-[6px] border border-[var(--color-apple-hairline)] bg-white px-2.5 py-1.5 text-base tabular-nums text-[var(--color-apple-ink)] outline-none focus:border-[var(--color-apple-action)]"
+                className={`${form.field} w-full`}
               />
             </FieldRow>
+            <FieldRow label="장소 (선택)">
+              <input
+                type="text"
+                value={draft.location ?? ""}
+                maxLength={200}
+                onChange={(e) => onChange({ location: e.target.value || null })}
+                className={`${form.field} w-full`}
+              />
+            </FieldRow>
+            <FieldRow label="알림">
+              <select
+                value={draft.reminder_minutes ?? ""}
+                onChange={(e) =>
+                  onChange({
+                    reminder_minutes: e.target.value === "" ? null : Number(e.target.value),
+                  })
+                }
+                className={`${form.field} w-full`}
+              >
+                <option value="">알림 없음</option>
+                {Object.entries(REMINDER_LABELS).map(([minutes, label]) => (
+                  <option key={minutes} value={minutes}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </FieldRow>
+            {draft.repeat && (
+              <FieldRow label={`${calendarRepeatLabels[draft.repeat.frequency]} 반복 끝나는 날`}>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="date"
+                    value={draft.repeat.until}
+                    {...repeatUntilBounds(draft)}
+                    onChange={(e) => {
+                      const repeat = draft.repeat;
+                      if (repeat && e.target.value)
+                        onChange({ repeat: { ...repeat, until: e.target.value } });
+                    }}
+                    className={`${form.field} min-w-0 flex-1`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => onChange({ repeat: null })}
+                    className="min-h-11 shrink-0 rounded-[16px] px-2.5 text-[16px] wght-560 text-[var(--color-apple-action)]"
+                  >
+                    반복 빼기
+                  </button>
+                </div>
+              </FieldRow>
+            )}
             {courses.length > 0 && (
               <FieldRow label="강의">
                 <select
                   value={draft.course_id ?? ""}
                   onChange={(e) => onChange({ course_id: e.target.value || null })}
-                  className="w-full rounded-[6px] border border-[var(--color-apple-hairline)] bg-white px-2.5 py-1.5 text-[12.5px] wght-450 text-[var(--color-apple-ink)] outline-none transition-colors focus:border-[var(--color-apple-action)]"
-                  style={{ letterSpacing: "-0.012em" }}
+                  className={`${form.field} w-full`}
                 >
                   <option value="">강의 없음</option>
                   {courses.map((c) => (
@@ -682,12 +790,58 @@ function DraftCard({
   );
 }
 
+function repeatUntilBounds(draft: Draft): { min?: string; max?: string } {
+  if (!draft.repeat || !Number.isFinite(Date.parse(draft.starts_at))) return {};
+  const { min, max } = calendarRepeatEndDates(kstDateKey(draft.starts_at), draft.repeat.frequency);
+  return { min, max };
+}
+
+/** Day chips for a draft that only named a week; one tap fixes the date. */
+function WeekdayPicker({
+  weekStart,
+  onPick,
+}: {
+  weekStart: string;
+  onPick: (dateKey: string) => void;
+}) {
+  const todayKey = kstDateKey(new Date());
+  const days = Array.from({ length: 7 }, (_, index) => addDaysToDateKey(weekStart, index));
+  return (
+    <div className="border-t border-[var(--color-apple-hairline-soft)] px-4 py-3">
+      <p className="text-[15px] wght-560 text-[var(--color-apple-ink)]">요일을 골라 주세요</p>
+      <div className="mt-2 grid grid-cols-7 gap-1">
+        {days.map((key) => {
+          const { day, weekday } = kstParts(kstDateKeyToIso(key, "12:00"));
+          const past = key < todayKey;
+          return (
+            <button
+              key={key}
+              type="button"
+              disabled={past}
+              onClick={() => onPick(key)}
+              aria-label={`${formatDateKey(key)}로 정하기`}
+              className={plain.button}
+            >
+              <span
+                className={`text-[13px] wght-560 ${weekday === 0 ? "text-[var(--color-urgent-strong)]" : "text-[var(--color-apple-muted)]"}`}
+              >
+                {WEEKDAY_SHORT[weekday]}
+              </span>
+              <span className="text-[16px] tabular-nums wght-620">{day}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 /** 인라인 편집 라벨. */
 function FieldRow({ label, children }: { label: string; children: React.ReactNode }) {
   const controlId = useId();
   return (
     <label htmlFor={controlId} className="flex flex-1 flex-col gap-1">
-      <span className="text-[10.5px] wght-560 text-[var(--color-apple-muted)]">{label}</span>
+      <span className="text-[15px] wght-560 text-[var(--color-apple-muted)]">{label}</span>
       {isValidElement(children)
         ? cloneElement(children as ReactElement<{ id?: string }>, { id: controlId })
         : children}
@@ -713,7 +867,7 @@ function CardIconButton({
       onClick={onClick}
       aria-label={ariaLabel}
       title={ariaLabel}
-      className={`inline-flex size-11 items-center justify-center rounded-lg sm:size-9 text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] ${
+      className={`inline-flex size-11 items-center justify-center rounded-lg text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)] ${
         destructive
           ? "hover:bg-[var(--color-urgent-soft)] hover:text-[var(--color-urgent-strong)]"
           : ""
@@ -721,18 +875,6 @@ function CardIconButton({
     >
       {children}
     </button>
-  );
-}
-
-function SparkleIcon() {
-  return (
-    <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden>
-      <title>아이콘</title>
-      <path
-        d="M7 1.5l1.4 3.6L12 6.5l-3.6 1.4L7 11.5 5.6 7.9 2 6.5l3.6-1.4L7 1.5z"
-        fill="currentColor"
-      />
-    </svg>
   );
 }
 
@@ -778,20 +920,7 @@ function MicIcon({ active }: { active: boolean }) {
 }
 
 function Spinner() {
-  return (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 16 16"
-      fill="none"
-      aria-hidden
-      className="animate-spin"
-    >
-      <title>아이콘</title>
-      <circle cx="8" cy="8" r="6" stroke="currentColor" strokeOpacity="0.3" strokeWidth="2" />
-      <path d="M14 8a6 6 0 0 0-6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
+  return <SoftLoader size={13} />;
 }
 
 /** 자유 문장에 "글로컬 영어" 같은 강의명이 포함되면 자동 매칭. */
@@ -826,6 +955,20 @@ function computeDDay(iso: string): { label: string; tone: "urgent" | "warm" | "m
   return { label: `D-${days}`, tone };
 }
 
+function formatDateKey(dateKey: string): string {
+  const { month, day, weekday } = kstParts(kstDateKeyToIso(dateKey, "12:00"));
+  return `${month}월 ${day}일 ${WEEKDAY_SHORT[weekday]}요일`;
+}
+
+function formatWeekLine(startsAt: string): string {
+  if (!Number.isFinite(Date.parse(startsAt))) return "요일 미정";
+  const start = kstDateKey(startsAt);
+  const a = kstParts(kstDateKeyToIso(start, "12:00"));
+  const b = kstParts(kstDateKeyToIso(addDaysToDateKey(start, 6), "12:00"));
+  const end = a.month === b.month ? `${b.day}일` : `${b.month}월 ${b.day}일`;
+  return `${a.month}월 ${a.day}일 ~ ${end} 중, 요일 미정`;
+}
+
 function formatMetaLine(startsAt: string, endsAt: string | null, allDay: boolean): string {
   if (!Number.isFinite(Date.parse(startsAt))) return "시작 날짜를 선택해 주세요";
 
@@ -836,10 +979,10 @@ function formatMetaLine(startsAt: string, endsAt: string | null, allDay: boolean
 
   const date = formatDate(startsAt);
   const endDate = endsAt && kstDateKey(startsAt) !== kstDateKey(endsAt) ? formatDate(endsAt) : "";
-  if (allDay) return endDate ? `${date} ~ ${endDate} · 종일` : `${date} · 종일`;
-  const start = `${date} · ${kstTimeLabel(startsAt)}`;
+  if (allDay) return endDate ? `${date} ~ ${endDate} 종일` : `${date} 종일`;
+  const start = `${date} ${kstTimeLabel(startsAt)}`;
   if (!endsAt) return start;
-  const end = endDate ? `${endDate} · ${kstTimeLabel(endsAt)}` : kstTimeLabel(endsAt);
+  const end = endDate ? `${endDate} ${kstTimeLabel(endsAt)}` : kstTimeLabel(endsAt);
   return `${start} ~ ${end}`;
 }
 

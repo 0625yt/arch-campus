@@ -1,3 +1,4 @@
+import { logServerError } from "@/lib/server-log";
 import "server-only";
 import { createHash } from "node:crypto";
 import stringify from "fast-json-stable-stringify";
@@ -5,11 +6,13 @@ import { z } from "zod";
 import { estimateCost, generate, getModelVendor } from "@/lib/claude";
 import { type CourseExamProfileT, effectiveExamRequest, examCoverage } from "@/lib/course-exam";
 import { ExamStorageError, type getExamSources } from "@/lib/data/course-exams";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import { scopedExamSources } from "@/lib/exam-source";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { sanitizePromptField } from "@/lib/prompt-safety";
 import { parseModelJson } from "@/lib/schemas";
 import { createSourceLocator } from "@/lib/source-grounding";
+import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const fingerprintText = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -68,10 +71,8 @@ export async function reviewExamPlan(
     try {
       return { item, sources: scopedExamSources(item, normalized) };
     } catch (e) {
-      throw new ExamStorageError(
-        422,
-        e instanceof Error ? e.message : "페이지 범위를 확인해주세요.",
-      );
+      logServerError("[exam-plan] page range scoping failed", e);
+      throw new ExamStorageError(422, studentMessage(e, "페이지 범위를 확인해주세요."));
     }
   });
   const uniqueSources = new Map<
@@ -229,33 +230,30 @@ supported는 지정 평가 내용과 범위를 자료 본문으로 실제 수행
   const reviewId = await record(report, "ok");
   return { reviewId, report, digest: examPlanDigest(profile, materials) };
   async function record(report: PlanReviewT, status: "ok" | "error") {
-    const { data, error } = await getAdminSupabase()
-      .from("generations")
-      .insert({
-        owner_id: owner,
-        tool: "quiz-verify",
-        model_id: modelId,
-        model_provider: modelId === "source-check" ? null : getModelVendor(modelId),
-        status,
-        input_tokens: usage.inputTokens,
-        output_tokens: usage.outputTokens,
-        cache_read_tokens: usage.cacheReadTokens,
-        cache_creation_tokens: usage.cacheCreationTokens,
-        cost_usd: cost,
-        payload: {
-          examPreflight: {
-            courseId: course,
-            digest: examPlanDigest(profile, materials),
-            report,
-            citationIssues,
-            expiresAt: Date.now() + 60 * 60 * 1000,
-          },
+    const logged = await logGenerationUsage({
+      owner_id: owner,
+      tool: "quiz-verify",
+      model_id: modelId,
+      model_provider: modelId === "source-check" ? null : getModelVendor(modelId),
+      status,
+      input_tokens: usage.inputTokens,
+      output_tokens: usage.outputTokens,
+      cache_read_tokens: usage.cacheReadTokens,
+      cache_creation_tokens: usage.cacheCreationTokens,
+      cost_usd: cost,
+      payload: {
+        examPreflight: {
+          courseId: course,
+          digest: examPlanDigest(profile, materials),
+          report,
+          citationIssues,
+          expiresAt: Date.now() + 60 * 60 * 1000,
         },
-      })
-      .select("id")
-      .single();
-    if (error || !data) throw new ExamStorageError(503, "출제 전 확인 결과를 저장하지 못했어요.");
-    return data.id;
+      },
+    });
+    if (!logged.complete || !logged.id)
+      throw new ExamStorageError(503, "출제 전 확인 결과를 저장하지 못했어요.");
+    return logged.id;
   }
 }
 export async function loadExamReview(

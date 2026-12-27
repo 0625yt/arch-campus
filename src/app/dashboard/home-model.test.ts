@@ -76,6 +76,7 @@ describe("buildDayFlow", () => {
   it("highlights the gap when now falls inside it", () => {
     const rows = buildDayFlow(courses, [], at("11:00"));
     expect(rows[1]).toMatchObject({ type: "free", current: true, time: "지금" });
+    expect(rows[1].title).toBe("빈 시간 2시간 남음");
     expect(rows[0].past).toBe(true);
   });
   it("shows a now-line, not free time, before a point deadline", () => {

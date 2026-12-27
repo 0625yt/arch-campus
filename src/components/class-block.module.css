@@ -1,0 +1,25 @@
+/* A class or an event as a flat stone in its course colour (`--c`). Shared by every timetable. */
+.block {
+  background: linear-gradient(oklch(from var(--c) 0.83 0.112 h), oklch(from var(--c) 0.8 0.125 h));
+  color: oklch(from var(--c) 0.26 0.07 h);
+}
+.block[data-past="true"] {
+  background: oklch(from var(--c) 0.955 0.03 h);
+  color: oklch(from var(--c) 0.42 0.06 h);
+}
+html[data-theme="dark"] .block {
+  background: linear-gradient(
+    oklch(from var(--c) 0.465 0.115 h),
+    oklch(from var(--c) 0.44 0.112 h)
+  );
+  color: oklch(from var(--c) 0.97 0.02 h);
+}
+html[data-theme="dark"] .block[data-past="true"] {
+  background: oklch(from var(--c) 0.26 0.03 h);
+  color: oklch(from var(--c) 0.8 0.035 h);
+}
+.block[data-current="true"],
+html[data-theme="dark"] .block[data-current="true"] {
+  background: linear-gradient(oklch(from var(--c) 0.55 0.17 h), oklch(from var(--c) 0.52 0.17 h));
+  color: #fff;
+}

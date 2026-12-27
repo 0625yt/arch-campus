@@ -1,3 +1,4 @@
+import { logServerError } from "@/lib/server-log";
 import "server-only";
 import { ZodError } from "zod";
 import {
@@ -6,11 +7,13 @@ import {
   classifyMaterial,
 } from "@/lib/classify-material";
 import { estimateCost, generate, getModelVendor } from "@/lib/claude";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import { commitMaterialJobResult, type MaterialJobExecution } from "@/lib/data/material-job-result";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { MAX_STYLES_PER_REQUEST, STYLE_LABEL, type SummaryStyle } from "@/lib/material-policy";
 import { loadPrompt } from "@/lib/prompts";
 import { SummarizeGenerationSchema, SummarizeOutput, type SummarizeOutputT } from "@/lib/schemas";
+import { studentMessage } from "@/lib/student-error";
 import { detectSubject, SUBJECT_LABEL } from "@/lib/subject-detector";
 import { buildPlaybookSection } from "@/lib/subject-playbook";
 import { sourcePages, splitSummarySource } from "@/lib/summary-chunks";
@@ -126,7 +129,7 @@ export async function runSummarize(input: SummarizeInput): Promise<SummarizeResu
   return chunks.length > 1 ? runSummarizeChunked(input, chunks) : runSummarizeSingle(input, true);
 }
 
-function withCoverage(
+export function withCoverage(
   summary: SummarizeOutputT,
   input: SummarizeInput,
   chunks: number,
@@ -204,7 +207,7 @@ async function runSummarizeSingle(
   });
   const dynamicContext =
     chunkContext +
-    buildDynamicContext({
+    buildSummaryContext({
       title: input.title,
       type: input.type,
       pageCount: input.pageCount ?? undefined,
@@ -447,10 +450,11 @@ async function runSummarizeSingle(
         return { ok: false, stage: "persistence", error: "이전 실행의 요약은 저장하지 않았어요." };
       summary = stored.summary as SummarizeOutputT;
     } catch (error) {
+      logServerError("[summarize] summary persistence failed", error);
       return {
         ok: false,
         stage: "persistence",
-        error: error instanceof Error ? error.message : "요약을 저장하지 못했어요.",
+        error: studentMessage(error, "요약을 저장하지 못했어요. 잠시 후 다시 시도해 주세요."),
       };
     }
   }
@@ -476,7 +480,7 @@ async function runSummarizeSingle(
  * 해결: 검증 직전 한도(keywords 100·blocks 100·reviewSpots 8) 초과분을 잘라낸다.
  * 안의 다른 검증(타입·내용 길이)은 그대로 zod로.
  */
-function parseSummarizeWithCap(raw: string): SummarizeOutputT {
+export function parseSummarizeWithCap(raw: string): SummarizeOutputT {
   // 2026-05-31: 사용자 결정으로 cap 5배 — keywords 100→500, blocks 100→500.
   // Gemini 64K 출력 한도 안에서 충분히 담김. 합본·강의 슬라이드 자료가 길어도 안 잘림.
   const body = extractJsonBodyForCap(raw);
@@ -507,7 +511,7 @@ function extractJsonBodyForCap(raw: string): string {
   return trimmed;
 }
 
-function buildDynamicContext(meta: {
+export function buildSummaryContext(meta: {
   title: string;
   type: string;
   pageCount?: number;
@@ -607,6 +611,10 @@ function buildDynamicContext(meta: {
   return lines.join("\n");
 }
 
+export function summaryRegionNote(index: number, total: number): string {
+  return `현재 입력은 전체 ${total}개 중 ${index + 1}번째 구간입니다. 다른 구간은 별도로 처리 후 합칩니다. 이 분할 때문에 자료가 누락되었다거나 다른 쪽을 받지 못했다는 안내를 blocks/reviewSpots에 쓰지 마세요. 이 구간의 학습 내용만 정리하세요.\n`;
+}
+
 /** All chunks must succeed before replacing the previous summary. No thinning or tail truncation. */
 async function runSummarizeChunked(
   input: SummarizeInput,
@@ -643,7 +651,7 @@ async function runSummarizeChunked(
     Array.from({ length: Math.min(4, chunks.length) }, async () => {
       while (next < chunks.length && !stop.signal.aborted) {
         const i = next++;
-        const context = `현재 입력은 전체 ${chunks.length}개 중 ${i + 1}번째 구간입니다. 다른 구간은 별도로 처리 후 합칩니다. 이 분할 때문에 자료가 누락되었다거나 다른 쪽을 받지 못했다는 안내를 blocks/reviewSpots에 쓰지 마세요. 이 구간의 학습 내용만 정리하세요.\n`;
+        const context = summaryRegionNote(i, chunks.length);
         const source = chunks[i];
         const result = await runChunk(source, context);
         const attempts = [{ source, result }];
@@ -729,10 +737,11 @@ async function runSummarizeChunked(
         return { ok: false, stage: "persistence", error: "이전 실행의 요약은 저장하지 않았어요." };
       merged = stored.summary as SummarizeOutputT;
     } catch (error) {
+      logServerError("[summarize] summary persistence failed", error);
       return {
         ok: false,
         stage: "persistence",
-        error: error instanceof Error ? error.message : "요약을 저장하지 못했어요.",
+        error: studentMessage(error, "요약을 저장하지 못했어요. 잠시 후 다시 시도해 주세요."),
       };
     }
   } else {
@@ -769,7 +778,10 @@ async function runSummarizeChunked(
   };
 }
 
-function mergePartialSummaries(partials: SummarizeOutputT[], chunks: string[]): SummarizeOutputT {
+export function mergePartialSummaries(
+  partials: SummarizeOutputT[],
+  chunks: string[],
+): SummarizeOutputT {
   const blocks: SummarizeOutputT["blocks"] = [];
   partials.forEach((part, i) => {
     const pages = sourcePages(chunks[i]);
@@ -807,8 +819,7 @@ async function logGeneration(opts: {
   payload?: Record<string, unknown>;
   tool?: "summarize" | "summary-verify";
 }): Promise<void> {
-  const admin = getAdminSupabase();
-  const { error } = await admin.from("generations").insert({
+  await logGenerationUsage({
     owner_id: opts.ownerId,
     material_id: opts.materialId,
     tool: opts.tool ?? "summarize",
@@ -823,7 +834,4 @@ async function logGeneration(opts: {
     error_message: opts.errorMessage ?? null,
     payload: opts.payload ?? {},
   });
-  if (error) {
-    console.error("generations 기록 실패:", error.message);
-  }
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { tryGetOwnerId } from "@/lib/auth";
 import { examFail, examFailure, examHeaders } from "@/lib/course-exam-http";
 import { getExamProfile, getExamSources } from "@/lib/data/course-exams";
@@ -26,7 +27,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       profile = await getExamProfile(owner, id, body.data.examId);
     if (profile.revision !== body.data.revision)
       return examFail("시험 설정이 바뀌었어요. 새로고침해주세요.", 409);
-    const blocked = await guardRateLimit("ai", owner);
+    const blocked = await guardRateLimit("ai", owner, { aiReserveUsd: AI_RESERVE_USD.exam });
     if (blocked) return blocked;
     return NextResponse.json(
       { ok: true, ...(await reviewExamPlan(owner, id, profile, sources.materials)) },

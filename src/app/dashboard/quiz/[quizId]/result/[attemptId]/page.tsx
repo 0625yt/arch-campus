@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { BackLink } from "@/components/page-header";
 import { tryGetOwnerId } from "@/lib/auth";
 import { getAttemptReflection } from "@/lib/data/attempt-reflections";
 import { getAttemptSummary } from "@/lib/data/attempts";
@@ -50,6 +50,9 @@ export default async function AttemptReviewPage({
     stem: q.stem,
     passage: q.passage,
     visual: q.visual,
+    figure: q.figure,
+    steps: q.steps,
+    trap: q.trap,
     choices: q.choices,
     answer: q.answer,
     submitted: q.submitted,
@@ -67,7 +70,6 @@ export default async function AttemptReviewPage({
   }));
 
   const ratio = summary.total > 0 ? Math.round((summary.score / summary.total) * 100) : 0;
-  const wrongCount = summary.total - summary.score;
   const attemptedAt = new Date(summary.attemptedAt);
   const weakTopics = Array.from(
     new Set(questions.filter((question) => !question.correct).map((question) => question.topic)),
@@ -75,49 +77,27 @@ export default async function AttemptReviewPage({
 
   return (
     <div>
-      <div className="mx-auto w-full max-w-[760px] px-6 pb-32 pt-8 sm:px-10 sm:pb-40 sm:pt-12">
-        <header className="mb-6 flex items-baseline justify-between gap-3 fade-up">
-          <Link
-            href="/dashboard"
-            className="text-[12px] wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
-            ← 오늘
-          </Link>
+      <div className="mx-auto w-full max-w-[760px] px-5 pb-24 pt-6 sm:px-10 sm:pb-40 sm:pt-12">
+        <header className="mb-6 flex items-center justify-between gap-3 fade-up">
+          <BackLink href="/dashboard/review" label="복습" />
           <p
-            className="text-[11px] wght-450 tabular-nums text-[var(--color-apple-muted)]"
+            className="text-[14px] wght-450 tabular-nums text-[var(--color-apple-muted)]"
             style={{ letterSpacing: "-0.012em" }}
           >
             {formatDateTime(attemptedAt)} 풀이
           </p>
         </header>
 
-        <div className="mb-6 fade-up">
-          <h1
-            className="text-[26px] wght-620 text-[var(--color-apple-ink)] sm:text-[32px]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
-            {summary.quizTitle}
-          </h1>
-          <p className="mt-2 text-[13px] wght-450 text-[var(--color-apple-muted)]">
-            {summary.difficulty} · {summary.total}문제 · 정답률 {ratio}% · 오답 {wrongCount}문제
-            {summary.durationMs ? ` · ${formatDuration(summary.durationMs)}` : ""}
-          </p>
-        </div>
-
         {summary.questions.length === 0 ||
         questions.every((q) => q.submitted === null && !q.correct) ? (
-          <LegacyAttemptNotice />
+          <>
+            <h1 className="mb-6 break-keep text-[26px] wght-620 text-fg">{summary.quizTitle}</h1>
+            <LegacyAttemptNotice />
+          </>
         ) : (
           <>
-            <AttemptReflectionCard
-              attemptId={summary.attemptId}
-              initial={reflection}
-              ratio={ratio}
-              weakTopics={weakTopics}
-            />
             <QuizResultView
-              title={`다시보기 · ${summary.quizTitle}`}
+              title={summary.quizTitle}
               score={summary.score}
               total={summary.total}
               questions={questions}
@@ -125,8 +105,14 @@ export default async function AttemptReviewPage({
               materialId={summary.materialId}
               courseName={courseName}
               quizId={summary.quizId}
-              showHero={false}
+              pageTitle
               durationLabel={summary.durationMs ? formatDuration(summary.durationMs) : undefined}
+            />
+            <AttemptReflectionCard
+              attemptId={summary.attemptId}
+              initial={reflection}
+              ratio={ratio}
+              weakTopics={weakTopics}
             />
           </>
         )}

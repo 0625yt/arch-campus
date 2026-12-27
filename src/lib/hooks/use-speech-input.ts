@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { clientErrorMessage } from "@/lib/client-error";
 
 /**
  * Web Speech API 한국어 받아쓰기 훅.
@@ -189,7 +190,7 @@ export function useSpeechInput(lang = "ko-KR"): UseSpeechInputResult {
         setError(null);
       } catch (e) {
         // "InvalidStateError" — 이미 start됨. 사용자 더블클릭 등.
-        const reason = e instanceof Error ? e.message : "음성 인식을 시작하지 못했어요";
+        const reason = clientErrorMessage(e, "음성 인식을 시작하지 못했어요");
         setError(reason);
         onError?.(reason);
       }

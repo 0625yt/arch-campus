@@ -19,9 +19,11 @@ vi.mock("@/lib/services/quiz", async (original) => ({
 vi.mock("@/lib/supabase/admin", () => ({
   getAdminSupabase: () => ({
     from: () => ({
-      insert: async (r: unknown) => {
+      insert: (r: unknown) => {
         writes.push(r);
-        return { error: null };
+        return {
+          select: () => ({ single: async () => ({ data: { id: "generation" }, error: null }) }),
+        };
       },
     }),
   }),

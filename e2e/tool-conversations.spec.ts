@@ -127,14 +127,23 @@ test("도구 목록에서 작업을 골라 필터와 관계없이 정확한 화�
   await page.goto("/dashboard/tools");
   await expect(page.getByRole("heading", { level: 1, name: "도구", exact: true })).toBeVisible();
 
-  const hero = page.getByRole("region", { name: "과제 안내를 넣으면 제출 조건을 표로 정리해요" });
-  const shortcuts = page.getByRole("list", { name: "추천 작업" });
-  const rest = page.getByRole("list", { name: "그 밖의 도구" });
-  const hrefs = await hero
-    .getByRole("link")
-    .or(shortcuts.getByRole("link"))
-    .or(rest.getByRole("link"))
-    .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+  const hero = page.getByRole("region", { name: "과제 공지 정리" });
+  const assignmentTools = page.getByRole("region", { name: "과제 쓰기" });
+  const hrefs = [];
+  for (const area of [
+    hero,
+    assignmentTools,
+    page.getByRole("region", { name: "발표 준비" }),
+    page.getByRole("region", { name: "시험 공부" }),
+    page.getByRole("region", { name: "내가 만든 도구" }),
+  ]) {
+    await expect(area).toBeVisible();
+    hrefs.push(
+      ...(await area
+        .getByRole("link")
+        .evaluateAll((links) => links.map((link) => link.getAttribute("href")))),
+    );
+  }
   expect(hrefs.length).toBe(12);
   expect(new Set(hrefs).size).toBe(hrefs.length);
 
@@ -166,7 +175,7 @@ test("도구 목록에서 작업을 골라 필터와 관계없이 정확한 화�
     "/dashboard/tools/presentation",
   );
   await page.getByRole("link", { name: "검색 지우기" }).click();
-  await expect(shortcuts).toBeVisible();
+  await expect(assignmentTools).toBeVisible();
   await filter.getByRole("link", { name: "과제" }).click();
   await expect(examTools).toBeHidden();
   await page.getByRole("link", { name: "과제 채팅", exact: true }).click();
@@ -277,7 +286,7 @@ test("다시 연 대화의 저장된 작업과 이전 마무리 정리는 경고
   const saved = page.getByRole("region", { name: "저장된 도구 작업" });
   await expect(warning(saved)).toHaveCount(2);
   await saved.getByRole("button", { name: "내 표현으로 다시 쓰기" }).first().click();
-  await expect(saved.getByRole("tab", { name: "편집·다운로드" })).toHaveAttribute(
+  await expect(saved.getByRole("tab", { name: "편집하고 받기" })).toHaveAttribute(
     "aria-selected",
     "true",
   );

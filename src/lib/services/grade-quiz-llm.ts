@@ -1,8 +1,10 @@
 import "server-only";
 import { z } from "zod";
 import { estimateCost, generate, getModelVendor } from "@/lib/claude";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import { CriterionVerdict, rubricFeedback } from "@/lib/exam-feedback";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
+import { claimPlanUsage } from "@/lib/plan-quota";
 import { loadPrompt } from "@/lib/prompts";
 import type { QuizQuestionT } from "@/lib/schemas";
 import { parseModelJson } from "@/lib/schemas";
@@ -12,7 +14,6 @@ import {
   hasComparableNumericAnswer,
   violatesRequestedScript,
 } from "@/lib/services/grade-quiz";
-import { getAdminSupabase } from "@/lib/supabase/admin";
 
 /**
  * 자유 입력 답안 보조 채점.
@@ -37,6 +38,8 @@ export interface LlmAssistedGraded {
   llmCalled: boolean;
   promotedCount: number;
   essayGradedCount: number;
+  /** Gives the grading allowance back. Call when the graded answers could not be saved. */
+  refund?: () => Promise<void>;
 }
 
 interface JudgeItem {
@@ -75,8 +78,10 @@ type JudgeVerdict = z.infer<typeof JudgeResponse>["verdicts"][number];
 
 function shouldJudge(
   result: GradedResult,
-  question: { stem: string; exam?: QuizQuestionT["exam"] },
+  question: { stem: string; exam?: QuizQuestionT["exam"]; paper?: QuizQuestionT["paper"] },
 ): result is GradedResult & { submitted: string; kind: "short-answer" | "essay" } {
+  // Exam-paper formats are graded exactly; a language model must not overrule them.
+  if (question.paper && question.paper.format !== "text") return false;
   if (
     result.kind === "multiple-choice" ||
     !result.submitted?.trim() ||
@@ -90,7 +95,12 @@ function shouldJudge(
 
 export function needsLlmGrading(
   graded: GradedQuiz,
-  questions: Array<{ id: number; stem: string; exam?: QuizQuestionT["exam"] }>,
+  questions: Array<{
+    id: number;
+    stem: string;
+    exam?: QuizQuestionT["exam"];
+    paper?: QuizQuestionT["paper"];
+  }>,
 ) {
   return graded.results.some((result) => {
     const question = questions.find((q) => q.id === result.questionId);
@@ -100,10 +110,16 @@ export function needsLlmGrading(
 
 export async function gradeWithLlmAssist(
   graded: GradedQuiz,
-  questions: Array<{ id: number; kind?: string; stem: string; exam?: QuizQuestionT["exam"] }>,
+  questions: Array<{
+    id: number;
+    kind?: string;
+    stem: string;
+    exam?: QuizQuestionT["exam"];
+    paper?: QuizQuestionT["paper"];
+  }>,
   billing?: { ownerId: string; quizId: string },
 ): Promise<LlmAssistedGraded> {
-  const candidates: JudgeItem[] = [];
+  let candidates: JudgeItem[] = [];
   for (const result of graded.results) {
     const question = questions.find((item) => item.id === result.questionId);
     if (!question || !shouldJudge(result, question)) continue;
@@ -129,6 +145,33 @@ export async function gradeWithLlmAssist(
   };
   graded = withUnavailableFeedback;
   if (candidates.length === 0) return unchanged(graded, false);
+
+  const quota = billing
+    ? await claimPlanUsage(billing.ownerId, [
+        { meter: "grade", units: candidates.length, partial: true },
+      ])
+    : null;
+  // Checking the limit failed: grade as if it were used up rather than losing the answers.
+  const allowed = quota ? (quota.ok ? quota.claim.granted("grade") : 0) : candidates.length;
+  if (allowed < candidates.length) {
+    const skipped = new Set(candidates.slice(allowed).map((item) => item.questionId));
+    candidates = candidates.slice(0, allowed);
+    graded = {
+      ...graded,
+      results: graded.results.map((result) =>
+        skipped.has(result.questionId)
+          ? {
+              ...result,
+              gradingSkipped: true,
+              gradingNote: quota?.ok
+                ? "이번 달 AI 채점 한도를 다 써서 모범 답안과 글자만 비교했어요. 해설을 보고 정답 인정으로 바꿀 수 있어요."
+                : "AI 채점을 하지 못해 모범 답안과 글자만 비교했어요. 해설을 보고 정답 인정으로 바꿀 수 있어요.",
+            }
+          : result,
+      ),
+    };
+    if (candidates.length === 0) return unchanged(graded, false);
+  }
 
   let verdicts: JudgeVerdict[];
   try {
@@ -168,6 +211,7 @@ export async function gradeWithLlmAssist(
       verdicts.push(...reviewed);
     }
   } catch (error) {
+    if (quota?.ok) await quota.claim.release();
     if (error instanceof ProviderBillingError) throw error;
     // Provider errors may contain the private question or submitted answer.
     console.warn("[quiz-grade] 보조 채점을 완료하지 못해 기존 판정과 재확인 안내를 유지합니다.");
@@ -250,6 +294,13 @@ export async function gradeWithLlmAssist(
     };
   });
 
+  // The model may leave items out or return feedback that cannot be used; those are given back.
+  const judged = results.filter(
+    (result) =>
+      (result.llmGraded || result.llmPromoted) && result.rubricFeedback?.status !== "unavailable",
+  ).length;
+  if (quota?.ok && judged < candidates.length) await quota.claim.settle("grade", judged);
+
   return {
     score: results.filter((result) => result.correct).length,
     total: graded.total,
@@ -257,6 +308,7 @@ export async function gradeWithLlmAssist(
     llmCalled: true,
     promotedCount,
     essayGradedCount,
+    ...(quota?.ok ? { refund: quota.claim.release } : {}),
   };
 }
 
@@ -306,22 +358,20 @@ ${hasRubric ? '이번 응답에는 모든 verdict에 criteria 배열이 필수�
   });
 
   if (billing) {
-    const { error } = await getAdminSupabase()
-      .from("generations")
-      .insert({
-        owner_id: billing.ownerId,
-        tool: "quiz-grade",
-        model_id: result.modelId,
-        model_provider: getModelVendor(result.modelId),
-        status: "ok",
-        input_tokens: result.usage.inputTokens,
-        output_tokens: result.usage.outputTokens,
-        cache_read_tokens: result.usage.cacheReadTokens,
-        cache_creation_tokens: result.usage.cacheCreationTokens,
-        cost_usd: estimateCost(result.usage, result.modelId),
-        payload: { quizId: billing.quizId, criterionFeedback: items.some((i) => i.rubric?.length) },
-      });
-    if (error) throw new Error("채점 비용을 기록하지 못했어요.");
+    const logged = await logGenerationUsage({
+      owner_id: billing.ownerId,
+      tool: "quiz-grade",
+      model_id: result.modelId,
+      model_provider: getModelVendor(result.modelId),
+      status: "ok",
+      input_tokens: result.usage.inputTokens,
+      output_tokens: result.usage.outputTokens,
+      cache_read_tokens: result.usage.cacheReadTokens,
+      cache_creation_tokens: result.usage.cacheCreationTokens,
+      cost_usd: estimateCost(result.usage, result.modelId),
+      payload: { quizId: billing.quizId, criterionFeedback: items.some((i) => i.rubric?.length) },
+    });
+    if (!logged.complete) throw new Error("채점 비용을 기록하지 못했어요.");
   }
   const parsed = parseModelJson(JudgeResponse, result.text);
   const allowedIds = new Set(items.map((item) => item.questionId));

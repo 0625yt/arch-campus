@@ -1,5 +1,6 @@
-import { getDesktopBridge } from "./desktop-bridge";
+import { desktopProviders, getDesktopBridge, savedProvider } from "./desktop-bridge";
 import type { PdfPageRenderer } from "./desktop-pdf-render";
+import { runInTurn } from "./own-ai/tasks";
 
 /** Same page batch the desktop app accepts in one Claude Code run. */
 const PAGES_PER_RUN = 10;
@@ -45,13 +46,14 @@ export function isPdfFile(file: Pick<File, "name" | "type">): boolean {
 }
 
 /**
- * True when this page runs inside the desktop app build that can read PDFs and
- * the student's own Claude Code is signed in.
+ * True when this page runs inside the desktop app build that can read PDFs, the AI
+ * the student chose is Claude, and their Claude Code is signed in.
  */
 export async function canReadPdfWithDesktopAi(): Promise<boolean> {
   const bridge = getDesktopBridge();
   if (!bridge?.capabilities?.includes("read-pdf") || !bridge.ai.readPdf) return false;
-  const status = await bridge.ai.status().catch(() => null);
+  if (savedProvider(desktopProviders(bridge)) !== "claude") return false;
+  const status = await bridge.ai.status("claude").catch(() => null);
   return Boolean(status?.ok && status.data.installed && status.data.loggedIn);
 }
 
@@ -101,10 +103,6 @@ function hangulSyllables(text: string): Set<string> {
 }
 
 /**
- * Share of the text layer's distinct Hangul syllables found in the transcript, or
- * null when the layer has too little Hangul to judge (scans, English, Hanja).
- */
-/**
  * Share of the text layer's Korean words (with 2+ Hangul syllables) found in the
  * transcript with spacing removed, or null when the layer has too few to judge.
  */
@@ -116,6 +114,10 @@ export function koreanWordCoverage(textLayer: string, transcript: string): numbe
   return found / words.length;
 }
 
+/**
+ * Share of the text layer's distinct Hangul syllables found in the transcript, or
+ * null when the layer has too little Hangul to judge (scans, English, Hanja).
+ */
 export function hangulCoverage(textLayer: string, transcript: string): number | null {
   const expected = hangulSyllables(textLayer);
   if (expected.size < MIN_HANGUL_TO_CHECK) return null;
@@ -198,11 +200,11 @@ async function readAll(
       if (stopped) return stopped;
       images.push({ page, image: await renderer.render(page, PAGE_LONG_SIDE) });
     }
-    const before = stop();
-    if (before) return before;
-    const result = await readPdf({ pages: images, model });
+    // The app runs one job at a time, so take turns with summaries already being made.
+    const result = await runInTurn(async () => (stop() ? null : readPdf({ pages: images, model })));
     const after = stop();
     if (after) return after;
+    if (!result) return "cancelled";
     if (!result.ok) return result.code;
     for (const [page, body] of splitTranscriptPages(result.data.text, pages)) {
       if (model === FIRST_MODEL && !(await keepsTextLayer(renderer, page, body))) {

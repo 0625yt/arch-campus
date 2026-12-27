@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
-import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
+import { guardConsent, guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
+import { logServerError } from "@/lib/server-log";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -51,7 +52,7 @@ export async function GET(
   const url = new URL(req.url);
   const materialId = url.searchParams.get("materialId");
   if (!materialId) {
-    return NextResponse.json({ ok: false, error: "materialId 필수" }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "자료를 먼저 선택해 주세요." }, { status: 400 });
   }
 
   const admin = getAdminSupabase();
@@ -92,8 +93,9 @@ export async function POST(
     throw e;
   }
 
-  // ai bucket — thread 생성 자체는 cheap이지만 챗 진입점이라 같은 캡
-  const blocked = await guardRateLimit("ai", ownerId);
+  // No model runs here, so the AI budget is checked where our AI answers. A student who used it
+  // up can still start a conversation with their own AI.
+  const blocked = (await guardConsent(ownerId)) ?? (await guardRateLimit("default", ownerId));
   if (blocked) return blocked;
 
   let body: { materialId?: unknown };
@@ -105,7 +107,7 @@ export async function POST(
 
   const materialId = typeof body.materialId === "string" ? body.materialId : null;
   if (!materialId) {
-    return NextResponse.json({ ok: false, error: "materialId 필수" }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "자료를 먼저 선택해 주세요." }, { status: 400 });
   }
 
   const admin = getAdminSupabase();
@@ -156,11 +158,11 @@ export async function POST(
     .single();
 
   if (createErr || !created) {
-    const errMsg =
-      typeof (createErr as { message?: unknown })?.message === "string"
-        ? (createErr as { message: string }).message
-        : "대화를 시작하지 못했어요";
-    return NextResponse.json({ ok: false, error: errMsg }, { status: 500 });
+    logServerError("[chat.threads] thread insert failed", createErr);
+    return NextResponse.json(
+      { ok: false, error: "대화를 시작하지 못했어요. 잠시 후 다시 시도해 주세요." },
+      { status: 500 },
+    );
   }
 
   return NextResponse.json({ ok: true, threadId: created.id, title: created.title });

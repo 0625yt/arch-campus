@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import styles from "../admin.module.css";
 import { AnalyzeResultSheet, type Cluster } from "./analyze-result-sheet";
 
 export function AnalyzeButton({ selectedIds }: { selectedIds: string[] }) {
@@ -10,7 +11,7 @@ export function AnalyzeButton({ selectedIds }: { selectedIds: string[] }) {
 
   async function analyze() {
     if (selectedIds.length === 0) {
-      setErr("먼저 피드백을 선택해주세요");
+      setErr("먼저 피드백을 골라 주세요");
       return;
     }
     setLoading(true);
@@ -22,7 +23,7 @@ export function AnalyzeButton({ selectedIds }: { selectedIds: string[] }) {
     });
     if (!res.ok) {
       const j = await res.json().catch(() => ({}));
-      setErr(j.error ?? "분석 실패");
+      setErr(j.error ?? "묶지 못했어요. 다시 눌러 주세요.");
       setLoading(false);
       return;
     }
@@ -33,16 +34,28 @@ export function AnalyzeButton({ selectedIds }: { selectedIds: string[] }) {
 
   return (
     <>
-      <div className="flex items-center gap-2">
-        {err && <span className="text-xs text-red-600">{err}</span>}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <button
           type="button"
           disabled={loading || selectedIds.length === 0}
           onClick={analyze}
-          className="rounded-full bg-violet-600 px-4 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+          className={styles.stone}
         >
-          {loading ? "분석 중…" : `AI로 묶기 (${selectedIds.length})`}
+          {loading
+            ? "묶는 중…"
+            : selectedIds.length > 0
+              ? `고른 ${selectedIds.length}개 AI로 묶기`
+              : "AI로 묶기"}
         </button>
+        {err ? (
+          <p role="alert" className="text-[14px] text-[var(--color-urgent-strong)]">
+            {err}
+          </p>
+        ) : (
+          selectedIds.length === 0 && (
+            <p className={styles.sub}>묶을 피드백을 아래에서 골라 주세요.</p>
+          )
+        )}
       </div>
       {result !== null && <AnalyzeResultSheet clusters={result} onClose={() => setResult(null)} />}
     </>

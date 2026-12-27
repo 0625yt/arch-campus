@@ -8,6 +8,8 @@
  * 3~8월 = 그 해 봄학기.
  */
 
+import { kstParts } from "./kst";
+
 export type SemesterTerm = "spring" | "fall";
 
 export interface InferredSemester {
@@ -21,8 +23,8 @@ export interface InferredSemester {
 }
 
 export function inferSemester(now: Date = new Date()): InferredSemester {
-  const m = now.getMonth() + 1; // 1~12
-  const y = now.getFullYear();
+  // KST calendar date: the server runs in UTC.
+  const { year: y, month: m } = kstParts(now);
 
   if (m >= 3 && m <= 8) {
     // 3/1을 포함한 16개 수업 주. 요일별로 정확히 16회가 생성되도록 6/20에 닫는다.

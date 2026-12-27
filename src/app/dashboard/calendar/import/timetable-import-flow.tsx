@@ -1,19 +1,26 @@
 "use client";
 
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { CloudUpload, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { ask } from "@/components/ask";
+import { JobCheckError } from "@/components/job-check-error";
+import plain from "@/components/plain.module.css";
+import form from "@/components/tool-form.module.css";
 import {
   academicTermLabel,
   COURSE_CREDIT_OPTIONS,
   SEMESTER_TERMS,
   type SemesterTerm,
 } from "@/lib/academic";
+import { clientErrorMessage } from "@/lib/client-error";
 import { useJob } from "@/lib/hooks/use-job";
+import { draftKeyFor, useSessionDraft } from "@/lib/hooks/use-session-draft";
 import { inferSemester } from "@/lib/semester";
 import { isValidTimeRange } from "@/lib/timetable-validation";
 import { ConfidenceBadge, countByConfidence } from "./confidence-badge";
+import { TimetableReplaceDialog } from "./timetable-replace-dialog";
 
 type Phase = "upload" | "extracting" | "review" | "saving" | "done";
 
@@ -91,8 +98,10 @@ const WEEKDAY_ORDER: Weekday[] = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN
 
 export function TimetableImportFlow({
   defaultTerm,
+  ownerId,
 }: {
   defaultTerm?: { year: number; term: SemesterTerm } | null;
+  ownerId?: string;
 }) {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>("upload");
@@ -101,7 +110,14 @@ export function TimetableImportFlow({
   const [extracted, setExtracted] = useState<ExtractedResponse | null>(null);
   const [keepIds, setKeepIds] = useState<Set<number>>(new Set());
   const [jobId, setJobId] = useState<string | null>(null);
-  const { job, error: jobPollError } = useJob(jobId);
+  const { job, error: jobPollError, retry } = useJob(jobId);
+
+  // Reading the file takes a while and costs money, so a reload picks the same job up again.
+  useSessionDraft(draftKeyFor(ownerId, "import-timetable"), { jobId }, (saved) => {
+    if (!saved.jobId) return;
+    setJobId(saved.jobId);
+    setPhase("extracting");
+  });
   const [periodSchedule, setPeriodSchedule] = useState("");
   const [manual, setManual] = useState(false);
   const [manualTerm, setManualTerm] = useState(() => {
@@ -153,6 +169,8 @@ export function TimetableImportFlow({
     if (!file) return;
     setPhase("extracting");
     setError(null);
+    // The previous file's finished job must not be read as this file's result.
+    setJobId(null);
 
     const form = new FormData();
     form.append("file", file);
@@ -171,7 +189,7 @@ export function TimetableImportFlow({
       setKeepIds(new Set());
       setJobId(json.jobId);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "네트워크 오류");
+      setError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
       setPhase("upload");
     }
   }
@@ -183,12 +201,7 @@ export function TimetableImportFlow({
 
   useEffect(() => {
     if (phase !== "extracting") return;
-    if (jobPollError) {
-      setError(jobPollError);
-      setPhase("upload");
-      return;
-    }
-    if (!job) return;
+    if (jobPollError || !job || job.id !== jobId) return;
     if (job.status === "error") {
       setError(job.errorMessage ?? "시간표 분석 실패");
       setPhase("upload");
@@ -213,10 +226,18 @@ export function TimetableImportFlow({
     );
     setKeepIds(new Set(payload.courses.map((_, i) => i)));
     setPhase("review");
-  }, [defaultTerm, job, jobPollError, phase]);
+  }, [defaultTerm, job, jobId, jobPollError, phase]);
+
+  // Replace preview: the registered courses this upload would take off the calendar.
+  // Keeps the exact courses the preview was asked about, so the save matches what was shown.
+  const [replaceCheck, setReplaceCheck] = useState<{
+    removed: string[];
+    courses: Course[];
+  } | null>(null);
+  const [checkingReplace, setCheckingReplace] = useState(false);
 
   async function handleConfirm() {
-    if (!extracted) return;
+    if (!extracted || checkingReplace) return;
 
     const courses = extracted.courses.filter((_, i) => keepIds.has(i));
 
@@ -225,28 +246,58 @@ export function TimetableImportFlow({
         course.slots.some((slot) => !isValidTimeRange(slot.startTime, slot.endTime)),
       )
     ) {
-      setError("시각이 비어 있는 수업은 수정 버튼에서 시작·종료 시간을 먼저 입력해 주세요.");
+      setError("시각이 비어 있는 수업은 수정 버튼에서 시작과 끝 시간을 먼저 입력해 주세요.");
       return;
     }
-    if (
-      !manual &&
-      !window.confirm(
-        "선택한 과목으로 해당 학기 시간표를 교체할까요? 선택하지 않은 과목은 시간표에서 빠져요.",
-      )
-    )
+    if (manual) {
+      await saveCourses(courses);
       return;
+    }
 
+    // Name the courses that will leave the timetable before anything is replaced.
+    setError(null);
+    setCheckingReplace(true);
+    try {
+      const res = await fetch("/api/timetable/replace-preview", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          termYear: extracted.termYear,
+          termLabel: extracted.termLabel,
+          courseNames: courses.map((course) => course.name),
+        }),
+      });
+      const json = (await res.json().catch(() => null)) as
+        | { ok: true; removed: string[] }
+        | { ok: false; error: string }
+        | null;
+      if (!res.ok || !json?.ok) {
+        setError(
+          (json && !json.ok && json.error) ||
+            "지금 등록된 시간표를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
+        );
+        return;
+      }
+      setReplaceCheck({ removed: json.removed, courses });
+    } catch {
+      setError("연결이 끊겨 시간표를 확인하지 못했어요. 연결을 확인하고 다시 시도해 주세요.");
+    } finally {
+      setCheckingReplace(false);
+    }
+  }
+
+  async function saveCourses(courses: Course[]) {
+    if (!extracted) return;
     // 빨간 confidence(<0.7) 강의가 선택돼 있으면 한 번 더 확인.
     // 학생이 확실히 잘못 본 강의를 등록하면 일정·자료 매칭 다 꼬여서 신뢰 망함.
     // 노란(<0.9) 까지 dialog 띄우면 너무 잦아 피로 — 빨간만.
     const lowConfidence = courses.filter((c) => (c.confidence ?? 0.7) < 0.7);
     if (lowConfidence.length > 0) {
-      const ok = window.confirm(
-        `추정 신뢰도가 낮은 강의 ${lowConfidence.length}개가 포함됐어요.\n` +
-          `학교 시간표와 다를 수 있으니 한 번 더 확인했나요?\n\n` +
-          lowConfidence.map((c) => `  • ${c.name}`).join("\n") +
-          `\n\n계속 등록할까요?`,
-      );
+      const ok = await ask({
+        title: "수업을 한 번 더 확인했나요?",
+        description: `학교 시간표와 다를 수 있는 강의가 ${lowConfidence.length}개 있어요.\n\n${lowConfidence.map((c) => c.name).join("\n")}`,
+        confirmLabel: "확인했어요, 등록하기",
+      });
       if (!ok) return;
     }
 
@@ -280,11 +331,12 @@ export function TimetableImportFlow({
         events: json.insertedEvents ?? 0,
       });
       setPhase("done");
+      setJobId(null);
       // 일정 페이지로 보내서 사용자가 실제로 박힌 수업을 본다 (예전엔 study로 갔는데
       // "시간표가 안 들어갔다"는 인상을 줌). prefetch + replace로 뒤로가기 깔끔.
       router.prefetch("/dashboard/calendar");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "네트워크 오류");
+      setError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
       setPhase("review");
     }
   }
@@ -310,9 +362,20 @@ export function TimetableImportFlow({
     });
   }
 
+  const checkError = phase === "extracting" ? jobPollError : null;
+
   return (
     <>
       {error && <ErrorBanner message={error} />}
+
+      <JobCheckError
+        error={checkError}
+        onRetry={retry}
+        onStartOver={() => {
+          setJobId(null);
+          setPhase("upload");
+        }}
+      />
 
       {(phase === "upload" || phase === "extracting") && (
         <UploadCard
@@ -350,7 +413,7 @@ export function TimetableImportFlow({
                     termLabel: academicTermLabel(year, manualTerm.term),
                   });
                 }}
-                className="rounded border px-2 py-1"
+                className={form.field}
               />
             </label>
             <label>
@@ -365,7 +428,7 @@ export function TimetableImportFlow({
                     termLabel: academicTermLabel(manualTerm.year, term),
                   });
                 }}
-                className="rounded border px-2 py-1"
+                className={form.field}
               >
                 {SEMESTER_TERMS.map((term) => (
                   <option key={term} value={term}>
@@ -400,7 +463,7 @@ export function TimetableImportFlow({
               {extracted.courses.map((course, index) => (
                 <li
                   key={courseKey(course)}
-                  className="flex flex-wrap items-center gap-3 rounded border p-2"
+                  className="flex flex-wrap items-center gap-3 rounded p-2 bg-group"
                 >
                   <span className="flex-1">
                     {course.name} ·{" "}
@@ -440,7 +503,7 @@ export function TimetableImportFlow({
           <div className="flex flex-wrap gap-3">
             <button
               type="button"
-              className="min-h-11 rounded-full border px-5"
+              className={plain.button}
               onClick={() => {
                 setPhase("upload");
                 setManual(false);
@@ -457,7 +520,7 @@ export function TimetableImportFlow({
                 manualTerm.year > 2099 ||
                 !Number.isInteger(manualTerm.year)
               }
-              className="min-h-11 rounded-full bg-accent px-5 text-on-accent disabled:opacity-40"
+              className={plain.main}
               onClick={handleConfirm}
             >
               {extracted.courses.length}개 과목 저장
@@ -477,66 +540,55 @@ export function TimetableImportFlow({
       )}
 
       {phase === "saving" && (
-        <div className="mt-10 rounded-[18px] bg-white p-10 text-center fade-up fade-up-3">
-          <p
-            className="text-[16px] wght-560 text-[var(--color-apple-ink)]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
+        <div className="mt-10 fade-up fade-up-3">
+          <p className="text-[16px] wght-560 text-[var(--color-apple-ink)]">
             강의를 등록하고 있어요…
           </p>
         </div>
       )}
 
       {phase === "done" && (
-        <div
-          className="relative mt-10 overflow-hidden rounded-[18px] bg-white p-10 text-center fade-up fade-up-3 sm:p-14"
-          style={{
-            backgroundImage:
-              "radial-gradient(640px 320px at 50% 0%, rgba(52,199,89,0.10), transparent 70%), radial-gradient(420px 220px at 100% 100%, rgba(122,166,214,0.06), transparent 70%)",
-          }}
-        >
-          <span
-            aria-hidden
-            className="relative mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full bg-[var(--color-apple-success)] text-[20px] wght-700 text-white"
-          >
-            ✓
-          </span>
-          <p
-            className="relative mt-5 text-[20px] wght-620 text-[var(--color-apple-ink)] sm:text-[24px]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
-            강의 등록 완료.
+        <div className="mt-12 fade-up fade-up-3">
+          {/* biome-ignore lint/performance/noImgElement: small pre-sized local picture */}
+          <img
+            src="/arch/blue-s.webp"
+            alt=""
+            width={200}
+            height={200}
+            className="-ml-3 h-auto w-[160px]"
+          />
+          <p className="mt-3 text-[28px] wght-700 leading-9 tracking-[-0.045em] text-fg">
+            수업을 넣었어요
           </p>
           {savedSummary && (
-            <p
-              className="relative mt-2 text-[13.5px] wght-450 tabular-nums text-[var(--color-apple-muted)]"
-              style={{ letterSpacing: "-0.022em" }}
-            >
-              {savedSummary.courses}과목 · 매주 반복 일정{" "}
+            <p className="relative mt-2 text-[16px] wght-450 tabular-nums text-[var(--color-apple-muted)]">
+              {savedSummary.courses}과목, 매주 반복 일정{" "}
               <span className="wght-620 text-[var(--color-apple-ink)]">
                 {savedSummary.events}개
-              </span>{" "}
-              자동 생성됨
+              </span>
+              를 만들었어요
             </p>
           )}
-          <div className="relative mt-6 flex flex-wrap items-center justify-center gap-2">
-            <Link
-              href="/dashboard/calendar"
-              className="inline-flex h-[44px] items-center rounded-full bg-[var(--color-apple-action)] px-6 text-[14px] wght-560 text-on-accent transition-all hover:bg-[var(--color-apple-action-hover)] active:scale-[0.97]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
-              캘린더에서 확인하기 →
+          <div className="relative mt-6 flex flex-wrap items-center gap-2">
+            <Link href="/dashboard/calendar" className={plain.main}>
+              일정 보기
             </Link>
-            <Link
-              href="/dashboard/study"
-              className="inline-flex h-[44px] items-center rounded-full bg-[var(--color-apple-pearl)] px-5 text-[13px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:bg-[var(--color-apple-hairline)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
+            <Link href="/dashboard/study" className={`${plain.button} inline-flex items-center`}>
               과목 폴더 보기
             </Link>
           </div>
         </div>
       )}
+
+      <TimetableReplaceDialog
+        removed={replaceCheck?.removed ?? null}
+        onClose={() => setReplaceCheck(null)}
+        onConfirm={async () => {
+          const courses = replaceCheck?.courses ?? [];
+          setReplaceCheck(null);
+          await saveCourses(courses);
+        }}
+      />
     </>
   );
 }
@@ -568,40 +620,17 @@ function UploadCard({
 
   return (
     <section className="mt-10 fade-up fade-up-3 sm:mt-12">
-      <div
-        className="relative overflow-hidden rounded-[18px] bg-white p-7 sm:p-10"
-        style={{
-          backgroundImage:
-            "radial-gradient(560px 220px at 0% 0%, rgba(0,113,227,0.05), transparent 70%), radial-gradient(420px 220px at 100% 100%, rgba(160,139,196,0.06), transparent 70%)",
-        }}
-      >
-        <h2
-          className="relative text-[20px] wght-620 text-[var(--color-apple-ink)] sm:text-[22px]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
-          학교 포털 시간표를 올려주세요
-        </h2>
-        <p
-          className="relative mt-3 text-[14px] leading-[1.6] wght-450 text-[var(--color-apple-muted)] sm:text-[15px]"
-          style={{ letterSpacing: "-0.022em" }}
-        >
-          한 학기에 듣는 강의가 한 번에 등록돼요. 요일·교시·강의실·교수까지 확인하고 넣을 수 있어요.
-          시험·과제 일정은 강의계획서에서 따로 추가하실 수 있어요.
+      <div>
+        <h2 className={plain.title}>학교 포털 시간표를 올려 주세요</h2>
+        <p className="relative mt-3 text-[16px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]">
+          한 학기 수업을 한 번에 넣어요. 요일과 시간, 강의실은 저장하기 전에 확인할 수 있어요.
         </p>
 
         <label
           onDragOver={(e) => e.preventDefault()}
           onDrop={onDrop}
-          className="group relative mt-7 flex min-h-[180px] cursor-pointer flex-col items-center justify-center gap-3 overflow-hidden rounded-[14px] border border-dashed border-[var(--color-apple-hairline)] bg-[var(--color-apple-pearl)] px-6 py-10 transition-colors hover:border-[var(--color-apple-action)]"
+          className="group relative mt-7 flex min-h-[180px] cursor-pointer flex-col items-center justify-center gap-3 overflow-hidden rounded-[20px] bg-group px-6 py-10 transition-colors"
         >
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-            style={{
-              background:
-                "radial-gradient(360px 180px at 50% 50%, rgba(0,113,227,0.08), transparent 70%)",
-            }}
-          />
           <input
             type="file"
             accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.xlsx,.hwp,.hwpx"
@@ -611,38 +640,35 @@ function UploadCard({
           />
           {file ? (
             <div className="relative flex flex-col items-center gap-1">
-              <span
-                className="text-[15px] wght-560 text-[var(--color-apple-ink)]"
-                style={{ letterSpacing: "-0.012em" }}
-              >
+              <span className="text-[16px] wght-560 text-[var(--color-apple-ink)]">
                 {file.name}
               </span>
-              <span className="text-[12px] wght-450 tabular-nums text-[var(--color-apple-muted)]">
-                {formatSize(file.size)} · 다른 파일을 끌어다 놓으면 교체돼요
+              <span className="text-[15px] wght-450 tabular-nums text-[var(--color-apple-muted)]">
+                {formatSize(file.size)}, 다시 누르면 다른 파일로 바꿔요
               </span>
             </div>
           ) : (
             <div className="relative flex flex-col items-center gap-1.5">
-              <span
-                className="text-[15px] wght-560 text-[var(--color-apple-ink)]"
-                style={{ letterSpacing: "-0.012em" }}
-              >
-                여기에 끌어다 놓거나 클릭해서 선택
+              <span className="mb-1.5 flex h-[52px] w-[52px] items-center justify-center rounded-[18px] bg-tile text-fg">
+                <CloudUpload size={22} strokeWidth={1.8} aria-hidden />
               </span>
-              <span className="text-[12px] wght-450 text-[var(--color-apple-muted)]">
-                PDF · 사진 · Excel · HWP · DOCX
+              <span className="text-[16px] wght-560 text-[var(--color-apple-ink)]">
+                파일 고르기
+              </span>
+              <span className="text-[15px] wght-450 text-[var(--color-apple-muted)]">
+                PDF, 사진, 엑셀, 한글, 워드
               </span>
             </div>
           )}
         </label>
 
-        <label className="mt-5 block text-sm">
+        <label className={`${form.label} mt-6 block`}>
           교시 번호만 있는 시간표에 적용할 시각표
           <select
             value={periodSchedule}
             disabled={extracting}
             onChange={(event) => setPeriodSchedule(event.target.value)}
-            className="ml-2 min-h-11 rounded border px-2"
+            className={`${form.field} mt-2`}
           >
             <option value="">저장 전에 실제 시각 입력</option>
             <option value="syu">삼육대학교 (1교시 09:00–09:50)</option>
@@ -653,19 +679,17 @@ function UploadCard({
             type="button"
             onClick={onSubmit}
             disabled={!file || extracting}
-            className="inline-flex h-[48px] items-center rounded-full bg-[var(--color-apple-action)] px-7 text-[15px] wght-560 text-on-accent transition-all hover:bg-[var(--color-apple-action-hover)] active:scale-[0.97] disabled:opacity-50"
-            style={{ letterSpacing: "-0.012em" }}
+            className={plain.main}
           >
             {extracting ? "분석하고 있어요…" : "시간표 분석하기"}
-            {!extracting && <span className="ml-1.5">→</span>}
           </button>
           {!extracting && (
-            <button type="button" onClick={onManual} className="min-h-11 rounded-full border px-5">
+            <button type="button" onClick={onManual} className={plain.button}>
               파일 없이 직접 입력
             </button>
           )}
           {extracting && (
-            <span className="text-[12.5px] wght-450 text-[var(--color-apple-muted)]">
+            <span className="text-[15px] wght-450 text-[var(--color-apple-muted)]">
               보통 10~25초 정도 걸려요
             </span>
           )}
@@ -703,22 +727,13 @@ function ReviewSection({
   return (
     <div className="mt-10 fade-up fade-up-3 sm:mt-12">
       {/* 학기 헤더 */}
-      <section
-        className="relative overflow-hidden rounded-[18px] bg-white p-7 sm:p-9"
-        style={{
-          backgroundImage:
-            "radial-gradient(640px 260px at 100% 0%, rgba(122,166,214,0.10), transparent 70%), radial-gradient(420px 200px at 0% 100%, rgba(255,179,138,0.06), transparent 70%)",
-        }}
-      >
-        <p className="relative text-[11px] wght-560 text-[var(--color-apple-muted)]">학기</p>
-        <h3
-          className="relative mt-2 text-[26px] wght-620 text-[var(--color-apple-ink)] sm:text-[30px]"
-          style={{ letterSpacing: "-0.012em" }}
-        >
+      <section>
+        <p className="relative text-[15px] wght-560 text-[var(--color-apple-muted)]">학기</p>
+        <h3 className="relative mt-2 text-[26px] wght-620 text-[var(--color-apple-ink)] sm:text-[30px]">
           {extracted.termLabel ?? `${extracted.termYear ?? ""} 학기`}
         </h3>
-        <p className="relative mt-2 text-[12.5px] wght-450 text-[var(--color-apple-muted)]">
-          강의 {extracted.courses.length}개 추출됨 · ${extracted.usage.costUsd.toFixed(4)}
+        <p className="relative mt-2 text-[15px] wght-450 text-[var(--color-apple-muted)]">
+          강의 {extracted.courses.length}개 추출됨
         </p>
       </section>
 
@@ -729,14 +744,13 @@ function ReviewSection({
         >
           <h2
             id="timetable-review-warnings"
-            className="text-[14px] wght-620 text-[var(--color-apple-ink)]"
+            className="text-[16px] wght-620 text-[var(--color-apple-ink)]"
           >
             저장 전 확인할 내용
           </h2>
-          <ul className="mt-2 space-y-1.5 text-[12.5px] leading-[1.55] wght-450 text-[var(--color-apple-muted)]">
+          <ul className="mt-2 space-y-1.5 text-[15px] leading-[1.55] wght-450 text-[var(--color-apple-muted)]">
             {warnings.map((warning) => (
               <li key={`${warning.code}-${warning.message}`} className="flex gap-2">
-                <span aria-hidden className="mt-[0.7em] h-1 w-1 shrink-0 rounded-full bg-current" />
                 <span>{warning.message}</span>
               </li>
             ))}
@@ -746,52 +760,34 @@ function ReviewSection({
 
       <section className="mt-8">
         <div className="flex items-baseline justify-between gap-3">
-          <h2
-            className="text-[22px] wght-620 text-[var(--color-apple-ink)] sm:text-[24px]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
+          <h2 className="text-[22px] wght-620 text-[var(--color-apple-ink)] sm:text-[24px]">
             추출된 강의
           </h2>
-          <span className="text-[12px] wght-450 tabular-nums text-[var(--color-apple-muted)]">
+          <span className="text-[15px] wght-450 tabular-nums text-[var(--color-apple-muted)]">
             {keepIds.size}/{extracted.courses.length} 선택됨
           </span>
         </div>
-        <p className="mt-3 text-[13.5px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]">
+        <p className="mt-3 text-[16px] leading-[1.6] wght-450 text-[var(--color-apple-muted)]">
           잘못 뽑힌 건 체크 풀고 등록할 것만 골라주세요.
         </p>
 
         {/* confidence 카운터 — 사용자가 어디부터 검수해야 할지 한눈에.
             강의 6개+면 의미 있고, 그 미만이면 정보 노이즈라 숨김 */}
         {extracted.courses.length >= 6 && (
-          <div
-            className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-full bg-white px-4 py-2.5 text-[12px] wght-450 text-[var(--color-apple-muted)]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 py-1 text-[15px] wght-450 text-[var(--color-apple-muted)]">
             <div className="flex items-center gap-3">
               {dist.high > 0 && (
                 <span className="inline-flex items-center gap-1.5 text-[var(--color-apple-success)]">
-                  <span
-                    aria-hidden
-                    className="inline-block h-3 w-[2px] rounded-full bg-[var(--color-apple-success)]"
-                  />
                   확실 {dist.high}
                 </span>
               )}
               {dist.mid > 0 && (
                 <span className="inline-flex items-center gap-1.5 text-[var(--color-apple-warn-ink)]">
-                  <span
-                    aria-hidden
-                    className="inline-block h-3 w-[2px] rounded-full bg-[var(--color-apple-warn-ink)]"
-                  />
                   확인 필요 {dist.mid}
                 </span>
               )}
               {dist.low > 0 && (
                 <span className="inline-flex items-center gap-1.5 text-[var(--color-urgent-strong)]">
-                  <span
-                    aria-hidden
-                    className="inline-block h-3 w-[2px] rounded-full bg-[var(--color-urgent)]"
-                  />
                   추정 {dist.low}
                 </span>
               )}
@@ -803,8 +799,8 @@ function ReviewSection({
                 aria-pressed={onlyLow}
                 className={
                   onlyLow
-                    ? "rounded-full bg-[var(--color-apple-ink)] px-3 py-1 text-[11.5px] wght-560 text-white"
-                    : "rounded-full border border-[var(--color-apple-hairline)] bg-white px-3 py-1 text-[11.5px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:bg-[var(--color-apple-pearl)]"
+                    ? "rounded-[16px] bg-action px-3 py-1 text-[13px] wght-560 text-on-action"
+                    : "rounded-[16px] bg-group px-3 py-1 text-[13px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:bg-[var(--color-apple-pearl)]"
                 }
               >
                 {onlyLow ? "전체 보기" : `검수 필요만 (${needsReview})`}
@@ -815,14 +811,11 @@ function ReviewSection({
 
         {extracted.courses.length === 0 ? (
           <div className="mt-7 rounded-[18px] bg-white px-7 py-12 text-center sm:py-16">
-            <p
-              className="text-[16px] wght-620 text-[var(--color-apple-ink)]"
-              style={{ letterSpacing: "-0.012em" }}
-            >
+            <p className="text-[16px] wght-620 text-[var(--color-apple-ink)]">
               본문에서 강의를 못 찾았어요
             </p>
-            <p className="mt-2 text-[13px] wght-450 text-[var(--color-apple-muted)]">
-              학교 포털에서 출력한 시간표 PDF·이미지가 맞나요? 다른 파일을 올려주세요.
+            <p className="mt-2 text-[16px] wght-450 text-[var(--color-apple-muted)]">
+              학교 포털에서 출력한 시간표 PDF·이미지가 맞나요? 다른 파일을 올려 주세요.
             </p>
           </div>
         ) : (
@@ -845,10 +838,10 @@ function ReviewSection({
         )}
       </section>
 
-      <div className="sticky bottom-[calc(80px+env(safe-area-inset-bottom)+var(--jobs-dock-h,0px))] mt-10 flex gap-3 md:bottom-[calc(24px+var(--jobs-dock-h,0px))]">
+      <div className="sticky bottom-0 mt-10 flex gap-3 md:bottom-[calc(24px+var(--jobs-dock-h,0px))]">
         <Link
           href="/dashboard/calendar"
-          className="inline-flex h-[48px] flex-1 items-center justify-center rounded-full bg-white px-6 text-[14px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:bg-[var(--color-apple-pearl)]"
+          className="inline-flex h-[48px] flex-1 items-center justify-center rounded-[16px] bg-white px-6 text-[16px] wght-560 text-[var(--color-apple-ink)] transition-colors hover:bg-[var(--color-apple-pearl)]"
         >
           취소
         </Link>
@@ -856,10 +849,9 @@ function ReviewSection({
           type="button"
           onClick={onConfirm}
           disabled={keepIds.size === 0}
-          className="inline-flex h-[48px] flex-[2] items-center justify-center gap-1.5 rounded-full bg-accent px-6 text-[15px] wght-560 text-on-accent transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+          className={plain.main}
         >
           {keepIds.size === 0 ? "등록할 강의를 골라주세요" : `${keepIds.size}개 강의 등록`}
-          {keepIds.size > 0 && <span>→</span>}
         </button>
       </div>
     </div>
@@ -899,7 +891,7 @@ function CourseRow({
 
   return (
     <div
-      className={`relative flex w-full flex-col gap-3 rounded-[14px] border bg-white p-5 text-left transition-colors sm:p-6 ${
+      className={`relative flex w-full flex-col gap-3 rounded-[16px] bg-group p-5 text-left transition-colors sm:p-6 ${
         kept
           ? "border-[var(--color-apple-action)]"
           : "border-[var(--color-apple-hairline)] opacity-60"
@@ -916,10 +908,7 @@ function CourseRow({
 
       <div className="relative flex items-start justify-between gap-3">
         <div className="flex flex-1 flex-col gap-1.5">
-          <h3
-            className="text-[16px] wght-620 text-[var(--color-apple-ink)] sm:text-[17px]"
-            style={{ letterSpacing: "-0.012em" }}
-          >
+          <h3 className="text-[16px] wght-620 text-[var(--color-apple-ink)] sm:text-[17px]">
             {course.name}
           </h3>
           {/* confidence — 추출 신뢰도. 사용자가 어느 카드를 검수해야 하는지 한눈에 */}
@@ -939,9 +928,9 @@ function CourseRow({
           </button>
           <span
             aria-hidden
-            className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-[11px] wght-700 transition-colors ${
+            className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[16px] text-[13px] wght-700 transition-colors ${
               kept
-                ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-on-accent"
+                ? "border-action bg-action text-on-action"
                 : "border-[var(--color-apple-hairline)] bg-white text-transparent"
             }`}
           >
@@ -951,35 +940,29 @@ function CourseRow({
       </div>
 
       <ul className="relative flex flex-wrap gap-1.5">
-        <li className="rounded-full bg-[color-mix(in_srgb,var(--color-apple-action)_10%,white)] px-2.5 py-1 text-[11.5px] wght-650 text-[var(--color-apple-action)]">
+        <li className="rounded-[16px] bg-[color-mix(in_srgb,var(--color-apple-action)_10%,white)] px-2.5 py-1 text-[15px] wght-620 text-[var(--color-apple-action)]">
           {course.credits == null ? "학점 미확인 (신규 과목 기본 3)" : `${course.credits}학점`}
         </li>
         {sortedSlots.map((s) => (
           <li
             key={slotKey(s)}
-            className="rounded-full bg-[var(--color-apple-pearl)] px-2.5 py-1 text-[11.5px] wght-560 tabular-nums text-[var(--color-apple-ink)]"
-            style={{ letterSpacing: "-0.012em" }}
+            className="rounded-[16px] bg-group px-2.5 py-1 text-[15px] wght-560 tabular-nums text-[var(--color-apple-ink)]"
           >
             {WEEKDAY_KO[s.weekday]}{" "}
             {s.startTime
               ? `${s.startTime}–${s.endTime}`
-              : `${s.startPeriod}${s.endPeriod !== s.startPeriod ? `–${s.endPeriod}` : ""}교시 · 시각 입력 필요`}
-            {s.location ? ` · ${s.location}` : ""}
+              : `${s.startPeriod}${s.endPeriod !== s.startPeriod ? `–${s.endPeriod}` : ""}교시, 시각 입력 필요`}
+            {s.location ? `, ${s.location}` : ""}
           </li>
         ))}
         {sortedSlots.length === 0 && (
-          <li className="text-[11.5px] wght-450 text-[var(--color-apple-muted)]">
-            강의시간 미배정
-          </li>
+          <li className="text-[15px] wght-450 text-[var(--color-apple-muted)]">강의시간 미배정</li>
         )}
       </ul>
 
       {(course.professor || course.location) && (
-        <div className="relative flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[12px] wght-450 text-[var(--color-apple-muted)]">
+        <div className="relative flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[15px] wght-450 text-[var(--color-apple-muted)]">
           {course.professor && <span>{course.professor}</span>}
-          {course.professor && course.location && (
-            <span className="text-[var(--color-apple-hairline)]">·</span>
-          )}
           {course.location && <span>{course.location}</span>}
         </div>
       )}
@@ -1056,7 +1039,7 @@ function CourseEditCard({
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex w-full flex-col gap-3 rounded-[14px] border border-[var(--color-apple-action)] bg-white p-5 sm:p-6"
+      className="flex w-full flex-col gap-3 rounded-[20px] bg-group p-5 sm:p-6"
     >
       <input
         type="text"
@@ -1066,19 +1049,22 @@ function CourseEditCard({
         onChange={(e) => setName(e.target.value)}
         required
         maxLength={80}
-        className="w-full rounded-[8px] border border-[var(--color-apple-hairline)] bg-white px-3 py-2 text-[15px] wght-620 text-[var(--color-apple-ink)] focus:border-[var(--color-apple-action)] focus:outline-none"
+        className={`${form.field} w-full`}
       />
 
       <ul className="flex flex-col gap-1.5">
         {slots.map((s, i) => (
-          <li key={s.editorId} className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <li
+            key={s.editorId}
+            className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5 sm:grid-cols-[92px_minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,1.1fr)_44px]"
+          >
             <select
               aria-label={`수업 ${i + 1} 요일`}
               value={s.weekday}
               onChange={(e) =>
                 updateSlot(i, { weekday: e.target.value as Course["slots"][number]["weekday"] })
               }
-              className="rounded-[8px] border border-[var(--color-apple-hairline)] bg-white px-2 py-1.5 text-[12px] wght-560 text-[var(--color-apple-ink)] focus:border-[var(--color-apple-action)] focus:outline-none"
+              className={`${form.field} col-span-3 sm:col-span-1`}
             >
               {(["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] as const).map((w) => (
                 <option key={w} value={w}>
@@ -1091,47 +1077,49 @@ function CourseEditCard({
               aria-label={`수업 ${i + 1} 시작 시간`}
               value={s.startTime}
               onChange={(e) => updateSlot(i, { startTime: e.target.value })}
-              className="rounded-[8px] border border-[var(--color-apple-hairline)] bg-white px-2 py-1.5 text-[12px] tabular-nums text-[var(--color-apple-ink)] focus:border-[var(--color-apple-action)] focus:outline-none"
+              className={`${form.field} max-sm:!px-3`}
             />
-            <span className="text-[12px] text-[var(--color-apple-muted)]">–</span>
+            <span className="text-[15px] text-[var(--color-apple-muted)]">–</span>
             <input
               type="time"
               aria-label={`수업 ${i + 1} 종료 시간`}
               value={s.endTime}
               onChange={(e) => updateSlot(i, { endTime: e.target.value })}
-              className="rounded-[8px] border border-[var(--color-apple-hairline)] bg-white px-2 py-1.5 text-[12px] tabular-nums text-[var(--color-apple-ink)] focus:border-[var(--color-apple-action)] focus:outline-none"
+              className={`${form.field} max-sm:!px-3`}
             />
-            <input
-              aria-label="이 수업의 강의실"
-              placeholder="수업별 강의실"
-              value={s.location ?? ""}
-              onChange={(e) => updateSlot(i, { location: e.target.value || null })}
-              maxLength={120}
-              className="min-w-0 flex-1 rounded-[8px] border border-[var(--color-apple-hairline)] px-2 py-1.5 text-[12px]"
-            />
-            <button
-              type="button"
-              onClick={() => removeSlot(i)}
-              aria-label="이 시간 삭제"
-              className="ml-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-urgent-strong)]"
-            >
-              <Trash2 aria-hidden size={16} strokeWidth={1.8} />
-            </button>
+            <div className="col-span-3 flex items-center gap-1.5 sm:contents">
+              <input
+                aria-label="이 수업의 강의실"
+                placeholder="수업별 강의실"
+                value={s.location ?? ""}
+                onChange={(e) => updateSlot(i, { location: e.target.value || null })}
+                maxLength={120}
+                className={`${form.field} min-w-0 flex-1`}
+              />
+              <button
+                type="button"
+                onClick={() => removeSlot(i)}
+                aria-label="이 시간 삭제"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-urgent-strong)]"
+              >
+                <Trash2 aria-hidden size={16} strokeWidth={1.8} />
+              </button>
+            </div>
           </li>
         ))}
-        <button
-          type="button"
-          onClick={addSlot}
-          disabled={slots.length >= 14}
-          className="inline-flex min-h-11 self-start items-center gap-1.5 rounded-full border border-dashed border-[var(--color-apple-hairline)] px-3 text-[11.5px] wght-560 text-[var(--color-apple-muted)] hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-action)]"
-        >
-          <Plus aria-hidden size={15} strokeWidth={1.8} />
-          시간 추가
-        </button>
       </ul>
+      <button
+        type="button"
+        onClick={addSlot}
+        disabled={slots.length >= 14}
+        className={`${plain.button} self-start`}
+      >
+        <Plus aria-hidden size={15} strokeWidth={1.8} />
+        시간 추가
+      </button>
 
       {formError && (
-        <p role="alert" className="text-[12px] wght-560 text-[var(--color-urgent-strong)]">
+        <p role="alert" className="text-[15px] wght-560 text-[var(--color-urgent-strong)]">
           {formError}
         </p>
       )}
@@ -1143,7 +1131,7 @@ function CourseEditCard({
           onChange={(e) => setProfessor(e.target.value)}
           placeholder="교수"
           maxLength={60}
-          className="w-full rounded-[8px] border border-[var(--color-apple-hairline)] bg-white px-3 py-2 text-[12.5px] wght-450 text-[var(--color-apple-ink)] focus:border-[var(--color-apple-action)] focus:outline-none"
+          className={`${form.field} w-full`}
         />
         <input
           type="text"
@@ -1151,14 +1139,14 @@ function CourseEditCard({
           onChange={(e) => setLocation(e.target.value)}
           placeholder="강의실"
           maxLength={120}
-          className="w-full rounded-[8px] border border-[var(--color-apple-hairline)] bg-white px-3 py-2 text-[12.5px] wght-450 text-[var(--color-apple-ink)] focus:border-[var(--color-apple-action)] focus:outline-none"
+          className={`${form.field} w-full`}
         />
         <label className="relative">
           <span className="sr-only">이수학점</span>
           <select
             value={credits}
             onChange={(e) => setCredits(e.target.value)}
-            className="h-full min-h-10 w-full appearance-none rounded-[8px] border border-[var(--color-apple-hairline)] bg-white px-3 py-2 text-[12.5px] wght-560 text-[var(--color-apple-ink)] focus:border-[var(--color-apple-action)] focus:outline-none"
+            className={`${form.field} w-full`}
           >
             <option value="">학점 미확인</option>
             {COURSE_CREDIT_OPTIONS.map((value) => (
@@ -1174,14 +1162,11 @@ function CourseEditCard({
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-[8px] px-3 py-1.5 text-[12px] wght-560 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
+          className="rounded-[16px] px-3 py-1.5 text-[15px] wght-560 text-[var(--color-apple-muted)] hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
         >
           취소
         </button>
-        <button
-          type="submit"
-          className="rounded-full bg-accent px-3 py-1.5 text-[12px] wght-620 text-on-accent hover:opacity-90"
-        >
+        <button type="submit" className={plain.main}>
           {saveLabel}
         </button>
       </div>
@@ -1191,7 +1176,7 @@ function CourseEditCard({
 
 function ErrorBanner({ message }: { message: string }) {
   return (
-    <div className="mt-6 fade-up rounded-[14px] bg-[var(--color-urgent-soft)] px-5 py-4 text-[13px] wght-560 text-[var(--color-urgent-strong)]">
+    <div className="mt-6 fade-up rounded-[16px] bg-[var(--color-urgent-soft)] px-5 py-4 text-[16px] wght-560 text-[var(--color-urgent-strong)]">
       {message}
     </div>
   );

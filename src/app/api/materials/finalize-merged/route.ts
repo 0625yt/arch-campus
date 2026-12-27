@@ -1,22 +1,33 @@
 import { after, NextResponse } from "next/server";
-import { z } from "zod";
+import { ZodError, z } from "zod";
 import { runQuizJob, runSummarizeJob, stripExt } from "@/app/api/materials/route";
+import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { pickRequestContext, recordAudit } from "@/lib/audit";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
-import { enqueueJob } from "@/lib/data/jobs";
+import { enqueueJob, markJobError } from "@/lib/data/jobs";
 import {
   materialUploadFingerprint,
   reuseMaterialRegistration,
 } from "@/lib/data/material-registrations";
 import { recordUploadFailure } from "@/lib/data/operation-incidents";
 import { detectMergeMode, mergeAsText, mergePdfs } from "@/lib/merge-files";
+import { parserUsesModel } from "@/lib/parsers";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
+import { logServerError } from "@/lib/server-log";
 import { dispatchMaterialJob } from "@/lib/services/dispatch-material-job";
 import type { Difficulty } from "@/lib/services/quiz";
-import { downloadMaterialFile, uploadMergedPdf } from "@/lib/storage";
+import { finishWithoutSummary } from "@/lib/services/skip-summary";
+import {
+  assertRegistrableUploads,
+  downloadMaterialFile,
+  UploadNotRegistrableError,
+  uploadMergedPdf,
+} from "@/lib/storage";
+import { studentMessage } from "@/lib/student-error";
 import { SUMMARY_SCOPES } from "@/lib/summary-scope";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import { isOwnedMaterialPath } from "@/lib/upload-policy";
+import { claimUpload } from "@/lib/upload-quota";
 
 /** 현재 파서가 읽지 못하는 구형 Office/HWP 계열. 최신 OOXML은 직접 추출한다. */
 const REJECT_EXTENSIONS = new Set(["ppt", "doc", "xls", "hwp", "hwpx", "odt", "odp", "rtf"]);
@@ -55,6 +66,8 @@ const Body = z.object({
   /** 업로드 모달에서 사용자가 입력한 한 줄 요약 요청. 120자 cap. */
   intentNote: z.string().max(120).optional(),
   summaryScope: z.enum(SUMMARY_SCOPES).optional(),
+  /** The desktop app will write the summary with the student's own AI once the text is stored. */
+  ownAiSummary: z.boolean().optional(),
 });
 
 interface MergedOk {
@@ -107,8 +120,6 @@ export async function POST(
 
   const uploadBlock = await guardRateLimit("upload", ownerId);
   if (uploadBlock) return uploadBlock;
-  const aiBlock = await guardRateLimit("ai", ownerId);
-  if (aiBlock) return aiBlock;
 
   let body: z.infer<typeof Body>;
   try {
@@ -118,11 +129,25 @@ export async function POST(
     return NextResponse.json(
       {
         ok: false,
-        error: `요청 형식 오류: ${e instanceof Error ? e.message : "unknown"}`,
+        error: studentMessage(
+          e instanceof ZodError ? e.issues[0]?.message : e,
+          "입력한 내용을 다시 확인해 주세요.",
+        ),
         reason: "validation",
       },
       { status: 400 },
     );
+  }
+
+  // Text files whose summary comes from the student's own AI never reach a paid model.
+  const usesOurAi =
+    !body.ownAiSummary ||
+    body.type === "exam" ||
+    body.count !== undefined ||
+    body.sources.some((file) => parserUsesModel(file));
+  if (usesOurAi) {
+    const aiBlock = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.material });
+    if (aiBlock) return aiBlock;
   }
 
   // 모든 storagePath가 본인 영역인지 검증
@@ -158,6 +183,20 @@ export async function POST(
         reason: "incompatible",
       },
       { status: 422 },
+    );
+  }
+
+  try {
+    await assertRegistrableUploads({
+      ownerId,
+      materialId: body.materialId,
+      paths: body.sources.map((s) => s.storagePath),
+    });
+  } catch (e) {
+    if (!(e instanceof UploadNotRegistrableError)) throw e;
+    return NextResponse.json(
+      { ok: false, error: e.message, reason: "validation" },
+      { status: e.status },
     );
   }
 
@@ -221,6 +260,17 @@ export async function POST(
 
   // materials row 즉시 INSERT (full_text·page_count·storage_path는 after()에서 보정)
   // storage_path는 일단 primary 원본으로 잡고, pdf merge 성공 시 새 path로 update
+  const quota = await claimUpload({
+    ownerId,
+    materialId: body.materialId,
+    courseId: body.courseId,
+    isExam: type === "exam",
+    requestedQuestions: body.count,
+    ownAiSummary: body.ownAiSummary,
+  });
+  if (!quota.ok) return quota.response;
+  const skipReason = body.ownAiSummary ? "own-ai" : "quota";
+  const { upload } = quota;
   const { data: material, error: materialErr } = await admin
     .from("materials")
     .insert({
@@ -241,6 +291,7 @@ export async function POST(
     .single();
 
   if (materialErr || !material) {
+    await upload.claim?.release();
     if (materialErr?.code === "23505") {
       try {
         const existing = await reuseMaterialRegistration({
@@ -304,6 +355,7 @@ export async function POST(
       { status: 500 },
     );
   }
+  upload.claim?.keep("material");
 
   // 감사 로그
   const ctx = pickRequestContext(req);
@@ -329,10 +381,12 @@ export async function POST(
     type === "exam"
       ? Promise.resolve(null)
       : enqueueJob({
+          id: upload.summaryJobId,
           ownerId,
           materialId: material.id,
           tool: "summarize",
           inputParams: {
+            ...(upload.summaryAllowed ? {} : { skipSummary: skipReason }),
             materialId: material.id,
             title,
             type,
@@ -340,10 +394,14 @@ export async function POST(
             summaryScope,
             uploadFingerprint,
             uploadQuiz: body.count !== undefined,
+            ...(body.count !== undefined && upload.questionCount === 0
+              ? { skipQuiz: "quota" }
+              : {}),
           },
         }),
-    type === "exam" || body.count !== undefined
+    type === "exam" || upload.questionCount > 0
       ? enqueueJob({
+          id: upload.quizJobId,
           ownerId,
           materialId: material.id,
           tool: "quiz",
@@ -352,11 +410,15 @@ export async function POST(
             ...(type === "exam" ? { mode: "extract-exam" } : {}),
             materialId: material.id,
             difficulty: body.difficulty ?? "보통",
-            count: body.count ?? 10,
+            count: upload.questionCount || 10,
+            kindCounts: upload.kindCounts,
           },
         })
       : null,
-  ]);
+  ]).catch(async (error: unknown) => {
+    await upload.claim?.release();
+    throw error;
+  });
   const uploadJobs = [summaryJob, quizEnqueue].filter((entry) => entry !== null);
 
   // 백그라운드: download all → merge → update materials → 잡 실행
@@ -372,8 +434,8 @@ export async function POST(
         })),
       );
     } catch (e) {
-      const errMsg =
-        e instanceof Error ? `원본 파일 읽기 실패 · ${e.message}` : "원본 파일을 못 찾았어요";
+      logServerError("[materials.finalize] original download failed", e);
+      const errMsg = "원본 파일을 읽지 못했어요. 다시 올려 주세요.";
       await Promise.all(uploadJobs.map(({ job }) => markBgJobError(job.id, ownerId, errMsg)));
       return;
     }
@@ -385,7 +447,11 @@ export async function POST(
           ? await mergePdfs(downloaded, ownerId)
           : await mergeAsText(downloaded, ownerId);
     } catch (e) {
-      const errMsg = e instanceof Error ? `파일 병합 실패 · ${e.message}` : "파일 병합 실패";
+      logServerError("[materials.finalize-merged] merge failed", e);
+      const errMsg = studentMessage(
+        e,
+        "파일을 합치지 못했어요. 각각 등록하거나 다시 시도해 주세요.",
+      );
       await Promise.all(uploadJobs.map(({ job }) => markBgJobError(job.id, ownerId, errMsg)));
       return;
     }
@@ -425,11 +491,28 @@ export async function POST(
       return;
     }
 
+    if (!upload.summaryAllowed) {
+      if (summaryJob)
+        await finishWithoutSummary({ jobId: summaryJob.job.id, ownerId, reason: skipReason }).catch(
+          // A stale job is cleaned up later; it must not fall back to the paid model here.
+          (error) => logServerError("[materials.finalize] summary skip failed", error),
+        );
+      if (type === "exam" && quizEnqueue) {
+        await markJobError({
+          jobId: quizEnqueue.job.id,
+          ownerId,
+          errorMessage:
+            "이번 달 AI 요약 한도를 다 써서 기출문제를 가져오지 못했어요. 자료는 저장했어요.",
+        });
+        return;
+      }
+    }
+    const runSummary = summaryJob && upload.summaryAllowed;
     const [summaryDispatched, quizDispatched] = await Promise.all([
-      summaryJob ? dispatchMaterialJob({ ownerId, jobId: summaryJob.job.id }) : true,
+      runSummary ? dispatchMaterialJob({ ownerId, jobId: summaryJob.job.id }) : true,
       quizEnqueue ? dispatchMaterialJob({ ownerId, jobId: quizEnqueue.job.id }) : true,
     ]);
-    if (summaryJob && !summaryDispatched)
+    if (runSummary && !summaryDispatched)
       await runSummarizeJob({
         jobId: summaryJob.job.id,
         ownerId,
@@ -457,7 +540,8 @@ export async function POST(
         mimeType: finalMimeType,
         parserWarnings: merged.warnings,
         difficulty: (body.difficulty ?? "보통") as Difficulty,
-        requestedCount: body.count ?? 10,
+        requestedCount: upload.questionCount || 10,
+        kindCounts: upload.kindCounts,
       });
   });
 

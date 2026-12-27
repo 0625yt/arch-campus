@@ -192,7 +192,7 @@ export function ContextMenu({
         transformOrigin: "top left",
         animation: adjustedPos ? "ctxmenu-pop 160ms cubic-bezier(0.16, 1, 0.3, 1) both" : undefined,
       }}
-      className="z-[100] min-w-[180px] overflow-hidden rounded-[12px] border border-[var(--color-apple-hairline-soft)] bg-white/92 p-1 shadow-[0_8px_28px_-6px_rgba(0,0,0,0.18),0_2px_6px_-2px_rgba(0,0,0,0.08),inset_0_1px_0_rgba(255,255,255,0.6)] backdrop-blur-xl backdrop-saturate-150"
+      className="z-[100] min-w-[180px] overflow-hidden rounded-[20px] bg-white/92 p-1 backdrop-blur-xl backdrop-saturate-150"
       onContextMenu={(e) => e.preventDefault()}
     >
       {keyedItems(items).map(({ item: it, key }) => {
@@ -215,10 +215,10 @@ export function ContextMenu({
             disabled={it.disabled}
             className={
               it.disabled
-                ? "flex w-full cursor-not-allowed items-center gap-2.5 rounded-[8px] px-2.5 py-1.5 text-left text-[12.5px] wght-450 text-[var(--color-apple-muted)] opacity-55"
+                ? "flex w-full cursor-not-allowed items-center gap-2.5 rounded-[16px] px-2.5 py-1.5 text-left text-[14px] wght-450 text-[var(--color-apple-muted)] opacity-55"
                 : it.destructive
-                  ? "flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-1.5 text-left text-[12.5px] wght-560 text-[var(--color-urgent-strong)] transition-colors hover:bg-[var(--color-urgent-soft)]"
-                  : "flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-1.5 text-left text-[12.5px] wght-450 text-[var(--color-apple-ink)] transition-colors hover:bg-[var(--color-apple-action)] hover:text-on-accent"
+                  ? "flex w-full items-center gap-2.5 rounded-[16px] px-2.5 py-1.5 text-left text-[14px] wght-560 text-[var(--color-urgent-strong)] transition-colors hover:bg-[var(--color-urgent-soft)]"
+                  : "flex w-full items-center gap-2.5 rounded-[16px] px-2.5 py-1.5 text-left text-[14px] wght-450 text-[var(--color-apple-ink)] transition-colors hover:bg-[var(--color-apple-action)] hover:text-on-accent"
             }
           >
             {it.icon && (
@@ -226,9 +226,9 @@ export function ContextMenu({
                 {it.icon}
               </span>
             )}
-            <span className="flex-1 truncate">{it.label}</span>
+            <span className="flex-1 break-keep [overflow-wrap:anywhere]">{it.label}</span>
             {it.shortcut && (
-              <span className="shrink-0 text-[11px] wght-450 tabular-nums opacity-70">
+              <span className="shrink-0 text-[15px] wght-450 tabular-nums opacity-70">
                 {it.shortcut}
               </span>
             )}

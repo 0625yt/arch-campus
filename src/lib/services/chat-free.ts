@@ -2,9 +2,9 @@ import "server-only";
 import { type GenerateUsage, getModelVendor, streamChatReply } from "@/lib/claude";
 import { getRecentActivities } from "@/lib/data/activity";
 import { listUpcomingEvents } from "@/lib/data/events";
+import { logGenerationUsage } from "@/lib/data/generation-log";
 import { listCoursesWithMaterialCount } from "@/lib/data/materials";
 import { loadPrompt } from "@/lib/prompts";
-import { getAdminSupabase } from "@/lib/supabase/admin";
 
 /**
  * 자유 텍스트 챗 서비스 — `/api/chat/free`에서 호출.
@@ -25,6 +25,8 @@ const MAX_UPCOMING = 5;
 const MAX_ACTIVITY = 5;
 
 export interface StartChatFreeTurnInput {
+  /** The answer stream broke: the plan allowance goes back. */
+  onFailed?: () => Promise<void>;
   ownerId: string;
   userMessage: string;
   /** 최근 user/assistant turn — 클라이언트가 매번 보낸다 (DB 저장 X) */
@@ -65,6 +67,7 @@ export async function startChatFreeTurn(
     userMessage: input.userMessage,
     maxTokens: 1200,
     temperature: 0.35,
+    onFailed: input.onFailed,
     onFinish: async ({ text, usage, modelId, costUsd }) => {
       await logGeneration({
         ownerId: input.ownerId,
@@ -217,8 +220,7 @@ async function logGeneration(opts: {
   errorMessage?: string;
   payload?: Record<string, unknown>;
 }): Promise<void> {
-  const admin = getAdminSupabase();
-  const { error } = await admin.from("generations").insert({
+  await logGenerationUsage({
     owner_id: opts.ownerId,
     tool: "chat-free",
     model_id: opts.modelId,
@@ -232,7 +234,4 @@ async function logGeneration(opts: {
     error_message: opts.errorMessage ?? null,
     payload: opts.payload ?? {},
   });
-  if (error) {
-    console.error("[chat-free] generations log failed", error.message);
-  }
 }

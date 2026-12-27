@@ -1,4 +1,4 @@
-import { ArrowUpRight, FileText, Library } from "lucide-react";
+import { ChevronRight, FileText } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import {
@@ -60,9 +60,7 @@ export function ExamScope({
     <section className={`${styles.card} ${styles.scopeCard}`} aria-labelledby="exam-scope-title">
       <header className={styles.scopeHeader}>
         <div>
-          <h2 id="exam-scope-title">
-            <Library size={19} aria-hidden /> 시험 범위와 연결 자료
-          </h2>
+          <h2 id="exam-scope-title">시험 범위와 연결 자료</h2>
         </div>
         {profile.items.length > 0 && (
           <button
@@ -84,10 +82,10 @@ export function ExamScope({
               <li key={item.number} className={styles.scopeRow}>
                 <div>
                   <p className={styles.scopeMeta}>
-                    {item.number}번 · {KIND_LABELS[examKind(item.answerFormat)]}
+                    {item.number}번 {KIND_LABELS[examKind(item.answerFormat)]}
                     {examKind(item.answerFormat) === "essay" &&
                       ` (${ANSWER_FORMATS[item.answerFormat]})`}
-                    {` · ${item.points}점`}
+                    {`, ${item.points}점`}
                   </p>
                   <h3>{item.label}</h3>
                   <p>{item.sourceRequirement}</p>
@@ -126,7 +124,7 @@ export function ExamScope({
             <div>
               <p className={styles.scopeMissing}>
                 {suggestions.length
-                  ? `공지와 제목·주차가 맞는 자료 ${suggestions.length}개를 찾았어요. 출제에 쓸 자료를 선택해 주세요.`
+                  ? `공지와 제목과 주차가 맞는 자료 ${suggestions.length}개를 찾았어요. 출제에 쓸 자료를 선택해 주세요.`
                   : "연습 문제를 만들 때 사용할 자료를 연결해 주세요."}
               </p>
               {suggestions.length > 0 && (
@@ -148,7 +146,7 @@ export function ExamScope({
           )}
           {!materials.length ? (
             <Link className={styles.scopeUpload} href={`/dashboard/study/${courseId}#upload-zone`}>
-              수업 자료 추가 <ArrowUpRight size={15} aria-hidden />
+              수업 자료 추가
             </Link>
           ) : (
             <details className={styles.scopePicker}>
@@ -176,7 +174,7 @@ export function ExamScope({
                         checked
                         onChange={() => onSelect(selectedIds.filter((value) => value !== id))}
                       />{" "}
-                      사용할 수 없는 자료 · 연결 해제
+                      사용할 수 없는 자료, 연결 해제
                     </label>
                   ))}
                 {[...materials]
@@ -230,7 +228,7 @@ function SourceLink({
   formats?: Set<string>;
 }) {
   if (!material)
-    return <li className={styles.scopeMissing}>사용할 수 없는 자료 · 연결 변경 필요</li>;
+    return <li className={styles.scopeMissing}>사용할 수 없는 자료, 연결 변경 필요</li>;
   const pages = pageRange
     ? pageRange.fromPage === pageRange.toPage
       ? `${pageRange.fromPage}쪽`
@@ -241,13 +239,13 @@ function SourceLink({
       <Link href={`/dashboard/study/${courseId}/${material.id}`}>
         <FileText size={15} aria-hidden />
         <span>{material.title}</span>
-        <ArrowUpRight size={13} aria-hidden />
+        <ChevronRight size={13} aria-hidden />
       </Link>
       {(pages || !material.readable || formats?.size) && (
         <p>
           {[...(formats ?? []), pages, !material.readable && "본문 확인 필요"]
             .filter(Boolean)
-            .join(" · ")}
+            .join(", ")}
         </p>
       )}
     </li>

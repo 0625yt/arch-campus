@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { AppleShell } from "@/components/apple-shell";
+import { BackLink } from "@/components/page-header";
 import { tryGetOwnerId } from "@/lib/auth";
 import { getLectureRecording, listCourseMaterialsForLecture } from "@/lib/data/lecture-recordings";
 import { getCourseByRouteKey } from "@/lib/data/materials";
@@ -32,19 +32,11 @@ export default async function LectureDetailPage({
 
   return (
     <AppleShell width="wide">
-      <nav aria-label="현재 위치" className="mb-4 flex flex-wrap gap-1 text-sm text-fg-muted">
-        <Link href="/dashboard/study" className="hover:text-fg">
-          공부
-        </Link>
-        <span aria-hidden>/</span>
-        <Link href={`/dashboard/study/${course.id}`} className="hover:text-fg">
-          {course.name}
-        </Link>
-        <span aria-hidden>/</span>
-        <Link href={`/dashboard/study/${course.id}/lectures`} className="hover:text-fg">
-          강의 녹음
-        </Link>
-      </nav>
+      <BackLink
+        href={`/dashboard/study/${course.id}/lectures`}
+        label={`${course.name} 강의 녹음`}
+        className="mb-5"
+      />
       <LectureView
         courseId={course.id}
         initial={recording}
