@@ -1,4 +1,5 @@
 import "server-only";
+import type { EnqueueTool } from "@/lib/data/job-tools";
 import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
@@ -205,7 +206,7 @@ export async function enqueueJob(opts: {
   id?: string;
   ownerId: string;
   materialId?: string | null;
-  tool: JobTool;
+  tool: EnqueueTool;
   inputParams?: Record<string, unknown>;
 }): Promise<{ job: JobView; isNew: boolean }> {
   const admin = getAdminSupabase();
