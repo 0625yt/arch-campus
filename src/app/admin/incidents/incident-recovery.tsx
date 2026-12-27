@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import styles from "../admin.module.css";
 
 export function IncidentRecovery({ id }: { id: string }) {
   const router = useRouter();
@@ -29,18 +30,13 @@ export function IncidentRecovery({ id }: { id: string }) {
   }
 
   return (
-    <div className="mt-3 space-y-1">
-      <button
-        type="button"
-        disabled={pending}
-        onClick={start}
-        className="min-h-11 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white disabled:opacity-60"
-      >
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <button type="button" disabled={pending} onClick={start} className={styles.stone}>
         {pending ? "복구 요청 중…" : "해결하기"}
       </button>
-      <p className="text-xs text-neutral-600">기존 작업을 한 번 다시 실행합니다.</p>
+      <p className={styles.sub}>기존 작업을 한 번 다시 실행해요.</p>
       {error && (
-        <p role="alert" className="text-xs text-red-700">
+        <p role="alert" className="w-full text-[14px] text-[var(--color-urgent-strong)]">
           {error}
         </p>
       )}

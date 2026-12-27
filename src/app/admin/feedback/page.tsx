@@ -3,6 +3,7 @@ import { tryGetOwnerId } from "@/lib/auth";
 import { isAdminUserId } from "@/lib/auth/admin";
 import { FEEDBACK_STATUSES, TARGET_TYPES } from "@/lib/schemas/feedback";
 import { getAdminSupabase } from "@/lib/supabase/admin";
+import styles from "../admin.module.css";
 import { FeedbackListClient } from "./feedback-list-client";
 
 export const dynamic = "force-dynamic";
@@ -42,21 +43,21 @@ export default async function AdminFeedbackPage({
 
   if (error) {
     return (
-      <div className="rounded-lg bg-red-50 p-4 text-sm text-red-700">
-        조회 실패: {error.message}
-      </div>
+      <p role="alert" className={styles.alert}>
+        피드백을 불러오지 못했어요: {error.message}
+      </p>
     );
   }
 
   return (
-    <div>
-      <h1 className="text-2xl font-bold">피드백</h1>
-      <p className="mt-1 text-sm text-neutral-500">
-        학생들이 남긴 피드백을 보고 채택/반려하세요. AI 묶기는 우상단 버튼.
-      </p>
-      <div className="mt-6">
-        <FeedbackListClient items={data ?? []} currentStatus={status} />
-      </div>
-    </div>
+    <main className={styles.stack}>
+      <header className={styles.head}>
+        <div>
+          <h1>피드백</h1>
+          <p>학생이 요약과 문제에 남긴 평가를 보고 반영할지 정해요</p>
+        </div>
+      </header>
+      <FeedbackListClient key={status} items={data ?? []} currentStatus={status} />
+    </main>
   );
 }
