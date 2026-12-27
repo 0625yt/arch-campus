@@ -4,6 +4,8 @@
 
 const MAX_MATERIAL_CHARS = 60_000;
 const MAX_QUESTION_CHARS = 2_000;
+/** Limit for a complete prompt built by the arch-campus web app (ai:generate). */
+const MAX_PROMPT_CHARS = 200_000;
 
 const TASKS = {
   summarize: {
@@ -108,7 +110,23 @@ function buildStudyPrompt(input) {
   return parts.join("\n");
 }
 
+/** Checks a ready-made prompt and narrows tier and json to the values runners know. */
+function checkPromptInput(input) {
+  const prompt = typeof input?.prompt === "string" ? input.prompt : "";
+  if (!prompt.trim()) throw new PromptInputError("empty_prompt", "보낼 내용이 없어요.");
+  if (prompt.length > MAX_PROMPT_CHARS) {
+    throw new PromptInputError("material_too_long", "자료가 너무 길어요. 나눠서 넣어 주세요.");
+  }
+  return {
+    prompt,
+    tier: input.tier === "light" ? "light" : "standard",
+    json: input.json === true,
+  };
+}
+
 module.exports = {
+  MAX_PROMPT_CHARS,
+  checkPromptInput,
   TASKS,
   MAX_MATERIAL_CHARS,
   MAX_QUESTION_CHARS,

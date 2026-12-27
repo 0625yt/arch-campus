@@ -6,6 +6,9 @@ const { join } = require("node:path");
 const {
   getStatus,
   runStudyTask,
+  runPrompt,
+  PROMPT_TIMEOUT_MS,
+  JSON_SYSTEM_PROMPT,
   studyArgs,
   modelForTask,
   TASK_MODEL,
@@ -253,4 +256,70 @@ test("reads sign-in state when claude prints JSON over several lines", async () 
     loggedIn: true,
     authMethod: "claude.ai",
   });
+});
+
+const ok = `echo '{"type":"result","is_error":false,"result":"{}","duration_ms":3}'`;
+const argsOf = (dir) => readFileSync(join(dir, "args"), "utf8").split("\n").slice(0, -1);
+
+test("runPrompt keeps the safety flags and sends the prompt only over stdin", async () => {
+  const { bin, dir } = fakeClaude(ok);
+  const prompt = '비밀 문장 "& del" %PATH%\n둘째 줄';
+  assert.deepEqual(await runPrompt({ prompt }, { bin }), { text: "{}", durationMs: 3 });
+  assert.deepEqual(argsOf(dir), studyArgs("sonnet"));
+  assert.ok(!argsOf(dir).some((arg) => arg.includes("비밀")));
+  assert.equal(readFileSync(join(dir, "stdin"), "utf8"), prompt);
+  assert.match(readFileSync(join(dir, "cwd"), "utf8"), /arch-campus-ai-/);
+});
+
+test("runPrompt picks the model by tier and the system prompt by json", async () => {
+  for (const [tier, model] of [
+    ["light", "haiku"],
+    ["standard", "sonnet"],
+    ["opus", "sonnet"],
+    ["__proto__", "sonnet"],
+    [undefined, "sonnet"],
+  ]) {
+    const { bin, dir } = fakeClaude(ok);
+    await runPrompt({ prompt: "p", tier, json: true }, { bin });
+    assert.deepEqual(argsOf(dir), studyArgs(model, JSON_SYSTEM_PROMPT));
+  }
+  assert.match(JSON_SYSTEM_PROMPT, /Reply with one JSON value only, no Markdown fence\.$/);
+  assert.match(JSON_SYSTEM_PROMPT, /^[\x20-\x7e]+$/);
+  assert.doesNotMatch(JSON_SYSTEM_PROMPT, /["%\\]/);
+  assert.equal(quoteForCmd(JSON_SYSTEM_PROMPT), `"${JSON_SYSTEM_PROMPT}"`);
+});
+
+test("runPrompt checks the prompt before running anything", async () => {
+  const bin = { path: "/nonexistent/claude", needsShell: false };
+  for (const prompt of ["", "  \n", undefined, 5]) {
+    await assert.rejects(runPrompt({ prompt }, { bin }), { code: "empty_prompt" });
+  }
+  await assert.rejects(runPrompt({ prompt: "a".repeat(200_001) }, { bin }), {
+    code: "material_too_long",
+  });
+  const fake = fakeClaude(ok);
+  await runPrompt({ prompt: "가".repeat(200_000) }, { bin: fake.bin });
+  assert.equal(readFileSync(join(fake.dir, "stdin"), "utf8").length, 200_000);
+});
+
+test("runPrompt waits 300 seconds by default and honours the timeout option", async () => {
+  assert.equal(PROMPT_TIMEOUT_MS, 300_000);
+  const { bin } = fakeClaude("sleep 5");
+  await assert.rejects(runPrompt({ prompt: "p" }, { bin, timeoutMs: 200 }), { code: "run_failed" });
+});
+
+test("runPrompt can be cancelled", async () => {
+  const { bin } = fakeClaude("sleep 5");
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), 100);
+  await assert.rejects(runPrompt({ prompt: "p" }, { bin, signal: controller.signal }), {
+    code: "cancelled",
+  });
+});
+
+test("an answer over the CLI's output token limit is too_large", async () => {
+  const { bin } = fakeClaude(
+    `echo '{"type":"result","is_error":true,"result":"API Error: response exceeded the 32000 output token maximum."}'`,
+  );
+  await assert.rejects(runPrompt({ prompt: "p" }, { bin }), { code: "too_large" });
 });

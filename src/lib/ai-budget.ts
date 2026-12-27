@@ -77,8 +77,6 @@ export function readMonthlyBudgetUsd(raw = process.env.AI_MONTHLY_BUDGET_USD): n
  * 너무 작으면 동시 요청이 상한을 넘고, 너무 크면 남은 예약 때문에 상한 전에 막힌다.
  */
 export const AI_RESERVE_USD = {
-  /** AI를 부르지 않는 준비 단계(예: 질문 스레드 만들기). 상한만 확인한다. */
-  none: 0.001,
   chat: 0.01,
   small: 0.01,
   grade: 0.03,

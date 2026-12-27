@@ -256,7 +256,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
 
   const tokenBudget = breakdown({
     rule: rulePrompt,
-    dynamic: buildDynamicContext({
+    dynamic: buildQuizContext({
       title: primary.title,
       type: primary.type,
       difficulty: input.difficulty,
@@ -305,7 +305,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
   const stopGeneration = new AbortController();
   const results = await Promise.all(
     chunkSizes.map(async (size, idx) => {
-      const chunkContext = buildDynamicContext({
+      const chunkContext = buildQuizContext({
         title: primary.title,
         type: primary.type,
         difficulty: input.difficulty,
@@ -576,7 +576,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
           ? allocateKindCounts(input.kindCounts, topupTarget)
           : undefined;
     const acceptedStems = collected.map((q) => q.stem);
-    const topupContext = buildDynamicContext({
+    const topupContext = buildQuizContext({
       title: primary.title,
       type: primary.type,
       difficulty: input.difficulty,
@@ -782,7 +782,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
         tool: "quiz",
         rulePrompt,
         responseSchema: QuizGenerationSchema,
-        dynamicContext: buildDynamicContext({
+        dynamicContext: buildQuizContext({
           title: primary.title,
           type: primary.type,
           difficulty: input.difficulty,
@@ -1336,7 +1336,7 @@ const KIND_LABEL: Record<QuestionKind, string> = {
   essay: "서술형",
 };
 
-function normalizeQuizQuestions(
+export function normalizeQuizQuestions(
   questions: QuizQuestionT[],
   difficulty: Difficulty,
 ): QuizQuestionT[] {
@@ -1357,7 +1357,7 @@ function normalizeQuizQuestions(
   return balanceMultipleChoiceAnswers(normalized);
 }
 
-function buildDynamicContext(meta: {
+export function buildQuizContext(meta: {
   title: string;
   type: string;
   difficulty: Difficulty;
@@ -1574,7 +1574,7 @@ export function hasUsableMaterialText(text: string): boolean {
   return meaningful.length >= 40;
 }
 
-function isOcrLikeMaterial(material: QuizMaterialInput): boolean {
+export function isOcrLikeMaterial(material: QuizMaterialInput): boolean {
   return (
     material.mimeType?.toLowerCase().startsWith("image/") === true ||
     /^=== Page \d+ ===$/m.test(material.fullText) ||
@@ -1589,7 +1589,7 @@ function isOcrLikeMaterial(material: QuizMaterialInput): boolean {
  *   16~30 → 세 개로 균등 분할
  *   31~50 → 네 개로 균등 분할 (청크당 ~13개로 낮춰 maxTokens 8192 안에)
  */
-function splitIntoChunks(total: number): number[] {
+export function splitIntoChunks(total: number): number[] {
   if (total <= 5) return [total];
   const chunks = total <= 15 ? 2 : total <= 30 ? 3 : 4;
   const base = Math.floor(total / chunks);

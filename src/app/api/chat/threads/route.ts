@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
-import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
+import { guardConsent, guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
 import { logServerError } from "@/lib/server-log";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
@@ -94,8 +93,9 @@ export async function POST(
     throw e;
   }
 
-  // ai bucket — thread 생성 자체는 cheap이지만 챗 진입점이라 같은 캡
-  const blocked = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.none });
+  // No model runs here, so the AI budget is checked where our AI answers. A student who used it
+  // up can still start a conversation with their own AI.
+  const blocked = (await guardConsent(ownerId)) ?? (await guardRateLimit("default", ownerId));
   if (blocked) return blocked;
 
   let body: { materialId?: unknown };

@@ -21,7 +21,7 @@ export interface UploadQuota {
   claim: QuotaClaim | null;
   summaryJobId: string;
   quizJobId: string;
-  /** False when this month's summaries are used up: the file is still saved. */
+  /** False when this month's summaries are used up or the student's own AI makes it: the file is still saved. */
   summaryAllowed: boolean;
   /** Questions this upload may make (0 = none asked or none left). */
   questionCount: number;
@@ -53,9 +53,12 @@ export async function claimUpload(input: {
   courseId: string | undefined;
   isExam: boolean;
   requestedQuestions: number | undefined;
+  /** The student's own AI writes the summary, so none is counted or made here. */
+  ownAiSummary?: boolean;
 }): Promise<
   { ok: true; upload: UploadQuota } | { ok: false; response: NextResponse<QuotaErrBody> }
 > {
+  const ownAiSummary = !input.isExam && input.ownAiSummary === true;
   const summaryJobId = randomUUID();
   const quizJobId = randomUUID();
   const requested = input.isExam ? 0 : (input.requestedQuestions ?? 0);
@@ -65,7 +68,15 @@ export async function claimUpload(input: {
     : requested;
   const items: QuotaItem[] = [
     { meter: "material" },
-    { meter: "summary", jobId: input.isExam ? quizJobId : summaryJobId, partial: true },
+    ...(ownAiSummary
+      ? []
+      : [
+          {
+            meter: "summary" as const,
+            jobId: input.isExam ? quizJobId : summaryJobId,
+            partial: true,
+          },
+        ]),
     ...(questions > 0
       ? [{ meter: "question" as const, units: questions, jobId: quizJobId, partial: true }]
       : []),
@@ -98,7 +109,7 @@ export async function claimUpload(input: {
       claim: quota.claim,
       summaryJobId,
       quizJobId,
-      summaryAllowed: quota.claim.granted("summary") > 0,
+      summaryAllowed: !ownAiSummary && quota.claim.granted("summary") > 0,
       questionCount,
       kindCounts:
         savedCounts && questionCount > 0 ? allocateKindCounts(savedCounts, questionCount) : null,

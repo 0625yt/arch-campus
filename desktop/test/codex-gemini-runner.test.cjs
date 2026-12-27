@@ -144,6 +144,47 @@ test("codex: cancel stops the run", async () => {
   );
 });
 
+test("codex runPrompt: effort by tier, safety flags, prompt on stdin only", async () => {
+  for (const [tier, effort] of [
+    ["light", "low"],
+    ["standard", "medium"],
+    ["xhigh", "medium"],
+  ]) {
+    const { bin, dir } = fakeCodex(`printf '{}'`);
+    const result = await codex.runPrompt({ prompt: "비밀 문장", tier, json: true }, { bin });
+    assert.equal(result.text, "{}");
+    const args = readFileSync(join(dir, "args"), "utf8").split("\n").slice(0, -1);
+    assert.deepEqual(args, codex.execArgs({ effort, known: new Set(FEATURES) }));
+    assert.ok(!args.some((arg) => arg.includes("비밀")));
+    assert.equal(readFileSync(join(dir, "stdin"), "utf8"), "비밀 문장");
+  }
+});
+
+test("codex runPrompt: validation, timeout and cancel", async () => {
+  await assert.rejects(codex.runPrompt({ prompt: "" }), { code: "empty_prompt" });
+  await assert.rejects(codex.runPrompt({ prompt: "a".repeat(200_001) }), {
+    code: "material_too_long",
+  });
+  const slow = fakeCodex("sleep 5");
+  await assert.rejects(codex.runPrompt({ prompt: "p" }, { bin: slow.bin, timeoutMs: 1_000 }), {
+    code: "timeout",
+  });
+  const other = fakeCodex("sleep 5");
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), 200);
+  await assert.rejects(
+    codex.runPrompt({ prompt: "p" }, { bin: other.bin, signal: controller.signal }),
+    { code: "cancelled" },
+  );
+});
+
+test("codex runPrompt: a long echoed prompt does not hide the real error", async () => {
+  const { bin } = fakeCodex(
+    `head -c 300000 /dev/zero | tr '\\0' 'a' >&2; echo >&2; echo "ERROR: usage limit reached" >&2; exit 1`,
+  );
+  await assert.rejects(codex.runPrompt({ prompt: "p" }, { bin }), { code: "limit_reached" });
+});
+
 // --- Gemini ---------------------------------------------------------------
 
 const KEY = `AIza${"a".repeat(35)}`;
@@ -333,4 +374,69 @@ test("gemini: key store encrypts on disk and refuses without OS encryption", asy
     crypto: { ...crypto, isEncryptionAvailable: () => false },
   });
   await assert.rejects(locked.save(KEY), { code: "no_encryption" });
+});
+
+function recordingFetch(candidate) {
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, body: JSON.parse(init.body) });
+    return jsonResponse(200, { candidates: [candidate] });
+  };
+  return { calls, fetchImpl };
+}
+
+test("gemini runPrompt: model by tier, JSON mime type, room for long answers", async () => {
+  for (const [tier, model] of [
+    ["light", gemini.TASK_MODEL.ask],
+    ["standard", gemini.TASK_MODEL.quiz],
+    ["pro", gemini.TASK_MODEL.quiz],
+  ]) {
+    for (const json of [true, false, "true"]) {
+      const { calls, fetchImpl } = recordingFetch({ content: { parts: [{ text: "{}" }] } });
+      await gemini.runPrompt({ prompt: "p", tier, json }, { store: memoryStore(KEY), fetchImpl });
+      assert.ok(calls[0].url.endsWith(`/${model}:generateContent`));
+      const { generationConfig, contents, systemInstruction } = calls[0].body;
+      assert.equal(contents[0].parts[0].text, "p");
+      assert.equal(generationConfig.maxOutputTokens, 65_536);
+      assert.equal(
+        generationConfig.responseMimeType,
+        json === true ? "application/json" : undefined,
+      );
+      assert.equal(/JSON/.test(systemInstruction.parts[0].text), json === true);
+    }
+  }
+});
+
+test("gemini runPrompt: a cut-off answer is too_large, not partial text", async () => {
+  for (const parts of [[{ text: '{"a":' }], []]) {
+    const { fetchImpl } = recordingFetch({ content: { parts }, finishReason: "MAX_TOKENS" });
+    await assert.rejects(
+      gemini.runPrompt({ prompt: "p" }, { store: memoryStore(KEY), fetchImpl }),
+      { code: "too_large" },
+    );
+  }
+});
+
+test("gemini runPrompt: validation, timeout and cancel", async () => {
+  const store = memoryStore(KEY);
+  await assert.rejects(gemini.runPrompt({ prompt: " " }, { store }), { code: "empty_prompt" });
+  await assert.rejects(gemini.runPrompt({ prompt: "a".repeat(200_001) }, { store }), {
+    code: "material_too_long",
+  });
+  const hang = async (_url, init) =>
+    new Promise((_resolve, reject) => {
+      init.signal.addEventListener("abort", () => reject(init.signal.reason));
+    });
+  const keepAlive = setTimeout(() => {}, 2_000);
+  await assert.rejects(
+    gemini.runPrompt({ prompt: "p" }, { store, fetchImpl: hang, timeoutMs: 100 }),
+    { code: "timeout" },
+  );
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), 100);
+  await assert.rejects(
+    gemini.runPrompt({ prompt: "p" }, { store, fetchImpl: hang, signal: controller.signal }),
+    { code: "cancelled" },
+  );
+  clearTimeout(keepAlive);
 });

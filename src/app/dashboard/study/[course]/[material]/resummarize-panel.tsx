@@ -104,8 +104,10 @@ export function ResummarizePanel({
         <p className={plain.note}>
           비교표와 단계 도식은 자료에 근거가 있을 때 함께 정리하고 PDF에도 담아요.
         </p>
-        <div className="mt-5 flex items-center justify-between gap-3">
-          <p className="text-[16px] text-sub">{trimmed.length}/120</p>
+        <div className="mt-5 flex items-start justify-between gap-3">
+          <p className="flex min-h-[46px] items-center text-[16px] text-sub">
+            {trimmed.length}/120
+          </p>
           <SummarizeNowButton
             materialId={materialId}
             summaryScope={summaryScope}

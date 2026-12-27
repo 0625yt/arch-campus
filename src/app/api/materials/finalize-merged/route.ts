@@ -11,6 +11,7 @@ import {
 } from "@/lib/data/material-registrations";
 import { recordUploadFailure } from "@/lib/data/operation-incidents";
 import { detectMergeMode, mergeAsText, mergePdfs } from "@/lib/merge-files";
+import { parserUsesModel } from "@/lib/parsers";
 import { guardRateLimit, type RateLimitErrBody } from "@/lib/ratelimit";
 import { logServerError } from "@/lib/server-log";
 import { dispatchMaterialJob } from "@/lib/services/dispatch-material-job";
@@ -65,6 +66,8 @@ const Body = z.object({
   /** 업로드 모달에서 사용자가 입력한 한 줄 요약 요청. 120자 cap. */
   intentNote: z.string().max(120).optional(),
   summaryScope: z.enum(SUMMARY_SCOPES).optional(),
+  /** The desktop app will write the summary with the student's own AI once the text is stored. */
+  ownAiSummary: z.boolean().optional(),
 });
 
 interface MergedOk {
@@ -117,8 +120,6 @@ export async function POST(
 
   const uploadBlock = await guardRateLimit("upload", ownerId);
   if (uploadBlock) return uploadBlock;
-  const aiBlock = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.material });
-  if (aiBlock) return aiBlock;
 
   let body: z.infer<typeof Body>;
   try {
@@ -136,6 +137,17 @@ export async function POST(
       },
       { status: 400 },
     );
+  }
+
+  // Text files whose summary comes from the student's own AI never reach a paid model.
+  const usesOurAi =
+    !body.ownAiSummary ||
+    body.type === "exam" ||
+    body.count !== undefined ||
+    body.sources.some((file) => parserUsesModel(file));
+  if (usesOurAi) {
+    const aiBlock = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.material });
+    if (aiBlock) return aiBlock;
   }
 
   // 모든 storagePath가 본인 영역인지 검증
@@ -254,8 +266,10 @@ export async function POST(
     courseId: body.courseId,
     isExam: type === "exam",
     requestedQuestions: body.count,
+    ownAiSummary: body.ownAiSummary,
   });
   if (!quota.ok) return quota.response;
+  const skipReason = body.ownAiSummary ? "own-ai" : "quota";
   const { upload } = quota;
   const { data: material, error: materialErr } = await admin
     .from("materials")
@@ -372,7 +386,7 @@ export async function POST(
           materialId: material.id,
           tool: "summarize",
           inputParams: {
-            ...(upload.summaryAllowed ? {} : { skipSummary: "quota" }),
+            ...(upload.summaryAllowed ? {} : { skipSummary: skipReason }),
             materialId: material.id,
             title,
             type,
@@ -479,7 +493,10 @@ export async function POST(
 
     if (!upload.summaryAllowed) {
       if (summaryJob)
-        await finishWithoutSummary({ jobId: summaryJob.job.id, ownerId, reason: "quota" });
+        await finishWithoutSummary({ jobId: summaryJob.job.id, ownerId, reason: skipReason }).catch(
+          // A stale job is cleaned up later; it must not fall back to the paid model here.
+          (error) => logServerError("[materials.finalize] summary skip failed", error),
+        );
       if (type === "exam" && quizEnqueue) {
         await markJobError({
           jobId: quizEnqueue.job.id,

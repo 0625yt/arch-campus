@@ -18,8 +18,8 @@ import type { Json } from "@/lib/supabase/types";
  * 라우트는 인증·rate limit·http만, 모델/검증/DB는 모두 여기.
  */
 
-const MAX_HISTORY_TURNS = 8; // 최근 user+assistant 페어 ×4 = 8 messages
-const MAX_USER_MESSAGE_LEN = 4000;
+export const MAX_HISTORY_TURNS = 8; // 최근 user+assistant 페어 ×4 = 8 messages
+export const MAX_USER_MESSAGE_LEN = 4000;
 
 // 응답 끝의 [CITATIONS]{...} JSON 토큰을 파싱하는 정규식.
 // 본문은 토큰을 제거한 채로 사용자에게 보이고, 인용은 별도 columns로 저장.
@@ -77,7 +77,7 @@ interface MaterialMeta {
   page_count: number | null;
 }
 
-async function fetchThreadWithOwnerGuard(
+export async function fetchThreadWithOwnerGuard(
   ownerId: string,
   threadId: string,
 ): Promise<ChatThreadRow | null> {
@@ -98,7 +98,7 @@ async function fetchThreadWithOwnerGuard(
   return data;
 }
 
-async function fetchMaterialMeta(
+export async function fetchMaterialMeta(
   ownerId: string,
   materialId: string,
 ): Promise<MaterialMeta | null> {
@@ -117,7 +117,7 @@ async function fetchMaterialMeta(
   };
 }
 
-async function fetchRecentMessages(
+export async function fetchRecentMessages(
   threadId: string,
   limit: number,
 ): Promise<Array<{ role: "user" | "assistant"; content: string }>> {
@@ -133,7 +133,7 @@ async function fetchRecentMessages(
   return data.reverse();
 }
 
-function buildMaterialBlock(thread: ChatThreadRow, meta: MaterialMeta): string {
+export function buildMaterialBlock(thread: ChatThreadRow, meta: MaterialMeta): string {
   return [
     "## 자료",
     `제목: ${meta.title}`,
@@ -154,7 +154,7 @@ function buildMaterialBlock(thread: ChatThreadRow, meta: MaterialMeta): string {
  *   - 자료가 짧거나 매칭이 없으면 hint 자체 생략 — 노이즈 X.
  *   - userMessage가 없으면(첫 메시지 전) hint 없음.
  */
-function buildDynamicContext(
+export function buildDynamicContext(
   thread: ChatThreadRow,
   meta: MaterialMeta,
   userMessage: string,
