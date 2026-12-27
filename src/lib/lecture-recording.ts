@@ -562,7 +562,8 @@ export function mergeLectureNotes(parts: LectureNotes[]): LectureNotes {
   const terms = new Set<string>();
   const concepts = parts.map((part) =>
     part.keyConcepts.filter((concept) => {
-      const key = normalizeForMatch(concept.term);
+      // Symbols stay: "C++" and "C#" are different concepts.
+      const key = concept.term.normalize("NFC").toLowerCase().replace(/\s+/g, "");
       if (terms.has(key)) return false;
       terms.add(key);
       return true;
@@ -879,4 +880,16 @@ export const NOTES_PARTIAL_MESSAGE =
 
 export function canReorganize(message: string | null): boolean {
   return message === NOTES_FAILED_MESSAGE || message === NOTES_PARTIAL_MESSAGE;
+}
+
+/**
+ * Whether organizing an existing transcript counts as one organised transcript of the plan.
+ * Finishing a paid transcription whose notes failed, in whole or in part, is free.
+ */
+export function usesTranscriptAllowance(opts: {
+  live: boolean;
+  reorganize: boolean;
+  errorMessage: string | null;
+}): boolean {
+  return opts.live || (opts.reorganize && !canReorganize(opts.errorMessage));
 }

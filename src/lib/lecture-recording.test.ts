@@ -25,6 +25,7 @@ import {
   stripSectionTags,
   transcribeWindows,
   transcriptToPrompt,
+  usesTranscriptAllowance,
   validateLectureUpload,
 } from "./lecture-recording";
 
@@ -368,6 +369,15 @@ describe("long transcripts", () => {
     expect(merged.keyConcepts.map((c) => c.term)).toEqual(["스택", "개념 1", "개념 2", "개념 3"]);
     expect(merged.droppedItems).toBe(3);
   });
+
+  it("keeps concepts that differ only in symbols", () => {
+    const named = (term: string) => ({
+      ...fallbackLectureNotes([], []),
+      keyConcepts: [{ term, explanation: "설명", at: 0 }],
+    });
+    const merged = mergeLectureNotes([named("C++"), named("C#"), named("c ++")]);
+    expect(merged.keyConcepts.map((c) => c.term)).toEqual(["C++", "C#"]);
+  });
 });
 
 describe("canReorganize", () => {
@@ -376,5 +386,17 @@ describe("canReorganize", () => {
     expect(canReorganize(NOTES_FAILED_MESSAGE)).toBe(true);
     expect(canReorganize("녹음 뒷부분 일부가 받아쓰기에서 빠졌을 수 있어요.")).toBe(false);
     expect(canReorganize(null)).toBe(false);
+  });
+});
+
+describe("usesTranscriptAllowance", () => {
+  it("does not charge for finishing the notes of a paid transcription", () => {
+    const paid = { live: false, reorganize: true };
+    expect(usesTranscriptAllowance({ ...paid, errorMessage: NOTES_FAILED_MESSAGE })).toBe(false);
+    expect(usesTranscriptAllowance({ ...paid, errorMessage: NOTES_PARTIAL_MESSAGE })).toBe(false);
+    expect(usesTranscriptAllowance({ ...paid, errorMessage: null })).toBe(true);
+    expect(
+      usesTranscriptAllowance({ live: true, reorganize: true, errorMessage: NOTES_FAILED_MESSAGE }),
+    ).toBe(true);
   });
 });
