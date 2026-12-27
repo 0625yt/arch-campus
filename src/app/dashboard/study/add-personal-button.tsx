@@ -1,13 +1,16 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Modal } from "@/components/modal";
+import plain from "@/components/plain.module.css";
+import form from "@/components/tool-form.module.css";
 import { clientErrorMessage } from "@/lib/client-error";
 import { isImeComposing } from "@/lib/ime";
 
 /**
- * 개인 공부 주제 (자격증·시험·개인 공부) 직접 생성 트리거.
+ * 개인 공부 주제 (자격증, 시험, 개인 공부) 직접 생성 트리거.
  *
  * 의도: 정규 강의는 시간표 한 번 올리면 자동 등록되니까 이 버튼이 필요 없고,
  * 학생이 자기 의지로 추가하는 건 정보처리기사·토익·공무원처럼 시간표에
@@ -57,12 +60,11 @@ export function AddPersonalButton({ variant = "primary" }: { variant?: "primary"
         onClick={() => setOpen(true)}
         className={
           variant === "primary"
-            ? "inline-flex min-h-11 items-center gap-1 rounded-full bg-accent px-4 text-sm wght-560 text-on-accent transition-opacity hover:opacity-90"
-            : "inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-xs wght-560 text-fg-muted transition-colors hover:bg-surface-strong hover:text-fg"
+            ? "inline-flex min-h-11 items-center gap-1 rounded-[16px] bg-action px-4 text-sm wght-560 text-on-action transition-opacity hover:opacity-90"
+            : "inline-flex min-h-11 items-center gap-1.5 rounded-[16px] text-[13px] text-fg-muted transition-colors hover:text-fg"
         }
-        style={{ letterSpacing: "-0.012em" }}
       >
-        <span aria-hidden>+</span>
+        <Plus size={15} aria-hidden />
         주제 추가
       </button>
 
@@ -70,10 +72,10 @@ export function AddPersonalButton({ variant = "primary" }: { variant?: "primary"
         open={open}
         onClose={() => setOpen(false)}
         title="개인 공부 주제 추가"
-        description="시간표에 없는 자격증·시험·개인 공부 주제를 따로 관리해요. 자료 업로드·문제 점검·오답 복습은 정규 강의와 똑같이 동작합니다."
+        description="시간표에 없는 자격증, 시험, 개인 공부 주제를 따로 관리해요. 자료 업로드, 문제 점검, 오답 복습은 정규 강의와 똑같이 동작합니다."
       >
         <label className="flex flex-col gap-2">
-          <span className="text-[11.5px] wght-560 text-[var(--color-apple-muted)]">주제 이름</span>
+          <span className="text-[15px] wght-560 text-[var(--color-apple-muted)]">주제 이름</span>
           <input
             type="text"
             value={name}
@@ -83,30 +85,22 @@ export function AddPersonalButton({ variant = "primary" }: { variant?: "primary"
             onKeyDown={(e) => {
               if (e.key === "Enter" && !isImeComposing(e.nativeEvent) && canSubmit) handleCreate();
             }}
-            className="h-11 rounded-[10px] border border-[var(--color-apple-hairline)] bg-white px-3.5 text-[14px] wght-450 text-[var(--color-apple-ink)] transition-all focus:border-[var(--color-apple-action)] focus:outline-none"
+            className={form.field}
           />
         </label>
 
-        {error && (
-          <p className="mt-3 text-[12.5px] wght-450 text-[var(--color-urgent-strong)]">{error}</p>
-        )}
+        {error && <p className={`${plain.alert} mt-3`}>{error}</p>}
 
         <div className="mt-6 flex justify-end gap-2">
           <button
             type="button"
             onClick={() => setOpen(false)}
-            className="h-11 rounded-full px-4 text-[13px] wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
+            className="h-11 rounded-[16px] px-4 text-[16px] wght-450 text-[var(--color-apple-muted)] hover:text-[var(--color-apple-ink)]"
           >
             취소
           </button>
-          <button
-            type="button"
-            onClick={handleCreate}
-            disabled={!canSubmit}
-            className="inline-flex h-11 items-center justify-center rounded-full bg-[var(--color-apple-action)] px-5 text-[13px] wght-560 text-on-accent transition-all hover:bg-[var(--color-apple-action-hover)] disabled:opacity-40"
-            style={{ letterSpacing: "-0.012em" }}
-          >
-            {submitting ? "만드는 중…" : "주제 만들기 →"}
+          <button type="button" onClick={handleCreate} disabled={!canSubmit} className={plain.main}>
+            {submitting ? "만드는 중…" : "주제 만들기"}
           </button>
         </div>
       </Modal>

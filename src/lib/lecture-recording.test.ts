@@ -108,7 +108,8 @@ describe("audio validation", () => {
   it("gives the free plan 0 server minutes once billing opens, and keeps the beta allowance", () => {
     expect(lectureMonthlyMinutesFor("free", true, "300")).toBe(300);
     expect(lectureMonthlyMinutesFor("free", false, "300")).toBe(0);
-    expect(lectureMonthlyMinutesFor("plus", false, "300")).toBe(300);
+    expect(lectureMonthlyMinutesFor("plus", false, "300")).toBe(180);
+    expect(lectureMonthlyMinutesFor("max", false, "300")).toBe(420);
   });
 });
 

@@ -3,6 +3,7 @@ import { ZodError, z } from "zod";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { apiConsentMissing } from "@/lib/data/consent";
 import { recordUploadFailure } from "@/lib/data/operation-incidents";
+import { uploadAllowanceError } from "@/lib/plan-quota";
 import { checkRateLimit } from "@/lib/ratelimit";
 import { logServerError } from "@/lib/server-log";
 import { createMaterialUploadUrl } from "@/lib/storage";
@@ -90,6 +91,11 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
 
   const invalid = validateMaterialUpload({ name: body.filename, size: body.size });
   if (invalid) return NextResponse.json({ ok: false, error: invalid }, { status: 422 });
+
+  const allowance = await uploadAllowanceError(ownerId);
+  if (allowance) {
+    return NextResponse.json({ ok: false, error: allowance.error }, { status: allowance.status });
+  }
 
   // Each URL lets the client PUT up to the bucket's 60MB whatever size it declared, and the
   // quota counts only what is already stored. This limit bounds how far ahead of the count an

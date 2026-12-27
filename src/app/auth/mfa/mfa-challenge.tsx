@@ -1,6 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import s from "@/components/auth-shell.module.css";
+import form from "@/components/tool-form.module.css";
 import { safeAuthRedirect } from "@/lib/auth-redirect";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
@@ -25,14 +27,14 @@ export function MfaChallenge({
       const supabase = getBrowserSupabase();
       const result = await supabase.auth.mfa.challengeAndVerify({ factorId, code });
       if (result.error) {
-        setError("코드를 확인하고 다시 입력해주세요. 만료되었다면 새 코드를 사용해주세요.");
+        setError("코드를 확인하고 다시 입력해 주세요. 만료되었다면 새 코드를 사용해 주세요.");
         return;
       }
       const target = safeAuthRedirect(next);
       router.replace(target.startsWith("/auth/mfa") ? "/dashboard" : target);
       router.refresh();
     } catch {
-      setError("연결을 확인하고 다시 시도해주세요.");
+      setError("연결을 확인하고 다시 시도해 주세요.");
     } finally {
       setBusy(false);
     }
@@ -46,22 +48,22 @@ export function MfaChallenge({
       router.replace("/login");
       router.refresh();
     } catch {
-      setError("로그아웃하지 못했어요. 다시 시도해주세요.");
+      setError("로그아웃하지 못했어요. 다시 시도해 주세요.");
     } finally {
       setBusy(false);
     }
   }
   return (
     <>
-      <form onSubmit={submit} className="mt-8 space-y-4">
+      <form onSubmit={submit} className={s.form}>
         {factors.length > 1 && (
-          <label className="block text-sm">
+          <label className={`${form.label} grid gap-2`}>
             인증 수단
             <select
               value={factorId}
               onChange={(e) => setFactorId(e.target.value)}
               disabled={busy}
-              className="mt-2 w-full rounded-xl border p-3"
+              className={form.field}
             >
               {factors.map((f) => (
                 <option key={f.id} value={f.id}>
@@ -71,7 +73,7 @@ export function MfaChallenge({
             </select>
           </label>
         )}
-        <label className="block text-sm">
+        <label className={`${form.label} grid gap-2`}>
           인증 코드
           <input
             value={code}
@@ -82,27 +84,33 @@ export function MfaChallenge({
             required
             maxLength={6}
             disabled={busy || !factorId}
-            className="mt-2 w-full rounded-xl border p-3 text-center text-xl tracking-widest"
+            className={`${form.field} text-center tracking-[0.3em]`}
           />
         </label>
         <button
           type="submit"
           disabled={busy || code.length !== 6 || !factorId}
-          className="w-full rounded-xl bg-slate-900 p-3 text-white disabled:opacity-50"
+          className={s.submit}
         >
           {busy ? "확인 중…" : "인증하고 계속하기"}
         </button>
         {error && (
-          <p role="alert" className="text-sm text-red-700">
+          <p role="alert" className={s.error}>
             {error}
           </p>
         )}
       </form>
-      <p className="mt-6 text-sm text-slate-600">
-        인증 앱을 사용할 수 없다면 백업해 둔 인증 키를 다른 앱에 복원해주세요. 이 화면에서 인증을
-        건너뛸 수는 없습니다.
+      <p className={s.note}>
+        인증 앱을 사용할 수 없다면 백업해 둔 인증 키를 다른 앱에 복원해 주세요. 이 화면에서 인증을
+        건너뛸 수는 없어요.
       </p>
-      <button type="button" onClick={signOut} disabled={busy} className="mt-4 text-sm underline">
+      <button
+        type="button"
+        onClick={signOut}
+        disabled={busy}
+        className={`${s.link} mt-2 w-full`}
+        data-strong
+      >
         로그아웃하고 다른 계정 사용
       </button>
     </>

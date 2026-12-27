@@ -1,4 +1,5 @@
 import Link from "next/link";
+import plain from "@/components/plain.module.css";
 import type { MaterialListItem } from "@/lib/data/materials";
 
 /**
@@ -25,80 +26,27 @@ export function MaterialTabs({
 }) {
   if (materials.length <= 1) return null;
 
-  const currentIdx = materials.findIndex((m) => m.id === currentMaterialId);
-  const currentLabel = currentIdx >= 0 ? currentIdx + 1 : 1;
-
   return (
-    <nav
-      aria-label="같은 과목 자료"
-      className="fade-up fade-up-1 mt-4 flex items-center gap-2 sm:mt-5"
-    >
+    <nav aria-label="같은 과목 자료" className="fade-up fade-up-1 -mx-5 mt-3 sm:-mx-8 md:mx-0">
       <ul
-        className="flex flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        style={{ scrollSnapType: "x mandatory" }}
+        className="flex gap-2 overflow-x-auto scroll-pl-5 px-5 sm:scroll-pl-8 sm:px-8 md:scroll-pl-0 md:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        style={{ scrollSnapType: "x proximity" }}
       >
-        {materials.map((m, idx) => {
+        {materials.map((m) => {
           const isActive = m.id === currentMaterialId;
-          const num = idx + 1;
           return (
             <li key={m.id} className="shrink-0" style={{ scrollSnapAlign: "start" }}>
               <Link
                 href={`/dashboard/study/${encodeURIComponent(courseLabel)}/${m.id}`}
                 aria-current={isActive ? "page" : undefined}
-                className={`spring-press group inline-flex h-9 items-center gap-2 rounded-full pl-2 pr-3.5 transition-all ${
-                  isActive
-                    ? "bg-[var(--color-apple-ink)] text-white shadow-[0_4px_12px_-4px_rgba(0,0,0,0.25)]"
-                    : "border border-[var(--color-apple-hairline-soft)] bg-white text-[var(--color-apple-muted)] hover:border-[var(--color-apple-hairline)] hover:text-[var(--color-apple-ink)]"
-                }`}
-                style={{ letterSpacing: "-0.012em" }}
-                title={m.title}
+                className={`${plain.chip} whitespace-nowrap`}
               >
-                <span
-                  className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10.5px] wght-700 tabular-nums ${
-                    isActive
-                      ? "bg-white/20 text-white"
-                      : "bg-[var(--color-apple-pearl)] text-[var(--color-apple-muted)]"
-                  }`}
-                >
-                  {num}
-                </span>
-                <DocIcon />
-                <span className="max-w-[160px] truncate text-[12.5px] wght-620 sm:max-w-[200px]">
-                  {m.title}
-                </span>
+                {m.title}
               </Link>
             </li>
           );
         })}
       </ul>
-      <span
-        className="shrink-0 text-[11.5px] wght-560 tabular-nums text-[var(--color-apple-muted)]"
-        style={{ letterSpacing: "-0.012em" }}
-      >
-        {currentLabel} / {materials.length}
-      </span>
     </nav>
-  );
-}
-
-function DocIcon() {
-  return (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 16 16"
-      fill="none"
-      aria-hidden
-      className="shrink-0 opacity-80"
-    >
-      <title>아이콘</title>
-      <path
-        d="M4.5 1.5h5L12 4v9.5a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1V2.5a1 1 0 0 1 1-1z"
-        stroke="currentColor"
-        strokeWidth="1.2"
-        strokeLinejoin="round"
-      />
-      <path d="M9 1.5V4h3" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
-    </svg>
   );
 }

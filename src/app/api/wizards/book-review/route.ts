@@ -2,7 +2,9 @@ import { after, NextResponse } from "next/server";
 import { ZodError, z } from "zod";
 import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
-import { enqueueJob, markJobDone, markJobError, markJobRunning } from "@/lib/data/jobs";
+import { markJobDone, markJobError, markJobRunning } from "@/lib/data/jobs";
+import { enqueueMeteredJob } from "@/lib/data/metered-jobs";
+import { guardDraftHelper } from "@/lib/plan-quota";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { logServerError } from "@/lib/server-log";
 import { runBookReview } from "@/lib/services/book-review";
@@ -36,6 +38,8 @@ export async function POST(req: Request): Promise<NextResponse> {
     throw e;
   }
 
+  const notIncluded = await guardDraftHelper(ownerId);
+  if (notIncluded) return notIncluded;
   const blocked = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.wizard });
   if (blocked) return blocked;
 
@@ -55,18 +59,23 @@ export async function POST(req: Request): Promise<NextResponse> {
     );
   }
 
-  const { job } = await enqueueJob({
-    ownerId,
-    materialId: null,
-    tool: "book-review",
-    inputParams: {
-      bookTitle: body.bookTitle,
-      bookAuthor: body.bookAuthor,
-      notes: body.notes,
-      feeling: body.feeling ?? null,
-      lengthHint: body.lengthHint ?? "medium",
+  const queued = await enqueueMeteredJob(
+    { meter: "helper" },
+    {
+      ownerId,
+      materialId: null,
+      tool: "book-review",
+      inputParams: {
+        bookTitle: body.bookTitle,
+        bookAuthor: body.bookAuthor,
+        notes: body.notes,
+        feeling: body.feeling ?? null,
+        lengthHint: body.lengthHint ?? "medium",
+      },
     },
-  });
+  );
+  if (!queued.ok) return queued.response;
+  const { job } = queued;
 
   after(async () => {
     try {

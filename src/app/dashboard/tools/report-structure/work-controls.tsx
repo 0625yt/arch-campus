@@ -1,7 +1,8 @@
 "use client";
 
-import { ArrowRight, FileText, ListTree } from "lucide-react";
+import { ChevronRight, FileText, ListTree } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
+import plain from "@/components/plain.module.css";
 import { cn } from "@/lib/utils";
 
 export type OutputMode = "outline" | "draft";
@@ -37,7 +38,7 @@ export function OutputChoice({
 
   return (
     <fieldset className="mt-5 min-w-0">
-      <legend className="text-sm wght-650 text-fg">받을 결과</legend>
+      <legend className="text-sm wght-620 text-fg">받을 결과</legend>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
         {options.map(({ value: option, label, detail, Icon }) => (
           <button
@@ -45,11 +46,11 @@ export function OutputChoice({
             type="button"
             aria-pressed={value === option}
             onClick={() => onChange(option)}
-            className="flex min-h-16 items-start gap-2.5 rounded-lg border border-line bg-bg px-3 py-2.5 text-left hover:border-line-strong hover:bg-surface aria-pressed:border-accent aria-pressed:bg-[var(--color-apple-action-soft)]"
+            className={`${plain.button} !justify-start py-3 text-left`}
           >
             <Icon size={17} aria-hidden className="mt-0.5 shrink-0 text-accent" />
             <span className="min-w-0">
-              <span className="block text-sm wght-650 text-fg">{label}</span>
+              <span className="block text-sm wght-620 text-fg">{label}</span>
               <span className="mt-0.5 block break-keep text-xs leading-relaxed text-fg-muted">
                 {detail}
               </span>
@@ -91,7 +92,7 @@ export function ResultTabs({
       <div
         role="tablist"
         aria-label={label}
-        className="grid grid-cols-3 gap-1 rounded-lg border border-line bg-surface-strong p-1"
+        className="grid grid-cols-3 gap-1 rounded-[20px] bg-surface-strong p-1"
       >
         {panels.map((panel, index) => (
           <button
@@ -117,7 +118,7 @@ export function ResultTabs({
               setActive(next);
               tabRefs.current[next]?.focus();
             }}
-            className="min-h-11 min-w-0 break-keep rounded-md px-1.5 text-center text-xs wght-620 text-fg-muted transition-colors hover:text-fg aria-selected:bg-bg aria-selected:text-fg sm:text-sm"
+            className="min-h-11 min-w-0 break-keep rounded-[16px] px-1.5 text-center text-xs wght-620 text-fg-muted transition-colors hover:text-fg aria-selected:bg-bg aria-selected:text-fg sm:text-sm"
           >
             {panel.label}
           </button>
@@ -147,11 +148,11 @@ export function RequestReview({
   file: string;
 }) {
   return (
-    <section className="mt-6 min-w-0 rounded-xl border border-line bg-surface px-4 py-4 sm:px-5">
+    <section className="mt-6 min-w-0 rounded-[20px] bg-group px-4 py-4 sm:px-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm wght-650 text-fg">요청 확인</h3>
+        <h3 className="text-sm wght-620 text-fg">요청 확인</h3>
         <span className="inline-flex items-center gap-1.5 text-xs wght-620 text-accent">
-          <ArrowRight size={14} aria-hidden />
+          <ChevronRight size={14} aria-hidden />
           {file}
         </span>
       </div>
@@ -191,14 +192,14 @@ export function NumericChoice({
   const hintId = useId();
   return (
     <fieldset className="min-w-0">
-      <legend className="text-sm wght-650 text-fg">{label}</legend>
+      <legend className="text-sm wght-620 text-fg">{label}</legend>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {emptyByDefault && (
           <button
             type="button"
             aria-pressed={value === ""}
             onClick={() => onChange("")}
-            className="min-h-11 rounded-lg border border-line px-3 text-sm text-fg-muted hover:bg-surface-strong aria-pressed:border-accent aria-pressed:bg-[var(--color-apple-action-soft)] aria-pressed:text-fg"
+            className={plain.button}
           >
             자동
           </button>
@@ -209,13 +210,13 @@ export function NumericChoice({
             type="button"
             onClick={() => onChange(String(preset))}
             aria-pressed={value !== "" && Number(value) === preset}
-            className="min-h-11 rounded-lg border border-line px-3 text-sm text-fg-muted hover:bg-surface-strong aria-pressed:border-accent aria-pressed:bg-[var(--color-apple-action-soft)] aria-pressed:text-fg"
+            className={plain.button}
           >
             {preset}
             {unit}
           </button>
         ))}
-        <label className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-lg border border-line bg-bg px-3 text-xs text-fg-muted focus-within:border-accent">
+        <label className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-[20px] bg-group px-3 text-xs text-fg-muted focus-within:border-accent">
           직접 입력
           <input
             aria-label={`${label} 직접 입력`}
@@ -236,7 +237,7 @@ export function NumericChoice({
       <p id={hintId} className="mt-2 text-xs text-fg-muted">
         {min}~{max}
         {unit}
-        {emptyByDefault && " · 자동은 발표 시간에 맞춰 추천해요."}
+        {emptyByDefault && ", 자동은 발표 시간에 맞춰 추천해요."}
       </p>
     </fieldset>
   );

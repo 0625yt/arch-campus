@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import plain from "@/components/plain.module.css";
 import { GenerateButton, type SiblingMaterialOption } from "./generate-button";
 
 const dismissKey = (materialId: string) => `arch-quiz-ask:${materialId}`;
@@ -49,19 +50,11 @@ export function QuizAsk({
   }
 
   return (
-    <section
-      aria-labelledby="quiz-ask-title"
-      className={`glass-card home-glass rounded-[24px] px-5 py-5 sm:px-7 sm:py-6 ${className}`}
-    >
-      <p className="text-[13px] wght-600 text-[var(--color-apple-success)]">요약이 준비됐어요</p>
-      <h2
-        id="quiz-ask-title"
-        className="mt-1 text-[20px] leading-snug wght-620 text-fg sm:text-[22px]"
-        style={{ letterSpacing: "-0.02em" }}
-      >
+    <section aria-labelledby="quiz-ask-title" className={`${plain.box} ${className}`}>
+      <h2 id="quiz-ask-title" className={plain.title}>
         이 자료로 연습문제도 만들까요?
       </h2>
-      <p className="mt-1.5 max-w-[560px] text-[14px] leading-[1.55] text-fg-muted">
+      <p className={plain.lead}>
         이 자료의 문장으로만 문제를 만들어요. 만들지 않아도 요약은 그대로 볼 수 있어요.
       </p>
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -75,11 +68,7 @@ export function QuizAsk({
           siblingMaterials={siblingMaterials}
           autoOpen={false}
         />
-        <button
-          type="button"
-          onClick={dismiss}
-          className="inline-flex min-h-11 items-center rounded-full px-4 text-[14px] wght-560 text-fg-muted hover:bg-surface-strong hover:text-fg"
-        >
+        <button type="button" onClick={dismiss} className={plain.plainButton}>
           나중에
         </button>
       </div>

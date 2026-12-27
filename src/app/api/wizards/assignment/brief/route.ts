@@ -5,6 +5,7 @@ import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { ASSIGNMENT_BRIEF_MAX_CHARS, AssignmentSource } from "@/lib/assignment-workspace";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
+import { claimPlanUsage } from "@/lib/plan-quota";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { readAssignmentBrief } from "@/lib/services/assignment-brief";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -41,8 +42,12 @@ export async function POST(request: Request) {
     );
   const blocked = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.wizard });
   if (blocked) return blocked;
+  const quota = await claimPlanUsage(ownerId, [{ meter: "helper" }]);
+  if (!quota.ok) return NextResponse.json({ error: quota.body.error }, { status: quota.status });
+  let read = false;
   try {
     const { brief, modelId } = await readAssignmentBrief(ownerId, body.data.documents);
+    read = true;
     const thread = randomUUID();
     const turn = randomUUID();
     const db = getAdminSupabase();
@@ -103,6 +108,7 @@ export async function POST(request: Request) {
       console.warn("[assignment-brief] history create failed", opened.error.code);
     return NextResponse.json({ brief, conversationId });
   } catch (error) {
+    if (!read) await quota.claim.release();
     if (error instanceof ProviderBillingError)
       return NextResponse.json({ error: error.message }, { status: 502 });
     return NextResponse.json(

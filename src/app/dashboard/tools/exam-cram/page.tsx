@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
-import { AppleHero, AppleHeroTopBar } from "@/components/apple-hero";
+import { AppleHeroTopBar } from "@/components/apple-hero";
 import { AppleShell } from "@/components/apple-shell";
+import { ToolHead } from "@/components/tool-form";
+import { currentTermFirst } from "@/lib/academic";
 import { tryGetOwnerId } from "@/lib/auth";
 import { listUpcomingEvents } from "@/lib/data/events";
 import { dateKeyToDayNumber, kstDateKey } from "@/lib/kst";
@@ -23,7 +25,7 @@ export default async function ExamCramPage() {
   const [{ data: coursesRaw }, { data: materialsRaw }, upcoming] = await Promise.all([
     admin
       .from("courses")
-      .select("id, name, color")
+      .select("id, name, color, semester_year, semester_term")
       .eq("owner_id", ownerId)
       .eq("archived", false)
       .order("name"),
@@ -47,7 +49,7 @@ export default async function ExamCramPage() {
     });
   }
 
-  const courses: CourseOption[] = (coursesRaw ?? []).map((c) => ({
+  const courses: CourseOption[] = currentTermFirst(coursesRaw ?? []).map((c) => ({
     id: c.id,
     name: c.name,
     color: c.color,
@@ -62,13 +64,14 @@ export default async function ExamCramPage() {
 
   return (
     <AppleShell width="wide">
-      <AppleHeroTopBar back={{ href: "/dashboard/tools", label: "도구" }} chip="시험 · 3단계" />
+      <AppleHeroTopBar back={{ href: "/dashboard/tools", label: "도구" }} />
       <ToolWorkbench tool="exam-cram" materials={materials}>
-        <AppleHero
-          title="시험 벼락치기"
-          sub="남은 시간과 시험 범위 자료로 공부 순서, 시간 블록, 자기 점검 질문을 정리해요"
+        <ToolHead
+          tool="exam-cram"
+          title="벼락치기 학습 계획"
+          sub="남은 시간에 맞춰 공부 순서와 점검 질문을 정리해요"
         />
-        <div className="mt-6 fade-up fade-up-3 sm:mt-8">
+        <div className="fade-up">
           <ExamCramWizard courses={courses} materials={materials} upcomingExams={upcomingExams} />
         </div>
       </ToolWorkbench>

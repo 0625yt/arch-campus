@@ -1,10 +1,11 @@
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { AppleEmptyState } from "@/components/apple-empty";
 import { AppleShell } from "@/components/apple-shell";
-import { LearningFolderCard } from "@/components/learning-folder-card";
+import ui from "@/components/group.module.css";
+import { LearningFolderRow } from "@/components/learning-folder-row";
 import { ReviewSectionTabs } from "@/components/page-header";
 import {
   academicTermKey,
@@ -152,7 +153,7 @@ export default async function QuizIndexPage({
       <ReviewSectionTabs current="quiz" />
       {termLabel && (
         <nav
-          className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--color-fg-muted)]"
+          className="flex flex-wrap items-center gap-2 text-[15px] text-[var(--color-fg-muted)]"
           aria-label="문제 폴더 경로"
         >
           {termLabel ? (
@@ -160,7 +161,7 @@ export default async function QuizIndexPage({
               className="inline-flex min-h-11 items-center gap-1.5 hover:underline"
               href="/dashboard/quiz"
             >
-              <ArrowLeft size={14} aria-hidden /> 전체 학기
+              <ChevronLeft size={16} aria-hidden /> 전체 학기
             </Link>
           ) : null}
           {termLabel && <ChevronRight aria-hidden size={13} />}
@@ -184,12 +185,12 @@ export default async function QuizIndexPage({
           <h1 className="break-words text-[30px] leading-[1.12] wght-700 tracking-[-0.022em] text-fg sm:text-[38px]">
             {courseName ?? "내 문제"}
           </h1>
-          <p className="mt-2 text-[14px] text-[var(--color-fg-muted)]">
+          <p className="mt-2 text-[15px] text-[var(--color-fg-muted)]">
             {courseName
               ? `문제 ${total}세트`
               : termLabel
-                ? `${termLabel} · 과목을 선택하세요`
-                : "학기를 선택하세요"}
+                ? `${termLabel} 과목을 골라 주세요`
+                : "학기를 골라 주세요"}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -213,7 +214,7 @@ export default async function QuizIndexPage({
       </header>
 
       {examCourse && (
-        <p className="mt-5 rounded-xl border border-[var(--color-line)] bg-[var(--color-bg)] p-3 text-[13px] text-[var(--color-fg-muted)]">
+        <p className="mt-5 rounded-[20px] bg-group p-3 text-[15px] text-[var(--color-fg-muted)]">
           {validScope
             ? "시험 준비에서 저장한 자료로 문제를 만들어요."
             : "저장된 연결 자료를 확인해 주세요."}{" "}
@@ -273,63 +274,66 @@ export default async function QuizIndexPage({
           )}
         </section>
       ) : (
-        <ul
-          aria-label={termLabel ? "과목 폴더" : "학기 폴더"}
-          className="mt-6 grid grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-2"
-        >
-          {termLabel ? (
-            <>
-              {visibleCourses.map((course) => (
-                <LearningFolderCard
-                  key={course.id}
-                  href={folderHref(termKey, course.id)}
-                  name={course.name}
-                  detail={`문제 ${course.count}세트`}
-                />
-              ))}
-              {termKey === PERSONAL && unassignedCount > 0 && (
-                <LearningFolderCard
-                  href={folderHref(termKey, UNASSIGNED)}
-                  name="과목 미지정"
-                  detail={`문제 ${unassignedCount}세트`}
-                />
-              )}
-              {!visibleCourses.length && !(termKey === PERSONAL && unassignedCount > 0) && (
-                <li className="col-span-full">
-                  <AppleEmptyState
-                    size="sm"
-                    title="이 학기에는 과목이 없어요"
-                    ctaPrimary={{ href: "/dashboard/study", label: "공부로 가기", tone: "primary" }}
+        <div className="mt-7">
+          <ul aria-label={termLabel ? "과목 폴더" : "학기 폴더"} className={ui.group}>
+            {termLabel ? (
+              <>
+                {visibleCourses.map((course) => (
+                  <LearningFolderRow
+                    key={course.id}
+                    href={folderHref(termKey, course.id)}
+                    name={course.name}
+                    detail={`문제 ${course.count}세트`}
                   />
-                </li>
-              )}
-            </>
-          ) : (
-            <>
-              {academicTerms.map(({ year, term }) => {
-                const key = academicTermKey(year, term);
-                const semesterCourses = courses.filter((course) => termOf(course) === key);
-                return (
-                  <LearningFolderCard
-                    key={key}
-                    href={folderHref(key)}
+                ))}
+                {termKey === PERSONAL && unassignedCount > 0 && (
+                  <LearningFolderRow
+                    href={folderHref(termKey, UNASSIGNED)}
+                    name="과목 미지정"
+                    detail={`문제 ${unassignedCount}세트`}
+                  />
+                )}
+                {!visibleCourses.length && !(termKey === PERSONAL && unassignedCount > 0) && (
+                  <li className="col-span-full">
+                    <AppleEmptyState
+                      size="sm"
+                      title="이 학기에는 과목이 없어요"
+                      ctaPrimary={{
+                        href: "/dashboard/study",
+                        label: "공부로 가기",
+                        tone: "primary",
+                      }}
+                    />
+                  </li>
+                )}
+              </>
+            ) : (
+              <>
+                {academicTerms.map(({ year, term }) => {
+                  const key = academicTermKey(year, term);
+                  const semesterCourses = courses.filter((course) => termOf(course) === key);
+                  return (
+                    <LearningFolderRow
+                      key={key}
+                      href={folderHref(key)}
+                      term
+                      name={academicTermLabel(year, term)}
+                      detail={`과목 ${semesterCourses.length}개, 문제 ${semesterCourses.reduce((sum, course) => sum + course.count, 0)}세트`}
+                    />
+                  );
+                })}
+                {(courses.some((course) => termOf(course) === PERSONAL) || unassignedCount > 0) && (
+                  <LearningFolderRow
+                    href={folderHref(PERSONAL)}
                     term
-                    name={academicTermLabel(year, term)}
-                    detail={`과목 ${semesterCourses.length}개 · 문제 ${semesterCourses.reduce((sum, course) => sum + course.count, 0)}세트`}
+                    name="학기 미지정"
+                    detail="개인 공부와 학기가 없는 과목"
                   />
-                );
-              })}
-              {(courses.some((course) => termOf(course) === PERSONAL) || unassignedCount > 0) && (
-                <LearningFolderCard
-                  href={folderHref(PERSONAL)}
-                  term
-                  name="학기 미지정"
-                  detail="개인 공부와 학기가 없는 과목"
-                />
-              )}
-            </>
-          )}
-        </ul>
+                )}
+              </>
+            )}
+          </ul>
+        </div>
       )}
     </AppleShell>
   );

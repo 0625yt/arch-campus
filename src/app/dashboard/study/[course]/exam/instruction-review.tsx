@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, LoaderCircle, Paperclip } from "lucide-react";
+import { Paperclip } from "lucide-react";
 import {
   type FormEvent,
   type ReactNode,
@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 import { QuizCompositionEditor } from "@/components/quiz-composition-editor";
+import { SoftLoader } from "@/components/soft-loader";
 import { TypeInText } from "@/components/type-in-text";
 import { clientErrorMessage } from "@/lib/client-error";
 import { ANSWER_FORMATS, type ExamMaterial } from "@/lib/course-exam";
@@ -233,11 +234,7 @@ export function InstructionReview({
       <div className={styles.importActions}>
         <button type="submit" className={styles.primary} disabled={disabled || busy}>
           {busy ? "분석 중…" : "공지 분석하기"}
-          {busy ? (
-            <LoaderCircle size={16} className="motion-safe:animate-spin" aria-hidden />
-          ) : (
-            <ArrowRight size={16} aria-hidden />
-          )}
+          {busy && <SoftLoader size={16} />}
         </button>
         <label htmlFor={fileId} className={styles.fileUpload}>
           <Paperclip size={16} aria-hidden /> <span className="sr-only">파일 첨부</span>
@@ -324,7 +321,7 @@ export function InstructionReview({
                 {composition?.ok
                   ? QUIZ_KINDS.filter((kind) => composition.counts[kind] > 0)
                       .map((kind) => `${KIND_LABELS[kind]} ${composition.counts[kind]}문항`)
-                      .join(" · ")
+                      .join(", ")
                   : proposal.compositionBasis === "points"
                     ? "배점 기준"
                     : proposal.compositionBasis === "none"
@@ -375,14 +372,14 @@ export function InstructionReview({
               >
                 <summary>
                   <strong>
-                    {item.number}번 · {item.label}
+                    {item.number}번 {item.label}
                   </strong>
                   <span>
                     {[
                       item.points === null ? "배점 확인" : `${item.points}점`,
                       item.answerFormat ? ANSWER_FORMATS[item.answerFormat] : "형식 확인",
                       item.sourceRequirement || "범위 확인",
-                    ].join(" · ")}
+                    ].join(", ")}
                   </span>
                 </summary>
                 <div className={styles.fields}>

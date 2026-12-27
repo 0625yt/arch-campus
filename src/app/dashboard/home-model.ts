@@ -15,8 +15,6 @@ export interface DaySlot {
   endLabel: string;
 }
 
-export type SkyScene = "morning" | "class" | "after" | "gap" | "evening";
-
 export type NowState =
   | { kind: "before"; slot: DaySlot; minutesUntil: number }
   | {
@@ -50,9 +48,11 @@ export function kstMinuteOfDay(now: Date): number {
   return p.hour * 60 + p.minute;
 }
 
-type SemesterCourse = CourseLike & { category?: string };
+export type SemesterCourse = CourseLike & { category?: string };
 
-function slotsForWeekday(courses: SemesterCourse[], weekday: Weekday): DaySlot[] {
+/** `day` counts from Sunday, 0 to 6. */
+export function slotsForWeekday(courses: SemesterCourse[], day: number): DaySlot[] {
+  const weekday = JS_DAY_TO_WEEKDAY[day];
   return buildTimetable(courses.filter((c) => !c.category || c.category === "semester"))
     .slots.filter((s) => s.slot.weekday === weekday)
     .map((s) => ({
@@ -69,11 +69,11 @@ function slotsForWeekday(courses: SemesterCourse[], weekday: Weekday): DaySlot[]
 }
 
 export function todaySlots(courses: SemesterCourse[], now: Date): DaySlot[] {
-  return slotsForWeekday(courses, JS_DAY_TO_WEEKDAY[kstParts(now).weekday]);
+  return slotsForWeekday(courses, kstParts(now).weekday);
 }
 
 export function tomorrowSlots(courses: SemesterCourse[], now: Date): DaySlot[] {
-  return slotsForWeekday(courses, JS_DAY_TO_WEEKDAY[(kstParts(now).weekday + 1) % 7]);
+  return slotsForWeekday(courses, (kstParts(now).weekday + 1) % 7);
 }
 
 export function deriveNowState(courses: SemesterCourse[], now: Date): NowState {
@@ -117,21 +117,6 @@ export function deriveNowState(courses: SemesterCourse[], now: Date): NowState {
   return tomorrow ? { kind: "tomorrow", slot: tomorrow } : { kind: "none" };
 }
 
-export function skySceneFor(state: NowState, now: Date): SkyScene {
-  switch (state.kind) {
-    case "during":
-      return "class";
-    case "after":
-      return "after";
-    case "gap":
-      return "gap";
-    case "before":
-      return "morning";
-    default:
-      return kstParts(now).hour >= 17 || kstParts(now).hour < 5 ? "evening" : "morning";
-  }
-}
-
 /** "1:40" for an hour or more, "25분" below. */
 export function formatCountdownBig(minutes: number): string {
   if (minutes >= 60) {
@@ -170,6 +155,10 @@ export interface FlowRow {
   current: boolean;
   startMinute: number;
   endMinute: number;
+  /** What the row stands for, so the list can pick an icon. */
+  kind: EventView["kind"] | null;
+  courseName: string | null;
+  color: string | null;
 }
 
 const KIND_LABEL: Partial<Record<EventView["kind"], string>> = {
@@ -195,10 +184,13 @@ export function buildDayFlow(courses: SemesterCourse[], events: EventView[], now
       type: "class",
       time: s.startLabel,
       title: s.courseName,
-      detail: [s.endLabel && `${s.endLabel}까지`, s.location].filter(Boolean).join(" · ") || null,
+      detail: [s.endLabel && `${s.endLabel}까지`, s.location].filter(Boolean).join(", ") || null,
       href: `/dashboard/study/${encodeURIComponent(s.courseId)}`,
       startMinute: s.startMinute,
       endMinute: s.endMinute,
+      kind: "class",
+      courseName: s.courseName,
+      color: s.color,
     });
   }
   for (const e of events) {
@@ -216,10 +208,13 @@ export function buildDayFlow(courses: SemesterCourse[], events: EventView[], now
       type: "event",
       time: e.allDay ? "종일" : kstTimeLabel(target),
       title: label ? `${label} ${e.title}` : e.title,
-      detail: [e.courseName, e.location].filter(Boolean).join(" · ") || null,
+      detail: [e.courseName, e.location].filter(Boolean).join(", ") || null,
       href: calendarDayHref(target),
       startMinute,
       endMinute: Math.max(startMinute, sameDayEnd),
+      kind: e.kind,
+      courseName: e.courseName,
+      color: e.color ?? e.courseColor,
     });
   }
   items.sort((a, b) => a.startMinute - b.startMinute || a.endMinute - b.endMinute);
@@ -239,6 +234,9 @@ export function buildDayFlow(courses: SemesterCourse[], events: EventView[], now
       current: true,
       startMinute: nowMin,
       endMinute: nowMin,
+      kind: null,
+      courseName: null,
+      color: null,
     });
     nowLineDone = true;
   };
@@ -268,6 +266,9 @@ export function buildDayFlow(courses: SemesterCourse[], events: EventView[], now
           current: inGap,
           startMinute: reach,
           endMinute: item.startMinute,
+          kind: null,
+          courseName: null,
+          color: null,
         });
       } else if (!nowLineDone && nowMin >= reach && nowMin < item.startMinute) {
         pushNowLine();
@@ -305,17 +306,28 @@ export interface Deadline {
   when: string;
   place: string | null;
   href: string;
+  /** Calendar-leaf parts: "월", 28, "10:30". */
+  weekday: string;
+  day: number;
+  time: string;
 }
 
 const WEEKDAY_KO = ["일", "월", "화", "수", "목", "금", "토"];
 
 /** The next exams, assignments and presentations (today included). */
-export function buildDeadlines(events: EventView[], now: Date, limit = 3): Deadline[] {
+export function buildDeadlines(
+  events: EventView[],
+  now: Date,
+  limit = 3,
+  /** Leave today's out before counting, for a list that sits under today's plan. */
+  { afterToday = false }: { afterToday?: boolean } = {},
+): Deadline[] {
   const todayKey = kstDateKey(now);
   return events
     .filter((e) => {
       if (!eventKindLabel(e.kind)) return false;
       const target = studyTargetTime(e);
+      if (afterToday && kstDateKey(target) <= todayKey) return false;
       // A timed deadline that already passed today is no longer "upcoming".
       return e.allDay ? kstDateKey(target) >= todayKey : new Date(target) >= now;
     })
@@ -335,6 +347,9 @@ export function buildDeadlines(events: EventView[], now: Date, limit = 3): Deadl
         when: `${p.month}월 ${p.day}일 ${WEEKDAY_KO[p.weekday]} ${e.allDay ? "종일" : kstTimeLabel(target)}`,
         place: e.location ?? e.courseName,
         href: calendarDayHref(target),
+        weekday: WEEKDAY_KO[p.weekday],
+        day: p.day,
+        time: e.allDay ? "종일" : kstTimeLabel(target),
       };
     });
 }

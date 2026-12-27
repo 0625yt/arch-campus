@@ -2,7 +2,7 @@ import { after, NextResponse } from "next/server";
 import { ZodError, z } from "zod";
 import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
-import { enqueueJob, markJobDone, markJobError, markJobRunning } from "@/lib/data/jobs";
+import { enqueueJob, getJob, markJobDone, markJobError, markJobRunning } from "@/lib/data/jobs";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { BookReviewOutput } from "@/lib/schemas";
 import { logServerError } from "@/lib/server-log";
@@ -13,14 +13,16 @@ export const runtime = "nodejs";
 export const maxDuration = 300;
 
 const RequestSchema = z.object({
-  bookTitle: z.string().min(1).max(120),
-  bookAuthor: z.string().max(80).default(""),
-  notes: z.array(z.string().min(1).max(600)).min(1).max(8),
-  lengthHint: z.enum(["short", "medium", "long"]).optional(),
-  /** 이전 초안 */
-  previous: BookReviewOutput,
-  /** 다시 쓰기 톤 시드 (이전 결과의 paraphrasePromptSeed 그대로 또는 사용자 커스텀) */
-  seed: z.string().min(5).max(400),
+  /** The finished draft (or earlier rewrite) to rewrite. */
+  sourceJobId: z.string().uuid("다시 쓸 초안을 찾지 못했어요. 초안을 새로 만들어 주세요."),
+});
+
+/** What the draft job stored. Read back from the server so a rewrite cannot carry a new book. */
+const SourceInput = z.object({
+  bookTitle: z.string().min(1),
+  bookAuthor: z.string().default(""),
+  notes: z.array(z.string()).min(1),
+  lengthHint: z.enum(["short", "medium", "long"]).default("medium"),
 });
 
 /**
@@ -59,17 +61,34 @@ export async function POST(req: Request): Promise<NextResponse> {
     );
   }
 
+  const source = await getJob({ ownerId, jobId: body.sourceJobId });
+  const input = SourceInput.safeParse(source?.inputParams);
+  const previous = z.object({ output: BookReviewOutput }).safeParse(source?.result);
+  if (
+    source?.tool !== "book-review" ||
+    source.status !== "done" ||
+    !input.success ||
+    !previous.success
+  )
+    return NextResponse.json(
+      { ok: false, error: "다시 쓸 초안을 찾지 못했어요. 초안을 새로 만들어 주세요." },
+      { status: 404 },
+    );
+  const { bookTitle, bookAuthor, notes, lengthHint } = input.data;
+  const draft = previous.data.output;
+  const seed = draft.paraphrasePromptSeed;
+
   const { job } = await enqueueJob({
     ownerId,
     materialId: null,
     tool: "book-review",
     inputParams: {
       paraphrase: true,
-      bookTitle: body.bookTitle,
-      bookAuthor: body.bookAuthor,
-      notes: body.notes,
-      lengthHint: body.lengthHint ?? "medium",
-      seed: body.seed,
+      bookTitle,
+      bookAuthor,
+      notes,
+      lengthHint,
+      seed,
     },
   });
 
@@ -79,14 +98,11 @@ export async function POST(req: Request): Promise<NextResponse> {
 
       const result = await runBookReview({
         ownerId,
-        bookTitle: body.bookTitle,
-        bookAuthor: body.bookAuthor,
-        notes: body.notes,
-        lengthHint: body.lengthHint,
-        paraphraseFrom: {
-          previous: body.previous,
-          seed: body.seed,
-        },
+        bookTitle,
+        bookAuthor,
+        notes,
+        lengthHint,
+        paraphraseFrom: { previous: draft, seed },
       });
 
       if (!result.ok) {

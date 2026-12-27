@@ -143,9 +143,9 @@
   top: -12px;
   left: 20px;
   padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--cobalt-solid);
-  color: #fff;
+  border-radius: 16px;
+  background: var(--color-action);
+  color: var(--color-on-action);
   font-size: 13px;
   font-weight: 650;
 }
@@ -274,12 +274,12 @@
 }
 
 .planCta {
-  background: var(--cobalt-solid);
-  color: #fff;
+  background: var(--color-action);
+  color: var(--color-on-action);
 }
 
 .planCta:hover {
-  background: #1e40af;
+  filter: brightness(0.96);
 }
 
 .planCtaQuiet {
@@ -427,8 +427,8 @@
 }
 
 .installButton {
-  background: var(--cobalt-solid);
-  color: #fff;
+  background: var(--color-action);
+  color: var(--color-on-action);
 }
 
 .installMain .installButton {
@@ -620,7 +620,7 @@ a.installOther {
   gap: 6px;
   min-height: 52px;
   padding: 0 24px;
-  border-radius: 999px;
+  border-radius: 18px;
   font-size: 17px;
   font-weight: 640;
   letter-spacing: -0.02em;
@@ -630,12 +630,13 @@ a.installOther {
 }
 
 .primary {
-  background: var(--cobalt-solid);
-  color: #fff;
+  background: var(--color-action);
+  color: var(--color-on-action);
 }
 
 .primary:hover {
-  background: #1e40af;
+  background: var(--color-action);
+  filter: brightness(0.96);
 }
 
 .secondary {
@@ -823,7 +824,7 @@ a.installOther {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 16px;
   border: 0;
   border-radius: 999px;

@@ -58,6 +58,64 @@ export async function storeMaterialFile(opts: {
   };
 }
 
+const MAX_REGISTRABLE_AGE_MS = 6 * 24 * 60 * 60 * 1000;
+
+/** The uploaded file cannot be registered. The message is safe to show; carries the HTTP status. */
+export class UploadNotRegistrableError extends Error {
+  constructor(
+    message: string,
+    readonly status: 410 | 503,
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * Refuses to register a file uploaded more than 6 days ago, or one whose age cannot be read.
+ * Cleanup (0069) deletes unregistered files from day 7, so a file it has listed can no longer
+ * turn into a material. A repeat of a registration that already went through is let past: the
+ * insert then conflicts and the caller returns the existing material.
+ */
+export async function assertRegistrableUploads(opts: {
+  ownerId: string;
+  materialId: string;
+  paths: string[];
+}): Promise<void> {
+  const admin = getAdminSupabase();
+  const bucket = admin.storage.from(BUCKET);
+  const files = await Promise.all(
+    opts.paths.map(async (path) => {
+      const name = path.slice(opts.ownerId.length + 1);
+      const { data, error } = await bucket.list(opts.ownerId, { search: name, limit: 10 });
+      return { error, createdAt: data?.find((file) => file.name === name)?.created_at };
+    }),
+  );
+  let problem: UploadNotRegistrableError | null = null;
+  for (const { error, createdAt } of files) {
+    if (error) {
+      logServerError("[storage] upload age lookup failed", error);
+      problem = new UploadNotRegistrableError(
+        "올린 파일을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
+        503,
+      );
+    } else if (!createdAt || Date.now() - Date.parse(createdAt) > MAX_REGISTRABLE_AGE_MS) {
+      problem = new UploadNotRegistrableError(
+        "올린 파일의 보관 기간이 지났어요. 파일을 다시 올려 주세요.",
+        410,
+      );
+      break;
+    }
+  }
+  if (!problem) return;
+  const { data: registered } = await admin
+    .from("materials")
+    .select("id")
+    .eq("id", opts.materialId)
+    .eq("owner_id", opts.ownerId)
+    .maybeSingle();
+  if (!registered) throw problem;
+}
+
 export async function downloadMaterialFile(
   storagePath: string,
   ownerId: string,

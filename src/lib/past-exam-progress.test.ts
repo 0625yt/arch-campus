@@ -49,7 +49,7 @@ it("counts repeated errors per item and type, while a later correct response res
   expect(r.unresolved).toEqual([]);
   expect(r.frequent).toEqual([1]);
   expect(r.types[0]).toMatchObject({
-    category: "객관식 · 복수 정답",
+    category: "객관식, 복수 정답",
     attempts: 3,
     wrong: 2,
     unresolved: 0,

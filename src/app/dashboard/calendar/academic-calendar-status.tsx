@@ -4,6 +4,7 @@ import { GraduationCap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Modal } from "@/components/modal";
+import plain from "@/components/plain.module.css";
 import { UniversityPicker } from "@/components/university-picker";
 import { kstDateKey } from "@/lib/kst";
 import type { UniversityOption } from "@/lib/university";
@@ -56,10 +57,10 @@ export function AcademicCalendarStatus({
           {school ? (
             <>
               <strong className="font-semibold text-fg">{school.name}</strong>
-              {" · "}
-              {years.length ? `${years.join(" · ")}학년도` : "공식 학사 일정 연결 준비 중"}
+              {", "}
+              {years.length ? `${years.join(", ")}학년도` : "공식 학사 일정 연결 준비 중"}
               {checkedAt && (
-                <span className="block sm:inline">{` · ${kstDateKey(checkedAt)} 확인`}</span>
+                <span className="block sm:inline">{`, ${kstDateKey(checkedAt)} 확인`}</span>
               )}
             </>
           ) : (
@@ -78,7 +79,7 @@ export function AcademicCalendarStatus({
         )}
         <button
           type="button"
-          className="min-h-11 shrink-0 rounded-lg px-2 font-semibold text-[var(--color-accent)] hover:bg-surface"
+          className="min-h-11 shrink-0 rounded-[16px] px-2 font-semibold text-[var(--color-accent)] hover:bg-surface"
           onClick={() => {
             setCandidate(null);
             setError("");
@@ -97,7 +98,7 @@ export function AcademicCalendarStatus({
         )}
         <button
           type="button"
-          className="mt-5 min-h-11 w-full rounded-full bg-accent px-4 text-sm font-semibold text-on-accent disabled:opacity-40"
+          className={`${plain.main} mt-5 w-full`}
           disabled={!candidate || pending}
           onClick={() => void saveSchool()}
         >

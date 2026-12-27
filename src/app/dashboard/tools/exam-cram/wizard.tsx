@@ -1,6 +1,9 @@
 "use client";
 
 import { cloneElement, isValidElement, type ReactElement, useId, useMemo, useState } from "react";
+import { SoftLoader } from "@/components/soft-loader";
+import { ToolSteps } from "@/components/tool-form";
+import form from "@/components/tool-form.module.css";
 import { WizardWatermark } from "@/components/wizard-shell";
 import { clientErrorMessage } from "@/lib/client-error";
 import { useJob } from "@/lib/hooks/use-job";
@@ -126,8 +129,8 @@ export function ExamCramWizard({
   }
 
   return (
-    <div className="rounded-[18px] bg-white p-6 sm:p-8">
-      <StepHeader step={step} />
+    <div className="min-w-0">
+      <ToolSteps labels={["과목과 시간", "자료 선택", "약점과 실행"]} step={step - 1} />
 
       {step === 1 && (
         <StepOne
@@ -183,51 +186,6 @@ export function ExamCramWizard({
 
 /* ─────────── Step Header ─────────── */
 
-function StepHeader({ step }: { step: Step }) {
-  const labels = ["과목·시간", "자료 선택", "약점·실행"];
-  return (
-    <ol className="-mt-1 mb-7 flex items-center gap-3 text-[12px] wght-560">
-      {labels.map((label, idx) => {
-        const n = (idx + 1) as Step;
-        const active = step === n;
-        const done = step > n;
-        return (
-          <li key={label} className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-            <span
-              className={`inline-flex h-5 w-5 items-center justify-center rounded-full tabular-nums ${
-                done
-                  ? "bg-[var(--color-apple-action)] text-on-accent"
-                  : active
-                    ? "border border-[var(--color-apple-ink)] text-[var(--color-apple-ink)]"
-                    : "border border-[var(--color-apple-hairline)] text-[var(--color-apple-muted)]"
-              }`}
-            >
-              {done ? "✓" : n}
-            </span>
-            <span
-              className={
-                active
-                  ? "text-[var(--color-apple-ink)]"
-                  : done
-                    ? "text-[var(--color-apple-action)]"
-                    : "text-[var(--color-apple-muted)]"
-              }
-            >
-              {label}
-            </span>
-            {idx < labels.length - 1 && (
-              <span
-                aria-hidden
-                className="hidden h-px w-4 bg-[var(--color-apple-hairline)] sm:block"
-              />
-            )}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
 /* ─────────── Step 1: 과목 + 시간 ─────────── */
 
 function StepOne({
@@ -260,10 +218,10 @@ function StepOne({
     <div className="flex flex-col gap-7">
       {orderedCourses.length > 0 && (
         <fieldset className="flex flex-col gap-2.5">
-          <legend className="mb-2.5 text-[12px] wght-560 text-[var(--color-apple-muted)]">
+          <legend className="mb-2.5 text-[14px] wght-560 text-[var(--color-apple-muted)]">
             내 과목에서 고르기
           </legend>
-          <p className="-mt-1 text-[12.5px] text-[var(--color-apple-muted)]">
+          <p className="-mt-1 text-[14px] text-[var(--color-apple-muted)]">
             과목을 고르면 시험 이름과 그 과목 자료가 함께 채워져요
           </p>
           <div className="flex flex-wrap gap-2">
@@ -274,13 +232,13 @@ function StepOne({
                   key={course.id}
                   type="button"
                   onClick={() => onPickCourse(course, exam)}
-                  className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[var(--color-apple-hairline)] bg-white px-3.5 text-[13px] wght-560 text-[var(--color-apple-ink)] hover:border-[var(--color-apple-action)] hover:text-[var(--color-apple-action)]"
+                  className="inline-flex min-h-12 items-center gap-2 rounded-[18px] bg-group px-4 text-[16px] wght-560 text-fg"
                 >
                   {course.name}
                   {exam && (
                     <span
-                      className={`rounded-full px-1.5 py-0.5 text-[11px] wght-700 tabular-nums ${
-                        exam.dday <= 3 ? "bg-urgent text-white" : "bg-accent-soft text-accent"
+                      className={`text-[14px] wght-620 tabular-nums ${
+                        exam.dday <= 3 ? "text-[var(--color-urgent-strong)]" : "text-sub"
                       }`}
                     >
                       {exam.dday === 0 ? "오늘" : `D-${exam.dday}`}
@@ -292,7 +250,7 @@ function StepOne({
           </div>
         </fieldset>
       )}
-      <Field label="과목·시험 이름" required>
+      <Field label="과목이나 시험 이름" required>
         <input
           type="text"
           value={subject}
@@ -312,11 +270,8 @@ function StepOne({
                 key={p.minutes}
                 type="button"
                 onClick={() => setRemainingMin(p.minutes)}
-                className={`rounded-full px-3.5 py-1.5 text-[13px] wght-560 transition-all ${
-                  active
-                    ? "bg-[var(--color-apple-ink)] text-white"
-                    : "border border-[var(--color-apple-hairline)] text-[var(--color-apple-muted)] hover:border-[var(--color-apple-ink)] hover:text-[var(--color-apple-ink)]"
-                }`}
+                aria-pressed={active}
+                className={`${form.choice} min-h-12 px-5 text-[16px] wght-560`}
               >
                 {p.label}
               </button>
@@ -324,7 +279,7 @@ function StepOne({
           })}
         </div>
         <div className="mt-3 flex items-baseline gap-2">
-          <span className="text-[11.5px] wght-450 text-[var(--color-apple-muted)]">직접 입력</span>
+          <span className="text-[13px] wght-450 text-[var(--color-apple-muted)]">직접 입력</span>
           <input
             type="number"
             min={30}
@@ -332,15 +287,15 @@ function StepOne({
             step={10}
             value={remainingMin}
             onChange={(e) => setRemainingMin(Math.max(30, Math.min(4320, Number(e.target.value))))}
-            className="h-9 w-24 rounded-[8px] border border-[var(--color-apple-hairline)] px-3 text-[13px] tabular-nums focus:border-[var(--color-apple-action)] focus:outline-none"
+            className={`${form.field} max-w-28 text-center tabular-nums`}
           />
-          <span className="text-[11.5px] wght-450 text-[var(--color-apple-muted)]">분</span>
+          <span className="text-[13px] wght-450 text-[var(--color-apple-muted)]">분</span>
         </div>
       </Field>
 
       <div className="mt-2 flex justify-end">
         <PrimaryButton onClick={onNext} disabled={!canGoNext}>
-          다음 →
+          다음
         </PrimaryButton>
       </div>
     </div>
@@ -377,9 +332,9 @@ function StepTwo({
         </p>
         <a
           href="/dashboard/study"
-          className="inline-flex h-10 w-fit items-center rounded-full bg-[var(--color-apple-action)] px-5 text-[13px] wght-560 text-on-accent hover:bg-[var(--color-apple-action-hover)]"
+          className="inline-flex h-11 w-fit items-center rounded-[16px] bg-action px-5 text-[15px] wght-560 text-on-action hover:opacity-90"
         >
-          자료 올리러 가기 →
+          자료 올리러 가기
         </a>
       </div>
     );
@@ -388,7 +343,7 @@ function StepTwo({
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <p className="text-[12.5px] wght-560 text-[var(--color-apple-muted)]">
+        <p className="text-[14px] wght-560 text-[var(--color-apple-muted)]">
           시험 범위 자료 (최대 8개)
         </p>
         <p
@@ -408,12 +363,12 @@ function StepTwo({
             <section key={courseId ?? "none"}>
               <header className="mb-2 flex items-center gap-2">
                 <h3
-                  className="text-[12px] wght-620 text-[var(--color-apple-ink)]"
+                  className="text-[14px] wght-620 text-[var(--color-apple-ink)]"
                   style={{ letterSpacing: "-0.012em" }}
                 >
                   {courseLabel}
                 </h3>
-                <span className="text-[11px] wght-450 text-[var(--color-apple-muted)]">
+                <span className="text-[13px] wght-450 text-[var(--color-apple-muted)]">
                   {list.length}개
                 </span>
               </header>
@@ -423,10 +378,8 @@ function StepTwo({
                   return (
                     <li key={m.id}>
                       <label
-                        className={`flex cursor-pointer items-center gap-3 rounded-[10px] border px-3 py-2.5 transition-colors ${
-                          checked
-                            ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)]/[0.04]"
-                            : "border-[var(--color-apple-hairline)] hover:bg-[var(--color-apple-pearl)]"
+                        className={`flex cursor-pointer items-center min-h-12 gap-3 rounded-[16px] px-4 py-2.5 transition-colors ${
+                          checked ? "bg-accent-soft" : "bg-group hover:bg-surface-strong"
                         }`}
                       >
                         <input
@@ -437,13 +390,13 @@ function StepTwo({
                         />
                         <CheckBox checked={checked} />
                         <span
-                          className="min-w-0 flex-1 truncate text-[13px] wght-450 text-[var(--color-apple-ink)]"
+                          className="min-w-0 flex-1 break-keep [overflow-wrap:anywhere] text-[15px] wght-500 text-[var(--color-apple-ink)]"
                           style={{ letterSpacing: "-0.012em" }}
                         >
                           {m.title}
                         </span>
                         {m.pageCount && (
-                          <span className="shrink-0 text-[11px] wght-450 tabular-nums text-[var(--color-apple-muted)]">
+                          <span className="shrink-0 text-[13px] wght-450 tabular-nums text-[var(--color-apple-muted)]">
                             {m.pageCount}쪽
                           </span>
                         )}
@@ -458,13 +411,13 @@ function StepTwo({
       </div>
 
       <div className="mt-2 flex items-center justify-between gap-3">
-        <SecondaryButton onClick={onBack}>← 이전</SecondaryButton>
+        <SecondaryButton onClick={onBack}>이전</SecondaryButton>
         <div className="flex items-center gap-3">
-          <span className="text-[11.5px] wght-450 text-[var(--color-apple-muted)]">
+          <span className="text-[13px] wght-450 text-[var(--color-apple-muted)]">
             {selectedIds.size}/8 선택
           </span>
           <PrimaryButton onClick={onNext} disabled={!canGoNext}>
-            다음 →
+            다음
           </PrimaryButton>
         </div>
       </div>
@@ -504,15 +457,15 @@ function StepThree({
           placeholder="예: 동기화 단원 약해요. 수식 풀이 위주로. 객관식 위주로 보고 싶어요."
           rows={3}
           maxLength={800}
-          className={`${textareaClass} resize-none py-3`}
+          className={`${textareaClass}`}
         />
-        <p className="mt-1.5 text-[11.5px] wght-450 text-[var(--color-apple-muted)]">
+        <p className="mt-1.5 text-[13px] wght-450 text-[var(--color-apple-muted)]">
           비워두면 위 자료 기준으로만 짜요. 약점·중점·문제 유형 등을 적으면 결과에 반영돼요.
         </p>
       </Field>
 
       <div className="rounded-[12px] bg-[var(--color-apple-pearl)] px-4 py-3.5">
-        <p className="text-[11.5px] wght-560 text-[var(--color-apple-muted)]">준비된 요청</p>
+        <p className="text-[13px] wght-560 text-[var(--color-apple-muted)]">준비된 요청</p>
         <ul className="mt-2 flex flex-col gap-1 text-[13px] wght-450 text-[var(--color-apple-ink)]">
           <li>
             <span className="text-[var(--color-apple-muted)]">과목 </span>
@@ -530,22 +483,22 @@ function StepThree({
       </div>
 
       {errorMsg && (
-        <p className="text-[12.5px] wght-450 text-[var(--color-urgent-strong)]">{errorMsg}</p>
+        <p className="text-[14px] wght-450 text-[var(--color-urgent-strong)]">{errorMsg}</p>
       )}
 
       <div className="mt-2 flex items-center justify-between gap-3">
         <SecondaryButton onClick={onBack} disabled={isRunning}>
-          ← 이전
+          이전
         </SecondaryButton>
         <PrimaryButton onClick={onSubmit} disabled={isRunning}>
           {isRunning && <Spinner />}
-          {isRunning ? "단원·시간 짜고 있어요…" : "벼락치기 짜기 →"}
+          {isRunning ? "단원과 시간을 짜고 있어요…" : "벼락치기 짜기"}
         </PrimaryButton>
       </div>
 
       {isRunning && (
         <p
-          className="text-center text-[11.5px] wght-450 text-[var(--color-apple-muted)]"
+          className="text-center text-[13px] wght-450 text-[var(--color-apple-muted)]"
           style={{ letterSpacing: "-0.012em" }}
         >
           AI가 30초~1분쯤 걸려요. 다른 메뉴 가도 이어집니다.
@@ -566,8 +519,8 @@ export function ExamCramResultCard({
 }) {
   if (output.rejected) {
     return (
-      <div className="rounded-[18px] bg-white p-7 sm:p-9">
-        <p className="text-[12px] wght-560 text-[var(--color-urgent-strong)]">벼락치기 추천 불가</p>
+      <div className="min-w-0">
+        <p className="text-[14px] wght-560 text-[var(--color-urgent-strong)]">벼락치기 추천 불가</p>
         <h2
           className="mt-3 text-[22px] leading-[1.2] wght-620 text-[var(--color-apple-ink)] sm:text-[26px]"
           style={{ letterSpacing: "-0.012em" }}
@@ -576,7 +529,7 @@ export function ExamCramResultCard({
         </h2>
         {onRestart && (
           <div className="mt-7">
-            <PrimaryButton onClick={onRestart}>다시 시도 →</PrimaryButton>
+            <PrimaryButton onClick={onRestart}>다시 시도</PrimaryButton>
           </div>
         )}
       </div>
@@ -588,9 +541,9 @@ export function ExamCramResultCard({
   return (
     <div className="flex flex-col gap-6">
       {/* Hero */}
-      <div className="rounded-[18px] bg-white p-7 sm:p-9">
-        <p className="text-[12px] wght-560 text-[var(--color-apple-action)]">
-          벼락치기 계획 · 총 {formatDuration(totalMin)}
+      <div className="min-w-0">
+        <p className="text-[14px] wght-560 text-[var(--color-apple-action)]">
+          벼락치기 계획, 총 {formatDuration(totalMin)}
         </p>
         <h2
           className="mt-3 text-[24px] leading-[1.2] wght-620 text-[var(--color-apple-ink)] sm:text-[28px]"
@@ -601,7 +554,7 @@ export function ExamCramResultCard({
       </div>
 
       {/* Topics */}
-      <section className="rounded-[18px] bg-white p-7 sm:p-9">
+      <section className="min-w-0">
         <h3
           className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]"
           style={{ letterSpacing: "-0.012em" }}
@@ -622,7 +575,7 @@ export function ExamCramResultCard({
                 >
                   {t.name}
                 </h4>
-                <span className="text-[11px] wght-560 tabular-nums text-[var(--color-apple-muted)]">
+                <span className="text-[13px] wght-560 tabular-nums text-[var(--color-apple-muted)]">
                   {Math.round(t.weight * 100)}%
                 </span>
               </div>
@@ -642,14 +595,14 @@ export function ExamCramResultCard({
               </ul>
               {t.commonMistakes && t.commonMistakes.length > 0 && (
                 <div className="mt-3 rounded-[10px] bg-[var(--color-urgent-soft)] px-3 py-2">
-                  <p className="text-[10.5px] wght-700 text-[var(--color-urgent-strong)]">
+                  <p className="text-[13px] wght-700 text-[var(--color-urgent-strong)]">
                     자주 헷갈리는 부분
                   </p>
                   <ul className="mt-1 flex flex-col gap-1">
                     {keyedItems(t.commonMistakes).map(({ item: m, key: contentKey2 }) => (
                       <li
                         key={contentKey2}
-                        className="text-[12.5px] wght-450 leading-[1.55] text-[var(--color-urgent-strong)]"
+                        className="text-[14px] wght-450 leading-[1.55] text-[var(--color-urgent-strong)]"
                         style={{ letterSpacing: "-0.012em" }}
                       >
                         {m}
@@ -664,7 +617,7 @@ export function ExamCramResultCard({
       </section>
 
       {/* Schedule */}
-      <section className="rounded-[18px] bg-white p-7 sm:p-9">
+      <section className="min-w-0">
         <h3
           className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]"
           style={{ letterSpacing: "-0.012em" }}
@@ -677,7 +630,7 @@ export function ExamCramResultCard({
               key={b.order}
               className="flex gap-3 rounded-[10px] border border-[var(--color-apple-hairline)] px-4 py-3"
             >
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-apple-pearl)] text-[11px] wght-620 tabular-nums text-[var(--color-apple-ink)]">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-apple-pearl)] text-[13px] wght-620 tabular-nums text-[var(--color-apple-ink)]">
                 {b.order}
               </span>
               <div className="min-w-0 flex-1">
@@ -689,12 +642,12 @@ export function ExamCramResultCard({
                   >
                     {b.topicName}
                   </span>
-                  <span className="ml-auto text-[11.5px] wght-560 tabular-nums text-[var(--color-apple-muted)]">
+                  <span className="ml-auto text-[13px] wght-560 tabular-nums text-[var(--color-apple-muted)]">
                     {b.durationMin}분
                   </span>
                 </div>
                 <p
-                  className="mt-1.5 text-[12.5px] wght-450 leading-[1.55] text-[var(--color-apple-muted)]"
+                  className="mt-1.5 text-[14px] wght-450 leading-[1.55] text-[var(--color-apple-muted)]"
                   style={{ letterSpacing: "-0.012em" }}
                 >
                   {b.checkpoint}
@@ -706,7 +659,7 @@ export function ExamCramResultCard({
       </section>
 
       {/* Final tips */}
-      <section className="rounded-[18px] bg-white p-7 sm:p-9">
+      <section className="min-w-0">
         <h3
           className="text-[18px] wght-620 text-[var(--color-apple-ink)] sm:text-[20px]"
           style={{ letterSpacing: "-0.012em" }}
@@ -717,12 +670,9 @@ export function ExamCramResultCard({
           {keyedItems(output.finalTips).map(({ item: t, key: contentKey3 }) => (
             <li
               key={contentKey3}
-              className="flex gap-2 text-[13.5px] wght-450 leading-[1.6] text-[var(--color-apple-ink)]"
+              className="flex gap-2 text-[15px] wght-450 leading-[1.6] text-[var(--color-apple-ink)]"
               style={{ letterSpacing: "-0.012em" }}
             >
-              <span aria-hidden className="text-[var(--color-apple-action)]">
-                →
-              </span>
               <span>{t}</span>
             </li>
           ))}
@@ -754,9 +704,11 @@ function Field({
   const controlId = useId();
   return (
     <label htmlFor={controlId} className="flex flex-col gap-2.5">
-      <span className="flex items-center gap-1.5 text-[12px] wght-560 text-[var(--color-apple-muted)]">
+      <span className="flex items-center gap-1.5 text-[16px] wght-620 text-fg">
         {label}
-        {required && <span className="text-[var(--color-urgent-strong)]">*</span>}
+        {required && (
+          <span className="text-[13px] wght-560 text-[var(--color-urgent-strong)]">필수</span>
+        )}
       </span>
       {isValidElement(children)
         ? cloneElement(children as ReactElement<{ id?: string }>, { id: controlId })
@@ -779,8 +731,7 @@ function PrimaryButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-accent px-5 text-[13.5px] wght-560 text-on-accent transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-40"
-      style={{ letterSpacing: "-0.012em" }}
+      className={`${form.go} max-sm:flex-1`}
     >
       {children}
     </button>
@@ -797,13 +748,7 @@ function SecondaryButton({
   disabled?: boolean;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className="inline-flex h-11 items-center justify-center rounded-full border border-[var(--color-apple-hairline)] px-5 text-[13px] wght-450 text-[var(--color-apple-muted)] transition-all hover:border-[var(--color-apple-ink)] hover:text-[var(--color-apple-ink)] disabled:opacity-40"
-      style={{ letterSpacing: "-0.012em" }}
-    >
+    <button type="button" onClick={onClick} disabled={disabled} className={form.soft}>
       {children}
     </button>
   );
@@ -815,7 +760,7 @@ function CheckBox({ checked }: { checked: boolean }) {
       aria-hidden
       className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border ${
         checked
-          ? "border-[var(--color-apple-action)] bg-[var(--color-apple-action)] text-on-accent"
+          ? "border-action bg-action text-on-action"
           : "border-[var(--color-apple-hairline)] bg-white"
       }`}
     >
@@ -837,12 +782,7 @@ function CheckBox({ checked }: { checked: boolean }) {
 }
 
 function Spinner() {
-  return (
-    <span
-      aria-hidden
-      className="inline-block h-3 w-3 animate-spin rounded-full border-[1.5px] border-white/40 border-t-white"
-    />
-  );
+  return <SoftLoader size={12} />;
 }
 
 function PriorityBadge({ priority }: { priority: "high" | "mid" | "low" }) {
@@ -854,7 +794,7 @@ function PriorityBadge({ priority }: { priority: "high" | "mid" | "low" }) {
   const { label, color } = map[priority];
   return (
     <span
-      className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] wght-700 text-white"
+      className="inline-flex items-center rounded-full px-2 py-0.5 text-[13px] wght-700 text-white"
       style={{ backgroundColor: color }}
     >
       {label}
@@ -873,7 +813,7 @@ function ModeChip({ mode }: { mode: "read" | "summarize" | "quiz" | "review-mist
   const { label, bg } = map[mode];
   return (
     <span
-      className="inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] wght-620 text-[var(--color-apple-ink)]"
+      className="inline-flex items-center rounded-full px-2 py-0.5 text-[13px] wght-620 text-[var(--color-apple-ink)]"
       style={{ backgroundColor: bg, letterSpacing: "-0.012em" }}
     >
       {label}
@@ -888,8 +828,7 @@ function formatDuration(min: number): string {
   return m === 0 ? `${h}시간` : `${h}시간 ${m}분`;
 }
 
-const inputClass =
-  "h-11 rounded-[10px] border border-[var(--color-apple-hairline)] bg-white px-3.5 text-[14px] wght-450 text-[var(--color-apple-ink)] transition-all placeholder:text-[var(--color-apple-muted)] focus:border-[var(--color-apple-action)] focus:outline-none";
+const inputClass = form.field;
 
 // Textareas size by their rows; the fixed control height would crop them to one line.
-const textareaClass = inputClass.replace("h-11 ", "");
+const textareaClass = form.field;

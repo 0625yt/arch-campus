@@ -1,11 +1,11 @@
-import { ArrowUpRight, CalendarDays, Check, MapPin } from "lucide-react";
+import { CalendarDays, Check, ChevronRight, MapPin } from "lucide-react";
 import Link from "next/link";
 import { AppleShell } from "@/components/apple-shell";
 import { BackLink, PageHeader } from "@/components/page-header";
 import { StudyWorkspacePanel } from "@/components/study-workspace";
 import type { EventView } from "@/lib/data/events";
 import type { SafetySignal } from "@/lib/data/semester-safety";
-import { calendarDayHref, formatEventLabel, studyTargetTime } from "@/lib/format-event";
+import { calendarDayHref, formatEventHeading, studyTargetTime } from "@/lib/format-event";
 import { kstDateKey, kstTimeLabel } from "@/lib/kst";
 import s from "./today.module.css";
 
@@ -48,10 +48,10 @@ export function TodayOverview({
                       <span className={s.signalLabel}>{signal.label}</span>
                       <h3>{signal.title}</h3>
                       <p>{signal.reason}</p>
-                      {signal.evidence && <p className="line-clamp-3">{signal.evidence}</p>}
+                      {signal.evidence && <p>{signal.evidence}</p>}
                     </div>
                     <span className={s.cta}>
-                      {signal.cta} <ArrowUpRight size={15} aria-hidden />
+                      {signal.cta} <ChevronRight size={15} aria-hidden />
                     </span>
                   </Link>
                 </li>
@@ -62,7 +62,7 @@ export function TodayOverview({
               <Check size={22} aria-hidden />
               <h3>지금 확인할 우선순위가 없어요</h3>
               <Link href="/dashboard/study">
-                내 과목에서 공부 이어가기 <ArrowUpRight size={15} aria-hidden />
+                내 과목에서 공부 이어가기 <ChevronRight size={15} aria-hidden />
               </Link>
             </div>
           )}
@@ -71,7 +71,7 @@ export function TodayOverview({
           <div className={s.sectionHeading}>
             <h2 id="upcoming-title">다가오는 일정</h2>
             <Link href="/dashboard/calendar">
-              전체 일정 <ArrowUpRight size={14} aria-hidden />
+              전체 일정 <ChevronRight size={14} aria-hidden />
             </Link>
           </div>
           {events.length ? (
@@ -85,7 +85,7 @@ export function TodayOverview({
               <CalendarDays size={22} aria-hidden />
               <h3>예정 일정이 없어요</h3>
               <Link href="/dashboard/calendar/import?kind=syllabus">
-                강의계획서에서 일정 가져오기 <ArrowUpRight size={14} aria-hidden />
+                강의계획서에서 일정 가져오기 <ChevronRight size={14} aria-hidden />
               </Link>
             </div>
           )}
@@ -106,16 +106,16 @@ function UpcomingEvent({ event, now }: { event: EventView; now: Date }) {
           <time dateTime={when} className={s.eventTime}>
             {hasEarlierDate
               ? "진행 중"
-              : `${dateLabel.format(new Date(when))} · ${event.allDay ? "종일" : kstTimeLabel(when)}`}
+              : `${dateLabel.format(new Date(when))} ${event.allDay ? "종일" : kstTimeLabel(when)}`}
           </time>
-          <h3>{formatEventLabel(event)}</h3>
+          <h3>{formatEventHeading(event)}</h3>
           {event.location && (
             <p>
               <MapPin size={13} aria-hidden /> {event.location}
             </p>
           )}
         </div>
-        <ArrowUpRight size={15} aria-hidden />
+        <ChevronRight size={15} aria-hidden />
       </Link>
     </li>
   );
