@@ -104,41 +104,23 @@ function installFakeClaude() {
       if (!landed) await sleep(200);
     }
     assert.ok(landed, "deep link did not reach the app window");
-    // 2) Through the Windows shell, which reads the registry key the app wrote.
-    // On 2026-12-27 a fresh runner once dropped the first shell link (key present, nothing
-    // reached the app). A student would press again, so press twice at most, and list what
-    // Windows had open (such as its app picker) when the first one is lost.
-    const shellLinkLands = async () => {
-      await app.evaluate(() => {
-        globalThis.__navs = [];
-      });
-      const ps = spawn("powershell.exe", ["-NoProfile", "-Command", `Start-Process '${link}'`], {
-        stdio: "inherit",
-      });
-      await new Promise((r) => ps.on("close", r));
-      for (let i = 0; i < 100; i++) {
-        const navs = await app.evaluate(() => globalThis.__navs ?? []);
-        if (navs.some((u) => u.includes("/auth/callback?code=abcdefgh12345678"))) return true;
-        await sleep(200);
-      }
-      return false;
-    };
-    let shellLanded = await shellLinkLands();
-    if (!shellLanded) {
-      log("WARNING: the first Start-Process link was lost; open windows:");
-      const list = spawn(
-        "powershell.exe",
-        [
-          "-NoProfile",
-          "-Command",
-          "Get-Process | Where-Object { $_.MainWindowTitle -or $_.Name -match 'OpenWith|arch-campus|smartscreen' } | Format-Table Name,Id,MainWindowTitle -AutoSize",
-        ],
-        { stdio: "inherit" },
-      );
-      await new Promise((r) => list.on("close", r));
-      shellLanded = await shellLinkLands();
+    // 2) Through the Windows shell, which reads the registry key the app wrote. A new code:
+    // the same address again while the first is still loading may be dropped as a duplicate.
+    const shellLink = "archcampus://auth/callback?code=shell12345678abc&next=/dashboard";
+    const ps = spawn("powershell.exe", ["-NoProfile", "-Command", `Start-Process '${shellLink}'`], {
+      stdio: "inherit",
+    });
+    await new Promise((r) => ps.on("close", r));
+    let navs2 = [];
+    for (let i = 0; i < 100; i++) {
+      navs2 = await app.evaluate(() => globalThis.__navs ?? []);
+      if (navs2.some((u) => u.includes("/auth/callback?code=shell12345678abc"))) break;
+      await sleep(200);
     }
-    assert.ok(shellLanded, "Start-Process link did not reach the app, twice");
+    assert.ok(
+      navs2.some((u) => u.includes("/auth/callback?code=shell12345678abc")),
+      "Start-Process link did not reach the app",
+    );
     log("OK");
   } finally {
     await app.close().catch(() => {});
