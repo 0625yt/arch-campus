@@ -926,6 +926,35 @@ html[data-theme="dark"] .onDark {
     display: none;
   }
 }
+/* There the words and the arch stand side by side, so the whole step fits under the top bar. */
+@media (max-height: 560px) and (min-width: 480px) and (max-width: 899px) {
+  .storySticky {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 20px;
+  }
+  .story .headline {
+    font-size: 27px;
+  }
+  .stageArch {
+    width: clamp(120px, 44svh, 220px);
+    margin: -18px 0 -14px;
+  }
+  .now b {
+    font-size: 19px;
+  }
+}
+@media (max-height: 480px) and (min-width: 900px) {
+  .story .headline {
+    font-size: 30px;
+  }
+  .storySteps {
+    margin-top: 8px;
+  }
+  .storySteps button {
+    padding: 6px 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .heroStone,
   .heroArch .heroShadow {
