@@ -96,128 +96,129 @@ const drum = (
     b = Math.abs(z - (z0 + z1) / 2) - (z1 - z0) / 2 + soft;
   return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - soft;
 };
-const doorway = (x: number, z: number, d: number, w: number, h: number): number => {
-  const top = Math.hypot(x, z - (h - w)) - w,
-    low = Math.max(Math.abs(x) - w, Math.abs(z - (h - w) / 2) - (h - w) / 2);
-  return meet(d, -Math.min(top, low), 0.13);
-};
-const stand = (d: number, z: number): number => meet(d, -z, 0.1);
+const stand = (d: number, z: number): number => meet(d, -z, 0.2);
+
+/**
+ * The body every form shares: a mochi settling under its own weight, widest low down. The forms
+ * only grow something out of it, so it stays the same friend doing an impression.
+ */
+const mochi = (x: number, y: number, z: number, w = 1, h = 1): number =>
+  join(
+    egg(x, y, z, 0, 0, 0.42, 0.86 * w, 0.7 * w, 0.5),
+    egg(x, y, z, 0, 0, 0.74 * h, 0.64 * w, 0.56 * w, 0.52 * h),
+    0.3,
+  );
+const FACE: Face = { eye: 0.56, gap: 0.31, size: 0.094 };
 
 export const FORMS: Record<PalForm, FormSpec> = {
   arch: {
-    eye: 0.78,
-    gap: 0.33,
-    size: 0.092,
-    field(x: number, y: number, z: number) {
-      let d = egg(x, y, z, 0, 0, 0.86, 0.82, 0.64, 0.78);
+    ...FACE,
+    eye: 0.62,
+    field(x, y, z) {
+      // Leans a little and holds two stubby arms up, as if it wants to be picked up.
+      const lean = 0.03 * z * z;
+      let d = mochi(x - lean, y, z, 1, 1.13);
       for (const s of [-1, 1])
-        d = join(d, egg(x, y, z, s * 0.47, -0.02, 0.3, 0.38, 0.44, 0.34), 0.25);
-      return stand(doorway(x, z, d, 0.17, 0.33), z);
+        d = join(d, rod(x, y, z, s * 0.66, -0.1, 0.5, s * 0.92, -0.16, 0.66, 0.14), 0.1);
+      return stand(d, z);
     },
   },
   coffee: {
-    eye: 0.62,
-    gap: 0.25,
-    size: 0.085,
-    field(x: number, y: number, z: number) {
-      const r = 0.47 + z * 0.13;
-      let d = drum(x, y, z, r, 0, 1.12, 0.16);
-      d = join(d, drum(x, y, z, 0.7, 1.05, 1.2, 0.07), 0.035);
-      d = join(d, meet(egg(x, y, z, 0, 0, 1.16, 0.58, 0.58, 0.34), 1.14 - z, 0.04), 0.05);
-      return stand(join(d, rod(x, y, z, 0.06, 0, 1.4, 0.24, 0, 1.92, 0.062), 0.04), z);
+    ...FACE,
+    eye: 0.54,
+    field(x, y, z) {
+      let d = drum(x, y, z, 0.62 + z * 0.09, 0, 1, 0.3);
+      d = join(d, drum(x, y, z, 0.8, 0.9, 1.12, 0.11), 0.05);
+      d = join(d, egg(x, y, z, 0, 0, 1.12, 0.6, 0.56, 0.3), 0.06);
+      return stand(join(d, rod(x, y, z, 0.12, 0, 1.3, 0.26, 0, 1.74, 0.105), 0.06), z);
     },
   },
   phones: {
-    eye: 0.72,
-    gap: 0.32,
-    size: 0.092,
-    field(x: number, y: number, z: number) {
-      let d = egg(x, y, z, 0, 0, 0.74, 0.72, 0.62, 0.74);
-      for (const s of [-1, 1])
-        d = join(d, egg(x, y, z, s * 0.84, 0, 0.78, 0.17, 0.31, 0.35), 0.035);
-      const a = Math.atan2(z - 0.78, x),
-        over = Math.hypot(Math.hypot(x / 0.9, (z - 0.78) / 0.94) * 0.92 - 0.92, y) - 0.075;
+    ...FACE,
+    field(x, y, z) {
+      let d = mochi(x, y, z, 0.92, 0.98);
+      for (const s of [-1, 1]) d = join(d, egg(x, y, z, s * 0.85, 0, 0.68, 0.22, 0.34, 0.34), 0.04);
+      const a = Math.atan2(z - 0.72, x),
+        over = Math.hypot(Math.hypot(x, z - 0.72) - 0.84, y) - 0.12;
       return stand(join(d, a > -0.1 || a < -3.04 ? over : 9, 0.05), z);
     },
   },
   clock: {
-    eye: 0.78,
-    gap: 0.29,
-    size: 0.09,
-    field(x: number, y: number, z: number) {
-      let d = egg(x, y, z, 0, 0, 0.8, 0.74, 0.5, 0.7);
+    ...FACE,
+    eye: 0.6,
+    field(x, y, z) {
+      let d = egg(x, y, z, 0, 0, 0.66, 0.78, 0.6, 0.64);
       for (const s of [-1, 1]) {
-        const c = 0.77,
-          t = s * 0.64,
-          u = (x - s * 0.52) * c - (z - 1.42) * t,
-          v = (z - 1.42) * c + (x - s * 0.52) * t;
-        d = join(d, meet(egg(u, y, v, 0, 0, -0.06, 0.31, 0.29, 0.3), -0.05 - v, 0.07), 0.03);
-        d = join(d, rod(x, y, z, s * 0.36, 0, 0.3, s * 0.52, 0, 0.1, 0.11), 0.08);
+        const u = (x - s * 0.5) * 0.8 - (z - 1.27) * s * 0.6,
+          v = (z - 1.27) * 0.8 + (x - s * 0.5) * s * 0.6;
+        d = join(d, meet(egg(u, y, v, 0, 0, -0.08, 0.34, 0.3, 0.32), -0.07 - v, 0.1), 0.03);
+        d = join(d, egg(x, y, z, s * 0.42, -0.08, 0.13, 0.2, 0.24, 0.15), 0.06);
       }
-      return stand(join(d, rod(x, y, z, 0, 0, 1.45, 0, 0, 1.68, 0.075), 0.06), z);
+      return stand(join(d, egg(x, y, z, 0, 0, 1.36, 0.11, 0.11, 0.15), 0.06), z);
     },
   },
   toast: {
-    eye: 0.68,
-    gap: 0.3,
-    size: 0.092,
-    field(x: number, y: number, z: number) {
-      let d = slab(x, y, z, 0, 0, 0.56, 0.68, 0.34, 0.58, 0.22);
-      for (const s of [-1, 1]) d = join(d, egg(x, y, z, s * 0.36, 0, 1.12, 0.46, 0.34, 0.33), 0.1);
+    ...FACE,
+    field(x, y, z) {
+      let d = slab(x, y, z, 0, 0, 0.5, 0.74, 0.44, 0.5, 0.34);
+      for (const s of [-1, 1]) d = join(d, egg(x, y, z, s * 0.38, 0, 1, 0.5, 0.43, 0.32), 0.09);
       return stand(d, z);
     },
   },
   cloud: {
-    eye: 0.54,
-    gap: 0.3,
-    size: 0.09,
-    field(x: number, y: number, z: number) {
-      let d = egg(x, y, z, 0, 0, 0.42, 1, 0.52, 0.42);
-      d = join(d, egg(x, y, z, -0.12, 0, 0.92, 0.5, 0.46, 0.48), 0.1);
-      d = join(d, egg(x, y, z, 0.5, 0, 0.72, 0.38, 0.4, 0.38), 0.09);
-      return stand(join(d, egg(x, y, z, -0.64, 0, 0.58, 0.36, 0.38, 0.34), 0.09), z);
+    ...FACE,
+    eye: 0.5,
+    field(x, y, z) {
+      let d = egg(x, y, z, 0, 0, 0.44, 0.8, 0.6, 0.44);
+      for (const [cx, cz, r] of [
+        [-0.64, 0.42, 0.42],
+        [0.68, 0.4, 0.4],
+        [-0.26, 0.86, 0.46],
+        [0.36, 0.8, 0.4],
+      ])
+        d = join(d, egg(x, y, z, cx, 0.03, cz, r, r, r), 0.12);
+      return stand(d, z);
     },
   },
   star: {
-    eye: 0.7,
-    gap: 0.25,
-    size: 0.088,
-    field(x: number, y: number, z: number) {
-      let d = egg(x, y, z, 0, 0, 0.7, 0.5, 0.4, 0.5);
+    ...FACE,
+    eye: 0.74,
+    gap: 0.29,
+    field(x, y, z) {
+      let d = egg(x, y, z, 0, 0, 0.74, 0.6, 0.5, 0.56);
       for (let i = 0; i < 5; i++) {
         const a = Math.PI * (0.5 + 0.4 * i),
           c = Math.cos(a),
           t = Math.sin(a),
-          q = clamp((x * c + (z - 0.7) * t) / 0.72, 0, 1);
+          q = clamp((x * c + (z - 0.76) * t) / 0.66, 0, 1);
         d = join(
           d,
-          (Math.hypot(x - c * 0.72 * q, y * 0.95, z - 0.7 - t * 0.72 * q) - mix(0.36, 0.125, q)) *
+          (Math.hypot(x - c * 0.66 * q, y * 0.95, z - 0.76 - t * 0.66 * q) - mix(0.42, 0.21, q)) *
             0.9,
-          0.13,
+          0.14,
         );
       }
       return stand(d, z);
     },
   },
   flame: {
-    eye: 0.58,
-    gap: 0.29,
-    size: 0.09,
-    field(x: number, y: number, z: number) {
-      const bend = 0.2 * clamp((z - 0.7) / 1.1, 0, 1) ** 2,
-        q = clamp((z - 0.62) / 1.15, 0, 1);
-      let d = egg(x, y, z, 0, 0, 0.6, 0.7, 0.58, 0.6);
+    ...FACE,
+    field(x, y, z) {
+      const q = clamp((z - 0.8) / 0.86, 0, 1),
+        bend = 0.3 * q * q - 0.34 * q;
+      let d = mochi(x, y, z, 1, 0.95);
+      // A second, smaller lick, so it reads as a flame and not a drop.
+      const p = clamp((z - 0.72) / 0.5, 0, 1);
       d = join(
         d,
-        (Math.hypot(x + 0.06 - bend, y, z - 0.62 - 1.15 * q) - mix(0.5, 0.1, q ** 0.8)) * 0.8,
-        0.14,
+        (Math.hypot(x - 0.44 - 0.16 * p, y, z - 0.72 - 0.5 * p) - mix(0.26, 0.09, p)) * 0.85,
+        0.12,
       );
-      const p = clamp((z - 0.7) / 0.55, 0, 1);
       return stand(
         join(
           d,
-          (Math.hypot(x - 0.45 - 0.13 * p, y, z - 0.7 - 0.55 * p) - mix(0.22, 0.09, p)) * 0.9,
-          0.12,
+          (Math.hypot(x - bend, y, z - 0.8 - 0.86 * q) - mix(0.46, 0.1, q ** 0.8)) * 0.75,
+          0.2,
         ),
         z,
       );

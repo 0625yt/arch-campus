@@ -9,7 +9,7 @@ export type PalFace = "bright" | "smile" | "sleepy" | "wink" | "wow";
 
 /** `when` is the part of a student's day each form stands for. */
 export const PAL_FORMS: Record<PalForm, { name: string; when: string; face: PalFace }> = {
-  arch: { name: "아치", when: "평소", face: "bright" },
+  arch: { name: "말랑이", when: "평소", face: "bright" },
   coffee: { name: "커피", when: "시험 기간", face: "wow" },
   clock: { name: "알람시계", when: "마감 임박", face: "wow" },
   phones: { name: "헤드폰", when: "강의 중", face: "smile" },
@@ -21,16 +21,16 @@ export const PAL_FORMS: Record<PalForm, { name: string; when: string; face: PalF
 
 export type PalTone = "pink" | "blue" | "yellow" | "mint" | "purple" | "sky" | "orange" | "red";
 
-/** Two colours that melt into each other, top then bottom. */
+/** One colour each, a little lighter towards the bottom. */
 export const PAL_TONES: Record<PalTone, { name: string; colors: readonly [string, string] }> = {
-  pink: { name: "분홍 살구", colors: ["#FF9CC2", "#FFC7A8"] },
-  blue: { name: "파랑 보라", colors: ["#7FA6FF", "#B9A8FF"] },
-  yellow: { name: "노랑 살구", colors: ["#FFD45E", "#FFB08A"] },
-  mint: { name: "민트 하늘", colors: ["#6FDDB0", "#A9E8F2"] },
-  purple: { name: "보라 분홍", colors: ["#B79CFF", "#FFB3DC"] },
-  sky: { name: "하늘 보라", colors: ["#6BCDF5", "#A8B6FF"] },
-  orange: { name: "주황 노랑", colors: ["#FFB27A", "#FFD98A"] },
-  red: { name: "빨강 살구", colors: ["#FF8A80", "#FFB48F"] },
+  pink: { name: "분홍", colors: ["#FF85AE", "#FF9FBC"] },
+  blue: { name: "파랑", colors: ["#6C9BFF", "#8CB2FF"] },
+  yellow: { name: "노랑", colors: ["#FFC93C", "#FFD968"] },
+  mint: { name: "민트", colors: ["#58D6A2", "#82E4BB"] },
+  purple: { name: "보라", colors: ["#A58CFF", "#BCA5FF"] },
+  sky: { name: "하늘", colors: ["#5FC6F5", "#8AD7FA"] },
+  orange: { name: "주황", colors: ["#FFA25C", "#FFB980"] },
+  red: { name: "빨강", colors: ["#FF7A72", "#FF978C"] },
 };
 
 export const PAL_FORM_KEYS = Object.keys(PAL_FORMS) as PalForm[];

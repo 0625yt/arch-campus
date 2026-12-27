@@ -364,7 +364,7 @@ export class Stage {
         1,
       );
     }
-    const m = seat(0, eye - r * 0.85);
+    const m = seat(0, eye - r * 0.55);
     if (L.face === "wow")
       put(this.ball, frame(m.x, m.y, m.z, m.o, [r * 0.24, r * 0.12, r * 0.3]), lip);
     else if (L.face === "smile") {
@@ -377,7 +377,7 @@ export class Stage {
       );
     } else if (L.face === "sleepy")
       put(this.ball, frame(m.x, m.y, m.z, m.o, [r * 0.17, r * 0.1, r * 0.2]), lip);
-    else put(this.lid, frame(m.x, m.y, m.z, on(m, 0, -0.003, 0), [r * 0.4, r * 0.4, r * 0.4]), lip);
+    else put(this.lid, frame(m.x, m.y, m.z, on(m, 0, -0.003, 0), [r * 0.5, r * 0.5, r * 0.5]), lip);
     gl.bindVertexArray(null);
   }
 }

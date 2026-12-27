@@ -22,16 +22,16 @@ void main(){ vec3 n=normalize(nor), v=normalize(eye-at), r=reflect(-v,n), key=no
   vec3 to=heart-at; float along=max(dot(to,inward),0.), miss=length(to-inward*along);
   float depth=smoothstep(0.,1.,face), glow=exp(-miss*miss*5.5)*depth;
   float h=mix(still.z,at.z+inward.z*.9,.45), g=smoothstep(1.5,.05,h);
-  vec3 base=mix(top,low,g), deep=pow(base,vec3(1.7))*.98;
-  vec3 c=mix(pow(base,vec3(1.18))*1.05,deep,smoothstep(.95,.3,face)*(.5+.4*smoothstep(.2,-.6,n.z)));      // Thicker towards the turn, darker below.
-  c=mix(c,mix(pow(low,vec3(.85))*1.12,vec3(1.),.4),glow*.75);                    // A soft light lives inside.
+  vec3 base=mix(top,low,g), deep=pow(base,vec3(1.45));
+  vec3 c=mix(base,deep,smoothstep(.9,.25,face)*.55+.35*smoothstep(.1,-.7,n.z));   // Thicker towards the turn, darker below.
+  c=mix(c,mix(base,vec3(1.),.45),glow*.5);                   // A soft light lives inside.
   float pool=pow(max(dot(inward,-key),0.),3.);                // Light gathers on the side away from the lamp.
-  c+=mix(low,vec3(1.),.35)*pool*.34*depth;
-  c=mix(c,base*.3+.72,clamp(rim*1.05,0.,.86));                // Clear bright edge, like thick glass.
-  c*=mix(vec3(1.),pow(base,vec3(.5))*.8,(1.-open)*.8);
-  float b=min(length(still-blushA),length(still-blushB)); c=mix(c,c*vec3(1.05,.6,.66)+vec3(.13,0.,.015),smoothstep(blushR,0.,b)*.42);
-  float shine=pane(r,normalize(vec3(-.52,-.5,.7)),vec2(.19,.13),.025), low_=pane(r,normalize(vec3(.62,-.45,-.12)),vec2(.07,.42),.1);
-  c+=(shine*.85+low_*.32)*smoothstep(0.,.5,open)+pane(r,normalize(vec3(-.52,-.5,.7)),vec2(.34,.24),.4)*.12;
+  c+=mix(base,vec3(1.),.3)*pool*.3*depth;
+  c=mix(c,base*.35+.66,clamp(rim*.95,0.,.8));                 // Clear bright edge, like thick jelly.
+  c*=mix(vec3(1.),pow(base,vec3(.6))*.8,(1.-open)*.75);
+  float b=min(length(still-blushA),length(still-blushB)); c=mix(c,c*vec3(1.03,.72,.76)+vec3(.05,0.,.01),smoothstep(blushR,0.,b)*.35);
+  float shine=pane(r,normalize(vec3(-.5,-.46,.76)),vec2(.13,.07),.05);
+  c+=shine*.8*smoothstep(0.,.5,open)+pane(r,normalize(vec3(-.5,-.46,.76)),vec2(.5,.34),.5)*.16;
   float a=clamp(mix(.97,mix(.88,.96,dark),depth)+glow*.12+shine*.2+rim*.2,0.,1.);
   o=vec4(done(c)*a,a); }`;
 export const PART = `#version 300 es
