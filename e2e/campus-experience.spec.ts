@@ -33,7 +33,10 @@ test("내 캠퍼스에서 검색과 계정 설정을 키보드와 터치로 열 
     .filter({ visible: true });
   await account.click();
   const panel = page.getByRole("dialog", { name: "계정 메뉴" });
-  await expect(panel.getByRole("link", { name: "프로필 및 설정" })).toBeFocused();
+  // The panel opens on its first item, the student's own profile.
+  const profile = panel.getByRole("link").first();
+  await expect(profile).toHaveAttribute("href", "/dashboard/profile");
+  await expect(profile).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
   await expect(account).toBeFocused();
