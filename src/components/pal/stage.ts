@@ -1,13 +1,17 @@
-import type { PalFace } from "@/lib/pal";
-import type { Body } from "./body";
-import { BODY, FLOOR, FLOOR_VERT, PART, VERT } from "./shaders";
+import type { PalColors, PalFace, PalForm } from "@/lib/pal";
+import { type Body, solidOf } from "./body";
+import { FORMS } from "./forms";
+import { FLOOR, FLOOR_VERT, FUR, FUR_VERT, PART, VERT } from "./shaders";
 import { cross, dot, mul, sub, unit, type Vec3 } from "./vec";
 
 export interface PalLook {
-  /** Upper and lower colour, "#rrggbb". */
-  tone: readonly [string, string];
+  tone: PalColors;
   face: PalFace;
-  dark?: boolean;
+  /** Whose things it has on, and how far they have grown, 0 to 1. */
+  wear: PalForm;
+  grown?: number;
+  /** How far the body has sunk, 0 to 1; its things sink along. */
+  sunk?: number;
   /** Stretch, then lean in x and y. */
   wob?: Vec3;
   /** Where a finger presses, and how deep. */
@@ -56,10 +60,15 @@ const REST = {
   pokeDir: [0, 1, 0] as Vec3,
   spin: 0,
   gaze: [0, 0] as [number, number],
-  dark: false,
+  grown: 1,
+  sunk: 0,
 };
 /** Where the pal is seen from when nobody turns it. The still pictures use the same view. */
 export const VIEW = { yaw: -0.17, pitch: 0.13, far: 8.5 };
+
+const FUR_LENGTH = 0.115;
+const SHADE_CELLS = 12;
+const BEAK = "#FF9A3D";
 
 const hex = (h: string) =>
   [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2) as Vec3;
@@ -78,7 +87,9 @@ const frame = (x: Vec3, y: Vec3, z: Vec3, o: Vec3, s: Vec3) =>
 /** Draws one pal on a canvas with WebGL2. Throws when the device has none. */
 export class Stage {
   private readonly gl: WebGL2RenderingContext;
-  private readonly body: Program;
+  private readonly fur: Program;
+  private readonly strands: WebGLTexture;
+  private readonly props = new Map<PalForm, Mesh[]>();
   private readonly part: Program;
   private readonly ground: Program;
   private readonly map: WebGLTexture;
@@ -87,6 +98,8 @@ export class Stage {
   private readonly ball: Mesh;
   private readonly smile: Mesh;
   private readonly lid: Mesh;
+  /** Layers of down. Fewer still look fluffy and draw faster. */
+  shells = 26;
   private seen = -1;
   private owner: Body | null = null;
   private cam: Camera | null = null;
@@ -103,10 +116,11 @@ export class Stage {
     });
     if (!gl) throw new Error("WebGL2 is not available");
     this.gl = gl;
-    this.body = this.program(VERT, BODY);
+    this.fur = this.program(FUR_VERT, FUR);
     this.part = this.program(VERT, PART);
     this.ground = this.program(FLOOR_VERT, FLOOR);
     this.map = gl.createTexture();
+    this.strands = this.strandMap();
     this.none = gl.createVertexArray();
     this.skin = this.buffers();
     this.ball = this.mesh(ballMesh());
@@ -173,6 +187,65 @@ export class Stage {
   private mesh({ points, normals, tris }: Solid): Mesh {
     const open = new Float32Array(points.length / 3).fill(1);
     return this.fill(this.buffers(), [points, normals, open], tris, this.gl.STATIC_DRAW);
+  }
+  /** Where each strand stands and how tall it is, as a small solid texture that tiles. */
+  private strandMap(): WebGLTexture {
+    const { gl } = this,
+      C = SHADE_CELLS,
+      N = C * 5,
+      px = new Uint8Array(N * N * N * 2);
+    // The same down every time: pictures and the live pal must match.
+    const roll = (i: number, salt: number) => {
+      const v = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453;
+      return v - Math.floor(v);
+    };
+    const at = (i: number, j: number, k: number) =>
+      ((i + C) % C) + ((j + C) % C) * C + ((k + C) % C) * C * C;
+    let o = 0;
+    for (let z = 0; z < N; z++)
+      for (let y = 0; y < N; y++)
+        for (let x = 0; x < N; x++) {
+          const u = (x + 0.5) / 5,
+            v = (y + 0.5) / 5,
+            w = (z + 0.5) / 5,
+            i = Math.floor(u),
+            j = Math.floor(v),
+            k = Math.floor(w);
+          let tall = 0,
+            shade = 0;
+          for (let c = -1; c <= 1; c++)
+            for (let b = -1; b <= 1; b++)
+              for (let a = -1; a <= 1; a++) {
+                const id = at(i + a, j + b, k + c);
+                const d = Math.hypot(
+                  i + a + roll(id, 1) - u,
+                  j + b + roll(id, 2) - v,
+                  k + c + roll(id, 3) - w,
+                );
+                const t = (0.6 + 0.4 * roll(id, 4)) * (1.25 - d * 1.15);
+                if (t > tall) {
+                  tall = t;
+                  shade = roll(id, 5);
+                }
+              }
+          px[o++] = Math.min(255, Math.max(0, tall * 255));
+          px[o++] = shade * 255;
+        }
+    const map = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_3D, map);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RG8, N, N, N, 0, gl.RG, gl.UNSIGNED_BYTE, px);
+    gl.generateMipmap(gl.TEXTURE_3D);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    return map;
+  }
+  private worn(form: PalForm): Mesh[] {
+    let list = this.props.get(form);
+    if (!list) {
+      list = FORMS[form].props.map((prop) => this.mesh(solidOf(prop.field)));
+      this.props.set(form, list);
+    }
+    return list;
   }
   private sync(b: Body) {
     if (this.seen === b.version && this.owner === b) return;
@@ -279,15 +352,12 @@ export class Stage {
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const top = hex(L.tone[0]),
-      low = hex(L.tone[1]);
     this.bind(this.ground);
     gl.enable(gl.BLEND);
     gl.depthMask(false);
     gl.bindVertexArray(this.none);
     gl.uniformMatrix4fv(this.ground.at.view, false, C.view);
-    gl.uniform3fv(this.ground.at.low, low);
-    gl.uniform1f(this.ground.at.dark, L.dark ? 1 : 0);
+    gl.uniform3fv(this.ground.at.low, hex(L.tone.wall));
     gl.bindTexture(gl.TEXTURE_2D, this.map);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.depthMask(true);
@@ -307,24 +377,7 @@ export class Stage {
         X = unit(cross(y, [0, 0, 1]));
       return { o: at, x: X, y, z: cross(X, y) };
     };
-    let at = this.body.at;
-    this.bind(this.body);
-    set(at);
-    gl.uniformMatrix4fv(
-      at.model,
-      false,
-      frame([1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0], [1, 1, 1]),
-    );
-    gl.uniform3fv(at.top, top);
-    gl.uniform3fv(at.low, low);
-    gl.uniform1f(at.dark, L.dark ? 1 : 0);
-    gl.uniform3fv(at.blushA, body.front(-gap - r * 1.25, eye - r * 1.6).at);
-    gl.uniform3fv(at.blushB, body.front(gap + r * 1.25, eye - r * 1.6).at);
-    gl.uniform1f(at.blushR, r * 1.7);
-    gl.uniform1f(at.mid, eye * 0.85);
-    gl.bindVertexArray(this.skin.vao);
-    gl.drawElements(gl.TRIANGLES, this.skin.count, gl.UNSIGNED_SHORT, 0);
-    at = this.part.at;
+    const at = this.part.at;
     this.bind(this.part);
     set(at);
     const put = (m: Mesh, model: Float32Array, col: Vec3, flat = 0) => {
@@ -334,6 +387,20 @@ export class Stage {
       gl.bindVertexArray(m.vao);
       gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0);
     };
+    const flatFrame = (o: Vec3, size: Vec3) => frame([1, 0, 0], [0, 1, 0], [0, 0, 1], o, size);
+    if (L.grown > 0.02)
+      this.worn(L.wear).forEach((m, i) => {
+        const { at: spot, size, tint } = FORMS[L.wear].props[i];
+        const k = size * L.grown;
+        put(
+          m,
+          flatFrame([spot[0], spot[1], spot[2] * (1 - 0.62 * L.sunk)], [k, k, k]),
+          hex(tint[0] === "#" ? tint : L.tone[tint as "prop"]),
+        );
+      });
+    const orange = hex(BEAK);
+    for (const side of [-1, 1])
+      put(this.ball, flatFrame([side * 0.3, -0.62, 0.055], [0.15, 0.2, 0.075]), orange);
     const ink = hex("#1B1822"),
       lip = hex("#43202E"),
       on = (s: Seat, a: number, b: number, c: number) =>
@@ -342,42 +409,72 @@ export class Stage {
       const s = seat(side * gap, eye),
         style = L.face;
       if (style === "smile" || (style === "wink" && side > 0)) {
-        put(this.smile, frame(s.x, s.y, s.z, on(s, 0, -0.005, 0), [r, r, r]), ink);
+        put(this.smile, frame(s.x, s.y, s.z, on(s, 0, -r * 0.35, 0), [r, r, r]), ink);
         continue;
       }
       if (style === "sleepy") {
-        put(this.lid, frame(s.x, s.y, s.z, on(s, 0, -0.005, 0), [r, r, r]), ink);
+        put(this.lid, frame(s.x, s.y, s.z, on(s, 0, -r * 0.35, 0), [r, r, r]), ink);
         continue;
       }
       const k = style === "wow" ? 1.14 : 1,
         gx = L.gaze[0] * r * 0.25,
         gz = L.gaze[1] * r * 0.25;
-      put(this.ball, frame(s.x, s.y, s.z, on(s, gx, 0, gz), [r * 0.78 * k, r * 0.36, r * k]), ink);
       put(
         this.ball,
-        frame(s.x, s.y, s.z, on(s, gx * 1.4 - r * 0.2, -r * 0.32, gz * 1.4 + r * 0.36 * k), [
-          r * 0.22 * k,
-          r * 0.07,
+        frame(s.x, s.y, s.z, on(s, gx, -r * 0.1, gz), [r * k, r * 0.7, r * 1.04 * k]),
+        ink,
+      );
+      put(
+        this.ball,
+        frame(s.x, s.y, s.z, on(s, gx * 1.4 - r * 0.3, -r * 0.66, gz * 1.4 + r * 0.38 * k), [
+          r * 0.24 * k,
+          r * 0.12,
           r * 0.24 * k,
         ]),
         [1, 1, 1],
         1,
       );
     }
-    const m = seat(0, eye - r * 0.55);
-    if (L.face === "wow")
-      put(this.ball, frame(m.x, m.y, m.z, m.o, [r * 0.24, r * 0.12, r * 0.3]), lip);
-    else if (L.face === "smile") {
-      put(this.ball, frame(m.x, m.y, m.z, m.o, [r * 0.46, r * 0.14, r * 0.42]), lip);
+    const m = seat(0, eye - r * 1.15),
+      gape = L.face === "wow" ? 0.55 : L.face === "smile" ? 0.35 : 0;
+    if (gape)
       put(
         this.ball,
-        frame(m.x, m.y, m.z, on(m, 0, -r * 0.08, -r * 0.18), [r * 0.28, r * 0.1, r * 0.18]),
-        hex("#FF8296"),
-        1,
+        frame(m.x, m.y, m.z, on(m, 0, -r * 0.5, -r * 0.3), [r * 1.1, r * 0.8, r * 0.5]),
+        lip,
       );
-    } else if (L.face === "sleepy")
-      put(this.ball, frame(m.x, m.y, m.z, m.o, [r * 0.17, r * 0.1, r * 0.2]), lip);
-    else put(this.lid, frame(m.x, m.y, m.z, on(m, 0, -0.003, 0), [r * 0.5, r * 0.5, r * 0.5]), lip);
+    put(
+      this.ball,
+      frame(m.x, m.y, m.z, on(m, 0, -r * 0.6, r * 0.12), [r * 1.35, r * 1.3, r * 0.6]),
+      orange,
+    );
+    put(
+      this.ball,
+      frame(m.x, m.y, m.z, on(m, 0, -r * 0.5, -r * (0.5 + gape)), [r * 1, r * 1, r * 0.46]),
+      orange,
+    );
+
+    this.bind(this.fur);
+    const fur = this.fur.at;
+    set(fur);
+    gl.uniformMatrix4fv(fur.model, false, flatFrame([0, 0, 0], [1, 1, 1]));
+    gl.uniform3fv(fur.coat, hex(L.tone.coat));
+    gl.uniform3fv(fur.blushA, body.front(-gap - r * 1.1, eye - r * 2.1).at);
+    gl.uniform3fv(fur.blushB, body.front(gap + r * 1.1, eye - r * 2.1).at);
+    gl.uniform1f(fur.blushR, r * 2);
+    gl.uniform3fv(fur.bareA, seat(-gap, eye).o);
+    gl.uniform3fv(fur.bareB, seat(gap, eye).o);
+    gl.uniform3fv(fur.beak, m.o);
+    gl.uniform1f(fur.len, FUR_LENGTH);
+    gl.uniform1i(fur.shells, this.shells);
+    gl.uniform1i(fur.strands, 0);
+    gl.bindTexture(gl.TEXTURE_3D, this.strands);
+    gl.enable(gl.BLEND);
+    gl.enable(gl.CULL_FACE);
+    gl.bindVertexArray(this.skin.vao);
+    gl.drawElementsInstanced(gl.TRIANGLES, this.skin.count, gl.UNSIGNED_SHORT, 0, this.shells + 1);
+    gl.disable(gl.CULL_FACE);
+    gl.disable(gl.BLEND);
     gl.bindVertexArray(null);
   }
 }

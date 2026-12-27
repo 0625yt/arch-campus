@@ -1,10 +1,10 @@
-import { PAL_FORMS, type PalFace, type PalForm } from "@/lib/pal";
+import { PAL_FORMS, type PalColors, type PalFace, type PalForm } from "@/lib/pal";
 import { Body, gridOf } from "./body";
 import { clamp } from "./forms";
 import { Stage, VIEW } from "./stage";
 import { sub, unit, type Vec3 } from "./vec";
 
-type Tone = readonly [string, string];
+type Tone = PalColors;
 interface Options {
   form: PalForm;
   tone: Tone;
@@ -67,6 +67,8 @@ export class PalMotion {
   private startTimer = 0;
   private raf = 0;
   private last = 0;
+  /** Slow frames in a row. */
+  private late = 0;
   private awakeUntil = 0;
 
   constructor(
@@ -99,9 +101,7 @@ export class PalMotion {
       this.render();
     });
     size.observe(box);
-    const theme = new MutationObserver(() => this.render());
-    theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    this.watchers.push(size, theme);
+    this.watchers.push(size);
 
     this.render();
     this.blinkSoon(2);
@@ -174,6 +174,12 @@ export class PalMotion {
 
   private tick(now: number) {
     const dt = clamp((now - this.last) / 1000, 0.001, 0.034);
+    // A phone that cannot keep up gets a thinner coat instead of a stutter.
+    this.late = now - this.last > 28 ? this.late + 1 : 0;
+    if (this.late > 6 && this.stage.shells > 12) {
+      this.stage.shells -= 7;
+      this.late = 0;
+    }
     this.last = now;
     const { held } = this;
     if (held && !held.moved) {
@@ -255,13 +261,23 @@ export class PalMotion {
     stage.draw(this.body, {
       tone: this.tone,
       face: this.face(now),
-      dark: document.documentElement.dataset.theme === "dark",
+      ...this.wear(),
       wob: [clamp(at.z, -0.3, 0.35), at.x, at.y],
       poke: [...this.poke, at.dent],
       pokeDir: this.pokeDir,
       spin: this.spin,
       gaze: this.gaze,
     });
+  }
+  /** Its things shrink away as it sinks and pop out again, dressed for the new form, as it rises. */
+  private wear(): { wear: PalForm; grown: number; sunk: number } {
+    const { morph } = this;
+    if (!morph) return { wear: this.form, grown: 1, sunk: 0 };
+    const sunk = Math.sin(Math.PI * morph.t) ** 0.8;
+    if (morph.t < 0.5) return { wear: morph.from, grown: 1 - clamp(morph.t / 0.25, 0, 1), sunk };
+    const rise = clamp((morph.t - 0.68) / 0.32, 0, 1);
+    const grown = rise * (1 + 0.9 * (1 - rise) * Math.sin(rise * Math.PI));
+    return { wear: morph.to, grown, sunk };
   }
   /** A few blinks after something happens, then it rests: nothing moves forever. */
   private blinkSoon(count = this.blinksLeft) {

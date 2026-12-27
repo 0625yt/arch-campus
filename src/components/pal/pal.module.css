@@ -1,7 +1,7 @@
 .picture {
   display: block;
   aspect-ratio: 1;
-  background: var(--pal) center / contain no-repeat;
+  background: var(--pal) center / contain no-repeat var(--wall);
   pointer-events: none;
 }
 
@@ -9,6 +9,9 @@
   position: relative;
   display: block;
   aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--wall);
+  transition: background 0.3s;
   /* Up and down still scrolls the page; sideways turns the pal. */
   touch-action: pan-y;
   cursor: pointer;

@@ -11,8 +11,10 @@
   text-align: center;
 }
 .hero {
-  width: min(340px, 86vw);
-  margin: -20px 0 -34px;
+  width: 100%;
+  max-width: 440px;
+  margin: 4px 0 18px;
+  border-radius: 36px;
 }
 .name {
   margin: 0;
@@ -114,7 +116,7 @@
   align-items: center;
   width: 100%;
   min-width: 0;
-  padding: 4px 2px 10px;
+  padding: 6px 6px 10px;
   border-radius: 20px;
   background: var(--color-group);
   font-size: 13px;
@@ -129,7 +131,10 @@
   box-shadow: inset 0 0 0 2px var(--color-action);
 }
 .formPic {
-  width: min(100%, 84px);
+  width: 100%;
+  max-width: 120px;
+  margin-bottom: 8px;
+  border-radius: 15px;
 }
 .links {
   display: flex;
@@ -197,7 +202,8 @@
 }
 .editorPal {
   width: min(300px, 70vw);
-  margin: -20px 0 -26px;
+  margin: 0 0 12px;
+  border-radius: 36px;
 }
 .editorLine {
   min-height: 24px;
@@ -229,7 +235,7 @@
 .tone {
   min-height: 44px;
   border-radius: 16px;
-  background: linear-gradient(to bottom, var(--top), var(--low));
+  background: linear-gradient(135deg, var(--wall) 62%, var(--prop) 62%);
 }
 .tone[aria-pressed="true"] {
   outline: 2.5px solid var(--color-action);

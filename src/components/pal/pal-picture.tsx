@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { type PalForm, type PalTone, palStill } from "@/lib/pal";
+import { PAL_TONES, type PalForm, type PalTone, palStill } from "@/lib/pal";
 import { cn } from "@/lib/utils";
 import styles from "./pal.module.css";
 
@@ -19,7 +19,12 @@ export function PalPicture({
     <span
       aria-hidden
       className={cn(styles.picture, className)}
-      style={{ "--pal": `url(${palStill(form, tone, small)})` } as CSSProperties}
+      style={
+        {
+          "--pal": `url(${palStill(form, tone, small)})`,
+          "--wall": PAL_TONES[tone].colors.wall,
+        } as CSSProperties
+      }
     />
   );
 }

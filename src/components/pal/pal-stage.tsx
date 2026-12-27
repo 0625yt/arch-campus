@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { PAL_FORMS, PAL_TONES, type PalForm, type PalTone } from "@/lib/pal";
 import { cn } from "@/lib/utils";
 import styles from "./pal.module.css";
@@ -8,8 +8,8 @@ import type { PalMotion } from "./pal-motion";
 import { PalPicture } from "./pal-picture";
 
 /**
- * The living pal. A tap dents it, a long press melts it, and a new `form` makes it melt into that
- * shape. The still picture shows first, and stays when the device has no WebGL2.
+ * The living pal. A tap dents it, a long press squishes it flat, and a new `form` makes it squish
+ * down and pop up dressed for that. The still picture shows first, and stays when the device has no WebGL2.
  */
 export function PalStage({
   form,
@@ -75,9 +75,10 @@ export function PalStage({
     <div
       ref={box}
       role="img"
-      aria-label={`${label}, ${PAL_FORMS[form].name} 모양`}
+      aria-label={`${label}, ${PAL_FORMS[form].name} 모습`}
       data-live={live || undefined}
       className={cn(styles.stage, className)}
+      style={{ "--wall": PAL_TONES[tone].colors.wall } as CSSProperties}
     >
       <PalPicture form={live === null ? first : form} tone={tone} className={styles.still} />
     </div>

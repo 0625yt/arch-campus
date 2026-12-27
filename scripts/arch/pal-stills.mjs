@@ -46,10 +46,10 @@ const shots = await page.evaluate(() => {
     for (const [tone, { colors }] of Object.entries(PAL_TONES))
       for (const [suffix, far] of [
         ["", VIEW.far],
-        ["-s", 7.5],
+        ["-s", 7.7],
       ]) {
         stage.camera(VIEW.yaw, VIEW.pitch, far, 1, 1);
-        stage.draw(body, { tone: colors, face });
+        stage.draw(body, { tone: colors, face, wear: form });
         out.push([`${form}-${tone}${suffix}`, canvas.toDataURL("image/png").split(",")[1]]);
       }
   }

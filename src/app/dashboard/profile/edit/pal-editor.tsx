@@ -114,7 +114,7 @@ export function PalEditor({
           className={styles.editorPal}
         />
         <p className={styles.editorLine} aria-live="polite">
-          {step === null ? "콕 눌러 보세요. 오래 누르면 다른 모양이 돼요." : PAL_FORMS[shown].when}
+          {step === null ? "콕 눌러 보세요. 오래 누르면 다른 모습이 돼요." : PAL_FORMS[shown].when}
         </p>
       </div>
 
@@ -131,8 +131,8 @@ export function PalEditor({
                 aria-pressed={pal.tone === tone}
                 style={
                   {
-                    "--top": PAL_TONES[tone].colors[0],
-                    "--low": PAL_TONES[tone].colors[1],
+                    "--wall": PAL_TONES[tone].colors.wall,
+                    "--prop": PAL_TONES[tone].colors.prop,
                   } as CSSProperties
                 }
                 onClick={() => set({ tone })}

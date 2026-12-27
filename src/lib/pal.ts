@@ -1,5 +1,5 @@
 /**
- * The profile pal: a soft jelly friend that melts and turns into whatever the student's day is.
+ * The profile pal: a fluffy chick that squishes down and pops back up dressed for the student's day.
  * It is drawn live by src/components/pal; still pictures (public/pal) come from
  * scripts/arch/pal-stills.mjs, so names here must match those files.
  */
@@ -9,28 +9,59 @@ export type PalFace = "bright" | "smile" | "sleepy" | "wink" | "wow";
 
 /** `when` is the part of a student's day each form stands for. */
 export const PAL_FORMS: Record<PalForm, { name: string; when: string; face: PalFace }> = {
-  arch: { name: "말랑이", when: "평소", face: "bright" },
+  arch: { name: "기본", when: "평소", face: "bright" },
   coffee: { name: "커피", when: "시험 기간", face: "wow" },
   clock: { name: "알람시계", when: "마감 임박", face: "wow" },
   phones: { name: "헤드폰", when: "강의 중", face: "smile" },
-  flame: { name: "불꽃", when: "복습 연속", face: "wink" },
+  flame: { name: "열공 머리띠", when: "복습 연속", face: "wink" },
   toast: { name: "식빵", when: "공강", face: "sleepy" },
-  cloud: { name: "구름", when: "쉬는 날", face: "sleepy" },
+  cloud: { name: "잠옷 모자", when: "쉬는 날", face: "sleepy" },
   star: { name: "별", when: "다 했을 때", face: "smile" },
 };
 
 export type PalTone = "pink" | "blue" | "yellow" | "mint" | "purple" | "sky" | "orange" | "red";
 
-/** One colour each, a little lighter towards the bottom. */
-export const PAL_TONES: Record<PalTone, { name: string; colors: readonly [string, string] }> = {
-  pink: { name: "분홍", colors: ["#FF85AE", "#FF9FBC"] },
-  blue: { name: "파랑", colors: ["#6C9BFF", "#8CB2FF"] },
-  yellow: { name: "노랑", colors: ["#FFC93C", "#FFD968"] },
-  mint: { name: "민트", colors: ["#58D6A2", "#82E4BB"] },
-  purple: { name: "보라", colors: ["#A58CFF", "#BCA5FF"] },
-  sky: { name: "하늘", colors: ["#5FC6F5", "#8AD7FA"] },
-  orange: { name: "주황", colors: ["#FFA25C", "#FFB980"] },
-  red: { name: "빨강", colors: ["#FF7A72", "#FF978C"] },
+/** The wall behind the pal, its down, what it wears, and the light partner of that. */
+export interface PalColors {
+  wall: string;
+  coat: string;
+  prop: string;
+  pale: string;
+}
+
+export const PAL_TONES: Record<PalTone, { name: string; colors: PalColors }> = {
+  yellow: {
+    name: "노랑",
+    colors: { wall: "#FBDD55", coat: "#FFF6E8", prop: "#2B45E8", pale: "#FFF3D6" },
+  },
+  pink: {
+    name: "분홍",
+    colors: { wall: "#FF9DBE", coat: "#FFF3EC", prop: "#E8304F", pale: "#FFE9EF" },
+  },
+  blue: {
+    name: "파랑",
+    colors: { wall: "#5F8DFF", coat: "#FFE072", prop: "#FF5A3C", pale: "#FFF6E0" },
+  },
+  mint: {
+    name: "민트",
+    colors: { wall: "#7FDDB7", coat: "#FFF6E8", prop: "#FF7A2F", pale: "#FFF3D6" },
+  },
+  purple: {
+    name: "보라",
+    colors: { wall: "#B79BFF", coat: "#FFF4EE", prop: "#FFC928", pale: "#FFF8E0" },
+  },
+  sky: {
+    name: "하늘",
+    colors: { wall: "#86D3F8", coat: "#FFC9DA", prop: "#2B45E8", pale: "#F2F7FF" },
+  },
+  orange: {
+    name: "주황",
+    colors: { wall: "#FFA057", coat: "#FFF3DF", prop: "#0F9D78", pale: "#F1FFE9" },
+  },
+  red: {
+    name: "빨강",
+    colors: { wall: "#F4665C", coat: "#BFE3FF", prop: "#FFD23F", pale: "#FFF6E0" },
+  },
 };
 
 export const PAL_FORM_KEYS = Object.keys(PAL_FORMS) as PalForm[];
@@ -44,7 +75,7 @@ export interface Pal {
   auto: boolean;
 }
 
-export const DEFAULT_PAL: Pal = { form: "arch", tone: "pink", auto: true };
+export const DEFAULT_PAL: Pal = { form: "arch", tone: "yellow", auto: true };
 
 function pick<T extends string>(table: Record<T, unknown>, value: unknown, fallback: T): T {
   return typeof value === "string" && Object.hasOwn(table, value) ? (value as T) : fallback;
