@@ -66,6 +66,7 @@ import {
   startOfWeekDateKey,
   weekdayOfDateKey,
 } from "@/lib/kst";
+import { particle } from "@/lib/particle";
 import { useIsDark } from "../use-mobile";
 import { type AcademicCalendarInfo, AcademicCalendarStatus } from "./academic-calendar-status";
 import { type DraftSaveResult, EventAIDraftPanel } from "./ai-draft-panel";
@@ -457,7 +458,9 @@ export function CalendarBoard({
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json.error ?? "일정을 옮기지 못했어요.");
       const { month, day } = kstParts(startsAt);
-      setSaveNotice(`"${ev.title}"을 ${month}월 ${day}일로 옮겼어요.`);
+      setSaveNotice(
+        `"${ev.title}"${particle(ev.title, "을", "를")} ${month}월 ${day}일로 옮겼어요.`,
+      );
       refreshCalendar();
     } catch (error) {
       // Undo only this event; other changes made meanwhile stay.
@@ -500,7 +503,7 @@ export function CalendarBoard({
       });
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json.error ?? "일정을 복제하지 못했어요.");
-      setSaveNotice(`"${ev.title}"을 복제했어요.`);
+      setSaveNotice(`"${ev.title}"${particle(ev.title, "을", "를")} 복제했어요.`);
       refreshCalendar();
     } catch (error) {
       setSaveNotice(clientErrorMessage(error, "일정을 복제하지 못했어요."));

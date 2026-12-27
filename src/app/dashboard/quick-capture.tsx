@@ -16,6 +16,7 @@ import {
   weekDayPick,
 } from "@/lib/event-parse";
 import { addDaysToDateKey, kstDateKey, kstDateKeyToIso, kstParts, kstTimeLabel } from "@/lib/kst";
+import { particle } from "@/lib/particle";
 import styles from "./home.module.css";
 
 type Kind = "exam" | "assignment" | "presentation" | "etc";
@@ -210,12 +211,12 @@ export function QuickCapture({ courses }: { courses: CourseListItem[] }) {
         });
         const json = await response.json().catch(() => ({}));
         if (!response.ok || !json.ok) {
-          failure = `"${draft.title}"을 넣지 못했어요. ${json.error ?? "다시 해 주세요"}`;
+          failure = `"${draft.title}"${particle(draft.title, "을", "를")} 넣지 못했어요. ${json.error ?? "다시 해 주세요"}`;
           break;
         }
         saved.add(draft.editorId);
       } catch {
-        failure = `"${draft.title}"이 들어갔는지 확인하지 못했어요. 연결을 확인하고 다시 해 주세요`;
+        failure = `"${draft.title}"${particle(draft.title, "이", "가")} 들어갔는지 확인하지 못했어요. 연결을 확인하고 다시 해 주세요`;
         break;
       }
     }
