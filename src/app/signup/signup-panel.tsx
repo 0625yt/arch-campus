@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import { useAuthArch } from "@/components/auth-arch";
 import s from "@/components/auth-shell.module.css";
 import { SoftLoader } from "@/components/soft-loader";
 import form from "@/components/tool-form.module.css";
 import { friendlyAuthError } from "@/lib/auth-errors";
 import { safeAuthRedirect } from "@/lib/auth-redirect";
+import type { ArchStage } from "@/lib/course-arch";
 import { getDesktopBridge } from "@/lib/desktop-bridge";
 import { CONSENT_VERSION } from "@/lib/legal";
 import { getBrowserSupabase } from "@/lib/supabase/client";
@@ -31,6 +33,16 @@ export function SignupPanel({ next, error }: { next?: string; error?: string }) 
   const [formError, setFormError] = useState<string | null>(error ?? null);
   const [agreed, setAgreed] = useState({ terms: false, privacy: false, age14: false });
   const allAgreed = agreed.terms && agreed.privacy && agreed.age14;
+
+  // One stone for each part of the form that is ready.
+  useAuthArch(
+    [
+      /^\S+@\S+\.\S+$/.test(email.trim()),
+      password.length >= 8,
+      password.length >= 8 && password === passwordConfirm,
+      allAgreed,
+    ].filter(Boolean).length as ArchStage,
+  );
 
   function validate(): string | null {
     if (password.length < 8) return "비밀번호는 8자 이상으로 만들어 주세요.";

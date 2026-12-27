@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { CourseArch } from "@/components/course-arch";
+import { AuthArch, AuthArchProvider } from "@/components/auth-arch";
 import s from "./auth-shell.module.css";
 import { BrandMark } from "./brand-mark";
 
@@ -13,22 +13,26 @@ export function AuthShell({
 }: {
   title: ReactNode;
   lead?: ReactNode;
-  /** The arch belongs to the short pages; long forms start with the question itself. */
-  arch?: boolean;
+  /** `form`: the form below builds it (useAuthArch). Pages without it start with the question. */
+  arch?: boolean | "form";
   children: ReactNode;
 }) {
   return (
-    <main className={s.page} data-arch={arch || undefined}>
+    <main className={s.page} data-arch={arch === "form" ? "form" : arch || undefined}>
       <Link href="/" className={s.brand} aria-label="arch 첫 화면">
         <BrandMark size={28} monochrome className="text-accent" />
         <span>arch</span>
       </Link>
-      <div className={s.body}>
-        {arch && <CourseArch tone="blue" stage={4} className={s.arch} />}
-        <h1>{title}</h1>
-        {lead && <div className={s.lead}>{lead}</div>}
-        {children}
-      </div>
+      <AuthArchProvider>
+        <div className={s.body}>
+          {arch && <AuthArch byForm={arch === "form"} className={s.arch} />}
+          <div className={s.main}>
+            <h1>{title}</h1>
+            {lead && <div className={s.lead}>{lead}</div>}
+            {children}
+          </div>
+        </div>
+      </AuthArchProvider>
     </main>
   );
 }

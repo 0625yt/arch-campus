@@ -133,3 +133,34 @@ export function CourseArch({
     </span>
   );
 }
+
+/** An arch that is built while you watch: `placed` stones are in, the others are still white. */
+export function BuildingArch({
+  tone = "blue",
+  placed,
+  className,
+}: {
+  tone?: ArchTone;
+  placed: ArchStage;
+  className?: string;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(styles.arch, className)}
+      data-stage={placed}
+      style={
+        { "--light": url(archEmpty("light")), "--dark": url(archEmpty("dark")) } as CSSProperties
+      }
+    >
+      {([1, 2, 3, 4] as const).map((n) => (
+        <span
+          key={n}
+          className={cn(styles.stones, styles.part)}
+          data-placed={n <= placed || undefined}
+          style={{ backgroundImage: url(archFull(tone)), maskImage: url(stoneMask(n)) }}
+        />
+      ))}
+    </span>
+  );
+}

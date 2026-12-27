@@ -1,13 +1,13 @@
-import styles from "./home.module.css";
+import styles from "./landing.module.css";
 
 const PROMISES = [
   {
     title: "내 자료는 나만 봐요",
-    body: "올린 강의자료와 강의계획서는 공개·공유 기능이 없어 다른 사용자에게 보이지 않아요.",
+    body: "올린 강의자료와 강의계획서는 공개나 공유 기능이 없어 다른 사용자에게 보이지 않아요.",
   },
   {
     title: "외부 AI는 필요한 만큼만",
-    body: "요약·문제·일정 추출에 필요한 내용만 외부 AI 처리 시스템으로 전달될 수 있어요.",
+    body: "요약, 문제, 일정 추출에 필요한 내용만 외부 AI 처리 시스템으로 전달될 수 있어요.",
   },
   {
     title: "일정은 내가 확정해요",
@@ -34,9 +34,9 @@ export function PromiseSection() {
       <h2 id="promise-title" className={styles.headline}>
         편리함보다
         <br />
-        먼저 지키는 것.
+        먼저 지키는 것
       </h2>
-      <ul className={styles.promiseGrid}>
+      <ul className={styles.promises}>
         {PROMISES.map((item) => (
           <li key={item.title}>
             <h3>{item.title}</h3>

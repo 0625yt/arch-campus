@@ -71,7 +71,7 @@ test("랜딩의 고정 스크롤 장면과 실제 화면 모음은 세 기기에
   // 단계 버튼으로 이동하면 그 단계가 현재 단계가 된다 (키보드·스크린리더 경로).
   const story = page.locator("#story");
   await story.scrollIntoViewIfNeeded();
-  const lastStep = story.getByRole("button", { name: /요약은 문제가 됩니다/ });
+  const lastStep = story.getByRole("button", { name: /잊을 때쯤 다시 나와요/ });
   await page.evaluate(() => {
     const s = document.getElementById("story");
     if (s) window.scrollTo(0, s.offsetTop + (s.offsetHeight - window.innerHeight) * 0.9);
@@ -81,7 +81,7 @@ test("랜딩의 고정 스크롤 장면과 실제 화면 모음은 세 기기에
 
   const highlights = page.locator("#highlights");
   await highlights.scrollIntoViewIfNeeded();
-  await expect(highlights.getByRole("img", { name: /페이지 번호가 붙은 요약/ })).toBeAttached();
+  await expect(highlights.getByRole("img", { name: /강의자료 요약과 문제 만들기/ })).toBeAttached();
   await expectNoHorizontalOverflow(page);
 
   await page.getByRole("button", { name: "다크 모드로 전환" }).click();

@@ -23,10 +23,16 @@
   padding-top: 12px;
 }
 .arch {
-  width: min(220px, 56vw);
+  width: min(230px, 58vw);
   margin: 0 auto;
+  -webkit-tap-highlight-color: transparent;
 }
-.body > h1 {
+/* A long form keeps its first field on the first screen. */
+.page[data-arch="form"] .arch {
+  width: 168px;
+  margin-block: -22px -14px;
+}
+.main > h1 {
   text-wrap: balance;
   font-size: 30px;
   font-weight: 700;
@@ -35,6 +41,7 @@
   word-break: keep-all;
 }
 .lead {
+  text-wrap: balance;
   display: grid;
   gap: 6px;
   margin-top: 8px;
@@ -64,28 +71,28 @@
   justify-content: center;
   gap: 10px;
   width: 100%;
-  min-height: 54px;
-  border-radius: 20px;
+  min-height: 56px;
+  border-radius: 22px;
   font-size: 17px;
   font-weight: 650;
   letter-spacing: -0.025em;
 }
 .submit {
-  margin-top: 6px;
-  background: linear-gradient(
-    var(--color-action),
-    color-mix(in oklab, var(--color-action), black 7%)
-  );
-  color: var(--color-on-action);
+  composes: clay from "./clay.module.css";
+  margin-top: 8px;
 }
 .other {
-  background: var(--color-group);
-  color: var(--color-fg);
+  composes: white from "./clay.module.css";
   font-weight: 580;
 }
-.submit:disabled,
-.other:disabled {
-  opacity: 0.5;
+/* Fields are pressed into the same clay. */
+.form input:not([type="checkbox"]) {
+  min-height: 56px;
+  border-radius: 22px;
+  box-shadow: inset 0 2px 5px rgb(20 24 40 / 0.07);
+}
+html[data-theme="dark"] .form input:not([type="checkbox"]) {
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.35);
 }
 .or {
   margin: 14px 0;
@@ -144,11 +151,40 @@
   line-height: 21px;
   word-break: keep-all;
 }
+/* The box is a small well, and a tick drops a blue stone into it. */
 .agree input {
+  display: grid;
   flex: none;
-  width: 22px;
-  height: 22px;
-  accent-color: var(--color-action);
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 10px;
+  appearance: none;
+  background: var(--color-group);
+  box-shadow:
+    inset 0 2px 4px rgb(20 24 40 / 0.12),
+    inset 0 0 0 1px color-mix(in oklab, var(--color-fg), transparent 52%);
+}
+.agree input::before {
+  width: 26px;
+  height: 26px;
+  border-radius: 10px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m8 13.4 3.4 3.4L18.4 9.6'/%3E%3C/svg%3E"),
+    linear-gradient(#4a76e8, #3563df);
+  box-shadow:
+    inset 0 1.5px 2px rgb(255 255 255 / 0.45),
+    inset 0 -2px 3px rgb(6 24 74 / 0.16);
+  content: "";
+  opacity: 0;
+  scale: 0.5;
+  transition:
+    scale 300ms cubic-bezier(0.3, 1.7, 0.5, 1),
+    opacity 100ms;
+}
+.agree input:checked::before {
+  opacity: 1;
+  scale: 1;
 }
 .agree a {
   display: inline-flex;
@@ -167,7 +203,38 @@
   word-break: keep-all;
 }
 @media (min-width: 640px) {
+  .page[data-arch="form"] .arch {
+    width: 220px;
+  }
   .page {
     padding: 24px 40px 48px;
+  }
+}
+/* On a computer the arch stands beside the form, as on the landing page. */
+@media (min-width: 1024px) {
+  .page[data-arch] .body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+    align-items: center;
+    gap: 72px;
+    max-width: 960px;
+    padding-top: 0;
+  }
+  .page[data-arch] .arch {
+    width: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+  }
+  .page[data-arch] :is(h1, .lead) {
+    text-align: left;
+  }
+  .main > h1 {
+    font-size: 36px;
+    line-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agree input::before {
+    transition: none;
   }
 }
