@@ -92,6 +92,7 @@ describe("readPalDay", () => {
   it("burns from the third day of reviews in a row", () => {
     const day = { slots: classes, reviewedToday: true, dueNow: 4 };
     expect(read("08:00", { ...day, streak: 3 })?.line).toBe("3일째 이어서 복습하고 있어요.");
+    expect(read("08:00", { ...day, streak: 15 })?.line).toBe("2주 넘게 이어서 복습하고 있어요.");
     expect(read("08:00", { ...day, streak: 2 })).toBeNull();
     expect(read("08:00", { ...day, reviewedToday: false, streak: 5 })).toBeNull();
   });

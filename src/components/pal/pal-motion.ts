@@ -8,8 +8,8 @@ type Tone = readonly [string, string];
 interface Options {
   form: PalForm;
   tone: Tone;
-  /** A long press ended. Return true when the owner will call become() with the next form. */
-  onMelt: () => boolean;
+  /** A long press ended: the owner may call become() with another form. */
+  onMelt: () => void;
   /** The graphics context went away and the canvas is gone. */
   onLost: () => void;
 }
@@ -329,8 +329,10 @@ export class PalMotion {
     this.held = null;
     this.aim = [0, 0];
     if (this.morph?.hold) {
-      // The page may scroll away from a melted pal; then it just comes back as itself.
-      if (e.type === "pointercancel" || !this.options.onMelt()) this.become(this.form);
+      // Unless the owner picks another form, it comes back as itself. When the page scrolled away
+      // under the finger, nobody asked for a change.
+      if (e.type !== "pointercancel") this.options.onMelt();
+      this.startTimer = window.setTimeout(() => this.become(this.form), 80);
     } else if (held.on) this.nudge(0.1);
     this.blinkSoon(3);
     this.wake();

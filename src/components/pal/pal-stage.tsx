@@ -50,10 +50,7 @@ export function PalStage({
         motion.current = new PalMotion(box.current, {
           form: first,
           tone: PAL_TONES[wanted.current.tone].colors,
-          onMelt: () => {
-            wanted.current.onMelt?.();
-            return Boolean(wanted.current.onMelt);
-          },
+          onMelt: () => wanted.current.onMelt?.(),
           onLost: () => {
             motion.current = null;
             setLive(false);

@@ -4,13 +4,10 @@ import { inferAcademicTerm } from "@/lib/academic";
 import { effectiveCourseTermEnd } from "@/lib/course-term";
 import { addDaysToDateKey, kstDateKey, kstDateKeyToIso } from "@/lib/kst";
 import { type Pal, type PalDay, parsePal } from "@/lib/pal";
-import { readPalDay, reviewStreak } from "@/lib/pal-day";
+import { readPalDay, reviewStreak, STREAK_LOOKBACK } from "@/lib/pal-day";
 import { logServerError } from "@/lib/server-log";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import { listEventsBetween } from "./events";
-
-/** The flame says how many days in a row, so look back far enough to be worth saying. */
-const STREAK_LOOKBACK = 14;
 
 /** The stored pal, or null when the student has not made one. Owner-scoped admin read. */
 export async function getPal(ownerId: string): Promise<Pal | null> {
@@ -67,7 +64,9 @@ async function classesToday(ownerId: string, now: Date) {
 async function reviewDays(ownerId: string, now: Date): Promise<Set<string>> {
   const admin = getAdminSupabase();
   const today = kstDateKey(now);
-  const keys = Array.from({ length: STREAK_LOOKBACK }, (_, back) => addDaysToDateKey(today, -back));
+  const keys = Array.from({ length: STREAK_LOOKBACK + 1 }, (_, back) =>
+    addDaysToDateKey(today, -back),
+  );
   const counts = await Promise.all(
     keys.map((key) =>
       admin

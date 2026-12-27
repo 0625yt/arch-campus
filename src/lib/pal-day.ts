@@ -9,6 +9,8 @@ const HOUR_MS = 60 * 60 * 1000;
 const EXAM_DAYS = 3;
 /** Reviewing this many days in a row lights the flame. */
 const STREAK_DAYS = 3;
+/** How far back reviews are read; a streak past this is not counted exactly. */
+export const STREAK_LOOKBACK = 14;
 /** A shorter break between classes is just walking to the next room. */
 const MIN_GAP_MIN = 30;
 
@@ -81,7 +83,10 @@ export function readPalDay(input: PalDayInput): PalDay | null {
           : "오늘 복습을 다 마쳤어요.",
     };
   if (input.reviewedToday && streak >= STREAK_DAYS)
-    return { form: "flame", line: `${streak}일째 이어서 복습하고 있어요.` };
+    return {
+      form: "flame",
+      line: `${streak > STREAK_LOOKBACK ? "2주 넘게" : `${streak}일째`} 이어서 복습하고 있어요.`,
+    };
   if (!slots.length && !plans.length)
     return { form: "cloud", line: "오늘은 일정이 없는 날이에요." };
   return null;
