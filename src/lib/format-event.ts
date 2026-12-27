@@ -79,7 +79,7 @@ export function isStudyEvent(event: EventView) {
   );
 }
 
-export function studyTargetTime(event: EventView) {
+export function studyTargetTime(event: Pick<EventView, "kind" | "startsAt" | "endsAt">) {
   return event.kind === "assignment" ? (event.endsAt ?? event.startsAt) : event.startsAt;
 }
 

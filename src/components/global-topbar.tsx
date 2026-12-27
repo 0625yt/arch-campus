@@ -11,13 +11,14 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { BrandMark } from "@/components/brand-mark";
-import { PalFigure } from "@/components/pal-figure";
+import { PalPicture } from "@/components/pal/pal-picture";
 import { SearchTrigger } from "@/components/search-trigger";
 import { SoftIndicator, useTappedPath } from "@/components/soft-indicator";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { PAL_SAVED_EVENT, type Pal, parsePal } from "@/lib/pal";
+import { useFresh } from "@/lib/use-fresh";
 import { cn } from "@/lib/utils";
 import styles from "./navigation.module.css";
 
@@ -107,8 +108,25 @@ type Profile = {
   email: string | null;
   department: string | null;
   year: number | null;
-  pal: Pal | null;
+  /** The form it has right now, which the day may have picked. */
+  pal: Pick<Pal, "form" | "tone"> | null;
 };
+
+let reading: Promise<Profile | null> | null = null;
+/** The desktop and the phone bar are both mounted and ask at the same moment: read once. */
+function readProfile(): Promise<Profile | null> {
+  reading ??= fetch("/api/profile")
+    .then((response) => (response.ok ? response.json() : null))
+    .then((result) => {
+      const found = result?.ok ? result.profile : null;
+      return found ? { ...found, pal: found.pal ? parsePal(found.pal) : null } : null;
+    })
+    .catch(() => null)
+    .finally(() => {
+      reading = null;
+    });
+  return reading;
+}
 
 /** Desktop and mobile use the same account controls and keyboard behavior. */
 export function ProfileMenu() {
@@ -155,27 +173,23 @@ export function ProfileMenu() {
     };
   }, [open]);
 
-  // Read once when the bar mounts: the trigger shows the student's pal, not only the panel.
+  // The trigger shows the student's pal, so read it when the bar mounts, after a save, and again
+  // as the day goes on: the layout stays mounted across pages.
+  const [stale, setStale] = useState(0);
+  const refresh = useCallback(() => setStale((n) => n + 1), []);
+  useFresh(refresh);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `stale` asks for another read
   useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/profile", { signal: controller.signal })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((result) => {
-        const found = result?.ok ? result.profile : null;
-        if (found) setProfile({ ...found, pal: found.pal ? parsePal(found.pal) : null });
-      })
-      .catch(() => {});
-    // The layout stays mounted across pages, so take a saved pal from the editor directly.
-    const onSaved = (event: Event) => {
-      const pal = parsePal((event as CustomEvent).detail);
-      setProfile((current) => (current ? { ...current, pal } : current));
-    };
-    window.addEventListener(PAL_SAVED_EVENT, onSaved);
+    let gone = false;
+    readProfile().then((found) => {
+      if (found && !gone) setProfile(found);
+    });
+    window.addEventListener(PAL_SAVED_EVENT, refresh);
     return () => {
-      controller.abort();
-      window.removeEventListener(PAL_SAVED_EVENT, onSaved);
+      gone = true;
+      window.removeEventListener(PAL_SAVED_EVENT, refresh);
     };
-  }, []);
+  }, [stale, refresh]);
 
   const name = profile?.displayName || profile?.email?.split("@")[0] || "내 계정";
   const sub = profile?.department
@@ -197,7 +211,7 @@ export function ProfileMenu() {
       >
         {profile?.pal ? (
           <span aria-hidden className={styles.palAvatar}>
-            <PalFigure pal={profile.pal} small />
+            <PalPicture form={profile.pal.form} tone={profile.pal.tone} small />
           </span>
         ) : (
           <span aria-hidden className={styles.avatar}>
@@ -222,7 +236,7 @@ export function ProfileMenu() {
           >
             {profile?.pal && (
               <span aria-hidden className={styles.palHeader}>
-                <PalFigure pal={profile.pal} small />
+                <PalPicture form={profile.pal.form} tone={profile.pal.tone} small />
               </span>
             )}
             <span className="min-w-0">

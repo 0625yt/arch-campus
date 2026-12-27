@@ -1,94 +1,52 @@
 /**
- * The profile pal: a soft clay friend each student shapes for their profile.
- * Pictures come from scripts/arch/pal.py (public/pal), one layer per part, stacked in this order:
- * body, face, hat, thing beside it. Names here must match the script.
+ * The profile pal: a soft jelly friend that melts and turns into whatever the student's day is.
+ * It is drawn live by src/components/pal; still pictures (public/pal) come from
+ * scripts/arch/pal-stills.mjs, so names here must match those files.
  */
 
-export const PAL_SHAPES = { key: "쐐기돌", pebble: "몽돌", tall: "길쭉돌" } as const;
-export const PAL_TONES = {
-  red: "빨강",
-  orange: "주황",
-  yellow: "노랑",
-  green: "초록",
-  teal: "청록",
-  blue: "파랑",
-  purple: "보라",
-  pink: "분홍",
-} as const;
-export const PAL_FACES = {
-  smile: "웃는 눈",
-  round: "동그란 눈",
-  sleepy: "졸린 눈",
-  wink: "윙크",
-} as const;
-export const PAL_HATS = {
-  none: "없음",
-  sprout: "새싹",
-  ribbon: "리본",
-  phones: "헤드폰",
-  cap: "학사모",
-} as const;
-export const PAL_ITEMS = { none: "없음", books: "책 더미", coffee: "커피" } as const;
+export type PalForm = "arch" | "coffee" | "clock" | "phones" | "flame" | "toast" | "cloud" | "star";
+export type PalFace = "bright" | "smile" | "sleepy" | "wink" | "wow";
 
-export type PalShape = keyof typeof PAL_SHAPES;
-export type PalTone = keyof typeof PAL_TONES;
-export type PalFace = keyof typeof PAL_FACES;
-export type PalHat = keyof typeof PAL_HATS;
-export type PalItem = keyof typeof PAL_ITEMS;
+/** `when` is the part of a student's day each form stands for. */
+export const PAL_FORMS: Record<PalForm, { name: string; when: string; face: PalFace }> = {
+  arch: { name: "아치", when: "평소", face: "bright" },
+  coffee: { name: "커피", when: "시험 기간", face: "wow" },
+  clock: { name: "알람시계", when: "마감 임박", face: "wow" },
+  phones: { name: "헤드폰", when: "강의 중", face: "smile" },
+  flame: { name: "불꽃", when: "복습 연속", face: "wink" },
+  toast: { name: "식빵", when: "공강", face: "sleepy" },
+  cloud: { name: "구름", when: "쉬는 날", face: "sleepy" },
+  star: { name: "별", when: "다 했을 때", face: "smile" },
+};
+
+export type PalTone = "pink" | "blue" | "yellow" | "mint" | "purple" | "sky" | "orange" | "red";
+
+/** Two colours that melt into each other, top then bottom. */
+export const PAL_TONES: Record<PalTone, { name: string; colors: readonly [string, string] }> = {
+  pink: { name: "분홍 살구", colors: ["#FF9CC2", "#FFC7A8"] },
+  blue: { name: "파랑 보라", colors: ["#7FA6FF", "#B9A8FF"] },
+  yellow: { name: "노랑 살구", colors: ["#FFD45E", "#FFB08A"] },
+  mint: { name: "민트 하늘", colors: ["#6FDDB0", "#A9E8F2"] },
+  purple: { name: "보라 분홍", colors: ["#B79CFF", "#FFB3DC"] },
+  sky: { name: "하늘 보라", colors: ["#6BCDF5", "#A8B6FF"] },
+  orange: { name: "주황 노랑", colors: ["#FFB27A", "#FFD98A"] },
+  red: { name: "빨강 살구", colors: ["#FF8A80", "#FFB48F"] },
+};
+
+export const PAL_FORM_KEYS = Object.keys(PAL_FORMS) as PalForm[];
+export const PAL_TONE_KEYS = Object.keys(PAL_TONES) as PalTone[];
 
 export interface Pal {
-  shape: PalShape;
+  /** What it looks like when the day asks for nothing else. */
+  form: PalForm;
   tone: PalTone;
-  face: PalFace;
-  hat: PalHat;
-  item: PalItem;
-  /** Let the day pick the face (see palMood). */
+  /** Let the day change the form (see pal-day.ts). */
   auto: boolean;
 }
 
-export const DEFAULT_PAL: Pal = {
-  shape: "key",
-  tone: "blue",
-  face: "smile",
-  hat: "sprout",
-  item: "none",
-  auto: true,
-};
+export const DEFAULT_PAL: Pal = { form: "arch", tone: "pink", auto: true };
 
-/** Hats and things a student earns by studying. Everything else is free from the start. */
-export type PalReward = "phones" | "cap" | "books" | "coffee";
-
-export const PAL_REWARDS: Record<PalReward, { how: string; short: string }> = {
-  phones: { how: "강의를 3번 녹음하면 받아요.", short: "녹음 3번" },
-  cap: { how: "과목 아치 하나를 다 쌓으면 받아요.", short: "아치 하나 완성" },
-  books: { how: "7일 이어서 복습하면 받아요.", short: "복습 7일" },
-  coffee: { how: "과제 마감 3개를 지나면 받아요.", short: "마감 3개" },
-};
-
-export function isReward(value: string): value is PalReward {
-  return value in PAL_REWARDS;
-}
-
-export interface PalStats {
-  recordings: number;
-  /** Courses whose four study steps are all done. */
-  finishedArches: number;
-  /** Days in a row with at least one review, ending today or yesterday. */
-  reviewStreak: number;
-  /** Assignment, presentation and exam dates that have passed. */
-  pastDeadlines: number;
-}
-
-export function earnedRewards(stats: PalStats): Set<PalReward> {
-  const earned = new Set<PalReward>();
-  if (stats.recordings >= 3) earned.add("phones");
-  if (stats.finishedArches >= 1) earned.add("cap");
-  if (stats.reviewStreak >= 7) earned.add("books");
-  if (stats.pastDeadlines >= 3) earned.add("coffee");
-  return earned;
-}
-
-function pick<T extends string>(table: Record<T, string>, value: unknown, fallback: T): T {
+function pick<T extends string>(table: Record<T, unknown>, value: unknown, fallback: T): T {
   return typeof value === "string" && Object.hasOwn(table, value) ? (value as T) : fallback;
 }
 
@@ -96,79 +54,25 @@ function pick<T extends string>(table: Record<T, string>, value: unknown, fallba
 export function parsePal(value: unknown): Pal {
   const raw = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
   return {
-    shape: pick(PAL_SHAPES, raw.shape, DEFAULT_PAL.shape),
+    form: pick(PAL_FORMS, raw.form, DEFAULT_PAL.form),
     tone: pick(PAL_TONES, raw.tone, DEFAULT_PAL.tone),
-    face: pick(PAL_FACES, raw.face, DEFAULT_PAL.face),
-    hat: pick(PAL_HATS, raw.hat, DEFAULT_PAL.hat),
-    item: pick(PAL_ITEMS, raw.item, DEFAULT_PAL.item),
     auto: typeof raw.auto === "boolean" ? raw.auto : DEFAULT_PAL.auto,
   };
 }
 
-/** A reward the student has not earned yet is taken off rather than shown. */
-export function wearable(pal: Pal, earned: Set<PalReward>): Pal {
-  return {
-    ...pal,
-    hat: isReward(pal.hat) && !earned.has(pal.hat) ? "none" : pal.hat,
-    item: isReward(pal.item) && !earned.has(pal.item) ? "none" : pal.item,
-  };
-}
-
+/** What the day turns the pal into, and one sentence that says why. */
 export interface PalDay {
-  /** Hour of the day in Korea, 0 to 23. */
-  hour: number;
-  /** An assignment, presentation or exam within the next 24 hours. */
-  deadlineSoon: boolean;
-  /** Reviewed today and nothing is due now. */
-  doneToday: boolean;
+  form: PalForm;
+  line: string;
 }
 
-/** The face the day gives when auto is on; otherwise the one the student chose. */
-export function palMood(pal: Pal, day: PalDay | null): PalFace {
-  if (!pal.auto || !day) return pal.face;
-  if (day.hour >= 1 && day.hour < 5) return "sleepy";
-  if (day.deadlineSoon) return "round";
-  if (day.doneToday) return "smile";
-  return pal.face;
+export function palForm(pal: Pal, day: PalDay | null): PalForm {
+  return pal.auto && day ? day.form : pal.form;
 }
 
-/** One sentence for the face the day picked, so the change does not look random. */
-export function palMoodLine(pal: Pal, day: PalDay | null): string | null {
-  if (!pal.auto || !day) return null;
-  const mood = palMood(pal, day);
-  if (mood === pal.face && !day.doneToday) return null;
-  if (day.hour >= 1 && day.hour < 5) return "새벽이라 졸려 해요.";
-  if (day.deadlineSoon) return "마감이 하루 안에 있어서 눈이 동그래졌어요.";
-  if (day.doneToday) return "오늘 복습을 다 해서 웃고 있어요.";
-  return null;
+export function palStill(form: PalForm, tone: PalTone, small = false): string {
+  return `/pal/${form}-${tone}${small ? "-s" : ""}.webp`;
 }
 
-export function palLayers(pal: Pal, face: PalFace, small = false): string[] {
-  const s = small ? "-s" : "";
-  const layers = [
-    `/pal/${pal.shape}-${pal.tone}${s}.webp`,
-    `/pal/${pal.shape}-face-${face}${s}.webp`,
-  ];
-  if (pal.hat !== "none") layers.push(`/pal/${pal.shape}-hat-${pal.hat}${s}.webp`);
-  if (pal.item !== "none") layers.push(`/pal/${pal.shape}-item-${pal.item}${s}.webp`);
-  return layers;
-}
-
-/** Days in a row with a review, counted back from today (or from yesterday if none today). */
-export function reviewStreak(days: Set<string>, today: string): number {
-  const step = (key: string) => {
-    const d = new Date(`${key}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() - 1);
-    return d.toISOString().slice(0, 10);
-  };
-  let at = days.has(today) ? today : step(today);
-  let count = 0;
-  while (days.has(at)) {
-    count += 1;
-    at = step(at);
-  }
-  return count;
-}
-
-/** Fired on window after a save, so the account button shows the new pal without a reload. */
+/** Fired on window after a save, so the account button reads the new pal without a reload. */
 export const PAL_SAVED_EVENT = "arch:pal-saved";

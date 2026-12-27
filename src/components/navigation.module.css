@@ -188,16 +188,13 @@ html[data-theme="dark"] .desktopPill {
   transform: translateY(-1px);
 }
 
-/* The student's clay pal stands in for the initial: no ring, a little larger than it. */
+/* The student's pal stands in for the initial: no ring, a little larger than it. */
 .palAvatar {
   display: block;
   width: 40px;
   height: 40px;
   overflow: hidden;
   transition: transform 180ms ease-out;
-}
-.palAvatar > span {
-  transform: scale(1.8) translateY(4%);
 }
 .profileTrigger:hover .palAvatar,
 .profileTrigger[aria-expanded="true"] .palAvatar {
@@ -213,9 +210,6 @@ html[data-theme="dark"] .desktopPill {
   width: 52px;
   height: 52px;
   overflow: hidden;
-}
-.palHeader > span {
-  transform: scale(1.8) translateY(4%);
 }
 
 .profilePanel {

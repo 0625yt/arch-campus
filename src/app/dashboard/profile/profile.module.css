@@ -1,4 +1,4 @@
-/* Profile and pal editor. One clay pal is the hero; everything else is quiet text and grey. */
+/* Profile and pal editor. One pal is the hero; everything else is quiet text and grey. */
 
 .profile {
   display: grid;
@@ -11,8 +11,8 @@
   text-align: center;
 }
 .hero {
-  width: min(360px, 92vw);
-  margin: -36px 0 -40px;
+  width: min(340px, 86vw);
+  margin: -20px 0 -34px;
 }
 .name {
   margin: 0;
@@ -100,47 +100,36 @@
   color: var(--color-sub);
   font-size: 12px;
 }
-.shelf {
+.forms {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   margin: 0;
   padding: 0;
   list-style: "";
 }
-.thing {
+.form {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 6px 6px 12px;
-  border-radius: 22px;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 2px 10px;
+  border-radius: 20px;
   background: var(--color-group);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 550;
   line-height: 1.3;
   text-align: center;
+  word-break: keep-all;
 }
-.thing small {
-  color: var(--color-sub);
-  font-size: 12px;
-  font-weight: 400;
+.form[aria-current],
+.form[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--color-action) 26%, var(--color-bg));
+  box-shadow: inset 0 0 0 2px var(--color-action);
 }
-.thumb {
-  display: block;
-  width: 100%;
-  aspect-ratio: 1;
-  overflow: hidden;
-  border-radius: 18px;
-}
-.thumb > span {
-  transform: scale(1.75) translateY(3%);
-}
-.thumb[data-item] > span {
-  transform: scale(1.5) translateX(-12%);
-}
-.thing[data-locked] .thumb {
-  filter: grayscale(1);
-  opacity: 0.4;
+.formPic {
+  width: min(100%, 84px);
 }
 .links {
   display: flex;
@@ -207,101 +196,44 @@
   align-items: center;
 }
 .editorPal {
-  width: min(320px, 78vw);
-  margin: -34px 0 -44px;
+  width: min(300px, 70vw);
+  margin: -20px 0 -26px;
 }
-.editorName {
-  margin: 0 0 14px;
+.editorLine {
+  min-height: 24px;
+  margin: 0 0 6px;
   color: var(--color-sub);
   font-size: 15px;
+  text-align: center;
 }
 .editorPanel {
   min-width: 0;
 }
-.tabs {
-  border: 0;
+.group {
   min-width: 0;
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  margin: 0 -20px;
-  padding: 2px 20px 4px;
-}
-.tabs::-webkit-scrollbar {
-  display: none;
-}
-.chip {
-  flex: none;
-  min-height: 44px;
-  padding: 0 17px;
-  border-radius: 16px;
-  background: var(--color-group);
-  font-size: 15px;
-  font-weight: 600;
-}
-.chip[aria-pressed="true"] {
-  background: var(--color-action);
-  color: var(--color-on-action);
-}
-.options {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin: 12px 0 0;
+  margin: 16px 0 0;
   padding: 0;
-  list-style: "";
+  border: 0;
 }
-.options[data-four] {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+.group legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 650;
 }
-.option {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 100%;
-  padding: 4px 4px 10px;
-  border-radius: 22px;
-  background: var(--color-group);
-  font-size: 14px;
-  font-weight: 550;
-  line-height: 1.25;
-  text-align: center;
+.tones {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
 }
-.option small {
-  color: var(--color-sub);
-  font-size: 12px;
-  font-weight: 400;
+.tone {
+  min-height: 44px;
+  border-radius: 16px;
+  background: linear-gradient(to bottom, var(--top), var(--low));
 }
-.option[aria-pressed="true"] {
-  background: color-mix(in oklab, var(--color-action) 26%, var(--color-bg));
-  box-shadow: inset 0 0 0 2px var(--color-action);
-}
-.optionPic {
-  display: block;
-  width: 100%;
-  aspect-ratio: 1;
-  overflow: hidden;
-  border-radius: 18px;
-}
-.optionPic > span {
-  transform: scale(1.85) translateY(2%);
-}
-.option[data-kind="tone"] .optionPic > span {
-  transform: scale(2.4) translateY(-2%);
-}
-.option[data-kind="face"] .optionPic > span {
-  transform: scale(2.5) translateY(4%);
-}
-.option[data-kind="hat"] .optionPic > span {
-  transform: scale(1.8) translateY(5%);
-}
-.option[data-kind="item"] .optionPic > span {
-  transform: scale(1.5) translateX(-12%);
-}
-.option[data-locked] .optionPic {
-  filter: grayscale(1);
-  opacity: 0.38;
+.tone[aria-pressed="true"] {
+  outline: 2.5px solid var(--color-action);
+  outline-offset: 2px;
 }
 .toggle {
   display: flex;
@@ -347,10 +279,10 @@
   box-shadow: 0 2px 4px rgb(0 0 0 / 0.2);
   transition: transform 0.2s;
 }
-.toggle[aria-pressed="true"] .switch {
+.toggle[aria-checked="true"] .switch {
   background: var(--color-action);
 }
-.toggle[aria-pressed="true"] .switch::after {
+.toggle[aria-checked="true"] .switch::after {
   transform: translateX(20px);
 }
 .error {
@@ -369,41 +301,13 @@
   max-width: none;
   margin-top: 0;
 }
-.why {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-}
-.whyPal {
-  width: min(220px, 60vw);
-  margin: -24px 0 -30px;
-}
-.whyHow {
-  margin: 8px 0 0;
-  color: var(--color-sub);
-}
-.whyNow {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  margin-top: 16px;
-  padding: 14px 16px;
-  border-radius: 22px;
-  background: var(--color-group);
-  text-align: left;
-  font-size: 15px;
-}
-.whyArch {
-  width: 56px;
-  flex: none;
-}
-
 @media (max-width: 767px) {
-  /* The tab bar sits under the save bar on phones. */
+  /* The tab bar floats over the lower part of the save bar on phones. */
   .saveBar {
-    bottom: calc(76px + env(safe-area-inset-bottom));
+    padding-bottom: calc(86px + env(safe-area-inset-bottom));
+  }
+  .editorPal {
+    width: min(260px, 62vw);
   }
 }
 
@@ -419,10 +323,6 @@
   }
   .editorPal {
     width: min(420px, 100%);
-  }
-  .tabs {
-    margin: 0;
-    padding: 2px 0 4px;
   }
   .saveBar {
     margin: 8px 0 0;

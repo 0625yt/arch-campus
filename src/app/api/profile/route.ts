@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { tryGetOwnerId } from "@/lib/auth";
-import { getEarnedRewards, getPal, getPalDay } from "@/lib/data/pal";
+import { getPal, getPalDay } from "@/lib/data/pal";
 import { getProfile } from "@/lib/data/profile";
-import { DEFAULT_PAL, isReward, palMood, wearable } from "@/lib/pal";
+import { DEFAULT_PAL, palForm } from "@/lib/pal";
 
 export async function GET() {
   const ownerId = await tryGetOwnerId();
@@ -10,14 +10,8 @@ export async function GET() {
 
   const [profile, stored] = await Promise.all([getProfile(ownerId), getPal(ownerId)]);
   if (!profile) return NextResponse.json({ ok: true, profile: null });
-  const chosen = stored ?? DEFAULT_PAL;
-  // Read the heavier counts only when the pal needs them.
-  const usesReward = isReward(chosen.hat) || isReward(chosen.item);
-  const [earned, day] = await Promise.all([
-    usesReward ? getEarnedRewards(ownerId) : new Set<never>(),
-    chosen.auto ? getPalDay(ownerId) : null,
-  ]);
-  const pal = wearable(chosen, earned);
+  const pal = stored ?? DEFAULT_PAL;
+  const day = pal.auto ? await getPalDay(ownerId) : null;
 
   return NextResponse.json({
     ok: true,
@@ -26,7 +20,7 @@ export async function GET() {
       email: profile.email,
       department: profile.department,
       year: profile.year,
-      pal: { ...pal, face: palMood(pal, day) },
+      pal: { form: palForm(pal, day), tone: pal.tone },
     },
   });
 }

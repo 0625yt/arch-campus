@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import { AppleShell } from "@/components/apple-shell";
 import { BackLink } from "@/components/page-header";
 import { tryGetOwnerId } from "@/lib/auth";
-import { palMood, palMoodLine } from "@/lib/pal";
 import { loadProfile } from "./load";
 import { ProfileView } from "./profile-view";
 
@@ -16,15 +15,7 @@ export default async function ProfilePage() {
   return (
     <AppleShell width="default">
       <BackLink href="/dashboard/settings" label="설정" />
-      <ProfileView
-        name={data.name}
-        meta={data.meta}
-        pal={data.pal}
-        face={palMood(data.pal, data.day)}
-        moodLine={palMoodLine(data.pal, data.day)}
-        arches={data.arches}
-        earned={data.earned}
-      />
+      <ProfileView {...data} />
     </AppleShell>
   );
 }

@@ -1,0 +1,32 @@
+.picture {
+  display: block;
+  aspect-ratio: 1;
+  background: var(--pal) center / contain no-repeat;
+  pointer-events: none;
+}
+
+.stage {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  /* Up and down still scrolls the page; sideways turns the pal. */
+  touch-action: pan-y;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.still {
+  position: absolute;
+  inset: 0;
+}
+.stage[data-live] .still {
+  visibility: hidden;
+}

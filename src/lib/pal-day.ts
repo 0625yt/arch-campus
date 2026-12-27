@@ -1,0 +1,116 @@
+import { type DaySlot, formatSpan, kstMinuteOfDay } from "@/app/dashboard/home-model";
+import type { EventView } from "@/lib/data/events";
+import { studyTargetTime } from "@/lib/format-event";
+import { addDaysToDateKey, dateKeyToDayNumber, kstDateKey } from "@/lib/kst";
+import type { PalDay } from "./pal";
+
+const HOUR_MS = 60 * 60 * 1000;
+/** An exam this many days away (or closer) counts as exam season. */
+const EXAM_DAYS = 3;
+/** Reviewing this many days in a row lights the flame. */
+const STREAK_DAYS = 3;
+/** A shorter break between classes is just walking to the next room. */
+const MIN_GAP_MIN = 30;
+
+type PalEvent = Pick<EventView, "kind" | "title" | "startsAt" | "endsAt" | "allDay">;
+
+export interface PalDayInput {
+  now: Date;
+  /** Today's classes in time order. */
+  slots: Pick<DaySlot, "courseName" | "startMinute" | "endMinute">[];
+  /** Events from today through EXAM_DAYS ahead. */
+  events: PalEvent[];
+  reviewedToday: boolean;
+  /** Review cards still due now. */
+  dueNow: number;
+  /** Days in a row with a review, ending today or yesterday. */
+  streak: number;
+}
+
+/**
+ * Picks the one thing the day is about, the most pressing first. Null when nothing stands out:
+ * the pal then keeps the form the student chose.
+ */
+export function readPalDay(input: PalDayInput): PalDay | null {
+  const { now, slots, streak } = input;
+  const minute = kstMinuteOfDay(now);
+  const today = kstDateKey(now);
+
+  const inClass = slots.find((s) => minute >= s.startMinute && minute < s.endMinute);
+  if (inClass) return { form: "phones", line: `지금은 ${inClass.courseName} 수업 시간이에요.` };
+
+  const ahead = input.events
+    .filter((e) => e.kind !== "class" && e.kind !== "etc")
+    .map((e) => {
+      const target = new Date(studyTargetTime(e));
+      const days = dateKeyToDayNumber(kstDateKey(target)) - dateKeyToDayNumber(today);
+      return { ...e, days, left: target.getTime() - now.getTime() };
+    })
+    .filter((e) => (e.allDay ? e.days >= 0 : e.left > 0))
+    .sort((a, b) => a.days - b.days || a.left - b.left);
+
+  const due = ahead.find(
+    (e) => e.kind !== "exam" && (e.allDay ? e.days <= 1 : e.left <= 24 * HOUR_MS),
+  );
+  const exam = ahead.find((e) => e.kind === "exam" && e.days <= EXAM_DAYS);
+  // An exam today outranks a deadline; otherwise what is due within a day comes first.
+  if (exam && (exam.days === 0 || !due)) {
+    const when = exam.days === 0 ? "오늘이에요" : `${exam.days}일 남았어요`;
+    return { form: "coffee", line: `${exam.title}, ${when}.` };
+  }
+  if (due) return { form: "clock", line: `${due.title}, ${dueWhen(due)}.` };
+
+  const next = slots.find((s) => s.startMinute > minute);
+  const before = slots.some((s) => s.endMinute <= minute);
+  if (next && before && next.startMinute - minute >= MIN_GAP_MIN)
+    return {
+      form: "toast",
+      line: `다음 수업까지 ${formatSpan(next.startMinute - minute)} 비어 있어요.`,
+    };
+
+  const plans = input.events.filter((e) => e.kind !== "class" && touches(e, today));
+  const allOver =
+    !next &&
+    plans.every((e) => e.allDay || new Date(e.endsAt ?? e.startsAt).getTime() <= now.getTime());
+  if (input.reviewedToday && input.dueNow === 0 && allOver)
+    return {
+      form: "star",
+      line:
+        slots.length || plans.length
+          ? "오늘 일정과 복습을 다 마쳤어요."
+          : "오늘 복습을 다 마쳤어요.",
+    };
+  if (input.reviewedToday && streak >= STREAK_DAYS)
+    return { form: "flame", line: `${streak}일째 이어서 복습하고 있어요.` };
+  if (!slots.length && !plans.length)
+    return { form: "cloud", line: "오늘은 일정이 없는 날이에요." };
+  return null;
+}
+
+function dueWhen(e: { allDay: boolean; days: number; left: number; kind: string }): string {
+  if (e.allDay) {
+    const day = e.days === 0 ? "오늘" : "내일";
+    return e.kind === "presentation" ? `${day}이에요` : `${day}까지예요`;
+  }
+  const minutes = Math.max(1, Math.round(e.left / 60000));
+  return minutes < 60 ? `${minutes}분 남았어요` : `${Math.floor(minutes / 60)}시간 남았어요`;
+}
+
+/** Whether an event covers any part of a Korean day. */
+function touches(e: PalEvent, dateKey: string): boolean {
+  const start = kstDateKey(e.startsAt);
+  // An end at exactly midnight belongs to the day before.
+  const end = e.endsAt ? kstDateKey(new Date(new Date(e.endsAt).getTime() - 1)) : start;
+  return start <= dateKey && (end >= dateKey || start === dateKey);
+}
+
+/** Days in a row with a review, counted back from today (or from yesterday if none today). */
+export function reviewStreak(days: Set<string>, today: string): number {
+  let at = days.has(today) ? today : addDaysToDateKey(today, -1);
+  let count = 0;
+  while (days.has(at)) {
+    count += 1;
+    at = addDaysToDateKey(at, -1);
+  }
+  return count;
+}

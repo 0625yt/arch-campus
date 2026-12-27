@@ -2,17 +2,10 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { CourseArch } from "@/components/course-arch";
-import { PalFigure } from "@/components/pal-figure";
+import { PalPicture } from "@/components/pal/pal-picture";
 import { type ArchStage, archButton } from "@/lib/course-arch";
-import {
-  isReward,
-  PAL_HATS,
-  PAL_ITEMS,
-  PAL_REWARDS,
-  type Pal,
-  type PalFace,
-  type PalReward,
-} from "@/lib/pal";
+import { PAL_FORM_KEYS, PAL_FORMS, type Pal, type PalDay, palForm } from "@/lib/pal";
+import { PalHero } from "./pal-hero";
 import styles from "./profile.module.css";
 
 export interface ProfileArch {
@@ -21,16 +14,6 @@ export interface ProfileArch {
   color: string | null;
   stage: ArchStage;
 }
-
-/** Hats and things, free ones first, in the order the shelf shows them. */
-const SHELF = [
-  ["hat", "sprout"],
-  ["hat", "ribbon"],
-  ["hat", "phones"],
-  ["hat", "cap"],
-  ["item", "books"],
-  ["item", "coffee"],
-] as const;
 
 function archLine(arches: ProfileArch[]): string | null {
   if (!arches.length) return null;
@@ -44,30 +27,26 @@ export function ProfileView({
   name,
   meta,
   pal,
-  face,
-  moodLine,
+  day,
   arches,
-  earned,
   editHref = "/dashboard/profile/edit",
 }: {
   name: string;
   meta: string | null;
   pal: Pal;
-  face: PalFace;
-  moodLine: string | null;
+  day: PalDay | null;
   arches: ProfileArch[];
-  earned: PalReward[];
   editHref?: string;
 }) {
-  const have = new Set(earned);
+  const now = palForm(pal, day);
   const line = archLine(arches);
   return (
     <div className={styles.profile}>
       <div className={styles.heroSide}>
-        <PalFigure pal={pal} face={face} label={`${name}의 점토 친구`} className={styles.hero} />
+        <PalHero name={name} pal={pal} day={day} />
         <h1 className={styles.name}>{name}</h1>
         {meta && <p className={styles.meta}>{meta}</p>}
-        {moodLine && <p className={styles.mood}>{moodLine}</p>}
+        {pal.auto && day && <p className={styles.mood}>{day.line}</p>}
         <Link href={editHref} className={styles.stone} style={archButton("blue") as CSSProperties}>
           꾸미기
         </Link>
@@ -100,29 +79,24 @@ export function ProfileView({
           )}
         </section>
 
-        <section>
-          <h2 className={styles.h2}>모은 장식</h2>
-          <p className={styles.lead}>공부하면서 하나씩 생겨요.</p>
-          <ul className={styles.shelf}>
-            {SHELF.map(([kind, value]) => {
-              const locked = isReward(value) && !have.has(value);
-              const shown: Pal = {
-                ...pal,
-                hat: kind === "hat" ? value : "none",
-                item: kind === "item" ? value : "none",
-              };
-              return (
-                <li key={value} className={styles.thing} data-locked={locked || undefined}>
-                  <span className={styles.thumb} data-item={kind === "item" || undefined}>
-                    <PalFigure pal={shown} face={face} small />
-                  </span>
-                  <span>{kind === "hat" ? PAL_HATS[value] : PAL_ITEMS[value]}</span>
-                  {locked && <small>{PAL_REWARDS[value].short}</small>}
+        {pal.auto && (
+          <section>
+            <h2 className={styles.h2}>이럴 때 변해요</h2>
+            <p className={styles.lead}>시간표와 마감, 복습 기록을 보고 스스로 변신해요.</p>
+            <ul className={styles.forms}>
+              {PAL_FORM_KEYS.filter((form) => form !== "arch").map((form) => (
+                <li
+                  key={form}
+                  className={styles.form}
+                  aria-current={(day && form === now) || undefined}
+                >
+                  <PalPicture form={form} tone={pal.tone} small className={styles.formPic} />
+                  {PAL_FORMS[form].when}
                 </li>
-              );
-            })}
-          </ul>
-        </section>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <nav className={styles.links} aria-label="계정">
           <Link href="/onboarding?next=/dashboard/profile">
