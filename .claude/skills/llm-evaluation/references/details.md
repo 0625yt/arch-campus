@@ -527,7 +527,14 @@ experiment_results = await aevaluate(
     metadata={"model": "claude-sonnet-5-6", "version": "1.0.0"}
 )
 
-print(f"Mean score: {experiment_results.aggregate_metrics['qa']['mean']}")
+# Scores come back per example; average them yourself.
+scores = [
+    r.score
+    async for row in experiment_results
+    for r in row["evaluation_results"]["results"]
+    if r.score is not None
+]
+print(f"Mean score: {sum(scores) / len(scores):.2f}")
 ```
 
 ## Benchmarking
