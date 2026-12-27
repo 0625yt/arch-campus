@@ -55,10 +55,9 @@ const REST = {
   dark: false,
 };
 /** Where the pal is seen from when nobody turns it. The still pictures use the same view. */
-export const VIEW = { yaw: -0.17, pitch: 0.13, far: 8.5 };
+export const VIEW = { yaw: -0.05, pitch: 0.1, far: 8.5 };
 
-const hex = (h: string) =>
-  [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2) as Vec3;
+const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as Vec3;
 const frame = (x: Vec3, y: Vec3, z: Vec3, o: Vec3, s: Vec3) =>
   new Float32Array([
     ...x.map((v) => v * s[0]),
@@ -173,11 +172,15 @@ export class Stage {
     pen.lineWidth = EYE_LINE;
     pen.strokeStyle = EYE_INK;
     PAL_FACE_KEYS.forEach((face, row) => {
-      EYES[face].forEach(({ ink, tint, line, light }, side) => {
-        const u = cell / 3;
+      EYES[face].forEach(({ ink, paint, line, light }, side) => {
+        const u = cell / 3.2;
         pen.setTransform(u, 0, 0, u, (side + 0.5) * cell, (row + 0.5) * cell);
-        pen.fillStyle = tint ?? EYE_INK;
+        pen.fillStyle = EYE_INK;
         if (ink) pen.fill(new Path2D(ink));
+        for (const [path, color] of paint ?? []) {
+          pen.fillStyle = color;
+          pen.fill(new Path2D(path));
+        }
         if (line) pen.stroke(new Path2D(line));
         if (!light) return;
         pen.fillStyle = "#fff";
@@ -312,7 +315,7 @@ export class Stage {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
-    const { eye, gap, size } = body.face,
+    const { gap, size } = body.face,
       { at } = this.body,
       seats = seatsOf(body);
     this.bind(this.body);
@@ -332,8 +335,6 @@ export class Stage {
     gl.uniform3fv(at.top, top);
     gl.uniform3fv(at.waist, waist);
     gl.uniform3fv(at.low, low);
-    gl.uniform1f(at.dark, L.dark ? 1 : 0);
-    gl.uniform1f(at.mid, eye * 0.85);
     gl.uniform1f(at.faceRow, L.face ? PAL_FACE_KEYS.indexOf(L.face) : -1);
     gl.uniform1f(at.eyeSize, size);
     const shift = [L.gaze[0] * gap * 0.28, L.gaze[1] * gap * 0.28];
@@ -384,7 +385,7 @@ function seatsOf(body: Body): Seat[] {
   const { eye, gap } = body.face;
   return [-gap, gap].map((side) => {
     const { at, n } = body.front(side, eye),
-      y = unit([-n[0] * 0.6, Math.max(0.5, -n[1]), -n[2] * 0.5]),
+      y = unit([-n[0] * 0.35, Math.max(0.5, -n[1]), -n[2] * 0.5]),
       x = unit(cross(y, [0, 0, 1]));
     return { o: at, x, y, z: cross(x, y) };
   });

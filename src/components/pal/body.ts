@@ -2,7 +2,7 @@ import type { PalForm } from "@/lib/pal";
 import { clamp, type Face, type Field, FORMS, mix, PUDDLE } from "./forms";
 import { unit, type Vec3 } from "./vec";
 
-const G = { x0: -1.24, y0: -0.84, z0: -0.12, s: 0.036, nx: 70, ny: 48, nz: 62 };
+const G = { x0: -1.24, y0: -0.96, z0: -0.12, s: 0.036, nx: 70, ny: 54, nz: 62 };
 const SIZE = G.nx * G.ny * G.nz,
   row = G.nx,
   floor2 = G.nx * G.ny;
@@ -16,7 +16,7 @@ const sample = (field: Field): Float32Array => {
 };
 type GridName = PalForm | "puddle";
 const grids: Partial<Record<GridName, Float32Array>> = {};
-/** Sampled once per form and kept: about 830 KB each. */
+/** Sampled once per form and kept: about 940 KB each. */
 export function gridOf(name: GridName): Float32Array {
   grids[name] ??= sample(name === "puddle" ? PUDDLE : FORMS[name].field);
   return grids[name];
@@ -215,7 +215,7 @@ export class Body {
       const x = o[0] + d[0] * t,
         y = o[1] + d[1] * t,
         z = o[2] + d[2] * t;
-      const away = Math.max(Math.abs(x) - 1.22, Math.abs(y) - 0.8, z - 2.05, -0.1 - z);
+      const away = Math.max(Math.abs(x) - 1.22, Math.abs(y) - 0.92, z - 2.05, -0.1 - z);
       const v = away > 0 ? away + 0.02 : look(this.f, x, y, z);
       if (v < 0.004) return [x, y, z];
       t += Math.max(0.006, v * 0.7);

@@ -1,5 +1,5 @@
 /**
- * The profile pal: a soft jelly friend that melts and turns into whatever the student's day is.
+ * The profile pal: a soft squishy friend that melts and turns into whatever the student's day is.
  * It is drawn live by src/components/pal; still pictures (public/pal) come from
  * scripts/arch/pal-stills.mjs, so names here must match those files.
  */
@@ -32,30 +32,28 @@ export const PAL_FORMS: Record<PalForm, { name: string; when: string; face: PalF
 };
 
 export const PAL_FACES: Record<PalFace, string> = {
-  half: "시큰둥",
-  open: "말똥",
-  smile: "방긋",
+  half: "심드렁",
+  open: "또롱",
+  smile: "히히",
+  sleepy: "꾸벅",
   wink: "찡긋",
-  sleepy: "쿨쿨",
+  teary: "울먹",
   wow: "깜짝",
   cross: "불끈",
-  teary: "글썽",
   love: "반함",
 };
 
-export type PalTone = "pink" | "blue" | "yellow" | "mint" | "purple" | "sky" | "orange" | "red";
+export type PalTone = "mint" | "pink" | "yellow" | "green" | "purple" | "blue";
 
-/** Three colours that melt into each other from top to bottom, like light through jelly. */
+/** Three colours that run into each other from top to bottom. */
 export type PalColors = readonly [string, string, string];
 export const PAL_TONES: Record<PalTone, { name: string; colors: PalColors }> = {
-  mint: { name: "민트 라벤더", colors: ["#B9F5DC", "#B4D3F7", "#A794F6"] },
-  pink: { name: "복숭아 분홍", colors: ["#FFDDBE", "#FFB6CB", "#F487C8"] },
-  blue: { name: "하늘 파랑", colors: ["#C3F2FA", "#96C6FF", "#6D8DFA"] },
-  yellow: { name: "레몬 살구", colors: ["#FFF3A8", "#FFD590", "#FFA08E"] },
-  purple: { name: "분홍 보라", colors: ["#FFCBE8", "#D3B0FA", "#9088F8"] },
-  sky: { name: "연두 바다", colors: ["#E3F8A6", "#9BE6C5", "#5DBFE6"] },
-  orange: { name: "귤 자몽", colors: ["#FFE2A0", "#FFB389", "#FA7F95"] },
-  red: { name: "딸기 우유", colors: ["#FFE6EA", "#FFB1B8", "#F4749A"] },
+  mint: { name: "민트 라벤더", colors: ["#A2FBE9", "#B4E4FF", "#B5B8FD"] },
+  pink: { name: "복숭아", colors: ["#FFDECD", "#FFC1BF", "#FF9FB4"] },
+  yellow: { name: "레몬", colors: ["#FFF6AE", "#FFE98F", "#FBC868"] },
+  green: { name: "연두 바다", colors: ["#E4FFB4", "#BDF3A4", "#77D8AC"] },
+  purple: { name: "연보라", colors: ["#F1D8FF", "#E0C6FF", "#C0A4FD"] },
+  blue: { name: "하늘", colors: ["#BFE9FF", "#A0D0FF", "#83A5FE"] },
 };
 
 export const PAL_FORM_KEYS = Object.keys(PAL_FORMS) as PalForm[];

@@ -5,10 +5,13 @@ import spots from "./eye-spots.json";
 import { EYE_INK, EYE_LINE, EYES, type Eye } from "./faces";
 import styles from "./pal.module.css";
 
-function EyeMark({ ink, tint, line, light }: Eye) {
+function EyeMark({ ink, paint, line, light }: Eye) {
   return (
     <>
-      {ink && <path d={ink} fill={tint ?? EYE_INK} />}
+      {ink && <path d={ink} fill={EYE_INK} />}
+      {paint?.map(([path, color]) => (
+        <path key={path} d={path} fill={color} />
+      ))}
       {line && (
         <path d={line} fill="none" stroke={EYE_INK} strokeWidth={EYE_LINE} strokeLinecap="round" />
       )}
@@ -21,7 +24,7 @@ function EyeMark({ ink, tint, line, light }: Eye) {
 export function PalEyes({ face, className }: { face: PalFace; className?: string }) {
   const [left, right] = EYES[face];
   return (
-    <svg viewBox="-3.9 -1.5 7.8 3" aria-hidden className={className}>
+    <svg viewBox="-3.9 -1.6 7.8 3.2" aria-hidden className={className}>
       <g transform="translate(-2.15 0)">
         <EyeMark {...left} />
       </g>
