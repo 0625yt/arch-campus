@@ -3,13 +3,18 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppleShell } from "@/components/apple-shell";
 import { PageHeader } from "@/components/page-header";
+import { PalPicture } from "@/components/pal/pal-picture";
 import styles from "@/components/plain.module.css";
 import { DEV_FALLBACK_USER_ID, tryGetOwnerId } from "@/lib/auth";
 import { isAdminUserId } from "@/lib/auth/admin";
 import { getMonthlyAiUsage } from "@/lib/data/ai-usage";
 import { getLectureMinutesUsage } from "@/lib/data/lecture-recordings";
+import { getPal, getPalDay } from "@/lib/data/pal";
+import { getProfile } from "@/lib/data/profile";
 import { localChatGptEnabled } from "@/lib/local-chatgpt";
+import { DEFAULT_PAL, palFace } from "@/lib/pal";
 import { getPlanUsage, planLimitsEnforced } from "@/lib/plan-quota";
+import { profileName } from "../profile/load";
 import { AiConnections } from "./ai-connections";
 import { DesktopAi } from "./desktop-ai";
 import { LocalChatGptSettings } from "./local-chatgpt-settings";
@@ -29,11 +34,28 @@ export default async function SettingsPage() {
     usage = null;
   }
 
+  const [profile, stored, day] = await Promise.all([
+    getProfile(ownerId),
+    getPal(ownerId),
+    getPalDay(ownerId),
+  ]);
+  const pal = stored ?? DEFAULT_PAL;
   const planUsage = planLimitsEnforced() ? await loadPlanUsage(ownerId) : null;
 
   return (
     <AppleShell width="narrow">
       <PageHeader className="fade-up" title="설정" description="사용량, 연결한 AI, 알림, 계정" />
+
+      <Link href="/dashboard/profile" className={`${styles.row} mt-5`}>
+        <span className="flex min-w-0 items-center gap-3">
+          <PalPicture tone={pal.tone} face={palFace(pal, day)} small className="w-14 flex-none" />
+          <span className="min-w-0">
+            <span className={styles.name}>{profileName(profile)}</span>
+            <span className={styles.sub}>내 프로필, 몽글이 꾸미기</span>
+          </span>
+        </span>
+        <ChevronRight aria-hidden size={20} />
+      </Link>
 
       {ownerId !== DEV_FALLBACK_USER_ID && isAdminUserId(ownerId) && (
         <Link href="/admin/usage" className={`${styles.button} mt-5`}>

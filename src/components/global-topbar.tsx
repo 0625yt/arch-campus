@@ -51,7 +51,7 @@ export function isNavActive(pathname: string, href: string) {
 }
 
 /** `activePath` lets static previews (landing captures) mark a tab without routing there. */
-export function GlobalTopbar({ activePath }: { activePath?: string } = {}) {
+export function GlobalTopbar({ activePath, pal }: { activePath?: string; pal?: HomePal } = {}) {
   const routePath = usePathname();
   const pathname = activePath ?? routePath;
   const { path, onTap } = useTappedPath(pathname);
@@ -64,7 +64,7 @@ export function GlobalTopbar({ activePath }: { activePath?: string } = {}) {
       style={{ paddingTop: "env(safe-area-inset-top)" }}
     >
       <div className={styles.desktopInner}>
-        <BrandLink />
+        <BrandLink pal={pal} />
         <nav aria-label="주 메뉴" className={styles.desktopNav}>
           {NAV.map(({ href, label }, index) => (
             <Link
@@ -91,12 +91,23 @@ export function GlobalTopbar({ activePath }: { activePath?: string } = {}) {
   );
 }
 
-export function BrandLink() {
+/** The pal the page came with, shown until the first read of the day's face. */
+export type HomePal = Pick<Pal, "tone" | "face">;
+
+/** Home. It wears the student's own pal; the arch mark stands in where nobody is signed in. */
+export function BrandLink({ pal: sent }: { pal?: HomePal }) {
+  const pal = useProfile()?.pal ?? sent;
   return (
     <Link href="/dashboard" className={styles.brand}>
-      <span aria-hidden className={styles.brandMark}>
-        <BrandMark size={26} monochrome />
-      </span>
+      {pal ? (
+        <span aria-hidden data-home-pal className={styles.brandPal}>
+          <PalPicture tone={pal.tone} face={pal.face} small />
+        </span>
+      ) : (
+        <span aria-hidden className={styles.brandMark}>
+          <BrandMark size={26} monochrome />
+        </span>
+      )}
       <span className={styles.wordmark}>arch</span>
       <span className={styles.brandSuffix}>campus</span>
     </Link>
@@ -130,6 +141,34 @@ function readProfile(): Promise<Profile | null> {
   return mine;
 }
 
+/**
+ * The signed-in student. Read when the bar mounts, after a save, and again as the day goes on,
+ * because the pal's face follows the day and the layout stays mounted across pages.
+ */
+function useProfile(): Profile | null {
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [stale, setStale] = useState(0);
+  const refresh = useCallback(() => setStale((n) => n + 1), []);
+  useFresh(refresh);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `stale` asks for another read
+  useEffect(() => {
+    let gone = false;
+    readProfile().then((found) => {
+      if (found && !gone) setProfile(found);
+    });
+    const onSaved = () => {
+      reading = null; // A read that began before the save would bring the old pal back.
+      refresh();
+    };
+    window.addEventListener(PAL_SAVED_EVENT, onSaved);
+    return () => {
+      gone = true;
+      window.removeEventListener(PAL_SAVED_EVENT, onSaved);
+    };
+  }, [stale, refresh]);
+  return profile;
+}
+
 /** Desktop and mobile use the same account controls and keyboard behavior. */
 export function ProfileMenu() {
   const pathname = usePathname();
@@ -138,7 +177,7 @@ export function ProfileMenu() {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const firstLinkRef = useRef<HTMLAnchorElement>(null);
   const [openedOnPath, setOpenedOnPath] = useState<string | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const profile = useProfile();
   const open = openedOnPath === pathname;
 
   useEffect(() => {
@@ -175,28 +214,6 @@ export function ProfileMenu() {
     };
   }, [open]);
 
-  // The trigger shows the student's pal, so read it when the bar mounts, after a save, and again
-  // as the day goes on: the layout stays mounted across pages.
-  const [stale, setStale] = useState(0);
-  const refresh = useCallback(() => setStale((n) => n + 1), []);
-  useFresh(refresh);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `stale` asks for another read
-  useEffect(() => {
-    let gone = false;
-    readProfile().then((found) => {
-      if (found && !gone) setProfile(found);
-    });
-    const onSaved = () => {
-      reading = null; // A read that began before the save would bring the old pal back.
-      refresh();
-    };
-    window.addEventListener(PAL_SAVED_EVENT, onSaved);
-    return () => {
-      gone = true;
-      window.removeEventListener(PAL_SAVED_EVENT, onSaved);
-    };
-  }, [stale, refresh]);
-
   const name = profile?.displayName || profile?.email?.split("@")[0] || "내 계정";
   const sub = profile?.department
     ? `${profile.department}${profile.year ? ` ${profile.year}학년` : ""}`
@@ -215,15 +232,9 @@ export function ProfileMenu() {
         aria-controls={open ? panelId : undefined}
         className={styles.profileTrigger}
       >
-        {profile?.pal ? (
-          <span aria-hidden className={styles.palAvatar}>
-            <PalPicture tone={profile.pal.tone} face={profile.pal.face} small />
-          </span>
-        ) : (
-          <span aria-hidden className={styles.avatar}>
-            {initial || <UserRound size={17} strokeWidth={1.8} />}
-          </span>
-        )}
+        <span aria-hidden className={styles.avatar}>
+          {initial || <UserRound size={17} strokeWidth={1.8} />}
+        </span>
       </button>
 
       {open && (

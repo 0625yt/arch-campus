@@ -97,6 +97,10 @@ export function ProfileView({
         )}
 
         <nav className={styles.links} aria-label="계정">
+          {/* A full page load: Safari takes the icon from the page as it was served. */}
+          <a href="/dashboard/profile/icon">
+            앱 아이콘도 내 몽글이로 <ChevronRight size={16} aria-hidden />
+          </a>
           <Link href="/onboarding?edit=1&next=/dashboard/profile">
             이름과 학교 고치기 <ChevronRight size={16} aria-hidden />
           </Link>
