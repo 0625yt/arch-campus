@@ -51,7 +51,7 @@ export function AcademicCalendarStatus({
   }
   return (
     <>
-      <div className="mt-3 flex min-w-0 items-center gap-2 border-b border-line pb-2 text-xs text-fg-muted">
+      <div className="mt-3 flex min-w-0 items-center gap-2 border-b border-line pb-2 text-xs sm:border-0 text-fg-muted">
         <GraduationCap size={16} aria-hidden className="shrink-0 text-[#8054b8]" />
         <p className="min-w-0 flex-1">
           {school ? (

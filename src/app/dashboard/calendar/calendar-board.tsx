@@ -262,6 +262,15 @@ export function CalendarBoard({
   /** Laptop width (lg+) — the month view has a side column there; narrower screens list the
    *  picked day under the grid instead, so tapping a day picks it rather than opening a popover. */
   const [isWide, setIsWide] = useState(false);
+  /** A tall window holds five titles a day; a lower one keeps three, so the month still fits. */
+  const [isTall, setIsTall] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-height: 1000px)");
+    setIsTall(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setIsTall(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1024px)");
     setIsWide(mq.matches);
@@ -886,7 +895,7 @@ export function CalendarBoard({
       <section aria-busy={rangeLoading} className="fade-up fade-up-1 px-1 pb-3 pt-4 sm:p-0">
         <div className="flex items-center gap-0.5 sm:flex-wrap sm:gap-x-2 sm:gap-y-1.5">
           <h1
-            className={`min-w-0 flex-1 leading-[1.2] font-bold ${scale === "week" ? "text-[17px] min-[380px]:text-[20px]" : "text-[22px] min-[380px]:text-[24px]"} text-[var(--color-apple-ink)] sm:flex-none sm:basis-full sm:text-[34px] lg:basis-auto`}
+            className={`min-w-0 flex-1 leading-[1.2] font-bold ${scale === "week" ? "text-[17px] min-[380px]:text-[20px]" : "text-[22px] min-[380px]:text-[24px]"} text-[var(--color-apple-ink)] sm:flex-none sm:basis-full sm:text-[30px] lg:basis-auto`}
             style={{ letterSpacing: "-0.03em" }}
           >
             {/* Phones: the title is the date jump, so the top stays one row. */}
@@ -987,9 +996,6 @@ export function CalendarBoard({
           </div>
         )}
 
-        <div className="mt-4 hidden sm:mt-6 sm:block">
-          <AiEntryCard onOpen={openTextEntry} />
-        </div>
         <p
           role="status"
           className="mt-2 text-sm wght-500 text-[var(--color-apple-ink)] empty:sr-only"
@@ -998,8 +1004,12 @@ export function CalendarBoard({
         </p>
 
         {/* Phones: view switch plus one filter button; the layer chips move into a sheet. */}
-        <div className="mt-1 flex items-center gap-2 sm:mt-3 sm:flex-wrap sm:justify-between">
+        <div className="mt-1 flex items-center gap-2 sm:mt-3 sm:flex-wrap sm:justify-between lg:gap-3">
           <ScaleToggle scale={scale} onChange={setScale} />
+          {/* One row on a wide screen, so the whole month fits under it. */}
+          <div className="order-last hidden basis-full sm:block lg:order-none lg:min-w-0 lg:flex-1 lg:basis-0">
+            <AiEntryCard onOpen={openTextEntry} />
+          </div>
           <div className="hidden sm:block">
             <LayerFilters selected={layers} all={allLayers} onChange={updateLayers} />
           </div>
@@ -1024,10 +1034,6 @@ export function CalendarBoard({
         </div>
         {layers.length === 0 && (
           <p className="mt-2 text-xs text-fg-muted">표시할 일정 종류를 선택해 주세요.</p>
-        )}
-
-        {academicInfo && layers.includes("academic") && (
-          <div className="hidden sm:block">{academicStatus}</div>
         )}
 
         {scale !== "agenda" && upcomingStudy.length > 0 && (
@@ -1103,10 +1109,10 @@ export function CalendarBoard({
 
         <div>
           {/* The grid sits straight on the page, like the week on the home. */}
-          <div className="mt-2 min-w-0 sm:mt-4">
+          <div className="mt-2 min-w-0">
             {scale === "month" && (
               <>
-                <ul className="mt-3 grid grid-cols-7 text-[12px] text-[var(--color-apple-muted)] sm:mt-5 sm:text-[13px]">
+                <ul className="mt-3 grid grid-cols-7 text-[12px] text-[var(--color-apple-muted)] sm:text-[13px]">
                   {WEEKDAYS.map((d, index) => (
                     <li
                       key={d}
@@ -1120,7 +1126,9 @@ export function CalendarBoard({
                 <section
                   aria-label="월간 달력"
                   className="grid"
-                  style={{ touchAction: "pan-y" }}
+                  style={
+                    { touchAction: "pan-y", "--weeks": cells.length / 7 } as React.CSSProperties
+                  }
                   onTouchCancel={() => {
                     swipeStart.current = null;
                   }}
@@ -1190,6 +1198,7 @@ export function CalendarBoard({
                                   : dateInViewedMonth === cell.iso && cell.inMonth
                               }
                               interactiveEvents={isDesktop}
+                              rows={isDesktop && isTall ? 5 : 3}
                               selectedEventId={selected?.id ?? null}
                               isInDragRange={dragRangeIsoSet.has(cell.iso)}
                               onSelectDay={(anchorRect) => {
@@ -1357,6 +1366,9 @@ export function CalendarBoard({
                 setScale("agenda", todayKey);
               }}
             />
+          )}
+          {academicInfo && layers.includes("academic") && (
+            <div className="hidden sm:block">{academicStatus}</div>
           )}
         </div>
       </section>
@@ -1936,6 +1948,7 @@ function DayCell({
   shownSpans,
   isSelected,
   interactiveEvents,
+  rows,
   selectedEventId,
   isInDragRange,
   onSelectDay,
@@ -1953,6 +1966,8 @@ function DayCell({
   isSelected?: boolean;
   /** 모바일은 날짜 전체를 눌러 큰 목록에서 선택하고, 데스크톱만 작은 칩을 직접 누른다. */
   interactiveEvents: boolean;
+  /** Titled rows per day, spans included. The rest folds into "+N". */
+  rows: number;
   /** 클릭된 이벤트 id — 칩이 진해지는 selected 표시 */
   selectedEventId?: string | null;
   /** 드래그로 선택된 범위 안에 들어가있나 — 셀 배경 강조 */
@@ -1972,8 +1987,7 @@ function DayCell({
   /** 드래그 종료 */
   onDragEnd?: () => void;
 }) {
-  // Phones keep three titled rows per day (spans included) and fold the rest into "+N".
-  const maxChips = interactiveEvents ? Math.max(1, 5 - spanRows) : Math.max(1, 3 - spanRows);
+  const maxChips = Math.max(1, rows - spanRows);
   const singleDay = events
     .filter((event) => {
       const { start, end } = eventDateRange(event);
@@ -2011,7 +2025,7 @@ function DayCell({
 
   return (
     <div
-      className={`relative flex min-h-[60px] min-w-0 flex-col px-[1.5px] pb-1.5 sm:min-h-[96px] sm:px-1 lg:min-h-[116px] ${
+      className={`relative flex min-h-[60px] min-w-0 flex-col px-[1.5px] pb-1.5 sm:min-h-[96px] sm:px-1 lg:min-h-[clamp(96px,calc((100dvh-226px)/var(--weeks)),150px)] ${
         isInDragRange ? "ring-2 ring-inset ring-fg" : ""
       }`}
     >

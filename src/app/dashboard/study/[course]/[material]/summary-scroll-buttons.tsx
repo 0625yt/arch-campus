@@ -3,6 +3,7 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { cn } from "@/lib/utils";
 
 // Show a button only once the reader is this far from the edge it jumps to.
 const EDGE_GAP = 480;
@@ -15,7 +16,14 @@ const EDGE_GAP = 480;
  * - iPad/desktop: bottom-right corner of the viewport, next to the summary column.
  * - Each button hides itself when it would do nothing (already at top / bottom).
  */
-export function SummaryScrollButtons({ bottomTargetId }: { bottomTargetId: string }) {
+export function SummaryScrollButtons({
+  bottomTargetId,
+  phoneBar = false,
+}: {
+  bottomTargetId: string;
+  /** The phone action bar already jumps to the bottom target, so the arrow stays off the text. */
+  phoneBar?: boolean;
+}) {
   const [showTop, setShowTop] = useState(false);
   const [showBottom, setShowBottom] = useState(false);
 
@@ -73,7 +81,12 @@ export function SummaryScrollButtons({ bottomTargetId }: { bottomTargetId: strin
         </JumpButton>
       )}
       {showBottom && (
-        <JumpButton label="맨 아래로" onClick={() => jump("bottom")} controls={bottomTargetId}>
+        <JumpButton
+          label="맨 아래로"
+          onClick={() => jump("bottom")}
+          controls={bottomTargetId}
+          className={phoneBar ? "max-md:hidden" : undefined}
+        >
           <ArrowDown size={20} strokeWidth={2.4} aria-hidden />
         </JumpButton>
       )}
@@ -86,11 +99,13 @@ function JumpButton({
   label,
   onClick,
   controls,
+  className,
   children,
 }: {
   label: string;
   onClick: () => void;
   controls?: string;
+  className?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -100,7 +115,10 @@ function JumpButton({
       aria-label={label}
       aria-controls={controls}
       title={label}
-      className="group inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-full glass-lens text-fg transition-[transform,opacity] hover:bg-surface-strong active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-apple-action)] lg:w-auto lg:px-4"
+      className={cn(
+        "group inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-full glass-lens text-fg transition-[transform,opacity] hover:bg-surface-strong active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-apple-action)] lg:w-auto lg:px-4",
+        className,
+      )}
     >
       {children}
       <span className="hidden text-[16px] wght-620 lg:inline">{label}</span>

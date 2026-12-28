@@ -21,6 +21,7 @@ import {
   buildWeek,
   clock,
   type Day,
+  dayAhead,
   fitName,
   nextPlan,
   type Plan,
@@ -36,6 +37,7 @@ type Layout = (typeof places)["1"];
 
 const WEEKDAY = ["일", "월", "화", "수", "목", "금", "토"];
 const REST = "rest";
+const TODAY = "today";
 /** Width of the square picture on a phone, in pixels. Text is set for it and scales with the picture. */
 const DAY_WIDTH = 540;
 const WEEK_WIDTH = 200;
@@ -78,8 +80,10 @@ export function DayArch({
   const refocus = useRef(false);
   const grow = useRef<{ from: DOMRect; to: View } | null>(null);
 
+  // Once today is over, the screen opens on what comes next. A tap on a day or a stone holds it.
+  const ahead = pick ? undefined : dayAhead(week, now);
   const day =
-    week.find((d) => d.key === dayKey) ??
+    (dayKey === TODAY ? undefined : (week.find((d) => d.key === dayKey) ?? ahead)) ??
     week.find((d) => d.isToday) ??
     week.find((d) => d.plans.length > 0) ??
     week[0];
@@ -133,7 +137,7 @@ export function DayArch({
     setGrown(to !== view);
     setView(to);
     // Today stays "today" when midnight passes.
-    setDayKey(week.find((d) => d.key === key)?.isToday ? null : key);
+    setDayKey(week.find((d) => d.key === key)?.isToday ? TODAY : key);
     refocus.current = view === "week" && Boolean(document.activeElement?.closest("[data-arch]"));
     if (key !== day.key) setPick(null);
   };
@@ -149,7 +153,9 @@ export function DayArch({
       <div className={styles.day}>
         <div className={styles.head}>
           <h2>
-            <span className={styles.dayTitle}>{dayTitle(day, currentTerm)}</span>
+            <span className={styles.dayTitle}>
+              {dayTitle(day, currentTerm, week[week.indexOf(day) - 1]?.isToday)}
+            </span>
             <span className={styles.weekTitle}>{currentTerm ? "이번 주" : "한 주"}</span>
           </h2>
           {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would bring its own box */}
@@ -189,6 +195,7 @@ export function DayArch({
           key={day.key}
           day={day}
           tomorrow={day.isToday ? week[week.indexOf(day) + 1]?.plans[0] : undefined}
+          todayDone={!dayKey && day === ahead}
           pick={pick}
           onPick={setPick}
           now={now}
@@ -254,9 +261,9 @@ const dateLabel = (day: Day, dated: boolean) =>
 const weekLabel = (day: Day) =>
   day.plans.length ? day.plans.map((plan) => plan.name).join(", ") : "비었어요";
 
-function dayTitle(day: Day, dated: boolean): string {
+function dayTitle(day: Day, dated: boolean, isTomorrow = false): string {
   const count = day.plans.length;
-  const name = day.isToday ? "오늘" : `${WEEKDAY[day.weekday]}요일`;
+  const name = day.isToday ? "오늘" : isTomorrow ? "내일" : `${WEEKDAY[day.weekday]}요일`;
   if (!count) return `${name}은 비었어요`;
   if (!dated) return `${name} 수업 ${count}개`;
   if (!day.isToday) return `${name} 일정 ${count}개`;
@@ -267,6 +274,7 @@ function dayTitle(day: Day, dated: boolean): string {
 function OneDay({
   day,
   tomorrow,
+  todayDone,
   pick,
   onPick,
   now,
@@ -276,6 +284,8 @@ function OneDay({
   day: Day;
   /** The first plan of the next day, for a today without any. */
   tomorrow?: Plan;
+  /** This day is on screen because today is over. */
+  todayDone: boolean;
   pick: string | null;
   onPick: (key: string) => void;
   now: Date;
@@ -341,6 +351,7 @@ function OneDay({
           <Picked
             plan={picked}
             isToday={day.isToday}
+            todayDone={todayDone}
             now={now}
             course={courses.find((c) => c.id === picked.courseId)}
             onPickCourse={onPickCourse}
@@ -417,12 +428,14 @@ function Name({ lines, size, width }: { lines: string[]; size: number; width: nu
 function Picked({
   plan,
   isToday,
+  todayDone,
   now,
   course,
   onPickCourse,
 }: {
   plan: Plan;
   isToday: boolean;
+  todayDone: boolean;
   now: Date;
   course?: CourseListItem;
   onPickCourse: (course: CourseListItem) => void;
@@ -448,7 +461,11 @@ function Picked({
         </Link>
       );
   }
-  const left = isToday && !plan.allDay ? timeLeft(plan, kstMinuteOfDay(now)) : null;
+  const left = todayDone
+    ? "오늘 일정은 끝났어요"
+    : isToday && !plan.allDay
+      ? timeLeft(plan, kstMinuteOfDay(now))
+      : null;
   return (
     <>
       {/* Only the name is live: the countdown below changes every minute. */}

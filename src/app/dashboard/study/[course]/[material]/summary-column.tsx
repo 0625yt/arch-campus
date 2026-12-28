@@ -59,7 +59,7 @@ export function SummaryPane({
 
   return (
     <div className={className}>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-2 print:hidden">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
         <fieldset className={`${plain.segments} mb-0!`}>
           <legend className="sr-only">요약 보기</legend>
           {(["full", "core"] as const).map((option) => (
@@ -69,7 +69,6 @@ export function SummaryPane({
               aria-pressed={view === option}
               onClick={() => {
                 setView(option);
-                if (option === "core" && !error) void requestCore();
               }}
             >
               {option === "full" ? "전체 요약" : "핵심 요약"}
@@ -79,14 +78,7 @@ export function SummaryPane({
         {(view === "full" || core) && <DownloadSummaryButton filename={`${materialTitle} 요약`} />}
       </div>
       {view === "full" ? (
-        <>
-          {!core && (
-            <p className="mb-4 text-[16px] text-sub print:hidden">
-              핵심 요약은 처음 선택할 때 AI가 한 번 정리하고 저장해요.
-            </p>
-          )}
-          <SummaryColumn summary={summary} onPageClick={onPageClick} materialId={materialId} />
-        </>
+        <SummaryColumn summary={summary} onPageClick={onPageClick} materialId={materialId} />
       ) : core ? (
         <CoreSummaryArticle
           core={core}
@@ -104,7 +96,7 @@ export function SummaryPane({
             <>
               <p className="text-sm text-[var(--color-apple-muted)]">
                 주요 개념이 어떻게 이어지는지 쉬운 문장으로 정리해요. 처음 만들 때 AI를 한 번
-                사용해요.
+                사용하고 저장해요.
               </p>
               {error && (
                 <p role="alert" className="mt-3 text-sm text-[var(--color-urgent-strong)]">

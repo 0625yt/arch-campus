@@ -33,8 +33,9 @@ const NAV = [
 ] as const;
 
 const SECTION_ALIASES: Record<string, readonly string[]> = {
-  "/dashboard": ["/dashboard/today", "/dashboard/chat", "/dashboard/grades"],
+  "/dashboard": ["/dashboard/today", "/dashboard/grades"],
   "/dashboard/review": ["/dashboard/quiz"],
+  "/dashboard/tools": ["/dashboard/chat"],
 };
 
 export function isNavActive(pathname: string, href: string) {
