@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearDraft, type QuizDraft, readDraft, writeDraft } from "./quiz-draft";
+import { clearDraft, draftForQuestions, type QuizDraft, readDraft, writeDraft } from "./quiz-draft";
 
 const DAY = 86_400_000;
 const KEY = "arch-quiz-draft:q1";
@@ -72,5 +72,32 @@ describe("quiz draft", () => {
     });
     expect(() => writeDraft(KEY, draft)).not.toThrow();
     expect(readDraft(KEY, true)).toBeNull();
+  });
+});
+
+describe("a review pile that got smaller", () => {
+  const saved: QuizDraft = {
+    ...draft,
+    answers: { 1: "A", 2: "B" },
+    stepResults: { 1: { correct: true } },
+    stepIndex: 1,
+    attemptId: "attempt",
+  };
+
+  it("keeps the answer picked for a question still in the pile", () => {
+    expect(draftForQuestions(saved, [2, 3])).toMatchObject({
+      answers: { 2: "B" },
+      stepResults: {},
+      stepIndex: 0,
+      attemptId: null,
+    });
+  });
+
+  it("carries the attempt on when a graded question is still there", () => {
+    expect(draftForQuestions(saved, [1, 2])).toMatchObject({ stepIndex: 1, attemptId: "attempt" });
+  });
+
+  it("starts fresh when nothing of the draft is left", () => {
+    expect(draftForQuestions(saved, [3, 4])).toBeNull();
   });
 });

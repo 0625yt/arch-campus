@@ -32,7 +32,7 @@ import { archButton } from "@/lib/course-arch";
 import type { QuizSolveView } from "@/lib/data/quizzes";
 import { itemFigure } from "@/lib/exam-paper/view";
 import { isImeComposing } from "@/lib/ime";
-import { clearDraft, readDraft as readStoredDraft, writeDraft } from "@/lib/quiz-draft";
+import { clearDraft, draftForQuestions, readDraft, writeDraft } from "@/lib/quiz-draft";
 import styles from "./quiz.module.css";
 import { choiceLabel, QuizResultView, type ResultQuestion } from "./quiz-result-view";
 
@@ -152,9 +152,9 @@ export function QuizSolver({
       quiz={quiz}
       scope={scope}
       practiceNotes={practiceNotes}
-      draftKey={scopeKey}
+      draftKey={draftKey}
       onRestart={() => {
-        clearDraft(scopeKey);
+        clearDraft(draftKey);
         setRestarts((count) => count + 1);
       }}
       continueHref={continueHref}
@@ -173,7 +173,16 @@ function QuizSession({
   onRestart,
 }: SolverProps & { draftKey: string; onRestart: () => void }) {
   const router = useRouter();
-  const [draft] = useState(() => readStoredDraft<StepGradeResult>(draftKey, scope === "quiz"));
+  const [draft] = useState(() => {
+    const saved = readDraft<StepGradeResult>(draftKey, scope === "quiz");
+    // A review pile shrinks as its questions are answered: keep what belongs to the rest.
+    return saved && scope !== "quiz"
+      ? draftForQuestions(
+          saved,
+          quiz.questions.map((question) => question.id),
+        )
+      : saved;
+  });
   const resumed = draft !== null && Object.keys(draft.answers).length > 0;
   const [restartDialogOpen, setRestartDialogOpen] = useState(false);
   const [mode, setMode] = useState<SolveMode>(
@@ -1659,7 +1668,7 @@ function ResultSection({
     <QuizResultView
       title={`${quiz.title} 점수`}
       score={result.score}
-      total={result.total}
+      total={merged.length || result.total}
       questions={merged}
       watermark={result.watermark}
       materialId={quiz.materialId}

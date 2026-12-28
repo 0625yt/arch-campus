@@ -77,3 +77,30 @@ export function clearDraft(key: string): void {
     // Blocked storage has nothing to clear.
   }
 }
+
+/**
+ * The part of a draft that belongs to these questions, opened at the first one not graded
+ * yet, or null when nothing of it is left. The attempt carries on only when one of its
+ * graded answers is still here, so finished questions do not join the next result.
+ */
+export function draftForQuestions<Grade>(
+  draft: QuizDraft<Grade>,
+  questionIds: number[],
+): QuizDraft<Grade> | null {
+  const ids = new Set(questionIds.map(String));
+  const only = <T>(record: Record<number, T> | undefined): Record<number, T> =>
+    Object.fromEntries(Object.entries(record ?? {}).filter(([id]) => ids.has(id)));
+  const answers = only(draft.answers);
+  if (Object.keys(answers).length === 0) return null;
+  const stepResults = only(draft.stepResults);
+  const next = questionIds.findIndex((id) => !(id in stepResults));
+  return {
+    ...draft,
+    answers,
+    flagged: only(draft.flagged),
+    shownHints: only(draft.shownHints),
+    stepResults,
+    stepIndex: next === -1 ? questionIds.length - 1 : next,
+    attemptId: Object.keys(stepResults).length > 0 ? draft.attemptId : null,
+  };
+}

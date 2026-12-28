@@ -159,8 +159,13 @@ describe("today's share of a backlog", () => {
         new Map(),
         now,
       ).held;
+    // Asked as memory cards: first missed today, waiting for its twin since before, graduated.
     expect(heldWith({ stage: "retry", misses: 1 })).toBe(1);
-    expect(heldWith({ stage: "twin", misses: 1 })).toBe(0);
+    expect(heldWith({ stage: "twin", dueAt: "2026-12-25T15:00:00.000Z" })).toBe(1);
+    expect(heldWith({ stage: "graduated", dueAt: past })).toBe(1);
+    // Asked by the loop today: right moves to the twin in 4 days, wrong to tomorrow.
+    expect(heldWith({ stage: "twin", dueAt: "2026-12-26T15:00:00.000Z" })).toBe(0);
+    expect(heldWith({ stage: "retry", misses: 2, dueAt: "2026-12-23T15:00:00.000Z" })).toBe(0);
   });
 
   it("deals the oldest first", () => {

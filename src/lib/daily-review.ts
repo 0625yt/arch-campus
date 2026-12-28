@@ -3,8 +3,10 @@ import {
   buildTodaySession,
   type ExamFocus,
   inExamRange,
+  kstDayStart,
   type LoopBlock,
   type LoopItemView,
+  TWIN_DELAY_DAYS,
 } from "@/lib/wrong-loop";
 
 /**
@@ -65,9 +67,17 @@ export function pickTodaysCards<T extends DueCard>(
   );
   const answeredToday = cards.filter((card) => {
     if (!card.lastReviewAt || Date.parse(card.lastReviewAt) < startOfToday) return false;
-    // A question the loop asked does not count, but one first missed today was a memory card.
+    // A retry answered in the loop today does not count. Its step then starts either at the
+    // twin (right) or again tomorrow (missed). Any other card was asked as a memory card,
+    // also one whose loop is waiting or done, or opened today by its first miss.
     const item = loopByQuestion.get(questionKey(card.quizId, card.questionId));
-    return !item || (item.stage === "retry" && item.misses === 1 && Date.parse(item.dueAt) > now);
+    if (!item) return true;
+    const dueAt = Date.parse(item.dueAt);
+    const today = new Date(now);
+    if (item.stage === "twin") return dueAt !== Date.parse(kstDayStart(today, TWIN_DELAY_DAYS));
+    if (item.stage === "retry")
+      return item.misses === 1 || dueAt !== Date.parse(kstDayStart(today, 1));
+    return true;
   }).length;
   const due = cards.filter(
     (card) =>
