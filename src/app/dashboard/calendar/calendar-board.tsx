@@ -1007,11 +1007,11 @@ export function CalendarBoard({
         <div className="mt-1 flex items-center gap-2 sm:mt-3 sm:flex-wrap sm:justify-between lg:gap-3">
           <ScaleToggle scale={scale} onChange={setScale} />
           {/* One row on a wide screen, so the whole month fits under it. */}
-          <div className="order-last hidden basis-full sm:block lg:order-none lg:min-w-0 lg:flex-1 lg:basis-0">
-            <AiEntryCard onOpen={openTextEntry} />
-          </div>
-          <div className="hidden sm:block">
+          <div className="hidden sm:block lg:order-last">
             <LayerFilters selected={layers} all={allLayers} onChange={updateLayers} />
+          </div>
+          <div className="hidden basis-full sm:block lg:min-w-0 lg:flex-1 lg:basis-0">
+            <AiEntryCard onOpen={openTextEntry} />
           </div>
           <button
             type="button"

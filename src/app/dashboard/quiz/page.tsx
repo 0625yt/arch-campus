@@ -64,28 +64,36 @@ export default async function QuizIndexPage({
   const withoutCourse = !examCourse && requestedCourse === UNASSIGNED;
   const selectedCourse = withoutCourse ? null : requestedCourseFolder?.id;
   const currentTerm = inferAcademicTerm();
-  const termKey = requestedCourseFolder
+  const currentKey = academicTermKey(currentTerm.year, currentTerm.term);
+  const askedTerm =
+    requestedTerm === ALL || requestedTerm === PERSONAL || parseAcademicTermKey(requestedTerm)
+      ? requestedTerm
+      : undefined;
+  /** Quizzes without a term are shown with the current one, so a new quiz never goes missing. */
+  const holds = (key: string, courseTerm: string) =>
+    key === ALL || key === courseTerm || (key === currentKey && courseTerm === PERSONAL);
+  const folderTerm = requestedCourseFolder
     ? termOf(requestedCourseFolder)
-    : withoutCourse || requestedTerm === PERSONAL
+    : withoutCourse
       ? PERSONAL
-      : requestedTerm === ALL || examCourse
-        ? ALL
-        : requestedTerm && parseAcademicTermKey(requestedTerm)
-          ? requestedTerm
-          : openingTerm();
+      : null;
+  const termKey = folderTerm
+    ? askedTerm && holds(askedTerm, folderTerm)
+      ? askedTerm
+      : folderTerm
+    : (askedTerm ?? (examCourse ? ALL : openingTerm()));
 
   /** This term's quizzes come first. Before it has any, the latest term that does. */
   function openingTerm() {
-    const current = academicTermKey(currentTerm.year, currentTerm.term);
     const made = courses.filter((course) => course.count > 0);
-    if (made.some((course) => termOf(course) === current)) return current;
+    if (unassignedCount > 0 || made.some((course) => holds(currentKey, termOf(course))))
+      return currentKey;
     const [latest] = made
       .flatMap(({ semesterYear, semesterTerm }) =>
         semesterYear && semesterTerm ? [{ year: semesterYear, term: semesterTerm }] : [],
       )
       .sort(compareAcademicTerms);
-    if (latest) return academicTermKey(latest.year, latest.term);
-    return made.length || unassignedCount ? PERSONAL : current;
+    return latest ? academicTermKey(latest.year, latest.term) : currentKey;
   }
 
   const selectedTerm = parseAcademicTermKey(termKey);
@@ -104,14 +112,14 @@ export default async function QuizIndexPage({
       ? "학기 미지정"
       : null;
   // The chips over the list: every course of the term that has quizzes, and the one in the link.
-  const inTerm = (key: string) => termKey === ALL || key === termKey;
   const folders = [
     ...courses
       .filter(
-        (course) => inTerm(termOf(course)) && (course.count > 0 || course.id === selectedCourse),
+        (course) =>
+          holds(termKey, termOf(course)) && (course.count > 0 || course.id === selectedCourse),
       )
       .map(({ id, name, count }) => ({ key: id, id: id as string | null, name, count })),
-    ...(inTerm(PERSONAL) && (unassignedCount > 0 || withoutCourse)
+    ...(holds(termKey, PERSONAL) && (unassignedCount > 0 || withoutCourse)
       ? [{ key: UNASSIGNED, id: null, name: "과목 미지정", count: unassignedCount }]
       : []),
   ];
@@ -227,7 +235,7 @@ export default async function QuizIndexPage({
         </p>
       ) : (
         <section className="mt-5 sm:mt-7" aria-label="문제 목록">
-          {folders.length > 1 && (
+          {(folders.length > 1 || courseKey) && (
             <nav aria-label="과목" className="-mx-5 mb-4 sm:mx-0">
               <ul className="flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden">
                 {[{ key: undefined, name: "모든 과목" }, ...folders].map(({ key, name }) => (

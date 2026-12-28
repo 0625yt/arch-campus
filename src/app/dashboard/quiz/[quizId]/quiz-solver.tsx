@@ -1087,8 +1087,9 @@ function SolveSection({
 
           {showingHint && (
             <div
+              ref={bringIntoView}
               role="status"
-              className="mt-4 rounded-[20px] bg-group px-5 py-4 text-[15px] leading-[1.6] text-[var(--color-apple-ink)]"
+              className="mt-4 scroll-mb-[96px] rounded-[20px] bg-group px-5 py-4 text-[15px] leading-[1.6] text-[var(--color-apple-ink)]"
             >
               <span className="mr-1.5 wght-620">힌트</span>
               {currentQuestion.hint}
@@ -1688,6 +1689,11 @@ function StepMinimapMobile({
       )}
     </div>
   );
+}
+
+/** A ref that keeps one identity, so the clock's renders never move the page again. */
+function bringIntoView(node: HTMLElement | null) {
+  node?.scrollIntoView({ block: "nearest" });
 }
 
 function isAnswered(question: QuizSolveView["questions"][number], value?: string): boolean {

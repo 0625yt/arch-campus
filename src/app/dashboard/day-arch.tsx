@@ -197,7 +197,11 @@ export function DayArch({
           tomorrow={day.isToday ? week[week.indexOf(day) + 1]?.plans[0] : undefined}
           todayDone={!dayKey && day === ahead}
           pick={pick}
-          onPick={setPick}
+          onPick={(key) => {
+            setPick(key);
+            // The day that opened by itself stays once it is touched.
+            if (day === ahead) setDayKey(day.key);
+          }}
           now={now}
           courses={courses}
           onPickCourse={onPickCourse}
