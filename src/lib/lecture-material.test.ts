@@ -1,5 +1,10 @@
 import { expect, it } from "vitest";
-import { lectureMaterialText, lecturePageStart, quoteTime } from "./lecture-material";
+import {
+  isLectureText,
+  lectureMaterialText,
+  lecturePageStart,
+  quoteTime,
+} from "./lecture-material";
 import { announcementEventIds, lectureNotesText } from "./lecture-notes-text";
 import { joinNotices, type LectureNotes } from "./lecture-recording";
 
@@ -21,6 +26,8 @@ it("turns two minutes of class into one page and back", () => {
   expect(fullText).toContain("=== Page 1 ===\n[수업 00:00~02:00]\n오늘은");
   expect(fullText).toContain("[수업 06:00~06:40]");
   expect(pageCount).toBe(4);
+  expect(isLectureText(fullText)).toBe(true);
+  expect(isLectureText("=== Page 1 ===\n강의 자료")).toBe(false);
   expect(lecturePageStart(4)).toBe(360);
 });
 

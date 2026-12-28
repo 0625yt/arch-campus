@@ -95,8 +95,7 @@ export function LectureStudy({
         count: QUESTIONS,
         difficulty: "보통",
         kinds: ["multiple-choice", "short-answer"],
-        intentNote:
-          "교수님이 시험에 나온다고 했거나 여러 번 강조한 내용을 먼저 문제로 내 주세요. 문제에서는 “자료” 대신 “수업”이라고 써 주세요.",
+        intentNote: "교수님이 시험에 나온다고 했거나 여러 번 강조한 내용을 먼저 문제로 내 주세요.",
       };
       if (ownAi.active) {
         const task = await startOwnAiTask({

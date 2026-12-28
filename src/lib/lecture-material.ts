@@ -38,6 +38,11 @@ export function lectureMaterialText(segments: TranscriptSegmentT[]): {
   };
 }
 
+/** Whether this text was made by `lectureMaterialText`. */
+export function isLectureText(fullText: string): boolean {
+  return /^=== Page \d+ ===\n\[수업 /.test(fullText);
+}
+
 const compact = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
 /** When a quoted sentence was said; the start of its page when the words are not found. */
