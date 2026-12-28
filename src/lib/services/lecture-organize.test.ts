@@ -104,3 +104,34 @@ it("keeps both halves when every part comes back with a full list of topics", as
   for (const name of ["첫 절반", "둘째 절반", "뒤"])
     expect(titles.some((title) => title.startsWith(name))).toBe(true);
 });
+
+it("keeps the notes when the model returns one list too long or one broken item", async () => {
+  const base = answer("요약");
+  const concepts = Array.from({ length: 45 }, (_, i) => ({
+    term: `개념 ${i}`,
+    explanation: i === 0 ? "가".repeat(900) : "설명",
+    at: i * 60 + 0.5,
+  }));
+  const text = JSON.stringify({
+    ...JSON.parse(base.text),
+    keyConcepts: [...concepts, { term: "시각이 없는 개념" }],
+    reviewQuestions: null,
+  });
+  mocks.generate.mockResolvedValue({ ...base, text });
+  const { notes, failed } = await organizeLectureNotes({
+    ownerId: "owner",
+    recordingId: "recording",
+    courseId: null,
+    title: "강의",
+    durationSeconds: 3600,
+    segments: segments.slice(0, 60),
+    bookmarks: [],
+    linkedMaterialIds: [],
+    signal: new AbortController().signal,
+  });
+  expect(failed).toBe(false);
+  expect(notes.keyConcepts).toHaveLength(30);
+  expect(notes.keyConcepts[0].explanation).toHaveLength(400);
+  // The end of the class is still there, not only its first thirty concepts.
+  expect(notes.keyConcepts.at(-1)?.at).toBeGreaterThan(40 * 60);
+});

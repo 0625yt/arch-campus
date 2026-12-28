@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { logServerError } from "@/lib/server-log";
 import "server-only";
 import { APICallError } from "ai";
@@ -49,6 +50,7 @@ import {
   parseTranscriptLines,
   rankMaterialsForLecture,
   readAudioRetentionDays,
+  readLectureNotes,
   splitMaterialPages,
   splitTranscript,
   stripSectionTags,
@@ -457,7 +459,7 @@ export async function organizeLectureNotes(opts: {
       const costUsd = estimateCost(result.usage, result.modelId);
       let notes: LectureNotes | null = null;
       try {
-        notes = groundLectureNotes(parseModelJson(LectureNotesModel, result.text), {
+        notes = groundLectureNotes(readLectureNotes(parseModelJson(z.unknown(), result.text)), {
           segments: opts.segments,
           durationSeconds: opts.durationSeconds,
           materials,

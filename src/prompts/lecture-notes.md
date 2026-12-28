@@ -10,7 +10,7 @@
 
 - `summary`: 강의 전체 핵심 3줄. 각 줄은 한 문장.
 - `keyConcepts`: 강의에서 설명한 핵심 개념과 설명, 처음 설명한 시각(`at`, 초).
-- `sections`: 강의를 주제 흐름대로 나눈 구간. `start`(초), 제목, 구간 요약.
+- `sections`: 강의를 주제 흐름대로 나눈 구간. `start`(초), 제목, 구간 요약. 시험이나 과제를 알린 구간이면 날짜, 시각, 장소, 범위, 마감을 받아쓰기의 값 그대로 요약에 적는다.
   - `materialRefs`: 그 구간이 다룬 강의자료 위치. `material`은 key, `page`는 `[p.N]`의 N. 자료 본문에서 같은 내용을 실제로 찾은 경우에만 넣는다.
   - `coverage`: 자료에 그대로 있으면 `in-material`, 일부만 있으면 `partly`, 자료에 없으면 `not-in-material`.
 - `emphasis`: 교수님이 강조한 포인트. `quote`에는 받아쓰기의 해당 문장을 **글자 그대로** 옮긴다. `reason`은 시험 언급 `exam`, "중요하다" 같은 명시 강조 `explicit`, 여러 번 반복 `repeated`, 학생이 누른 표시 `bookmark`. `point`에는 학생이 기억할 내용을 한 문장으로 쓴다.
