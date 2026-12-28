@@ -1089,7 +1089,7 @@ function SolveSection({
             <div
               ref={bringIntoView}
               role="status"
-              className="mt-4 scroll-mb-[96px] rounded-[20px] bg-group px-5 py-4 text-[15px] leading-[1.6] text-[var(--color-apple-ink)]"
+              className="mt-4 scroll-mb-[180px] md:scroll-mb-[96px] rounded-[20px] bg-group px-5 py-4 text-[15px] leading-[1.6] text-[var(--color-apple-ink)]"
             >
               <span className="mr-1.5 wght-620">힌트</span>
               {currentQuestion.hint}
@@ -1099,7 +1099,10 @@ function SolveSection({
           {/* 채점 결과 — 확인 후에만 등장. correct·answer·explanation·evidence를 한 카드에. */}
           {isReviewing && currentGraded && (
             <>
-              <div id={`grade-feedback-${currentQuestion.id}`} className="scroll-mb-[96px]">
+              <div
+                id={`grade-feedback-${currentQuestion.id}`}
+                className="scroll-mb-[180px] md:scroll-mb-[96px]"
+              >
                 <GradeFeedback
                   graded={currentGraded}
                   choices={

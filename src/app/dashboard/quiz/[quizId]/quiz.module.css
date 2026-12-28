@@ -55,7 +55,7 @@
   gap: 12px;
   min-height: 56px;
   /* Focus and jumps stop above the action row that stays at the bottom. */
-  scroll-margin-bottom: 96px;
+  scroll-margin-bottom: 180px;
   padding: 16px 20px;
   border-radius: 20px;
   background: var(--color-group);
