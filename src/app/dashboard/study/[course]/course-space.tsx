@@ -149,7 +149,9 @@ function NowCard({
           : recentMaterial
             ? flow.cta === "문제 만들기"
               ? { href: `/dashboard/quiz?material=${recentMaterial.id}`, label: "문제 만들기" }
-              : { href: materialHref(recentMaterial.id), label: "이어 보기" }
+              : flow.cta === "문제 풀기"
+                ? { href: flow.href, label: flow.cta }
+                : { href: materialHref(recentMaterial.id), label: "이어 보기" }
             : { href: "#upload-zone", label: "자료 넣기" };
   const secondary =
     safety.wrongCount > 0 && primary.href !== reviewHref

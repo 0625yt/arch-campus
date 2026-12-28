@@ -25,6 +25,7 @@ const GradedResultSchema = z.object({
   llmPromoted: z.boolean().optional(),
   llmGraded: z.boolean().optional(),
   gradingSkipped: z.boolean().optional(),
+  unsure: z.boolean().optional(),
   selfAssessment: z
     .object({
       accepted: z.boolean(),
@@ -60,6 +61,17 @@ export function mergeAttemptResults(
   for (const result of existing) byId.set(result.questionId, result);
   for (const result of incoming) byId.set(result.questionId, { ...result, gradedAt });
   return [...byId.values()];
+}
+
+/**
+ * One solving session counts the first judged answer of each question: the correct answer is on
+ * screen from then on, so answering again is practice. An answer no one judged can be replaced.
+ */
+export function withoutRepeats(existing: GradedResult[], incoming: GradedResult[]): GradedResult[] {
+  const judged = new Set(
+    existing.filter((result) => !result.gradingSkipped).map((result) => result.questionId),
+  );
+  return incoming.filter((result) => !judged.has(result.questionId));
 }
 
 /** 레거시 부분 풀이의 저장 total이 전체 문제 수로 남은 경우 결과 배열을 단일 진실로 보정한다. */

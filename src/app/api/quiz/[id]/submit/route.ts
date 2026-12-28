@@ -48,6 +48,8 @@ const SubmitBody = z
       }),
     /** grade-one이 만든 진행 attempt — 같은 attempt를 마감해 중복 INSERT 방지. */
     attemptId: z.string().uuid().optional(),
+    /** 풀면서 "헷갈리면 표시"를 누른 문제. */
+    unsureIds: z.array(z.number().int()).max(50).optional(),
     durationMs: z.number().int().nonnegative().optional(),
     mode: z.literal("exam").optional(),
     submissionId: z.string().uuid().optional(),
@@ -198,13 +200,16 @@ export async function POST(
   }
 
   // grade-one에서 이미 판정한 똑같은 답은 그대로 재사용한다. 마지막 제출 때 AI를 다시
-  // 호출해 같은 답의 정오가 뒤바뀌는 일을 막고, 바꿔 쓴 답만 새로 채점한다.
+  // 호출해 같은 답의 정오가 뒤바뀌는 일을 막고, 아직 판정하지 못한 답만 새로 채점한다.
   const existingById = new Map((existing ?? []).map((result) => [result.questionId, result]));
   const answerById = new Map(body.answers.map((answer) => [answer.questionId, answer]));
   const questionsToGrade = questions.filter((question) => {
     const answer = answerById.get(question.id);
     if (!answer) return body.mode === "exam";
-    return existingById.get(question.id)?.submitted !== submittedValue(answer);
+    const judged = existingById.get(question.id);
+    // The first judged answer counts, so a later one is not graded again.
+    if (judged && !judged.gradingSkipped) return false;
+    return judged?.submitted !== submittedValue(answer);
   });
   const answersToGrade = questionsToGrade
     .map((question) => answerById.get(question.id))
@@ -227,10 +232,14 @@ export async function POST(
 
   // grade-one이 만든 attempt를 마감(UPSERT) — 새 INSERT 안 함(중복 attempt 방지).
   // 이번 제출분을 기존 누적 results에 병합하고, 마감된 전체 results를 받아 결과 화면에 쓴다.
+  const unsureIds = new Set(body.unsureIds);
   const saved = await upsertAttemptResults({
     ownerId,
     quizId,
-    newResults: graded.results,
+    newResults: graded.results.map((result) => ({
+      ...result,
+      unsure: unsureIds.has(result.questionId) || undefined,
+    })),
     attemptId: body.attemptId ?? null,
     submissionId: body.submissionId,
     durationMs: body.durationMs ?? null,
@@ -276,6 +285,7 @@ export async function POST(
         .map((result) => ({
           questionId: result.questionId,
           correct: result.correct || result.selfAssessment?.accepted === true,
+          unsure: result.unsure,
         })),
       since: new Date(Date.now() - (body.durationMs ?? 0) - 60_000),
     }).catch(() => console.error("[submit] review auto-rate failed"));
@@ -312,6 +322,8 @@ function submitResponse(
       llmGraded: r.llmGraded,
       partial: r.partial,
       whyWrong: r.whyWrong,
+      unsure: r.unsure,
+      selfAssessment: r.selfAssessment,
       ...solutionExtras(byId.get(r.questionId)),
     })),
     watermark,

@@ -45,7 +45,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
           const all = await getAttemptResults(scope);
           return all ? { score: all.filter((r) => r.correct).length, total: all.length } : null;
         })()
-      : await upsertAttemptResults({ ...scope, newResults: [result] });
+      : await upsertAttemptResults({ ...scope, newResults: [result], revise: true });
   if (!stored)
     return NextResponse.json({ error: "채점 변경을 저장하지 못했어요" }, { status: 500 });
   if (quiz.data?.mode !== "extracted")

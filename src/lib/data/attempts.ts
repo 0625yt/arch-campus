@@ -8,6 +8,7 @@ import {
   mergeAttemptResults,
   parseAttemptResults,
   reconcileAttemptTotals,
+  withoutRepeats,
 } from "@/lib/attempt-results";
 import { pastReviewQuestion } from "@/lib/past-exam-progress";
 import { ExamExtractedQuestion, QuizQuestion } from "@/lib/schemas";
@@ -54,6 +55,8 @@ export async function upsertAttemptResults(opts: {
   attemptId?: string | null;
   submissionId?: string;
   durationMs?: number | null;
+  /** Changes the verdict on answers already stored ("accept my answer"), not a new answer. */
+  revise?: boolean;
 }): Promise<{
   attemptId: string;
   score: number;
@@ -80,10 +83,11 @@ export async function upsertAttemptResults(opts: {
       // below would then overwrite every earlier answer in this attempt.
       if (readError || !row) return null;
 
-      // 2) questionId 기준 병합 — 같은 문제를 다시 풀면 최신 결과로 교체.
+      // 2) questionId 기준 병합 — 이미 채점된 문제는 처음 답이 남는다. 단 자기 채점은 그 답의 판정을 바꾼다.
+      const existing = parseAttemptResults(row.results);
       const merged = mergeAttemptResults(
-        parseAttemptResults(row.results),
-        opts.newResults,
+        existing,
+        opts.revise ? opts.newResults : withoutRepeats(existing, opts.newResults),
         new Date().toISOString(),
       );
       // total은 "실제 채점된 문제 수" — 부분 풀이(2문제만)도 "2문제 중 1개"로 정확하게.
@@ -219,6 +223,7 @@ export interface AttemptSummary {
     whyWrong?: string;
     llmPromoted?: boolean;
     llmGraded?: boolean;
+    unsure?: boolean;
     selfAssessment?: GradedResult["selfAssessment"];
   }>;
 }
@@ -295,6 +300,7 @@ export async function getAttemptSummary(opts: {
           whyWrong: r?.whyWrong,
           llmPromoted: r?.llmPromoted,
           llmGraded: r?.llmGraded,
+          unsure: r?.unsure,
           selfAssessment: r?.selfAssessment,
         };
       }),

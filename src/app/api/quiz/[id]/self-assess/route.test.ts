@@ -68,6 +68,7 @@ it("changes only the stored graded answer and retains the automatic verdict", as
   expect(mocks.save).toHaveBeenCalledWith(
     expect.objectContaining({
       ownerId: "owner-a",
+      revise: true,
       quizId: "quiz-a",
       attemptId,
       newResults: [

@@ -4,6 +4,8 @@ export interface CourseStepInput {
   materials: number;
   summarized: number;
   quizzes: number;
+  /** Quizzes with no answer yet. */
+  unsolved?: number;
   dueCards: number;
   retention: number | null;
 }
@@ -53,6 +55,11 @@ export function deriveCourseSteps(courseId: string, p: CourseStepInput): CourseN
     next = `오늘 복습할 카드 ${p.dueCards}장`;
     cta = "복습하기";
     href = `/dashboard/review?course=${courseId}`;
+  } else if (p.unsolved) {
+    now = 2;
+    next = `아직 안 푼 문제 ${p.unsolved}세트`;
+    cta = "문제 풀기";
+    href = `/dashboard/quiz?course=${courseId}`;
   } else {
     now = 4;
     next = "오늘 할 공부를 모두 마쳤어요";

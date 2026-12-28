@@ -1,9 +1,12 @@
 import "server-only";
+import { pickTodaysCards } from "@/lib/daily-review";
 import { type ReviewRating, type StoredReviewCard, scheduleReview } from "@/lib/fsrs";
 import { addDaysToDateKey, kstDateKey, kstDateKeyToIso } from "@/lib/kst";
 import { type MemorySummary, summarizeMemory } from "@/lib/memory-curve";
 import { getAdminSupabase } from "@/lib/supabase/admin";
+import type { ExamFocus } from "@/lib/wrong-loop";
 import { getExtractedExam, getQuizForSolving } from "./quizzes";
+import { getExamFocus, listLoopItems } from "./wrong-loop";
 
 interface ReviewCardRow {
   id: string;
@@ -44,9 +47,10 @@ export function firstReviewDays(questionId: number, correct: boolean): number {
 export async function ensureReviewCards(opts: {
   ownerId: string;
   quizId: string;
-  results: Array<{ questionId: number; correct: boolean }>;
+  results: Array<{ questionId: number; correct: boolean; unsure?: boolean }>;
 }) {
-  const correctById = new Map(opts.results.map((r) => [r.questionId, r.correct]));
+  // Right but unsure is not known yet: it comes back tomorrow like a miss.
+  const correctById = new Map(opts.results.map((r) => [r.questionId, r.correct && !r.unsure]));
   if (correctById.size === 0) return;
   const admin = getAdminSupabase();
   // Never today: the student has just seen the answer, so asking again would test recall of
@@ -144,26 +148,28 @@ export async function rateReviewCard(opts: {
 
 /**
  * A review session moves its due cards on by itself: a card answered in "오늘 복습" that the
- * student did not rate gets "보통" when right and "다시" when wrong. Without this a finished
+ * student did not rate gets "보통" when right ("어려움" when marked unsure) and "다시" when wrong. Without this a finished
  * card would stay due and come straight back. Cards rated by hand during the session
  * (reviewed at or after `since`) and cards not due are left alone. Returns how many moved.
  */
 export async function rateUnratedDueCards(opts: {
   ownerId: string;
   quizId: string;
-  results: Array<{ questionId: number; correct: boolean }>;
+  results: Array<{ questionId: number; correct: boolean; unsure?: boolean }>;
   since: Date;
   now?: Date;
 }): Promise<number> {
   const now = opts.now ?? new Date();
-  const correctById = new Map(opts.results.map((result) => [result.questionId, result.correct]));
-  if (correctById.size === 0) return 0;
+  const ratingById = new Map<number, ReviewRating>(
+    opts.results.map((r) => [r.questionId, r.correct ? (r.unsure ? 2 : 3) : 1]),
+  );
+  if (ratingById.size === 0) return 0;
   const { data, error } = await getAdminSupabase()
     .from("review_cards")
     .select("question_id, due_at, last_review_at")
     .eq("owner_id", opts.ownerId)
     .eq("quiz_id", opts.quizId)
-    .in("question_id", [...correctById.keys()]);
+    .in("question_id", [...ratingById.keys()]);
   if (error) {
     console.error("[reviews] auto-rate read failed");
     return 0;
@@ -179,7 +185,7 @@ export async function rateUnratedDueCards(opts: {
         ownerId: opts.ownerId,
         quizId: opts.quizId,
         questionId: card.question_id,
-        rating: correctById.get(card.question_id) ? 3 : 1,
+        rating: ratingById.get(card.question_id) ?? 1,
         reviewedAt: now,
         questionChecked: true,
         onlyIfDue: true,
@@ -280,17 +286,21 @@ export async function getCourseMemory(
 ): Promise<MemorySummary> {
   const empty: MemorySummary = { courses: [], totalCards: 0, totalDue: 0 };
   const admin = getAdminSupabase();
-  const { data: cards, error } = await admin
-    .from("review_cards")
-    .select("quiz_id, due_at, stability, last_review_at")
-    .eq("owner_id", ownerId)
-    .order("due_at", { ascending: true })
-    .limit(5000);
+  const [{ data: cards, error }, loopItems, examFocus] = await Promise.all([
+    admin
+      .from("review_cards")
+      .select("quiz_id, question_id, due_at, stability, last_review_at")
+      .eq("owner_id", ownerId)
+      .order("due_at", { ascending: true })
+      .limit(5000),
+    listLoopItems(ownerId),
+    getExamFocus(ownerId).catch((): ExamFocus => new Map()),
+  ]);
   if (error || !cards?.length) return empty;
   const quizIds = Array.from(new Set(cards.map((card) => card.quiz_id)));
   const { data: quizzes } = await admin
     .from("quizzes")
-    .select("id, course_id")
+    .select("id, course_id, material_id")
     .eq("owner_id", ownerId)
     .in("id", quizIds);
   const courseByQuiz = new Map<string, string>();
@@ -303,8 +313,20 @@ export async function getCourseMemory(
     .eq("owner_id", ownerId)
     .in("id", courseIds);
   const nameById = new Map((courses ?? []).map((course) => [course.id, course.name]));
+  // The same share of a backlog as "오늘 복습", so every screen names the same number.
+  const materialByQuiz = new Map((quizzes ?? []).map((quiz) => [quiz.id, quiz.material_id]));
+  const dueCards = cards.map((card) => ({
+    quizId: card.quiz_id,
+    quizTitle: "",
+    questionId: card.question_id,
+    courseId: courseByQuiz.get(card.quiz_id) ?? null,
+    materialId: materialByQuiz.get(card.quiz_id) ?? null,
+    dueAt: card.due_at,
+    lastReviewAt: card.last_review_at,
+  }));
+  const today = new Set(pickTodaysCards(loopItems, dueCards, examFocus, now.getTime()).cards);
   return summarizeMemory(
-    cards.flatMap((card) => {
+    cards.flatMap((card, index) => {
       const courseId = courseByQuiz.get(card.quiz_id);
       const courseName = courseId ? nameById.get(courseId) : undefined;
       return courseId && courseName
@@ -315,6 +337,7 @@ export async function getCourseMemory(
               dueAt: card.due_at,
               stability: card.stability,
               lastReviewAt: card.last_review_at,
+              held: !today.has(dueCards[index]),
             },
           ]
         : [];

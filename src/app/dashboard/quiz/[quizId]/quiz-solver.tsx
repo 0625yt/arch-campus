@@ -33,8 +33,10 @@ import type { QuizSolveView } from "@/lib/data/quizzes";
 import { itemFigure } from "@/lib/exam-paper/view";
 import { isImeComposing } from "@/lib/ime";
 import { clearDraft, draftForQuestions, readDraft, writeDraft } from "@/lib/quiz-draft";
+import { explainRequest } from "@/lib/quiz-question-text";
 import styles from "./quiz.module.css";
 import { choiceLabel, QuizResultView, type ResultQuestion } from "./quiz-result-view";
+import { QuizSourceActions } from "./quiz-source-actions";
 
 const BLUE = archButton("blue") as React.CSSProperties;
 
@@ -72,6 +74,8 @@ interface SubmitResult {
   partial?: PartialGrade;
   /** 단답형 오답일 때 내 답이 왜 틀렸는지. */
   whyWrong?: string;
+  /** "헷갈리면 표시"를 누르고 푼 문제. */
+  unsure?: boolean;
 }
 
 /**
@@ -92,6 +96,10 @@ interface StepGradeResult {
   llmPromoted?: boolean;
   llmGraded?: boolean;
   gradingSkipped?: boolean;
+  /** This question was already judged: whether the first answer, the one that counts, was right. */
+  countedCorrect?: boolean;
+  /** Whether the answer that counts was marked unsure. */
+  unsure?: boolean;
   selfAssessment?: import("@/lib/services/grade-quiz").GradedResult["selfAssessment"];
   partial?: PartialGrade;
   whyWrong?: string;
@@ -199,8 +207,10 @@ function QuizSession({
   const [result, setResult] = useState<SubmitOk | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [startedAt] = useState<number>(() => Date.now() - (draft?.elapsedMs ?? 0));
+  const [startedAt, setStartedAt] = useState<number>(() => Date.now() - (draft?.elapsedMs ?? 0));
   const [elapsedLabel, setElapsedLabel] = useState("0분");
+  /** What is left of the chosen limit; null without one or once it has run out. */
+  const [timeLeft, setTimeLeft] = useState<string | null>(null);
   // step-by-step에서 한 문제씩 즉시 채점한 결과를 모아둠. 서버의 같은 attempt에도
   // 동시에 누적돼 중간에 나가더라도 푼 문제의 결과가 사라지지 않는다.
   const [stepResults, setStepResults] = useState<Record<number, StepGradeResult>>(
@@ -215,6 +225,9 @@ function QuizSession({
   const resultRef = useRef<HTMLDivElement>(null);
   const [submissionId, setSubmissionId] = useState(draft?.submissionId);
   const [submitDialogOpen, setSubmitDialogOpen] = useState(false);
+  /** Exam mode only. null: no limit. */
+  const [limitMinutes, setLimitMinutes] = useState(draft?.limitMinutes ?? null);
+  const [timeUp, setTimeUp] = useState(false);
   const questionRefs = useRef<Record<number, HTMLElement | null>>({});
 
   // 진행상황을 이 기기에 자동 저장 — 탭을 닫았다 와도 복원.
@@ -224,17 +237,30 @@ function QuizSession({
       clearDraft(draftKey);
       return;
     }
-    writeDraft(draftKey, {
-      mode,
-      submissionId,
-      answers,
-      flagged,
-      shownHints,
-      stepResults,
-      stepIndex,
-      elapsedMs: Date.now() - startedAt,
-      attemptId,
-    });
+    const save = () =>
+      writeDraft(draftKey, {
+        mode,
+        submissionId,
+        answers,
+        flagged,
+        shownHints,
+        stepResults,
+        stepIndex,
+        elapsedMs: Date.now() - startedAt,
+        limitMinutes,
+        attemptId,
+      });
+    save();
+    // Reading a question changes no answer, so an exam saves its time as it passes. Otherwise a
+    // reload would hand it back.
+    if (mode !== "exam") return;
+    const timer = window.setInterval(save, 5000);
+    window.addEventListener("pagehide", save);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("pagehide", save);
+      save();
+    };
   }, [
     phase,
     draftKey,
@@ -246,6 +272,7 @@ function QuizSession({
     stepResults,
     stepIndex,
     startedAt,
+    limitMinutes,
     attemptId,
   ]);
 
@@ -255,11 +282,24 @@ function QuizSession({
 
   useEffect(() => {
     if (phase !== "solve") return;
-    const updateElapsed = () => setElapsedLabel(formatDuration(Date.now() - startedAt));
+    const limitMs = mode === "exam" && limitMinutes ? limitMinutes * 60_000 : null;
+    let announced = false;
+    const updateElapsed = () => {
+      const elapsed = Date.now() - startedAt;
+      setElapsedLabel(formatDuration(elapsed));
+      setTimeLeft(
+        limitMs !== null && elapsed < limitMs ? `${formatDuration(limitMs - elapsed)} 남음` : null,
+      );
+      if (limitMs !== null && elapsed >= limitMs && !announced) {
+        announced = true;
+        setTimeUp(true);
+        setSubmitDialogOpen(true);
+      }
+    };
     updateElapsed();
     const timer = window.setInterval(updateElapsed, 1000);
     return () => window.clearInterval(timer);
-  }, [phase, startedAt]);
+  }, [phase, startedAt, mode, limitMinutes]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -325,6 +365,7 @@ function QuizSession({
         attemptId: attemptId ?? undefined,
         mode: mode === "exam" ? mode : undefined,
         submissionId: examSubmissionId,
+        unsureIds: quiz.questions.filter((q) => flagged[q.id]).map((q) => q.id),
         durationMs: Date.now() - startedAt,
         scope,
       };
@@ -362,6 +403,7 @@ function QuizSession({
         answeredCount={completedCount}
         flaggedCount={flaggedCount}
         elapsedLabel={elapsedLabel}
+        timeLeft={timeLeft}
         folded={folded}
         inReview={scope !== "quiz"}
         modeLabel={
@@ -399,7 +441,10 @@ function QuizSession({
                     className={styles.cover}
                     name="quiz-mode"
                     checked={mode === option}
-                    onChange={() => setMode(option)}
+                    onChange={() => {
+                      setMode(option);
+                      setStartedAt(Date.now());
+                    }}
                   />
                   {label}
                 </label>
@@ -415,6 +460,30 @@ function QuizSession({
               ? "문제 순서는 자유예요. 정답과 해설은 제출 후에 공개돼요."
               : "답을 확인할 때마다 정답과 해설이 나와요."}
           </p>
+          {canChooseMode && mode === "exam" && (
+            <div>
+              <p id="quiz-limit-label" className="mb-2 text-[13px] wght-620 text-fg">
+                제한 시간
+              </p>
+              <fieldset className={styles.modes} aria-labelledby="quiz-limit-label">
+                {[null, 10, 20, 30, 60].map((minutes) => (
+                  <label key={minutes ?? "none"}>
+                    <input
+                      type="radio"
+                      className={styles.cover}
+                      name="quiz-limit"
+                      checked={limitMinutes === minutes}
+                      onChange={() => {
+                        setLimitMinutes(minutes);
+                        setStartedAt(Date.now());
+                      }}
+                    />
+                    {minutes ? `${minutes}분` : "없음"}
+                  </label>
+                ))}
+              </fieldset>
+            </div>
+          )}
         </div>
       )}
 
@@ -436,6 +505,7 @@ function QuizSession({
 
       {phase === "solve" && (
         <SolveSection
+          timeLeft={timeLeft}
           quiz={quiz}
           mode={mode}
           completedCount={completedCount}
@@ -474,7 +544,7 @@ function QuizSession({
       )}
       <ConfirmDialog
         open={submitDialogOpen}
-        title="답안을 제출할까요?"
+        title={timeUp ? "시간이 다 됐어요. 제출할까요?" : "답안을 제출할까요?"}
         description={
           answered.length === quiz.total
             ? "제출하면 정답과 해설을 확인할 수 있어요."
@@ -484,7 +554,10 @@ function QuizSession({
         cancelLabel="계속 풀기"
         confirmLabel="답안 제출"
         onConfirm={onSubmit}
-        onClose={() => setSubmitDialogOpen(false)}
+        onClose={() => {
+          setSubmitDialogOpen(false);
+          setTimeUp(false);
+        }}
       />
       <ConfirmDialog
         open={restartDialogOpen}
@@ -526,6 +599,7 @@ function Header({
   answeredCount,
   flaggedCount,
   elapsedLabel,
+  timeLeft = null,
   folded = false,
   inReview = false,
   modeLabel,
@@ -534,6 +608,7 @@ function Header({
   answeredCount: number;
   flaggedCount: number;
   elapsedLabel: string;
+  timeLeft?: string | null;
   /** One line (way back, title, time) while solving; the counts are in the progress card. */
   folded?: boolean;
   /** The review pages have their own way back and page title. */
@@ -552,8 +627,15 @@ function Header({
             {quiz.title}
           </Title>
           <p className="text-[13px] text-fg-muted">
-            {modeLabel ? `${modeLabel}, ` : ""}
-            <span className="tabular-nums">{elapsedLabel}</span>
+            {/* A running limit already shows in the bar that stays on screen. */}
+            {timeLeft && modeLabel ? (
+              modeLabel
+            ) : (
+              <>
+                {modeLabel ? `${modeLabel}, ` : ""}
+                <span className="tabular-nums">{elapsedLabel}</span>
+              </>
+            )}
           </p>
         </div>
       </header>
@@ -576,7 +658,7 @@ function Header({
       <dl className="mt-3 hidden flex-wrap gap-x-4 gap-y-1 sm:flex text-[13px] text-[var(--color-apple-muted)]">
         <MetaStat label="푼 문제" value={`${answeredCount}/${quiz.total}`} />
         <MetaStat label="헷갈림" value={`${flaggedCount}개`} />
-        <MetaStat label="걸린 시간" value={elapsedLabel} />
+        <MetaStat label={timeLeft ? "제한 시간" : "걸린 시간"} value={timeLeft ?? elapsedLabel} />
       </dl>
     </header>
   );
@@ -595,6 +677,7 @@ function Header({
  * 마지막 onSubmit은 그 attempt를 마감(전체 정리)하는 역할.
  */
 function SolveSection({
+  timeLeft,
   quiz,
   mode,
   completedCount,
@@ -617,6 +700,7 @@ function SolveSection({
   refreshOnSelfAssess = true,
   moveCards = false,
 }: {
+  timeLeft: string | null;
   refreshOnSelfAssess?: boolean;
   /** A review session: each answered question leaves today's queue as the student moves on. */
   moveCards?: boolean;
@@ -678,7 +762,11 @@ function SolveSection({
           ? { questionId: currentQuestion.id, choice: value as Choice }
           : { questionId: currentQuestion.id, response: value?.trim() ?? "" };
       // attemptId를 함께 보내 푼 즉시 같은 attempt에 누적 저장(도중 이탈해도 반영).
-      const body = { answer, attemptId: attemptId ?? undefined };
+      const body = {
+        answer,
+        attemptId: attemptId ?? undefined,
+        unsure: flagged[currentQuestion.id] || undefined,
+      };
       const res = await fetch(`/api/quiz/${quiz.id}/grade-one`, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -720,7 +808,8 @@ function SolveSection({
         body: JSON.stringify({
           quizId: quiz.id,
           questionId: currentGraded.questionId,
-          answeredCorrectly: currentGraded.correct,
+          answeredCorrectly: currentGraded.countedCorrect ?? currentGraded.correct,
+          unsure: currentGraded.unsure || undefined,
         }),
         keepalive: true,
       }).catch(() => {});
@@ -740,8 +829,8 @@ function SolveSection({
     if (!loading && !confirming) setStepIndex(Math.min(Math.max(targetIndex, 0), quiz.total - 1));
   }
 
-  // 채점 결과를 지워 이 문제를 다시 풀게 한다. 답이 틀린 것 같을 때 처음부터
-  // 다시 시작하지 않고 그 문제만 재시도. 최종 점수는 마지막 채점 기준.
+  // 채점 결과를 지워 이 문제를 다시 풀게 한다. 정답을 이미 봤으니 연습이고,
+  // 점수와 복습 일정은 처음 답 기준 그대로다.
   function onRetry() {
     if (!currentQuestion) return;
     setStepResults((prev) => {
@@ -776,6 +865,7 @@ function SolveSection({
           onJump={onJump}
           progress={progress}
           remaining={remaining}
+          timeLeft={timeLeft}
         />
 
         <div className="hidden md:block">
@@ -788,7 +878,7 @@ function SolveSection({
           </p>
           <p className="mt-2 break-keep text-[13px] leading-[1.55] text-[var(--color-apple-muted)]">
             {examMode
-              ? `답변 ${completedCount}문제, 미응답 ${remaining}문제`
+              ? `답변 ${completedCount}문제, 미응답 ${remaining}문제${timeLeft ? `, ${timeLeft}` : ""}`
               : remaining === 0
                 ? "모두 풀어봤어요. 결과를 보고 오답만 한 번 더 점검해요."
                 : `${remaining}문제 더 풀면 결과로 넘어가요.`}
@@ -1049,30 +1139,57 @@ function SolveSection({
                     currentQuestion.kind === "multiple-choice" ? currentQuestion.choices : undefined
                   }
                   isPaper={Boolean(currentQuestion.paper)}
-                />
-              </div>
-              {attemptId && currentGraded.submitted && (
-                <SelfAssessmentControl
-                  refreshOnChange={refreshOnSelfAssess}
-                  quizId={quiz.id}
-                  attemptId={attemptId}
-                  questionId={currentQuestion.id}
-                  correct={currentGraded.correct}
-                  selfAssessed={currentGraded.selfAssessment?.accepted}
-                  isPick={isPickQuestion(currentQuestion.kind, currentQuestion.paper?.format)}
-                  onChange={(r) =>
-                    // The self-assess response has no worked solution; keep the graded one.
-                    setStepResults((prev) => ({
-                      ...prev,
-                      [r.questionId]: {
-                        ...r,
-                        steps: prev[r.questionId]?.steps,
-                        trap: prev[r.questionId]?.trap,
-                      },
-                    }))
+                  actions={
+                    quiz.materialId && (
+                      <QuizSourceActions
+                        key={currentQuestion.id}
+                        quizId={quiz.id}
+                        questionId={currentQuestion.id}
+                        page={currentGraded.evidencePage}
+                        question={explainRequest({
+                          ...currentGraded,
+                          stem: currentQuestion.stem,
+                          passage: currentQuestion.passage,
+                          figure: currentQuestion.paper && itemFigure(currentQuestion.paper),
+                          choices:
+                            currentQuestion.kind === "multiple-choice"
+                              ? currentQuestion.choices
+                              : null,
+                        })}
+                      />
+                    )
                   }
                 />
+              </div>
+              {currentGraded.countedCorrect !== undefined && (
+                <p className="mt-3 break-keep px-1 text-[14px] text-sub">
+                  다시 답한 건 연습이에요. 점수와 복습은 처음 답으로 정해져요.
+                </p>
               )}
+              {attemptId &&
+                currentGraded.submitted &&
+                currentGraded.countedCorrect === undefined && (
+                  <SelfAssessmentControl
+                    refreshOnChange={refreshOnSelfAssess}
+                    quizId={quiz.id}
+                    attemptId={attemptId}
+                    questionId={currentQuestion.id}
+                    correct={currentGraded.correct}
+                    selfAssessed={currentGraded.selfAssessment?.accepted}
+                    isPick={isPickQuestion(currentQuestion.kind, currentQuestion.paper?.format)}
+                    onChange={(r) =>
+                      // The self-assess response has no worked solution; keep the graded one.
+                      setStepResults((prev) => ({
+                        ...prev,
+                        [r.questionId]: {
+                          ...r,
+                          steps: prev[r.questionId]?.steps,
+                          trap: prev[r.questionId]?.trap,
+                        },
+                      }))
+                    }
+                  />
+                )}
               <ReviewRatingControl
                 key={`${quiz.id}:${currentQuestion.id}:${currentGraded.submitted}`}
                 quizId={quiz.id}
@@ -1198,10 +1315,12 @@ function GradeFeedback({
   graded,
   choices,
   isPaper,
+  actions,
 }: {
   graded: StepGradeResult;
   choices?: Array<{ key: string }>;
   isPaper: boolean;
+  actions?: ReactNode;
 }) {
   return (
     <div
@@ -1370,6 +1489,7 @@ function GradeFeedback({
           {graded.gradingNote}
         </p>
       )}
+      {actions}
     </div>
   );
 }
@@ -1490,6 +1610,7 @@ function StepMinimapMobile({
   onJump,
   progress,
   remaining,
+  timeLeft,
 }: {
   quiz: QuizSolveView;
   stepIndex: number;
@@ -1499,6 +1620,7 @@ function StepMinimapMobile({
   onJump: (index: number) => void;
   progress: number;
   remaining: number;
+  timeLeft: string | null;
 }) {
   const [expanded, setExpanded] = useState(false);
 
@@ -1511,9 +1633,9 @@ function StepMinimapMobile({
         >
           {stepIndex + 1} / {quiz.total}
         </p>
-        <p className="flex-1 text-[14px] text-sub">
+        <p className="flex-1 text-[14px] tabular-nums text-sub">
           {examAnswers
-            ? `미응답 ${remaining}문제`
+            ? `미응답 ${remaining}문제${timeLeft ? `, ${timeLeft}` : ""}`
             : remaining === 0
               ? "모두 풀어봤어요"
               : `남은 ${remaining}문제`}
@@ -1658,6 +1780,7 @@ function ResultSection({
         rubricFeedback: graded.rubricFeedback,
         partial: graded.partial,
         whyWrong: graded.whyWrong,
+        unsure: graded.unsure,
         llmGraded: graded.llmGraded,
         selfAssessment: graded.selfAssessment,
       },

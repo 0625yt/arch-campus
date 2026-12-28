@@ -67,6 +67,7 @@ export default async function AttemptReviewPage({
     partial: q.partial,
     whyWrong: q.whyWrong,
     llmGraded: q.llmGraded,
+    unsure: q.unsure,
     selfAssessment: q.selfAssessment,
   }));
 

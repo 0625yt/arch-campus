@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { ZodError, z } from "zod";
 import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
-import { upsertAttemptResults } from "@/lib/data/attempts";
+import { getAttemptResults, upsertAttemptResults } from "@/lib/data/attempts";
 import { ensureReviewCards } from "@/lib/data/reviews";
 import { applyWrongLoop } from "@/lib/data/wrong-loop";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
@@ -39,6 +39,8 @@ const Body = z.object({
   ]),
   /** 이어쓸 attempt — 첫 채점이면 없음(서버가 새로 만들어 반환). */
   attemptId: z.string().uuid().optional(),
+  /** 답을 확인하기 전에 "헷갈리면 표시"를 눌렀는지. */
+  unsure: z.boolean().optional(),
 });
 
 interface OkResponse {
@@ -67,6 +69,11 @@ interface OkResponse {
     llmGraded?: boolean;
     /** No one judged the answer (AI grading used up), so it says nothing about memory. */
     gradingSkipped?: boolean;
+    /** Set when this question was already judged in this attempt: whether that answer, the one
+     * that counts, was right. */
+    countedCorrect?: boolean;
+    /** Whether the answer that counts was marked unsure. */
+    unsure?: boolean;
   };
   /** 이 풀이 세션의 attempt id — 클라이언트가 이후 채점에 이어쓰기 위해 들고 다님. */
   attemptId: string;
@@ -136,6 +143,12 @@ export async function POST(
     return NextResponse.json({ ok: false, error: "잘못된 문제 번호예요" }, { status: 400 });
   }
 
+  const previous = body.attemptId
+    ? (await getAttemptResults({ ownerId, quizId, attemptId: body.attemptId }))?.find(
+        (result) => result.questionId === target.id && !result.gradingSkipped,
+      )
+    : undefined;
+
   const base = gradeQuiz([target], [body.answer as SubmittedAnswer]);
   if (needsLlmGrading(base, [target])) {
     const blocked = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.small });
@@ -173,7 +186,7 @@ export async function POST(
   const saved = await upsertAttemptResults({
     ownerId,
     quizId,
-    newResults: [r],
+    newResults: [{ ...r, unsure: body.unsure || undefined }],
     attemptId: body.attemptId ?? null,
   });
   if (!saved) {
@@ -187,10 +200,12 @@ export async function POST(
   // 채점된 문제는 모두 복습 카드 후보가 된다. 사용자가 체감 난이도를 누르면
   // FSRS 일정이 확정되고, 누르지 않아도 복습 큐에서 다시 만날 수 있다.
   // A twin is checked once by the loop; its original already carries the review card.
-  if (quiz.mode !== "twin") await ensureReviewCards({ ownerId, quizId, results: [r] });
+  if (quiz.mode !== "twin" && !previous)
+    await ensureReviewCards({ ownerId, quizId, results: [{ ...r, unsure: body.unsure }] });
   // Wrong-answer loop: a miss opens it, a later right answer moves it toward graduation.
   // An answer no one judged (AI grading used up) says nothing about what the student knows.
-  if (!r.gradingSkipped)
+  // Answering again with the answer on screen moves nothing.
+  if (!r.gradingSkipped && !previous)
     await applyWrongLoop({
       ownerId,
       quizId,
@@ -217,6 +232,8 @@ export async function POST(
       llmPromoted: r.llmPromoted,
       llmGraded: r.llmGraded,
       gradingSkipped: r.gradingSkipped,
+      countedCorrect: previous ? previous.correct : undefined,
+      unsure: previous ? previous.unsure : body.unsure,
       // Worked solution and usual mistake, read from the quiz rather than stored with the attempt.
       steps: target.paper?.steps,
       trap: target.trapAnalysis ?? undefined,

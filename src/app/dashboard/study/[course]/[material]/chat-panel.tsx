@@ -39,12 +39,15 @@ export function ChatPanel({
   materialId,
   materialTitle,
   onJumpPage,
+  initialText,
 }: {
   open: boolean;
   onClose: () => void;
   materialId: string;
   materialTitle: string;
   onJumpPage: (page: number) => void;
+  /** Fills the box, in a new conversation. The student reads it and sends it. */
+  initialText?: string;
 }) {
   const [threadId, setThreadId] = useState<string | null>(null);
   const [threads, setThreads] = useState<ChatThreadSummary[]>([]);
@@ -107,7 +110,7 @@ export function ChatPanel({
             task.kind === "chat" && task.materialId === materialId && task.status === "active",
         );
         const recent = list.find((thread) => thread.id === answering?.threadId) ?? list[0];
-        if (recent && threadIdRef.current === null && !busyRef.current) {
+        if (recent && !initialText && threadIdRef.current === null && !busyRef.current) {
           const history = await fetchMessages(recent.id);
           if (cancelled) return;
           if (threadIdRef.current === null && !busyRef.current) {
@@ -128,7 +131,7 @@ export function ChatPanel({
     return () => {
       cancelled = true;
     };
-  }, [open, materialId, listLoaded]);
+  }, [open, materialId, listLoaded, initialText]);
 
   // The panel that asked may be gone: when its answer is saved, load it into this one.
   const activeQuestions = useOwnAiTasks().filter(
@@ -438,7 +441,11 @@ export function ChatPanel({
         )}
 
         <AiSourceToggle disabled={busy} className="px-5 pb-2" />
-        <ChatComposer disabled={answering || ownAi.checking || !hydrated} onSubmit={send} />
+        <ChatComposer
+          disabled={answering || ownAi.checking || !hydrated}
+          onSubmit={send}
+          initialText={initialText}
+        />
       </aside>
     </>
   );

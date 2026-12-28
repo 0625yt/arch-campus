@@ -45,3 +45,17 @@ describe("deriveCourseSteps", () => {
     expect(states(r)).toEqual(["done", "done", "done", "done"]);
   });
 });
+
+describe("quizzes left unsolved", () => {
+  const done = { materials: 2, summarized: 2, quizzes: 3, dueCards: 0, retention: 90 };
+
+  it("does not call the day done while a quiz has no answer", () => {
+    const step = deriveCourseSteps("c1", { ...done, unsolved: 2 });
+    expect(step.next).toBe("아직 안 푼 문제 2세트");
+    expect(step.href).toBe("/dashboard/quiz?course=c1");
+  });
+
+  it("puts today's review first", () => {
+    expect(deriveCourseSteps("c1", { ...done, unsolved: 2, dueCards: 4 }).cta).toBe("복습하기");
+  });
+});

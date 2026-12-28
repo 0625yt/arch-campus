@@ -5,6 +5,7 @@ import {
   latestQuestionResults,
   mergeAttemptResults,
   reconcileAttemptTotals,
+  withoutRepeats,
 } from "./attempt-results";
 
 function result(questionId: number, correct: boolean, gradedAt?: string): GradedResult {
@@ -87,5 +88,13 @@ describe("problem-level activity", () => {
       ]),
     ).toBe("2026-07-23T00:00:00.000Z");
     expect(attemptActivityTime("2026-07-20T00:00:00.000Z", [])).toBe("2026-07-20T00:00:00.000Z");
+  });
+});
+
+describe("withoutRepeats", () => {
+  it("keeps the first judged answer and takes a new one only for an unjudged question", () => {
+    const existing = [result(1, false), { ...result(2, false), gradingSkipped: true }];
+    const incoming = [result(1, true), result(2, true), result(3, true)];
+    expect(withoutRepeats(existing, incoming).map((item) => item.questionId)).toEqual([2, 3]);
   });
 });

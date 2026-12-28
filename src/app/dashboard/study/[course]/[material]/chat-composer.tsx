@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowUp } from "lucide-react";
-import { type KeyboardEvent, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import plain from "@/components/plain.module.css";
 import { isImeComposing } from "@/lib/ime";
 
@@ -12,12 +12,19 @@ import { isImeComposing } from "@/lib/ime";
 export function ChatComposer({
   disabled,
   onSubmit,
+  initialText = "",
 }: {
   disabled: boolean;
+  initialText?: string;
   onSubmit: (text: string) => void;
 }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText);
   const taRef = useRef<HTMLTextAreaElement | null>(null);
+  // A question that came with the panel is shown at its full height.
+  useEffect(() => {
+    const ta = taRef.current;
+    if (ta && initialText) ta.style.height = `${Math.min(ta.scrollHeight, 140)}px`;
+  }, [initialText]);
 
   function submit() {
     const value = text.trim();
