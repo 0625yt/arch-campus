@@ -86,6 +86,14 @@ export default async function LandingMaterialPreviewPage({
                   <span>오늘 업로드</span>
                   <span className="text-[var(--color-apple-hairline)]">·</span>
                   <span>방금 요약</span>
+                  <a
+                    href="/landing/demo-material.pdf"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[var(--color-apple-action)] md:hidden"
+                  >
+                    PDF 원문 열기
+                  </a>
                 </div>
               </header>
 

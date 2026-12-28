@@ -27,9 +27,9 @@ export function MaterialTabs({
   if (materials.length <= 1) return null;
 
   return (
-    <nav aria-label="같은 과목 자료" className="fade-up fade-up-1 -mx-5 mt-3 sm:-mx-8 md:mx-0">
+    <nav aria-label="같은 과목 자료" className="fade-up fade-up-1 md:mt-3">
       <ul
-        className="flex gap-2 overflow-x-auto scroll-pl-5 px-5 sm:scroll-pl-8 sm:px-8 md:scroll-pl-0 md:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex gap-2 md:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         style={{ scrollSnapType: "x proximity" }}
       >
         {materials.map((m) => {

@@ -8,7 +8,6 @@ import {
   type ReactNode,
   type SetStateAction,
   useEffect,
-  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -140,16 +139,7 @@ export function QuizSolver({
 }: SolverProps) {
   const ready = useSyncExternalStore(subscribeToHydration, clientIsReady, serverIsReady);
   const [restarts, setRestarts] = useState(0);
-  if (!ready)
-    return (
-      <Header
-        quiz={quiz}
-        answeredCount={0}
-        flaggedCount={0}
-        elapsedLabel="0분"
-        inReview={scope !== "quiz"}
-      />
-    );
+  if (!ready) return <Header quiz={quiz} elapsedLabel="0분" inReview={scope !== "quiz"} />;
 
   const draftKey = `arch-quiz-draft:${quiz.id}${scope === "quiz" ? "" : `:${scope}`}`;
   const scopeKey =
@@ -339,7 +329,6 @@ function QuizSession({
   );
   if (stepIndex > 0 && !started) setStarted(true);
   const folded = started && phase === "solve";
-  const flaggedCount = useMemo(() => Object.values(flagged).filter(Boolean).length, [flagged]);
 
   async function onSubmit() {
     if (submitInFlight.current) return;
@@ -400,8 +389,6 @@ function QuizSession({
     <>
       <Header
         quiz={quiz}
-        answeredCount={completedCount}
-        flaggedCount={flaggedCount}
         elapsedLabel={elapsedLabel}
         timeLeft={timeLeft}
         folded={folded}
@@ -425,7 +412,7 @@ function QuizSession({
       )}
 
       {phase === "solve" && scope === "quiz" && (canChooseMode || !folded) && (
-        <div className="mb-5 flex flex-col gap-2 print:hidden">
+        <div className="mb-1 flex flex-col gap-2 md:mb-5 md:flex-row md:flex-wrap md:items-center md:gap-x-4 print:hidden">
           {canChooseMode ? (
             <fieldset className={styles.modes}>
               <legend className="sr-only">풀이 방식</legend>
@@ -461,7 +448,7 @@ function QuizSession({
               : "답을 확인할 때마다 정답과 해설이 나와요."}
           </p>
           {canChooseMode && mode === "exam" && (
-            <div>
+            <div className="md:basis-full">
               <p id="quiz-limit-label" className="mb-2 text-[13px] wght-620 text-fg">
                 제한 시간
               </p>
@@ -596,8 +583,6 @@ function GenerationQualityNotice({
 
 function Header({
   quiz,
-  answeredCount,
-  flaggedCount,
   elapsedLabel,
   timeLeft = null,
   folded = false,
@@ -605,8 +590,6 @@ function Header({
   modeLabel,
 }: {
   quiz: QuizSolveView;
-  answeredCount: number;
-  flaggedCount: number;
   elapsedLabel: string;
   timeLeft?: string | null;
   /** One line (way back, title, time) while solving; the counts are in the progress card. */
@@ -641,25 +624,18 @@ function Header({
       </header>
     );
   return (
-    <header className="mb-4 fade-up sm:mb-6">
+    <header className="mb-3 flex min-h-11 items-center gap-3 fade-up md:mb-4">
       {quiz.materialId && !inReview && (
-        <BackLink href={getMaterialPath(quiz)} label="자료" className="mb-4" />
+        <BackLink href={getMaterialPath(quiz)} label="자료" className="shrink-0" />
       )}
-      <p className="text-[13px] wght-450 text-[var(--color-apple-muted)]">
-        {quiz.total}문제, {quiz.difficulty}
-      </p>
-      <Title
-        className="mt-1 break-keep text-[24px] leading-tight wght-700 text-fg sm:text-[30px]"
-        style={{ letterSpacing: "-0.04em" }}
-      >
-        {quiz.title}
-      </Title>
-      {/* Phones already have these counts in the progress card right below. */}
-      <dl className="mt-3 hidden flex-wrap gap-x-4 gap-y-1 sm:flex text-[13px] text-[var(--color-apple-muted)]">
-        <MetaStat label="푼 문제" value={`${answeredCount}/${quiz.total}`} />
-        <MetaStat label="헷갈림" value={`${flaggedCount}개`} />
-        <MetaStat label={timeLeft ? "제한 시간" : "걸린 시간"} value={timeLeft ?? elapsedLabel} />
-      </dl>
+      <div className="min-w-0 flex-1">
+        <Title className="break-keep text-[19px] leading-snug wght-700 tracking-[-0.03em] text-fg md:text-[24px]">
+          {quiz.title}
+        </Title>
+        <p className="text-[13px] text-fg-muted">
+          {quiz.total}문제, {quiz.difficulty}
+        </p>
+      </div>
     </header>
   );
 }
@@ -850,10 +826,12 @@ function SolveSection({
   }
 
   const value = answers[currentQuestion.id];
+  const hintable = !examMode && !isReviewing && Boolean(currentQuestion.hint);
+  const showingHint = hintable && Boolean(shownHints[currentQuestion.id]);
   const canConfirm = isAnswered(currentQuestion, value) && !isReviewing && !confirming;
 
   return (
-    <section className="grid grid-cols-1 gap-5 md:grid-cols-[190px_minmax(0,1fr)] md:gap-5 xl:grid-cols-[240px_minmax(0,1fr)] xl:gap-8">
+    <section className="grid grid-cols-1 gap-2 md:grid-cols-[190px_minmax(0,1fr)] md:gap-5 xl:grid-cols-[240px_minmax(0,1fr)] xl:gap-8">
       {/* 좌측 미니맵 — step-by-step에 맞춰 "현재/완료/미완료" 3색 + 현재 step highlight */}
       <aside className="fade-up sticky top-0 z-20 md:relative md:top-6 md:z-auto md:self-start">
         <StepMinimapMobile
@@ -1107,22 +1085,14 @@ function SolveSection({
             </div>
           )}
 
-          {!examMode && currentQuestion.hint && !isReviewing && (
-            <div className="mt-4">
-              {shownHints[currentQuestion.id] ? (
-                <div className="rounded-[20px] bg-group px-5 py-4 text-[15px] leading-[1.6] text-[var(--color-apple-ink)]">
-                  <span className="mr-1.5 wght-620">힌트</span>
-                  {currentQuestion.hint}
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setShownHints((prev) => ({ ...prev, [currentQuestion.id]: true }))}
-                  className="inline-flex min-h-11 items-center pr-3 text-[15px] wght-560 text-sub hover:text-fg"
-                >
-                  힌트 보기
-                </button>
-              )}
+          {showingHint && (
+            <div
+              ref={bringIntoView}
+              role="status"
+              className="mt-4 scroll-mb-[180px] md:scroll-mb-[96px] rounded-[20px] bg-group px-5 py-4 text-[15px] leading-[1.6] text-[var(--color-apple-ink)]"
+            >
+              <span className="mr-1.5 wght-620">힌트</span>
+              {currentQuestion.hint}
             </div>
           )}
 
@@ -1131,7 +1101,7 @@ function SolveSection({
             <>
               <div
                 id={`grade-feedback-${currentQuestion.id}`}
-                className="scroll-mb-[96px] md:scroll-mb-6"
+                className="scroll-mb-[180px] md:scroll-mb-[96px]"
               >
                 <GradeFeedback
                   graded={currentGraded}
@@ -1205,12 +1175,9 @@ function SolveSection({
             </p>
           )}
 
-          {/* 액션 행 — 좌측 보조(이전·자료로) / 우측 주액션(확인·다음).
-              답을 고른 뒤에만 탭 바 위에 붙는다. 고르기 전에 붙으면 아래쪽 보기를 가린다. */}
-          <div
-            data-docked={isReviewing || isAnswered(currentQuestion, value) || undefined}
-            className="-mx-5 mt-4 flex flex-wrap items-center justify-between gap-2 bg-[linear-gradient(transparent,var(--color-bg)_14px)] px-5 pb-3 pt-5 data-docked:sticky data-docked:bottom-0 data-docked:z-10 sm:-mx-6 sm:px-6 md:static! md:mx-0 md:border-0 md:bg-none md:px-0 md:py-0 print:hidden"
-          >
+          {/* 액션 행 — 좌측 보조(이전·힌트) / 우측 주액션(확인·다음). 늘 화면 아래에 붙어 있다.
+              긴 문제는 행 뒤로 흐려지며 이어져서 아래에 더 있다는 게 보인다. */}
+          <div className="sticky bottom-0 z-10 -mx-5 mt-3 flex flex-wrap items-center justify-between gap-2 bg-[linear-gradient(transparent,var(--color-bg)_14px)] px-5 pb-3 pt-5 sm:-mx-6 sm:px-6 md:mx-0 md:px-0 print:hidden">
             {/* 좌측 — 보조 버튼 */}
             <div className="flex flex-wrap items-center gap-2">
               {stepIndex > 0 && (
@@ -1221,6 +1188,15 @@ function SolveSection({
                   className="inline-flex h-[50px] items-center justify-center whitespace-nowrap rounded-[18px] bg-group px-5 text-[15px] wght-560 text-fg disabled:opacity-50"
                 >
                   이전
+                </button>
+              )}
+              {hintable && !showingHint && (
+                <button
+                  type="button"
+                  onClick={() => setShownHints((prev) => ({ ...prev, [currentQuestion.id]: true }))}
+                  className="inline-flex h-[50px] items-center whitespace-nowrap px-1 text-[15px] wght-560 text-sub hover:text-fg"
+                >
+                  힌트 보기
                 </button>
               )}
               {/* 채점 후 오답이면 "다시 답하기" — 그 문제만 재시도 (처음부터 X). */}
@@ -1718,13 +1694,9 @@ function StepMinimapMobile({
   );
 }
 
-function MetaStat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-baseline gap-1.5">
-      <dt className="wght-450">{label}</dt>
-      <dd className="wght-620 tabular-nums text-[var(--color-apple-ink)]">{value}</dd>
-    </div>
-  );
+/** A ref that keeps one identity, so the clock's renders never move the page again. */
+function bringIntoView(node: HTMLElement | null) {
+  node?.scrollIntoView({ block: "nearest" });
 }
 
 function isAnswered(question: QuizSolveView["questions"][number], value?: string): boolean {

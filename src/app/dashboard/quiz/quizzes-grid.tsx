@@ -3,15 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { CourseTile } from "@/components/group";
 import { SoftLoader } from "@/components/soft-loader";
-import { academicTermLabel } from "@/lib/academic";
-import {
-  courseGradient,
-  courseInkColor,
-  courseInkColorDark,
-  courseLinearGradient,
-  courseLinearGradientDark,
-} from "@/lib/course-palette";
 import type { QuizListItem } from "@/lib/data/quizzes";
 import { useJob } from "@/lib/hooks/use-job";
 import { QuizContextWrapper } from "./quiz-context-wrapper";
@@ -73,7 +66,7 @@ export function QuizzesGrid({ quizzes }: { quizzes: QuizListItem[] }) {
   );
 
   return (
-    <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
       {pendingJobs.map((p) => (
         <PendingQuizCard key={p.jobId} pending={p} onResolve={resolvePending} />
       ))}
@@ -119,46 +112,17 @@ function PendingQuizCard({
     }
   }, [job?.status, job?.result, pending.jobId, onResolve]);
 
-  const seedName = pending.courseName ?? pending.label;
-  const linearWash = courseLinearGradient(seedName, pending.courseColor, 0.22);
-  const linearWashDark = courseLinearGradientDark(seedName, pending.courseColor);
-  const inkColor = courseInkColor(seedName, pending.courseColor);
-  const inkColorDark = courseInkColorDark(seedName, pending.courseColor);
-
   return (
-    <li>
-      <div
-        className="dark-surface-card course-wash elev-1 relative block overflow-hidden rounded-[16px] bg-white px-4 py-3.5"
-        style={
-          {
-            "--card-wash": linearWash,
-            "--card-wash-dark": linearWashDark,
-          } as React.CSSProperties
-        }
-        aria-busy="true"
-      >
-        {/* 좌→우 흐르는 sheen — "작업 중"을 정적 텍스트보다 분명하게 */}
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 animate-[quiz-shimmer_1.4s_ease-in-out_infinite] bg-gradient-to-r from-transparent via-white/45 to-transparent dark:via-white/10"
-          style={{ backgroundSize: "200% 100%" }}
-        />
-        <div className="relative flex items-baseline justify-between gap-2">
-          <p
-            className="min-w-0 flex-1 break-keep text-[15px] wght-700"
-            style={{ color: `light-dark(${inkColor}, ${inkColorDark})` }}
-          >
-            {pending.courseName ?? "자료"}
-          </p>
-          <span className="shrink-0 text-[15px] wght-560 tabular-nums text-[var(--color-apple-action)]">
-            생성 중…
-          </span>
-        </div>
-        <p className="relative mt-2 flex items-center gap-2 text-[16px] leading-[1.3] wght-620 text-[var(--color-apple-ink)]">
-          <SoftLoader size={14} className="text-[var(--color-apple-action)]" />새 문제를 만들고
-          있어요
+    <li
+      aria-busy="true"
+      className="flex items-start gap-3 rounded-[24px] bg-group px-4 py-4 text-fg"
+    >
+      <CourseTile name={pending.courseName ?? pending.label} color={pending.courseColor} />
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center gap-2 text-[16px] leading-[22px] tracking-[-0.02em] wght-620">
+          <SoftLoader size={14} className="shrink-0 text-accent" />새 문제를 만들고 있어요
         </p>
-        <p className="relative mt-2.5 text-[15px] wght-450 text-[var(--color-apple-muted)]">
+        <p className="mt-1 break-keep text-[14px] leading-[20px] text-sub">
           다른 화면으로 가도 돼요. 다 되면 여기 떠요.
         </p>
       </div>
@@ -173,13 +137,6 @@ function QuizCard({
   quiz: QuizListItem;
   onOpenMenu: (pos: { x: number; y: number }) => void;
 }) {
-  const seedName = quiz.courseName ?? quiz.title;
-  const linearWash = courseLinearGradient(seedName, quiz.courseColor, 0.22);
-  const linearWashDark = courseLinearGradientDark(seedName, quiz.courseColor);
-  const hoverGrad = courseGradient(seedName, quiz.courseColor);
-  const inkColor = courseInkColor(seedName, quiz.courseColor);
-  const inkColorDark = courseInkColorDark(seedName, quiz.courseColor);
-
   // 이미 풀었고 마지막 시도에서 못 맞힌 문제가 있으면 → 카드 클릭은 "오답만 다시 풀기".
   // 그래야 틀린 것만 빠르게 복습. 전부 맞혔거나 안 풀었으면 처음부터.
   // wrongCount는 wrong_items_v 뷰 기준 실제 남은 오답 수 — 빼셈(안 푼 문제까지 셈)을 쓰지 않는다.
@@ -188,77 +145,48 @@ function QuizCard({
   const href = hasWrong ? `/dashboard/quiz/${quiz.id}/wrong` : `/dashboard/quiz/${quiz.id}`;
 
   return (
-    <li
-      className="card-glow-ribbon dark-surface-card course-wash elev-1 group relative overflow-hidden rounded-[14px] bg-white transition-shadow"
-      style={
-        {
-          "--card-wash": linearWash,
-          "--card-wash-dark": linearWashDark,
-        } as React.CSSProperties
-      }
-    >
-      <span
-        aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-        style={{ background: hoverGrad }}
-      />
+    <li className="relative rounded-[24px] bg-group text-fg">
       <Link
         href={href}
-        className={`spring-press relative block px-4 pt-3.5 ${hasWrong ? "pb-2.5" : "pb-3.5"}`}
+        className={`flex items-start gap-3 rounded-[24px] pl-4 pr-13 pt-4 ${hasWrong ? "pb-3" : "pb-4"}`}
       >
-        <div className="relative flex items-baseline justify-between gap-2">
-          <p
-            className="min-w-0 flex-1 break-keep text-[15px] wght-700"
-            style={{ color: `light-dark(${inkColor}, ${inkColorDark})` }}
-          >
-            {quiz.courseName ?? "자료"}
-          </p>
-          {/* 시간 — ⋯ 버튼이 위에 떠 있으므로 오른쪽에 패딩 확보 */}
-          <span
-            suppressHydrationWarning
-            className="shrink-0 pr-7 text-[15px] wght-450 tabular-nums text-[var(--color-apple-muted)]"
-          >
-            {formatRelative(quiz.createdAt)}
+        <CourseTile name={quiz.courseName ?? quiz.title} color={quiz.courseColor} />
+        <span className="min-w-0 flex-1 break-keep [overflow-wrap:anywhere]">
+          <span className="block text-[16px] leading-[22px] tracking-[-0.02em] wght-620">
+            {quiz.title}
           </span>
-        </div>
-        <p className="mt-2 break-keep text-[16px] leading-[1.3] wght-620 text-[var(--color-apple-ink)]">
-          {quiz.title}
-        </p>
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] wght-450 text-[var(--color-apple-muted)]">
-          <span className="tabular-nums">{quiz.questionCount}문제</span>
-          <span>
+          <span className="mt-1 block text-[14px] leading-[20px] tracking-[-0.01em] text-sub">
+            {quiz.courseName ?? "과목 미지정"}, {quiz.questionCount}문제,{" "}
             {quiz.mode === "extracted"
               ? "기출 원문"
               : quiz.mode === "twin"
                 ? "틀린 문제로 만든 새 문제"
-                : `난이도 ${quiz.difficulty}`}
+                : quiz.difficulty}
           </span>
-          {quiz.semesterYear && quiz.semesterTerm ? (
-            <span>{academicTermLabel(quiz.semesterYear, quiz.semesterTerm)}</span>
-          ) : null}
-          {quiz.attemptCount === 0 ? (
-            <span className="wght-620 text-[var(--color-apple-action)]">새 세트</span>
-          ) : quiz.lastScore !== null && quiz.lastAttemptTotal !== null ? (
-            <span className="tabular-nums">
-              {quiz.attemptCount}회 풀이, {quiz.lastScore}/{quiz.lastAttemptTotal}
-            </span>
-          ) : (
-            <span className="tabular-nums">{quiz.attemptCount}회 풀이</span>
-          )}
-        </div>
+          <span className="block text-[14px] leading-[20px] tracking-[-0.01em] text-sub">
+            {quiz.attemptCount === 0 ? (
+              <span className="wght-560 text-accent">아직 안 풀었어요</span>
+            ) : quiz.lastScore !== null && quiz.lastAttemptTotal !== null ? (
+              `${quiz.attemptCount}번 풀이, 최근 ${quiz.lastScore}/${quiz.lastAttemptTotal}`
+            ) : (
+              `${quiz.attemptCount}번 풀이`
+            )}
+            , <span suppressHydrationWarning>{formatRelative(quiz.createdAt)}</span> 만듦
+          </span>
+        </span>
       </Link>
 
       {hasWrong && (
-        <div className="relative z-10 mx-4 flex items-center justify-between gap-2 border-t border-[var(--color-apple-hairline)] py-2.5">
+        <div className="flex flex-wrap items-center gap-2 pb-4 pl-16 pr-4">
           <Link
             href={`/dashboard/quiz/${quiz.id}/wrong`}
-            className="inline-flex min-h-11 items-center text-[15px] wght-620 text-[var(--color-urgent-strong)] hover:underline"
+            className="inline-flex min-h-11 items-center rounded-[16px] bg-action px-4 text-[15px] wght-600 text-on-action"
           >
             오답 {wrongCount}문제 복습
           </Link>
           <Link
             href={`/dashboard/quiz/${quiz.id}`}
-            className="inline-flex min-h-11 shrink-0 items-center rounded-[16px] bg-group px-3 text-[15px] wght-560 text-[var(--color-apple-muted)] transition-colors hover:text-[var(--color-apple-ink)]"
+            className="inline-flex min-h-11 items-center rounded-[16px] bg-tile px-4 text-[15px] wght-560 text-fg"
           >
             전체 다시
           </Link>
@@ -274,7 +202,7 @@ function QuizCard({
           const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
           onOpenMenu({ x: r.right, y: r.bottom });
         }}
-        className="absolute right-1 top-1 z-20 inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--color-apple-muted)] transition-colors hover:bg-[var(--color-apple-pearl)] hover:text-[var(--color-apple-ink)]"
+        className="absolute right-1.5 top-2 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--color-apple-muted)] transition-colors hover:bg-tile hover:text-[var(--color-apple-ink)]"
       >
         <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
           <title>문제 메뉴</title>

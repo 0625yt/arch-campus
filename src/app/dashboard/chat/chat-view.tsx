@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChatText } from "@/components/chat-text";
+import { BackLink } from "@/components/page-header";
 import plain from "@/components/plain.module.css";
 import { SoftLoader } from "@/components/soft-loader";
 import { prepareChatHistory, readChatResponse } from "@/lib/chat-client";
@@ -170,7 +171,8 @@ export function ChatView() {
   return (
     <div className="relative flex min-h-full flex-col">
       <div className="mx-auto flex w-full max-w-[820px] flex-1 flex-col px-5 sm:px-10 md:px-12">
-        <div className="flex flex-1 flex-col pb-6 pt-6 sm:pt-8">
+        <div className="flex flex-1 flex-col gap-6 pb-6 pt-4 sm:pt-6">
+          <BackLink href="/dashboard/tools" label="도구" className="self-start" />
           {messages.length === 0 ? (
             <EmptyHint
               onPick={(q) => {

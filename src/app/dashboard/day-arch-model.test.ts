@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { EventView } from "@/lib/data/events";
 import {
   buildWeek,
+  dayAhead,
   eventOnDay,
   fitName,
   nextPlan,
@@ -281,5 +282,25 @@ describe("a name on a stone", () => {
       expect(lines.length * px * 1.16).toBeLessThanOrEqual(face.height);
       for (const line of lines) expect([...line].length * px * 0.7).toBeLessThanOrEqual(face.width);
     }
+  });
+});
+
+describe("the day after a finished one", () => {
+  const at = (time: string) => new Date(kst("2026-12-09", time));
+  const ahead = (events: EventView[], time: string) =>
+    dayAhead(buildWeek([], events, at(time)), at(time))?.key;
+  const today = event({ title: "수업", endsAt: kst("2026-12-09", "16:00") });
+  const friday = event({ title: "시험", kind: "exam", startsAt: kst("2026-12-11", "10:00") });
+
+  it("opens the next day with plans an hour after the last one", () => {
+    expect(ahead([today, friday], "16:30")).toBeUndefined();
+    expect(ahead([today, friday], "17:00")).toBe("2026-12-11");
+  });
+
+  it("stays on today while something is left, or when nothing follows", () => {
+    const due = event({ title: "과제", kind: "assignment", startsAt: kst("2026-12-09", "23:59") });
+    expect(ahead([today, due, friday], "18:00")).toBeUndefined();
+    expect(ahead([today], "18:00")).toBeUndefined();
+    expect(ahead([friday], "18:00")).toBeUndefined();
   });
 });

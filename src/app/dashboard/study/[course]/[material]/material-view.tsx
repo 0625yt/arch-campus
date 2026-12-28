@@ -238,14 +238,6 @@ export function MaterialView({
         </button>
       </div>
 
-      <a
-        href={pdfUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="mb-3 inline-flex min-h-10 items-center text-sm text-[var(--color-apple-action)] md:hidden"
-      >
-        PDF 원문 열기
-      </a>
       <div ref={rootRef} className="md:flex md:flex-row md:items-stretch">
         {/* 좌: PDF — flex item. 드래그 중엔 transition off (style 직접 변경) */}
         <div

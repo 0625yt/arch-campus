@@ -104,23 +104,33 @@ export default async function MaterialDetailPage({
 
   return (
     <div>
-      <div className="mx-auto w-full max-w-[920px] px-5 pb-24 pt-6 sm:px-8 sm:pb-28 sm:pt-8 md:max-w-[1880px] md:px-6 xl:px-8">
-        <BackLink href={`/dashboard/study/${courseRouteKey}`} label={courseLabel} />
-        <MaterialTabs
-          courseLabel={courseLabel}
-          materials={siblingMaterials}
-          currentMaterialId={detail.id}
-        />
+      <div className="mx-auto w-full max-w-[920px] px-5 pb-24 pt-3 sm:px-8 sm:pb-28 sm:pt-8 md:max-w-[1880px] md:px-6 xl:px-8">
+        {/* Phones keep the way back and the sibling materials on one line that scrolls sideways. */}
+        <div className="flex items-center gap-2 max-md:-mx-5 max-md:overflow-x-auto max-md:px-5 max-md:[scrollbar-width:none] max-md:sm:-mx-8 max-md:sm:px-8 md:block">
+          <BackLink
+            href={`/dashboard/study/${courseRouteKey}`}
+            label={courseLabel}
+            className="max-md:max-w-[70vw] max-md:shrink-0"
+          />
+          <MaterialTabs
+            courseLabel={courseLabel}
+            materials={siblingMaterials}
+            currentMaterialId={detail.id}
+          />
+        </div>
         <Hero
           detail={detail}
           dotColor={dotColor}
+          pdfUrl={!isExamType && detail.summary && isPdf ? pdfUrl : null}
           steps={
             isExamType
               ? null
               : materialSteps(Boolean(detail.summary), materialQuizzes.length, summarizeJob?.status)
           }
         />
-        {!isExamType && detail.summary && <SummaryScrollButtons bottomTargetId="generate" />}
+        {!isExamType && detail.summary && (
+          <SummaryScrollButtons bottomTargetId="generate" phoneBar={Boolean(isPdf && pdfUrl)} />
+        )}
 
         {!isExamType &&
           detail.summary &&
@@ -169,7 +179,7 @@ export default async function MaterialDetailPage({
               coreSummary={detail.coreSummary}
               materialId={detail.id}
               materialTitle={detail.title}
-              className="mt-6 fade-up fade-up-3 sm:mt-8"
+              className="mt-4 fade-up fade-up-3 md:mt-8"
             />
           ) : (
             <SummaryPane
@@ -178,7 +188,7 @@ export default async function MaterialDetailPage({
               coreSummary={detail.coreSummary}
               materialId={detail.id}
               materialTitle={detail.title}
-              className="mt-6 fade-up fade-up-3 sm:mt-8"
+              className="mt-4 fade-up fade-up-3 md:mt-8"
             />
           )
         ) : summarizeJob?.status === "error" ? (
@@ -274,10 +284,13 @@ function materialSteps(
 function Hero({
   detail,
   dotColor,
+  pdfUrl,
   steps,
 }: {
   detail: MaterialDetail;
   dotColor: string;
+  /** Phones have no PDF pane beside the summary, so the original opens from here. */
+  pdfUrl: string | null;
   steps: RailStep[] | null;
 }) {
   const meta = [
@@ -288,22 +301,34 @@ function Hero({
     .filter(Boolean)
     .join(", ");
   return (
-    <header className="mt-4 fade-up fade-up-2 sm:mt-5">
+    <header className="mt-3 fade-up fade-up-2 md:mt-5">
       <p
-        className="text-[16px] wght-600"
+        className="text-[14px] wght-600 md:text-[16px]"
         style={{ color: `color-mix(in srgb, ${dotColor} 45%, var(--color-fg))` }}
       >
         {labelForType(detail.type)}
       </p>
       <h1
-        className="mt-1 break-keep text-[30px] leading-[36px] tracking-[-0.045em] wght-700 text-fg sm:text-[38px] sm:leading-[44px]"
+        className="mt-0.5 break-keep text-[24px] leading-[30px] tracking-[-0.045em] wght-700 text-fg md:mt-1 md:text-[38px] md:leading-[44px]"
         style={{ overflowWrap: "anywhere" }}
       >
         {detail.title}
       </h1>
-      <p className="mt-2 text-[16px] tracking-[-0.02em] text-sub">{meta}</p>
+      <p className="mt-1 text-[14px] tracking-[-0.02em] text-sub md:mt-2 md:text-[16px]">
+        {meta}
+        {pdfUrl && (
+          <a
+            href={pdfUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="relative ml-2.5 whitespace-nowrap wght-560 text-[var(--color-apple-action)] after:absolute after:-inset-x-2 after:-inset-y-3 md:hidden"
+          >
+            PDF 원문 열기
+          </a>
+        )}
+      </p>
       {steps && (
-        <div className="mt-6 max-w-[560px]">
+        <div className="mt-4 max-w-[560px] md:mt-6">
           <StepRail steps={steps} label="이 자료 공부 단계" />
         </div>
       )}

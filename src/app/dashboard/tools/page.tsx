@@ -131,8 +131,8 @@ export default async function ToolsPage({
         <>
           <section aria-labelledby="tools-hero-title" className={styles.hero}>
             <ToolObject href={START_HREF} className={styles.heroObject} />
-            <h2 id="tools-hero-title">과제 공지 정리</h2>
-            <p>마감, 분량, 감점 조건을 표로 정리해요</p>
+            <h2 id="tools-hero-title">과제 도우미</h2>
+            <p>공지의 마감, 분량, 감점 조건을 표로 정리해요</p>
             <Link
               href={START_HREF}
               className={cn(ui.stone, styles.go)}

@@ -24,7 +24,7 @@ export function QuizTermSwitcher({
         value={selectedKey}
         onChange={(event) => {
           const value = event.target.value;
-          router.push(value === "all" ? "/dashboard/quiz" : `/dashboard/quiz?term=${value}`);
+          router.push(`/dashboard/quiz?term=${value}`);
         }}
         aria-label="문제를 볼 학기"
       >

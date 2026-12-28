@@ -1,12 +1,10 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { AppleEmptyState } from "@/components/apple-empty";
 import { AppleShell } from "@/components/apple-shell";
-import ui from "@/components/group.module.css";
-import { LearningFolderRow } from "@/components/learning-folder-row";
 import { ReviewSectionTabs } from "@/components/page-header";
+import plain from "@/components/plain.module.css";
 import {
   academicTermKey,
   academicTermLabel,
@@ -25,6 +23,7 @@ import { QuizzesGrid } from "./quizzes-grid";
 
 export const dynamic = "force-dynamic";
 
+const ALL = "all";
 const PERSONAL = "personal";
 const UNASSIGNED = "unassigned";
 const PAGE_SIZE = 24;
@@ -64,15 +63,40 @@ export default async function QuizIndexPage({
   );
   const withoutCourse = !examCourse && requestedCourse === UNASSIGNED;
   const selectedCourse = withoutCourse ? null : requestedCourseFolder?.id;
-  const termKey = requestedCourseFolder
-    ? termOf(requestedCourseFolder)
-    : withoutCourse || requestedTerm === PERSONAL
-      ? PERSONAL
-      : parseAcademicTermKey(requestedTerm)
-        ? (requestedTerm ?? "all")
-        : "all";
-  const selectedTerm = parseAcademicTermKey(termKey);
   const currentTerm = inferAcademicTerm();
+  const currentKey = academicTermKey(currentTerm.year, currentTerm.term);
+  const askedTerm =
+    requestedTerm === ALL || requestedTerm === PERSONAL || parseAcademicTermKey(requestedTerm)
+      ? requestedTerm
+      : undefined;
+  /** Quizzes without a term are shown with the current one, so a new quiz never goes missing. */
+  const holds = (key: string, courseTerm: string) =>
+    key === ALL || key === courseTerm || (key === currentKey && courseTerm === PERSONAL);
+  const folderTerm = requestedCourseFolder
+    ? termOf(requestedCourseFolder)
+    : withoutCourse
+      ? PERSONAL
+      : null;
+  const termKey = folderTerm
+    ? askedTerm && holds(askedTerm, folderTerm)
+      ? askedTerm
+      : folderTerm
+    : (askedTerm ?? (examCourse ? ALL : openingTerm()));
+
+  /** This term's quizzes come first. Before it has any, the latest term that does. */
+  function openingTerm() {
+    const made = courses.filter((course) => course.count > 0);
+    if (unassignedCount > 0 || made.some((course) => holds(currentKey, termOf(course))))
+      return currentKey;
+    const [latest] = made
+      .flatMap(({ semesterYear, semesterTerm }) =>
+        semesterYear && semesterTerm ? [{ year: semesterYear, term: semesterTerm }] : [],
+      )
+      .sort(compareAcademicTerms);
+    return latest ? academicTermKey(latest.year, latest.term) : currentKey;
+  }
+
+  const selectedTerm = parseAcademicTermKey(termKey);
   const terms = new Map<string, { year: number; term: SemesterTerm }>([
     [academicTermKey(currentTerm.year, currentTerm.term), currentTerm],
   ]);
@@ -87,15 +111,30 @@ export default async function QuizIndexPage({
     : termKey === PERSONAL
       ? "학기 미지정"
       : null;
-  const visibleCourses = courses.filter((course) => termOf(course) === termKey);
-  const total = withoutCourse ? unassignedCount : (requestedCourseFolder?.count ?? 0);
+  // The chips over the list: every course of the term that has quizzes, and the one in the link.
+  const folders = [
+    ...courses
+      .filter(
+        (course) =>
+          holds(termKey, termOf(course)) && (course.count > 0 || course.id === selectedCourse),
+      )
+      .map(({ id, name, count }) => ({ key: id, id: id as string | null, name, count })),
+    ...(holds(termKey, PERSONAL) && (unassignedCount > 0 || withoutCourse)
+      ? [{ key: UNASSIGNED, id: null, name: "과목 미지정", count: unassignedCount }]
+      : []),
+  ];
+  const shown =
+    selectedCourse === undefined
+      ? folders
+      : folders.filter((folder) => folder.id === selectedCourse);
+  const total = shown.reduce((sum, folder) => sum + folder.count, 0);
   const requestedPage = Number(first(params.page));
   const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = Number.isSafeInteger(requestedPage)
     ? Math.min(Math.max(1, requestedPage), lastPage)
     : 1;
   const sourceTerm = (source: QuizSourceMaterial) => {
-    if (termKey === "all" || source.id === materialId) return true;
+    if (!requestedTerm || termKey === ALL || source.id === materialId) return true;
     return source.semesterYear && source.semesterTerm
       ? academicTermKey(source.semesterYear, source.semesterTerm) === termKey
       : termKey === PERSONAL;
@@ -105,14 +144,14 @@ export default async function QuizIndexPage({
       ? await getExamProfile(ownerId, examCourse, examId).catch(() => null)
       : null;
   const [quizzes, recentSources, linkedSources] = await Promise.all([
-    selectedCourse === undefined
-      ? []
-      : listGeneratedQuizzes({
+    total
+      ? listGeneratedQuizzes({
           ownerId,
-          courseId: selectedCourse,
+          courseIds: shown.map((folder) => folder.id),
           offset: (page - 1) * PAGE_SIZE,
           limit: PAGE_SIZE,
-        }),
+        })
+      : [],
     examCourse
       ? scopeProfile
         ? listQuizSourceMaterials({
@@ -142,7 +181,6 @@ export default async function QuizIndexPage({
       sources.length === scopeProfile.scopeMaterialIds.length &&
       sources.every((source) => source.canGenerate && source.type !== "exam"),
   );
-  const courseName = requestedCourseFolder?.name ?? (withoutCourse ? "과목 미지정" : null);
   const courseKey = requestedCourseFolder?.id ?? (withoutCourse ? UNASSIGNED : undefined);
   const examHref = requestedCourseFolder
     ? `/dashboard/study/${requestedCourseFolder.id}/exam${examId && z.uuid().safeParse(examId).success ? `?examId=${examId}` : ""}`
@@ -151,46 +189,13 @@ export default async function QuizIndexPage({
   return (
     <AppleShell>
       <ReviewSectionTabs current="quiz" />
-      {termLabel && (
-        <nav
-          className="flex flex-wrap items-center gap-2 text-[15px] text-[var(--color-fg-muted)]"
-          aria-label="문제 폴더 경로"
-        >
-          {termLabel ? (
-            <Link
-              className="inline-flex min-h-11 items-center gap-1.5 hover:underline"
-              href="/dashboard/quiz"
-            >
-              <ChevronLeft size={16} aria-hidden /> 전체 학기
-            </Link>
-          ) : null}
-          {termLabel && <ChevronRight aria-hidden size={13} />}
-          {termLabel && courseName ? (
-            <Link
-              className="inline-flex min-h-11 items-center hover:underline"
-              href={folderHref(termKey)}
-            >
-              {termLabel}
-            </Link>
-          ) : (
-            termLabel && <span aria-current="page">{termLabel}</span>
-          )}
-          {courseName && <ChevronRight aria-hidden size={13} />}
-          {courseName && <span aria-current="page">{courseName}</span>}
-        </nav>
-      )}
-
       <header className="mt-4 flex flex-col gap-4 sm:mt-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="break-words text-[30px] leading-[1.12] wght-700 tracking-[-0.022em] text-fg sm:text-[38px]">
-            {courseName ?? "내 문제"}
+            내 문제
           </h1>
           <p className="mt-2 text-[15px] text-[var(--color-fg-muted)]">
-            {courseName
-              ? `문제 ${total}세트`
-              : termLabel
-                ? `${termLabel} 과목을 골라 주세요`
-                : "학기를 골라 주세요"}
+            {termLabel ?? "전체 학기"}, 문제 {total}세트
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -228,14 +233,36 @@ export default async function QuizIndexPage({
         <p role="alert" className="mt-6 text-sm text-[var(--color-fg-muted)]">
           문제 폴더를 불러오지 못했어요. 잠시 후 새로고침해 주세요.
         </p>
-      ) : courseKey ? (
-        <section className="mt-6 sm:mt-8" aria-label="과목 문제 목록">
+      ) : (
+        <section className="mt-5 sm:mt-7" aria-label="문제 목록">
+          {(folders.length > 1 || courseKey) && (
+            <nav aria-label="과목" className="-mx-5 mb-4 sm:mx-0">
+              <ul className="flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden">
+                {[{ key: undefined, name: "모든 과목" }, ...folders].map(({ key, name }) => (
+                  <li key={key ?? ALL} className="shrink-0">
+                    <Link
+                      href={folderHref(termKey, key)}
+                      scroll={false}
+                      aria-current={key === courseKey ? "page" : undefined}
+                      className={`${plain.chip} whitespace-nowrap`}
+                    >
+                      {name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
           {quizzes.length ? (
             <QuizzesGrid quizzes={quizzes} />
           ) : (
             <AppleEmptyState
               size="sm"
-              title="이 폴더에 문제 세트가 없어요"
+              title={
+                courses.some((course) => course.count > 0) || unassignedCount > 0
+                  ? "여기에는 아직 문제가 없어요"
+                  : "아직 만든 문제가 없어요"
+              }
               sub="새 문제를 만들면 여기에 모여요."
               ctaPrimary={{
                 href: requestedCourseFolder
@@ -273,67 +300,6 @@ export default async function QuizIndexPage({
             </nav>
           )}
         </section>
-      ) : (
-        <div className="mt-7">
-          <ul aria-label={termLabel ? "과목 폴더" : "학기 폴더"} className={ui.group}>
-            {termLabel ? (
-              <>
-                {visibleCourses.map((course) => (
-                  <LearningFolderRow
-                    key={course.id}
-                    href={folderHref(termKey, course.id)}
-                    name={course.name}
-                    detail={`문제 ${course.count}세트`}
-                  />
-                ))}
-                {termKey === PERSONAL && unassignedCount > 0 && (
-                  <LearningFolderRow
-                    href={folderHref(termKey, UNASSIGNED)}
-                    name="과목 미지정"
-                    detail={`문제 ${unassignedCount}세트`}
-                  />
-                )}
-                {!visibleCourses.length && !(termKey === PERSONAL && unassignedCount > 0) && (
-                  <li className="col-span-full">
-                    <AppleEmptyState
-                      size="sm"
-                      title="이 학기에는 과목이 없어요"
-                      ctaPrimary={{
-                        href: "/dashboard/study",
-                        label: "공부로 가기",
-                        tone: "primary",
-                      }}
-                    />
-                  </li>
-                )}
-              </>
-            ) : (
-              <>
-                {academicTerms.map(({ year, term }) => {
-                  const key = academicTermKey(year, term);
-                  const semesterCourses = courses.filter((course) => termOf(course) === key);
-                  return (
-                    <LearningFolderRow
-                      key={key}
-                      href={folderHref(key)}
-                      term
-                      name={academicTermLabel(year, term)}
-                      detail={`과목 ${semesterCourses.length}개, 문제 ${semesterCourses.reduce((sum, course) => sum + course.count, 0)}세트`}
-                    />
-                  );
-                })}
-                {(courses.some((course) => termOf(course) === PERSONAL) || unassignedCount > 0) && (
-                  <LearningFolderRow
-                    href={folderHref(PERSONAL)}
-                    term
-                    name="학기 미지정"
-                    detail="개인 공부와 학기가 없는 과목"
-                  />
-                )}
-              </>
-            )}
-          </ul>
-        </div>
       )}
     </AppleShell>
   );

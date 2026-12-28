@@ -8,7 +8,7 @@ export function AiEntryCard({ onOpen }: { onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
-      className="group flex min-h-12 w-full items-center gap-3 rounded-[16px] bg-group px-4 text-left transition-colors hover:bg-surface-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-apple-action)]"
+      className="group flex min-h-[46px] w-full items-center gap-3 rounded-full bg-group px-4 text-left transition-colors hover:bg-surface-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-apple-action)]"
     >
       <Plus
         aria-hidden
@@ -20,7 +20,7 @@ export function AiEntryCard({ onOpen }: { onOpen: () => void }) {
         <span className="text-[15px] wght-500 text-[var(--color-apple-ink)]">
           문장으로 일정 추가
         </span>
-        <span className="ml-3 hidden text-[15px] text-[var(--color-apple-muted)] sm:inline">
+        <span className="ml-3 hidden text-[15px] text-[var(--color-apple-muted)] sm:inline lg:hidden xl:inline">
           예) 다음 주 화요일 오후 3시 영어 과제
         </span>
       </span>

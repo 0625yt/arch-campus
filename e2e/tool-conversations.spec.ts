@@ -127,7 +127,7 @@ test("도구 목록에서 작업을 골라 필터와 관계없이 정확한 화�
   await page.goto("/dashboard/tools");
   await expect(page.getByRole("heading", { level: 1, name: "도구", exact: true })).toBeVisible();
 
-  const hero = page.getByRole("region", { name: "과제 공지 정리" });
+  const hero = page.getByRole("region", { name: "과제 도우미" });
   const assignmentTools = page.getByRole("region", { name: "과제 쓰기" });
   const hrefs = [];
   for (const area of [
