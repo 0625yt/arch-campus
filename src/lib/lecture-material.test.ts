@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { lectureMaterialText, lecturePageStart, quoteTime } from "./lecture-material";
 import { announcementEventIds, lectureNotesText } from "./lecture-notes-text";
-import type { LectureNotes } from "./lecture-recording";
+import { joinNotices, type LectureNotes } from "./lecture-recording";
 
 const segments = [
   { start: 5, text: "오늘은 큐를 봅니다." },
@@ -18,6 +18,8 @@ it("turns two minutes of class into one page and back", () => {
     "=== Page 4 ===",
   ]);
   expect(fullText).not.toContain("=== Page 9 ===");
+  expect(fullText).toContain("=== Page 1 ===\n[수업 00:00~02:00]\n오늘은");
+  expect(fullText).toContain("[수업 06:00~06:40]");
   expect(pageCount).toBe(4);
   expect(lecturePageStart(4)).toBe(360);
 });
@@ -31,12 +33,15 @@ it("finds when a quote was said, or falls back to its stretch", () => {
 
 it("gives each class notice its own fixed calendar id", () => {
   const lecture = "0b9c2f5e-1d2a-4c3b-8a4d-5e6f7a8b9c0d";
-  const quiz = { kind: "etc" as const, quote: "다음 주 월요일에 퀴즈를 볼게요." };
-  const exam = { kind: "exam" as const, quote: "중간고사는 4월 20일이에요." };
+  const quiz = { kind: "etc" as const, date: "", quote: "다음 주 월요일에 퀴즈를 볼게요." };
+  const exam = { kind: "exam" as const, date: "2026-04-20", quote: "중간고사는 4월 20일이에요." };
   const [id] = announcementEventIds(lecture, [quiz]);
   expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   // Organizing again may find another notice first; the known one keeps its id.
   expect(announcementEventIds(lecture, [exam, quiz])[1]).toBe(id);
+  expect(announcementEventIds(lecture, [{ ...exam, quote: "범위는 4장까지예요." }])).toEqual(
+    announcementEventIds(lecture, [exam]),
+  );
   expect(new Set(announcementEventIds(lecture, [quiz, quiz, exam])).size).toBe(3);
 });
 
@@ -50,4 +55,37 @@ it("copies notes as plain text and leaves empty parts out", () => {
   const text = lectureNotesText("큐 강의", notes);
   expect(text).toContain("[05:12] 가득 찬 상태 구분");
   expect(text).not.toContain("핵심 개념");
+});
+
+it("keeps one notice for one exam or assignment", () => {
+  const notice = (over: object) => ({
+    at: 0,
+    quote: "",
+    kind: "assignment" as const,
+    title: "과제 2",
+    date: "",
+    time: "",
+    detail: "",
+    ...over,
+  });
+  const dated = notice({ at: 330, date: "2025-11-21", time: "23:59" });
+  const remark = notice({ at: 320, title: "과제 2 원형 큐 구현", detail: "C 언어" });
+  expect(joinNotices([remark, dated])).toEqual([{ ...dated, detail: "C 언어" }]);
+  // Two exam remarks on one day are one exam, however far apart they were said.
+  const exam = { kind: "exam" as const, date: "2025-10-24" };
+  expect(
+    joinNotices([
+      notice({ ...exam, title: "중간고사", at: 10 }),
+      notice({ ...exam, title: "시험 범위", at: 3000 }),
+    ]),
+  ).toHaveLength(1);
+  // Different work stays apart, even when it was announced together or is due together.
+  expect(joinNotices([dated, notice({ at: 340, title: "과제 3" })])).toHaveLength(2);
+  expect(joinNotices([dated, notice({ title: "독후감", date: dated.date })])).toHaveLength(2);
+  expect(
+    joinNotices([
+      notice({ ...exam, title: "중간고사" }),
+      notice({ kind: "exam", title: "기말고사", at: 20 }),
+    ]),
+  ).toHaveLength(2);
 });

@@ -26,16 +26,17 @@ export function lectureNotesText(title: string, notes: LectureNotes): string {
 }
 
 /**
- * One calendar entry id per notice. It comes from what the professor said, not from the order of
- * the list, so organizing the class again does not offer a second copy of the same entry.
+ * One calendar entry id per notice. It comes from the kind and the day, because organizing the
+ * class again may quote another sentence or list the notices in another order.
  */
 export function announcementEventIds(
   lectureId: string,
-  items: Pick<LectureAnnouncement, "kind" | "quote">[],
+  items: Pick<LectureAnnouncement, "kind" | "date" | "quote">[],
 ): string[] {
   const seen = new Map<string, number>();
   return items.map((item) => {
-    const said = `${item.kind}:${item.quote.replace(/[^\p{L}\p{N}]/gu, "").toLowerCase()}`;
+    const quote = item.quote.replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
+    const said = `${item.kind}:${item.date || quote}`;
     const repeat = seen.get(said) ?? 0;
     seen.set(said, repeat + 1);
     return `${lectureId.slice(0, 24)}${hash48(`${said}:${repeat}`)}`;

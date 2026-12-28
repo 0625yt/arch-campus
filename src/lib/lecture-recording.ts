@@ -571,6 +571,39 @@ function plausibleDate(date: string, recordedAt?: string): string {
   return day >= from && day <= from + 200 * 24 * 60 * 60 * 1000 ? date : "";
 }
 
+/** Numbers and exam names that tell two notices apart, such as "과제 2" and "과제 3". */
+function noticeMarks(title: string): string {
+  return (title.match(/\d+|중간|기말|퀴즈|쪽지/g) ?? []).join(" ");
+}
+
+/** Seconds within which an undated remark still belongs to the dated notice beside it. */
+const NOTICE_NEAR_SECONDS = 180;
+
+function isSameNotice(a: LectureAnnouncement, b: LectureAnnouncement): boolean {
+  if (a.kind !== b.kind) return false;
+  const [markA, markB] = [noticeMarks(a.title), noticeMarks(b.title)];
+  if (markA && markB && markA !== markB) return false;
+  const name = (title: string) => title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const sameName = name(a.title) === name(b.title);
+  if (a.date && b.date) return a.date === b.date && (sameName || a.kind === "exam");
+  return sameName || Math.abs(a.at - b.at) <= NOTICE_NEAR_SECONDS;
+}
+
+/** One entry per exam or assignment: the AI sometimes lists its date and its scope separately. */
+export function joinNotices(items: LectureAnnouncement[]): LectureAnnouncement[] {
+  const joined: LectureAnnouncement[] = [];
+  // Dated notices first, so an undated remark joins the one that says when.
+  for (const item of [...items].sort((a, b) => Number(!a.date) - Number(!b.date) || a.at - b.at)) {
+    const same = joined.find((other) => isSameNotice(other, item));
+    if (!same) joined.push({ ...item });
+    else {
+      same.time ||= item.time;
+      same.detail ||= item.detail;
+    }
+  }
+  return joined.sort((a, b) => a.at - b.at);
+}
+
 /** Drops anything the transcript or the linked materials cannot back up. */
 export function groundLectureNotes(
   model: LectureNotesModelT,
@@ -621,16 +654,16 @@ export function groundLectureNotes(
       (b) => inRange(b.at) && quoteMatchesTranscript(b.quote, b.at, ctx.segments),
     ).sort((a, b) => a.at - b.at),
     reviewQuestions: keep(model.reviewQuestions, (q) => inRange(q.at)),
-    announcements: keep(
-      model.announcements,
-      (a) => inRange(a.at) && quoteMatchesTranscript(a.quote, a.at, ctx.segments),
-    )
-      .sort((a, b) => a.at - b.at)
-      .map((a) => ({
+    announcements: joinNotices(
+      keep(
+        model.announcements,
+        (a) => inRange(a.at) && quoteMatchesTranscript(a.quote, a.at, ctx.segments),
+      ).map((a) => ({
         ...a,
         date: plausibleDate(a.date, ctx.recordedAt),
         time: /^([01]\d|2[0-3]):[0-5]\d$/.test(a.time) ? a.time : "",
       })),
+    ),
     materials: ctx.materials,
     droppedItems: dropped,
     generatedAt: (ctx.now ?? new Date()).toISOString(),
@@ -691,8 +724,8 @@ export function mergeLectureNotes(parts: LectureNotes[]): LectureNotes {
       parts.map((part) => part.reviewQuestions),
       NOTE_LIMITS.reviewQuestions,
     ),
-    announcements: takeFairly(
-      parts.map((part) => part.announcements ?? []),
+    announcements: joinNotices(parts.flatMap((part) => part.announcements ?? [])).slice(
+      0,
       NOTE_LIMITS.announcements,
     ),
     droppedItems: parts.reduce((sum, part) => sum + part.droppedItems, 0),

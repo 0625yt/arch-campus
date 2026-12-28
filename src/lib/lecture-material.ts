@@ -1,4 +1,4 @@
-import type { TranscriptSegmentT } from "@/lib/lecture-recording";
+import { formatClock, type TranscriptSegmentT } from "@/lib/lecture-recording";
 
 /**
  * A lecture's transcript as study material, so questions, review and AI chat work on a class
@@ -27,7 +27,12 @@ export function lectureMaterialText(segments: TranscriptSegmentT[]): {
   const ordered = [...pages].sort(([a], [b]) => a - b);
   return {
     fullText: ordered
-      .map(([page, lines]) => `=== Page ${page} ===\n${lines.join("\n")}`)
+      // The AI gets the clock written out, because it miscounts when it has to work it out.
+      .map(([page, lines]) => {
+        const from = lecturePageStart(page);
+        const until = Math.min(from + PAGE_SECONDS, Math.max(from, segments.at(-1)?.start ?? 0));
+        return `=== Page ${page} ===\n[수업 ${formatClock(from)}~${formatClock(until)}]\n${lines.join("\n")}`;
+      })
       .join("\n\n"),
     pageCount: ordered.at(-1)?.[0] ?? 0,
   };

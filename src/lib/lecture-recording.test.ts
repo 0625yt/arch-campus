@@ -291,8 +291,8 @@ describe("grounding", () => {
         ...model,
         announcements: [
           { ...notice, date: "2026-12-15", time: "14:00" },
-          { ...notice, date: "2025-12-15", time: "오후 2시" },
-          { ...notice, date: "2026-13-40", time: "" },
+          { ...notice, title: "기말고사", date: "2025-12-15", time: "오후 2시" },
+          { ...notice, title: "퀴즈", date: "2026-13-40", time: "" },
           { ...notice, quote: "교수님이 하지 않은 공지입니다", date: "2026-12-15", time: "" },
         ],
       },
