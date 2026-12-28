@@ -192,7 +192,7 @@ async function fromWhere(name = "claude") {
 
 async function findClaude(options = {}) {
   const override = (options.env ?? process.env).ARCH_CLAUDE_PATH;
-  const fixed = [override, ...candidatePaths(options)].filter(Boolean);
+  const fixed = [override, ...(options.candidates ?? candidatePaths(options))].filter(Boolean);
   const path = fixed.find((candidate) => existsSync(candidate)) ?? (await fromLoginShell(options));
   if (!path) return null;
   // npm's claude.cmd needs cmd.exe. Every argument we pass is a fixed ASCII flag

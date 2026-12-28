@@ -127,6 +127,25 @@ export function hangulCoverage(textLayer: string, transcript: string): number | 
   return found / expected.size;
 }
 
+/** Whole numbers of 3+ digits, written without thousands separators. */
+function longNumbers(text: string): Set<string> {
+  return new Set(text.replace(/(?<=\d),(?=\d{3}(?!\d))/g, "").match(/\d{3,}/g) ?? []);
+}
+
+/**
+ * True when a number of the text layer is gone and the transcript has one the layer does
+ * not know (925 read as 9250). One alone is normal: a page header left out, or a number
+ * inside a figure.
+ */
+export function hasMisreadNumber(textLayer: string, transcript: string): boolean {
+  const expected = longNumbers(textLayer);
+  const actual = longNumbers(transcript);
+  return (
+    [...expected].some((number) => !actual.has(number)) &&
+    [...actual].some((number) => !expected.has(number))
+  );
+}
+
 function chunk(pages: number[]): number[][] {
   const runs: number[][] = [];
   for (let i = 0; i < pages.length; i += PAGES_PER_RUN)
@@ -136,9 +155,9 @@ function chunk(pages: number[]): number[][] {
 
 /**
  * Reads a PDF with the student's own Claude in the desktop app: each page is
- * rendered to a small JPEG and Haiku reads 10 pages per run; pages that come back
- * missing, unreadable or short of their own text layer are read once more by
- * Sonnet. Never throws: any failure returns ok:false and the caller lets the
+ * rendered to a small JPEG and Haiku reads 10 pages per run. Pages it left out go
+ * to Haiku once more; pages still missing, unreadable or unlike their own text layer
+ * are read once more by Sonnet. Never throws: any failure returns ok:false and the caller lets the
  * server read the PDF as before. The server
  * re-checks every page before trusting the result.
  */
@@ -191,6 +210,8 @@ async function readAll(
   // Haiku text of pages that missed their text layer: used when the Sonnet run answers
   // but leaves that page out. A failed Sonnet run sends the whole PDF to the server.
   const weak = new Map<number, string>();
+  // Pages Haiku left out of its answer: asking it again is far cheaper than Sonnet.
+  const skipped: number[] = [];
   const firstRuns = chunk(all);
   let total = firstRuns.length;
   let finished = 0;
@@ -216,6 +237,10 @@ async function readAll(
     if (after) return after;
     if (!result) return "cancelled";
     if (!result.ok) return result.code;
+    const headers = new Set(
+      [...result.data.text.matchAll(/^=== Page (\d+) ===/gm)].map((match) => Number(match[1])),
+    );
+    skipped.push(...pages.filter((page) => !headers.has(page)));
     for (const [page, body] of splitTranscriptPages(result.data.text, pages)) {
       if (model === FIRST_MODEL && !(await keepsTextLayer(renderer, page, body))) {
         weak.set(page, body);
@@ -228,6 +253,12 @@ async function readAll(
   };
 
   for (const pages of firstRuns) {
+    const failure = await readRun(pages, FIRST_MODEL);
+    if (failure) return { ok: false, reason: failure };
+  }
+  const secondRuns = chunk([...skipped]);
+  total += secondRuns.length;
+  for (const pages of secondRuns) {
     const failure = await readRun(pages, FIRST_MODEL);
     if (failure) return { ok: false, reason: failure };
   }
@@ -249,13 +280,14 @@ async function readAll(
   return { ok: true, transcript, pageCount };
 }
 
-/** False when the page's free text layer shows Haiku dropped Korean text. */
+/** False when the page's free text layer shows Haiku dropped Korean text or misread a number. */
 async function keepsTextLayer(
   renderer: PdfPageRenderer,
   page: number,
   body: string,
 ): Promise<boolean> {
   const layer = await renderer.text(page).catch(() => "");
+  if (layer.trim() && hasMisreadNumber(layer, body)) return false;
   const syllables = hangulCoverage(layer, body);
   if (syllables !== null && syllables < MIN_HANGUL_COVERAGE) return false;
   const words = koreanWordCoverage(layer, body);

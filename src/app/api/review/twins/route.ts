@@ -56,7 +56,7 @@ export async function POST() {
       { ok: false, error: "비슷한 문제를 만들지 못했어요. 잠시 후 다시 해 주세요." },
       { status: 503 },
     );
-  if (!leased.length)
+  if (!leased.ids.length)
     return NextResponse.json(
       { ok: false, error: "지금 만들고 있어요. 잠시 후 새로고침해 주세요." },
       { status: 409 },
@@ -64,7 +64,7 @@ export async function POST() {
 
   let result: Awaited<ReturnType<typeof generateTwinQuestions>>;
   try {
-    const mine = waiting.filter((item) => leased.includes(item.id));
+    const mine = waiting.filter((item) => leased.ids.includes(item.id));
     const ordered = orderLoopItems(mine, await getExamFocus(ownerId));
     result = await generateTwinQuestions({ ownerId, items: ordered });
   } finally {

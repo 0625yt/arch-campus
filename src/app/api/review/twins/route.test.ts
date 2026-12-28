@@ -42,14 +42,14 @@ describe("POST /api/review/twins", () => {
   });
 
   it("pays only for the items this request took", async () => {
-    lease.mockResolvedValue(["b"]);
+    lease.mockResolvedValue({ ids: ["b"], at: "t" });
     expect((await POST()).status).toBe(200);
     expect(generate.mock.calls[0][0].items.map((item: { id: string }) => item.id)).toEqual(["b"]);
-    expect(release).toHaveBeenCalledWith("owner", ["b"]);
+    expect(release).toHaveBeenCalledWith("owner", { ids: ["b"], at: "t" });
   });
 
   it("makes nothing while another request is making them", async () => {
-    lease.mockResolvedValue([]);
+    lease.mockResolvedValue({ ids: [], at: "t" });
     expect((await POST()).status).toBe(409);
     expect(generate).not.toHaveBeenCalled();
     expect(release).not.toHaveBeenCalled();
@@ -62,9 +62,9 @@ describe("POST /api/review/twins", () => {
   });
 
   it("gives the items back when making them throws", async () => {
-    lease.mockResolvedValue(["a", "b"]);
+    lease.mockResolvedValue({ ids: ["a", "b"], at: "t" });
     generate.mockRejectedValue(new Error("down"));
     await expect(POST()).rejects.toThrow("down");
-    expect(release).toHaveBeenCalledWith("owner", ["a", "b"]);
+    expect(release).toHaveBeenCalledWith("owner", { ids: ["a", "b"], at: "t" });
   });
 });

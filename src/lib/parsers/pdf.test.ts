@@ -347,6 +347,7 @@ describe("acceptLocalTranscript", () => {
     ["pages out of order", "=== Page 2 ===\nB\n=== Page 1 ===\nA", 2],
     ["an empty page", "=== Page 1 ===\n\n=== Page 2 ===\nB", 2],
     ["an unreadable marker", "=== Page 1 ===\n[unreadable: 페이지 추출 실패]", 1],
+    ["a marker the model wrote itself", "=== Page 1 ===\nA [unreadable]", 1],
     ["an unknown page count", "=== Page 1 ===\nA", 0],
     ["key material", "=== Page 1 ===\n-----BEGIN OPENSSH PRIVATE KEY-----\nabc", 1],
   ])("rejects %s", (_label, text, pages) => {

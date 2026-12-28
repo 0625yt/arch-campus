@@ -312,29 +312,38 @@ const TWIN_LEASE_MS = 130_000;
 /**
  * Takes the "twin" steps still waiting for a question, so a second tap or another device does not
  * pay for the same ones. updated_at is the lease: nothing else writes a due twin step until it is
- * answered. Returns the ids taken, or null when the database failed.
+ * answered. Its value also names the holder, so a late request cannot give back a newer lease.
+ * Returns the ids taken, or null when the database failed.
  */
-export async function leaseTwins(ownerId: string, ids: string[]): Promise<string[] | null> {
+export async function leaseTwins(
+  ownerId: string,
+  ids: string[],
+): Promise<{ ids: string[]; at: string } | null> {
   const now = Date.now();
+  const at = new Date(now).toISOString();
   const { data, error } = await getAdminSupabase()
     .from("wrong_answer_progress")
-    .update({ updated_at: new Date(now).toISOString() })
+    .update({ updated_at: at })
     .eq("owner_id", ownerId)
     .in("id", ids)
     .eq("stage", "twin")
     .is("twin_quiz_id", null)
     .lt("updated_at", new Date(now - TWIN_LEASE_MS).toISOString())
     .select("id");
-  return error ? null : (data ?? []).map((row) => row.id);
+  return error ? null : { ids: (data ?? []).map((row) => row.id), at };
 }
 
 /** Gives back what got no question, so the student can try again right away. */
-export async function releaseTwins(ownerId: string, ids: string[]): Promise<void> {
+export async function releaseTwins(
+  ownerId: string,
+  lease: { ids: string[]; at: string },
+): Promise<void> {
   const { error } = await getAdminSupabase()
     .from("wrong_answer_progress")
     .update({ updated_at: new Date(Date.now() - TWIN_LEASE_MS - 1000).toISOString() })
     .eq("owner_id", ownerId)
-    .in("id", ids)
+    .in("id", lease.ids)
+    .eq("updated_at", lease.at)
     .eq("stage", "twin")
     .is("twin_quiz_id", null);
   if (error) console.error("[wrong-loop] twin release failed");
