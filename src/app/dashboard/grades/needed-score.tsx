@@ -237,6 +237,6 @@ function resultText(result: NeededScore): string {
     case "needed":
       return result.names.length === 1
         ? `${result.names[0] || "남은 항목"}에서 ${result.score}점 이상 받으면 돼요`
-        : `남은 ${result.names.length}개 항목에서 평균 ${result.score}점 이상 받으면 돼요`;
+        : `남은 ${result.names.length}개 항목에서 각각 ${result.score}점 이상 받으면 돼요`;
   }
 }
