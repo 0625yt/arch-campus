@@ -1021,6 +1021,7 @@ export interface Database {
           status?: "ok" | "rejected" | "error";
           error_message?: string | null;
           payload?: Record<string, unknown>;
+          created_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["generations"]["Insert"]>;
         Relationships: [];

@@ -134,7 +134,7 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
     .eq("owner_id", ownerId)
     .eq("id", id.data)
     .or(`status.neq.processing,processing_started_at.lt."${staleBefore}"`)
-    .select("id, status, stage, duration_seconds, material_id");
+    .select("id, status, stage, duration_seconds, material_id, processing_started_at");
   if (error)
     return NextResponse.json({ ok: false, error: "녹음을 지우지 못했어요." }, { status: 500 });
   const removed = data[0];
@@ -156,6 +156,7 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
       recordingId: removed.id,
       durationSeconds: removed.duration_seconds,
       keepMinutes: true,
+      startedAt: removed.processing_started_at,
     });
   }
   return NextResponse.json({ ok: true });

@@ -85,6 +85,7 @@ async function logGeneration(opts: {
   status: "ok" | "error";
   payload: Record<string, unknown>;
   errorMessage?: string;
+  createdAt?: string;
 }): Promise<Logged> {
   const row = {
     owner_id: opts.ownerId,
@@ -99,6 +100,7 @@ async function logGeneration(opts: {
     cost_usd: opts.costUsd,
     error_message: opts.errorMessage?.slice(0, 500) ?? null,
     payload: opts.payload,
+    ...(opts.createdAt ? { created_at: opts.createdAt } : {}),
   };
   // This row is what the monthly minutes count, so a fallback row keeps billedSeconds.
   await logGenerationUsage(row, { keepPayloadKeys: ["billedSeconds"] });
@@ -121,6 +123,8 @@ export async function logKilledTranscription(opts: {
   recordingId: string;
   durationSeconds: number;
   keepMinutes: boolean;
+  /** When the run began, so its minutes stay in the month they were used. */
+  startedAt?: string | null;
 }): Promise<void> {
   const modelId = getAudioModelIdFor("lecture-transcribe");
   const audioTokens = audioInputTokens(opts.durationSeconds);
@@ -143,6 +147,7 @@ export async function logKilledTranscription(opts: {
       assumedBilled: true,
     },
     errorMessage: "function killed while transcribing",
+    createdAt: opts.startedAt ?? undefined,
   });
 }
 

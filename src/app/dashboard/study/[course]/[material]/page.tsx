@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { AppleEmptyState } from "@/components/apple-empty";
+import { AppleShell } from "@/components/apple-shell";
 import { OperationReport } from "@/components/operation-report";
 import { BackLink } from "@/components/page-header";
 import plain from "@/components/plain.module.css";
@@ -53,6 +55,22 @@ export default async function MaterialDetailPage({
   if (detail.mimeType === LECTURE_MATERIAL_MIME) {
     const lecture = await findLectureByMaterial(ownerId, detail.id);
     if (lecture?.courseId) redirect(`/dashboard/study/${lecture.courseId}/lectures/${lecture.id}`);
+    // Its course was deleted. Putting it in another one brings the class page back.
+    if (lecture) {
+      return (
+        <AppleShell>
+          <AppleEmptyState
+            title="이 수업을 둘 과목을 골라 주세요"
+            sub="과목이 지워져서 따로 보관하고 있어요. 과목 미분류 자료의 메뉴에서 과목으로 옮기면 녹음과 정리를 다시 볼 수 있어요."
+            ctaPrimary={{
+              href: "/dashboard/study/unassigned",
+              label: "과목 미분류 자료로",
+              tone: "primary",
+            }}
+          />
+        </AppleShell>
+      );
+    }
   }
 
   const courseLabel = detail.course?.name ?? "과목 미분류 자료";

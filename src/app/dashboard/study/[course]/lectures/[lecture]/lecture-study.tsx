@@ -63,6 +63,13 @@ export function LectureStudy({
 
   // Open the questions only when the student asked for them on this visit.
   const started = useRef(false);
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   const quizId = (job?.result as { quizId?: string } | null)?.quizId;
   const jobStatus = job?.status;
   useEffect(() => {
@@ -100,7 +107,8 @@ export function LectureStudy({
           body: { materialId: material, request },
         });
         if (task.status === "error") throw new Error(task.error ?? "문제를 만들지 못했어요.");
-        if (task.result && "quizId" in task.result) {
+        // Someone who moved on opens it from the finished-work list instead.
+        if (here.current && task.result && "quizId" in task.result) {
           dismissOwnAiTask(task.id);
           router.push(`/dashboard/quiz/${task.result.quizId}`);
         }

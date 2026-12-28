@@ -156,39 +156,56 @@ export function LectureView({
   // Saved, but nothing is running yet: offer the retry instead of a progress message.
   const notStarted = recording.status === "uploading";
 
+  // Marks can be made faster than they are saved. One request runs at a time and carries the
+  // newest list, so an older one can never land last.
+  const marks = useRef(initial.bookmarks);
+  const savedMarks = useRef(initial.bookmarks);
+  const savingMarks = useRef(false);
+
   useEffect(() => {
     if (!processing) return;
     const timer = setInterval(async () => {
+      const savedBefore = savedMarks.current;
       const res = await fetch(`/api/lectures/${recording.id}`, { cache: "no-store" })
         .then((r) => r.json())
         .catch(() => null);
       if (res?.ok) {
-        setRecording(res.recording);
+        // A mark made while this answer was on its way is newer than the answer.
+        if (!savingMarks.current && savedMarks.current === savedBefore) {
+          savedMarks.current = res.recording.bookmarks;
+          marks.current = savedMarks.current;
+        }
+        setRecording({ ...res.recording, bookmarks: marks.current });
         setLinked(res.recording.linkedMaterialIds);
-        marks.current = res.recording.bookmarks;
         if (res.recording.materialId) setMaterialId(res.recording.materialId);
       }
     }, POLL_MS);
     return () => clearInterval(timer);
   }, [processing, recording.id]);
 
-  // Marks can be made faster than they are saved, so each save builds on the last one.
-  const marks = useRef(initial.bookmarks);
   async function saveMarks(next: LectureBookmarkT[]) {
-    const before = marks.current;
     marks.current = next;
     setRecording((prev) => ({ ...prev, bookmarks: next }));
-    const res = await fetch(`/api/lectures/${recording.id}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ bookmarks: next }),
-    })
-      .then((r) => r.json())
-      .catch(() => null);
-    if (res?.ok || marks.current !== next) return;
-    marks.current = before;
-    setRecording((prev) => ({ ...prev, bookmarks: before }));
-    setMessage("표시를 저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.");
+    if (savingMarks.current) return;
+    savingMarks.current = true;
+    while (savedMarks.current !== marks.current) {
+      const sent = marks.current;
+      const res = await fetch(`/api/lectures/${recording.id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ bookmarks: sent }),
+      })
+        .then((r) => r.json())
+        .catch(() => null);
+      if (res?.ok) savedMarks.current = sent;
+      else if (marks.current === sent) {
+        const kept = savedMarks.current;
+        marks.current = kept;
+        setRecording((prev) => ({ ...prev, bookmarks: kept }));
+        setMessage("표시를 저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.");
+      }
+    }
+    savingMarks.current = false;
   }
   function mark(at: number, note = "") {
     if (marks.current.some((b) => b.at === at && b.note === note)) return;

@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { ZodError, z } from "zod";
 import { pickRequestContext, recordAudit } from "@/lib/audit";
 import { tryGetOwnerId } from "@/lib/auth";
+import { isLectureMaterial } from "@/lib/data/lecture-recordings";
+import { LECTURE_TITLE_MAX } from "@/lib/lecture-recording";
 import { forgetExtractions } from "@/lib/parsers/cache";
 import { logServerError } from "@/lib/server-log";
 import { deleteMaterialFile } from "@/lib/storage";
@@ -83,6 +85,24 @@ export async function PATCH(
   }
 
   const admin = getAdminSupabase();
+
+  // A class page lives inside a course, and its title is shorter than a file's.
+  const limited =
+    update.course_id === null || (update.title?.length ?? 0) > LECTURE_TITLE_MAX
+      ? await isLectureMaterial(ownerId, id)
+      : false;
+  if (limited) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error:
+          update.course_id === null
+            ? "녹음한 수업은 과목 안에만 둘 수 있어요."
+            : `녹음한 수업 제목은 ${LECTURE_TITLE_MAX}자까지 쓸 수 있어요.`,
+      },
+      { status: 400 },
+    );
+  }
 
   // course_id 옮길 때는 그 강의가 본인 소유인지 확인
   if (typeof update.course_id === "string") {

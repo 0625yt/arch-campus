@@ -10,6 +10,7 @@ import plain from "@/components/plain.module.css";
 import { pingSidebarCourses } from "@/components/sidebar";
 import form from "@/components/tool-form.module.css";
 import { clientErrorMessage } from "@/lib/client-error";
+import { LECTURE_TITLE_MAX } from "@/lib/lecture-recording";
 
 interface CoursePick {
   id: string;
@@ -209,7 +210,7 @@ export function MaterialActionsMenu({
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            maxLength={160}
+            maxLength={isLecture ? LECTURE_TITLE_MAX : 160}
             className={`${form.field} w-full`}
           />
           {error && (
@@ -237,7 +238,11 @@ export function MaterialActionsMenu({
         open={moving}
         onClose={() => setMoving(false)}
         title="강의 변경"
-        description="이 자료를 다른 강의로 옮겨요. '미분류'로도 옮길 수 있어요."
+        description={
+          isLecture
+            ? "이 수업의 녹음과 정리도 함께 옮겨요."
+            : "이 자료를 다른 강의로 옮겨요. '미분류'로도 옮길 수 있어요."
+        }
       >
         <form onSubmit={handleMove} className="flex flex-col gap-4">
           <select
@@ -245,7 +250,13 @@ export function MaterialActionsMenu({
             onChange={(e) => setTargetCourse(e.target.value)}
             className={`${form.field} w-full`}
           >
-            <option value="">미분류 (강의 없음)</option>
+            {isLecture ? (
+              targetCourse ? null : (
+                <option value="">과목 고르기</option>
+              )
+            ) : (
+              <option value="">미분류 (강의 없음)</option>
+            )}
             {(courses ?? []).map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
