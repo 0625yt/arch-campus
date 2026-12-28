@@ -397,50 +397,54 @@ export function materialsToPrompt(materials: MaterialCandidate[], maxChars = 60_
 
 const Seconds = z.number().int().min(0).max(LECTURE_MAX_SECONDS);
 
+const MaterialRef = z.object({
+  material: z.string().regex(/^M\d$/),
+  page: z.number().int().min(1),
+});
+const NoteItems = {
+  summary: z.string().min(1).max(300),
+  keyConcepts: z.object({
+    term: z.string().min(1).max(80),
+    explanation: z.string().min(1).max(400),
+    at: Seconds,
+  }),
+  sections: z.object({
+    title: z.string().min(1).max(100),
+    start: Seconds,
+    summary: z.string().min(1).max(600),
+    materialRefs: z.array(MaterialRef).max(6),
+    coverage: z.enum(["in-material", "partly", "not-in-material"]),
+  }),
+  emphasis: z.object({
+    at: Seconds,
+    quote: z.string().min(1).max(300),
+    reason: z.enum(["exam", "explicit", "repeated", "bookmark"]),
+    point: z.string().min(1).max(300),
+  }),
+  beyondMaterial: z.object({
+    at: Seconds,
+    quote: z.string().min(1).max(300),
+    point: z.string().min(1).max(300),
+  }),
+  reviewQuestions: z.object({ question: z.string().min(1).max(200), at: Seconds }),
+};
+/** How many of each fit in one lecture's notes. An 85-minute class has about 20 concepts. */
+const NOTE_LIMITS = {
+  summary: 5,
+  keyConcepts: 30,
+  sections: 40,
+  emphasis: 20,
+  beyondMaterial: 15,
+  reviewQuestions: 8,
+} satisfies Record<keyof typeof NoteItems, number>;
+
 export const LectureNotesModel = z.object({
-  summary: z.array(z.string().min(1).max(300)).min(1).max(5),
-  keyConcepts: z
-    .array(
-      z.object({
-        term: z.string().min(1).max(80),
-        explanation: z.string().min(1).max(400),
-        at: Seconds,
-      }),
-    )
-    .max(15),
-  sections: z
-    .array(
-      z.object({
-        title: z.string().min(1).max(100),
-        start: Seconds,
-        summary: z.string().min(1).max(600),
-        materialRefs: z
-          .array(z.object({ material: z.string().regex(/^M\d$/), page: z.number().int().min(1) }))
-          .max(6),
-        coverage: z.enum(["in-material", "partly", "not-in-material"]),
-      }),
-    )
-    .max(20),
-  emphasis: z
-    .array(
-      z.object({
-        at: Seconds,
-        quote: z.string().min(1).max(300),
-        reason: z.enum(["exam", "explicit", "repeated", "bookmark"]),
-        point: z.string().min(1).max(300),
-      }),
-    )
-    .max(20),
-  beyondMaterial: z
-    .array(
-      z.object({
-        at: Seconds,
-        quote: z.string().min(1).max(300),
-        point: z.string().min(1).max(300),
-      }),
-    )
-    .max(15),
-  reviewQuestions: z.array(z.object({ question: z.string().min(1).max(200), at: Seconds })).max(8),
+  summary: z.array(NoteItems.summary).min(1).max(NOTE_LIMITS.summary),
+  keyConcepts: z.array(NoteItems.keyConcepts).max(NOTE_LIMITS.keyConcepts),
+  sections: z.array(NoteItems.sections).max(NOTE_LIMITS.sections),
+  emphasis: z.array(NoteItems.emphasis).max(NOTE_LIMITS.emphasis),
+  beyondMaterial: z.array(NoteItems.beyondMaterial).max(NOTE_LIMITS.beyondMaterial),
+  reviewQuestions: z.array(NoteItems.reviewQuestions).max(NOTE_LIMITS.reviewQuestions),
 });
 export type LectureNotesModelT = z.infer<typeof LectureNotesModel>;
 
@@ -455,6 +459,62 @@ export interface LectureNotes extends LectureNotesModelT {
   materials: LinkedMaterialView[];
   droppedItems: number;
   generatedAt: string;
+}
+
+/** Keeps a spread over the whole class rather than only its beginning. */
+function thinOut<T>(items: T[], max: number): T[] {
+  if (items.length <= max) return items;
+  return Array.from({ length: max }, (_, i) => items[Math.floor((i * items.length) / max)]);
+}
+
+/** One usable item, with text that is only too long cut to fit, or null. */
+function readNoteItem(schema: z.ZodType, item: unknown): unknown {
+  const value =
+    item && typeof item === "object"
+      ? Object.fromEntries(
+          Object.entries(item).map(([key, field]) => [
+            key,
+            key === "materialRefs" && Array.isArray(field)
+              ? field.filter((ref) => MaterialRef.safeParse(ref).success).slice(0, 6)
+              : typeof field === "number"
+                ? Math.floor(field)
+                : field,
+          ]),
+        )
+      : item;
+  const first = schema.safeParse(value);
+  if (first.success) return first.data;
+  let cut = value;
+  for (const issue of first.error.issues) {
+    if (issue.code !== "too_big" || issue.origin !== "string") return null;
+    const max = Number(issue.maximum);
+    const [key] = issue.path;
+    if (key === undefined) cut = String(cut).slice(0, max);
+    else {
+      const fields = cut as Record<PropertyKey, unknown>;
+      fields[key] = String(fields[key]).slice(0, max);
+    }
+  }
+  const second = schema.safeParse(cut);
+  return second.success ? second.data : null;
+}
+
+/**
+ * Reads the model's answer item by item: one concept too many, or one bad item, must not
+ * throw away the notes of a whole class. Throws only when there is nothing to show.
+ */
+export function readLectureNotes(answer: unknown): LectureNotesModelT {
+  const lists = answer && typeof answer === "object" ? (answer as Record<string, unknown>) : {};
+  const read = Object.fromEntries(
+    Object.entries(NoteItems).map(([key, schema]) => {
+      const list = lists[key];
+      const items = Array.isArray(list)
+        ? list.map((item) => readNoteItem(schema, item)).filter((item) => item !== null)
+        : [];
+      return [key, thinOut(items, NOTE_LIMITS[key as keyof typeof NOTE_LIMITS])];
+    }),
+  );
+  return LectureNotesModel.parse(read);
 }
 
 function normalizeForMatch(text: string): string {
@@ -573,24 +633,24 @@ export function mergeLectureNotes(parts: LectureNotes[]): LectureNotes {
     ...parts[0],
     summary: takeFairly(
       parts.map((part) => part.summary),
-      5,
+      NOTE_LIMITS.summary,
     ),
-    keyConcepts: takeFairly(concepts, 15),
+    keyConcepts: takeFairly(concepts, NOTE_LIMITS.keyConcepts),
     sections: takeFairly(
       parts.map((part) => part.sections),
-      20,
+      NOTE_LIMITS.sections,
     ),
     emphasis: takeFairly(
       parts.map((part) => part.emphasis),
-      20,
+      NOTE_LIMITS.emphasis,
     ),
     beyondMaterial: takeFairly(
       parts.map((part) => part.beyondMaterial),
-      15,
+      NOTE_LIMITS.beyondMaterial,
     ),
     reviewQuestions: takeFairly(
       parts.map((part) => part.reviewQuestions),
-      8,
+      NOTE_LIMITS.reviewQuestions,
     ),
     droppedItems: parts.reduce((sum, part) => sum + part.droppedItems, 0),
   };
