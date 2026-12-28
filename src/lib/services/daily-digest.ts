@@ -2,6 +2,7 @@ import "server-only";
 import { todaySlots } from "@/app/dashboard/home-model";
 import { inferAcademicTerm } from "@/lib/academic";
 import { buildDigestBody, DIGEST_DEADLINE_DAYS } from "@/lib/daily-digest";
+import { DAILY_MEMORY_LIMIT } from "@/lib/daily-review";
 import { addDaysToDateKey, dateKeyToDayNumber, kstDateKey, kstDateKeyToIso } from "@/lib/kst";
 import { sendDigestPush } from "@/lib/push";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -86,7 +87,8 @@ export async function loadDigestInput(ownerId: string, now = new Date()) {
     now,
   );
   return {
-    dueReviews: reviews.count ?? 0,
+    // The app deals at most this many a day, so the line does not promise more.
+    dueReviews: Math.min(reviews.count ?? 0, DAILY_MEMORY_LIMIT),
     deadlineDays,
     firstClassMinute: slots[0]?.startMinute ?? null,
   };

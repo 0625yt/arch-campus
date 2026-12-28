@@ -11,9 +11,10 @@ import ui from "@/components/group.module.css";
 import plain from "@/components/plain.module.css";
 import { QuizQuestionPrompt } from "@/components/quiz-passage";
 import { RichText } from "@/components/rich-text";
-import { SelfAssessmentControl } from "@/components/self-assessment-control";
+import { isPickQuestion, SelfAssessmentControl } from "@/components/self-assessment-control";
 import { StudyTaskCompletion } from "@/components/study-task-completion";
 import { WizardWatermark } from "@/components/wizard-shell";
+import { formatShortAnswer } from "@/lib/answer-display";
 import { archButton } from "@/lib/course-arch";
 import type { ExamFigureT } from "@/lib/exam-paper/schema";
 import { examPracticePoints } from "@/lib/exam-points";
@@ -32,6 +33,8 @@ export interface ResultQuestion {
   visual?: QuizVisual | null;
   /** Graph or tree an exam-paper question is answered from. */
   figure?: ExamFigureT;
+  /** Set only for exam-paper questions. */
+  paperFormat?: string;
   /** Exam-paper worked solution and the usual mistake. */
   steps?: string[];
   trap?: string;
@@ -230,6 +233,7 @@ export function QuizResultView({
                 questionId={q.id}
                 correct={q.correct}
                 selfAssessed={q.selfAssessment?.accepted}
+                isPick={isPickQuestion(q.kind, q.paperFormat)}
                 onChange={(result) =>
                   setQuestions((prev) =>
                     prev.map((item) => (item.id === q.id ? { ...item, ...result } : item)),
@@ -312,7 +316,10 @@ function ResultCard({ q, idx }: { q: ResultQuestion; idx: number }) {
           />
           <AnswerBox
             label={q.kind === "essay" ? "비교 기준" : "정답 표현"}
-            value={q.answer}
+            value={
+              q.kind === "short-answer" && !q.paperFormat ? formatShortAnswer(q.answer) : q.answer
+            }
+            rich
             tone="neutral"
           />
         </div>
@@ -358,7 +365,7 @@ function ResultCard({ q, idx }: { q: ResultQuestion; idx: number }) {
 
       <div className="mt-5 px-1">
         <p className="text-[15px] wght-620 text-fg">풀이</p>
-        <PaperSolution steps={q.steps} trap={q.trap} />
+        <PaperSolution steps={q.steps} trap={q.paperFormat || !q.correct ? q.trap : undefined} />
         <div className="mt-1.5 text-[15px] leading-[1.65] text-[var(--color-apple-ink)]">
           <RichText text={q.explanation} />
         </div>
@@ -382,10 +389,13 @@ function AnswerBox({
   label,
   value,
   tone,
+  rich = false,
 }: {
   label: string;
   value: string;
   tone: "good" | "neutral";
+  /** Answer keys may hold formulas or code; what the student typed stays as typed. */
+  rich?: boolean;
 }) {
   return (
     <div
@@ -394,9 +404,9 @@ function AnswerBox({
       }`}
     >
       <p className="text-[14px] text-sub">{label}</p>
-      <p className="mt-1 text-[16px] leading-[1.6] text-[var(--color-apple-ink)] whitespace-pre-line">
-        {value}
-      </p>
+      <div className="mt-1 text-[16px] leading-[1.6] text-[var(--color-apple-ink)] whitespace-pre-line">
+        {rich ? <RichText text={value} /> : value}
+      </div>
     </div>
   );
 }

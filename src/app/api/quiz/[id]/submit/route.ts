@@ -183,7 +183,7 @@ export async function POST(
       await ensureReviewCards({
         ownerId,
         quizId,
-        questionIds: previouslySubmitted.map((result) => result.questionId),
+        results: previouslySubmitted,
       });
     return submitResponse(
       {
@@ -240,7 +240,7 @@ export async function POST(
       await ensureReviewCards({
         ownerId,
         quizId,
-        questionIds: saved.results.map((result) => result.questionId),
+        results: saved.results,
       });
     // Only answers graded now: the ones reused from grade-one already moved the loop.
     const topicById = new Map(questions.map((question) => [question.id, question.topic]));
@@ -312,7 +312,7 @@ function submitResponse(
       llmGraded: r.llmGraded,
       partial: r.partial,
       whyWrong: r.whyWrong,
-      ...paperSolution(byId.get(r.questionId)),
+      ...solutionExtras(byId.get(r.questionId)),
     })),
     watermark,
   });
@@ -322,7 +322,6 @@ function submittedValue(answer: SubmittedAnswer): string {
   return typeof answer.choice === "string" ? answer.choice : answer.response.trim();
 }
 
-function paperSolution(question: z.infer<typeof QuizQuestion> | undefined) {
-  if (!question?.paper) return {};
-  return { steps: question.paper.steps, trap: question.trapAnalysis ?? undefined };
+function solutionExtras(question: z.infer<typeof QuizQuestion> | undefined) {
+  return { steps: question?.paper?.steps, trap: question?.trapAnalysis ?? undefined };
 }

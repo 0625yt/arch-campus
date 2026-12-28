@@ -1,3 +1,4 @@
+import { addDaysToDateKey, kstDateKey, kstDateKeyToIso, kstStartOfDay } from "@/lib/kst";
 import {
   buildTodaySession,
   type ExamFocus,
@@ -24,6 +25,7 @@ export interface DueCard {
   courseId: string | null;
   materialId: string | null;
   dueAt: string;
+  lastReviewAt?: string | null;
 }
 
 export interface DailyReview {
@@ -37,6 +39,53 @@ export interface DailyReview {
 }
 
 const questionKey = (quizId: string, questionId: number) => `${quizId}:${questionId}`;
+
+/** Most memory cards asked in one day. A backlog is worked off over the next days. */
+export const DAILY_MEMORY_LIMIT = 20;
+
+/**
+ * The cards without the due ones over today's limit, and how many were held back. Cards
+ * already answered today use up the limit, so finishing the pile does not deal another one.
+ * Questions due in the wrong-answer loop are asked there and are never held back.
+ */
+export function pickTodaysCards<T extends DueCard>(
+  loopItems: LoopItemView[],
+  cards: T[],
+  examFocus: ExamFocus,
+  now = Date.now(),
+): { cards: T[]; held: number } {
+  const startOfToday = kstStartOfDay(now).getTime();
+  const loopByQuestion = new Map(
+    loopItems.map((item) => [questionKey(item.quizId, item.questionId), item]),
+  );
+  const loopDue = new Set(
+    buildTodaySession(loopItems, examFocus, now).blocks.flatMap((block) =>
+      block.questionIds.map((id) => questionKey(block.quizId, id)),
+    ),
+  );
+  const answeredToday = cards.filter((card) => {
+    if (!card.lastReviewAt || Date.parse(card.lastReviewAt) < startOfToday) return false;
+    // A question the loop asked does not count, but one first missed today was a memory card.
+    const item = loopByQuestion.get(questionKey(card.quizId, card.questionId));
+    return !item || (item.stage === "retry" && item.misses === 1 && Date.parse(item.dueAt) > now);
+  }).length;
+  const due = cards.filter(
+    (card) =>
+      Date.parse(card.dueAt) <= now && !loopDue.has(questionKey(card.quizId, card.questionId)),
+  );
+  const room = Math.max(DAILY_MEMORY_LIMIT - answeredToday, 0);
+  if (due.length <= room) return { cards, held: 0 };
+  const held = new Set(
+    due
+      .sort(
+        (a, b) =>
+          Number(inExamRange(b, examFocus)) - Number(inExamRange(a, examFocus)) ||
+          a.dueAt.localeCompare(b.dueAt),
+      )
+      .slice(room),
+  );
+  return { cards: cards.filter((card) => !held.has(card)), held: held.size };
+}
 
 export function buildDailyReview(
   loopItems: LoopItemView[],
@@ -85,6 +134,25 @@ export function buildDailyReview(
     blocks: [...loop.blocks, ...memoryBlocks],
     waitingTwins: loop.waitingTwins,
     nextDueAt: later[0] ?? null,
+  };
+}
+
+/** The queue every screen shows: built from today's share of the cards. */
+export function buildTodaysReview(
+  loopItems: LoopItemView[],
+  cards: DueCard[],
+  examFocus: ExamFocus,
+  now = Date.now(),
+): DailyReview & { held: number } {
+  const picked = pickTodaysCards(loopItems, cards, examFocus, now);
+  const daily = buildDailyReview(loopItems, picked.cards, examFocus, now);
+  return {
+    ...daily,
+    held: picked.held,
+    // Held-back cards are next in line tomorrow.
+    nextDueAt: picked.held
+      ? kstDateKeyToIso(addDaysToDateKey(kstDateKey(now), 1))
+      : daily.nextDueAt,
   };
 }
 

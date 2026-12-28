@@ -24,3 +24,24 @@ test("문제를 풀기 시작하면 제목 영역이 한 줄로 접히고, 돌�
   await page.reload();
   await expect.poll(async () => (await header.boundingBox())?.height ?? 999).toBeLessThan(60);
 });
+
+test("탭을 닫았다 다시 열어도 풀던 답이 남고, 처음부터 다시 풀 수 있다", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/dev/campus-preview?view=quiz");
+  await page.getByRole("radio", { name: "시험처럼 풀기" }).check();
+  await page.getByRole("article").getByRole("radio").first().check();
+  await expect(page.getByText("지난번에 풀던 곳부터 이어져요")).toBeHidden();
+  await page.close();
+
+  const reopened = await context.newPage();
+  await reopened.goto("/dev/campus-preview?view=quiz");
+  await expect(reopened.getByText("지난번에 풀던 곳부터 이어져요")).toBeVisible();
+  await expect(reopened.getByRole("article").getByRole("radio").first()).toBeChecked();
+
+  await reopened.getByRole("button", { name: "처음부터", exact: true }).click();
+  await reopened.getByRole("dialog").getByRole("button", { name: "처음부터", exact: true }).click();
+  await expect(reopened.getByRole("group", { name: "풀이 방식" })).toBeVisible();
+  await expect(reopened.getByRole("article").getByRole("radio").first()).not.toBeChecked();
+});

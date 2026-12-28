@@ -193,7 +193,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     }
     result = await savePastAttempt({ ...scope, result });
     refundGrading = undefined;
-    await ensureReviewCards({ ownerId: loaded.ownerId, quizId: id, questionIds: [q.id] });
+    await ensureReviewCards({ ownerId: loaded.ownerId, quizId: id, results: [result] });
     return NextResponse.json({ ok: true, attemptId: body.attemptId, result });
   } catch (e) {
     // The graded answer was not saved, so the student has nothing for the allowance.

@@ -186,7 +186,7 @@ export function PaperAnswerInput({
 export function PaperSolution({ steps, trap }: { steps?: string[]; trap?: string }) {
   if (!steps?.length && !trap) return null;
   return (
-    <div className="mt-2 space-y-2.5">
+    <div className={steps?.length ? "mt-2 space-y-2.5" : "mt-2 mb-2.5"}>
       {steps?.length ? (
         <ol className="space-y-1.5">
           {steps.map((step, index) => (

@@ -43,7 +43,7 @@ export function DailyReviewHero({
   course: { name: string; color?: string | null } | null;
   /** Courses with questions today, the most first. */
   pile: ReviewCourse[];
-  daily: DailyReview;
+  daily: DailyReview & { held: number };
   wrongCount: number;
   nextWrong: { title: string; quizId: string } | null;
   upcomingHref: string | null;
@@ -91,6 +91,7 @@ export function DailyReviewHero({
           "새로 틀린 문제가 생기면 여기에 모여요"
         )}
       </p>
+      {daily.held > 0 && <p>밀린 복습 {daily.held}문제는 내일부터 나눠서 나와요</p>}
       {action && (
         <Link
           href={action.href}

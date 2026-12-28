@@ -25,12 +25,14 @@ import ui from "@/components/group.module.css";
 import { BackLink } from "@/components/page-header";
 import { QuizQuestionPrompt } from "@/components/quiz-passage";
 import { RichText } from "@/components/rich-text";
-import { SelfAssessmentControl } from "@/components/self-assessment-control";
+import { isPickQuestion, SelfAssessmentControl } from "@/components/self-assessment-control";
+import { formatShortAnswer } from "@/lib/answer-display";
 import { clientErrorMessage } from "@/lib/client-error";
 import { archButton } from "@/lib/course-arch";
 import type { QuizSolveView } from "@/lib/data/quizzes";
 import { itemFigure } from "@/lib/exam-paper/view";
 import { isImeComposing } from "@/lib/ime";
+import { clearDraft, readDraft as readStoredDraft, writeDraft } from "@/lib/quiz-draft";
 import styles from "./quiz.module.css";
 import { choiceLabel, QuizResultView, type ResultQuestion } from "./quiz-result-view";
 
@@ -89,6 +91,7 @@ interface StepGradeResult {
   rubricFeedback?: import("@/lib/exam-feedback").RubricFeedbackT;
   llmPromoted?: boolean;
   llmGraded?: boolean;
+  gradingSkipped?: boolean;
   selfAssessment?: import("@/lib/services/grade-quiz").GradedResult["selfAssessment"];
   partial?: PartialGrade;
   whyWrong?: string;
@@ -128,6 +131,7 @@ export function QuizSolver({
   continueLabel,
 }: SolverProps) {
   const ready = useSyncExternalStore(subscribeToHydration, clientIsReady, serverIsReady);
+  const [restarts, setRestarts] = useState(0);
   if (!ready)
     return (
       <Header
@@ -144,11 +148,15 @@ export function QuizSolver({
     scope === "quiz" ? draftKey : `${draftKey}:${quiz.questions.map((q) => q.id).join(",")}`;
   return (
     <QuizSession
-      key={scopeKey}
+      key={`${scopeKey}#${restarts}`}
       quiz={quiz}
       scope={scope}
       practiceNotes={practiceNotes}
       draftKey={scopeKey}
+      onRestart={() => {
+        clearDraft(scopeKey);
+        setRestarts((count) => count + 1);
+      }}
       continueHref={continueHref}
       continueLabel={continueLabel}
     />
@@ -162,15 +170,18 @@ function QuizSession({
   draftKey,
   continueHref,
   continueLabel,
-}: SolverProps & { draftKey: string }) {
+  onRestart,
+}: SolverProps & { draftKey: string; onRestart: () => void }) {
   const router = useRouter();
-  const [draft] = useState(() => readDraft(draftKey));
+  const [draft] = useState(() => readStoredDraft<StepGradeResult>(draftKey, scope === "quiz"));
+  const resumed = draft !== null && Object.keys(draft.answers).length > 0;
+  const [restartDialogOpen, setRestartDialogOpen] = useState(false);
   const [mode, setMode] = useState<SolveMode>(
     scope === "quiz" && draft?.mode === "exam" ? "exam" : "practice",
   );
 
   const [phase, setPhase] = useState<"solve" | "result">("solve");
-  // 풀던 중 자료를 보러 나갔다 와도 답·진행이 유지되게 sessionStorage 초안에서 복원.
+  // 자료를 보러 나가거나 탭을 닫았다 와도 답·진행이 유지되게 이 기기의 초안에서 복원.
   const [answers, setAnswers] = useState<Record<number, string>>(() => draft?.answers ?? {});
   const [shownHints, setShownHints] = useState<Record<number, boolean>>(
     () => draft?.shownHints ?? {},
@@ -179,7 +190,7 @@ function QuizSession({
   const [result, setResult] = useState<SubmitOk | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [startedAt] = useState<number>(() => draft?.startedAt ?? Date.now());
+  const [startedAt] = useState<number>(() => Date.now() - (draft?.elapsedMs ?? 0));
   const [elapsedLabel, setElapsedLabel] = useState("0분");
   // step-by-step에서 한 문제씩 즉시 채점한 결과를 모아둠. 서버의 같은 attempt에도
   // 동시에 누적돼 중간에 나가더라도 푼 문제의 결과가 사라지지 않는다.
@@ -197,7 +208,7 @@ function QuizSession({
   const [submitDialogOpen, setSubmitDialogOpen] = useState(false);
   const questionRefs = useRef<Record<number, HTMLElement | null>>({});
 
-  // 진행상황을 sessionStorage에 자동 저장 — 페이지를 떠났다 와도 복원.
+  // 진행상황을 이 기기에 자동 저장 — 탭을 닫았다 와도 복원.
   // 채점이 끝나 result phase로 가면 초안을 지운다(같은 퀴즈 재시작 시 깨끗하게).
   useEffect(() => {
     if (phase === "result") {
@@ -212,7 +223,7 @@ function QuizSession({
       shownHints,
       stepResults,
       stepIndex,
-      startedAt,
+      elapsedMs: Date.now() - startedAt,
       attemptId,
     });
   }, [
@@ -244,7 +255,14 @@ function QuizSession({
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       // A review session belongs to 복습, so Escape does not send it to the material.
-      if (e.key !== "Escape" || submitDialogOpen || !quiz.materialId || scope !== "quiz") return;
+      if (
+        e.key !== "Escape" ||
+        submitDialogOpen ||
+        restartDialogOpen ||
+        !quiz.materialId ||
+        scope !== "quiz"
+      )
+        return;
       // Escape belongs to the IME, the text field or the open dialog, not to page navigation.
       if (e.isComposing || document.querySelector('[aria-modal="true"]')) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
@@ -253,7 +271,7 @@ function QuizSession({
     // Capture phase: runs before a dialog's own Escape handler removes it from the DOM.
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [quiz, router, scope, submitDialogOpen]);
+  }, [quiz, router, scope, submitDialogOpen, restartDialogOpen]);
 
   // step-by-step에서 헤더가 보여줄 카운트 — 채점 완료 문제 수가 정신 모델.
   // answers·flagged는 자식이 직접 다루고, 헤더는 보고용으로만 본다.
@@ -391,6 +409,20 @@ function QuizSession({
         </div>
       )}
 
+      {phase === "solve" && resumed && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 text-[14px] text-sub print:hidden">
+          <p>지난번에 풀던 곳부터 이어져요</p>
+          <button
+            type="button"
+            onClick={() => setRestartDialogOpen(true)}
+            disabled={loading}
+            className="min-h-11 wght-560 text-fg disabled:opacity-50"
+          >
+            처음부터
+          </button>
+        </div>
+      )}
+
       {(mode === "practice" || phase === "result") && practiceNotes}
 
       {phase === "solve" && (
@@ -415,7 +447,8 @@ function QuizSession({
           onRequestExamSubmit={() => setSubmitDialogOpen(true)}
           questionRefs={questionRefs}
           // Inside 오늘 복습 (continueHref) a refresh would rebuild the queue mid-block.
-          refreshOnSelfAssess={scope !== "loop" && !continueHref}
+          refreshOnSelfAssess={(scope === "quiz" || scope === "wrong") && !continueHref}
+          moveCards={scope === "review" || scope === "loop"}
         />
       )}
 
@@ -443,6 +476,16 @@ function QuizSession({
         confirmLabel="답안 제출"
         onConfirm={onSubmit}
         onClose={() => setSubmitDialogOpen(false)}
+      />
+      <ConfirmDialog
+        open={restartDialogOpen}
+        title="처음부터 다시 풀까요?"
+        description="지금까지 고른 답이 지워져요. 이미 채점된 문제는 풀이 기록에 남아요."
+        focusCancel
+        cancelLabel="이어서 풀기"
+        confirmLabel="처음부터"
+        onConfirm={onRestart}
+        onClose={() => setRestartDialogOpen(false)}
       />
     </>
   );
@@ -563,8 +606,11 @@ function SolveSection({
   onRequestExamSubmit,
   questionRefs,
   refreshOnSelfAssess = true,
+  moveCards = false,
 }: {
   refreshOnSelfAssess?: boolean;
+  /** A review session: each answered question leaves today's queue as the student moves on. */
+  moveCards?: boolean;
   quiz: QuizSolveView;
   mode: SolveMode;
   completedCount: number;
@@ -656,6 +702,19 @@ function SolveSection({
   }
 
   function onNext() {
+    // The last question's card moves with the final submit, which also covers a failed call here.
+    const judged = currentGraded && (!currentGraded.gradingSkipped || currentGraded.selfAssessment);
+    if (moveCards && judged && !isLastStep)
+      void fetch("/api/review/rate", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          quizId: quiz.id,
+          questionId: currentGraded.questionId,
+          answeredCorrectly: currentGraded.correct,
+        }),
+        keepalive: true,
+      }).catch(() => {});
     if (isLastStep) {
       const firstUnfinished = quiz.questions.findIndex((question) => !stepResults[question.id]);
       if (firstUnfinished >= 0) {
@@ -980,6 +1039,7 @@ function SolveSection({
                   choices={
                     currentQuestion.kind === "multiple-choice" ? currentQuestion.choices : undefined
                   }
+                  isPaper={Boolean(currentQuestion.paper)}
                 />
               </div>
               {attemptId && currentGraded.submitted && (
@@ -990,7 +1050,18 @@ function SolveSection({
                   questionId={currentQuestion.id}
                   correct={currentGraded.correct}
                   selfAssessed={currentGraded.selfAssessment?.accepted}
-                  onChange={(r) => setStepResults((prev) => ({ ...prev, [r.questionId]: r }))}
+                  isPick={isPickQuestion(currentQuestion.kind, currentQuestion.paper?.format)}
+                  onChange={(r) =>
+                    // The self-assess response has no worked solution; keep the graded one.
+                    setStepResults((prev) => ({
+                      ...prev,
+                      [r.questionId]: {
+                        ...r,
+                        steps: prev[r.questionId]?.steps,
+                        trap: prev[r.questionId]?.trap,
+                      },
+                    }))
+                  }
                 />
               )}
               <ReviewRatingControl
@@ -1042,25 +1113,30 @@ function SolveSection({
             {/* 우측 — 주액션(확인/다음) */}
             {examMode ? (
               <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={onRequestExamSubmit}
+                  disabled={completedCount === 0 || loading}
+                  className={
+                    isLastStep
+                      ? `${ui.stone} ${styles.main}`
+                      : "inline-flex h-[50px] items-center whitespace-nowrap rounded-[18px] bg-group px-5 text-[15px] wght-560 text-fg disabled:opacity-50"
+                  }
+                  style={isLastStep ? BLUE : undefined}
+                >
+                  {loading ? "채점 중…" : "답안 제출"}
+                </button>
                 {!isLastStep && (
                   <button
                     type="button"
                     onClick={() => onJump(stepIndex + 1)}
                     disabled={loading}
-                    className="inline-flex h-[50px] items-center whitespace-nowrap rounded-[18px] bg-group px-5 text-[15px] wght-560 text-fg disabled:opacity-50"
+                    className={`${ui.stone} ${styles.main}`}
+                    style={BLUE}
                   >
                     다음 문제
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={onRequestExamSubmit}
-                  disabled={completedCount === 0 || loading}
-                  className={`${ui.stone} ${styles.main}`}
-                  style={BLUE}
-                >
-                  {loading ? "채점 중…" : "답안 제출"}
-                </button>
               </div>
             ) : isReviewing ? (
               <button
@@ -1112,9 +1188,11 @@ function SolveSection({
 function GradeFeedback({
   graded,
   choices,
+  isPaper,
 }: {
   graded: StepGradeResult;
   choices?: Array<{ key: string }>;
+  isPaper: boolean;
 }) {
   return (
     <div
@@ -1220,12 +1298,18 @@ function GradeFeedback({
       {graded.kind !== "multiple-choice" && (
         <div className="mt-3">
           <p className="text-[13px] wght-560 text-[var(--color-apple-muted)]">모범 답안</p>
-          <p
+          <div
             className="mt-1.5 text-[13.5px] leading-[1.6] wght-450 text-[var(--color-apple-ink)]"
             style={{ letterSpacing: "-0.012em" }}
           >
-            {graded.answer}
-          </p>
+            <RichText
+              text={
+                graded.kind === "short-answer" && !isPaper
+                  ? formatShortAnswer(graded.answer)
+                  : graded.answer
+              }
+            />
+          </div>
         </div>
       )}
 
@@ -1242,7 +1326,10 @@ function GradeFeedback({
       {graded.explanation && (
         <div className="mt-3">
           <p className="text-[13px] wght-560 text-[var(--color-apple-muted)]">풀이</p>
-          <PaperSolution steps={graded.steps} trap={graded.trap} />
+          <PaperSolution
+            steps={graded.steps}
+            trap={isPaper || !graded.correct ? graded.trap : undefined}
+          />
           <div
             className="mt-1.5 text-[13.5px] leading-[1.6] wght-450 text-[var(--color-apple-ink)]"
             style={{ letterSpacing: "-0.012em" }}
@@ -1292,7 +1379,7 @@ function ReviewRatingControl({
   const [ratingError, setRatingError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const options = [
-    { rating: 1, label: "다시", hint: "곧 다시" },
+    { rating: 1, label: "다시", hint: "내일 다시" },
     { rating: 2, label: "어려움", hint: "짧게" },
     { rating: 3, label: "보통", hint: "적정 간격" },
     { rating: 4, label: "쉬움", hint: "더 길게" },
@@ -1547,6 +1634,7 @@ function ResultSection({
         passage: question.passage,
         visual: question.visual,
         figure: question.paper ? itemFigure(question.paper) : undefined,
+        paperFormat: question.paper?.format,
         steps: graded.steps,
         trap: graded.trap,
         choices: question.kind === "multiple-choice" ? question.choices : null,
@@ -1583,54 +1671,6 @@ function ResultSection({
       continueLabel={continueLabel}
     />
   );
-}
-
-/* ── 진행상황 초안 (sessionStorage) ──────────────────────────────
- * 풀던 퀴즈를 떠났다 와도 답·진행을 복원. sessionStorage라 탭 닫으면 자연 소멸.
- * 채점 완료(result) 시 clear → 같은 퀴즈를 다시 풀면 처음부터.
- */
-interface QuizDraft {
-  mode?: SolveMode;
-  submissionId?: string;
-  shownHints?: Record<number, boolean>;
-  answers: Record<number, string>;
-  flagged: Record<number, boolean>;
-  stepResults: Record<number, StepGradeResult>;
-  stepIndex: number;
-  startedAt: number;
-  attemptId?: string | null;
-}
-
-function readDraft(key: string): QuizDraft | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.sessionStorage.getItem(key);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as QuizDraft;
-    // 최소 형태 검증 — 손상된 초안은 무시.
-    if (typeof parsed !== "object" || parsed === null) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-function writeDraft(key: string, draft: QuizDraft): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.sessionStorage.setItem(key, JSON.stringify(draft));
-  } catch {
-    // 용량 초과·프라이빗 모드 등 — 저장 실패해도 풀이는 계속.
-  }
-}
-
-function clearDraft(key: string): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.sessionStorage.removeItem(key);
-  } catch {
-    // no-op
-  }
 }
 
 function formatDuration(ms: number): string {

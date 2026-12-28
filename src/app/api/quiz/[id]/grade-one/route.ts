@@ -65,6 +65,8 @@ interface OkResponse {
     llmPromoted?: boolean;
     /** 서술형을 모범답안 기준으로 의미 채점한 경우. */
     llmGraded?: boolean;
+    /** No one judged the answer (AI grading used up), so it says nothing about memory. */
+    gradingSkipped?: boolean;
   };
   /** 이 풀이 세션의 attempt id — 클라이언트가 이후 채점에 이어쓰기 위해 들고 다님. */
   attemptId: string;
@@ -185,8 +187,7 @@ export async function POST(
   // 채점된 문제는 모두 복습 카드 후보가 된다. 사용자가 체감 난이도를 누르면
   // FSRS 일정이 확정되고, 누르지 않아도 복습 큐에서 다시 만날 수 있다.
   // A twin is checked once by the loop; its original already carries the review card.
-  if (quiz.mode !== "twin")
-    await ensureReviewCards({ ownerId, quizId, questionIds: [r.questionId] });
+  if (quiz.mode !== "twin") await ensureReviewCards({ ownerId, quizId, results: [r] });
   // Wrong-answer loop: a miss opens it, a later right answer moves it toward graduation.
   // An answer no one judged (AI grading used up) says nothing about what the student knows.
   if (!r.gradingSkipped)
@@ -215,9 +216,10 @@ export async function POST(
       whyWrong: r.whyWrong,
       llmPromoted: r.llmPromoted,
       llmGraded: r.llmGraded,
-      // Exam-paper solution, read from the quiz rather than stored again with the attempt.
+      gradingSkipped: r.gradingSkipped,
+      // Worked solution and usual mistake, read from the quiz rather than stored with the attempt.
       steps: target.paper?.steps,
-      trap: target.paper ? (target.trapAnalysis ?? undefined) : undefined,
+      trap: target.trapAnalysis ?? undefined,
     },
   });
 }

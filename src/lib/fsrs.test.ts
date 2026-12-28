@@ -4,12 +4,13 @@ import { scheduleReview } from "./fsrs";
 describe("FSRS review scheduling", () => {
   const now = new Date("2026-09-29T03:00:00.000Z");
 
-  it("schedules a new failed recall for a near-term retry", () => {
+  it("brings a failed recall back in a day or so, never the same day", () => {
     const result = scheduleReview(null, 1, now);
     expect(result.card.reps).toBe(1);
     expect(result.card.lapses).toBe(0);
-    expect(new Date(result.card.dueAt).getTime()).toBeGreaterThan(now.getTime());
-    expect(new Date(result.card.dueAt).getTime()).toBeLessThanOrEqual(now.getTime() + 15 * 60_000);
+    const days = (Date.parse(result.card.dueAt) - now.getTime()) / 86_400_000;
+    expect(days).toBeGreaterThanOrEqual(1);
+    expect(days).toBeLessThanOrEqual(3);
   });
 
   it("gives an easy recall a longer first interval than good", () => {

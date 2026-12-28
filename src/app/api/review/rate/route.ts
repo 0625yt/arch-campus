@@ -1,15 +1,19 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
-import { rateReviewCard } from "@/lib/data/reviews";
+import { rateReviewCard, rateUnratedDueCards } from "@/lib/data/reviews";
 
 export const runtime = "nodejs";
 
-const Body = z.object({
-  quizId: z.string().uuid(),
-  questionId: z.number().int().nonnegative(),
-  rating: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
-});
+const Card = { quizId: z.string().uuid(), questionId: z.number().int().nonnegative() };
+const Body = z.union([
+  z.object({
+    ...Card,
+    rating: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+  }),
+  /** Leaving a question in a review session: its card moves on now, not when the block ends. */
+  z.object({ ...Card, answeredCorrectly: z.boolean() }),
+]);
 
 export async function POST(req: Request) {
   let ownerId: string;
@@ -28,6 +32,17 @@ export async function POST(req: Request) {
       { ok: false, error: "복습 평가 형식이 올바르지 않아요." },
       { status: 400 },
     );
+  }
+  if ("answeredCorrectly" in parsed.data) {
+    const { quizId, questionId, answeredCorrectly } = parsed.data;
+    // Only a card that exists and is still due moves; one rated by hand already left today.
+    await rateUnratedDueCards({
+      ownerId,
+      quizId,
+      results: [{ questionId, correct: answeredCorrectly }],
+      since: new Date(),
+    });
+    return NextResponse.json({ ok: true });
   }
   const card = await rateReviewCard({ ownerId, ...parsed.data });
   if (!card) {

@@ -1,5 +1,6 @@
 import "server-only";
 import { currentTermFirst } from "@/lib/academic";
+import { pickTodaysCards } from "@/lib/daily-review";
 import { kstDateKey, kstStartOfDay } from "@/lib/kst";
 import {
   emptyStudyWorkspace,
@@ -104,7 +105,10 @@ export async function getStudyCatalog(ownerId: string): Promise<StudyCatalog> {
   ]);
   if (courses.error || materials.error || events.error)
     throw new StudyStorageError(503, "과목과 자료를 불러오지 못했어요. 다시 시도해주세요.");
-  const due = reviews.filter((item) => Date.parse(item.dueAt) <= now.getTime());
+  // Same daily limit as "오늘 복습", so the two screens agree.
+  const due = pickTodaysCards([], reviews, new Map(), now.getTime()).cards.filter(
+    (item) => Date.parse(item.dueAt) <= now.getTime(),
+  );
   const courseIds = new Set((courses.data ?? []).map((course) => course.id));
   return {
     // This semester first: forms preselect the first course.

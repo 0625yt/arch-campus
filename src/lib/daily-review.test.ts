@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildDailyReview, type DueCard } from "./daily-review";
+import {
+  buildDailyReview,
+  buildTodaysReview,
+  DAILY_MEMORY_LIMIT,
+  type DueCard,
+  pickTodaysCards,
+} from "./daily-review";
 import type { LoopItemView } from "./wrong-loop";
 
 const now = Date.parse("2026-12-23T03:00:00.000Z");
@@ -115,5 +121,52 @@ describe("buildDailyReview", () => {
     );
     expect(daily.total).toBe(0);
     expect(daily.blocks).toEqual([]);
+  });
+});
+
+describe("today's share of a backlog", () => {
+  const today = "2026-12-23T01:00:00.000Z";
+  const backlog = (count: number, over: Partial<DueCard> = {}) =>
+    Array.from({ length: count }, (_, i) => card({ questionId: i + 1, ...over }));
+
+  it("deals 20 and says how many wait, then has more tomorrow", () => {
+    const daily = buildTodaysReview([], backlog(33), new Map(), now);
+    expect(daily.total).toBe(DAILY_MEMORY_LIMIT);
+    expect(daily.held).toBe(13);
+    expect(daily.nextDueAt).toBe("2026-12-23T15:00:00.000Z");
+  });
+
+  it("does not deal another pile once today's is done", () => {
+    const done = backlog(20, { quizId: "q9", dueAt: future, lastReviewAt: today });
+    const daily = buildTodaysReview([], [...done, ...backlog(13)], new Map(), now);
+    expect(daily.total).toBe(0);
+    expect(daily.held).toBe(13);
+  });
+
+  it("never holds back a question the wrong-answer loop asks, nor counts it", () => {
+    const cards = [...backlog(20), card({ quizId: "q1", questionId: 1 })];
+    const daily = buildTodaysReview([loop({})], cards, new Map(), now);
+    expect(daily.total).toBe(21);
+    expect(daily.held).toBe(0);
+  });
+
+  it("counts a memory card missed today, but not a retry answered today", () => {
+    const answered = card({ quizId: "q1", dueAt: future, lastReviewAt: today });
+    const heldWith = (item: Partial<LoopItemView>) =>
+      pickTodaysCards(
+        [loop({ dueAt: future, ...item })],
+        [answered, ...backlog(20)],
+        new Map(),
+        now,
+      ).held;
+    expect(heldWith({ stage: "retry", misses: 1 })).toBe(1);
+    expect(heldWith({ stage: "twin", misses: 1 })).toBe(0);
+  });
+
+  it("deals the oldest first", () => {
+    const old = card({ quizId: "old", dueAt: "2026-12-01T15:00:00.000Z" });
+    const { cards } = pickTodaysCards([], [...backlog(20), old], new Map(), now);
+    expect(cards).toContain(old);
+    expect(cards).toHaveLength(20);
   });
 });
