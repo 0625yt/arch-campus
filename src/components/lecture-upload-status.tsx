@@ -83,14 +83,16 @@ export function LectureUploadCard({ upload }: { upload: LectureUploadState }) {
         className="mx-auto max-w-md"
       />
       <div className="mt-6 flex items-baseline gap-3">
-        <h2 className="min-w-0 flex-1 text-base font-semibold text-fg">{headlineOf(upload)}</h2>
+        <h2 className="min-w-0 flex-1 break-keep text-[24px] leading-[30px] wght-700 tracking-[-0.045em] text-fg">
+          {headlineOf(upload)}
+        </h2>
         {upload.uploadAudio && !failed ? (
           <span className="shrink-0 text-[34px] leading-none wght-600 tabular-nums tracking-[-0.03em]">
             {percent}%
           </span>
         ) : null}
       </div>
-      <p className="mt-0.5 break-words text-sm text-fg-muted">{upload.title}</p>
+      <p className="mt-1 text-[16px] text-sub [overflow-wrap:anywhere]">{upload.title}</p>
       {upload.uploadAudio ? (
         <div className="mt-3">
           <Bar percent={percent} failed={failed} />
@@ -109,7 +111,7 @@ export function LectureUploadCard({ upload }: { upload: LectureUploadState }) {
           {upload.error}
         </p>
       ) : (
-        <p className="mt-3 break-keep text-sm text-fg-muted">
+        <p className={plain.note}>
           {upload.stalled
             ? "연결이 느려서 잠시 멈췄어요. 와이파이나 데이터를 확인해 주세요."
             : "앱 안에서 다른 화면을 봐도 계속 올라가요. 화면을 끄거나 앱을 닫으면 멈출 수 있어요."}
@@ -122,11 +124,7 @@ export function LectureUploadCard({ upload }: { upload: LectureUploadState }) {
               {upload.uploaded || !upload.uploadAudio ? "다시 시도" : "다시 올리기"}
             </button>
           ) : null}
-          <button
-            type="button"
-            onClick={cancelLectureUpload}
-            className="min-h-11 rounded-[16px] px-3 text-sm text-fg-muted hover:bg-surface"
-          >
+          <button type="button" onClick={cancelLectureUpload} className={plain.plainButton}>
             {failed ? "그만두기" : "올리기 취소"}
           </button>
         </div>

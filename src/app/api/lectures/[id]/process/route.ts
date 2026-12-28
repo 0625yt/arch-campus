@@ -13,7 +13,7 @@ import {
 import { usesTranscriptAllowance } from "@/lib/lecture-recording";
 import { claimPlanUsage, type QuotaClaim } from "@/lib/plan-quota";
 import { guardRateLimit } from "@/lib/ratelimit";
-import { processLectureRecording } from "@/lib/services/lecture-recording";
+import { logKilledTranscription, processLectureRecording } from "@/lib/services/lecture-recording";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -132,7 +132,25 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     // Minutes check and claim happen under one per-user lock (0065).
     const minutes = await claimLectureTranscription(ownerId, id.data);
     if (minutes.kind === "limit") return minutesLimitResponse(minutes.usage);
+    if (minutes.kind === "stalled") {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "이 녹음은 받아쓰다가 세 번 멈췄어요. 녹음을 둘로 나눠 다시 올려 주세요.",
+        },
+        { status: 409 },
+      );
+    }
     claimedAt = minutes.kind === "claimed" ? minutes.claimedAt : null;
+    if (claimedAt && row.status === "processing" && row.stage === "transcribing") {
+      // The replaced run's cost was never logged. Its minutes now belong to this run.
+      await logKilledTranscription({
+        ownerId,
+        recordingId: id.data,
+        durationSeconds: row.duration_seconds,
+        keepMinutes: false,
+      });
+    }
   }
   if (!claimedAt) {
     await claim?.release();

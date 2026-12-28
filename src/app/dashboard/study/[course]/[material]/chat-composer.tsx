@@ -10,10 +10,12 @@ import { isImeComposing } from "@/lib/ime";
  * Enter 전송, Shift+Enter 줄바꿈.
  */
 export function ChatComposer({
+  placeholder = "이 자료에 대해 물어보기…",
   disabled,
   onSubmit,
   initialText = "",
 }: {
+  placeholder?: string;
   disabled: boolean;
   initialText?: string;
   onSubmit: (text: string) => void;
@@ -59,7 +61,7 @@ export function ChatComposer({
           }}
           onKeyDown={handleKey}
           disabled={disabled}
-          placeholder="이 자료에 대해 물어보기…"
+          placeholder={placeholder}
           rows={1}
           maxLength={4000}
           className="min-h-[44px] min-w-0 flex-1 resize-none bg-transparent py-2.5 text-[16px] leading-[1.5] text-[var(--color-apple-ink)] outline-none placeholder:text-[var(--color-apple-muted)]"

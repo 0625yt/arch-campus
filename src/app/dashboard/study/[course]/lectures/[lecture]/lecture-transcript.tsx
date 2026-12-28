@@ -63,6 +63,7 @@ export function LectureTranscript({
   player,
   processing,
   visible,
+  focus,
   markedAt,
   bookmarks,
 }: {
@@ -71,6 +72,8 @@ export function LectureTranscript({
   processing: boolean;
   /** Which tab is open on small screens; jump to the current line when this one opens. */
   visible: boolean;
+  /** A moment asked for without playing it: shown and lit like the current line. */
+  focus: { at: number; tap: number } | null;
   /** Times the professor stressed something. */
   markedAt: number[];
   bookmarks: LectureBookmarkT[];
@@ -128,6 +131,21 @@ export function LectureTranscript({
   useEffect(() => {
     if (visible && follow && active >= 0) showActive(active, false);
   }, [visible]);
+
+  // The tab may open in the same step, so this waits until the list has a size.
+  // Polling hands over a new transcript array, so each tap is answered once.
+  const answered = useRef<typeof focus>(null);
+  useEffect(() => {
+    if (!focus || !visible || answered.current === focus) return;
+    const index = Math.max(0, activeSegmentIndex(transcript, focus.at));
+    setQuery("");
+    setActive(index);
+    const frame = requestAnimationFrame(() => {
+      answered.current = focus;
+      showActive(index, false);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focus, visible, showActive, transcript]);
 
   const play = useCallback(
     (time: number) => {

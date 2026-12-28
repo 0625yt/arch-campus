@@ -68,7 +68,7 @@ export async function PATCH(
     );
   }
 
-  const update: MaterialUpdate = {};
+  const update: Pick<MaterialUpdate, "title" | "course_id"> = {};
   if (body.title !== undefined) {
     const t = body.title.trim();
     if (!t) {
@@ -95,6 +95,20 @@ export async function PATCH(
     if (!course) {
       return NextResponse.json({ ok: false, error: "옮길 강의를 찾을 수 없어요" }, { status: 404 });
     }
+  }
+
+  // A class transcript is shown through its recording, so the two are renamed and moved together.
+  const { error: lectureError } = await admin
+    .from("lecture_recordings")
+    .update(update)
+    .eq("material_id", id)
+    .eq("owner_id", ownerId);
+  if (lectureError) {
+    logServerError("[materials] lecture update failed", lectureError);
+    return NextResponse.json(
+      { ok: false, error: "자료를 수정하지 못했어요. 잠시 후 다시 시도해 주세요." },
+      { status: 500 },
+    );
   }
 
   const { data, error } = await admin

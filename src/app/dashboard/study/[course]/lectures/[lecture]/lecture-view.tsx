@@ -1,9 +1,17 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { ask } from "@/components/ask";
 import { lectureSteps } from "@/components/lecture-upload-status";
 import plain from "@/components/plain.module.css";
@@ -11,11 +19,22 @@ import { StepRail } from "@/components/step-rail";
 import { clientErrorMessage } from "@/lib/client-error";
 import type { LectureRecordingView } from "@/lib/data/lecture-recordings";
 import { buildHighlights, spokenLength } from "@/lib/lecture-highlights";
-import { canReorganize, formatClock, MAX_LINKED_MATERIALS } from "@/lib/lecture-recording";
+import { lecturePageStart } from "@/lib/lecture-material";
+import { lectureNotesText } from "@/lib/lecture-notes-text";
+import {
+  canReorganize,
+  formatClock,
+  type LectureBookmarkT,
+  MAX_LINKED_MATERIALS,
+} from "@/lib/lecture-recording";
 import { deleteLectureAudio } from "@/lib/lecture-store";
+import { ChatPanel } from "../../[material]/chat-panel";
+import { LectureAnnouncements } from "./lecture-announcements";
 import { LectureHighlightsCard } from "./lecture-highlights-card";
-import { LecturePlayer, useLecturePlayer } from "./lecture-player";
+import { MoreRow, RenameLecture } from "./lecture-more";
+import { AttachAudio, LecturePlayer, useLecturePlayer } from "./lecture-player";
 import { LectureRecall } from "./lecture-recall";
+import { type LectureQuiz, LectureStudy } from "./lecture-study";
 import { LectureTranscript } from "./lecture-transcript";
 
 const POLL_MS = 4000;
@@ -45,11 +64,14 @@ function NoteGroup({ id, title, children }: { id: string; title: string; childre
 function NoteRow({
   at,
   title,
+  silent,
   onPlay,
   children,
 }: {
   at: number;
   title: string;
+  /** No audio here: the time opens the transcript instead. */
+  silent: boolean;
   onPlay: (time: number) => void;
   children: ReactNode;
 }) {
@@ -58,7 +80,7 @@ function NoteRow({
       <button
         type="button"
         onClick={() => onPlay(at)}
-        aria-label={`${formatClock(at)}부터 듣기`}
+        aria-label={`${formatClock(at)}${silent ? " 받아쓰기 보기" : "부터 듣기"}`}
         className="h-11 min-w-13 shrink-0 rounded-[12px] pr-2 text-left text-[15px] tabular-nums text-accent active:bg-accent-soft"
       >
         {formatClock(at)}
@@ -72,16 +94,28 @@ function NoteRow({
 }
 
 export function LectureView({
-  courseId,
+  course,
   initial,
   materials,
+  quizzes = [],
+  quizJobId = null,
+  calendarIds = [],
+  startAt = null,
   notice,
 }: {
-  courseId: string;
+  course: { id: string; name: string; color: string | null };
   initial: LectureRecordingView;
   materials: { id: string; title: string }[];
+  /** Question sets made from this lecture, newest first. */
+  quizzes?: LectureQuiz[];
+  quizJobId?: string | null;
+  /** Calendar entries already made from the dates in this lecture. */
+  calendarIds?: string[];
+  /** Opens at this second, from a question's source or the exam list. */
+  startAt?: number | null;
   notice: "retry" | null;
 }) {
+  const courseId = course.id;
   const router = useRouter();
   const [recording, setRecording] = useState(initial);
   const [tab, setTab] = useState<"notes" | "transcript">("notes");
@@ -92,7 +126,31 @@ export function LectureView({
       ? "녹음은 저장됐지만 정리를 시작하지 못했어요. 아래에서 다시 시도해 주세요."
       : null,
   );
+  const [focus, setFocus] = useState<{ at: number; tap: number } | null>(null);
+  const [materialId, setMaterialId] = useState(initial.materialId);
+  const [chat, setChat] = useState<"never" | "open" | "closed">("never");
+  const [renaming, setRenaming] = useState(false);
+  const [copied, setCopied] = useState(false);
   const player = useLecturePlayer(recording.id, recording.durationSeconds);
+  const { status: audio, playFrom, moveTo } = player;
+  const silent = audio === "missing" || audio === "error";
+
+  const showWords = useCallback((at: number) => {
+    setTab("transcript");
+    setFocus((prev) => ({ at, tap: (prev?.tap ?? 0) + 1 }));
+  }, []);
+  /** Every time on this page leads somewhere: the sound when it is here, else the words. */
+  const openAt = useCallback(
+    (at: number) => (silent ? showWords(at) : playFrom(at)),
+    [silent, showWords, playFrom],
+  );
+  const arrived = useRef(false);
+  useEffect(() => {
+    if (startAt === null || arrived.current || audio === "loading") return;
+    arrived.current = true;
+    moveTo(startAt);
+    showWords(startAt);
+  }, [audio, moveTo, showWords, startAt]);
 
   const processing = recording.status === "processing";
   // Saved, but nothing is running yet: offer the retry instead of a progress message.
@@ -107,10 +165,77 @@ export function LectureView({
       if (res?.ok) {
         setRecording(res.recording);
         setLinked(res.recording.linkedMaterialIds);
+        marks.current = res.recording.bookmarks;
+        if (res.recording.materialId) setMaterialId(res.recording.materialId);
       }
     }, POLL_MS);
     return () => clearInterval(timer);
   }, [processing, recording.id]);
+
+  // Marks can be made faster than they are saved, so each save builds on the last one.
+  const marks = useRef(initial.bookmarks);
+  async function saveMarks(next: LectureBookmarkT[]) {
+    const before = marks.current;
+    marks.current = next;
+    setRecording((prev) => ({ ...prev, bookmarks: next }));
+    const res = await fetch(`/api/lectures/${recording.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ bookmarks: next }),
+    })
+      .then((r) => r.json())
+      .catch(() => null);
+    if (res?.ok || marks.current !== next) return;
+    marks.current = before;
+    setRecording((prev) => ({ ...prev, bookmarks: before }));
+    setMessage("표시를 저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.");
+  }
+  function mark(at: number, note = "") {
+    if (marks.current.some((b) => b.at === at && b.note === note)) return;
+    if (marks.current.length >= 200) {
+      return setMessage("표시는 수업 하나에 200개까지 할 수 있어요.");
+    }
+    void saveMarks(
+      [...marks.current, { at, kind: "important" as const, note }].sort((a, b) => a.at - b.at),
+    );
+  }
+
+  const ensureMaterial = useCallback(async () => {
+    if (materialId) return materialId;
+    const res = await fetch(`/api/lectures/${recording.id}/material`, { method: "POST" }).then(
+      (r) => r.json(),
+    );
+    if (!res.ok) throw new Error(res.error);
+    setMaterialId(res.materialId);
+    return res.materialId as string;
+  }, [materialId, recording.id]);
+
+  async function rename(title: string) {
+    setRenaming(false);
+    const before = recording.title;
+    setRecording((prev) => ({ ...prev, title }));
+    const res = await fetch(`/api/lectures/${recording.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title }),
+    })
+      .then((r) => r.json())
+      .catch(() => null);
+    if (res?.ok) return router.refresh();
+    setRecording((prev) => ({ ...prev, title: before }));
+    setMessage("제목을 바꾸지 못했어요. 다시 시도해 주세요.");
+  }
+
+  async function copyNotes() {
+    if (!recording.notes) return;
+    try {
+      await navigator.clipboard.writeText(lectureNotesText(recording.title, recording.notes));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 3000);
+    } catch {
+      setMessage("복사하지 못했어요. 브라우저에서 복사를 허용해 주세요.");
+    }
+  }
 
   async function rerun(withLinks: boolean) {
     setBusy(true);
@@ -188,12 +313,15 @@ export function LectureView({
       player={player}
       bookmarks={recording.bookmarks}
       emphasis={recording.notes?.emphasis}
+      slim={tab === "notes" && Boolean(notes)}
+      onMark={mark}
+      onUnmark={(at) => {
+        const index = marks.current.findLastIndex((b) => b.at === at && !b.note);
+        if (index >= 0) void saveMarks(marks.current.filter((_, i) => i !== index));
+      }}
     />
   );
-
-  // Without the file there is nothing to play, so the note stays in the page instead of covering it.
-  // Tapping a time brings it back into view.
-  const docked = player.missed || (player.status !== "missing" && player.status !== "error");
+  const written = recording.transcript.length > 0;
 
   return (
     <div>
@@ -214,26 +342,32 @@ export function LectureView({
           </p>
         </div>
       </header>
-      {!wide && !docked ? <div className="mt-5">{playerBar}</div> : null}
 
       {processing ? (
-        <div className="mt-8" role="status">
+        <div className="mx-auto mt-4 max-w-md text-center" role="status">
+          <Image
+            src="/tools/record.webp"
+            alt=""
+            width={240}
+            height={240}
+            priority
+            className={`mx-auto h-auto ${written ? "w-[120px]" : "w-[200px]"}`}
+          />
+          <p className="mt-2 break-keep text-[24px] leading-[30px] wght-700 tracking-[-0.045em] text-fg">
+            {written ? "중요한 곳을 고르고 있어요" : "수업을 받아쓰고 있어요"}
+          </p>
+          <p className="mt-2 mb-7 break-keep text-[16px] leading-[24px] tracking-[-0.02em] text-sub">
+            {written
+              ? "받아쓴 글은 아래에서 먼저 볼 수 있어요."
+              : "1시간 수업도 보통 몇 분이면 끝나요. 이 화면을 나가도 계속해요."}
+          </p>
           <StepRail
             steps={lectureSteps(
               recording.stage === "organizing" ? "organize" : "transcribe",
               recording.mimeType !== "text/plain",
             )}
             label="녹음 정리 단계"
-            className="mx-auto max-w-md"
           />
-          <p className="mt-4 break-keep text-center text-sm text-fg">
-            {recording.stage === "organizing"
-              ? "받아쓰기를 마쳤어요. 요약과 강의자료 연결을 정리하는 중이에요."
-              : "받아쓰는 중이에요. 강의가 길면 몇 분 걸려요."}
-          </p>
-          <p className="mt-1 text-center text-xs text-fg-muted">
-            이제 이 화면을 나가도 계속 진행돼요.
-          </p>
         </div>
       ) : null}
       {recording.errorMessage || message || notStarted ? (
@@ -258,34 +392,47 @@ export function LectureView({
         </div>
       ) : null}
 
-      <div
-        className="mt-6 grid grid-cols-2 gap-1 rounded-[20px] bg-group p-1 lg:hidden"
-        role="tablist"
-        aria-label="보기 전환"
-      >
-        {(["notes", "transcript"] as const).map((key) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setTab(key)}
-            className="min-h-11 rounded-[16px] text-[16px] wght-500 text-sub aria-selected:bg-[var(--color-tile)] aria-selected:wght-600 aria-selected:text-fg"
-          >
-            {key === "notes" ? "정리" : "받아쓰기"}
-          </button>
-        ))}
-      </div>
+      {notes ? (
+        <div
+          className="mt-6 grid grid-cols-2 gap-1 rounded-[20px] bg-group p-1 lg:hidden"
+          role="tablist"
+          aria-label="보기 전환"
+        >
+          {(["notes", "transcript"] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
+              onClick={() => setTab(key)}
+              className="min-h-11 rounded-[16px] text-[16px] wght-500 text-sub aria-selected:bg-[var(--color-tile)] aria-selected:wght-600 aria-selected:text-fg"
+            >
+              {key === "notes" ? "정리" : "받아쓰기"}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       <div className="mt-5 grid gap-6 lg:mt-9 lg:gap-14 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <div
-          className={tab === "notes" ? "min-w-0 space-y-12" : "hidden min-w-0 space-y-12 lg:block"}
+          className={
+            tab === "notes" || !notes ? "min-w-0 space-y-12" : "hidden min-w-0 space-y-12 lg:block"
+          }
         >
           {notes ? (
             <>
-              {highlights.length ? (
-                <LectureHighlightsCard highlights={highlights} player={player} />
-              ) : null}
+              <LectureStudy
+                lectureId={recording.id}
+                course={course}
+                materialId={materialId}
+                ensureMaterial={ensureMaterial}
+                quizzes={quizzes}
+                activeJobId={quizJobId}
+                onAsk={async () => {
+                  await ensureMaterial();
+                  setChat("open");
+                }}
+              />
 
               <section aria-labelledby="sum-title">
                 <h2 id="sum-title" className={HEADING}>
@@ -300,7 +447,28 @@ export function LectureView({
                 </ul>
               </section>
 
-              <LectureRecall questions={notes.reviewQuestions} onPlay={player.playFrom} />
+              <LectureAnnouncements
+                lectureId={recording.id}
+                courseId={courseId}
+                items={notes.announcements ?? []}
+                added={calendarIds}
+                onPlay={openAt}
+              />
+
+              {highlights.length ? (
+                <LectureHighlightsCard highlights={highlights} player={player} onShow={showWords} />
+              ) : null}
+
+              <LectureRecall
+                questions={notes.reviewQuestions}
+                onPlay={openAt}
+                isForgotten={(item) =>
+                  recording.bookmarks.some(
+                    (b) => b.at === item.at && b.note === item.question.trim(),
+                  )
+                }
+                onForgot={(item) => mark(item.at, item.question.trim())}
+              />
 
               {notes.sections.length ? (
                 <NoteGroup id="flow-title" title="수업 흐름">
@@ -309,7 +477,8 @@ export function LectureView({
                       key={`${section.start}-${section.title}`}
                       at={section.start}
                       title={section.title}
-                      onPlay={player.playFrom}
+                      silent={silent}
+                      onPlay={openAt}
                     >
                       <p className={WRAP}>{section.summary}</p>
                       {section.coverage === "not-in-material" && notes.materials.length ? (
@@ -342,7 +511,8 @@ export function LectureView({
                       key={`${item.at}-${item.point}`}
                       at={item.at}
                       title={item.point}
-                      onPlay={player.playFrom}
+                      silent={silent}
+                      onPlay={openAt}
                     >
                       <p className={WRAP}>“{item.quote}”</p>
                     </NoteRow>
@@ -357,7 +527,8 @@ export function LectureView({
                       key={concept.term}
                       at={concept.at}
                       title={concept.term}
-                      onPlay={player.playFrom}
+                      silent={silent}
+                      onPlay={openAt}
                     >
                       <p className={WRAP}>{concept.explanation}</p>
                     </NoteRow>
@@ -372,8 +543,6 @@ export function LectureView({
                   : ""}
               </p>
             </>
-          ) : !processing ? (
-            <p className="text-[15px] text-fg-muted">아직 정리된 내용이 없어요.</p>
           ) : null}
 
           {materials.length && !processing && recording.transcript.length ? (
@@ -414,33 +583,69 @@ export function LectureView({
               </button>
             </details>
           ) : null}
-          <button
-            type="button"
-            onClick={remove}
-            disabled={busy || processing}
-            className="inline-flex min-h-11 items-center gap-2 text-[15px] text-sub hover:text-urgent disabled:opacity-50"
-          >
-            <Trash2 size={17} aria-hidden /> 이 녹음 지우기
-          </button>
+          {processing ? null : (
+            <ul className={`${plain.rows} mt-0!`} aria-label="녹음 관리">
+              <MoreRow onClick={() => setRenaming(true)}>제목 바꾸기</MoreRow>
+              {notes ? (
+                <MoreRow onClick={copyNotes} value={copied ? "복사했어요" : undefined}>
+                  정리한 글 복사
+                </MoreRow>
+              ) : null}
+              <MoreRow onClick={remove} disabled={busy} danger>
+                이 녹음 지우기
+              </MoreRow>
+            </ul>
+          )}
         </div>
 
-        <section
-          aria-labelledby="tr-title"
-          className={`min-w-0 lg:sticky lg:top-5 lg:self-start ${tab === "transcript" ? "block" : "hidden lg:block"}`}
-        >
-          {wide ? <div className="mb-4">{playerBar}</div> : null}
-          <LectureTranscript
-            transcript={recording.transcript}
-            player={player}
-            processing={processing}
-            visible={tab === "transcript"}
-            markedAt={markedAt}
-            bookmarks={recording.bookmarks}
-          />
-        </section>
+        {written || !processing ? (
+          <section
+            aria-labelledby="tr-title"
+            className={`min-w-0 lg:sticky lg:top-5 lg:self-start ${tab === "transcript" || !notes ? "block" : "hidden lg:block"}`}
+          >
+            {silent && written ? (
+              <div className="mb-3">
+                <AttachAudio player={player} />
+              </div>
+            ) : wide && !silent ? (
+              <div className="mb-4">{playerBar}</div>
+            ) : null}
+            <LectureTranscript
+              focus={focus}
+              transcript={recording.transcript}
+              player={player}
+              processing={processing}
+              visible={tab === "transcript" || !notes || wide}
+              markedAt={markedAt}
+              bookmarks={recording.bookmarks}
+            />
+          </section>
+        ) : null}
       </div>
-      {!wide && docked ? (
+      {!wide && !silent ? (
         <div className="sticky bottom-1 z-20 mt-6 md:bottom-5">{playerBar}</div>
+      ) : null}
+      {chat !== "never" && materialId ? (
+        <ChatPanel
+          open={chat === "open"}
+          onClose={() => setChat("closed")}
+          materialId={materialId}
+          materialTitle={recording.title}
+          pageLabel={(page) => `수업 ${formatClock(lecturePageStart(page))}쯤`}
+          onJumpPage={(page) => {
+            // The panel covers a phone, so step out of the way of what was asked for.
+            if (!wide) setChat("closed");
+            openAt(lecturePageStart(page));
+          }}
+        />
+      ) : null}
+      {renaming ? (
+        <RenameLecture
+          open
+          title={recording.title}
+          onClose={() => setRenaming(false)}
+          onSave={rename}
+        />
       ) : null}
     </div>
   );

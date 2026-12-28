@@ -3,8 +3,10 @@ import { AppleEmptyState } from "@/components/apple-empty";
 import { AppleShell } from "@/components/apple-shell";
 import { BackLink } from "@/components/page-header";
 import { tryGetOwnerId } from "@/lib/auth";
+import { isLectureMaterial } from "@/lib/data/lecture-recordings";
 import { getQuizForSolving } from "@/lib/data/quizzes";
 import { listDueQuestionIds } from "@/lib/data/reviews";
+import { LectureSource } from "../lecture-source";
 import { QuizSolver } from "../quiz-solver";
 
 export const dynamic = "force-dynamic";
@@ -49,7 +51,9 @@ export default async function QuizReviewPage({
         <BackLink href="/dashboard/review" label="복습" />
         <h1 className="text-[17px] wght-620 text-fg">오늘 복습 {quiz.questions.length}문제</h1>
       </header>
-      <QuizSolver quiz={quiz} scope="review" />
+      <LectureSource lecture={await isLectureMaterial(ownerId, quiz.materialId)}>
+        <QuizSolver quiz={quiz} scope="review" />
+      </LectureSource>
     </AppleShell>
   );
 }

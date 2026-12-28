@@ -20,10 +20,15 @@ const SHOWN_FIRST = 5;
 export function LectureHighlightsCard({
   highlights,
   player,
+  onShow,
 }: {
   highlights: LectureHighlight[];
   player: LecturePlayerApi;
+  /** Shows a moment in the transcript. */
+  onShow: (time: number) => void;
 }) {
+  /** No audio on this device: the list still leads to the words. */
+  const silent = player.status === "missing" || player.status === "error";
   const total = highlights.reduce((sum, item) => sum + item.end - item.start, 0);
   const { reelIndex, endReel } = player;
   const playing = reelIndex !== null;
@@ -42,25 +47,28 @@ export function LectureHighlightsCard({
             id="highlight-title"
             className="break-keep text-[26px] leading-[32px] wght-700 tracking-[-0.045em]"
           >
-            중요한 곳만 듣기
+            {silent ? "중요한 곳" : "중요한 곳만 듣기"}
           </h2>
           <p className="mt-1 break-keep text-[16px] tracking-[-0.02em] text-sub">
-            {spokenLength(player.duration)} 수업을 {spokenLength(total)}
-            {total % 60 === 0 || total >= 600 ? "으로" : "로"}
+            {silent
+              ? "누르면 받아쓰기의 그 부분을 보여 드려요"
+              : `${spokenLength(player.duration)} 수업을 ${spokenLength(total)}${total % 60 === 0 || total >= 600 ? "으로" : "로"}`}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => (playing ? player.toggle() : player.playReel(ranges, 0))}
-          aria-label={playing && player.playing ? "일시정지" : "중요한 곳만 이어 듣기"}
-          className={`${form.go} h-[68px] w-[68px] shrink-0 rounded-[24px]! p-0! ${player.status === "missing" || player.status === "error" ? "bg-group! bg-none! text-sub! shadow-none!" : ""}`}
-        >
-          {playing && player.playing ? (
-            <Pause size={24} fill="currentColor" strokeWidth={0} aria-hidden />
-          ) : (
-            <Play size={24} fill="currentColor" strokeWidth={0} className="ml-1" aria-hidden />
-          )}
-        </button>
+        {silent ? null : (
+          <button
+            type="button"
+            onClick={() => (playing ? player.toggle() : player.playReel(ranges, 0))}
+            aria-label={playing && player.playing ? "일시정지" : "중요한 곳만 이어 듣기"}
+            className={`${form.go} h-[68px] w-[68px] shrink-0 rounded-[24px]! p-0!`}
+          >
+            {playing && player.playing ? (
+              <Pause size={24} fill="currentColor" strokeWidth={0} aria-hidden />
+            ) : (
+              <Play size={24} fill="currentColor" strokeWidth={0} className="ml-1" aria-hidden />
+            )}
+          </button>
+        )}
       </div>
       <ol>
         {(all ? highlights : highlights.slice(0, SHOWN_FIRST)).map((item, index) => {
@@ -70,8 +78,8 @@ export function LectureHighlightsCard({
               <button
                 type="button"
                 aria-current={current ? "true" : undefined}
-                aria-label={`${formatClock(item.start)}, ${item.points.map((p) => p.point).join(", ")}, 여기부터 듣기`}
-                onClick={() => player.playReel(ranges, index)}
+                aria-label={`${formatClock(item.start)}, ${item.points.map((p) => p.point).join(", ")}, ${silent ? "이 부분 보기" : "여기부터 듣기"}`}
+                onClick={() => (silent ? onShow(item.start) : player.playReel(ranges, index))}
                 className={`flex w-full gap-3 py-4 text-left`}
               >
                 <span

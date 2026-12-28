@@ -1,4 +1,4 @@
-import type { LectureRecordingView } from "@/lib/data/lecture-recordings";
+import type { LectureRecordingSummary, LectureRecordingView } from "@/lib/data/lecture-recordings";
 
 const SPOKEN = [
   "자, 지난 시간에 스택까지 했고 오늘은 큐를 보겠습니다.",
@@ -22,7 +22,8 @@ const STEP = 12;
 const MINUTES = 48;
 
 /** A made-up 48-minute lecture for design checks and E2E; no real class audio. */
-export function demoLecture(processing = false): LectureRecordingView {
+export function demoLecture(step: "processing" | "organizing" | null = null): LectureRecordingView {
+  const processing = step !== null;
   const transcript = Array.from({ length: (MINUTES * 60) / STEP }, (_, i) => ({
     start: i * STEP,
     text: SPOKEN[i % SPOKEN.length],
@@ -35,16 +36,18 @@ export function demoLecture(processing = false): LectureRecordingView {
     recordedAt: "2026-12-21T00:00:00Z",
     durationSeconds: MINUTES * 60,
     status: processing ? "processing" : "ready",
-    stage: processing ? "transcribing" : null,
+    stage: step === "processing" ? "transcribing" : step === "organizing" ? "organizing" : null,
     errorMessage: null,
     hasServerAudio: false,
     headline: null,
+    examPoints: [],
+    materialId: "preview-lecture-material",
     mimeType: "audio/wav",
     bookmarks: [
       { at: 1262, kind: "memo", note: "나머지 연산 다시 보기" },
       { at: 1940, kind: "important", note: "이해가 안 된 부분" },
     ],
-    transcript: processing ? [] : transcript,
+    transcript: step === "processing" ? [] : transcript,
     linkedMaterialIds: [],
     notes: processing
       ? null
@@ -108,9 +111,73 @@ export function demoLecture(processing = false): LectureRecordingView {
             { question: "원형 큐에서 가득 찬 상태를 알아내는 두 가지 방법은?", at: 312 },
             { question: "스택과 큐에서 데이터가 나오는 순서는 어떻게 다를까?", at: 12 },
           ],
+          announcements: [
+            {
+              at: 1476,
+              quote: "다음 주 월요일에 여기까지로 퀴즈를 볼게요.",
+              kind: "exam",
+              title: "큐 단원 퀴즈",
+              date: "2026-12-28",
+              time: "10:30",
+              detail: "공학관 302호, 큐와 원형 큐까지",
+            },
+            {
+              at: 2856,
+              quote: "원형 큐 구현 과제는 다음에 날짜를 알려 줄게요.",
+              kind: "assignment",
+              title: "원형 큐 구현 과제",
+              date: "",
+              time: "",
+              detail: "",
+            },
+          ],
           materials: [{ key: "M1", id: "preview-material", title: "03. 스택과 큐", pageCount: 28 }],
           droppedItems: 0,
           generatedAt: "2026-12-21T02:00:00Z",
         },
   };
+}
+
+/** Four made-up weeks for the lecture list. */
+export function demoLectureList(): LectureRecordingSummary[] {
+  const weeks = [
+    [
+      "2026-12-21",
+      "큐는 먼저 들어온 데이터가 먼저 나가는 구조다.",
+      "가득 찬 상태와 빈 상태를 구분하는 방법",
+      "어떻게 구분하는지가 중요해요. 시험에 꼭 나옵니다.",
+    ],
+    [
+      "2026-12-14",
+      "스택은 나중에 넣은 데이터가 먼저 나오고, 괄호 검사에 쓴다.",
+      "후위 표기식을 스택으로 계산하는 순서",
+      "이 계산 과정은 시험에 그대로 낼 거예요.",
+    ],
+    [
+      "2026-11-30",
+      "연결 리스트는 넣고 빼기가 쉽지만 원하는 자리를 바로 찾을 수 없다.",
+      "배열과 연결 리스트의 시간 복잡도 비교",
+      "표로 비교하는 문제, 시험에 자주 냅니다.",
+    ],
+    [
+      "2026-11-23",
+      "시간 복잡도는 입력이 커질 때 걸리는 시간이 늘어나는 정도다.",
+      "반복문 두 개가 겹치면 왜 n제곱인지",
+      "이유를 쓰라고 시험에 낼게요.",
+    ],
+  ];
+  return weeks.map(([date, headline, point, quote], i) => ({
+    id: `preview-lecture-${i}`,
+    courseId: "preview-structures",
+    title: `${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일 강의`,
+    source: "upload",
+    recordedAt: `${date}T00:00:00Z`,
+    durationSeconds: 48 * 60,
+    status: "ready",
+    stage: null,
+    errorMessage: null,
+    hasServerAudio: false,
+    headline,
+    examPoints: [{ at: 312 + i * 200, point, quote }],
+  }));
 }

@@ -8,6 +8,7 @@ import {
   purgeExpiredLectureAudio,
 } from "@/lib/data/lecture-recordings";
 import { getCourseByRouteKey } from "@/lib/data/materials";
+import { LectureExamPoints } from "./lecture-exam-points";
 import { LectureList } from "./lecture-list";
 import { LectureRecorder } from "./lecture-recorder";
 import { RefreshWhile } from "./refresh-while";
@@ -42,16 +43,18 @@ export default async function LectureListPage({
         courseId={course.id}
         courseName={course.name}
         usage={usage}
+        compact={recordings.length > 0}
         // Set by /dashboard/record-check, to try in-app recording on a real phone first.
         inApp={(await searchParams).record === "1" ? true : undefined}
       />
-      <p className="mt-4 text-center text-[14px] text-sub sm:text-left">
+      <p className={`mt-4 text-[14px] text-sub ${recordings.length ? "" : "text-center"}`}>
         {usage.limitMinutes === 0
           ? "지금 요금제에는 녹음 파일 받아쓰기가 없어요. 받아쓴 글(txt)은 올릴 수 있어요."
           : `이번 달 받아쓰기 ${usage.limitMinutes}분 중 ${usage.remainingMinutes}분 남았어요`}
       </p>
 
       <RefreshWhile active={recordings.some((rec) => rec.status === "processing")} />
+      <LectureExamPoints courseId={course.id} recordings={recordings} />
       <LectureList courseId={course.id} recordings={recordings} />
     </AppleShell>
   );

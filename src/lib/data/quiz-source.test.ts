@@ -65,3 +65,33 @@ it("never points at another student's material or quiz", async () => {
   expect((await find(3))?.materialId).toBe("first");
   expect(await find(1, "other")).toBeNull();
 });
+
+it("leads back to the moment in the class when the question came from a recording", async () => {
+  await db.client.from("materials").insert({
+    ...material("class", "원형 큐는 끝과 처음을 이어 붙입니다"),
+    mime_type: "text/x-lecture-transcript",
+  });
+  await db.client.from("lecture_recordings").insert({
+    id: "lecture",
+    owner_id: "owner",
+    course_id: "course",
+    material_id: "class",
+    transcript: [
+      { start: 125, text: "그럼 배열로 만들어 볼게요." },
+      { start: 160, text: "원형 큐는 끝과 처음을 이어 붙입니다." },
+    ],
+  });
+  await db.client.from("quizzes").insert({
+    id: "class-quiz",
+    owner_id: "owner",
+    material_id: "class",
+    course_id: "course",
+    questions: [{ id: 1, evidence: "원형 큐는 끝과 처음을 이어 붙입니다", evidencePage: 2 }],
+  });
+  expect(
+    await findQuestionSource({ ownerId: "owner", quizId: "class-quiz", questionId: 1 }),
+  ).toMatchObject({
+    materialId: "class",
+    lecture: { at: 160, href: "/dashboard/study/course/lectures/lecture?t=160" },
+  });
+});

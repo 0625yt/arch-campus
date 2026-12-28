@@ -166,6 +166,7 @@ describe.skipIf(process.env.RUN_MODEL_REFRESH_EVAL !== "1")("2026-12 model refre
       courseId: null,
       title: "통계학 7주차",
       durationSeconds: 660,
+      recordedAt: new Date().toISOString(),
       segments,
       bookmarks: [{ at: 95, kind: "important", note: "시험" }],
       linkedMaterialIds: [],

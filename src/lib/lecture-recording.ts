@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export { audioExtension, normalizeAudioMime } from "@/lib/audio-mime";
 
+import { kstDateKey } from "@/lib/kst";
 import { BETA_FREE, PLAN_LIMITS, type PlanId } from "@/lib/plans";
 
 /** Supabase free-plan per-file ceiling; the bucket uses the same limit. */
@@ -427,6 +428,18 @@ const NoteItems = {
     point: z.string().min(1).max(300),
   }),
   reviewQuestions: z.object({ question: z.string().min(1).max(200), at: Seconds }),
+  announcements: z.object({
+    at: Seconds,
+    quote: z.string().min(1).max(300),
+    kind: z.enum(["exam", "assignment", "presentation", "etc"]),
+    title: z.string().min(1).max(120),
+    /** YYYY-MM-DD, or empty when the date was not said clearly. */
+    date: z.string().max(10),
+    /** HH:MM, or empty when only the day was said. */
+    time: z.string().max(5).default(""),
+    /** Place, range, length: what a student writes next to the date. */
+    detail: z.string().max(200).default(""),
+  }),
 };
 /** How many of each fit in one lecture's notes. An 85-minute class has about 20 concepts. */
 const NOTE_LIMITS = {
@@ -436,6 +449,7 @@ const NOTE_LIMITS = {
   emphasis: 20,
   beyondMaterial: 15,
   reviewQuestions: 8,
+  announcements: 8,
 } satisfies Record<keyof typeof NoteItems, number>;
 
 export const LectureNotesModel = z.object({
@@ -445,6 +459,7 @@ export const LectureNotesModel = z.object({
   emphasis: z.array(NoteItems.emphasis).max(NOTE_LIMITS.emphasis),
   beyondMaterial: z.array(NoteItems.beyondMaterial).max(NOTE_LIMITS.beyondMaterial),
   reviewQuestions: z.array(NoteItems.reviewQuestions).max(NOTE_LIMITS.reviewQuestions),
+  announcements: z.array(NoteItems.announcements).max(NOTE_LIMITS.announcements).default([]),
 });
 export type LectureNotesModelT = z.infer<typeof LectureNotesModel>;
 
@@ -455,7 +470,11 @@ export interface LinkedMaterialView {
   pageCount: number;
 }
 
-export interface LectureNotes extends LectureNotesModelT {
+export type LectureAnnouncement = LectureNotesModelT["announcements"][number];
+
+export interface LectureNotes extends Omit<LectureNotesModelT, "announcements"> {
+  /** Missing on notes made before 2026-12-28. */
+  announcements?: LectureAnnouncement[];
   materials: LinkedMaterialView[];
   droppedItems: number;
   generatedAt: string;
@@ -543,6 +562,15 @@ export function quoteMatchesTranscript(
   return target.length >= 12 && nearby.includes(target.slice(0, 12));
 }
 
+/** A date said in class lies between that day and about a semester later; anything else is a guess. */
+function plausibleDate(date: string, recordedAt?: string): string {
+  if (!recordedAt || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return "";
+  const day = Date.parse(`${date}T00:00:00+09:00`);
+  const from = Date.parse(`${kstDateKey(recordedAt)}T00:00:00+09:00`);
+  if (!Number.isFinite(day) || kstDateKey(day) !== date) return "";
+  return day >= from && day <= from + 200 * 24 * 60 * 60 * 1000 ? date : "";
+}
+
 /** Drops anything the transcript or the linked materials cannot back up. */
 export function groundLectureNotes(
   model: LectureNotesModelT,
@@ -550,6 +578,7 @@ export function groundLectureNotes(
     segments: TranscriptSegmentT[];
     durationSeconds: number;
     materials: LinkedMaterialView[];
+    recordedAt?: string;
     now?: Date;
   },
 ): LectureNotes {
@@ -592,6 +621,16 @@ export function groundLectureNotes(
       (b) => inRange(b.at) && quoteMatchesTranscript(b.quote, b.at, ctx.segments),
     ).sort((a, b) => a.at - b.at),
     reviewQuestions: keep(model.reviewQuestions, (q) => inRange(q.at)),
+    announcements: keep(
+      model.announcements,
+      (a) => inRange(a.at) && quoteMatchesTranscript(a.quote, a.at, ctx.segments),
+    )
+      .sort((a, b) => a.at - b.at)
+      .map((a) => ({
+        ...a,
+        date: plausibleDate(a.date, ctx.recordedAt),
+        time: /^([01]\d|2[0-3]):[0-5]\d$/.test(a.time) ? a.time : "",
+      })),
     materials: ctx.materials,
     droppedItems: dropped,
     generatedAt: (ctx.now ?? new Date()).toISOString(),
@@ -652,6 +691,10 @@ export function mergeLectureNotes(parts: LectureNotes[]): LectureNotes {
       parts.map((part) => part.reviewQuestions),
       NOTE_LIMITS.reviewQuestions,
     ),
+    announcements: takeFairly(
+      parts.map((part) => part.announcements ?? []),
+      NOTE_LIMITS.announcements,
+    ),
     droppedItems: parts.reduce((sum, part) => sum + part.droppedItems, 0),
   };
 }
@@ -677,6 +720,7 @@ export function fallbackLectureNotes(
     emphasis,
     beyondMaterial: [],
     reviewQuestions: [],
+    announcements: [],
     materials: [],
     droppedItems: 0,
     generatedAt: now.toISOString(),
@@ -773,6 +817,28 @@ function clockStart(match: RegExpExecArray | null, ...groups: number[]): number 
 }
 
 /**
+ * "1:30 비율로" at the start of a line looks like a time. Bare clocks count only when nothing
+ * clearer marks the times, many lines have one, and they move forward like a recording does.
+ */
+function bareClocksAreTimes(lines: string[]): boolean {
+  const filled = lines.filter(Boolean);
+  const bare: number[] = [];
+  for (const line of filled) {
+    if (CUE_RE.test(line) || SPEAKER_TIME_RE.test(line)) return false;
+    const inline = INLINE_TIME_RE.exec(line);
+    if (inline?.[1]) return false;
+    const at = clockStart(inline, 2);
+    if (at !== null) bare.push(at);
+  }
+  return (
+    bare.length >= 2 &&
+    bare.length / filled.length >= 0.25 &&
+    bare.every((at, i) => i === 0 || at >= bare[i - 1]) &&
+    bare[bare.length - 1] > bare[0]
+  );
+}
+
+/**
  * Turns an exported transcript into segments. Timestamps are kept when present
  * (inline, speaker header, or subtitle cues); lines before the first timestamp are
  * treated as a title/date header and dropped. Plain text without times is split into
@@ -795,6 +861,7 @@ export function parseTranscriptFile(raw: string): ParsedTranscriptFile {
   let subtitles = false;
   // Cue timings and speaker headers are strong signals; one is enough to trust the times.
   let strongTimes = false;
+  const bareTimes = bareClocksAreTimes(lines);
 
   const flush = () => {
     if (pendingStart !== null && buffer.length && fits) {
@@ -845,7 +912,7 @@ export function parseTranscriptFile(raw: string): ParsedTranscriptFile {
       continue;
     }
     const inline = INLINE_TIME_RE.exec(line);
-    const inlineAt = clockStart(inline, 1, 2);
+    const inlineAt = bareTimes ? clockStart(inline, 1, 2) : clockStart(inline, 1);
     if (inline && inlineAt !== null) {
       startAt(inlineAt);
       if (inline[3]?.trim()) buffer.push(inline[3].trim());

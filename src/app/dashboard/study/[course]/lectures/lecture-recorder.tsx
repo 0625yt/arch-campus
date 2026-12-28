@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ask } from "@/components/ask";
 import { LectureUploadCard, useLectureUpload } from "@/components/lecture-upload-status";
+import { Modal } from "@/components/modal";
 import plain from "@/components/plain.module.css";
 import { SoftLoader } from "@/components/soft-loader";
 import form from "@/components/tool-form.module.css";
@@ -14,6 +15,7 @@ import {
   liveTranscriptSupported,
   useLectureRecorder,
 } from "@/lib/hooks/use-lecture-recorder";
+import { kstDateKey, kstDateKeyToIso, kstTimeLabel } from "@/lib/kst";
 import {
   decodeTranscriptBytes,
   formatClock,
@@ -131,12 +133,15 @@ export function LectureRecorder({
   courseName,
   usage,
   inApp = IN_APP_RECORDING,
+  compact = false,
 }: {
   courseId: string;
   courseName: string;
   usage: Usage;
   /** Recording inside the app; off until it is checked on real phones. */
   inApp?: boolean;
+  /** Past lectures follow below, so the uploader takes one row instead of the screen. */
+  compact?: boolean;
 }) {
   const router = useRouter();
   const recorder = useLectureRecorder(courseId);
@@ -155,6 +160,9 @@ export function LectureRecorder({
   const upload = anyUpload?.courseId === courseId ? anyUpload : null;
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [pasting, setPasting] = useState(false);
+  const [pasted, setPasted] = useState("");
+  const [pasteError, setPasteError] = useState<string | null>(null);
   const titleId = useId();
 
   useEffect(() => {
@@ -284,22 +292,34 @@ export function LectureRecorder({
     if (file.size > TRANSCRIPT_FILE_MAX_BYTES) {
       return setError("받아쓴 글 파일이 너무 커요. 2MB 이하로 올려 주세요.");
     }
-    let parsed: ReturnType<typeof parseTranscriptFile>;
+    let text: string;
     try {
-      parsed = parseTranscriptFile(decodeTranscriptBytes(await file.arrayBuffer()));
+      text = decodeTranscriptBytes(await file.arrayBuffer());
     } catch {
       return setError("파일을 읽지 못했어요. 파일이 기기에 있는지 확인하고 다시 골라 주세요.");
     }
-    if (!parsed.segments.length) return setError("파일에서 받아쓴 글을 찾지 못했어요.");
-    if (parsed.truncated) {
-      return setError("받아쓴 글이 너무 길어요. 강의 하나씩 나눠서 올려 주세요.");
-    }
-    setPending({
-      blob: file,
-      mimeType: "text/plain",
+    const problem = reviewTranscript(text, {
       filename: file.name,
-      durationSeconds: parsed.durationSeconds,
       startedAt: new Date(file.lastModified || Date.now()).toISOString(),
+      title: file.name.replace(/\.[^.]+$/, "").slice(0, 120),
+    });
+    if (problem) setError(problem);
+  }
+
+  /** Opens the review for written text, or returns what is wrong with it. */
+  function reviewTranscript(
+    text: string,
+    from: { filename: string; startedAt: string; title: string },
+  ): string | null {
+    const parsed = parseTranscriptFile(text);
+    if (!parsed.segments.length) return "받아쓴 글을 찾지 못했어요. 내용을 확인해 주세요.";
+    if (parsed.truncated) return "받아쓴 글이 너무 길어요. 강의 하나씩 나눠서 올려 주세요.";
+    setPending({
+      blob: new Blob([text], { type: "text/plain" }),
+      mimeType: "text/plain",
+      filename: from.filename,
+      durationSeconds: parsed.durationSeconds,
+      startedAt: from.startedAt,
       source: "upload",
       bookmarks: [],
       live: parsed.segments,
@@ -307,7 +327,32 @@ export function LectureRecorder({
       transcript: { timed: parsed.timed },
     });
     setMode("live");
-    setTitle(file.name.replace(/\.[^.]+$/, "").slice(0, 120));
+    setTitle(from.title);
+    return null;
+  }
+
+  function reviewPastedText() {
+    const startedAt = new Date().toISOString();
+    const problem = reviewTranscript(pasted, {
+      filename: "pasted.txt",
+      startedAt,
+      title: defaultTitle(courseName, startedAt),
+    });
+    setPasteError(problem);
+    if (problem) return;
+    setPasting(false);
+    setPasted("");
+    setError(null);
+  }
+
+  /** Files and pasted text carry no class date, and "next Tuesday" depends on it. */
+  function changeClassDay(day: string) {
+    if (!pending || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day > kstDateKey(new Date())) return;
+    const startedAt = kstDateKeyToIso(day, kstTimeLabel(pending.startedAt));
+    if (title === defaultTitle(courseName, pending.startedAt)) {
+      setTitle(defaultTitle(courseName, startedAt));
+    }
+    setPending({ ...pending, startedAt });
   }
 
   async function onFile(file: File | undefined) {
@@ -449,12 +494,37 @@ export function LectureRecorder({
           onChange={(e) => setTitle(e.target.value)}
           className={`${form.field} mt-2.5`}
         />
+        {pending.source === "upload" ? (
+          <>
+            <label htmlFor={`${titleId}-day`} className={`${form.label} mt-7 block`}>
+              수업한 날
+            </label>
+            <input
+              id={`${titleId}-day`}
+              type="date"
+              required
+              max={kstDateKey(new Date())}
+              value={kstDateKey(pending.startedAt)}
+              onChange={(e) => changeClassDay(e.target.value)}
+              className={`${form.field} mt-2.5`}
+            />
+            <p className={plain.note}>“다음 주 시험” 같은 말을 이 날짜로 계산해요.</p>
+          </>
+        ) : null}
         {pending.transcript ? (
           <p className={plain.note}>
             받아쓴 글로 바로 정리해요. 이번 달 받아쓰기 시간은 쓰지 않아요.
             {pending.transcript.timed
               ? ""
               : " 파일에 시간 표시가 없어서 강의 시각은 글 길이로 어림했어요."}
+          </p>
+        ) : pending.live.length === 0 ? (
+          <p className={overLimit ? plain.alert : plain.note}>
+            {pending.durationSeconds > LECTURE_TRANSCRIBE_MAX_SECONDS
+              ? "1시간이 넘는 녹음은 받아쓸 수 없어요. 나눠서 올려 주세요."
+              : overLimit
+                ? `이번 달 받아쓰기가 ${usage.remainingMinutes}분 남아서 이 녹음을 받아쓸 수 없어요.`
+                : `받아쓰기 ${minutes}분을 써요. 이번 달에 ${usage.remainingMinutes}분 남아 있어요.`}
           </p>
         ) : (
           <fieldset className="mt-7">
@@ -484,29 +554,24 @@ export function LectureRecorder({
                   </span>
                 </span>
               </label>
-              {inApp || pending.live.length > 0 ? (
-                <label
-                  className={`${form.choice} block px-5 py-4 has-[:disabled]:opacity-55`}
-                  data-on={mode === "live" || undefined}
-                >
-                  <input
-                    type="radio"
-                    name="mode"
-                    className="sr-only"
-                    checked={mode === "live"}
-                    disabled={pending.live.length === 0}
-                    onChange={() => setMode("live")}
-                  />
-                  <span className="block text-[15px] leading-[22px] break-keep">
-                    <strong className="block text-[17px] wght-620">실시간 받아쓰기로 정리</strong>
-                    <span className="text-fg-muted">
-                      {pending.live.length
-                        ? `무료예요. 녹음 중 받아쓴 ${pending.live.length}문장을 써서 정확도는 낮아요`
-                        : "녹음할 때 실시간 받아쓰기를 켠 경우에만 쓸 수 있어요"}
-                    </span>
+              <label
+                className={`${form.choice} block px-5 py-4 has-[:disabled]:opacity-55`}
+                data-on={mode === "live" || undefined}
+              >
+                <input
+                  type="radio"
+                  name="mode"
+                  className="sr-only"
+                  checked={mode === "live"}
+                  onChange={() => setMode("live")}
+                />
+                <span className="block text-[15px] leading-[22px] break-keep">
+                  <strong className="block text-[17px] wght-620">실시간 받아쓰기로 정리</strong>
+                  <span className="text-fg-muted">
+                    무료예요. 녹음 중 받아쓴 {pending.live.length}문장을 써서 정확도는 낮아요
                   </span>
-                </label>
-              ) : null}
+                </span>
+              </label>
             </div>
           </fieldset>
         )}
@@ -649,21 +714,33 @@ export function LectureRecorder({
           ) : null}
         </div>
       ) : (
-        <div className="flex flex-col items-center pb-8 text-center sm:py-10">
+        <div
+          className={
+            compact
+              ? "flex items-center gap-4 pb-4"
+              : "flex flex-col items-center pb-8 text-center sm:py-10"
+          }
+        >
           <Image
             src="/tools/record.webp"
             alt=""
             width={240}
             height={240}
             priority
-            className="h-auto w-[220px]"
+            className={compact ? "-ml-2 h-auto w-[104px] shrink-0" : "h-auto w-[220px]"}
           />
-          <h2 className="mt-1 break-keep text-[28px] leading-[34px] wght-700 tracking-[-0.045em]">
-            녹음한 수업을 올려 주세요
-          </h2>
-          <p className="mt-2 max-w-[340px] break-keep text-[16px] leading-[24px] tracking-[-0.02em] text-sub">
-            교수님이 강조한 곳을 찾아 그 부분만 모아 들려 드려요.
-          </p>
+          <div>
+            <h2
+              className={`break-keep wght-700 tracking-[-0.045em] ${compact ? "text-[22px] leading-[28px]" : "mt-1 text-[28px] leading-[34px]"}`}
+            >
+              {compact ? "오늘 수업 올리기" : "녹음한 수업을 올려 주세요"}
+            </h2>
+            <p className="mt-2 max-w-[340px] break-keep text-[16px] leading-[24px] tracking-[-0.02em] text-sub">
+              {compact
+                ? "강조한 곳과 일정을 찾고 문제까지 만들어요."
+                : "교수님이 강조한 곳과 시험 일정을 찾고, 들은 내용으로 문제까지 만들어 드려요."}
+            </p>
+          </div>
         </div>
       )}
 
@@ -671,7 +748,9 @@ export function LectureRecorder({
         className={
           inApp
             ? "flex flex-col items-center gap-3 text-center"
-            : "flex flex-col items-center gap-3"
+            : compact
+              ? "flex flex-wrap items-center gap-2"
+              : "flex flex-col items-center gap-3"
         }
       >
         {inApp ? (
@@ -683,12 +762,25 @@ export function LectureRecorder({
           type="button"
           disabled={opening}
           onClick={() => fileRef.current?.click()}
-          className={inApp ? form.soft : `${form.go} w-full max-w-[340px]`}
+          className={
+            inApp
+              ? form.soft
+              : compact
+                ? `${form.go} flex-1 sm:flex-none`
+                : `${form.go} w-full max-w-[340px]`
+          }
         >
           {opening ? <SoftLoader size={18} /> : <Upload size={18} aria-hidden />}
           {opening ? "파일 여는 중" : "파일 고르기"}
         </button>
-        {!inApp ? (
+        <button
+          type="button"
+          onClick={() => setPasting(true)}
+          className={compact ? `${form.soft} flex-1 sm:flex-none` : plain.plainButton}
+        >
+          받아쓴 글 붙여넣기
+        </button>
+        {!inApp && !compact ? (
           <p className="max-w-[360px] break-keep text-center text-[14px] leading-[21px] text-sub">
             m4a, mp3 같은 녹음 파일이나 클로바노트에서 내보낸 txt를 올릴 수 있어요. 녹음 파일은{" "}
             {LECTURE_MAX_BYTES / 1024 / 1024}MB, 1시간까지예요.
@@ -707,6 +799,38 @@ export function LectureRecorder({
           }}
         />
       </div>
+      <Modal
+        open={pasting}
+        onClose={() => setPasting(false)}
+        title="받아쓴 글 붙여넣기"
+        description="클로바노트나 다른 앱에서 복사한 글을 넣어 주세요. 받아쓰기 시간은 쓰지 않아요."
+        size="md"
+      >
+        <textarea
+          value={pasted}
+          onChange={(e) => {
+            setPasted(e.target.value);
+            setPasteError(null);
+          }}
+          rows={9}
+          aria-label="받아쓴 글"
+          placeholder={"00:12 오늘은 큐를 보겠습니다.\n00:30 먼저 들어온 게 먼저 나갑니다."}
+          className={`${form.field} min-h-[220px]`}
+        />
+        {pasteError ? (
+          <p role="alert" className={plain.alert}>
+            {pasteError}
+          </p>
+        ) : null}
+        <button
+          type="button"
+          onClick={reviewPastedText}
+          disabled={!pasted.trim()}
+          className={`${form.go} mt-4 w-full`}
+        >
+          다음
+        </button>
+      </Modal>
       {problem ? (
         <p role="alert" className="mt-4 break-keep text-center text-[15px] text-urgent">
           {problem}

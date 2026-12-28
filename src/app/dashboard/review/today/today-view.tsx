@@ -9,6 +9,7 @@ import { archButton } from "@/lib/course-arch";
 import type { DailyReview, DailyReviewBlock } from "@/lib/daily-review";
 import { dailyBlockKey } from "@/lib/daily-review";
 import type { QuizSolveView } from "@/lib/data/quizzes";
+import { LectureSource } from "../../quiz/[quizId]/lecture-source";
 import { QuizSolver } from "../../quiz/[quizId]/quiz-solver";
 import { MakeTwinsButton } from "./make-twins-button";
 
@@ -36,7 +37,7 @@ export function TodaySessionView({
   others,
 }: {
   session: Pick<DailyReview, "total" | "waitingTwins" | "nextDueAt">;
-  current: { block: DailyReviewBlock; quiz: QuizSolveView } | null;
+  current: { block: DailyReviewBlock; quiz: QuizSolveView; lecture?: boolean } | null;
   others: DailyReviewBlock[];
 }) {
   const quiz = current?.quiz;
@@ -78,13 +79,15 @@ export function TodaySessionView({
               <span className="text-[var(--color-urgent-strong)]">시험 범위</span>
             )}
           </p>
-          <QuizSolver
-            key={blockKey(current.block)}
-            quiz={quiz}
-            scope={current.block.kind === "memory" ? "review" : "loop"}
-            continueHref={todayPath}
-            continueLabel={others.length > 0 ? "오늘 남은 문제 이어서" : "오늘 복습 마치기"}
-          />
+          <LectureSource lecture={current.lecture ?? false}>
+            <QuizSolver
+              key={blockKey(current.block)}
+              quiz={quiz}
+              scope={current.block.kind === "memory" ? "review" : "loop"}
+              continueHref={todayPath}
+              continueLabel={others.length > 0 ? "오늘 남은 문제 이어서" : "오늘 복습 마치기"}
+            />
+          </LectureSource>
           {others.length > 0 && (
             <section aria-labelledby="next-blocks" className="mt-12">
               <h2 id="next-blocks" className="text-[20px] wght-700 tracking-[-0.03em] text-fg">

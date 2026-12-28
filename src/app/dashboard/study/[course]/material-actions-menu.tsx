@@ -27,6 +27,7 @@ export function MaterialActionsMenu({
   initialTitle,
   currentCourseId,
   courses,
+  isLecture = false,
   onDeleteOptimistic,
   onDeleteFailed,
 }: {
@@ -34,6 +35,8 @@ export function MaterialActionsMenu({
   initialTitle: string;
   currentCourseId?: string | null;
   courses?: CoursePick[];
+  /** The transcript of a recording, which stays when this copy is deleted. */
+  isLecture?: boolean;
   /** 호출하면 grid에서 즉시 숨김 — 서버 응답 기다리지 않음 */
   onDeleteOptimistic?: (id: string) => void;
   /** 서버 삭제 실패 시 다시 보이게 복구 */
@@ -273,7 +276,11 @@ export function MaterialActionsMenu({
       <ConfirmDialog
         open={confirmDelete}
         title="자료 삭제"
-        description={`"${initialTitle}"\n\n자료와 원본 파일이 같이 사라져요. 되돌릴 수 없어요.`}
+        description={
+          isLecture
+            ? `"${initialTitle}"\n\n이 수업에 질문한 대화가 함께 사라져요. 녹음과 정리는 강의 녹음에 남아 있어요.`
+            : `"${initialTitle}"\n\n자료와 원본 파일이 같이 사라져요. 되돌릴 수 없어요.`
+        }
         confirmLabel="삭제"
         destructive
         onConfirm={handleDelete}

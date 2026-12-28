@@ -1,6 +1,7 @@
 import "server-only";
 import { type GenerateUsage, getModelVendor, streamChatReply } from "@/lib/claude";
 import { logGenerationUsage } from "@/lib/data/generation-log";
+import { LECTURE_MATERIAL_MIME } from "@/lib/lecture-material";
 import { loadPrompt } from "@/lib/prompts";
 import { extractRelevantChunks, formatChunksAsHint } from "@/lib/rag/extract-relevant";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -75,6 +76,8 @@ interface MaterialMeta {
   title: string;
   type: string;
   page_count: number | null;
+  /** The text is a class transcript: its pages are stretches of the recording. */
+  lecture?: boolean;
 }
 
 export async function fetchThreadWithOwnerGuard(
@@ -105,7 +108,7 @@ export async function fetchMaterialMeta(
   const admin = getAdminSupabase();
   const { data, error } = await admin
     .from("materials")
-    .select("title, type, page_count")
+    .select("title, type, page_count, mime_type")
     .eq("id", materialId)
     .eq("owner_id", ownerId)
     .maybeSingle();
@@ -114,6 +117,7 @@ export async function fetchMaterialMeta(
     title: data.title ?? "(제목 없음)",
     type: data.type ?? "lecture",
     page_count: data.page_count ?? null,
+    lecture: data.mime_type === LECTURE_MATERIAL_MIME,
   };
 }
 
@@ -139,6 +143,11 @@ export function buildMaterialBlock(thread: ChatThreadRow, meta: MaterialMeta): s
     `제목: ${meta.title}`,
     `종류: ${meta.type}`,
     `페이지 수: ${meta.page_count ?? "unknown"}`,
+    ...(meta.lecture
+      ? [
+          '이 자료는 학생이 녹음한 수업의 받아쓰기다. 페이지 하나가 녹음 2분이다(1쪽 0:00~2:00, 2쪽 2:00~4:00). 답변 글에서는 쪽 번호 대신 "수업 12분쯤"처럼 시각으로 말하고, [CITATIONS]의 page에는 쪽 번호를 그대로 쓴다. 잘못 받아쓴 말이 있을 수 있으니 뜻이 분명하지 않으면 그렇다고 말한다.',
+        ]
+      : []),
     "",
     "<material_body>",
     thread.material_full_text,

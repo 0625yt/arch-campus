@@ -6,6 +6,7 @@ import plain from "@/components/plain.module.css";
 import { type RailStep, StepRail } from "@/components/step-rail";
 import { tryGetOwnerId } from "@/lib/auth";
 import { getLatestJob } from "@/lib/data/jobs";
+import { findLectureByMaterial } from "@/lib/data/lecture-recordings";
 import {
   getMaterialDetail,
   listMaterialsByCourse,
@@ -13,6 +14,7 @@ import {
   type MaterialListItem,
 } from "@/lib/data/materials";
 import { getExtractedExam, listQuizzesForMaterial } from "@/lib/data/quizzes";
+import { LECTURE_MATERIAL_MIME } from "@/lib/lecture-material";
 import { getDefaultStyles, type SummaryStyle } from "@/lib/material-policy";
 import { createSignedReadUrl } from "@/lib/storage";
 import { detectSubject } from "@/lib/subject-detector";
@@ -47,6 +49,11 @@ export default async function MaterialDetailPage({
 
   const detail = await getMaterialDetail({ ownerId, materialId });
   if (!detail) notFound();
+  // A class is read on its own page, with the recording beside the text.
+  if (detail.mimeType === LECTURE_MATERIAL_MIME) {
+    const lecture = await findLectureByMaterial(ownerId, detail.id);
+    if (lecture?.courseId) redirect(`/dashboard/study/${lecture.courseId}/lectures/${lecture.id}`);
+  }
 
   const courseLabel = detail.course?.name ?? "과목 미분류 자료";
   const courseRouteKey = detail.course?.id ?? "unassigned";

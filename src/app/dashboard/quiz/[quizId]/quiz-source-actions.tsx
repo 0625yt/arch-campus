@@ -1,11 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Modal } from "@/components/modal";
 import { SoftLoader } from "@/components/soft-loader";
 import { clientErrorMessage } from "@/lib/client-error";
+import { lecturePageStart } from "@/lib/lecture-material";
+import { lecturePlace, useFromLecture } from "./lecture-source";
 
 // Both load only when asked for: the PDF reader and the chat are heavy.
 const PdfCanvasViewer = dynamic(
@@ -23,6 +26,8 @@ const BUTTON =
 interface Source {
   materialId: string;
   title: string;
+  /** Set when the question came from a class: the page of that moment. */
+  lecture?: { href: string; at: number };
 }
 
 /** After an answer was checked: read the page it came from, or ask about it, without leaving. */
@@ -38,6 +43,8 @@ export function QuizSourceActions({
   /** What the chat box starts with. The student sends it. */
   question: string;
 }) {
+  const router = useRouter();
+  const fromLecture = useFromLecture();
   const [openPage, setOpenPage] = useState<number | null>(null);
   const [asking, setAsking] = useState(false);
   const [source, setSource] = useState<Source | null>(null);
@@ -45,16 +52,17 @@ export function QuizSourceActions({
   const [error, setError] = useState<string | null>(null);
 
   // A quiz can be made from several materials, so the server says which one this question is from.
-  async function withSource(open: () => void) {
-    if (source) return open();
+  async function withSource(open: (source: Source) => void) {
+    if (source) return open(source);
     setBusy(true);
     setError(null);
     try {
       const response = await fetch(`/api/quiz/${quizId}/source?question=${questionId}`);
       const body = (await response.json()) as { ok: boolean; error?: string } & Source;
       if (!body.ok) return setError(body.error ?? "자료를 열지 못했어요. 다시 눌러 주세요.");
-      setSource({ materialId: body.materialId, title: body.title });
-      open();
+      const found = { materialId: body.materialId, title: body.title, lecture: body.lecture };
+      setSource(found);
+      open(found);
     } catch (e) {
       setError(clientErrorMessage(e, "자료를 열지 못했어요. 연결을 확인해 주세요."));
     } finally {
@@ -69,9 +77,13 @@ export function QuizSourceActions({
           type="button"
           className={BUTTON}
           disabled={busy}
-          onClick={() => withSource(() => setOpenPage(page))}
+          onClick={() =>
+            withSource((found) =>
+              found.lecture ? router.push(found.lecture.href) : setOpenPage(page),
+            )
+          }
         >
-          자료 {page}쪽 보기
+          {fromLecture ? "수업에서 나온 곳 보기" : `자료 ${page}쪽 보기`}
         </button>
       )}
       <button
@@ -96,7 +108,12 @@ export function QuizSourceActions({
             onClose={() => setAsking(false)}
             materialId={source.materialId}
             materialTitle={source.title}
-            onJumpPage={setOpenPage}
+            onJumpPage={(cited) =>
+              source.lecture
+                ? router.push(source.lecture.href.replace(/t=\d+$/, `t=${lecturePageStart(cited)}`))
+                : setOpenPage(cited)
+            }
+            pageLabel={source.lecture ? lecturePlace : undefined}
             initialText={question}
           />,
           document.body,

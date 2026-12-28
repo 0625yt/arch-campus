@@ -21,6 +21,7 @@ import { examPracticePoints } from "@/lib/exam-points";
 import { pastExamAnswerKeys } from "@/lib/past-exam";
 import type { QuizVisual } from "@/lib/quiz-passage";
 import { explainRequest } from "@/lib/quiz-question-text";
+import { EvidencePlace } from "./lecture-source";
 import styles from "./quiz.module.css";
 import { QuizSourceActions } from "./quiz-source-actions";
 
@@ -407,8 +408,8 @@ function ResultCard({ q, idx }: { q: ResultQuestion; idx: number }) {
         )}
         {q.evidence && (
           <p className="mt-3 text-[14px] leading-[1.5] text-[var(--color-apple-muted)]">
-            자료 인용: &quot;{q.evidence}&quot;
-            {q.evidencePage ? `, ${q.evidencePage}쪽` : ""}
+            근거: “{q.evidence}”
+            <EvidencePlace page={q.evidencePage} />
           </p>
         )}
       </div>
