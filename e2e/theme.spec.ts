@@ -1,0 +1,29 @@
+import { expect, test } from "@playwright/test";
+
+const theme = () => document.documentElement.dataset.theme ?? "light";
+const bar = () => document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content;
+
+test("follows the device until the student picks, and again when they ask for it", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/dashboard/settings");
+  expect(await page.evaluate(theme)).toBe("dark");
+  expect(await page.evaluate(bar)).toBe("#0f1115");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect.poll(() => page.evaluate(theme)).toBe("light");
+
+  const modes = page.getByRole("group", { name: "화면 모드" });
+  await expect(modes.getByRole("button", { name: "기기 설정" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await modes.getByRole("button", { name: "어둡게" }).click();
+  await page.reload();
+  expect(await page.evaluate(theme)).toBe("dark");
+
+  await modes.getByRole("button", { name: "기기 설정" }).click();
+  await expect.poll(() => page.evaluate(theme)).toBe("light");
+  expect(await page.evaluate(bar)).toBe("#fafafa");
+  expect(await page.locator('meta[name="theme-color"]').count()).toBe(1);
+});

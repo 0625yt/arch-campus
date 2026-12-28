@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { tryGetOwnerId } from "@/lib/auth";
 import { isAdminUserId } from "@/lib/auth/admin";
+import { listJobFailureRates } from "@/lib/data/job-failures";
 import {
   jobStageLabel,
   lastProcessingCheckpoint,
@@ -50,13 +51,14 @@ export default async function AdminJobsPage({
   if (status !== "all") query = query.eq("status", status);
   if (tool) query = query.eq("tool", tool);
 
-  const [{ data: rows, error }, { data: summaryRows }] = await Promise.all([
+  const [{ data: rows, error }, { data: summaryRows }, failures] = await Promise.all([
     query,
     admin
       .from("jobs")
       .select("status, retry_count, started_at, finished_at")
       .gte("created_at", since)
       .limit(5000),
+    listJobFailureRates().catch(() => null),
   ]);
 
   if (error) {
@@ -90,6 +92,35 @@ export default async function AdminJobsPage({
           detail={`완료 평균 ${formatDuration(summary.averageDurationMs)}`}
         />
       </dl>
+
+      <section aria-labelledby="failure-rates">
+        <h2 id="failure-rates" className={styles.heading}>
+          기능별 실패율
+        </h2>
+        <p className={styles.sub}>최근 30일 동안 끝난 작업, 학생이 취소한 건 빼고 세요.</p>
+        {failures === null ? (
+          <p role="alert" className={`${styles.alert} mt-3`}>
+            실패율을 불러오지 못했어요.
+          </p>
+        ) : failures.length === 0 ? (
+          <p className={`${styles.empty} mt-3`}>끝난 작업이 없어요.</p>
+        ) : (
+          <ul className={`${styles.list} mt-3`}>
+            {failures.map((item) => (
+              <li key={item.tool} className="flex flex-wrap justify-between gap-2 py-3">
+                <span className={styles.title}>{toolLabel(item.tool)}</span>
+                <span className={styles.facts}>
+                  <span>실패 {((item.failed / item.finished) * 100).toFixed(1)}%</span>
+                  <span>
+                    {item.finished.toLocaleString()}건 중 {item.failed.toLocaleString()}건
+                  </span>
+                  <span>다시 시도 {item.retried.toLocaleString()}건</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section aria-label="작업 필터" className={`${styles.card} grid gap-3`}>
         <nav aria-label="상태" className={styles.chips}>

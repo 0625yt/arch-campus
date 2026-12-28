@@ -1,6 +1,12 @@
 import { redirect } from "next/navigation";
-import { academicTermKey, inferAcademicTerm, parseAcademicTermKey } from "@/lib/academic";
+import {
+  academicTermKey,
+  inferAcademicTerm,
+  isCourseInTerm,
+  parseAcademicTermKey,
+} from "@/lib/academic";
 import { tryGetOwnerId } from "@/lib/auth";
+import { listCourseWeights } from "@/lib/data/course-weights";
 import { listCoursesGrouped } from "@/lib/data/materials";
 import { getSemesterGoal } from "@/lib/data/semester-goals";
 import { Gradebook } from "./gradebook";
@@ -18,13 +24,22 @@ export default async function GradesPage({
   const inferred = inferAcademicTerm();
   const requested = parseAcademicTermKey((await searchParams).term);
   const selected = requested ?? inferred;
-  const goal = await getSemesterGoal({ ownerId, year: selected.year, term: selected.term });
+  const [goal, weights] = await Promise.all([
+    getSemesterGoal({ ownerId, year: selected.year, term: selected.term }),
+    listCourseWeights({
+      ownerId,
+      courseIds: grouped.semester
+        .filter((course) => isCourseInTerm(course, selected.year, selected.term))
+        .map((course) => course.id),
+    }),
+  ]);
 
   return (
     <Gradebook
       initialCourses={grouped.semester}
       selectedKey={academicTermKey(selected.year, selected.term)}
       initialGoal={goal}
+      courseWeights={Object.fromEntries(weights)}
     />
   );
 }

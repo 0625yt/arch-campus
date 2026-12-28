@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import { AI_RESERVE_USD } from "@/lib/ai-budget";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
-import { getExamFocus, isLoopDue, listLoopItems } from "@/lib/data/wrong-loop";
+import {
+  getExamFocus,
+  isLoopDue,
+  leaseTwins,
+  listLoopItems,
+  releaseTwins,
+} from "@/lib/data/wrong-loop";
 import { guardRateLimit } from "@/lib/ratelimit";
 import { generateTwinQuestions } from "@/lib/services/twin-questions";
 import { orderLoopItems } from "@/lib/wrong-loop";
@@ -41,8 +47,29 @@ export async function POST() {
   const blocked = await guardRateLimit("ai", ownerId, { aiReserveUsd: AI_RESERVE_USD.quiz });
   if (blocked) return blocked;
 
-  const ordered = orderLoopItems(waiting, await getExamFocus(ownerId));
-  const result = await generateTwinQuestions({ ownerId, items: ordered });
+  const leased = await leaseTwins(
+    ownerId,
+    waiting.map((item) => item.id),
+  );
+  if (!leased)
+    return NextResponse.json(
+      { ok: false, error: "비슷한 문제를 만들지 못했어요. 잠시 후 다시 해 주세요." },
+      { status: 503 },
+    );
+  if (!leased.length)
+    return NextResponse.json(
+      { ok: false, error: "지금 만들고 있어요. 잠시 후 새로고침해 주세요." },
+      { status: 409 },
+    );
+
+  let result: Awaited<ReturnType<typeof generateTwinQuestions>>;
+  try {
+    const mine = waiting.filter((item) => leased.includes(item.id));
+    const ordered = orderLoopItems(mine, await getExamFocus(ownerId));
+    result = await generateTwinQuestions({ ownerId, items: ordered });
+  } finally {
+    await releaseTwins(ownerId, leased);
+  }
   if (!result.ok)
     return NextResponse.json({ ok: false, error: result.error }, { status: result.status });
   return NextResponse.json({ ok: true, made: result.made, skipped: result.skipped });

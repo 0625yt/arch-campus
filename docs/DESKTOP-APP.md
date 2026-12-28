@@ -128,13 +128,20 @@ GitHub Actions의 **Desktop release** 워크플로([desktop-release.yml](../.git
 - 옛 앱(0.1.7 이하)은 `capabilities`에 `read-pdf`가 없어 그대로 서버가 읽는다. 새 앱 버전 배포 후에 동작한다.
 - 아이패드·휴대폰은 Claude Code를 설치할 수 없어 서버가 읽는다. 같은 계정의 PC 앱이 켜져 있으면 그 PC가 대신 읽는 중계는 2단계로 검토한다.
 
+## 다음 버전(0.1.8) 준비 상태
+
+코드는 `main`에 있고 게시만 남았다. 게시하면 학생 앱에 바로 자동 업데이트되므로, 아래 첫 항목의 답을 받은 뒤 Actions의 "Desktop release"를 `0.1.8`로 실행한다.
+
+- 게시 전 법무 확인: 강의자료 PDF가 학생 본인의 Claude 계정으로 전달되는 것(교수 저작물).
+- 0.1.7 이후 바뀐 것: 강의자료 PDF를 내 Claude로 읽기(#58), Windows 삭제 때 `archcampus://` 등록 정리(#59), 앱 아이콘(그동안 Electron 기본 아이콘이었음, `scripts/arch/pal-icons.mjs`가 만든다).
+
 ## 출시 전 남은 일
 
 - Windows 실기기 확인: `claude.cmd`(npm 설치)일 때 실행·취소·시간 초과가 맞게 동작하는지.
 
 - 사업자등록 → Anthropic Commercial Terms 동의(Console 조직).
 - 코드 서명: Mac은 Apple Developer ID 서명·공증, Windows는 코드 서명 인증서. 서명 없이 배포하면 설치 때 경고가 뜬다.
-- 앱 아이콘. 서명 후에는 자동 업데이트를 electron-updater로 바꿀지 다시 판단.
+- 서명 후에는 자동 업데이트를 electron-updater로 바꿀지 다시 판단.
 - 결과 저장: 자료 화면의 요약·일반 문제·질문과 업로드 뒤 첫 요약은 내 AI로 만들고 계정에 저장한다([아래](#내-ai-결과-저장)). 설정 화면의 붙여 넣기 칸 결과만 저장하지 않는다.
 - 실기기에서 `ai.generate`로 세 AI를 끝까지 돌려 보기, 긴 요약의 출력 길이 확인.
 - [운영 랜딩](https://archcampus.kr/)의 설치 링크와 첫 실행 안내를 따라 Mac·Windows에서 실제 설치와 첫 실행을 확인한다.

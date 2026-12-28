@@ -39,11 +39,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const ownerId = await tryGetOwnerId();
   if (!ownerId) redirect("/login");
 
-  if (process.env.NODE_ENV === "production" && (await ensureConsent(ownerId)) === "required") {
-    redirect("/consent");
-  }
-
-  const [profile, stored] = await Promise.all([getProfile(ownerId), getPal(ownerId)]);
+  const [consent, profile, stored] = await Promise.all([
+    process.env.NODE_ENV === "production" ? ensureConsent(ownerId) : "ok",
+    getProfile(ownerId),
+    getPal(ownerId),
+  ]);
+  if (consent === "required") redirect("/consent");
   const pal = stored ?? DEFAULT_PAL;
   // DEV에서는 fallback user가 profile 없이도 통과 — auth.ts §1 정책과 짝
   if (!profile?.onboarded && process.env.NODE_ENV === "production") {

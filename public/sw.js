@@ -1,6 +1,6 @@
 // Cache only the public offline notice, the opening screen, their icons and the pal pictures. Account pages, RSC and APIs stay on the network.
 const CACHE_PREFIX = "arch-public-offline-";
-const CACHE_NAME = `${CACHE_PREFIX}v2`;
+const CACHE_NAME = `${CACHE_PREFIX}v3`;
 // Raise the version when the pictures in /pal change: they are kept until then.
 const PAL_PREFIX = "arch-pal-";
 const PAL_CACHE = `${PAL_PREFIX}v1`;
