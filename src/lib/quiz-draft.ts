@@ -14,6 +14,8 @@ export interface QuizDraft<Grade = unknown> {
   stepIndex: number;
   /** Time spent so far. The time away from the quiz does not count. */
   elapsedMs: number;
+  /** Exam mode's time limit. */
+  limitMinutes?: number | null;
   attemptId?: string | null;
 }
 

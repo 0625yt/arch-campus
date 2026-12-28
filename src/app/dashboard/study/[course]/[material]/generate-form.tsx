@@ -1,8 +1,9 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AiSourceToggle } from "@/components/ai-source-toggle";
 import { JobCheckError } from "@/components/job-check-error";
 import { OperationReport } from "@/components/operation-report";
@@ -27,15 +28,15 @@ import {
   type QuizCompositionT,
   resolveQuizComposition,
 } from "@/lib/quiz-composition";
+import { summarizeQuizForm } from "@/lib/quiz-form-summary";
 import { readQuizSettings, saveQuizSettings } from "@/lib/quiz-settings";
 import { type StudyWorkspace, studyQuizHref } from "@/lib/study-plan";
 
 type Difficulty = "쉬움" | "보통" | "어려움";
 type Kind = "multiple-choice" | "short-answer" | "essay";
 
-// 1·3·5·10·20·30·50 — 50개는 시험 직전 대량 점검 유스케이스.
-// 자유 입력칸으로 1~50 사이 임의 값도 허용. (50개는 청크 분할·보충 호출로 생성 2~4분 소요)
-const COUNT_OPTIONS = [1, 3, 5, 10, 20, 30, 50];
+// Common picks only; the number input still takes anything from 1 to COUNT_MAX.
+const COUNT_OPTIONS = [5, 10, 20, 30];
 const COUNT_MAX = 50;
 /** Blanks one exam paper may hold (PAPER_MAX_BLANKS on the server). */
 const PAPER_COUNT_MAX = 30;
@@ -239,6 +240,13 @@ export function GenerateForm({
       ? ownTask.result
       : null;
   const ownShort = ownResult !== null && ownResult.generated < ownResult.requested;
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const detailsId = useId();
+  // What blocks or changes the request must not stay folded away.
+  const needsAttention = compositionInvalid || planScopeFailed || defaultFailed;
+  useEffect(() => {
+    if (needsAttention) setDetailsOpen(true);
+  }, [needsAttention]);
   const EXTRA_MAX = 5;
   // siblings에서 현재 자료·기출은 제외 (기출은 별도 추출 흐름)
   const eligibleSiblings = (siblingMaterials ?? []).filter(
@@ -262,6 +270,7 @@ export function GenerateForm({
         if (!plan)
           throw new Error("연결된 시험 계획을 찾지 못했어요. 출제 범위를 직접 확인해주세요.");
         setScope(plan.scope);
+        if (plan.scope.trim()) setDetailsOpen(true);
         const allowed = new Set(
           (siblingMaterials ?? []).filter((item) => item.type !== "exam").map((item) => item.id),
         );
@@ -435,324 +444,362 @@ export function GenerateForm({
 
   void courseSlug; // future: log course context
 
+  const summary = summarizeQuizForm({
+    style,
+    paperMode,
+    difficulty,
+    kinds,
+    composition,
+    compositionPending,
+    scope,
+    extraCount: examScopeRevision === undefined ? extraMaterialIds.size : eligibleSiblings.length,
+    intentNote,
+  });
+
+  const kindsField = (!composition || isExamMaterial) && style === "classic" && (
+    <FieldGroup
+      label="문제 종류"
+      hint={isExamMaterial ? "기출 자료는 추출만 돼요" : `${kinds.size}/3 선택`}
+      className={isExamMaterial ? undefined : "mt-9"}
+    >
+      <ul className={plain.chips}>
+        {isExamMaterial ? (
+          <li>
+            <span className={plain.chip} aria-current="true">
+              기출문제
+              <span className="ml-1.5 text-[16px] opacity-70">자료에 실린 그대로</span>
+            </span>
+          </li>
+        ) : (
+          KIND_OPTIONS.map(({ value, label, subtitle }) => {
+            const active = kinds.has(value);
+            return (
+              <li key={value}>
+                <button
+                  type="button"
+                  disabled={defaultsLoading || busy}
+                  onClick={() => toggleKind(value)}
+                  aria-pressed={active}
+                  className={plain.chip}
+                >
+                  {label}
+                  <span className="ml-1.5 text-[16px] opacity-70">{subtitle}</span>
+                </button>
+              </li>
+            );
+          })
+        )}
+      </ul>
+      {isExamMaterial && (
+        <p className="mt-2.5 text-[16px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
+          자료에 있는 문제만큼 그대로 제출됩니다. 새 문제는 만들지 않아요.
+        </p>
+      )}
+    </FieldGroup>
+  );
+
   return (
     <div>
-      {!isExamMaterial && (
-        <FieldGroup
-          label="출제 형식"
-          hint={style === "paper" ? "풀이를 먼저 쓰고 정답을 두 번 확인해요" : undefined}
-          className="mb-9"
-        >
-          <ul className={plain.chips}>
-            {(
-              [
-                ["classic", "일반 문제", "객관식, 단답, 서술"],
-                ["paper", "시험지 형식", "큰 문제, 소문항, 배점"],
-              ] as const
-            ).map(([value, label, subtitle]) => {
-              const active = style === value;
-              return (
-                <li key={value}>
-                  <button
-                    type="button"
-                    disabled={defaultsLoading || busy}
-                    onClick={() => {
-                      setStyle(value);
-                      if (value === "paper") setCount((c) => Math.min(c, PAPER_COUNT_MAX));
+      {isExamMaterial ? (
+        kindsField
+      ) : (
+        <>
+          {style === "classic" && (
+            <FieldGroup label="빠른 설정" hint="나중에 아래에서 바꿀 수 있어요">
+              <ul className={plain.chips}>
+                {QUICK_PRESETS.map((preset) => {
+                  const active =
+                    difficulty === preset.difficulty &&
+                    count === preset.count &&
+                    intentNote.trim() === preset.intentNote &&
+                    preset.kinds.length === kinds.size &&
+                    preset.kinds.every((kind) => kinds.has(kind));
+                  return (
+                    <li key={preset.label}>
+                      <button
+                        type="button"
+                        disabled={defaultsLoading || busy || compositionPending}
+                        onClick={() => applyPreset(preset)}
+                        aria-pressed={active}
+                        className={plain.chip}
+                      >
+                        {preset.label}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </FieldGroup>
+          )}
+          {(style === "paper" || !composition) && (
+            <FieldGroup
+              label="문제 수"
+              hint={ownActive ? undefined : `${expectedGenerationTime(count)} 예상`}
+              className={style === "classic" ? "mt-9" : undefined}
+            >
+              <ul className={plain.chips}>
+                {COUNT_OPTIONS.filter((n) => n <= maxCount).map((n) => {
+                  const active = count === n;
+                  return (
+                    <li key={n}>
+                      <button
+                        type="button"
+                        disabled={defaultsLoading || busy}
+                        onClick={() => setCount(n)}
+                        aria-pressed={active}
+                        className={plain.chip}
+                      >
+                        {n}문제
+                      </button>
+                    </li>
+                  );
+                })}
+                {/* 자유 입력 — chip에 없는 값(예: 7·15·25)을 사용자가 직접 적을 수 있게. 1~30 범위 강제. */}
+                <li className="inline-flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    min={1}
+                    max={maxCount}
+                    value={count}
+                    onChange={(e) => {
+                      const raw = parseInt(e.target.value, 10);
+                      if (!Number.isFinite(raw)) return;
+                      setCount(Math.min(Math.max(raw, 1), maxCount));
                     }}
-                    aria-pressed={active}
-                    className={plain.chip}
-                  >
-                    {label}
-                    <span className="ml-1.5 opacity-85">{subtitle}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </FieldGroup>
-      )}
-
-      {!isExamMaterial && style === "paper" && (
-        <FieldGroup
-          label="출제 방식"
-          hint="아직 틀린 문제가 없으면 새 유형으로 내요"
-          className="mb-9"
-        >
-          <ul className={plain.chips}>
-            {(
-              [
-                ["mix", "섞어서", "약점 6 : 새 유형 4"],
-                ["weak", "자주 틀린 개념", "같은 개념, 다른 문제"],
-                ["new", "새 유형", "안 풀어 본 단원과 형식"],
-              ] as const
-            ).map(([value, label, subtitle]) => {
-              const active = paperMode === value;
-              return (
-                <li key={value}>
-                  <button
-                    type="button"
                     disabled={defaultsLoading || busy}
-                    onClick={() => setPaperMode(value)}
-                    aria-pressed={active}
-                    className={plain.chip}
-                  >
-                    {label}
-                    <span className="ml-1.5 text-[16px] opacity-70">{subtitle}</span>
-                  </button>
+                    aria-label={`문제 수 직접 입력 (1~${maxCount})`}
+                    className={`${form.field} w-20! min-h-11! rounded-[16px]! px-4! py-2!`}
+                  />
+                  <span className="text-[16px] wght-450 text-[var(--color-apple-muted)]">개</span>
                 </li>
-              );
-            })}
-          </ul>
-        </FieldGroup>
-      )}
-
-      {!isExamMaterial && style === "classic" && (
-        <FieldGroup label="빠른 설정" hint="나중에 아래에서 바꿀 수 있어요">
-          <ul className={plain.chips}>
-            {QUICK_PRESETS.map((preset) => {
-              const active =
-                difficulty === preset.difficulty &&
-                count === preset.count &&
-                intentNote.trim() === preset.intentNote &&
-                preset.kinds.length === kinds.size &&
-                preset.kinds.every((kind) => kinds.has(kind));
-              return (
-                <li key={preset.label}>
-                  <button
-                    type="button"
-                    disabled={defaultsLoading || busy || compositionPending}
-                    onClick={() => applyPreset(preset)}
-                    aria-pressed={active}
-                    className={plain.chip}
-                  >
-                    {preset.label}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </FieldGroup>
-      )}
-
-      {!isExamMaterial && (
-        <FieldGroup label="난이도" className="mt-9">
-          <ul className={plain.chips}>
-            {(["쉬움", "보통", "어려움"] as Difficulty[]).map((d) => {
-              const active = difficulty === d;
-              return (
-                <li key={d}>
-                  <button
-                    type="button"
-                    onClick={() => setDifficulty(d)}
-                    aria-pressed={active}
-                    className={plain.chip}
-                  >
-                    {d}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </FieldGroup>
-      )}
-
-      {!isExamMaterial && (style === "paper" || !composition) && (
-        <FieldGroup
-          label="문제 수"
-          hint={ownActive ? undefined : `${expectedGenerationTime(count)} 예상`}
-          className="mt-9"
-        >
-          <ul className={plain.chips}>
-            {COUNT_OPTIONS.filter((n) => n <= maxCount).map((n) => {
-              const active = count === n;
-              return (
-                <li key={n}>
-                  <button
-                    type="button"
-                    disabled={defaultsLoading || busy}
-                    onClick={() => setCount(n)}
-                    aria-pressed={active}
-                    className={plain.chip}
-                  >
-                    {n}문제
-                  </button>
-                </li>
-              );
-            })}
-            {/* 자유 입력 — chip에 없는 값(예: 7·15·25)을 사용자가 직접 적을 수 있게. 1~30 범위 강제. */}
-            <li className="ml-1 inline-flex items-center gap-1.5">
-              <input
-                type="number"
-                min={1}
-                max={maxCount}
-                value={count}
-                onChange={(e) => {
-                  const raw = parseInt(e.target.value, 10);
-                  if (!Number.isFinite(raw)) return;
-                  setCount(Math.min(Math.max(raw, 1), maxCount));
-                }}
-                disabled={defaultsLoading || busy}
-                aria-label={`문제 수 직접 입력 (1~${maxCount})`}
-                className={`${form.field} w-20! min-h-11! rounded-[16px]! px-4! py-2!`}
-              />
-              <span className="text-[16px] wght-450 text-[var(--color-apple-muted)]">개</span>
-            </li>
-          </ul>
-        </FieldGroup>
-      )}
-
-      {(!composition || isExamMaterial) && style === "classic" && (
-        <FieldGroup
-          label="문제 종류"
-          hint={isExamMaterial ? "기출 자료는 추출만 돼요" : `${kinds.size}/3 선택`}
-          className={isExamMaterial ? undefined : "mt-9"}
-        >
-          <ul className={plain.chips}>
-            {isExamMaterial ? (
-              <li>
-                <span className={plain.chip} aria-current="true">
-                  기출문제
-                  <span className="ml-1.5 text-[16px] opacity-70">자료에 실린 그대로</span>
+              </ul>
+            </FieldGroup>
+          )}
+          <div className="mt-9 border-y border-[var(--color-rule)]">
+            <button
+              type="button"
+              className={plain.row}
+              aria-expanded={detailsOpen}
+              aria-controls={detailsId}
+              aria-labelledby={`${detailsId}-label`}
+              aria-describedby={`${detailsId}-summary`}
+              onClick={() => setDetailsOpen((open) => !open)}
+            >
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                <span id={`${detailsId}-label`} className={plain.name}>
+                  자세히 설정
                 </span>
-              </li>
-            ) : (
-              KIND_OPTIONS.map(({ value, label, subtitle }) => {
-                const active = kinds.has(value);
-                return (
-                  <li key={value}>
-                    <button
-                      type="button"
-                      disabled={defaultsLoading || busy}
-                      onClick={() => toggleKind(value)}
-                      aria-pressed={active}
-                      className={plain.chip}
-                    >
-                      {label}
-                      <span className="ml-1.5 text-[16px] opacity-70">{subtitle}</span>
-                    </button>
-                  </li>
-                );
-              })
+                <span id={`${detailsId}-summary`} className={plain.sub}>
+                  {summary}
+                </span>
+              </span>
+              <ChevronDown
+                aria-hidden
+                size={20}
+                className={detailsOpen ? "rotate-180" : undefined}
+              />
+            </button>
+          </div>
+          {/* Hidden, not unmounted: the composition editor keeps unapplied typing. */}
+          <div id={detailsId} hidden={!detailsOpen}>
+            <FieldGroup
+              label="출제 형식"
+              hint={style === "paper" ? "풀이를 먼저 쓰고 정답을 두 번 확인해요" : undefined}
+              className="mt-6"
+            >
+              <ul className={plain.chips}>
+                {(
+                  [
+                    ["classic", "일반 문제", "객관식, 단답, 서술"],
+                    ["paper", "시험지 형식", "큰 문제, 소문항, 배점"],
+                  ] as const
+                ).map(([value, label, subtitle]) => {
+                  const active = style === value;
+                  return (
+                    <li key={value}>
+                      <button
+                        type="button"
+                        disabled={defaultsLoading || busy}
+                        onClick={() => {
+                          setStyle(value);
+                          if (value === "paper") setCount((c) => Math.min(c, PAPER_COUNT_MAX));
+                        }}
+                        aria-pressed={active}
+                        className={plain.chip}
+                      >
+                        {label}
+                        <span className="ml-1.5 opacity-85">{subtitle}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </FieldGroup>
+
+            {style === "paper" && (
+              <FieldGroup
+                label="출제 방식"
+                hint="아직 틀린 문제가 없으면 새 유형으로 내요"
+                className="mt-9"
+              >
+                <ul className={plain.chips}>
+                  {(
+                    [
+                      ["mix", "섞어서", "약점 6 : 새 유형 4"],
+                      ["weak", "자주 틀린 개념", "같은 개념, 다른 문제"],
+                      ["new", "새 유형", "안 풀어 본 단원과 형식"],
+                    ] as const
+                  ).map(([value, label, subtitle]) => {
+                    const active = paperMode === value;
+                    return (
+                      <li key={value}>
+                        <button
+                          type="button"
+                          disabled={defaultsLoading || busy}
+                          onClick={() => setPaperMode(value)}
+                          aria-pressed={active}
+                          className={plain.chip}
+                        >
+                          {label}
+                          <span className="ml-1.5 text-[16px] opacity-70">{subtitle}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </FieldGroup>
             )}
-          </ul>
-          {isExamMaterial && (
-            <p className="mt-2.5 text-[16px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
-              자료에 있는 문제만큼 그대로 제출됩니다. 새 문제는 만들지 않아요.
-            </p>
-          )}
-        </FieldGroup>
-      )}
-      {/* A paper sets its own groups and formats, so the classic composition has no say. */}
-      {!isExamMaterial && style === "classic" && (
-        <div className="mt-9">
-          <QuizCompositionEditor
-            value={composition}
-            totalHint={count}
-            onChange={changeComposition}
-            onPendingChange={setCompositionPending}
-            disabled={busy || defaultsLoading}
-          />
-        </div>
-      )}
 
-      {!isExamMaterial && (
-        <FieldGroup label="출제 범위" hint="비워 두면 자료 전체" className="mt-9">
-          <input
-            type="text"
-            value={scope}
-            disabled={planScopeLoading}
-            onChange={(e) => setScope(e.target.value.slice(0, 200))}
-            placeholder="예: 1~3장만 / p.10~30 위주"
-            className={`${form.field} w-full`}
-          />
-        </FieldGroup>
-      )}
+            <FieldGroup label="난이도" className="mt-9">
+              <ul className={plain.chips}>
+                {(["쉬움", "보통", "어려움"] as Difficulty[]).map((d) => {
+                  const active = difficulty === d;
+                  return (
+                    <li key={d}>
+                      <button
+                        type="button"
+                        onClick={() => setDifficulty(d)}
+                        aria-pressed={active}
+                        className={plain.chip}
+                      >
+                        {d}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </FieldGroup>
 
-      {!isExamMaterial && examScopeRevision === undefined && eligibleSiblings.length > 0 && (
-        <FieldGroup
-          label="다른 자료 묶기"
-          hint={`${extraMaterialIds.size}/${EXTRA_MAX}개, 같은 강의 자료끼리`}
-          className="mt-9"
-        >
-          <ul className={plain.chips}>
-            {eligibleSiblings.slice(0, 12).map((s) => {
-              const active = extraMaterialIds.has(s.id);
-              const reachedMax = !active && extraMaterialIds.size >= EXTRA_MAX;
-              return (
-                <li key={s.id}>
-                  <button
-                    type="button"
-                    disabled={reachedMax}
-                    onClick={() => {
-                      setExtraMaterialIds((prev) => {
-                        const next = new Set(prev);
-                        if (next.has(s.id)) next.delete(s.id);
-                        else if (next.size < EXTRA_MAX) next.add(s.id);
-                        return next;
-                      });
-                    }}
-                    aria-pressed={active}
-                    title={s.title}
-                    className={plain.chip}
-                  >
-                    {s.title}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          <p className="mt-2 text-[16px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
-            여러 자료를 함께 묶으면 자료 간 연결하고 비교하는 문제가 나와요. 시험 범위 통합 점검에
-            좋아요.
-          </p>
-        </FieldGroup>
-      )}
+            {kindsField}
+            {/* A paper sets its own groups and formats, so the classic composition has no say. */}
+            {style === "classic" && (
+              <div className="mt-9">
+                <QuizCompositionEditor
+                  value={composition}
+                  totalHint={count}
+                  onChange={changeComposition}
+                  onPendingChange={setCompositionPending}
+                  disabled={busy || defaultsLoading}
+                />
+              </div>
+            )}
 
-      {!isExamMaterial && (
-        <FieldGroup label="추가 요청" hint="자료 안에서 강조할 방향" className="mt-9">
-          <ul className={plain.chips}>
-            {INTENT_CHIPS.map((chip) => {
-              const active = intentNote.trim() === chip;
-              return (
-                <li key={chip}>
-                  <button
-                    type="button"
-                    onClick={() => setIntentNote(active ? "" : chip)}
-                    aria-pressed={active}
-                    className={plain.chip}
-                  >
-                    {chip}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          <input
-            type="text"
-            value={intentNote}
-            onChange={(e) => setIntentNote(e.target.value.slice(0, 120))}
-            placeholder="예: 헷갈리는 짝 비교 위주 / 풀이 단계 묻기"
-            className={`${form.field} mt-2.5 w-full`}
-          />
-          {courseId && !isExamMaterial && (
-            <div className="mt-3 text-sm leading-relaxed">
-              <p>
-                과목 기본 요청:{" "}
-                {defaultFailed
-                  ? "확인하지 못했어요. 잠시 후 다시 시도해주세요."
-                  : defaultRequest || "아직 설정하지 않았어요"}
+            <FieldGroup label="출제 범위" hint="비워 두면 자료 전체" className="mt-9">
+              <input
+                type="text"
+                value={scope}
+                disabled={planScopeLoading}
+                onChange={(e) => setScope(e.target.value.slice(0, 200))}
+                placeholder="예: 1~3장만 / p.10~30 위주"
+                className={`${form.field} w-full`}
+              />
+            </FieldGroup>
+
+            {examScopeRevision === undefined && eligibleSiblings.length > 0 && (
+              <FieldGroup
+                label="다른 자료 묶기"
+                hint={`${extraMaterialIds.size}/${EXTRA_MAX}개, 같은 강의 자료끼리`}
+                className="mt-9"
+              >
+                <ul className={plain.chips}>
+                  {eligibleSiblings.slice(0, 12).map((s) => {
+                    const active = extraMaterialIds.has(s.id);
+                    const reachedMax = !active && extraMaterialIds.size >= EXTRA_MAX;
+                    return (
+                      <li key={s.id}>
+                        <button
+                          type="button"
+                          disabled={reachedMax}
+                          onClick={() => {
+                            setExtraMaterialIds((prev) => {
+                              const next = new Set(prev);
+                              if (next.has(s.id)) next.delete(s.id);
+                              else if (next.size < EXTRA_MAX) next.add(s.id);
+                              return next;
+                            });
+                          }}
+                          aria-pressed={active}
+                          title={s.title}
+                          className={plain.chip}
+                        >
+                          {s.title}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className="mt-2 text-[16px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
+                  여러 자료를 함께 묶으면 자료 간 연결하고 비교하는 문제가 나와요. 시험 범위 통합
+                  점검에 좋아요.
+                </p>
+              </FieldGroup>
+            )}
+
+            <FieldGroup label="추가 요청" hint="자료 안에서 강조할 방향" className="mt-9">
+              <ul className={plain.chips}>
+                {INTENT_CHIPS.map((chip) => {
+                  const active = intentNote.trim() === chip;
+                  return (
+                    <li key={chip}>
+                      <button
+                        type="button"
+                        onClick={() => setIntentNote(active ? "" : chip)}
+                        aria-pressed={active}
+                        className={plain.chip}
+                      >
+                        {chip}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <input
+                type="text"
+                value={intentNote}
+                onChange={(e) => setIntentNote(e.target.value.slice(0, 120))}
+                placeholder="예: 헷갈리는 짝 비교 위주 / 풀이 단계 묻기"
+                className={`${form.field} mt-2.5 w-full`}
+              />
+              {courseId && !isExamMaterial && (
+                <div className="mt-3 text-sm leading-relaxed">
+                  <p>
+                    과목 기본 요청:{" "}
+                    {defaultFailed
+                      ? "확인하지 못했어요. 잠시 후 다시 시도해주세요."
+                      : defaultRequest || "아직 설정하지 않았어요"}
+                  </p>
+                  <Link className="underline" href={`/dashboard/study/${courseId}/exam`}>
+                    기본 요청과 교수님 시험 안내 설정
+                  </Link>
+                </div>
+              )}
+
+              <p className="mt-2 text-[16px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
+                자료 안에서 무엇을 강조할지만 조정해요. 자료에 없는 내용은 만들지 않아요.
               </p>
-              <Link className="underline" href={`/dashboard/study/${courseId}/exam`}>
-                기본 요청과 교수님 시험 안내 설정
-              </Link>
-            </div>
-          )}
-
-          <p className="mt-2 text-[16px] wght-450 leading-[1.5] text-[var(--color-apple-muted)]">
-            자료 안에서 무엇을 강조할지만 조정해요. 자료에 없는 내용은 만들지 않아요.
-          </p>
-        </FieldGroup>
+            </FieldGroup>
+          </div>
+        </>
       )}
 
       {canUseOwnAi && <AiSourceToggle disabled={busy} className="mt-9" />}

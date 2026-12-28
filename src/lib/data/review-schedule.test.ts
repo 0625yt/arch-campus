@@ -32,6 +32,15 @@ describe("when a question comes back", () => {
     );
   });
 
+  it("brings a right but unsure answer back tomorrow", async () => {
+    await ensureReviewCards({
+      ownerId: OWNER,
+      quizId: QUIZ,
+      results: [{ questionId: 4, correct: true, unsure: true }],
+    });
+    expect(cardOf(4)?.due_at).toBe("2026-12-23T15:00:00.000Z");
+  });
+
   it("moves a due card once when the same answer arrives twice, to the start of a later day", async () => {
     await ensureReviewCards({
       ownerId: OWNER,

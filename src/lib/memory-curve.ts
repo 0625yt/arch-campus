@@ -18,6 +18,8 @@ export interface MemoryCardInput {
   dueAt: string;
   stability: number;
   lastReviewAt: string | null;
+  /** Due, but over today's limit: it comes on a later day. */
+  held?: boolean;
 }
 
 export interface CourseMemory {
@@ -62,7 +64,7 @@ export function summarizeMemory(cards: MemoryCardInput[], now: Date, limit = 3):
       reviewed: 0,
     };
     entry.cards += 1;
-    if (Date.parse(card.dueAt) <= now.getTime()) {
+    if (!card.held && Date.parse(card.dueAt) <= now.getTime()) {
       entry.due += 1;
       totalDue += 1;
     }

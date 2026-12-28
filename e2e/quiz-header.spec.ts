@@ -45,3 +45,27 @@ test("탭을 닫았다 다시 열어도 풀던 답이 남고, 처음부터 다�
   await expect(reopened.getByRole("group", { name: "풀이 방식" })).toBeVisible();
   await expect(reopened.getByRole("article").getByRole("radio").first()).not.toBeChecked();
 });
+
+test("시험 제한 시간이 줄어들고, 다 되면 제출할지 묻고 더 풀 수도 있다", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/dev/campus-preview?view=quiz");
+  await page.getByRole("radio", { name: "시험처럼 풀기" }).check();
+  await page.getByRole("radio", { name: "10분", exact: true }).check();
+  await page.clock.runFor(2000);
+  await expect(
+    page
+      .getByText(/9분 5\d초 남음/)
+      .filter({ visible: true })
+      .first(),
+  ).toBeVisible();
+
+  await page.getByRole("article").getByRole("radio").first().check();
+  await page.clock.fastForward(10 * 60_000);
+  await page.clock.runFor(1500);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("시간이 다 됐어요. 제출할까요?");
+  await dialog.getByRole("button", { name: "계속 풀기" }).click();
+  await page.clock.runFor(3000);
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("article").getByRole("radio").first()).toBeChecked();
+});

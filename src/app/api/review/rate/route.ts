@@ -12,7 +12,7 @@ const Body = z.union([
     rating: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
   }),
   /** Leaving a question in a review session: its card moves on now, not when the block ends. */
-  z.object({ ...Card, answeredCorrectly: z.boolean() }),
+  z.object({ ...Card, answeredCorrectly: z.boolean(), unsure: z.boolean().optional() }),
 ]);
 
 export async function POST(req: Request) {
@@ -34,12 +34,12 @@ export async function POST(req: Request) {
     );
   }
   if ("answeredCorrectly" in parsed.data) {
-    const { quizId, questionId, answeredCorrectly } = parsed.data;
+    const { quizId, questionId, answeredCorrectly, unsure } = parsed.data;
     // Only a card that exists and is still due moves; one rated by hand already left today.
     await rateUnratedDueCards({
       ownerId,
       quizId,
-      results: [{ questionId, correct: answeredCorrectly }],
+      results: [{ questionId, correct: answeredCorrectly, unsure }],
       since: new Date(),
     });
     return NextResponse.json({ ok: true });

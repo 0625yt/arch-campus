@@ -20,7 +20,9 @@ import type { ExamFigureT } from "@/lib/exam-paper/schema";
 import { examPracticePoints } from "@/lib/exam-points";
 import { pastExamAnswerKeys } from "@/lib/past-exam";
 import type { QuizVisual } from "@/lib/quiz-passage";
+import { explainRequest } from "@/lib/quiz-question-text";
 import styles from "./quiz.module.css";
+import { QuizSourceActions } from "./quiz-source-actions";
 
 const BLUE = archButton("blue") as CSSProperties;
 
@@ -58,6 +60,8 @@ export interface ResultQuestion {
   whyWrong?: string;
   /** 서술형을 모범답안 기준으로 의미 채점한 경우. */
   llmGraded?: boolean;
+  /** Marked "헷갈리면 표시" while solving. */
+  unsure?: boolean;
   selfAssessment?: import("@/lib/services/grade-quiz").GradedResult["selfAssessment"];
 }
 
@@ -114,7 +118,10 @@ export function QuizResultView({
     () => new Set(initialQuestions.filter((q) => !q.correct).map((q) => q.id)),
   );
   const canNarrow = missedIds.size > 0 && missedIds.size < initialQuestions.length;
-  const [onlyMissed, setOnlyMissed] = useState(canNarrow);
+  const unsureCount = initialQuestions.filter((q) => q.unsure).length;
+  const [shown, setShown] = useState<"missed" | "unsure" | "all">(canNarrow ? "missed" : "all");
+  const isShown = (q: ResultQuestion) =>
+    shown === "all" || (shown === "missed" ? missedIds.has(q.id) : Boolean(q.unsure));
   const points = examPracticePoints(questions);
   const missedCount = questions.filter((q) => !q.correct).length;
   const unansweredCount = questions.filter((q) => !q.correct && q.submitted === null).length;
@@ -211,20 +218,43 @@ export function QuizResultView({
       )}
 
       <div className={styles.answers}>
-        {canNarrow && (
+        {(canNarrow || unsureCount > 0) && (
           // biome-ignore lint/a11y/useSemanticElements: a fieldset would bring its own box
           <div className={`${plain.segments} mb-0!`} role="group" aria-label="볼 문제">
-            <button type="button" aria-pressed={onlyMissed} onClick={() => setOnlyMissed(true)}>
-              놓친 문제 {missedIds.size}
-            </button>
-            <button type="button" aria-pressed={!onlyMissed} onClick={() => setOnlyMissed(false)}>
+            {canNarrow && (
+              <button
+                type="button"
+                aria-pressed={shown === "missed"}
+                onClick={() => setShown("missed")}
+              >
+                놓친 문제 {missedIds.size}
+              </button>
+            )}
+            {unsureCount > 0 && (
+              <button
+                type="button"
+                aria-pressed={shown === "unsure"}
+                onClick={() => setShown("unsure")}
+              >
+                헷갈린 문제 {unsureCount}
+              </button>
+            )}
+            <button type="button" aria-pressed={shown === "all"} onClick={() => setShown("all")}>
               전체 {initialQuestions.length}
             </button>
           </div>
         )}
         {questions.map((q, idx) => (
-          <div key={q.id} hidden={onlyMissed && !missedIds.has(q.id)}>
+          <div key={q.id} hidden={!isShown(q)}>
             <ResultCard q={q} idx={idx + 1} />
+            {materialId && (
+              <QuizSourceActions
+                materialId={materialId}
+                title={title}
+                page={q.evidencePage}
+                question={explainRequest(q)}
+              />
+            )}
             {attemptId && q.submitted && (
               <SelfAssessmentControl
                 refreshOnChange={!continueHref}
@@ -264,6 +294,7 @@ function ResultCard({ q, idx }: { q: ResultQuestion; idx: number }) {
       <div className="flex items-center justify-between">
         <p className="text-[15px] text-sub">
           {idx}번, {q.topic}
+          {q.unsure && ", 헷갈림"}
         </p>
         <span
           className={`text-[15px] wght-620 ${

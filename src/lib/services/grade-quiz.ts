@@ -65,6 +65,8 @@ export interface GradedResult {
   gradedAt?: string;
   /** Left to the plain answer check because this month's AI grading is used up. */
   gradingSkipped?: boolean;
+  /** The student marked this question as a guess or unsure before the answer was checked. */
+  unsure?: boolean;
   selfAssessment?: {
     accepted: boolean;
     originalCorrect: boolean;
