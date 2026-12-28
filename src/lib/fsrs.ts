@@ -18,6 +18,9 @@ const scheduler = fsrs({
   request_retention: 0.9,
   maximum_interval: 365,
   enable_fuzz: true,
+  // Whole days only. The short-term steps brought a card back 10 minutes after it was answered,
+  // so a finished "오늘 복습" filled up again.
+  enable_short_term: false,
 });
 
 export function scheduleReview(

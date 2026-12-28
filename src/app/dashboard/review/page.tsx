@@ -15,7 +15,7 @@ import {
 } from "@/lib/academic";
 import { tryGetOwnerId } from "@/lib/auth";
 import { archButton } from "@/lib/course-arch";
-import { buildDailyReview } from "@/lib/daily-review";
+import { buildDailyReview, buildTodaysReview, pickTodaysCards } from "@/lib/daily-review";
 import { listWrongItems, type WrongItem } from "@/lib/data/attempts";
 import { listReviewQueue, type ReviewQueueItem } from "@/lib/data/reviews";
 import { getExamFocus, listLoopItems } from "@/lib/data/wrong-loop";
@@ -129,6 +129,9 @@ export default async function ReviewPage({
   const courseName = (id: string) => known.get(id)?.name ?? "과목 미지정";
   const now = Date.now();
   const isDue = (item: ReviewQueueItem) => Date.parse(item.dueAt) <= now;
+  // Today's share of the cards; the rest of a backlog counts as upcoming.
+  const todayQueue = pickTodaysCards(loopItems, allQueue, examFocus, now).cards;
+  const inTodayQueue = new Set(todayQueue.map((item) => item.id));
   const courseFolders = new Map<string, { today: number; wrong: number; upcoming: number }>();
   function folderStats(courseId: string | null) {
     const id = folderOf(courseId);
@@ -142,14 +145,14 @@ export default async function ReviewPage({
   for (const item of allQueue) {
     // A course with only due cards still needs its folder: today's review counts it.
     const stats = folderStats(item.courseId);
-    if (!isDue(item)) stats.upcoming++;
+    if (!isDue(item) || !inTodayQueue.has(item.id)) stats.upcoming++;
   }
   for (const item of loopItems) folderStats(item.courseId);
   for (const [id, stats] of courseFolders) {
     const inCourse = (item: { courseId: string | null }) => folderOf(item.courseId) === id;
     stats.today = buildDailyReview(
       loopItems.filter(inCourse),
-      allQueue.filter(inCourse),
+      todayQueue.filter(inCourse),
       examFocus,
       now,
     ).total;
@@ -172,14 +175,14 @@ export default async function ReviewPage({
     (!termKey || termOf(id) === termKey) && (!selected || id === selected);
   const inFolder = (item: { courseId: string | null }) => matchesFolder(folderOf(item.courseId));
   // Today's review always covers every course: it is one queue, opened from one place.
-  const daily = buildDailyReview(loopItems, allQueue, examFocus, now);
+  const daily = buildTodaysReview(loopItems, allQueue, examFocus, now);
   const folderToday = [...courseFolders].reduce(
     (count, [id, stats]) => (matchesFolder(id) ? count + stats.today : count),
     0,
   );
   const items = allItems.filter(inFolder);
   const reviewQueue = allQueue.filter(inFolder);
-  const dueItems = reviewQueue.filter(isDue);
+  const dueItems = reviewQueue.filter((item) => isDue(item) && inTodayQueue.has(item.id));
   const upcomingItems = reviewQueue.filter((item) => !isDue(item));
   const dueGroups = groupQueue(dueItems);
   const upcomingGroups = groupQueue(upcomingItems, true);
@@ -268,7 +271,7 @@ export default async function ReviewPage({
       {hasItems && (selected || termKey) && (
         <dl className={styles.facts}>
           <ReviewStat label="오늘 복습" value={folderToday} />
-          <ReviewStat label="복습 예정" value={upcomingItems.length} />
+          <ReviewStat label="복습 예정" value={reviewQueue.length - dueItems.length} />
           <ReviewStat label="남은 오답" value={items.length} />
         </dl>
       )}

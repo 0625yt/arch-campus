@@ -195,6 +195,8 @@ export interface AttemptSummary {
     visual?: QuizVisual | null;
     /** Graph or tree an exam-paper question is answered from. */
     figure?: ExamFigureT;
+    /** Set only for exam-paper questions. */
+    paperFormat?: string;
     /** Exam-paper worked solution and the usual mistake. */
     steps?: string[];
     trap?: string;
@@ -277,7 +279,8 @@ export async function getAttemptSummary(opts: {
           visual: "visual" in q ? q.visual : undefined,
           figure: "paper" in q && q.paper ? itemFigure(q.paper) : undefined,
           steps: "paper" in q && q.paper ? q.paper.steps : undefined,
-          trap: "paper" in q && q.paper ? (q.trapAnalysis ?? undefined) : undefined,
+          trap: "trapAnalysis" in q ? (q.trapAnalysis ?? undefined) : undefined,
+          paperFormat: "paper" in q ? q.paper?.format : undefined,
           choices: q.choices ?? null,
           answer: r?.answer ?? q.answer,
           explanation: q.explanation,

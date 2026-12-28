@@ -32,25 +32,32 @@ export interface ReviewQueueItem {
   dueAt: string;
   reps: number;
   lapses: number;
+  lastReviewAt: string | null;
+}
+
+/** Days until a question first comes back: the next day when missed, later when right. */
+export function firstReviewDays(questionId: number, correct: boolean): number {
+  // Right answers are spread over 3 to 7 days, so a finished quiz does not return all at once.
+  return correct ? 3 + (Math.abs(questionId) % 5) : 1;
 }
 
 export async function ensureReviewCards(opts: {
   ownerId: string;
   quizId: string;
-  questionIds: number[];
+  results: Array<{ questionId: number; correct: boolean }>;
 }) {
-  const ids = Array.from(new Set(opts.questionIds));
-  if (ids.length === 0) return;
+  const correctById = new Map(opts.results.map((r) => [r.questionId, r.correct]));
+  if (correctById.size === 0) return;
   const admin = getAdminSupabase();
-  // A new card first comes back the next KST day: the student has just seen its answer, so
-  // asking it again in today's review would test recall of the answer, not memory.
-  const firstDue = kstDateKeyToIso(addDaysToDateKey(kstDateKey(new Date()), 1));
+  // Never today: the student has just seen the answer, so asking again would test recall of
+  // the answer, not memory. An existing card keeps its own date.
+  const today = kstDateKey(new Date());
   const { error } = await admin.from("review_cards").upsert(
-    ids.map((questionId) => ({
+    [...correctById].map(([questionId, correct]) => ({
       owner_id: opts.ownerId,
       quiz_id: opts.quizId,
       question_id: questionId,
-      due_at: firstDue,
+      due_at: kstDateKeyToIso(addDaysToDateKey(today, firstReviewDays(questionId, correct))),
     })),
     { onConflict: "owner_id,quiz_id,question_id", ignoreDuplicates: true },
   );
@@ -65,6 +72,8 @@ export async function rateReviewCard(opts: {
   reviewedAt?: Date;
   /** The caller already knows the question is in this quiz (it was just graded there). */
   questionChecked?: boolean;
+  /** Skip a card that is not due: another request already moved it. */
+  onlyIfDue?: boolean;
 }) {
   const admin = getAdminSupabase();
   if (!opts.questionChecked) {
@@ -90,15 +99,23 @@ export async function rateReviewCard(opts: {
     // Treating a failed read as a new card would reset the stored FSRS history.
     if (readError) return null;
 
+    if (
+      opts.onlyIfDue &&
+      (!existing || Date.parse(existing.due_at) > (opts.reviewedAt ?? new Date()).getTime())
+    )
+      return null;
+
     const current = existing ? rowToStored(existing as ReviewCardRow) : null;
     const scheduled = scheduleReview(current, opts.rating, opts.reviewedAt);
+    // Due from the start of that day, so a card answered in the evening is ready in the morning.
+    const dueAt = kstDateKeyToIso(kstDateKey(scheduled.card.dueAt));
     const { data: cardId, error } = await admin.rpc("apply_review_rating", {
       p_owner_id: opts.ownerId,
       p_quiz_id: opts.quizId,
       p_question_id: opts.questionId,
       p_expected_updated_at: existing?.updated_at ?? null,
       p_card: {
-        due_at: scheduled.card.dueAt,
+        due_at: dueAt,
         stability: scheduled.card.stability,
         difficulty: scheduled.card.difficulty,
         scheduled_days: scheduled.card.scheduledDays,
@@ -120,7 +137,7 @@ export async function rateReviewCard(opts: {
       },
     });
     if (error) return null;
-    if (cardId) return scheduled.card;
+    if (cardId) return { ...scheduled.card, dueAt };
   }
   return null;
 }
@@ -165,6 +182,7 @@ export async function rateUnratedDueCards(opts: {
         rating: correctById.get(card.question_id) ? 3 : 1,
         reviewedAt: now,
         questionChecked: true,
+        onlyIfDue: true,
       }),
     ),
   );
@@ -189,7 +207,7 @@ export async function listReviewQueue(
   const admin = getAdminSupabase();
   const { data: cards, error: cardsError } = await admin
     .from("review_cards")
-    .select("id, quiz_id, question_id, due_at, reps, lapses")
+    .select("id, quiz_id, question_id, due_at, reps, lapses, last_review_at")
     .eq("owner_id", ownerId)
     .order("due_at", { ascending: true })
     .limit(5000);
@@ -217,6 +235,7 @@ export async function listReviewQueue(
             dueAt: card.due_at,
             reps: card.reps,
             lapses: card.lapses,
+            lastReviewAt: card.last_review_at,
           },
         ]
       : [];

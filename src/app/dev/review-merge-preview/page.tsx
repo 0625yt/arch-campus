@@ -66,6 +66,7 @@ export default async function ReviewMergePreviewPage({
         pile={courses.slice(0, 3)}
         daily={{
           total: 9,
+          held: 0,
           waitingTwins: 1,
           nextDueAt: null,
           blocks: [

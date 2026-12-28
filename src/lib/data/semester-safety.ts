@@ -1,6 +1,6 @@
 import "server-only";
 import { weekRange } from "@/app/dashboard/day-arch-model";
-import { buildDailyReview } from "@/lib/daily-review";
+import { buildDailyReview, pickTodaysCards } from "@/lib/daily-review";
 import {
   calendarDayHref,
   formatEventHeading,
@@ -41,7 +41,8 @@ export async function getTodayPriorities(ownerId: string) {
     latestMaterialWithoutSummary(ownerId),
     listLoopItems(ownerId).catch(() => []),
   ]);
-  const dueReview = reviewQueue.filter((item) => Date.parse(item.dueAt) <= now.getTime());
+  const today = pickTodaysCards(loopDue, reviewQueue, new Map(), now.getTime());
+  const dueReview = today.cards.filter((item) => Date.parse(item.dueAt) <= now.getTime());
   return {
     events: upcoming.slice(0, 6),
     signals: buildSignals({ upcoming, material, dueReview, loopDue, now }),

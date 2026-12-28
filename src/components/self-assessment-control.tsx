@@ -3,12 +3,18 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { clientErrorMessage } from "@/lib/client-error";
 import type { GradedResult } from "@/lib/services/grade-quiz";
+/** Answers picked from options are right or wrong as they are: nothing to argue about meaning. */
+export function isPickQuestion(kind: string, paperFormat?: string): boolean {
+  return kind === "multiple-choice" || paperFormat === "select" || paperFormat === "ox";
+}
+
 export function SelfAssessmentControl({
   quizId,
   attemptId,
   questionId,
   correct,
   selfAssessed,
+  isPick = false,
   onChange,
   refreshOnChange = true,
 }: {
@@ -17,6 +23,8 @@ export function SelfAssessmentControl({
   questionId: number;
   correct: boolean;
   selfAssessed?: boolean;
+  /** Picked from options: only an earlier self-acceptance can still be undone. */
+  isPick?: boolean;
   onChange?: (result: GradedResult) => void;
   /** Off in today's loop session: a refresh rebuilds the block and would drop the open answers. */
   refreshOnChange?: boolean;
@@ -24,7 +32,7 @@ export function SelfAssessmentControl({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  if (correct && !selfAssessed) return null;
+  if ((correct || isPick) && !selfAssessed) return null;
   async function save() {
     setBusy(true);
     setError("");

@@ -1,5 +1,5 @@
 import "server-only";
-import { buildDailyReview, type DailyReview } from "@/lib/daily-review";
+import { buildTodaysReview, type DailyReview } from "@/lib/daily-review";
 import { listReviewQueue } from "./reviews";
 import { getExamFocus, listLoopItems } from "./wrong-loop";
 
@@ -10,7 +10,7 @@ import { getExamFocus, listLoopItems } from "./wrong-loop";
 export async function loadDailyReview(
   ownerId: string,
   opts: { strict?: boolean; now?: Date } = {},
-): Promise<DailyReview> {
+): Promise<DailyReview & { held: number }> {
   const now = opts.now ?? new Date();
   const [loopItems, cards, examFocus] = await Promise.all([
     opts.strict ? listLoopItems(ownerId, { strict: true }) : listLoopItems(ownerId).catch(() => []),
@@ -19,5 +19,5 @@ export async function loadDailyReview(
       : listReviewQueue(ownerId).catch(() => []),
     getExamFocus(ownerId, now),
   ]);
-  return buildDailyReview(loopItems, cards, examFocus, now.getTime());
+  return buildTodaysReview(loopItems, cards, examFocus, now.getTime());
 }
