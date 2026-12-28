@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BrandLink, isNavActive, ProfileMenu } from "@/components/global-topbar";
+import { BrandLink, type HomePal, isNavActive, ProfileMenu } from "@/components/global-topbar";
 import { CalendarIcon, HomeIcon, ReviewIcon, StudyIcon, ToolsIcon } from "@/components/menu-icons";
 import { SearchTrigger } from "@/components/search-trigger";
 import { SoftIndicator, useTappedPath } from "@/components/soft-indicator";
@@ -18,7 +18,7 @@ const NAV = [
   { href: "/dashboard/tools", label: "도구", Icon: ToolsIcon },
 ] as const;
 
-export function MobileTopbar() {
+export function MobileTopbar({ pal }: { pal?: HomePal } = {}) {
   return (
     <header
       data-app-topbar=""
@@ -26,7 +26,7 @@ export function MobileTopbar() {
       style={{ paddingTop: "env(safe-area-inset-top)" }}
     >
       <div className={styles.mobileInner}>
-        <BrandLink />
+        <BrandLink pal={pal} />
         <div className={styles.actions}>
           <SearchTrigger variant="icon" />
           <ProfileMenu />

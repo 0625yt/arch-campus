@@ -1,10 +1,12 @@
 import { notFound } from "next/navigation";
 import { PalEditor } from "@/app/dashboard/profile/edit/pal-editor";
+import { IconView } from "@/app/dashboard/profile/icon/icon-view";
 import { PalWash } from "@/app/dashboard/profile/pal-wash";
 import { ProfileView } from "@/app/dashboard/profile/profile-view";
 import { AppleShell } from "@/components/apple-shell";
 import { GlobalTopbar } from "@/components/global-topbar";
 import { MobileTabBar, MobileTopbar } from "@/components/mobile-nav";
+import { OpeningScreen } from "@/components/pal/opening";
 import { DASHBOARD_SCROLL } from "@/lib/dashboard-scroll";
 import { DEFAULT_PAL, PAL_FACES, type PalDay, type PalFace, parsePal } from "@/lib/pal";
 
@@ -25,7 +27,8 @@ const lines: Partial<Record<PalFace, string>> = {
 };
 
 /**
- * `/dev/profile-preview` shows the profile with sample data; `?view=edit` the editor.
+ * `/dev/profile-preview` shows the profile with sample data; `?view=edit` the editor,
+ * `?view=opening` what opening the app looks like, `?view=icon` the app icon page.
  * `tone` and `face` pick the pal, `day` the face the sample day puts on it, `auto=false` stops that.
  */
 export default async function ProfilePreviewPage({
@@ -41,11 +44,19 @@ export default async function ProfilePreviewPage({
   const day: PalDay | null = line ? { face, line } : null;
   return (
     <div className="flex h-screen-safe flex-col overflow-hidden">
-      <GlobalTopbar />
-      <MobileTopbar />
+      {params.view === "opening" && (
+        <>
+          <script>{"document.documentElement.dataset.opening=performance.now()"}</script>
+          <OpeningScreen tone={pal.tone} face={pal.face} />
+        </>
+      )}
+      <GlobalTopbar pal={pal} />
+      <MobileTopbar pal={pal} />
       <main data-dashboard-scroll className={DASHBOARD_SCROLL}>
         {params.view === "edit" ? (
           <PalEditor name="윤서" initial={pal} preview />
+        ) : params.view === "icon" ? (
+          <IconView pal={pal} device="ios" />
         ) : (
           <>
             <PalWash tone={pal.tone} />

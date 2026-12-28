@@ -96,5 +96,20 @@ export function palStill(face: PalFace, tone: PalTone, small = false): string {
   return `/pal/${face}-${tone}${small ? "-s" : ""}.webp`;
 }
 
+/** "half-mint": the pal a student chose, as the app icon and its manifest name it. */
+export function palKey(pal: Pick<Pal, "tone" | "face">): string {
+  const face = (PAL_FACE_PICKS as PalFace[]).includes(pal.face) ? pal.face : DEFAULT_PAL.face;
+  return `${face}-${pal.tone}`;
+}
+
+export const PAL_KEYS = PAL_FACE_PICKS.flatMap((face) =>
+  PAL_TONE_KEYS.map((tone) => palKey({ face, tone })),
+);
+
+/** The app icon with this pal on it (scripts/arch/pal-icons.mjs). */
+export function palIcon(key: string, size: 180 | 512): string {
+  return `/pal/icon/${key}-${size}.png`;
+}
+
 /** Fired on window after a save, so the account button reads the new pal without a reload. */
 export const PAL_SAVED_EVENT = "arch:pal-saved";

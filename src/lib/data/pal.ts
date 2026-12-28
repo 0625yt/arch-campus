@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { type SemesterCourse, todaySlots } from "@/app/dashboard/home-model";
 import { inferAcademicTerm } from "@/lib/academic";
 import { effectiveCourseTermEnd } from "@/lib/course-term";
@@ -9,8 +10,11 @@ import { logServerError } from "@/lib/server-log";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import { listEventsBetween } from "./events";
 
-/** The stored pal, or null when the student has not made one. Owner-scoped admin read. */
-export async function getPal(ownerId: string): Promise<Pal | null> {
+/**
+ * The stored pal, or null when the student has not made one. Owner-scoped admin read, once per
+ * request: the layout, its icons and the page all ask.
+ */
+export const getPal = cache(async (ownerId: string): Promise<Pal | null> => {
   const { data, error } = await getAdminSupabase()
     .from("profiles")
     .select("pal")
@@ -18,7 +22,7 @@ export async function getPal(ownerId: string): Promise<Pal | null> {
     .maybeSingle();
   if (error || !data?.pal) return null;
   return parsePal(data.pal);
-}
+});
 
 export async function savePal(ownerId: string, pal: Pal): Promise<boolean> {
   const { error } = await getAdminSupabase()

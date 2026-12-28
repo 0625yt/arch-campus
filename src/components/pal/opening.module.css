@@ -1,0 +1,83 @@
+.screen {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  place-items: center;
+  /* If the page's script never arrives, the home screen still does. */
+  animation: give-up 400ms 6s ease-out forwards;
+}
+:root[data-opening] .screen {
+  display: grid;
+}
+.ground {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      70% 42% at 50% 48%,
+      color-mix(in srgb, var(--color-bg) 82%, transparent),
+      transparent
+    ),
+    linear-gradient(
+      165deg,
+      color-mix(in oklab, var(--top) 70%, var(--color-bg)),
+      color-mix(in oklab, var(--mid) 62%, var(--color-bg)) 48%,
+      color-mix(in oklab, var(--low) 58%, var(--color-bg))
+    ),
+    var(--color-bg);
+}
+:root[data-theme="dark"] .ground {
+  background:
+    linear-gradient(
+      165deg,
+      color-mix(in oklab, var(--top) 20%, var(--color-bg)),
+      color-mix(in oklab, var(--mid) 16%, var(--color-bg)) 48%,
+      color-mix(in oklab, var(--low) 26%, var(--color-bg))
+    ),
+    var(--color-bg);
+}
+.pal {
+  position: relative;
+  width: min(78vw, 340px);
+  aspect-ratio: 1;
+}
+.picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: center / contain no-repeat;
+  transform-origin: 50% 84%;
+  animation: plop 900ms cubic-bezier(0.3, 0.7, 0.3, 1) both;
+}
+/* Dropped in from just above: flattens, springs back, settles. */
+@keyframes plop {
+  0% {
+    opacity: 0;
+    transform: translateY(-34px) scale(0.94, 1.06);
+  }
+  26% {
+    opacity: 1;
+    transform: translateY(0) scale(1.1, 0.87);
+  }
+  50% {
+    transform: scale(0.96, 1.05);
+  }
+  74% {
+    transform: scale(1.02, 0.985);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes give-up {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .picture {
+    animation: none;
+  }
+}

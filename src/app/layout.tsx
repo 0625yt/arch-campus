@@ -80,12 +80,24 @@ export const viewport: Viewport = {
  *
  * data-theme="dark"는 globals.css의 html[data-theme="dark"] 블록을 활성화.
  * 무지정이면 :root 라이트 토큰 그대로.
+ *
+ * data-opening: the app was just opened (home screen or PC app, not a browser tab), so the
+ * student's pal shows first (components/pal/opening.tsx). Session storage starts empty each time
+ * the app is opened, so moving between screens or reloading does not bring it back.
  */
 const themeBootstrap = `
 (function() {
   try {
     var t = localStorage.getItem('arch-theme');
     if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+  } catch (e) {}
+  try {
+    var app = window.archDesktop || navigator.standalone ||
+      matchMedia('(display-mode: standalone)').matches;
+    if (app && location.pathname === '/dashboard' && !sessionStorage.getItem('arch-opened')) {
+      sessionStorage.setItem('arch-opened', '1');
+      document.documentElement.setAttribute('data-opening', performance.now());
+    }
   } catch (e) {}
 })();
 `;

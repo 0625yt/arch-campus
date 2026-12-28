@@ -45,6 +45,26 @@ body:has([data-pal-wash]) .topbar {
   transform: rotate(-7deg);
 }
 
+/* The student's pal. Its picture has air around it, so the margins pull the word closer. */
+.brandPal {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  margin: 0 -5px 0 -4px;
+  transform-origin: 50% 86%;
+  transition: transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+/* One pal at a time: this one appears when the opening screen's pal lands on it. */
+:root[data-opening] .brandPal {
+  opacity: 0;
+}
+.brand:hover .brandPal {
+  transform: scale(1.05, 0.95);
+}
+.brand:active .brandPal {
+  transform: scale(1.12, 0.84);
+}
+
 .wordmark {
   color: var(--color-fg);
   font-size: 21px;
@@ -192,18 +212,6 @@ html[data-theme="dark"] .desktopPill {
   transform: translateY(-1px);
 }
 
-/* The student's pal stands in for the initial: no ring, a little larger than it. */
-.palAvatar {
-  display: block;
-  width: 40px;
-  height: 40px;
-  overflow: hidden;
-  transition: transform 180ms ease-out;
-}
-.profileTrigger:hover .palAvatar,
-.profileTrigger[aria-expanded="true"] .palAvatar {
-  transform: translateY(-1px);
-}
 .profileHeaderLink {
   display: flex;
   align-items: center;
@@ -405,7 +413,7 @@ html[data-theme="dark"] .desktopPill {
   .desktopTab,
   .desktopTab::after,
   .avatar,
-  .palAvatar,
+  .brandPal,
   .profilePanel,
   .desktopPill,
   .mobilePill,

@@ -3,9 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_PAL,
   PAL_FACE_KEYS,
+  PAL_KEYS,
   PAL_TONE_KEYS,
   type PalDay,
   palFace,
+  palIcon,
+  palKey,
   palStill,
   parsePal,
 } from "./pal";
@@ -40,4 +43,12 @@ it("has a still picture for every face and tone", () => {
     for (const tone of PAL_TONE_KEYS)
       for (const small of [false, true])
         expect(existsSync(`public${palStill(face, tone, small)}`), `${face} ${tone}`).toBe(true);
+});
+
+it("has an app icon for every pal a student can make", () => {
+  expect(PAL_KEYS).toHaveLength(48);
+  for (const key of PAL_KEYS)
+    for (const size of [180, 512] as const)
+      expect(existsSync(`public${palIcon(key, size)}`), key).toBe(true);
+  expect(palKey({ tone: "pink", face: "wow" })).toBe("half-pink");
 });
