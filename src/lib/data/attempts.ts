@@ -55,6 +55,8 @@ export async function upsertAttemptResults(opts: {
   attemptId?: string | null;
   submissionId?: string;
   durationMs?: number | null;
+  /** Changes the verdict on answers already stored ("accept my answer"), not a new answer. */
+  revise?: boolean;
 }): Promise<{
   attemptId: string;
   score: number;
@@ -81,11 +83,11 @@ export async function upsertAttemptResults(opts: {
       // below would then overwrite every earlier answer in this attempt.
       if (readError || !row) return null;
 
-      // 2) questionId 기준 병합 — 이미 채점된 문제는 처음 답이 남는다.
+      // 2) questionId 기준 병합 — 이미 채점된 문제는 처음 답이 남는다. 단 자기 채점은 그 답의 판정을 바꾼다.
       const existing = parseAttemptResults(row.results);
       const merged = mergeAttemptResults(
         existing,
-        withoutRepeats(existing, opts.newResults),
+        opts.revise ? opts.newResults : withoutRepeats(existing, opts.newResults),
         new Date().toISOString(),
       );
       // total은 "실제 채점된 문제 수" — 부분 풀이(2문제만)도 "2문제 중 1개"로 정확하게.

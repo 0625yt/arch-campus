@@ -1135,6 +1135,8 @@ function SolveSection({
                         question={explainRequest({
                           ...currentGraded,
                           stem: currentQuestion.stem,
+                          passage: currentQuestion.passage,
+                          figure: currentQuestion.paper && itemFigure(currentQuestion.paper),
                           choices:
                             currentQuestion.kind === "multiple-choice"
                               ? currentQuestion.choices

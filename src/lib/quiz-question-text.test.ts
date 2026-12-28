@@ -30,6 +30,29 @@ describe("explainRequest", () => {
       correct: true,
     });
     expect(text).not.toContain("내 답");
-    expect(text.length).toBeLessThanOrEqual(1500);
+    expect(text.length).toBeLessThanOrEqual(3500);
+  });
+
+  it("carries the passage and the drawn figure, and cuts the passage before the answer", () => {
+    const text = explainRequest({
+      kind: "multiple-choice",
+      stem: "최단 거리는?",
+      passage: "| 프로세스 | 시간 |".repeat(400),
+      figure: {
+        kind: "graph",
+        directed: false,
+        nodes: [{ id: "a" }, { id: "b" }],
+        edges: [{ from: "a", to: "b", weight: 3 }],
+      },
+      choices,
+      answer: "B",
+      submitted: "A",
+      correct: false,
+    });
+    expect(text).toContain("보기: 기아 현상 / 호위 효과");
+    expect(text).toContain("정답: 호위 효과");
+    expect(text).toContain("a-b(3)");
+    expect(text).toContain("| 프로세스 | 시간 |");
+    expect(text.length).toBeLessThanOrEqual(3500);
   });
 });

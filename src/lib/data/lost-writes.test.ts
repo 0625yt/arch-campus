@@ -61,6 +61,21 @@ describe("answers saved at the same time", () => {
     expect(row.score).toBe(1);
     expect(row.revision).toBe(2);
   });
+
+  it("keeps the first answer when it is answered again, but saves a verdict the student changed", async () => {
+    const save = (correct: boolean, revise?: boolean) =>
+      upsertAttemptResults({
+        ownerId: OWNER,
+        quizId: QUIZ,
+        attemptId: "attempt",
+        newResults: [graded(1, correct)],
+        revise,
+      });
+    await save(false);
+    expect((await save(true))?.score).toBe(0);
+    expect((await save(true, true))?.score).toBe(1);
+    expect(db.rows("quiz_attempts")[0].score).toBe(1);
+  });
 });
 
 describe("review ratings", () => {
