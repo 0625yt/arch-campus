@@ -98,7 +98,7 @@ const themeBootstrap = `
     var home = location.pathname === '/dashboard';
     var met = Date.now() - Number(sessionStorage.getItem('arch-met'));
     sessionStorage.removeItem('arch-met');
-    if (location.search === '?opened=1') history.replaceState(null, '', location.pathname);
+    if (/^\\?opened=[\\w-]+$/.test(location.search)) history.replaceState(null, '', location.pathname);
     if (home && met < 60000) {
       document.documentElement.style.setProperty('--met', -met + 'ms');
       var picture = JSON.parse(localStorage.getItem('arch-opening') || '{}').picture;

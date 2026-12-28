@@ -64,7 +64,9 @@
     </div>
     <script>
       (function () {
-        var next = "/dashboard";
+        // sw.js writes this launch's own key here. A request with a key is never answered with this
+        // screen again, so losing the held page costs time and not a loop.
+        var next = "/dashboard?opened=OPENING_KEY";
         try {
           var root = document.documentElement;
           if (localStorage.getItem("arch-theme") === "dark") root.setAttribute("data-theme", "dark");
@@ -83,12 +85,9 @@
             picture.src = pal.picture;
             document.getElementById("pal").append(picture);
           }
-          // Here a moment ago already: the held page was lost, so ask for one sw.js leaves alone.
-          var before = Number(sessionStorage.getItem("arch-met"));
-          if (before && Date.now() - before < 10000) next = "/dashboard?opened=1";
-          else sessionStorage.setItem("arch-met", String(Date.now()));
+          sessionStorage.setItem("arch-met", String(Date.now()));
         } catch (e) {
-          next = "/dashboard?opened=1";
+          // Without storage the pal shows in the first colours.
         }
         // Let this screen be drawn first. It then stays up until the home screen is ready to draw.
         var gone = false;

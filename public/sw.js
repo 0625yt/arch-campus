@@ -39,16 +39,18 @@ const orOffline = (response) =>
 
 /**
  * Opening the app used to show white until the server answered. Now the opening screen comes from
- * the device at once, while the home screen is already being fetched. The opening screen asks for
- * /dashboard again as soon as it is drawn, and is given the page held here.
+ * the device at once, while the home screen is already being fetched. Each opening screen is given
+ * a key of its own and asks for /dashboard?opened=<key> as soon as it is drawn. Only that request
+ * gets the page held here, so another window or a newer login never sees it.
  */
 let held = null;
 const HOLD_MS = 15000;
 
-function takeHeld() {
+function takeHeld(key) {
+  if (held?.key !== key) return null;
   const kept = held;
   held = null;
-  return kept && Date.now() - kept.at < HOLD_MS ? kept.response : null;
+  return Date.now() - kept.at < HOLD_MS ? kept.response : null;
 }
 
 async function openApp(event) {
@@ -56,11 +58,13 @@ async function openApp(event) {
     ? await (await caches.open(CACHE_NAME)).match("/opening.html")
     : null;
   if (!opening) return orOffline(fetch(event.request));
+  const key = crypto.randomUUID();
+  const page = (await opening.text()).replace("OPENING_KEY", key);
   const response = fetch(event.request);
-  held = { at: Date.now(), response };
+  held = { key, at: Date.now(), response };
   // Keeps this worker, and the page it holds, alive until the page is asked for.
   event.waitUntil(response.catch(() => {}));
-  return opening;
+  return new Response(page, { headers: { "content-type": "text/html; charset=utf-8" } });
 }
 
 self.addEventListener("fetch", (event) => {
@@ -69,14 +73,15 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
-    if (url.pathname === "/dashboard" && !url.search) {
-      const kept = takeHeld();
+    if (url.pathname === "/dashboard") {
+      const key = url.searchParams.get("opened");
+      const kept = key && takeHeld(key);
       if (kept) {
         event.respondWith(orOffline(kept));
         return;
       }
       // Opened from outside: a page of ours names itself as the referrer, and so does a reload.
-      if (request.referrer === "" && !request.isReloadNavigation) {
+      if (!url.search && request.referrer === "" && !request.isReloadNavigation) {
         event.respondWith(openApp(event));
         return;
       }
