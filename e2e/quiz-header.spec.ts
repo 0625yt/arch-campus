@@ -60,7 +60,17 @@ test("시험 제한 시간이 줄어들고, 다 되면 제출할지 묻고 더 �
   ).toBeVisible();
 
   await page.getByRole("article").getByRole("radio").first().check();
-  await page.clock.fastForward(10 * 60_000);
+  // Time spent only reading is still gone after a reload.
+  await page.clock.fastForward(4 * 60_000);
+  await page.reload();
+  await page.clock.runFor(1500);
+  await expect(
+    page
+      .getByText(/5분 5\d초 남음/)
+      .filter({ visible: true })
+      .first(),
+  ).toBeVisible();
+  await page.clock.fastForward(6 * 60_000);
   await page.clock.runFor(1500);
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("시간이 다 됐어요. 제출할까요?");

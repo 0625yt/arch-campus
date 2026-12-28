@@ -12,7 +12,7 @@ function figureText(figure: ExamFigureT): string {
       (edge) =>
         `${edge.from}${link}${edge.to}${edge.weight === undefined ? "" : `(${edge.weight})`}`,
     );
-    return `그래프(${figure.directed ? "방향 있음" : "방향 없음"}): ${edges.join(", ")}`;
+    return `그래프(${figure.directed ? "방향 있음" : "방향 없음"}): 정점 ${figure.nodes.map((node) => node.id).join(", ")} / 간선 ${edges.join(", ")}`;
   }
   const children = Object.entries(figure.children).map(
     ([node, kids]) => `${node}의 자식 ${kids.map((kid) => kid ?? "없음").join(", ")}`,

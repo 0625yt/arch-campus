@@ -41,7 +41,7 @@ describe("explainRequest", () => {
       figure: {
         kind: "graph",
         directed: false,
-        nodes: [{ id: "a" }, { id: "b" }],
+        nodes: [{ id: "a" }, { id: "b" }, { id: "d" }],
         edges: [{ from: "a", to: "b", weight: 3 }],
       },
       choices,
@@ -51,7 +51,8 @@ describe("explainRequest", () => {
     });
     expect(text).toContain("보기: 기아 현상 / 호위 효과");
     expect(text).toContain("정답: 호위 효과");
-    expect(text).toContain("a-b(3)");
+    // A node with no link still counts, for example for whether a tour exists.
+    expect(text).toContain("정점 a, b, d / 간선 a-b(3)");
     expect(text).toContain("| 프로세스 | 시간 |");
     expect(text.length).toBeLessThanOrEqual(3500);
   });

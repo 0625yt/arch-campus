@@ -98,6 +98,8 @@ interface StepGradeResult {
   gradingSkipped?: boolean;
   /** This question was already judged: whether the first answer, the one that counts, was right. */
   countedCorrect?: boolean;
+  /** Whether the answer that counts was marked unsure. */
+  unsure?: boolean;
   selfAssessment?: import("@/lib/services/grade-quiz").GradedResult["selfAssessment"];
   partial?: PartialGrade;
   whyWrong?: string;
@@ -235,18 +237,30 @@ function QuizSession({
       clearDraft(draftKey);
       return;
     }
-    writeDraft(draftKey, {
-      mode,
-      submissionId,
-      answers,
-      flagged,
-      shownHints,
-      stepResults,
-      stepIndex,
-      elapsedMs: Date.now() - startedAt,
-      limitMinutes,
-      attemptId,
-    });
+    const save = () =>
+      writeDraft(draftKey, {
+        mode,
+        submissionId,
+        answers,
+        flagged,
+        shownHints,
+        stepResults,
+        stepIndex,
+        elapsedMs: Date.now() - startedAt,
+        limitMinutes,
+        attemptId,
+      });
+    save();
+    // Reading a question changes no answer, so an exam saves its time as it passes. Otherwise a
+    // reload would hand it back.
+    if (mode !== "exam") return;
+    const timer = window.setInterval(save, 5000);
+    window.addEventListener("pagehide", save);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("pagehide", save);
+      save();
+    };
   }, [
     phase,
     draftKey,
@@ -795,7 +809,7 @@ function SolveSection({
           quizId: quiz.id,
           questionId: currentGraded.questionId,
           answeredCorrectly: currentGraded.countedCorrect ?? currentGraded.correct,
-          unsure: flagged[currentGraded.questionId] || undefined,
+          unsure: currentGraded.unsure || undefined,
         }),
         keepalive: true,
       }).catch(() => {});

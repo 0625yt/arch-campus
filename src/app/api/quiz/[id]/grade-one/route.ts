@@ -72,6 +72,8 @@ interface OkResponse {
     /** Set when this question was already judged in this attempt: whether that answer, the one
      * that counts, was right. */
     countedCorrect?: boolean;
+    /** Whether the answer that counts was marked unsure. */
+    unsure?: boolean;
   };
   /** 이 풀이 세션의 attempt id — 클라이언트가 이후 채점에 이어쓰기 위해 들고 다님. */
   attemptId: string;
@@ -231,6 +233,7 @@ export async function POST(
       llmGraded: r.llmGraded,
       gradingSkipped: r.gradingSkipped,
       countedCorrect: previous ? previous.correct : undefined,
+      unsure: previous ? previous.unsure : body.unsure,
       // Worked solution and usual mistake, read from the quiz rather than stored with the attempt.
       steps: target.paper?.steps,
       trap: target.trapAnalysis ?? undefined,
