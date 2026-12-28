@@ -9,14 +9,15 @@ test("문제를 풀기 시작하면 제목 영역이 한 줄로 접히고, 돌�
   const chooser = page.getByRole("group", { name: "풀이 방식" });
   await expect(chooser).toBeVisible();
   await page.getByRole("radio", { name: "시험처럼 풀기" }).check();
-  const before = (await header.boundingBox())?.height ?? 0;
+  // Before the first answer the header still tells how long the set is.
+  await expect(header).toContainText(/\d+문제, /);
 
   await page.getByRole("article").getByRole("radio").first().check();
   await expect(chooser).toBeHidden();
   await page.getByRole("button", { name: /다음 문제/ }).click();
 
   await expect.poll(async () => (await header.boundingBox())?.height ?? 999).toBeLessThan(60);
-  expect(before).toBeGreaterThan(90);
+  await expect(header).not.toContainText(/\d+문제, /);
   await expect(title).toBeInViewport();
   await expect(header).toContainText("시험처럼 풀기");
   await expect(page.getByRole("link", { name: "자료", exact: true })).toBeInViewport();

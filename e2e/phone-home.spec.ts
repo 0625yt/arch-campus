@@ -52,7 +52,7 @@ test("바쁜 날은 겹치는 일정과 나머지 일정까지 모두 알려주�
   await page.goto(HOME);
   const table = page.getByRole("region", { name: "이번 주 시간표" });
   await table.getByRole("button", { name: "12월 10일 목요일", exact: true }).click();
-  await expect(table.getByRole("heading", { name: "목요일 일정 7개" })).toBeVisible();
+  await expect(table.getByRole("heading", { name: "내일 일정 7개" })).toBeVisible();
   await table.getByRole("button", { name: /^교수님 면담.*30분 겹침/ }).click();
   await expect(table.getByText("캡스톤 프로젝트 일정과 30분 겹쳐요")).toBeVisible();
 

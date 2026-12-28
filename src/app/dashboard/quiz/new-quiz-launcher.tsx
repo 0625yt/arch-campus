@@ -40,7 +40,7 @@ export function NewQuizLauncher({
         type="button"
         onClick={() => setOpen(true)}
         disabled={sources.length === 0}
-        className={`${plain.main} w-full sm:w-auto`}
+        className={`${plain.main} max-sm:flex-1`}
       >
         <Plus aria-hidden size={15} strokeWidth={2} />새 문제
       </button>

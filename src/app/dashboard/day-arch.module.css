@@ -424,7 +424,7 @@ button.face:focus-visible {
   .day .stage {
     --q: min(
       calc(min(100cqw, 460px) / var(--wide)),
-      max(calc(300px / var(--high)), calc((100dvh - 440px) / var(--high)))
+      max(calc(300px / var(--high)), calc((100dvh - 500px) / var(--high)))
     );
   }
   .week {

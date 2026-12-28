@@ -291,7 +291,8 @@ async function countWrongByQuiz(ownerId: string, quizIds: string[]): Promise<Map
 
 export async function listGeneratedQuizzes(opts: {
   ownerId: string;
-  courseId?: string | null;
+  /** Quizzes of any of these courses. `null` in the list stands for quizzes without a course. */
+  courseIds?: Array<string | null>;
   offset?: number;
   limit?: number;
 }): Promise<QuizListItem[]> {
@@ -304,9 +305,15 @@ export async function listGeneratedQuizzes(opts: {
     .eq("owner_id", opts.ownerId)
     .order("created_at", { ascending: false })
     .order("id", { ascending: false });
-  if (opts.courseId !== undefined)
-    query =
-      opts.courseId === null ? query.is("course_id", null) : query.eq("course_id", opts.courseId);
+  if (opts.courseIds) {
+    const ids = opts.courseIds.filter((id) => id !== null);
+    const withoutCourse = ids.length < opts.courseIds.length;
+    if (withoutCourse)
+      query = ids.length
+        ? query.or(`course_id.is.null,course_id.in.(${ids.join(",")})`)
+        : query.is("course_id", null);
+    else query = query.in("course_id", ids);
+  }
   const offset = opts.offset ?? 0;
   const { data: quizzes, error } = await query.range(offset, offset + limit - 1);
 
@@ -411,6 +418,7 @@ export async function listQuizFolders(ownerId: string) {
     courses: (data ?? []).map((course) => ({
       id: course.id,
       name: course.name,
+      color: course.color,
       semesterYear: course.semester_year,
       semesterTerm: course.semester_term,
       count: counts.get(course.id) ?? 0,

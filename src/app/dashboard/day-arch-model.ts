@@ -221,6 +221,19 @@ export function nextPlan(day: Day): Plan | null {
   );
 }
 
+/** The last plan of the day keeps the screen this long, for its recording and materials. */
+const LAST_PLAN_GRACE = 60;
+
+/** The next day with plans in this week, once every plan of today is over. */
+export function dayAhead(week: Day[], now: Date): Day | undefined {
+  const index = week.findIndex((day) => day.isToday);
+  const today = week[index];
+  if (!today?.plans.length || !today.plans.every((plan) => plan.past)) return;
+  const over = Math.max(...today.plans.map((plan) => plan.end));
+  if (kstMinuteOfDay(now) < over + LAST_PLAN_GRACE) return;
+  return week.slice(index + 1).find((day) => day.plans.length > 0);
+}
+
 /**
  * At most eight stones, always with the next plan among them. `held` is the stone with the
  * keyboard focus: it stays when the window would move on without it.
