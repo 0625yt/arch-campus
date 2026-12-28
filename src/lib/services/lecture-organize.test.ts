@@ -82,3 +82,25 @@ it("does not split again when a half is cut off too", async () => {
   expect(mocks.generate).toHaveBeenCalledTimes(6);
   expect(result.failed).toBe(true);
 });
+
+it("keeps both halves when every part comes back with a full list of topics", async () => {
+  const full = (from: number, name: string) => {
+    const base = answer(name);
+    const sections = Array.from({ length: 20 }, (_, i) => ({
+      title: `${name} ${i}`,
+      start: (from + i) * 60,
+      summary: "설명",
+      materialRefs: [],
+      coverage: "not-in-material",
+    }));
+    return { ...base, text: JSON.stringify({ ...JSON.parse(base.text), sections }) };
+  };
+  mocks.generate
+    .mockResolvedValueOnce({ ...answer("잘림"), text: "{", finishReason: "length" })
+    .mockResolvedValueOnce(full(160, "뒤"))
+    .mockResolvedValueOnce(full(0, "첫 절반"))
+    .mockResolvedValueOnce(full(70, "둘째 절반"));
+  const titles = (await organize()).notes.sections.map((section) => section.title);
+  for (const name of ["첫 절반", "둘째 절반", "뒤"])
+    expect(titles.some((title) => title.startsWith(name))).toBe(true);
+});

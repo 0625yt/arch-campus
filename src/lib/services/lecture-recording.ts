@@ -412,7 +412,8 @@ export async function organizeLectureNotes(opts: {
     ),
   }));
 
-  type PartResult = { notes: LectureNotes | null; costUsd: number; partial?: boolean };
+  /** One set of notes, or one for each half. They are merged once, at the end. */
+  type PartResult = { notes: LectureNotes[]; costUsd: number; complete: boolean };
   const organizePart = async (
     segments: TranscriptSegmentT[],
     { from, until, split }: { from: number; until: number; split: boolean },
@@ -480,7 +481,7 @@ export async function organizeLectureNotes(opts: {
         },
       });
       if (notes || result.finishReason !== "length" || !split || segments.length < 2) {
-        return { notes, costUsd };
+        return { notes: notes ? [notes] : [], costUsd, complete: notes !== null };
       }
       // The answer did not fit, so ask for the two halves instead of losing the notes.
       const half = Math.ceil(segments.length / 2);
@@ -489,15 +490,14 @@ export async function organizeLectureNotes(opts: {
         organizePart(segments.slice(0, half), { from, until: middle, split: false }),
         organizePart(segments.slice(half), { from: middle, until, split: false }),
       ]);
-      const made = halves.flatMap((item) => (item.notes ? [item.notes] : []));
       return {
-        notes: made.length ? mergeLectureNotes(made) : null,
+        notes: halves.flatMap((item) => item.notes),
         costUsd: costUsd + halves[0].costUsd + halves[1].costUsd,
-        partial: made.length === 1,
+        complete: halves.every((item) => item.complete),
       };
     } catch (error) {
       logServerError("[lecture] organize failed", error);
-      return { notes: null, costUsd: 0 };
+      return { notes: [], costUsd: 0, complete: false };
     }
   };
 
@@ -510,7 +510,7 @@ export async function organizeLectureNotes(opts: {
       }),
     ),
   );
-  const organized = results.flatMap((result) => (result.notes ? [result.notes] : []));
+  const organized = results.flatMap((result) => result.notes);
   return {
     notes: organized.length
       ? mergeLectureNotes(organized)
@@ -518,9 +518,7 @@ export async function organizeLectureNotes(opts: {
     costUsd: results.reduce((sum, result) => sum + result.costUsd, 0),
     materialIds: materials.map((m) => m.id),
     failed: organized.length === 0,
-    partial:
-      organized.length > 0 &&
-      (organized.length < parts.length || results.some((result) => result.partial)),
+    partial: organized.length > 0 && results.some((result) => !result.complete),
   };
 }
 
