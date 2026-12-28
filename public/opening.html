@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#fafafa" />
+    <meta name="robots" content="noindex" />
+    <title>arch</title>
+    <!--
+      The first thing on the screen when the app is opened. public/sw.js answers the launch with
+      this file from the device, before the server is asked to be ready, and holds the real page.
+      It must look and move exactly like src/components/pal/opening.module.css, which takes over
+      from it: change the two together, and raise CACHE_NAME in sw.js.
+    -->
+    <style>
+      :root { --bg: #ffffff; --top: #a2fbe9; --mid: #b4e4ff; --low: #b5b8fd; }
+      :root[data-theme="dark"] { --bg: #0f1115; }
+      body { margin: 0; background: var(--bg); }
+      .screen { position: fixed; inset: 0; display: grid; place-items: center; overflow: hidden; }
+      .ground {
+        position: absolute; inset: 0;
+        background:
+          radial-gradient(70% 42% at 50% 48%, color-mix(in srgb, var(--bg) 82%, transparent), transparent),
+          linear-gradient(165deg,
+            color-mix(in oklab, var(--top) 70%, var(--bg)),
+            color-mix(in oklab, var(--mid) 62%, var(--bg)) 48%,
+            color-mix(in oklab, var(--low) 58%, var(--bg))),
+          var(--bg);
+      }
+      :root[data-theme="dark"] .ground {
+        background:
+          linear-gradient(165deg,
+            color-mix(in oklab, var(--top) 20%, var(--bg)),
+            color-mix(in oklab, var(--mid) 16%, var(--bg)) 48%,
+            color-mix(in oklab, var(--low) 26%, var(--bg))),
+          var(--bg);
+      }
+      .pal { position: relative; width: min(78vw, 340px); aspect-ratio: 1; }
+      .picture {
+        display: block; width: 100%; height: 100%;
+        transform-origin: 50% 84%;
+        animation:
+          hello 900ms cubic-bezier(0.3, 0.7, 0.3, 1) both,
+          breathe 1300ms 900ms ease-in-out infinite alternate;
+      }
+      @keyframes hello {
+        0% { transform: none; }
+        22% { transform: scale(1.09, 0.88); }
+        44% { transform: translateY(-16px) scale(0.95, 1.06); }
+        64% { transform: scale(1.05, 0.94); }
+        82% { transform: scale(0.985, 1.02); }
+        100% { transform: none; }
+      }
+      @keyframes breathe { to { transform: scale(1.018, 0.98); } }
+      @media (prefers-reduced-motion: reduce) { .picture { animation: none; } }
+      .words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    </style>
+  </head>
+  <body>
+    <div class="screen">
+      <span class="ground"></span>
+      <span class="pal" id="pal"></span>
+      <p class="words" role="status">arch를 여는 중이에요.</p>
+    </div>
+    <script>
+      (function () {
+        // sw.js writes this launch's own key here. A request with a key is never answered with this
+        // screen again, so losing the held page costs time and not a loop.
+        var next = "/dashboard?opened=OPENING_KEY";
+        try {
+          var root = document.documentElement;
+          if (localStorage.getItem("arch-theme") === "dark") root.setAttribute("data-theme", "dark");
+          // Written by src/components/pal/opening.tsx, checked here because it goes into CSS.
+          var pal = JSON.parse(localStorage.getItem("arch-opening") || "{}");
+          ["top", "mid", "low"].forEach(function (name, i) {
+            var color = pal.colors && pal.colors[i];
+            if (/^#[0-9a-f]{6}$/i.test(color)) root.style.setProperty("--" + name, color);
+          });
+          if (/^data:image\/webp;base64,[\w+/=]+$/.test(pal.picture)) {
+            // An image that carries its own data is drawn with the very first frame.
+            var picture = new Image();
+            picture.decoding = "sync";
+            picture.className = "picture";
+            picture.alt = "";
+            picture.src = pal.picture;
+            document.getElementById("pal").append(picture);
+          }
+          sessionStorage.setItem("arch-met", String(Date.now()));
+        } catch (e) {
+          // Without storage the pal shows in the first colours.
+        }
+        // Let this screen be drawn first. It then stays up until the home screen is ready to draw.
+        var gone = false;
+        var go = function () {
+          if (gone) return;
+          gone = true;
+          location.replace(next);
+        };
+        requestAnimationFrame(function () { requestAnimationFrame(go); });
+        setTimeout(go, 200);
+      })();
+    </script>
+  </body>
+</html>

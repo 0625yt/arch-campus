@@ -84,6 +84,7 @@ export const viewport: Viewport = {
  * data-opening: the app was just opened (home screen or PC app, not a browser tab), so the
  * student's pal shows first (components/pal/opening.tsx). Session storage starts empty each time
  * the app is opened, so moving between screens or reloading does not bring it back.
+ * arch-met: public/opening.html showed the pal at this time and handed over to this page.
  */
 const themeBootstrap = `
 (function() {
@@ -94,9 +95,19 @@ const themeBootstrap = `
   try {
     var app = window.archDesktop || navigator.standalone ||
       matchMedia('(display-mode: standalone)').matches;
-    if (app && location.pathname === '/dashboard' && !sessionStorage.getItem('arch-opened')) {
+    var home = location.pathname === '/dashboard';
+    var met = Date.now() - Number(sessionStorage.getItem('arch-met'));
+    sessionStorage.removeItem('arch-met');
+    if (/^\\?opened=[\\w-]+$/.test(location.search)) history.replaceState(null, '', location.pathname);
+    if (home && met < 60000) {
+      document.documentElement.style.setProperty('--met', -met + 'ms');
+      var picture = JSON.parse(localStorage.getItem('arch-opening') || '{}').picture;
+      if (/^data:image\\/webp;base64,[\\w+/=]+$/.test(picture))
+        document.documentElement.style.setProperty('--opening-picture', 'url(' + picture + ')');
+    } else met = 0;
+    if (app && home && (met || !sessionStorage.getItem('arch-opened'))) {
       sessionStorage.setItem('arch-opened', '1');
-      document.documentElement.setAttribute('data-opening', performance.now());
+      document.documentElement.setAttribute('data-opening', performance.now() - met);
     }
   } catch (e) {}
 })();

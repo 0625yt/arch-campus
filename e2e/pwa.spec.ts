@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 
 async function waitForWorker(page: Page) {
   await page.evaluate(async () => navigator.serviceWorker.ready);
@@ -10,6 +10,7 @@ async function waitForWorker(page: Page) {
 
 const cachedPaths = [
   "/offline.html",
+  "/opening.html",
   "/pwa/apple-icon.png",
   "/pwa/icon-192.png",
   "/pwa/icon-512.png",
@@ -34,7 +35,7 @@ test("PWA 공개 파일과 설치 아이콘이 인증 없이 열리고 이전 �
   page,
   request,
 }) => {
-  for (const path of ["/sw.js", "/offline.html", "/manifest.webmanifest"]) {
+  for (const path of ["/sw.js", "/offline.html", "/opening.html", "/manifest.webmanifest"]) {
     const response = await request.get(path, { maxRedirects: 0 });
     expect(response.status()).toBe(200);
   }
@@ -140,4 +141,51 @@ test("연결 상태를 알리고 개인 화면·API·POST 응답을 오프라인
   await context.setOffline(false);
   await expect(page.getByRole("status")).toHaveCount(0);
   expect(await publicCachePaths(page)).toEqual(cachedPaths);
+});
+
+/** What the page's title was at its first paint: the opening screen is only ever called "arch". */
+async function openApp(context: BrowserContext) {
+  const page = await context.newPage();
+  await page.goto("/dashboard", { waitUntil: "commit" });
+  const first = await page.title();
+  await page.waitForURL((url) => url.pathname === "/dashboard" && !url.search);
+  await expect(page.locator("[data-dashboard-scroll]")).toBeVisible();
+  return { page, first };
+}
+
+test("홈 화면에 추가한 앱은 서버를 기다리지 않고 몽글이부터 보여준다", async ({ browser }) => {
+  const app = await browser.newContext();
+  await app.addInitScript(() =>
+    Object.defineProperty(navigator, "standalone", { value: true, configurable: true }),
+  );
+  const { page } = await openApp(app);
+  await waitForWorker(page);
+  await expect.poll(() => page.evaluate(() => caches.has("arch-opening-v1"))).toBe(true);
+  await page.close();
+
+  const seen: string[] = [];
+  const again = await app.newPage();
+  await again.exposeFunction("sawTitle", (title: string) => seen.push(title));
+  await again.addInitScript(() =>
+    document.addEventListener("DOMContentLoaded", () =>
+      (window as unknown as { sawTitle: (title: string) => void }).sawTitle(document.title),
+    ),
+  );
+  await again.goto("/dashboard", { waitUntil: "commit" });
+  await expect(again.locator("[data-dashboard-scroll]")).toBeVisible();
+  await expect.poll(() => seen[0]).toBe("arch");
+  // It leaves by itself, and a reload does not bring it back.
+  await expect(again.locator("html")).not.toHaveAttribute("data-opening");
+  await again.reload();
+  await expect(again.locator("html")).not.toHaveAttribute("data-opening");
+  await app.close();
+});
+
+test("브라우저 탭에서는 첫 화면이 나오지 않는다", async ({ context }) => {
+  const { page } = await openApp(context);
+  await waitForWorker(page);
+  await page.close();
+  const next = await openApp(context);
+  expect(next.first).not.toBe("arch");
+  expect(await next.page.evaluate(() => caches.has("arch-opening-v1"))).toBe(false);
 });

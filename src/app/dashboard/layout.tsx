@@ -16,7 +16,7 @@ import { DASHBOARD_SCROLL } from "@/lib/dashboard-scroll";
 import { ensureConsent } from "@/lib/data/consent";
 import { getPal } from "@/lib/data/pal";
 import { getProfile } from "@/lib/data/profile";
-import { DEFAULT_PAL, palIcon, palKey } from "@/lib/pal";
+import { DEFAULT_PAL, launchImages, palIcon, palKey } from "@/lib/pal";
 
 /** Adding the app to a home screen from any of these pages keeps the student's own pal on it. */
 export async function generateMetadata(): Promise<Metadata> {
@@ -25,6 +25,9 @@ export async function generateMetadata(): Promise<Metadata> {
   const key = palKey((await getPal(ownerId)) ?? DEFAULT_PAL);
   return {
     manifest: `/api/manifest/${key}`,
+    appleWebApp: { title: "arch", startupImage: launchImages(key) },
+    // iOS looks for this name before it uses the startup images; Next only writes the new one.
+    other: { "apple-mobile-web-app-capable": "yes" },
     icons: {
       icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
       apple: [{ url: palIcon(key, 180), sizes: "180x180", type: "image/png" }],
