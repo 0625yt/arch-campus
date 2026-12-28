@@ -1129,8 +1129,8 @@ function SolveSection({
                     quiz.materialId && (
                       <QuizSourceActions
                         key={currentQuestion.id}
-                        materialId={quiz.materialId}
-                        title={quiz.title}
+                        quizId={quiz.id}
+                        questionId={currentQuestion.id}
                         page={currentGraded.evidencePage}
                         question={explainRequest({
                           ...currentGraded,

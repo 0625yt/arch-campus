@@ -20,39 +20,82 @@ const ChatPanel = dynamic(
 const BUTTON =
   "inline-flex min-h-11 items-center rounded-[16px] bg-bg px-4 text-[14px] wght-560 text-fg";
 
+interface Source {
+  materialId: string;
+  title: string;
+}
+
 /** After an answer was checked: read the page it came from, or ask about it, without leaving. */
 export function QuizSourceActions({
-  materialId,
-  title,
+  quizId,
+  questionId,
   page,
   question,
 }: {
-  materialId: string;
-  title: string;
+  quizId: string;
+  questionId: number;
   page: number | null;
   /** What the chat box starts with. The student sends it. */
   question: string;
 }) {
   const [openPage, setOpenPage] = useState<number | null>(null);
   const [asking, setAsking] = useState(false);
+  const [source, setSource] = useState<Source | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // A quiz can be made from several materials, so the server says which one this question is from.
+  async function withSource(open: () => void) {
+    if (source) return open();
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/quiz/${quizId}/source?question=${questionId}`);
+      const body = (await response.json()) as { ok: boolean; error?: string } & Source;
+      if (!body.ok) return setError(body.error ?? "자료를 열지 못했어요. 다시 눌러 주세요.");
+      setSource({ materialId: body.materialId, title: body.title });
+      open();
+    } catch (e) {
+      setError(clientErrorMessage(e, "자료를 열지 못했어요. 연결을 확인해 주세요."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="mt-3 flex flex-wrap gap-2 print:hidden">
       {page !== null && (
-        <button type="button" className={BUTTON} onClick={() => setOpenPage(page)}>
+        <button
+          type="button"
+          className={BUTTON}
+          disabled={busy}
+          onClick={() => withSource(() => setOpenPage(page))}
+        >
           자료 {page}쪽 보기
         </button>
       )}
-      <button type="button" className={BUTTON} onClick={() => setAsking(true)}>
+      <button
+        type="button"
+        className={BUTTON}
+        disabled={busy}
+        onClick={() => withSource(() => setAsking(true))}
+      >
         AI에게 물어보기
       </button>
+      {error && (
+        <p role="alert" className="w-full text-[14px] text-sub">
+          {error}
+        </p>
+      )}
       {/* At <body>: an ancestor's finished fade-up transform would hold fixed children. */}
       {asking &&
+        source &&
         createPortal(
           <ChatPanel
             open
             onClose={() => setAsking(false)}
-            materialId={materialId}
-            materialTitle={title}
+            materialId={source.materialId}
+            materialTitle={source.title}
             onJumpPage={setOpenPage}
             initialText={question}
           />,
@@ -65,7 +108,9 @@ export function QuizSourceActions({
         size="lg"
         initialFocus="dialog"
       >
-        {openPage !== null && <SourcePage materialId={materialId} page={openPage} />}
+        {openPage !== null && source && (
+          <SourcePage materialId={source.materialId} page={openPage} />
+        )}
       </Modal>
     </div>
   );

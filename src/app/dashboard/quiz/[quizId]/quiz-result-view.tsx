@@ -249,8 +249,8 @@ export function QuizResultView({
             <ResultCard q={q} idx={idx + 1} />
             {materialId && (
               <QuizSourceActions
-                materialId={materialId}
-                title={title}
+                quizId={quizId}
+                questionId={q.id}
                 page={q.evidencePage}
                 question={explainRequest(q)}
               />
