@@ -111,5 +111,53 @@ export function palIcon(key: string, size: 180 | 512): string {
   return `/pal/icon/${key}-${size}.png`;
 }
 
+/**
+ * iPhone and iPad show a picture of exactly the screen's size while a home screen app starts, and
+ * white if there is none. Width, height and the status bar above the page in points, then pixels
+ * per point. Add new devices here.
+ */
+type LaunchScreen = readonly [width: number, height: number, bar: number, ratio: number];
+export const LAUNCH_SCREENS: readonly LaunchScreen[] = [
+  [320, 568, 20, 2],
+  [375, 667, 20, 2],
+  [414, 736, 20, 3],
+  [375, 812, 44, 3],
+  [414, 896, 48, 2],
+  [414, 896, 44, 3],
+  [390, 844, 47, 3],
+  [428, 926, 47, 3],
+  [393, 852, 59, 3],
+  [430, 932, 59, 3],
+  [402, 874, 62, 3],
+  [420, 912, 68, 3],
+  [440, 956, 62, 3],
+  ...[
+    [744, 1133],
+    [768, 1024],
+    [810, 1080],
+    [820, 1180],
+    [834, 1112],
+    [834, 1194],
+    [834, 1210],
+    [1024, 1366],
+    [1032, 1376],
+  ].flatMap(([w, h]): LaunchScreen[] => [
+    [w, h, 24, 2],
+    [h, w, 24, 2],
+  ]),
+];
+
+export function launchImages(key: string): { url: string; media: string }[] {
+  return LAUNCH_SCREENS.map(([width, height, , ratio]) => {
+    const wide = width > height;
+    // device-width stays the short side when an iPad is turned.
+    const [w, h] = wide ? [height, width] : [width, height];
+    return {
+      url: `/api/launch/${key}/${width * ratio}x${height * ratio}`,
+      media: `(device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${ratio}) and (orientation: ${wide ? "landscape" : "portrait"})`,
+    };
+  });
+}
+
 /** Fired on window after a save, so the account button reads the new pal without a reload. */
 export const PAL_SAVED_EVENT = "arch:pal-saved";

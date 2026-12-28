@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import manifest from "@/app/manifest";
-import { PAL_KEYS, palIcon } from "@/lib/pal";
+import { PAL_KEYS, PAL_TONES, type PalTone, palIcon } from "@/lib/pal";
 
 /**
  * The app manifest with one pal on the icon. Browsers read a manifest without cookies, so the pal
@@ -15,6 +15,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ pal: st
   return NextResponse.json(
     {
       ...manifest(),
+      // Android fills the screen with this around the icon until the app is ready.
+      background_color: PAL_TONES[pal.split("-")[1] as PalTone].colors[1],
       icons: [
         { ...icon, purpose: "any" },
         { ...icon, purpose: "maskable" },

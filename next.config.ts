@@ -88,6 +88,7 @@ const nextConfig: NextConfig = {
   //       서브의존성이 끊김).
   serverExternalPackages: ["officeparser", "file-type"],
   outputFileTracingIncludes: {
+    "/api/launch/**/*": ["./public/pal/*.webp"],
     "/api/**/*": ["./node_modules/pdfjs-dist/cmaps/**/*"],
     "/api/wizards/**/*": ["./src/prompts/**/*.md"],
     "/api/tools/conversations/*/turns": ["./src/prompts/**/*.md"],
