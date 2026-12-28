@@ -412,12 +412,12 @@ export async function organizeLectureNotes(opts: {
     ),
   }));
 
+  type PartResult = { notes: LectureNotes | null; costUsd: number; partial?: boolean };
   const organizePart = async (
     segments: TranscriptSegmentT[],
-    index: number,
-  ): Promise<{ notes: LectureNotes | null; costUsd: number }> => {
-    const from = index === 0 ? 0 : segments[0].start;
-    const until = parts[index + 1]?.[0].start ?? Number.POSITIVE_INFINITY;
+    { from, until, split }: { from: number; until: number; split: boolean },
+  ): Promise<PartResult> => {
+    const whole = segments.length === opts.segments.length;
     const hints = findEmphasisCandidates(
       segments,
       opts.bookmarks.filter((mark) => mark.at >= from && mark.at < until),
@@ -434,11 +434,11 @@ export async function organizeLectureNotes(opts: {
         dynamicContext: [
           `강의 제목: ${opts.title}`,
           `녹음 길이: ${formatClock(opts.durationSeconds)} (${Math.ceil(opts.durationSeconds)}초)`,
-          ...(parts.length > 1
-            ? [
-                `긴 강의라 ${parts.length}부분으로 나눴고, 이 글은 ${index + 1}번째 부분이다. 이 부분에 나온 내용만 정리하고, 시각은 적힌 그대로 쓴다.`,
-              ]
-            : []),
+          ...(whole
+            ? []
+            : [
+                `긴 강의라 나눴고, 이 글은 ${formatClock(segments[0].start)}부터의 부분이다. 이 부분에 나온 내용만 정리하고, 시각은 적힌 그대로 쓴다.`,
+              ]),
         ].join("\n"),
         userInput: [
           `<transcript>\n${transcriptToPrompt(segments)}\n</transcript>`,
@@ -447,6 +447,8 @@ export async function organizeLectureNotes(opts: {
         ].join("\n\n"),
         responseSchema: LectureNotesModel,
         maxTokens: 12_000,
+        // Thinking counts against maxTokens: at medium effort an 85-minute class ran out of room.
+        effort: "low",
         temperature: 0.2,
         timeoutMs: 120_000,
         abortSignal: opts.signal,
@@ -473,17 +475,41 @@ export async function organizeLectureNotes(opts: {
           recordingId: opts.recordingId,
           materials: materials.length,
           dropped: notes?.droppedItems ?? 0,
-          ...(parts.length > 1 ? { part: index + 1, parts: parts.length } : {}),
+          finishReason: result.finishReason,
+          ...(whole ? {} : { from: segments[0].start, parts: parts.length }),
         },
       });
-      return { notes, costUsd };
+      if (notes || result.finishReason !== "length" || !split || segments.length < 2) {
+        return { notes, costUsd };
+      }
+      // The answer did not fit, so ask for the two halves instead of losing the notes.
+      const half = Math.ceil(segments.length / 2);
+      const middle = segments[half].start;
+      const halves = await Promise.all([
+        organizePart(segments.slice(0, half), { from, until: middle, split: false }),
+        organizePart(segments.slice(half), { from: middle, until, split: false }),
+      ]);
+      const made = halves.flatMap((item) => (item.notes ? [item.notes] : []));
+      return {
+        notes: made.length ? mergeLectureNotes(made) : null,
+        costUsd: costUsd + halves[0].costUsd + halves[1].costUsd,
+        partial: made.length === 1,
+      };
     } catch (error) {
       logServerError("[lecture] organize failed", error);
       return { notes: null, costUsd: 0 };
     }
   };
 
-  const results = await Promise.all(parts.map(organizePart));
+  const results = await Promise.all(
+    parts.map((segments, index) =>
+      organizePart(segments, {
+        from: index === 0 ? 0 : segments[0].start,
+        until: parts[index + 1]?.[0].start ?? Number.POSITIVE_INFINITY,
+        split: true,
+      }),
+    ),
+  );
   const organized = results.flatMap((result) => (result.notes ? [result.notes] : []));
   return {
     notes: organized.length
@@ -492,7 +518,9 @@ export async function organizeLectureNotes(opts: {
     costUsd: results.reduce((sum, result) => sum + result.costUsd, 0),
     materialIds: materials.map((m) => m.id),
     failed: organized.length === 0,
-    partial: organized.length > 0 && organized.length < parts.length,
+    partial:
+      organized.length > 0 &&
+      (organized.length < parts.length || results.some((result) => result.partial)),
   };
 }
 

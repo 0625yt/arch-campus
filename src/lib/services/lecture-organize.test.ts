@@ -60,3 +60,25 @@ it("keeps what worked when one part fails, and says it is partial", async () => 
     notes: { summary: ["앞"] },
   });
 });
+
+it("asks for the two halves when the answer runs out of room", async () => {
+  const cut = { ...answer("잘림"), text: '{"summary": ["잘', finishReason: "length" };
+  mocks.generate
+    .mockResolvedValueOnce(cut)
+    .mockResolvedValueOnce(answer("나머지"))
+    .mockResolvedValueOnce(answer("첫 절반"))
+    .mockResolvedValueOnce(answer("둘째 절반"));
+  const result = await organize();
+  expect(mocks.generate).toHaveBeenCalledTimes(4);
+  expect(mocks.generate.mock.calls.every(([call]) => call.effort === "low")).toBe(true);
+  expect(result).toMatchObject({ failed: false, partial: false });
+  expect(result.notes.summary).toEqual(expect.arrayContaining(["첫 절반", "둘째 절반", "나머지"]));
+});
+
+it("does not split again when a half is cut off too", async () => {
+  mocks.generate.mockResolvedValue({ ...answer("잘림"), text: "{", finishReason: "length" });
+  const result = await organize();
+  // Two parts, each asked once and then in two halves.
+  expect(mocks.generate).toHaveBeenCalledTimes(6);
+  expect(result.failed).toBe(true);
+});
