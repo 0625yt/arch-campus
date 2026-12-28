@@ -2,11 +2,13 @@
 
 import { Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
+import { chooseTheme } from "@/lib/theme";
 
 /**
  * 다크/라이트 토글.
  *
- * - localStorage("arch-theme")에 "dark" 또는 "light" 저장.
+ * - 누르면 그 선택을 저장한다(lib/theme.ts). 고른 적이 없으면 기기 설정을 따른다.
+ *   다시 기기 설정을 따르게 하는 곳은 설정의 화면 모드.
  * - layout.tsx inline script가 hydration 전에 dataset.theme을 설정해서 first paint 깜빡 없음.
  * - 이 컴포넌트는 mount 후 dataset 값을 읽어 state 동기화.
  *
@@ -24,20 +26,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
     return () => observer.disconnect();
   }, []);
 
-  const toggle = () => {
-    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    if (next === "dark") {
-      document.documentElement.setAttribute("data-theme", "dark");
-    } else {
-      document.documentElement.removeAttribute("data-theme");
-    }
-    try {
-      localStorage.setItem("arch-theme", next);
-    } catch {
-      // Theme changes still work when the browser disallows persistent storage.
-    }
-  };
+  const toggle = () => chooseTheme(theme === "dark" ? "light" : "dark");
 
   return (
     <button

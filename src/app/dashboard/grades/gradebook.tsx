@@ -23,6 +23,7 @@ import {
 } from "@/lib/academic";
 import { clientErrorMessage } from "@/lib/client-error";
 import { archButton, archTone } from "@/lib/course-arch";
+import type { CourseWeight } from "@/lib/data/course-weights";
 import type { CourseListItem } from "@/lib/data/materials";
 import type { SemesterGoal } from "@/lib/data/semester-goals";
 import {
@@ -36,15 +37,18 @@ import {
   type TargetGrade,
 } from "./grade-save-queue";
 import styles from "./grades.module.css";
+import { NeededScoreCalculator } from "./needed-score";
 
 export function Gradebook({
   initialCourses,
   selectedKey,
   initialGoal,
+  courseWeights = {},
 }: {
   initialCourses: CourseListItem[];
   selectedKey: string;
   initialGoal?: SemesterGoal;
+  courseWeights?: Record<string, CourseWeight[]>;
 }) {
   const router = useRouter();
   const [courses, setCourses] = useState(initialCourses);
@@ -191,6 +195,10 @@ export function Gradebook({
         currentGpa={semester.gpa}
         projectedGpa={projected.gpa}
       />
+
+      {termCourses.length > 0 && (
+        <NeededScoreCalculator courses={termCourses} weights={courseWeights} />
+      )}
 
       <p className={styles.footnote}>
         P/NP 과목은 취득학점에만 반영되고 평점 계산에서는 제외돼요. 학교의 성적 규정이 다르면 학교

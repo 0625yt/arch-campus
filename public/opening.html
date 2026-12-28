@@ -69,7 +69,12 @@
         var next = "/dashboard?opened=OPENING_KEY";
         try {
           var root = document.documentElement;
-          if (localStorage.getItem("arch-theme") === "dark") root.setAttribute("data-theme", "dark");
+          // The same rule as the script in src/app/layout.tsx: a stored choice, else the device.
+          var theme = localStorage.getItem("arch-theme");
+          if (theme === "dark" || (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)) {
+            root.setAttribute("data-theme", "dark");
+            document.querySelector('meta[name="theme-color"]').content = "#0f1115";
+          }
           // Written by src/components/pal/opening.tsx, checked here because it goes into CSS.
           var pal = JSON.parse(localStorage.getItem("arch-opening") || "{}");
           ["top", "mid", "low"].forEach(function (name, i) {

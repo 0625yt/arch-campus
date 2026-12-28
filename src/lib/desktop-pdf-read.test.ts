@@ -12,6 +12,7 @@ vi.mock("./desktop-bridge", () => ({
 import {
   canReadPdfWithDesktopAi,
   hangulCoverage,
+  hasMisreadNumber,
   koreanWordCoverage,
   readPdfWithDesktopAi,
   splitTranscriptPages,
@@ -154,7 +155,7 @@ describe("readPdfWithDesktopAi", () => {
     expect(renderer.destroy).toHaveBeenCalled();
   });
 
-  it("re-reads missing or unreadable pages with Sonnet", async () => {
+  it("asks Haiku again for left-out pages and Sonnet for unreadable ones", async () => {
     const renderer = fakeRenderer(12);
     const readPdf = withReader(async (input: ReadInput) => {
       const pages = numbers(input);
@@ -172,7 +173,8 @@ describe("readPdfWithDesktopAi", () => {
     expect(readPdf.mock.calls.map(([input]) => [input.model, numbers(input)])).toEqual([
       ["haiku", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]],
       ["haiku", [11, 12]],
-      ["sonnet", [4, 5]],
+      ["haiku", [4]],
+      ["sonnet", [5]],
     ]);
     expect(result).toMatchObject({ ok: true, pageCount: 12 });
   });
@@ -198,6 +200,33 @@ describe("readPdfWithDesktopAi", () => {
       ["sonnet", [2]],
     ]);
     expect(result).toMatchObject({ ok: true, pageCount: 2 });
+  });
+
+  it("re-reads with Sonnet a page where Haiku changed a number", async () => {
+    const renderer = fakeRenderer(2, (page) => (page === 2 ? "부품 번호 K25-925, 1,200개" : ""));
+    const readPdf = withReader(async (input: ReadInput) => ({
+      ok: true,
+      data: {
+        text: numbers(input)
+          .map((page) => {
+            const part = input.model === "sonnet" ? "K25-925" : "K25-9250";
+            return `=== Page ${page} ===\n부품 번호 ${part}, 1200개`;
+          })
+          .join("\n"),
+        durationMs: 1,
+      },
+    }));
+    const result = await readPdfWithDesktopAi(file, () => {}, { openRenderer: renderer.open });
+    expect(readPdf.mock.calls.map(([input]) => [input.model, numbers(input)])).toEqual([
+      ["haiku", [1, 2]],
+      ["sonnet", [2]],
+    ]);
+    if (result.ok) expect(result.transcript.endsWith("K25-925, 1200개")).toBe(true);
+  });
+
+  it("accepts a left-out page header or a number inside a figure", () => {
+    expect(hasMisreadNumber("2026 운영체제 3강 4096바이트", "4096바이트")).toBe(false);
+    expect(hasMisreadNumber("4,096바이트", "4096바이트 [그림: 512에서 시작]")).toBe(false);
   });
 
   it("keeps Haiku's text when most pages miss an odd text layer", async () => {

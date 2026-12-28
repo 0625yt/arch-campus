@@ -137,6 +137,8 @@ test("집중 타이머를 일시정지하고 공부 메모를 직접 완료로 �
     true,
   );
   await page.goto("/dashboard/study/plans");
+  // React swaps the loading screen for the page on a timer, which the paused clock holds back.
+  await page.clock.runFor(1000);
   await page.getByRole("button", { name: "집중 시작" }).first().click();
   const focus = page.getByRole("region", { name: "집중 공부" });
   await focus.getByRole("button", { name: "타이머 시작" }).click();
@@ -160,6 +162,8 @@ test("타이머 만료가 작업을 자동 완료하지 않는다", async ({ pag
     true,
   );
   await page.goto("/dashboard/study/plans");
+  // React swaps the loading screen for the page on a timer, which the paused clock holds back.
+  await page.clock.runFor(1000);
   await page.getByRole("button", { name: "집중 시작" }).first().click();
   await page.getByRole("button", { name: "타이머 시작" }).click();
   await page.clock.fastForward(16 * 60 * 1000);

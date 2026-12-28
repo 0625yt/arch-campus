@@ -64,13 +64,12 @@ export const metadata: Metadata = {
  * - 확대 제한을 두지 않아 필요한 사용자가 핀치 줌을 사용할 수 있게 함.
  * - viewportFit=cover: iOS 노치·홈 인디케이터 영역까지 사용. safe-area-inset-* CSS로 안전 영역 확보.
  *   (이 옵션 없으면 env(safe-area-inset-*) 값이 0 — 모바일 nav가 노치에 가림)
- * - themeColor: 모바일 상단 상태바 색상. surface-canvas와 일치.
+ * - 상단 상태바 색(theme-color)은 화면 모드에 따라 달라서 themeBootstrap이 넣는다.
  */
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#fafafa",
 };
 
 /**
@@ -81,6 +80,9 @@ export const viewport: Viewport = {
  * data-theme="dark"는 globals.css의 html[data-theme="dark"] 블록을 활성화.
  * 무지정이면 :root 라이트 토큰 그대로.
  *
+ * Without a stored choice the device setting decides, also when it changes while the page is open.
+ * lib/theme.ts announces a new choice with the arch-theme event; only this script applies it.
+ *
  * data-opening: the app was just opened (home screen or PC app, not a browser tab), so the
  * student's pal shows first (components/pal/opening.tsx). Session storage starts empty each time
  * the app is opened, so moving between screens or reloading does not bring it back.
@@ -89,8 +91,24 @@ export const viewport: Viewport = {
 const themeBootstrap = `
 (function() {
   try {
-    var t = localStorage.getItem('arch-theme');
-    if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+    var root = document.documentElement;
+    var device = matchMedia('(prefers-color-scheme: dark)');
+    var bar = document.head.appendChild(document.createElement('meta'));
+    var choice = null;
+    bar.name = 'theme-color';
+    var apply = function () {
+      var dark = choice === 'dark' || (choice !== 'light' && device.matches);
+      if (dark) root.setAttribute('data-theme', 'dark');
+      else root.removeAttribute('data-theme');
+      bar.content = dark ? '#0f1115' : '#fafafa';
+    };
+    try { choice = localStorage.getItem('arch-theme'); } catch (e) {}
+    apply();
+    device.addEventListener('change', apply);
+    addEventListener('arch-theme', function (event) { choice = event.detail; apply(); });
+    addEventListener('storage', function (event) {
+      if (event.key === 'arch-theme') { choice = event.newValue; apply(); }
+    });
   } catch (e) {}
   try {
     var app = window.archDesktop || navigator.standalone ||

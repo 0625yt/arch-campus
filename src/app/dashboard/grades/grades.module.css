@@ -182,7 +182,9 @@
 .goalPanel input,
 .goalPanel textarea,
 .addForm input,
-.addForm select {
+.addForm select,
+.scoreRows input,
+.scoreTarget input {
   width: 100%;
   min-height: 50px;
   padding: 0 16px;
@@ -219,7 +221,9 @@
 .termPicker select:focus-visible,
 .field select:focus-visible,
 .goalPanel :is(input, textarea):focus-visible,
-.addForm :is(input, select):focus-visible {
+.addForm :is(input, select):focus-visible,
+.scoreRows input:focus-visible,
+.scoreTarget input:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
@@ -295,6 +299,75 @@
 .formError {
   color: var(--color-urgent-strong);
   font-size: 14px;
+}
+
+.scoreCourse {
+  margin-top: 14px;
+}
+.scoreRows {
+  margin-top: 6px;
+  list-style: "";
+}
+.scoreRows li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px;
+  align-items: end;
+  gap: 8px;
+  padding: 14px 0;
+  border-top: 1px solid var(--color-rule);
+}
+.scoreRows li:first-child {
+  border-top: 0;
+}
+.scoreName {
+  grid-column: 1 / -1;
+}
+.scoreRows label > span,
+.scoreTarget > span {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--color-sub);
+  font-size: 14px;
+  font-weight: 500;
+}
+.scoreRows button {
+  display: inline-flex;
+  width: 44px;
+  height: 50px;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-sub);
+}
+.scoreRows button:disabled {
+  opacity: 0.35;
+}
+.scoreActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.scoreActions > button:last-child {
+  min-height: 44px;
+  color: var(--color-sub);
+  font-size: 15px;
+  font-weight: 600;
+}
+.scoreTarget {
+  display: block;
+  max-width: 240px;
+  margin-top: 22px;
+}
+.scoreResult {
+  margin-top: 22px;
+  color: var(--color-fg);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.4;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 .empty {
@@ -407,6 +480,16 @@
   }
   .goalPanel > button {
     justify-self: end;
+  }
+  .scoreCourse {
+    max-width: 360px;
+  }
+  .scoreRows li {
+    grid-template-columns: minmax(0, 1fr) 140px 140px 44px;
+    gap: 12px;
+  }
+  .scoreName {
+    grid-column: auto;
   }
   .addForm {
     grid-template-columns: 1.4fr 1fr 120px;

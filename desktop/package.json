@@ -27,6 +27,7 @@
       "package.json"
     ],
     "mac": {
+      "icon": "build/icon-mac.png",
       "category": "public.app-category.education",
       "target": [
         "dmg",
@@ -43,6 +44,7 @@
       "artifactName": "arch-campus-mac-${arch}.${ext}"
     },
     "win": {
+      "icon": "build/icon-win.png",
       "target": [
         "nsis"
       ],
