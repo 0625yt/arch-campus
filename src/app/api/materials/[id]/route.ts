@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { ZodError, z } from "zod";
 import { pickRequestContext, recordAudit } from "@/lib/audit";
 import { tryGetOwnerId } from "@/lib/auth";
-import { isLectureMaterial } from "@/lib/data/lecture-recordings";
+import { findLectureByMaterial, isLectureMaterial } from "@/lib/data/lecture-recordings";
 import { LECTURE_TITLE_MAX } from "@/lib/lecture-recording";
 import { forgetExtractions } from "@/lib/parsers/cache";
 import { logServerError } from "@/lib/server-log";
@@ -176,6 +176,15 @@ export async function DELETE(
   }
 
   const admin = getAdminSupabase();
+
+  // Without a course, this copy is the only way back to the recording it came from.
+  const lecture = await findLectureByMaterial(ownerId, id);
+  if (lecture && !lecture.courseId) {
+    return NextResponse.json(
+      { ok: false, error: "과목으로 옮긴 뒤 강의 녹음에서 지워 주세요." },
+      { status: 409 },
+    );
+  }
 
   // Storage path 미리 조회 — DB 지운 다음엔 못 찾음
   const { data: row, error: fetchErr } = await admin

@@ -572,8 +572,12 @@ function plausibleDate(date: string, recordedAt?: string): string {
 }
 
 /** Numbers and exam names that tell two notices apart, such as "과제 2" and "과제 3". */
-function noticeMarks(title: string): string {
-  return (title.match(/\d+|중간|기말|퀴즈|쪽지/g) ?? []).join(" ");
+function noticeMarks(title: string): string[] {
+  const named = title
+    // A range or a day describes the notice; it does not name it.
+    .replace(/\d+\s*[~-]\s*\d+\s*(?:장|쪽|주차?|과|단원)?/g, " ")
+    .replace(/\d+\s*(?:장|쪽|주차?|과|단원|월|일|시|분)/g, " ");
+  return named.match(/\d+|중간|기말|퀴즈|쪽지/g) ?? [];
 }
 
 /** Seconds within which an undated remark still belongs to the dated notice beside it. */
@@ -582,11 +586,20 @@ const NOTICE_NEAR_SECONDS = 180;
 function isSameNotice(a: LectureAnnouncement, b: LectureAnnouncement): boolean {
   if (a.kind !== b.kind) return false;
   const [markA, markB] = [noticeMarks(a.title), noticeMarks(b.title)];
-  if (markA && markB && markA !== markB) return false;
-  const name = (title: string) => title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-  const sameName = name(a.title) === name(b.title);
-  if (a.date && b.date) return a.date === b.date && (sameName || a.kind === "exam");
-  return sameName || Math.abs(a.at - b.at) <= NOTICE_NEAR_SECONDS;
+  const within = (part: string[], whole: string[]) => part.every((mark) => whole.includes(mark));
+  if (!within(markA, markB) && !within(markB, markA)) return false;
+  const [nameA, nameB] = [a.title, b.title].map((title) =>
+    title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""),
+  );
+  if (a.date && b.date) return a.date === b.date && (nameA === nameB || a.kind === "exam");
+  if (nameA === nameB) return true;
+  // Being close in time is not enough: a make-up class often follows a cancelled one.
+  const alike =
+    a.kind === "exam" ||
+    nameA.includes(nameB) ||
+    nameB.includes(nameA) ||
+    (markA.length > 0 && markA.join() === markB.join());
+  return alike && Math.abs(a.at - b.at) <= NOTICE_NEAR_SECONDS;
 }
 
 /** One entry per exam or assignment: the AI sometimes lists its date and its scope separately. */
@@ -724,10 +737,11 @@ export function mergeLectureNotes(parts: LectureNotes[]): LectureNotes {
       parts.map((part) => part.reviewQuestions),
       NOTE_LIMITS.reviewQuestions,
     ),
-    announcements: joinNotices(parts.flatMap((part) => part.announcements ?? [])).slice(
-      0,
-      NOTE_LIMITS.announcements,
-    ),
+    // Over the limit, a notice with a day matters more than one without.
+    announcements: joinNotices(parts.flatMap((part) => part.announcements ?? []))
+      .sort((a, b) => Number(!a.date) - Number(!b.date))
+      .slice(0, NOTE_LIMITS.announcements)
+      .sort((a, b) => a.at - b.at),
     droppedItems: parts.reduce((sum, part) => sum + part.droppedItems, 0),
   };
 }

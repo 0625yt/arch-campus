@@ -193,14 +193,17 @@ export function MaterialActionsMenu({
               }}
             />
           )}
-          <MenuItem
-            label="삭제"
-            destructive
-            onClick={() => {
-              setOpen(false);
-              setConfirmDelete(true);
-            }}
-          />
+          {/* Outside a course this copy is the only way back to the recording. */}
+          {isLecture && !currentCourseId ? null : (
+            <MenuItem
+              label="삭제"
+              destructive
+              onClick={() => {
+                setOpen(false);
+                setConfirmDelete(true);
+              }}
+            />
+          )}
         </div>
       )}
 

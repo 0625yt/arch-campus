@@ -347,7 +347,13 @@ export function LectureRecorder({
 
   /** Files and pasted text carry no class date, and "next Tuesday" depends on it. */
   function changeClassDay(day: string) {
-    if (!pending || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day > kstDateKey(new Date())) return;
+    if (
+      !pending ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+      day < "2000" ||
+      day > kstDateKey(new Date())
+    )
+      return;
     const startedAt = kstDateKeyToIso(day, kstTimeLabel(pending.startedAt));
     if (title === defaultTitle(courseName, pending.startedAt)) {
       setTitle(defaultTitle(courseName, startedAt));
@@ -504,7 +510,8 @@ export function LectureRecorder({
               type="date"
               required
               max={kstDateKey(new Date())}
-              value={kstDateKey(pending.startedAt)}
+              // Uncontrolled: a half-typed year must not be rewritten under the student.
+              defaultValue={kstDateKey(pending.startedAt)}
               onChange={(e) => changeClassDay(e.target.value)}
               className={`${form.field} mt-2.5`}
             />

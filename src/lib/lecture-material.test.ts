@@ -89,6 +89,16 @@ it("keeps one notice for one exam or assignment", () => {
   // Different work stays apart, even when it was announced together or is due together.
   expect(joinNotices([dated, notice({ at: 340, title: "과제 3" })])).toHaveLength(2);
   expect(joinNotices([dated, notice({ title: "독후감", date: dated.date })])).toHaveLength(2);
+  const cancelled = notice({ kind: "etc", title: "휴강", date: "2025-11-03" });
+  expect(joinNotices([cancelled, notice({ kind: "etc", title: "보강", at: 30 })])).toHaveLength(2);
+  expect(joinNotices([dated, notice({ title: "팀 보고서", at: 400 })])).toHaveLength(2);
+  // A range in the title is not a second exam.
+  expect(
+    joinNotices([
+      notice({ ...exam, title: "중간고사" }),
+      notice({ ...exam, title: "중간고사 1~5장", at: 900 }),
+    ]),
+  ).toHaveLength(1);
   expect(
     joinNotices([
       notice({ ...exam, title: "중간고사" }),
