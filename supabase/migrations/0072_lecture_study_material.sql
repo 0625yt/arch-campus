@@ -5,6 +5,9 @@
 -- 2) 0065의 남은 틈: 함수가 받아쓰는 도중 강제로 꺼지면 예약한 분이 8분 뒤 사라졌다. 이제 그
 --    녹음은 다시 시도하거나 지울 때까지 이번 달 사용량으로 센다. 다시 시도하면 자기 몫은
 --    빼고 세므로 학생이 두 번 내지 않는다. 비용이 끝없이 늘지 않게 세 번 꺼지면 멈춘다.
+--    이미 generations에 청구분을 남긴 실행은 예약으로 다시 세지 않는다.
+-- 3) delete_lecture_recording: 처리권 확인, 녹음 삭제, 받아쓰기 자료 삭제를 한 트랜잭션에서 한다.
+--    거절된 삭제가 자료에 달린 질문 대화를 먼저 지우는 일이 없게 한다.
 
 alter table public.lecture_recordings
   add column material_id uuid references public.materials(id) on delete set null,
@@ -44,6 +47,17 @@ as $$
         -- Running now, or killed mid-call this month: the provider may have billed it.
         and r.processing_started_at >= least(p_stale_before, p_month_start)
         and r.id is distinct from p_exclude_recording
+        -- A run that already logged its bill is in the sum above.
+        and not exists (
+          select 1
+          from public.generations g
+          where g.owner_id = r.owner_id
+            and g.tool = 'lecture-transcribe'
+            and g.created_at >= r.processing_started_at
+            and g.payload->>'recordingId' = r.id::text
+            and jsonb_typeof(g.payload->'billedSeconds') = 'number'
+            and (g.payload->>'billedSeconds')::numeric > 0
+        )
     ), 0);
 $$;
 
@@ -128,6 +142,62 @@ begin
 end;
 $$;
 
+create function public.delete_lecture_recording(
+  p_owner_id uuid,
+  p_recording_id uuid,
+  p_stale_before timestamptz
+)
+returns table (
+  result text,
+  was_transcribing boolean,
+  duration_seconds integer,
+  processing_started_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_row public.lecture_recordings%rowtype;
+begin
+  if auth.role() <> 'service_role' then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+
+  -- A claim on this recording waits for this lock, or is seen here as a live run.
+  select * into v_row
+  from public.lecture_recordings r
+  where r.id = p_recording_id and r.owner_id = p_owner_id
+  for update;
+
+  if not found then
+    return query select 'missing'::text, false, null::integer, null::timestamptz;
+    return;
+  end if;
+  if v_row.status = 'processing' and v_row.processing_started_at >= p_stale_before then
+    return query select 'busy'::text, false, null::integer, null::timestamptz;
+    return;
+  end if;
+
+  delete from public.lecture_recordings r where r.id = v_row.id;
+  delete from public.materials m
+  where m.id = v_row.material_id and m.owner_id = p_owner_id;
+
+  return query select
+    'deleted'::text,
+    v_row.status = 'processing' and v_row.stage is not distinct from 'transcribing',
+    v_row.duration_seconds,
+    v_row.processing_started_at;
+end;
+$$;
+
+revoke all on function public.delete_lecture_recording(uuid, uuid, timestamptz)
+  from public, anon, authenticated;
+grant execute on function public.delete_lecture_recording(uuid, uuid, timestamptz)
+  to service_role;
+
+comment on function public.delete_lecture_recording(uuid, uuid, timestamptz) is
+  'service_role 전용. 처리 중이 아닌 녹음과 그 받아쓰기 자료를 함께 지운다.';
 comment on column public.lecture_recordings.material_id is
   '받아쓰기 글을 담은 자료. 문제·복습·AI 질문이 이 자료를 쓴다.';
 comment on column public.lecture_recordings.stalled_runs is

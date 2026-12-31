@@ -496,8 +496,54 @@ export async function syncLectureMaterial(ownerId: string, id: string): Promise<
   return (await getLectureRow(ownerId, id))?.material_id ?? null;
 }
 
+/**
+ * A recording whose course is gone is reached only through its copy in 과목 미분류, so one that
+ * lost its copy first (deleted by the student, then the course) gets it back.
+ */
+export async function restoreLectureCopies(ownerId: string): Promise<void> {
+  const { data } = await getAdminSupabase()
+    .from("lecture_recordings")
+    .select("id")
+    .eq("owner_id", ownerId)
+    .is("course_id", null)
+    .is("material_id", null)
+    .not("transcript", "is", null)
+    .limit(20);
+  await Promise.all(
+    (data ?? []).map((row) =>
+      syncLectureMaterial(ownerId, row.id).catch((e) =>
+        logServerError("[lecture] copy restore failed", e),
+      ),
+    ),
+  );
+}
+
+/** Deletes a recording and its transcript copy together, unless a run holds it. */
+export async function deleteLectureRecording(
+  ownerId: string,
+  id: string,
+): Promise<{
+  result: "deleted" | "missing" | "busy";
+  /** A transcription the platform killed, whose cost may still have to be logged. */
+  killedRun: { durationSeconds: number; startedAt: string | null } | null;
+}> {
+  const { data, error } = await getAdminSupabase().rpc("delete_lecture_recording", {
+    p_owner_id: ownerId,
+    p_recording_id: id,
+    p_stale_before: staleBefore(),
+  });
+  if (error) throw error;
+  const row = data[0];
+  return {
+    result: row.result,
+    killedRun: row.was_transcribing
+      ? { durationSeconds: row.duration_seconds ?? 0, startedAt: row.processing_started_at }
+      : null,
+  };
+}
+
 /** Removes the transcript copy with its AI chats. Questions made from it stay. */
-export async function deleteLectureMaterial(ownerId: string, materialId: string): Promise<void> {
+async function deleteLectureMaterial(ownerId: string, materialId: string): Promise<void> {
   const { error } = await getAdminSupabase()
     .from("materials")
     .delete()

@@ -2,11 +2,10 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getOwnerId, UnauthorizedError } from "@/lib/auth";
 import {
-  deleteLectureMaterial,
+  deleteLectureRecording,
   getLectureRecording,
   getLectureRow,
   isLectureProcessing,
-  LECTURE_STALE_MS,
   removeLectureAudio,
   syncLectureMaterial,
   updateLectureRow,
@@ -117,46 +116,25 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
       );
     }
   }
-  // The copy of the transcript goes first: a failure here keeps the lecture, so nothing is orphaned.
-  if (row.material_id) {
-    try {
-      await deleteLectureMaterial(ownerId, row.material_id);
-    } catch (e) {
-      logServerError("[lecture] material delete failed", e);
-      return NextResponse.json({ ok: false, error: "녹음을 지우지 못했어요." }, { status: 500 });
-    }
-  }
-  // Re-check in the delete itself: a claim that landed after the read must keep its row.
-  const staleBefore = new Date(Date.now() - LECTURE_STALE_MS).toISOString();
-  const { data, error } = await getAdminSupabase()
-    .from("lecture_recordings")
-    .delete()
-    .eq("owner_id", ownerId)
-    .eq("id", id.data)
-    .or(`status.neq.processing,processing_started_at.lt."${staleBefore}"`)
-    .select("id, status, stage, duration_seconds, material_id, processing_started_at");
-  if (error)
+  const removed = await deleteLectureRecording(ownerId, id.data).catch((e) => {
+    logServerError("[lecture] delete failed", e);
+    return null;
+  });
+  if (!removed)
     return NextResponse.json({ ok: false, error: "녹음을 지우지 못했어요." }, { status: 500 });
-  const removed = data[0];
-  if (!removed) {
+  if (removed.result === "busy") {
     return NextResponse.json(
       { ok: false, error: "정리가 막 시작됐어요. 끝난 뒤에 다시 지워 주세요." },
       { status: 409 },
     );
   }
-  // Set only when another request linked a new copy after the one above was deleted.
-  if (removed.material_id) {
-    await deleteLectureMaterial(ownerId, removed.material_id).catch((e) =>
-      logServerError("[lecture] late material delete failed", e),
-    );
-  }
-  if (removed.status === "processing" && removed.stage === "transcribing") {
+  if (removed.killedRun) {
     await logKilledTranscription({
       ownerId,
-      recordingId: removed.id,
-      durationSeconds: removed.duration_seconds,
+      recordingId: id.data,
+      durationSeconds: removed.killedRun.durationSeconds,
       keepMinutes: true,
-      startedAt: removed.processing_started_at,
+      startedAt: removed.killedRun.startedAt,
     });
   }
   return NextResponse.json({ ok: true });

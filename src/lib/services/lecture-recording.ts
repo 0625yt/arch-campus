@@ -102,8 +102,8 @@ async function logGeneration(opts: {
     payload: opts.payload,
     ...(opts.createdAt ? { created_at: opts.createdAt } : {}),
   };
-  // This row is what the monthly minutes count, so a fallback row keeps billedSeconds.
-  await logGenerationUsage(row, { keepPayloadKeys: ["billedSeconds"] });
+  // The monthly minutes are counted from this row, so a fallback row keeps what they read.
+  await logGenerationUsage(row, { keepPayloadKeys: ["billedSeconds", "recordingId"] });
   return { costUsd: opts.costUsd };
 }
 
@@ -117,15 +117,28 @@ function userMessage(error: unknown): string {
  * A run the platform killed mid-transcription never logged its cost, but Google may have
  * billed it. Logged when the run is replaced (its minutes move to the new run) or when the
  * recording is deleted (`keepMinutes`, so deleting does not give the minutes back).
+ * A run that logged its bill before it was killed is left alone.
  */
 export async function logKilledTranscription(opts: {
   ownerId: string;
   recordingId: string;
   durationSeconds: number;
   keepMinutes: boolean;
-  /** When the run began, so its minutes stay in the month they were used. */
+  /** When the run began: finds its own bill, and keeps its minutes in the month they were used. */
   startedAt?: string | null;
 }): Promise<void> {
+  if (opts.startedAt) {
+    const { data } = await getAdminSupabase()
+      .from("generations")
+      .select("id")
+      .eq("owner_id", opts.ownerId)
+      .eq("tool", "lecture-transcribe")
+      .eq("payload->>recordingId", opts.recordingId)
+      .gt("payload->billedSeconds", 0)
+      .gte("created_at", opts.startedAt)
+      .limit(1);
+    if (data?.length) return;
+  }
   const modelId = getAudioModelIdFor("lecture-transcribe");
   const audioTokens = audioInputTokens(opts.durationSeconds);
   const usage = {

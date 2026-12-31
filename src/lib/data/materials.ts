@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { CourseGrade, SemesterTerm } from "@/lib/academic";
 import { type CoreSummaryT, readCoreSummary } from "@/lib/core-summary";
+import { restoreLectureCopies } from "@/lib/data/lecture-recordings";
 import { LECTURE_MATERIAL_MIME } from "@/lib/lecture-material";
 import { SummarizeOutput, type SummarizeOutputT } from "@/lib/schemas";
 import type { StudyPeriod } from "@/lib/study-period";
@@ -197,6 +198,7 @@ export async function listOrphanMaterials(opts: {
 }): Promise<MaterialListItem[]> {
   const admin = getAdminSupabase();
   const offset = opts.offset ?? 0;
+  if (offset === 0) await restoreLectureCopies(opts.ownerId);
   const { data, error } = await admin
     .from("materials")
     .select("id, title, type, page_count, uploaded_at, summary_payload, course_id, mime_type")

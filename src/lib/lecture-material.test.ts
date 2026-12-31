@@ -105,4 +105,23 @@ it("keeps one notice for one exam or assignment", () => {
       notice({ kind: "exam", title: "기말고사", at: 20 }),
     ]),
   ).toHaveLength(2);
+  // Two exams on one day both stay: their names or their times tell them apart.
+  expect(
+    joinNotices([
+      notice({ ...exam, title: "이론 시험" }),
+      notice({ ...exam, title: "실습 시험", at: 5 }),
+    ]),
+  ).toHaveLength(2);
+  expect(
+    joinNotices([
+      notice({ ...exam, title: "중간고사", time: "09:00" }),
+      notice({ ...exam, title: "중간고사", time: "14:00", at: 5 }),
+    ]),
+  ).toHaveLength(2);
+  expect(
+    joinNotices([
+      notice({ ...exam, title: "자료구조 중간고사", time: "09:00" }),
+      notice({ ...exam, title: "금요일 시험 3장까지", at: 5 }),
+    ]),
+  ).toHaveLength(1);
 });

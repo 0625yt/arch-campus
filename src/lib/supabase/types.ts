@@ -311,6 +311,15 @@ export interface Database {
         };
         Returns: number;
       };
+      delete_lecture_recording: {
+        Args: { p_owner_id: string; p_recording_id: string; p_stale_before: string };
+        Returns: Array<{
+          result: "deleted" | "missing" | "busy";
+          was_transcribing: boolean;
+          duration_seconds: number | null;
+          processing_started_at: string | null;
+        }>;
+      };
       claim_lecture_transcription: {
         Args: {
           p_owner_id: string;

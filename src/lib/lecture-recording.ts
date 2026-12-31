@@ -580,11 +580,36 @@ function noticeMarks(title: string): string[] {
   return named.match(/\d+|중간|기말|퀴즈|쪽지/g) ?? [];
 }
 
+/** What is left of an exam title without the words any exam notice can have: "실습 시험" → "실습". */
+function examSubject(title: string): string {
+  return title
+    .replace(/\d+\s*(?:[~-]\s*\d+\s*)?(?:장|쪽|주차?|과|단원|월|일|시|분|차)?/g, "")
+    .replace(
+      /중간|기말|시험|고사|범위|일정|날짜|시간|장소|안내|공지|까지|부터|[월화수목금토일]요일/g,
+      "",
+    )
+    .replace(/[^\p{L}]/gu, "")
+    .toLowerCase();
+}
+
+/** Two exams on one day, such as "이론 시험" at 9:00 and "실습 시험" at 14:00. */
+function areDifferentExams(a: LectureAnnouncement, b: LectureAnnouncement): boolean {
+  if (a.date && a.date === b.date && a.time && b.time && a.time !== b.time) return true;
+  const [subjectA, subjectB] = [examSubject(a.title), examSubject(b.title)];
+  return (
+    subjectA !== "" &&
+    subjectB !== "" &&
+    !subjectA.includes(subjectB) &&
+    !subjectB.includes(subjectA)
+  );
+}
+
 /** Seconds within which an undated remark still belongs to the dated notice beside it. */
 const NOTICE_NEAR_SECONDS = 180;
 
 function isSameNotice(a: LectureAnnouncement, b: LectureAnnouncement): boolean {
   if (a.kind !== b.kind) return false;
+  if (a.kind === "exam" && areDifferentExams(a, b)) return false;
   const [markA, markB] = [noticeMarks(a.title), noticeMarks(b.title)];
   const within = (part: string[], whole: string[]) => part.every((mark) => whole.includes(mark));
   if (!within(markA, markB) && !within(markB, markA)) return false;

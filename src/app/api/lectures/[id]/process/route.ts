@@ -149,6 +149,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         recordingId: id.data,
         durationSeconds: row.duration_seconds,
         keepMinutes: false,
+        startedAt: row.processing_started_at,
       });
     }
   }
