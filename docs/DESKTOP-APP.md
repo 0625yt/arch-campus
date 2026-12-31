@@ -119,7 +119,7 @@ GitHub Actions의 **Desktop release** 워크플로([desktop-release.yml](../.git
 
 설치형 앱에서 강의자료 PDF를 올릴 때 "만들 AI"가 내 Claude이고 Claude Code가 로그인돼 있으면(arch AI·ChatGPT·Gemini를 골랐거나 기출이면 서버가 읽는다), 서버 OCR 대신 학생 PC의 Claude가 PDF를 읽는다(서버 원가 절감. 원가 계산은 `docs/research/2026-12-11-plan-cost.md`, PR #57).
 
-- 웹([desktop-pdf-read.ts](../src/lib/desktop-pdf-read.ts))이 `archDesktop.capabilities`에 `read-pdf`가 있는지 보고, 쪽수를 세어(60쪽까지) 각 쪽을 브라우저 pdf.js로 긴 변 768px JPEG로 만들고 빈 여백을 잘라낸 뒤([desktop-pdf-render.ts](../src/lib/desktop-pdf-render.ts)) 10장씩 `ai.readPdf({pages, model: "haiku"})`를 부른다. 쪽 헤더가 빠졌거나 두 번 나왔거나 `[unreadable]`이 있거나, PDF 글자층(무료)과 비교해 서로 다른 한글 음절의 90% 미만이나 두 글자 이상 한국어 낱말의 85% 미만만 옮겨진 쪽은 Sonnet으로 한 번 더 읽는다. 4쪽 이상 자료에서 절반 넘는 쪽이 글자층과 어긋나면 글자층 쪽이 이상한 것으로 보고 Haiku 결과를 그대로 쓴다(서버가 빠진 원문을 덧붙인다). Sonnet이 그 쪽을 빠뜨리면 Haiku 결과를 쓰고, 헤더가 빠진 쪽이 끝까지 남으면 서버로 넘긴다. 앱은 모델을 `haiku`·`sonnet`만 받는다. 업로드 전에 읽으므로 중간에 창을 닫아도 반쯤 등록된 자료가 남지 않는다.
+- 웹([desktop-pdf-read.ts](../src/lib/desktop-pdf-read.ts))이 `archDesktop.capabilities`에 `read-pdf`가 있는지 보고, 쪽수를 세어(60쪽까지) 각 쪽을 브라우저 pdf.js로 긴 변 768px JPEG로 만들고 빈 여백을 잘라낸 뒤([desktop-pdf-render.ts](../src/lib/desktop-pdf-render.ts)) 10장씩 `ai.readPdf({pages, model: "haiku"})`를 부른다. 답에서 통째로 빠진 쪽은 Haiku에게 한 번 더 맡긴다. 그래도 헤더가 없거나 두 번 나왔거나 `[unreadable]`이 있거나, 글자층의 세 자리 이상 숫자가 다른 숫자로 바뀌었거나(예: 925를 9250으로), PDF 글자층(무료)과 비교해 서로 다른 한글 음절의 90% 미만이나 두 글자 이상 한국어 낱말의 85% 미만만 옮겨진 쪽은 Sonnet으로 한 번 더 읽는다. 4쪽 이상 자료에서 절반 넘는 쪽이 글자층과 어긋나면 글자층 쪽이 이상한 것으로 보고 Haiku 결과를 그대로 쓴다(서버가 빠진 원문을 덧붙인다). Sonnet이 그 쪽을 빠뜨리면 Haiku 결과를 쓰고, 헤더가 빠진 쪽이 끝까지 남으면 서버로 넘긴다. 앱은 모델을 `haiku`·`sonnet`만 받는다. 업로드 전에 읽으므로 중간에 창을 닫아도 반쯤 등록된 자료가 남지 않는다.
 - 왜 Haiku인가(2026-12-11 Mac 실측, 이산수학 PDF, API 요금 환산): Haiku+768px는 1쪽 0.39원(슬라이드, 여백 자르기)·0.92원(스캔 교재)·1.0원(답안지)으로 Sonnet+768px(7.7·13.5·17.3원)의 15~20분의 1이고, Sonnet 결과와 유사도 0.96~0.98(Sonnet끼리 두 번 돌려도 0.987), 계산·답·수식 내용이 같았다. 차이는 대부분 표기법($K_7$ 대 K7). 20쪽씩 묶으면 품질이 떨어졌고(0.945), 무료 OCR(macOS Vision)만으로는 수식이 깨졌고(0.79~0.91), 무료 OCR 글자를 같이 주거나 틀린 줄만 고치게 하면 오히려 비싸거나 나빠졌다. 구독 사용량이 같은 비율로 줄어드는지는 아직 재지 않았다.
 - 왜 이미지인가(2026-12-11 Mac 실측, Sonnet, 이산수학 PDF): 1쪽 비용이 PDF 10쪽씩 15.4원(슬라이드)·21.4원(스캔 교재)에서 768px 이미지+짧은 규칙 7.7원·13.5원으로 줄었다(글자 98.9% 일치). PDF 20쪽씩은 6~12% 절감에 그쳤고, 글자층만 뽑기(마크다운)는 스캔본·수식·그림에서 못 썼고, 뽑은 글자를 AI로 정리하면 오히려 비쌌다. 비용 대부분이 출력이라 그림은 한 줄 설명, 반복 머리말·꼬리말은 뺀다. 서버는 받은 글에 PDF 글자층 단어가 90% 이상 들어 있으면 `[원문 텍스트 보강]`을 붙이지 않는다(머리말·쪽 번호를 뺀 만큼 중복이 붙지 않게, [pdf.ts](../src/lib/parsers/pdf.ts) `nativeTextCovered`). 또 Claude에게 PDF 쪽 범위(`pages`)를 주면 poppler의 pdftoppm이 필요해 대부분의 학생 PC에서 실패한다(오류 표시 없이 "읽지 못했다"고 답함).
 - 앱([claude-runner.cjs](../desktop/src/claude-runner.cjs) `runPdfRead`)은 빈 임시 폴더에 `page-N.jpg`만 두고 `--tools Read --permission-mode dontAsk`로 실행한다. 작업 폴더 안 읽기는 승인이 필요 없고 밖은 승인이 필요한데, dontAsk가 승인을 모두 거절하므로 그 이미지 말고는 읽을 수 없다. `--allowedTools Read`는 넣지 않는다(경로 없는 허용 규칙은 모든 경로 읽기를 승인한다). JPEG가 아니거나 4MB를 넘는 이미지, 잘못된 쪽 번호는 실행 전에 거절한다.
@@ -128,13 +128,22 @@ GitHub Actions의 **Desktop release** 워크플로([desktop-release.yml](../.git
 - 옛 앱(0.1.7 이하)은 `capabilities`에 `read-pdf`가 없어 그대로 서버가 읽는다. 새 앱 버전 배포 후에 동작한다.
 - 아이패드·휴대폰은 Claude Code를 설치할 수 없어 서버가 읽는다. 같은 계정의 PC 앱이 켜져 있으면 그 PC가 대신 읽는 중계는 2단계로 검토한다.
 
+## 다음 버전(0.1.8) 준비 상태
+
+코드는 `main`에 있고 게시만 남았다. 게시하면 학생 앱에 바로 자동 업데이트되므로, 아래 첫 항목의 답을 받은 뒤 Actions의 "Desktop release"를 `0.1.8`로 실행한다.
+
+- 게시 전 법무 확인: 강의자료 PDF가 학생 본인의 Claude 계정으로 전달되는 것(교수 저작물).
+- 0.1.7 이후 바뀐 것: 강의자료 PDF를 내 Claude로 읽기(#58), Windows 삭제 때 `archcampus://` 등록 정리(#59), 앱 아이콘(그동안 Electron 기본 아이콘이었음, `scripts/arch/pal-icons.mjs`가 만든다).
+
+- 12월 28일 실제 확인(Mac, 만든 한국어 자료): 글자층 없는 스캔 모양 5쪽은 12초에 글·수식·표 3개가 원본과 같았고, 40쪽 글 PDF는 101초에 39쪽이 같았다. 한 쪽은 숫자를 잘못 옮겼고(925를 9250으로) 한 번은 9쪽을 빠뜨려, 위 숫자 대조와 Haiku 재요청을 넣었다. `dist:mac` 빌드도 통과했다. 설치된 앱 화면에서 누르는 전체 과정과 Windows는 아직이다.
+
 ## 출시 전 남은 일
 
 - Windows 실기기 확인: `claude.cmd`(npm 설치)일 때 실행·취소·시간 초과가 맞게 동작하는지.
 
 - 사업자등록 → Anthropic Commercial Terms 동의(Console 조직).
 - 코드 서명: Mac은 Apple Developer ID 서명·공증, Windows는 코드 서명 인증서. 서명 없이 배포하면 설치 때 경고가 뜬다.
-- 앱 아이콘. 서명 후에는 자동 업데이트를 electron-updater로 바꿀지 다시 판단.
+- 서명 후에는 자동 업데이트를 electron-updater로 바꿀지 다시 판단.
 - 결과 저장: 자료 화면의 요약·일반 문제·질문과 업로드 뒤 첫 요약은 내 AI로 만들고 계정에 저장한다([아래](#내-ai-결과-저장)). 설정 화면의 붙여 넣기 칸 결과만 저장하지 않는다.
 - 실기기에서 `ai.generate`로 세 AI를 끝까지 돌려 보기, 긴 요약의 출력 길이 확인.
 - [운영 랜딩](https://archcampus.kr/)의 설치 링크와 첫 실행 안내를 따라 Mac·Windows에서 실제 설치와 첫 실행을 확인한다.

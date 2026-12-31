@@ -300,8 +300,8 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
       : chunkSizes.map(() => quizInput);
   const allowOcrFuzzyEvidence = usableMaterials.some(isOcrLikeMaterial);
 
-  // 각 청크에 +2 여유분을 줘서 drop 흡수. 모든 청크는 자료 전체를 보고 만들되,
-  // 청크 인덱스로 출제 영역을 분담하라는 힌트만 줌 (자료 앞부분/중간/뒷부분).
+  // 각 청크에 +2 여유분을 줘서 drop 흡수. 쪽이 충분한 자료는 청크마다 다른 쪽을 보고,
+  // 짧은 자료나 범위를 정한 요청은 모두 같은 본문을 보고 영역 힌트로 나눈다.
   // 첫 청크가 실패해도 다른 청크 결과는 살림.
   const stopGeneration = new AbortController();
   const results = await Promise.all(
@@ -333,7 +333,7 @@ export async function runQuizGeneration(input: QuizGenerateInput): Promise<QuizG
           tool: "quiz",
           rulePrompt,
           responseSchema: QuizGenerationSchema,
-          dynamicContext: `${chunkContext}\n이 호출은 자료의 한 출제 구간을 담당합니다. 제공된 본문에서만 문항을 만드세요. 다른 구간은 별도 호출로 처리합니다.`,
+          dynamicContext: `${chunkContext}\n이 호출은 자료의 한 출제 구간을 담당합니다. 제공된 본문에서만 문항을 만드세요. 다른 구간은 별도 호출로 처리합니다. 여기 없는 내용이 자료의 다른 구간에 있을 수 있으니 "자료에 없다"거나 "자료에서 다루지 않는다"고 쓰지 마세요.`,
           userInput: regionInputs[idx],
           maxTokens: 12288,
           effort: "low",

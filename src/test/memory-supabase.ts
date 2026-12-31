@@ -126,6 +126,10 @@ export function createMemorySupabase(seed: Record<string, Row[]> = {}) {
         filters.push((row) => (row[column] ?? null) === value);
         return chain;
       },
+      lt(column: string, value: string) {
+        filters.push((row) => String(row[column]) < value);
+        return chain;
+      },
       lte(column: string, value: string) {
         filters.push((row) => String(row[column]) <= value);
         return chain;

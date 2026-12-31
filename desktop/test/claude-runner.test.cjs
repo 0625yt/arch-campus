@@ -130,7 +130,8 @@ test("reads sign-in state from claude auth status", async () => {
 test("reports not installed when claude is nowhere", async () => {
   const status = await getStatus({
     platform: "linux",
-    home: "/nonexistent-home",
+    // The real list has fixed paths such as /opt/homebrew/bin/claude that may exist here.
+    candidates: ["/nonexistent-home/.local/bin/claude"],
     env: { SHELL: "/nonexistent/sh" },
   });
   assert.deepEqual(status, { installed: false });

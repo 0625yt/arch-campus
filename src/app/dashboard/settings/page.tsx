@@ -20,6 +20,7 @@ import { DesktopAi } from "./desktop-ai";
 import { LocalChatGptSettings } from "./local-chatgpt-settings";
 import { PlanUsage } from "./plan-usage";
 import { PushSettings } from "./push-settings";
+import { ThemeSettings } from "./theme-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -27,20 +28,14 @@ export default async function SettingsPage() {
   const ownerId = await tryGetOwnerId();
   if (!ownerId) redirect("/login");
 
-  let usage: Awaited<ReturnType<typeof getMonthlyAiUsage>> | null = null;
-  try {
-    usage = await getMonthlyAiUsage({ ownerId });
-  } catch {
-    usage = null;
-  }
-
-  const [profile, stored, day] = await Promise.all([
+  const [usage, profile, stored, day, planUsage] = await Promise.all([
+    getMonthlyAiUsage({ ownerId }).catch(() => null),
     getProfile(ownerId),
     getPal(ownerId),
     getPalDay(ownerId),
+    planLimitsEnforced() ? loadPlanUsage(ownerId) : null,
   ]);
   const pal = stored ?? DEFAULT_PAL;
-  const planUsage = planLimitsEnforced() ? await loadPlanUsage(ownerId) : null;
 
   return (
     <AppleShell width="narrow">
@@ -119,6 +114,7 @@ export default async function SettingsPage() {
       <AiConnections />
       {localChatGptEnabled() && <LocalChatGptSettings ownerId={ownerId} />}
       <PushSettings />
+      <ThemeSettings />
 
       <section className={`${styles.section} fade-up fade-up-3`}>
         <h2 className={styles.title}>계정과 데이터</h2>
