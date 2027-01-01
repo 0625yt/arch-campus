@@ -76,7 +76,10 @@ test("랜딩의 고정 스크롤 장면과 실제 화면 모음은 세 기기에
     const s = document.getElementById("story");
     if (s) window.scrollTo(0, s.offsetTop + (s.offsetHeight - window.innerHeight) * 0.9);
   });
-  await expect(lastStep).toHaveAttribute("aria-current", "step");
+  // The list on a computer, the names on the blocks on a phone.
+  await expect(
+    lastStep.and(story.locator('[aria-current="step"], [aria-pressed="true"]')).first(),
+  ).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
   const highlights = page.locator("#highlights");
