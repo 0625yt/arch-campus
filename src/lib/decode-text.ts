@@ -13,8 +13,10 @@ export function decodeKoreanText(bytes: ArrayBuffer | Uint8Array): string {
   } catch {}
   try {
     return new TextDecoder("euc-kr", { fatal: true }).decode(bytes);
-  } catch {
-    // A mostly fine UTF-8 file with one damaged byte stays readable.
-    return new TextDecoder("utf-8").decode(bytes);
-  }
+  } catch {}
+  // A damaged or cut-off file: keep UTF-8 when most of its non-English letters survive.
+  const utf8 = new TextDecoder("utf-8").decode(bytes);
+  const broken = utf8.match(/\uFFFD/g)?.length ?? 0;
+  const whole = (utf8.match(/[^\0-\x7F]/g)?.length ?? 0) - broken;
+  return whole >= broken ? utf8 : new TextDecoder("euc-kr").decode(bytes);
 }

@@ -556,6 +556,20 @@ export async function confirmTimetable(input: {
     for (const event of data ?? []) oldEventIds.add(event.id);
   }
 
+  // Every read happens before the first write, so a failed one leaves nothing half saved.
+  // Inserting after a failed read would also leave the student with the same course twice.
+  const { data: sameName, error: sameNameError } = await admin
+    .from("courses")
+    .select("id, name, credits")
+    .eq("owner_id", input.ownerId)
+    .eq("term_start", semester.termStart)
+    .in("name", [...new Set(courses.map((course) => course.name))]);
+  if (sameNameError) {
+    logServerError("[timetable] course lookup failed", sameNameError.message);
+    return { ok: false, error: "강의를 저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
+  }
+  const existingByName = new Map(sameName.map((course) => [course.name, course]));
+
   let insertedCourses = 0;
   const eventRows: Array<{
     owner_id: string;
@@ -585,7 +599,11 @@ export async function confirmTimetable(input: {
         semesterYear,
         semesterTerm,
         credits: c.credits ?? null,
+        existing: existingByName.get(c.name),
       });
+      if (!existingByName.has(c.name)) {
+        existingByName.set(c.name, { id: courseId, name: c.name, credits: c.credits ?? 3 });
+      }
     } catch (error) {
       logServerError("[timetable] course upsert failed", error);
       return {
@@ -730,25 +748,12 @@ async function upsertCourse(opts: {
   semesterYear: number;
   semesterTerm: "spring" | "summer" | "fall" | "winter";
   credits: number | null;
+  existing: { id: string; credits: number | null } | undefined;
 }): Promise<string> {
   const admin = getAdminSupabase();
+  const { existing } = opts;
 
-  const { data: existing, error: lookupError } = await admin
-    .from("courses")
-    .select("id, credits")
-    .eq("owner_id", opts.ownerId)
-    .eq("name", opts.name)
-    .eq("term_start", opts.termStart)
-    .maybeSingle();
-  // Inserting after a failed read would leave the student with the same course twice.
-  if (lookupError) {
-    logServerError("[timetable] course lookup failed", lookupError.message);
-    throw new Error("강의를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.", {
-      cause: lookupError,
-    });
-  }
-
-  if (existing?.id) {
+  if (existing) {
     const { error } = await admin
       .from("courses")
       .update({

@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({
   deleted: [] as string[],
   scheduleCleared: false,
+  lookupFails: false,
+  writes: 0,
 }));
 
 vi.mock("@/lib/supabase/admin", () => {
@@ -17,14 +19,17 @@ vi.mock("@/lib/supabase/admin", () => {
   function from(table: string) {
     let op = "select";
     let ids: string[] = [];
+    let byName = false;
     const chain = {
       select: () => chain,
       insert: () => {
         op = "insert";
+        h.writes++;
         return chain;
       },
       update: () => {
         if (table === "courses") op = "update";
+        h.writes++;
         return chain;
       },
       delete: () => {
@@ -34,6 +39,7 @@ vi.mock("@/lib/supabase/admin", () => {
       eq: () => chain,
       in: (column: string, values: string[]) => {
         ids = values;
+        byName = column === "name";
         if (column === "id" && op === "delete") h.deleted.push(...values);
         return chain;
       },
@@ -41,6 +47,7 @@ vi.mock("@/lib/supabase/admin", () => {
       single: async () => ({ data: { id: "math" }, error: null }),
       // biome-ignore lint/suspicious/noThenProperty: stands in for the thenable query builder
       then: (resolve: (value: unknown) => void) => {
+        if (byName && h.lookupFails) return resolve({ data: null, error: { message: "lost" } });
         if (op === "update" && ids.length > 0) h.scheduleCleared = true;
         const data =
           op === "insert"
@@ -79,5 +86,26 @@ describe("confirmTimetable add mode", () => {
     expect(result.ok).toBe(true);
     expect(h.deleted).toEqual(["math-old"]);
     expect(h.scheduleCleared).toBe(false);
+  });
+
+  it("saves nothing when the courses cannot be looked up", async () => {
+    h.lookupFails = true;
+    h.writes = 0;
+    const slot = { weekday: "MON" as const, startTime: "09:00", endTime: "10:00", location: null };
+    const course = { professor: null, location: null, credits: null, slots: [slot] };
+    const result = await confirmTimetable({
+      ownerId: "o",
+      mode: "add",
+      sourceMaterialId: null,
+      termYear: 2026,
+      termLabel: "2학기",
+      courses: [
+        { ...course, name: "수학" },
+        { ...course, name: "영어" },
+      ],
+    });
+    h.lookupFails = false;
+    expect(result.ok).toBe(false);
+    expect(h.writes).toBe(0);
   });
 });

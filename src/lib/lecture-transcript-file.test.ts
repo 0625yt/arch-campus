@@ -139,6 +139,59 @@ describe("parseTranscriptFile", () => {
     expect(text).not.toMatch(/\d{3}/);
   });
 
+  it.each<[string[], string[]]>([
+    [
+      ["번호 010-1234", "-5678. 990230-1234567입니다"],
+      ["번호 [masked-phone]", ". [masked-rrn]입니다"],
+    ],
+    [
+      ["번호 010-1234", "-5678 1. 010-9876-5432입니다"],
+      ["번호 [masked-phone]", "1. [masked-phone]입니다"],
+    ],
+    [
+      ["연락처 010-1234-5678.", "123@example.com으로"],
+      ["연락처 [masked-phone].", "[masked-email]으로"],
+    ],
+    [
+      ["전화 010-1234", "-5678. 010-2222", "-3333입니다"],
+      ["전화 [masked-phone]", ". [masked-phone]", "입니다"],
+    ],
+    [
+      ["전화 010-12", "34-56", "78입니다"],
+      ["전화 [masked-phone]", "입니다"],
+    ],
+    [
+      ["연도 2026", "2027", "123쪽입니다"],
+      ["연도 2026", "2027", "123쪽입니다"],
+    ],
+    [
+      ["학번 2027123456", "3번"],
+      ["학번 [masked-studentid]", "3번"],
+    ],
+    [
+      ["2진수 010", "1011", "0101 더하기"],
+      ["2진수 010", "1011", "0101 더하기"],
+    ],
+    [
+      ["번호 010-1234", "-5678 10:30 시작"],
+      ["번호 [masked-phone]", "10:30 시작"],
+    ],
+    [
+      ["번호 010-1234", "-5678 1,000,000원"],
+      ["번호 [masked-phone]", "1,000,000원"],
+    ],
+    [
+      ["예제 1.", "010-1234-5678입니다"],
+      ["예제 1.", "[masked-phone]입니다"],
+    ],
+  ])("takes only the number out of %j", (pieces, expected) => {
+    const out = normalizeUploadedTranscript(
+      pieces.map((text, i) => ({ start: i * 5, text })),
+      maskPersonalInfo,
+    );
+    expect(out?.map((s) => s.text)).toEqual(expected);
+  });
+
   it("leaves years, pages and counts next to each other alone", () => {
     const pieces = ["이 책은 2024", "133쪽을 보세요. 답은 12", "3번이에요"];
     const out = normalizeUploadedTranscript(

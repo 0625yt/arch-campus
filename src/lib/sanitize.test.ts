@@ -37,6 +37,10 @@ describe("maskPersonalInfo", () => {
     expect(maskPersonalInfo("2진수 010 1011 0101 더하기")).toBe("2진수 010 1011 0101 더하기");
   });
 
+  it("masks an address that holds a phone number as one", () => {
+    expect(maskPersonalInfo("메일 hong.010.1234.5678@example.com")).toBe("메일 [masked-email]");
+  });
+
   it("masks email", () => {
     expect(maskPersonalInfo("contact: a@b.co.kr")).toContain("[masked-email]");
   });
