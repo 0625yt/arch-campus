@@ -125,6 +125,11 @@
   color: var(--color-sub);
   line-height: 17px;
 }
+[data-tight] .name {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
 .free {
   color: var(--color-sub);
   font-size: 13px;
@@ -286,6 +291,9 @@
 }
 /* Shorter still: the time left stands beside the name instead of under it. */
 @media (max-width: 767px) and (max-height: 720px) {
+  .stage {
+    height: max(calc(var(--rows) * 30px), calc(100dvh - 480px));
+  }
   .say {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

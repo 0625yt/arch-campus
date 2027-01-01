@@ -33,6 +33,14 @@
   opacity: 0;
   white-space: nowrap;
 }
+.labels > li:not([data-at="side"]) {
+  width: max-content;
+  /* A word is never cut to make it fit. */
+  min-width: min-content;
+  text-align: center;
+  white-space: normal;
+  word-break: keep-all;
+}
 .stage[data-state="ready"] .labels > li {
   opacity: 1;
   transition: opacity 260ms 200ms;

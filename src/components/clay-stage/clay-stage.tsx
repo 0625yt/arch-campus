@@ -14,6 +14,10 @@ import styles from "./clay-stage.module.css";
 import type { ClayEngine, Spot } from "./engine";
 import { type ClayScene, spaceOut } from "./scene";
 
+/** Height two lines of a name need, and how far apart two names of one row may stand, in px. */
+const TWO_LINES = 35;
+const SAME_ROW = 34;
+
 export interface ClayLabel {
   /** The block it stands beside, or the tower it stands above (below, for a sculpture). */
   id: string;
@@ -72,9 +76,12 @@ export function ClayStage({
     const place = (side: Map<string, Spot>, top: Map<string, Spot>) => {
       const all = latest.current.labels;
       const beside = all.filter((item) => item.at === "side" && side.has(item.id));
+      const room = (box.clientHeight - 36) / Math.max(1, beside.length - 1);
+      // Too low for two lines each: the time moves behind the name.
+      box.toggleAttribute("data-tight", room < TWO_LINES);
       const high = spaceOut(
         beside.map((item) => side.get(item.id)?.y ?? 0),
-        Math.min(44, (box.clientHeight - 36) / Math.max(1, beside.length - 1)),
+        Math.min(44, room),
         18,
         box.clientHeight - 18,
       );
@@ -89,6 +96,14 @@ export function ClayStage({
         const node = names.current.get(item.id);
         const spot = top.get(item.id);
         if (!node || !spot) continue;
+        // A name may be as wide as the way to the next tower in its row, then it wraps.
+        let way = Infinity;
+        for (const other of all) {
+          const place = other.at === item.at && other !== item && top.get(other.id);
+          if (place && Math.abs(place.y - spot.y) < SAME_ROW)
+            way = Math.min(way, Math.abs(place.x - spot.x));
+        }
+        node.style.maxWidth = way < Infinity ? `${Math.max(40, way - 4).toFixed(0)}px` : "";
         const half = node.offsetWidth / 2;
         const x = Math.min(box.clientWidth - half, Math.max(half, spot.x));
         node.style.transform = `translate(${x.toFixed(1)}px, ${spot.y.toFixed(1)}px) translate(-50%, ${item.at === "top" ? "-100%" : "0"})`;
@@ -163,7 +178,7 @@ export function ClayStage({
 
   // The list has no picture to stand in, so the names leave their places.
   useLayoutEffect(() => {
-    if (state === "flat") for (const node of names.current.values()) node.style.transform = "";
+    if (state === "flat") for (const node of names.current.values()) node.removeAttribute("style");
   }, [state]);
 
   const toneOf = (id: string) => {

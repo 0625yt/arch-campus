@@ -71,6 +71,10 @@ export interface StageHooks {
   onLost: () => void;
 }
 
+/** This many frames in a row this late, and the picture stops gliding. */
+const LATE_MS = 140;
+const LATE_FRAMES = 4;
+
 /** Clay slabs under one soft light. It draws only while something moves. */
 export class ClayEngine {
   private gl: WebGLRenderer;
@@ -87,6 +91,8 @@ export class ClayEngine {
   private height = 0;
   private frame = 0;
   private started = false;
+  /** The device cannot keep up: every change is drawn once, in its place. */
+  private slow = false;
   private startAt = 0;
   private turn = 0;
   private turnSpeed = 0;
@@ -102,6 +108,10 @@ export class ClayEngine {
   ) {
     const gl = new WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.gl = gl;
+    // Without a graphics card each frame takes the page's own time, so nothing glides there.
+    const info = gl.getContext().getExtension("WEBGL_debug_renderer_info");
+    const card = info && gl.getContext().getParameter(info.UNMASKED_RENDERER_WEBGL);
+    this.slow = /swiftshader|llvmpipe|software|basic render/i.test(String(card));
     gl.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     gl.shadowMap.enabled = true;
     gl.shadowMap.type = VSMShadowMap;
@@ -177,7 +187,7 @@ export class ClayEngine {
         const dx = e.clientX - press.x;
         if (!press.moved && Math.hypot(dx, e.clientY - press.y) < 7) return;
         press.moved = true;
-        if (this.still) return;
+        if (this.still || this.slow) return;
         this.turn = press.from + clamp(dx * 0.008, -1.2, 1.2);
         this.run();
       },
@@ -250,7 +260,8 @@ export class ClayEngine {
     if (this.started) return;
     this.started = true;
     this.startAt = performance.now();
-    if (!fall || this.still) for (const spring of this.springs.values()) settle(spring);
+    if (!fall || this.still || this.slow)
+      for (const spring of this.springs.values()) settle(spring);
     this.run();
   }
 
@@ -317,7 +328,7 @@ export class ClayEngine {
 
   private run() {
     if (!this.started) return;
-    if (this.still) {
+    if (this.still || this.slow) {
       for (const spring of this.springs.values()) settle(spring);
       this.turn = 0;
       this.turnSpeed = 0;
@@ -327,7 +338,15 @@ export class ClayEngine {
     }
     if (this.frame) return;
     let last = performance.now();
+    let late = 0;
     const step = (now: number) => {
+      late = now - last > LATE_MS ? late + 1 : 0;
+      if (late >= LATE_FRAMES) {
+        this.slow = true;
+        this.frame = 0;
+        this.run();
+        return;
+      }
       const dt = Math.min(0.032, Math.max(0, now - last) / 1000) / 2;
       last = now;
       let busy = this.press?.moved ?? false;

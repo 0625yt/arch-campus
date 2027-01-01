@@ -4,7 +4,7 @@
 }
 .picture {
   width: auto;
-  height: clamp(250px, calc(100dvh - 560px + (var(--rows) - 1) * 90px), 440px);
+  height: clamp(190px + var(--rows) * 38px, calc(100dvh - 560px + (var(--rows) - 1) * 90px), 440px);
   margin: 0 -20px;
 }
 /* Long names take a second line; the towers stand in two depths, so neighbours do not touch. */
@@ -16,7 +16,7 @@
   text-align: center;
   white-space: normal;
   word-break: keep-all;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .head {
   display: flex;
@@ -139,5 +139,26 @@
   }
   .count b {
     font-size: 64px;
+  }
+}
+/* A short phone: the next step's button still clears the menu. */
+@media (max-width: 767px) and (max-height: 740px) {
+  .name {
+    font-size: 13px;
+    line-height: 16px;
+  }
+  .say h3 {
+    font-size: 24px;
+    line-height: 34px;
+  }
+  .say p {
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .steps {
+    margin-top: 8px;
+  }
+  .actions {
+    margin-top: 10px;
   }
 }
