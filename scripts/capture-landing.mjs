@@ -1,4 +1,5 @@
-// Re-captures the app pictures of the landing page (public/landing/<screen>-<phone|wide>-<theme>.webp).
+// A new look needs a new folder: browsers and the image server keep old pictures by address.
+// Re-captures the app pictures of the landing page (public/landing/blocks/<screen>-<phone|wide>-<theme>.webp).
 // Home, study, review and tools come from the preview routes, which use example data and need no login:
 //   npm run dev -- --port 3010
 //   node scripts/capture-landing.mjs [baseUrl] [storageState.json]
@@ -9,7 +10,7 @@ import sharp from "sharp"; // Comes with Next.js.
 
 const base = process.argv[2] ?? "http://localhost:3010";
 const storageState = process.argv[3];
-const out = new URL("../public/landing/", import.meta.url);
+const out = new URL("../public/landing/blocks/", import.meta.url);
 
 /** The Wednesday that the landing page's own tower shows too (src/app/landing/hero-day.tsx). */
 const MORNING = "2026-10-14T08:20:00+09:00";

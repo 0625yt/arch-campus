@@ -74,7 +74,10 @@ test("랜딩의 고정 스크롤 장면과 실제 화면 모음은 세 기기에
   const lastStep = story.getByRole("button", { name: /잊을 때쯤 다시 나와요/ });
   await page.evaluate(() => {
     const s = document.getElementById("story");
-    if (s) window.scrollTo(0, s.offsetTop + (s.offsetHeight - window.innerHeight) * 0.9);
+    if (!s) return;
+    // A glide still under way would carry the next jump past its section.
+    const top = s.offsetTop + (s.offsetHeight - window.innerHeight) * 0.9;
+    window.scrollTo({ top, behavior: "instant" });
   });
   // The list on a computer, the names on the blocks on a phone.
   await expect(
@@ -83,7 +86,10 @@ test("랜딩의 고정 스크롤 장면과 실제 화면 모음은 세 기기에
   await expectNoHorizontalOverflow(page);
 
   const highlights = page.locator("#highlights");
-  await highlights.scrollIntoViewIfNeeded();
+  // Where the "실제 화면" link of the top bar lands, clear of that bar.
+  await highlights.evaluate((section) =>
+    section.scrollIntoView({ block: "start", behavior: "instant" }),
+  );
   await expect(highlights.getByRole("img", { name: /강의자료 요약과 문제 만들기/ })).toBeAttached();
   await expectNoHorizontalOverflow(page);
 
