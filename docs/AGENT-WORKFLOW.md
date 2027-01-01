@@ -47,13 +47,13 @@
 새 task마다 통과:
 
 - [ ] [docs/PRODUCT.md](PRODUCT.md) §2 MVP 범위 안인가? — NO면 사용자 확인
-- [ ] 새 도구라면 [docs/ARCHITECTURE.md §2 4-Layer](ARCHITECTURE.md#2-4-layer-패턴--새-도구-추가-시-그대로-복제) 모두 손댈 준비됐나?
+- [ ] 새 도구라면 [docs/ARCHITECTURE.md §2](ARCHITECTURE.md#2-새-생성-기능의-구성)의 5곳을 모두 손댈 준비됐나?
 - [ ] DB 스키마 변경 있다면 마이그레이션 SQL 파일도 만들고 사용자에게 실행 안내?
-- [ ] 새 라우트에서 `getAdminSupabase()` 쓰면 [ARCHITECTURE.md §4-1](ARCHITECTURE.md#4-1-service-role-사용-체크리스트-신규-라우트마다) 4개 가드 다 박혔나? (RLS 우회 → 가드 빠지면 데이터 노출)
+- [ ] 새 라우트에서 `getAdminSupabase()` 쓰면 [ARCHITECTURE.md §4](ARCHITECTURE.md#4-사용자-격리와-입력-검증)의 가드를 모두 넣었나? (RLS 우회 → 가드 빠지면 데이터 노출)
 - [ ] AI 호출이면 모델 라우팅(CLAUDE.md §1) 맞나? Sonnet 남발 X
 - [ ] 위저드라면 "치팅 도구"로 안 보이나? (§4)
 - [ ] 끝나고 `npm run dev` 골든패스 돌릴 건가? (CONVENTIONS.md)
-- [ ] UI 작업이면 [디자인 검증 워크플로](ARCHITECTURE.md#10-디자인-검증-워크플로-ui-작업-끝낼-때마다) 거칠 건가?
+- [ ] UI 작업이면 [디자인 검증 워크플로](design/DESIGN.md#13-8-검증-워크플로--새-페이지-끝낼-때마다) 거칠 건가?
 - [ ] 큰 변경(>200줄, 새 라우트, 새 위저드)이면 끝난 후 `code-reviewer` 서브에이전트 호출할 건가?
 - [ ] 외부 영향 작업(배포·API·파서)이면 §7 (검증 없이 끝 X) 통과했나?
 
