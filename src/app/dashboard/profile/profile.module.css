@@ -36,8 +36,8 @@
   min-height: 54px;
   margin-top: 22px;
   padding: 0 30px;
-  border-radius: 20px;
-  background: linear-gradient(var(--fill), color-mix(in oklab, var(--fill), black 7%));
+  border-radius: 999px;
+  background: var(--fill);
   color: var(--ink);
   font-size: 17px;
   font-weight: 650;
@@ -258,7 +258,7 @@
 }
 .save {
   min-width: 84px;
-  background: linear-gradient(var(--fill), color-mix(in oklab, var(--fill), black 7%));
+  background: var(--fill);
   color: var(--ink);
   font-size: 16px;
   font-weight: 650;

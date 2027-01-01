@@ -2632,7 +2632,7 @@ function EventDetailPanel({
         {event.kind === "class" && event.courseId && (
           <Link
             href={`/dashboard/study/${encodeURIComponent(event.courseId)}/lectures`}
-            className="mt-4 inline-flex min-h-11 items-center gap-1.5 self-start rounded-[16px] bg-action px-4 text-sm wght-500 text-on-action transition-opacity hover:opacity-90"
+            className="mt-4 inline-flex min-h-11 items-center gap-1.5 self-start rounded-full bg-action px-4 text-sm wght-500 text-on-action transition-opacity hover:opacity-90"
           >
             <Mic size={15} aria-hidden /> 이 수업 녹음 올리기
           </Link>
@@ -3891,7 +3891,7 @@ function EventCreateForm({
             <button
               type="submit"
               disabled={busy || !title.trim()}
-              className="min-h-11 rounded-[16px] bg-action px-4 py-1.5 text-[15px] wght-620 text-on-action transition-opacity hover:opacity-90 disabled:opacity-40"
+              className="min-h-11 rounded-full bg-action px-4 py-1.5 text-[15px] wght-620 text-on-action transition-opacity hover:opacity-90 disabled:opacity-40"
               style={{ letterSpacing: "-0.012em" }}
             >
               {busy ? "추가 중…" : "추가"}

@@ -101,7 +101,7 @@ export function ConfirmDialog({
             className={
               destructive
                 ? "inline-flex min-h-[44px] items-center justify-center rounded-[16px] bg-[color-mix(in_srgb,var(--color-apple-coral)_86%,#2a2a2a)] px-5 text-[15px] wght-620 text-white transition-all disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:transform-none"
-                : "inline-flex min-h-[44px] items-center justify-center rounded-[16px] bg-action px-5 text-[15px] wght-620 text-on-action transition-all disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:transform-none"
+                : "inline-flex min-h-[44px] items-center justify-center rounded-full bg-action px-5 text-[15px] wght-620 text-on-action transition-all disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:transform-none"
             }
           >
             {busy ? "진행 중…" : confirmLabel}

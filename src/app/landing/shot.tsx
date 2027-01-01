@@ -16,7 +16,7 @@ export function Shot({
   wide?: boolean;
   sizes: string;
 }) {
-  const size = wide ? { width: 2560, height: 1452 } : { width: 780, height: 1688 };
+  const size = wide ? { width: 2560, height: 1260 } : { width: 780, height: 1688 };
   const src = (theme: "light" | "dark") =>
     `/landing/${name}-${wide ? "wide" : "phone"}-${theme}.webp`;
   return (

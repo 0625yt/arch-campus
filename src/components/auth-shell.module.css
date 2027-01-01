@@ -82,14 +82,9 @@
   composes: white from "./clay.module.css";
   font-weight: 580;
 }
-/* Fields are pressed into the same clay. */
 .form input:not([type="checkbox"]) {
   min-height: 56px;
-  border-radius: 22px;
-  box-shadow: inset 0 2px 5px rgb(20 24 40 / 0.07);
-}
-html[data-theme="dark"] .form input:not([type="checkbox"]) {
-  box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.35);
+  border-radius: 20px;
 }
 .or {
   margin: 14px 0;
@@ -155,7 +150,6 @@ html[data-theme="dark"] .form input:not([type="checkbox"]) {
   line-height: 21px;
   word-break: keep-all;
 }
-/* The box is a small well, and a tick drops a blue stone into it. */
 .agree input {
   display: grid;
   flex: none;
@@ -165,9 +159,7 @@ html[data-theme="dark"] .form input:not([type="checkbox"]) {
   border-radius: 10px;
   appearance: none;
   background: var(--color-tile);
-  box-shadow:
-    inset 0 2px 4px rgb(20 24 40 / 0.12),
-    inset 0 0 0 1px color-mix(in oklab, var(--color-fg), transparent 52%);
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--color-fg), transparent 52%);
 }
 .agree input::before {
   width: 26px;
@@ -175,10 +167,7 @@ html[data-theme="dark"] .form input:not([type="checkbox"]) {
   border-radius: 10px;
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m8 13.4 3.4 3.4L18.4 9.6'/%3E%3C/svg%3E"),
-    linear-gradient(#4a76e8, #3563df);
-  box-shadow:
-    inset 0 1.5px 2px rgb(255 255 255 / 0.45),
-    inset 0 -2px 3px rgb(6 24 74 / 0.16);
+    #3a69e4;
   content: "";
   opacity: 0;
   scale: 0.5;

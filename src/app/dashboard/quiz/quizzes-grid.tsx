@@ -180,7 +180,7 @@ function QuizCard({
         <div className="flex flex-wrap items-center gap-2 pb-4 pl-16 pr-4">
           <Link
             href={`/dashboard/quiz/${quiz.id}/wrong`}
-            className="inline-flex min-h-11 items-center rounded-[16px] bg-action px-4 text-[15px] wght-600 text-on-action"
+            className="inline-flex min-h-11 items-center rounded-full bg-action px-4 text-[15px] wght-600 text-on-action"
           >
             오답 {wrongCount}문제 복습
           </Link>

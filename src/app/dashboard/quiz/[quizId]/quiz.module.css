@@ -151,7 +151,7 @@ html[data-theme="dark"] .jump button[data-state="answered"] {
   min-height: 50px;
   min-width: 128px;
   padding-inline: 26px;
-  border-radius: 18px;
+  border-radius: 999px;
 }
 .main:disabled {
   background: color-mix(in oklab, var(--fill) 13%, var(--color-bg));

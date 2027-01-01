@@ -1,15 +1,7 @@
 import Link from "next/link";
 import { HourPiles } from "./hour-piles";
 import styles from "./landing.module.css";
-import {
-  ARCH_HOURS,
-  CHORES,
-  ESTIMATE_BASIS,
-  MANUAL_HOURS,
-  PLUS_ARCH_LABEL,
-  PRICE_LABEL,
-  SAVED_HOURS,
-} from "./offer";
+import { CHORES, ESTIMATE_BASIS, PLUS_ARCH_LABEL, PRICE_LABEL, SAVED_HOURS } from "./offer";
 
 /**
  * What a student does by hand with only an AI chat, against the same term in arch: two piles of

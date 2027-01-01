@@ -40,7 +40,7 @@ const dateFormat = new Intl.DateTimeFormat("ko-KR", {
 });
 
 const primaryAction =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-[16px] bg-action px-4 text-sm wght-620 text-on-action hover:opacity-90";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-action px-4 text-sm wght-620 text-on-action hover:opacity-90";
 const textAction =
   "inline-flex min-h-11 items-center gap-1.5 rounded-[16px] px-2 text-sm wght-560 text-fg-muted hover:bg-surface-strong hover:text-fg";
 
