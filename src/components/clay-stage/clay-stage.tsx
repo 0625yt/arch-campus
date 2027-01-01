@@ -161,6 +161,11 @@ export function ClayStage({
     };
   }, [life, fall]);
 
+  // The list has no picture to stand in, so the names leave their places.
+  useLayoutEffect(() => {
+    if (state === "flat") for (const node of names.current.values()) node.style.transform = "";
+  }, [state]);
+
   const toneOf = (id: string) => {
     for (const tower of scene.towers) {
       if (tower.id === id) return tower.tone ?? tower.blocks?.find((block) => block.tone)?.tone;

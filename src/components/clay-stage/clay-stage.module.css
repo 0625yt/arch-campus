@@ -72,8 +72,9 @@
 .stage[data-state="flat"] .labels {
   display: flex;
   position: static;
-  flex-direction: column-reverse;
+  flex-direction: column;
   gap: 6px;
+  padding: 10px 20px;
 }
 .stage[data-state="flat"] .labels > li {
   display: flex;
@@ -81,7 +82,6 @@
   align-items: center;
   gap: 12px;
   opacity: 1;
-  transform: none;
   white-space: normal;
 }
 .chip {

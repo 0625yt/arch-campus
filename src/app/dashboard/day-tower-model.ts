@@ -122,6 +122,6 @@ export function weekScene(week: Day[], minute: number): ClayScene {
   const tallest = Math.max(...towers.map((tower) => towerHeight(tower.blocks ?? [])));
   return {
     towers,
-    view: { tall: tallest + 4, wide: 18.6, y: tallest * 0.42, elevation: 0.44 },
+    view: { tall: tallest + 4, wide: 20.6, y: tallest * 0.42, elevation: 0.44 },
   };
 }
