@@ -2,21 +2,24 @@
 .page {
   color: var(--color-fg);
 }
-/* The arch stands alone on the page; everything about today is centred under it. */
+/* The tower of study steps, and under it what to do now. */
 .hero {
-  text-align: center;
+  min-width: 0;
 }
-.arch {
-  width: min(380px, 106%);
-  margin: -62px 50% -62px;
-  translate: -50%;
+.tower {
+  width: auto;
+  height: clamp(250px, calc(100dvh - 530px), 340px);
+  margin: 0 -20px;
+}
+.step {
+  font-size: 17px;
+  white-space: nowrap;
 }
 .hero h1 {
-  position: relative;
   font-size: 30px;
-  font-weight: 700;
-  letter-spacing: -0.05em;
-  line-height: 36px;
+  font-weight: 740;
+  letter-spacing: -0.055em;
+  line-height: 38px;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
@@ -32,38 +35,8 @@
   position: relative;
   margin-top: 4px;
 }
-.steps {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  max-width: 420px;
-  margin: 22px auto 26px;
-  padding: 0;
-  list-style: none;
-}
-.steps li {
-  color: var(--color-sub);
-  font-size: 17px;
-  font-weight: 500;
-  letter-spacing: -0.03em;
-  line-height: 24px;
-}
-.steps li[data-state="done"],
-.steps li[data-state="now"] {
-  color: var(--color-fg);
-  font-weight: 700;
-}
-.steps small {
-  display: block;
-  color: var(--color-sub);
-  font-size: 13px;
-  font-weight: 450;
-  font-variant-numeric: tabular-nums;
-  line-height: 18px;
-}
-.steps li[data-state="now"] small {
-  color: var(--color-accent);
-}
 .hero h2 {
+  margin-top: 18px;
   font-size: 18px;
   font-weight: 600;
   letter-spacing: -0.03em;
@@ -71,13 +44,11 @@
   word-break: keep-all;
 }
 .go {
-  min-width: 208px;
-  margin-top: 16px;
+  margin-top: 14px;
 }
 .shortcuts {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: 0 22px;
   margin-top: 10px;
 }
@@ -94,6 +65,12 @@
     align-items: start;
     gap: 56px;
     margin-top: 12px;
+  }
+}
+@media (min-width: 768px) {
+  .tower {
+    height: 380px;
+    margin: 0;
   }
 }
 .col {

@@ -611,7 +611,7 @@ export function LectureRecorder({
             className="relative grid place-items-center rounded-[80px] disabled:opacity-60"
           >
             <Image
-              src="/tools/record.webp"
+              src="/clay/tools/record.webp"
               alt=""
               width={240}
               height={240}
@@ -651,7 +651,7 @@ export function LectureRecorder({
       ) : (
         <div className="flex flex-col items-center pb-8 text-center sm:py-10">
           <Image
-            src="/tools/record.webp"
+            src="/clay/tools/record.webp"
             alt=""
             width={240}
             height={240}

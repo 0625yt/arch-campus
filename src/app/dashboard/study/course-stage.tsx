@@ -1,17 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import {
-  type CSSProperties,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-import { CourseArch } from "@/components/course-arch";
+import { type CSSProperties, type ReactNode, useState } from "react";
+import { type ClayLabel, ClayStage } from "@/components/clay-stage/clay-stage";
+import { shelfScene } from "@/components/clay-stage/scene";
+import { stackBlocks } from "@/components/clay-stage/stack";
 import ui from "@/components/group.module.css";
-import { archButton, archStage, archTone, shelfColumns } from "@/lib/course-arch";
+import { archButton, archStage, archTone } from "@/lib/course-arch";
 import { type CourseStepInput, deriveCourseSteps } from "@/lib/course-steps";
 import type { CourseListItem } from "@/lib/data/materials";
 import { CourseActionsMenu } from "./course-actions-menu";
@@ -25,80 +20,72 @@ export interface StageCourse {
   today: string | null;
 }
 
-/** One course at a time: its arch, its name and the next thing to do. Swipe or pick from the shelf. */
+/** Every course as a tower of its four study steps; the picked one says what comes next. */
 export function CourseStage({
   items,
   toolbar,
   empty,
 }: {
   items: StageCourse[];
-  /** Filters and search. They act on the shelf, so they sit right above it. */
+  /** Filters and search. They act on the towers, so they sit right above them. */
   toolbar: ReactNode;
-  /** Shown in place of the shelf when nothing matches. */
+  /** Shown in place of the towers when nothing matches. */
   empty: ReactNode;
 }) {
-  const trackRef = useRef<HTMLDivElement>(null);
-  const [current, setCurrent] = useState(0);
-  const order = items.map(({ course }) => course.id).join();
+  const [pick, setPick] = useState<string | null>(null);
+  const picked = items.find(({ course }) => course.id === pick) ?? items[0];
 
-  // A new order or filter starts from its first course.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reruns when the list changes
-  useEffect(() => {
-    trackRef.current?.scrollTo({ left: 0, behavior: "instant" });
-    setCurrent(0);
-  }, [order]);
-
-  const onScroll = useCallback(() => {
-    const track = trackRef.current;
-    if (track?.clientWidth) setCurrent(Math.round(track.scrollLeft / track.clientWidth));
-  }, []);
-
-  const show = (index: number) => {
-    const track = trackRef.current;
-    if (!track) return;
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    track.scrollTo({ left: index * track.clientWidth, behavior: still ? "instant" : "smooth" });
-  };
+  const scene = shelfScene(
+    items.map(({ course, progress }) => {
+      const tone = archTone(course.name, course.color);
+      const on = course.id === picked?.course.id;
+      return {
+        id: course.id,
+        tone,
+        blocks: stackBlocks(course.id, tone, archStage(course.id, progress)).map((block) => ({
+          ...block,
+          soft: on ? 0 : 0.34,
+        })),
+        on,
+      };
+    }),
+  );
+  const labels = items.map(
+    ({ course }): ClayLabel => ({
+      id: course.id,
+      at: "top",
+      on: course.id === picked?.course.id,
+      content: <span className={s.name}>{course.name}</span>,
+    }),
+  );
 
   return (
     <div className={s.stage}>
-      <div ref={trackRef} className={s.track} onScroll={onScroll} hidden={items.length === 0}>
-        {items.map((item, index) => (
-          <div key={item.course.id} className={s.slot}>
-            <Slide {...item} first={index === 0} />
-          </div>
-        ))}
-      </div>
       {toolbar}
-      {items.length === 0 && empty}
-      {items.length > 1 && (
-        <ul
-          className={s.shelf}
-          aria-label="과목 고르기"
-          style={{ "--per-row": shelfColumns(items.length) } as CSSProperties}
-        >
-          {items.map(({ course, progress }, index) => (
-            <li key={course.id}>
-              <button type="button" aria-pressed={index === current} onClick={() => show(index)}>
-                <CourseArch
-                  name={course.name}
-                  color={course.color}
-                  stage={archStage(course.id, progress)}
-                  small
-                  className={s.thumb}
-                />
-                {course.name}
-              </button>
-            </li>
-          ))}
-        </ul>
+      {picked ? (
+        <div className={s.layout}>
+          <ClayStage
+            className={s.picture}
+            style={{ "--rows": Math.ceil(items.length / 5) } as CSSProperties}
+            scene={scene}
+            labels={labels}
+            // Pressing a block of a tower picks its course.
+            onPick={(id) => setPick(id.split("/")[0])}
+            label="과목 고르기"
+          />
+          <Picked key={picked.course.id} {...picked} />
+        </div>
+      ) : (
+        empty
       )}
     </div>
   );
 }
 
-function Slide({ course, progress, today, first }: StageCourse & { first: boolean }) {
+function Picked({ course, progress, today }: StageCourse) {
   const flow = deriveCourseSteps(course.id, progress);
+  const done = archStage(course.id, progress);
+  const href = `/dashboard/study/${course.id}`;
   const props = {
     courseId: course.id,
     initialName: course.name,
@@ -108,31 +95,47 @@ function Slide({ course, progress, today, first }: StageCourse & { first: boolea
   };
   return (
     <CourseContextWrapper {...props}>
-      <article className={s.slide}>
-        <div className={s.menu}>
+      <article className={s.say}>
+        <div className={s.head}>
+          <h3>
+            <Link href={href}>{course.name}</Link>
+          </h3>
           <CourseActionsMenu {...props} />
         </div>
-        <Link href={`/dashboard/study/${course.id}`} className={s.link}>
-          <CourseArch
-            name={course.name}
-            color={course.color}
-            stage={archStage(course.id, progress)}
-            courseId={first ? course.id : undefined}
-            className={s.arch}
-          />
-          <h3>{course.name}</h3>
-          <p>
-            {today && <b>{today} 수업</b>}
-            <span>{flow.next}</span>
-          </p>
-        </Link>
-        <Link
-          href={flow.href}
-          className={`${ui.stone} ${s.go}`}
-          style={archButton(archTone(course.name, course.color)) as CSSProperties}
-        >
-          {flow.cta}
-        </Link>
+        <p>
+          {today && <b>{today} 수업</b>}
+          <span>{flow.next}</span>
+        </p>
+        <ol className={s.steps} aria-label={`${course.name} 공부 단계`}>
+          {flow.steps.map((step) => (
+            <li
+              key={step.label}
+              data-state={step.state}
+              aria-current={step.state === "now" ? "step" : undefined}
+            >
+              {step.label}
+              <span className="sr-only">{step.state === "done" ? ", 끝남" : ""}</span>
+              <small>{step.sub}</small>
+            </li>
+          ))}
+        </ol>
+        <div className={s.actions}>
+          <Link
+            href={flow.href}
+            className={ui.stone}
+            style={archButton(archTone(course.name, course.color)) as CSSProperties}
+          >
+            {flow.cta}
+          </Link>
+          {flow.href !== href && (
+            <Link href={href} className={ui.quiet}>
+              과목 열기
+            </Link>
+          )}
+          <span className={s.count}>
+            <b>{done}</b>/4단계
+          </span>
+        </div>
       </article>
     </CourseContextWrapper>
   );

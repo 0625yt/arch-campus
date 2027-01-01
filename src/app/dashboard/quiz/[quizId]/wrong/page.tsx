@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ExtractExamView } from "@/app/dashboard/study/[course]/[material]/extract-exam-view";
 import { AppleShell } from "@/components/apple-shell";
-import { CourseArch } from "@/components/course-arch";
+import { CourseStack } from "@/components/course-stack";
 import { BackLink } from "@/components/page-header";
 import plain from "@/components/plain.module.css";
 import { tryGetOwnerId } from "@/lib/auth";
@@ -94,7 +94,7 @@ function EmptyWrong({
 }) {
   return (
     <section className="px-2 pt-6 text-center fade-up">
-      <CourseArch tone="blue" stage={4} className="mx-auto w-[min(260px,68vw)]" />
+      <CourseStack tone="blue" stage={4} className="mx-auto w-[min(260px,68vw)]" />
       <h1 className="mt-4 text-[24px] wght-620 text-[var(--color-apple-ink)] sm:text-[28px]">
         남은 오답이 없어요
       </h1>

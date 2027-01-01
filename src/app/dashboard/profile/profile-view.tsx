@@ -1,7 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import { CourseArch } from "@/components/course-arch";
+import { CourseStack } from "@/components/course-stack";
 import { PalPicture } from "@/components/pal/pal-picture";
 import { type ArchStage, archButton } from "@/lib/course-arch";
 import { PAL_DAYS, type Pal, type PalDay } from "@/lib/pal";
@@ -64,11 +64,10 @@ export function ProfileView({
             <ul className={styles.arches}>
               {arches.map((arch) => (
                 <li key={arch.id}>
-                  <CourseArch
+                  <CourseStack
                     name={arch.name}
                     color={arch.color}
                     stage={arch.stage}
-                    small
                     className={styles.archPic}
                   />
                   <span className={styles.archName}>{arch.name}</span>

@@ -135,8 +135,8 @@
 }
 .nowArch {
   flex: none;
-  width: 230px;
-  margin: -48px -42px -40px -60px;
+  width: 158px;
+  margin: -12px -8px -8px -12px;
 }
 @media (max-width: 374px) {
   .nowHead h2 {
@@ -144,8 +144,7 @@
     line-height: 29px;
   }
   .nowArch {
-    width: 196px;
-    margin: -36px -36px -30px -56px;
+    width: 136px;
   }
 }
 .plan {

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { type CSSProperties, useMemo } from "react";
-import { CourseArch } from "@/components/course-arch";
+import { CourseStack } from "@/components/course-stack";
 import { Chevron, GlyphTile } from "@/components/group";
 import ui from "@/components/group.module.css";
 import { ReviewIcon } from "@/components/menu-icons";
@@ -96,12 +96,11 @@ export function NowCard(props: NowProps) {
             ))}
           </div>
         </div>
-        <CourseArch
+        <CourseStack
           name={course?.name}
           color={course?.color}
           tone={tone}
           stage={stage}
-          courseId={course?.id}
           className={styles.nowArch}
         />
       </div>

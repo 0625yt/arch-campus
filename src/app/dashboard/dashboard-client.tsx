@@ -12,8 +12,8 @@ import { kstDateKey } from "@/lib/kst";
 import type { MemorySummary } from "@/lib/memory-curve";
 import { buildTimetable } from "@/lib/timetable-grid";
 import { CourseSheet } from "./course-sheet";
-import { DayArch } from "./day-arch";
 import { DayFlow } from "./day-flow";
+import { DayTower } from "./day-tower";
 import { DeadlinesCard } from "./deadlines-card";
 import { EmptyTimetable } from "./empty-timetable";
 import styles from "./home.module.css";
@@ -24,7 +24,7 @@ import { NowCard } from "./now-card";
 import { QuickCapture } from "./quick-capture";
 
 /**
- * 대시보드 단일 타이머 — NowCard·DayFlow·DayArch가 같은 "지금"을 공유.
+ * 대시보드 단일 타이머 — NowCard·DayFlow·DayTower가 같은 "지금"을 공유.
  */
 function useNow(initialNow: string): Date {
   const [now, setNow] = useState(() => new Date(initialNow));
@@ -96,7 +96,7 @@ export function DashboardClient({
       <div className={styles.home}>
         <DayHeader now={now} timetableBelow={hasWeek && currentTerm} />
         {hasWeek && (
-          <DayArch
+          <DayTower
             courses={courses}
             events={weekEvents}
             now={now}

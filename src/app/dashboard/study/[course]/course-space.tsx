@@ -2,7 +2,6 @@ import { ClipboardList, Mic, PencilLine, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { AppleShell } from "@/components/apple-shell";
-import { CourseArch } from "@/components/course-arch";
 import ui from "@/components/group.module.css";
 import { BackLink } from "@/components/page-header";
 import { academicTermKey } from "@/lib/academic";
@@ -14,6 +13,7 @@ import { kstDateKey } from "@/lib/kst";
 import { matchesStudyPeriod, type StudyPeriodView, studyPeriodLabels } from "@/lib/study-period";
 import { scheduleSummary } from "@/lib/timetable-grid";
 import styles from "./course.module.css";
+import { CourseTower } from "./course-tower";
 import { MaterialsGrid } from "./materials-grid";
 import { UploadZone } from "./upload-zone";
 
@@ -124,6 +124,17 @@ function NowCard({
       ? academicTermKey(course.semesterYear, course.semesterTerm)
       : "personal";
   const reviewHref = `/dashboard/review?term=${reviewTerm}&course=${course.id}`;
+  // Where each of the four steps is done: material, summary, questions, review.
+  const stepHrefs = [
+    "#course-materials-title",
+    recentMaterial ? materialHref(recentMaterial.id) : "#upload-zone",
+    progress.quizzes > 0
+      ? `/dashboard/quiz?course=${course.id}`
+      : recentMaterial
+        ? `/dashboard/quiz?material=${recentMaterial.id}`
+        : "#upload-zone",
+    reviewHref,
+  ];
   const title = safety.nextCritical
     ? `${safety.nextCritical.title} 준비`
     : unreadMaterial
@@ -164,31 +175,23 @@ function NowCard({
 
   return (
     <section className={styles.hero} aria-label={`${course.name} 지금 할 것`}>
-      <CourseArch
-        name={course.name}
-        color={course.color}
-        stage={archStage(course.id, progress)}
+      <CourseTower
         courseId={course.id}
-        className={styles.arch}
+        name={course.name}
+        tone={archTone(course.name, course.color)}
+        stage={archStage(course.id, progress)}
+        steps={flow.steps.map((step, index) => ({
+          label: step.label,
+          state: step.state,
+          sub: step.sub,
+          href: stepHrefs[index],
+        }))}
       />
       <h1>{course.name}</h1>
       <p className={styles.place}>
         {course.category === "personal" ? "개인 공부" : (course.professor ?? "교수 정보 미등록")}
         {timeLine && `, ${timeLine}`}
       </p>
-      <ol className={styles.steps} aria-label={`${course.name} 공부 단계`}>
-        {flow.steps.map((step) => (
-          <li
-            key={step.label}
-            data-state={step.state}
-            aria-current={step.state === "now" ? "step" : undefined}
-          >
-            {step.label}
-            <span className="sr-only">{step.state === "done" ? ", 끝남" : ""}</span>
-            <small>{step.sub}</small>
-          </li>
-        ))}
-      </ol>
       <h2>{title}</h2>
       {(meta !== title || safety.risk === "danger") && (
         <p className={styles.reason}>

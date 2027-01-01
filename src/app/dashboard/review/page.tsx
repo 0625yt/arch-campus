@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { CSSProperties } from "react";
 import { AppleShell } from "@/components/apple-shell";
-import { CourseArch } from "@/components/course-arch";
+import { CourseStack } from "@/components/course-stack";
 import ui from "@/components/group.module.css";
 import { PageHeader, ReviewSectionTabs } from "@/components/page-header";
 import plain from "@/components/plain.module.css";
@@ -25,9 +25,11 @@ import { groupLoopByTopic, type LoopTopic } from "@/lib/wrong-loop";
 import { DailyReviewHero } from "./daily-review-hero";
 import styles from "./review.module.css";
 import { ReviewCourses } from "./review-courses";
-import { PILE_MAX } from "./review-pile";
 
 export const dynamic = "force-dynamic";
+
+/** Blocks the page can stack before the pile leaves the first screen. */
+const PILE_MAX = 6;
 
 const reviewPath = "/dashboard/review";
 const dateFormat = new Intl.DateTimeFormat("ko-KR", {
@@ -260,11 +262,10 @@ export default async function ReviewPage({
       />
 
       {hasItems && selected && (
-        <CourseArch
+        <CourseStack
           name={courseName(selected)}
           color={known.get(selected)?.color}
-          stage={4}
-          loose={folderToday > 0 || items.length > 0}
+          stage={folderToday > 0 || items.length > 0 ? "due" : 4}
           className={styles.arch}
         />
       )}
@@ -355,7 +356,7 @@ export default async function ReviewPage({
       )}
       {!hasItems && (
         <section className={styles.none}>
-          <CourseArch tone="orange" stage={0} className={styles.arch} />
+          <CourseStack tone="orange" stage={0} className={styles.arch} />
           <h2>{termKey ? "이 폴더에서 복습할 문제가 없어요" : "복습할 문제가 아직 없어요"}</h2>
           <p>문제를 풀고 틀린 문제가 생기면 여기에 모여요.</p>
           <Link

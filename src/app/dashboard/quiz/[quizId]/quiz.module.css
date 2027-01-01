@@ -165,8 +165,7 @@ html[data-theme="dark"] .jump button[data-state="answered"] {
   text-align: center;
 }
 .resultArch {
-  width: min(270px, 70vw);
-  margin-block: -6px -14px;
+  width: min(230px, 58vw);
 }
 .score {
   color: var(--color-fg);

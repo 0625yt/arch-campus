@@ -1,0 +1,106 @@
+/* The box decides the size; the picture and the names fill it, so nothing moves when it loads. */
+.stage {
+  position: relative;
+  width: 100%;
+  isolation: isolate;
+}
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  /* A sideways drag turns the blocks; up and down still scrolls the page. */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.stage[data-state="ready"] .canvas {
+  opacity: 1;
+}
+.poster {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.stage[data-state="ready"] .poster {
+  visibility: hidden;
+}
+.labels {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+.labels > li {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  white-space: nowrap;
+}
+.stage[data-state="ready"] .labels > li {
+  opacity: 1;
+  transition: opacity 260ms 200ms;
+}
+.labels > li > * {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-fg-muted);
+  font-size: 15px;
+  font-weight: 560;
+  letter-spacing: -0.03em;
+  line-height: 20px;
+}
+.labels > li > button {
+  min-height: 44px;
+  pointer-events: auto;
+}
+.labels > li[data-on] > * {
+  color: var(--color-fg);
+  font-weight: 720;
+}
+.labels small {
+  font-size: 13px;
+  font-weight: 480;
+  letter-spacing: -0.02em;
+}
+
+/* No WebGL: the same names, as a list. */
+.stage[data-state="flat"] {
+  height: auto;
+  aspect-ratio: auto;
+}
+.stage[data-state="flat"] :is(.canvas, .poster) {
+  display: none;
+}
+.stage[data-state="flat"] .labels {
+  display: flex;
+  position: static;
+  flex-direction: column-reverse;
+  gap: 6px;
+}
+.stage[data-state="flat"] .labels > li {
+  display: flex;
+  position: static;
+  align-items: center;
+  gap: 12px;
+  opacity: 1;
+  transform: none;
+  white-space: normal;
+}
+.chip {
+  flex: none;
+  width: 52px;
+  height: 36px;
+  border-radius: 13px;
+  background: var(--color-group);
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage[data-state="ready"] .labels > li {
+    transition: none;
+  }
+}
