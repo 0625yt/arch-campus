@@ -6,6 +6,8 @@ const h = vi.hoisted(() => ({
   lookupFails: false,
   added: 0,
   changed: 0,
+  deleteFails: false,
+  oldLeft: true,
 }));
 
 vi.mock("@/lib/supabase/admin", () => {
@@ -53,6 +55,14 @@ vi.mock("@/lib/supabase/admin", () => {
       // biome-ignore lint/suspicious/noThenProperty: stands in for the thenable query builder
       then: (resolve: (value: unknown) => void) => {
         if (op === "update" && ids.length > 0) h.scheduleCleared = true;
+        if (op === "delete" && h.deleteFails && ids.includes("math-old")) {
+          resolve({ data: null, error: { message: "lost" } });
+          return;
+        }
+        if (op === "select" && table === "events" && ids.includes("math-old")) {
+          resolve({ data: h.oldLeft ? [{ id: "math-old" }] : [], error: null });
+          return;
+        }
         const data =
           op === "insert"
             ? [{ id: "new" }]
@@ -116,6 +126,39 @@ describe("confirmTimetable add mode", () => {
     h.lookupFails = false;
     expect(result.ok).toBe(false);
     expect([h.added, h.changed, h.deleted]).toEqual([0, 0, []]);
+  });
+});
+
+describe("confirmTimetable when the old times cannot be removed", () => {
+  const save = () =>
+    confirmTimetable({
+      ownerId: "o",
+      mode: "add",
+      sourceMaterialId: null,
+      termYear: 2026,
+      termLabel: "2학기",
+      courses: [
+        {
+          name: "수학",
+          professor: null,
+          location: null,
+          credits: null,
+          slots: [{ weekday: "MON", startTime: "09:00", endTime: "10:00", location: null }],
+        },
+      ],
+    });
+
+  it("takes the new times back while the old timetable stands", async () => {
+    Object.assign(h, { deleteFails: true, oldLeft: true, deleted: [] });
+    expect((await save()).ok).toBe(false);
+    expect(h.deleted).toEqual(["math-old", "new"]);
+  });
+
+  it("keeps the new times when another save already removed the old ones", async () => {
+    Object.assign(h, { deleteFails: true, oldLeft: false, deleted: [] });
+    expect((await save()).ok).toBe(true);
+    expect(h.deleted).toEqual(["math-old"]);
+    h.deleteFails = false;
   });
 });
 

@@ -633,10 +633,14 @@ export async function confirmTimetable(input: {
 
   const oldDeleteError = await deleteEventIds(admin, input.ownerId, [...oldEventIds]);
   if (oldDeleteError) {
-    // 교체 실패 시 방금 만든 일정만 되돌려 기존 시간표가 계속 보이게 한다.
-    await deleteEventIds(admin, input.ownerId, insertedEventIds);
     logServerError("[timetable] old events delete failed", oldDeleteError);
-    return { ok: false, error: "기존 시간표를 교체하지 못했어요. 잠시 후 다시 시도해 주세요." };
+    // The new class times go back only while the whole old timetable still stands. Another save
+    // may have removed it and be counting on these. Saving again clears whatever is left over.
+    const left = await countEvents(admin, input.ownerId, [...oldEventIds]);
+    if (left === oldEventIds.size) await deleteEventIds(admin, input.ownerId, insertedEventIds);
+    if (left !== 0) {
+      return { ok: false, error: "기존 시간표를 교체하지 못했어요. 잠시 후 다시 시도해 주세요." };
+    }
   }
 
   await dropOwnDoubles(admin, input.ownerId, insertedEventIds, [
@@ -704,6 +708,26 @@ export function coursesLeftOut(
     .filter((course) => !incoming.has(normalizedCourseName(course.name)))
     .map((course) => course.name)
     .sort((a, b) => a.localeCompare(b, "ko"));
+}
+
+/** How many of these events are still there, or null when that cannot be read. */
+async function countEvents(
+  admin: ReturnType<typeof getAdminSupabase>,
+  ownerId: string,
+  ids: string[],
+): Promise<number | null> {
+  const chunkSize = 200;
+  let count = 0;
+  for (let index = 0; index < ids.length; index += chunkSize) {
+    const { data, error } = await admin
+      .from("events")
+      .select("id")
+      .eq("owner_id", ownerId)
+      .in("id", ids.slice(index, index + chunkSize));
+    if (error) return null;
+    count += data?.length ?? 0;
+  }
+  return count;
 }
 
 /**
