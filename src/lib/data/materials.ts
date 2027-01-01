@@ -126,7 +126,9 @@ export async function getMaterialDetail(opts: {
     .eq("owner_id", opts.ownerId)
     .maybeSingle();
 
-  if (error || !data) return null;
+  // Only a successful read may say that something does not exist.
+  if (error) throw new Error("자료를 불러오지 못했어요.", { cause: error });
+  if (!data) return null;
   // supabase-js 타입 추론이 join + maybeSingle()에서 `never`로 떨어지는 한계 — 명시적 캐스트
   const row = data as unknown as MaterialDetailRaw;
 
@@ -194,7 +196,7 @@ export async function listOrphanMaterials(opts: {
     .order("id")
     .range(offset, offset + (opts.limit ?? 50) - 1);
 
-  if (error || !data) return [];
+  if (error) throw new Error("자료를 불러오지 못했어요.", { cause: error });
   return data.map(toListItem);
 }
 
@@ -221,7 +223,7 @@ export async function listQuizSourceMaterials(opts: {
   query = opts.ids ? query.in("id", opts.ids) : query.neq("type", "syllabus");
   const { data, error } = await query;
 
-  if (error || !data) return [];
+  if (error) throw new Error("자료를 불러오지 못했어요.", { cause: error });
 
   return (data as unknown as QuizSourceRaw[]).map((row) => ({
     id: row.id,
@@ -269,7 +271,8 @@ export async function getCourseByRouteKey(opts: { ownerId: string; key: string }
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle());
-  if (error || !course) return null;
+  if (error) throw new Error("과목을 불러오지 못했어요.", { cause: error });
+  if (!course) return null;
 
   const materials = await listMaterialsByCourse({ ownerId: opts.ownerId, courseId: course.id });
 
@@ -302,7 +305,7 @@ export async function listCoursesWithMaterialCount(opts: {
     .eq("archived", false)
     .order("created_at", { ascending: true });
 
-  if (error || !courses) return [];
+  if (error) throw new Error("과목을 불러오지 못했어요.", { cause: error });
 
   const ids = courses.map((c) => c.id);
   if (ids.length === 0) {
@@ -324,15 +327,16 @@ export async function listCoursesWithMaterialCount(opts: {
   }
 
   // 과목별 자료 개수 한번에
-  const { data: counts } = await admin
+  const { data: counts, error: countError } = await admin
     .from("materials")
     .select("course_id")
     .eq("owner_id", opts.ownerId)
     .neq("type", "syllabus")
     .in("course_id", ids);
+  if (countError) throw new Error("자료 수를 불러오지 못했어요.", { cause: countError });
 
   const tally = new Map<string, number>();
-  for (const row of counts ?? []) {
+  for (const row of counts) {
     if (!row.course_id) continue;
     tally.set(row.course_id, (tally.get(row.course_id) ?? 0) + 1);
   }

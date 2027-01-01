@@ -191,7 +191,7 @@ export async function listUpcomingEvents(opts: {
     // 레거시 학기 밖 수업을 거른 뒤에도 요청 개수를 채울 수 있게 여유 있게 읽는다.
     .limit(Math.min(100, Math.max(32, requestedLimit * 4)));
 
-  if (error || !data) return [];
+  if (error) throw new Error("다가오는 일정을 불러오지 못했어요.", { cause: error });
   const rows = data as unknown as EventJoinRaw[];
   const sourceById = await loadSourceMaterialMap(opts.ownerId, rows);
   return rows

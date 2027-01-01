@@ -30,8 +30,16 @@ export async function GET(): Promise<NextResponse<OkResponse | ErrResponse>> {
   if (!ownerId) {
     return NextResponse.json({ ok: false, error: "로그인이 필요해요" }, { status: 401 });
   }
-  const courses = await listCoursesWithMaterialCount({ ownerId });
-  return NextResponse.json({ ok: true, courses });
+  try {
+    const courses = await listCoursesWithMaterialCount({ ownerId });
+    return NextResponse.json({ ok: true, courses });
+  } catch (error) {
+    logServerError("[courses] list failed", error);
+    return NextResponse.json(
+      { ok: false, error: "과목을 불러오지 못했어요. 잠시 후 다시 시도해 주세요." },
+      { status: 503 },
+    );
+  }
 }
 
 const PALETTE = ["#7aa6d6", "#cca06b", "#7fb38c", "#a08bc4", "#e0445e", "#5b8a8a"] as const;

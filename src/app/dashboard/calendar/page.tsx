@@ -35,7 +35,11 @@ export default async function CalendarPage() {
       console.error("[calendar] 초기 일정 조회 실패", error);
       return [];
     }),
-    listUpcomingEvents({ ownerId, limit: 10 }),
+    // The board reloads events itself and says so when that fails.
+    listUpcomingEvents({ ownerId, limit: 10 }).catch((error) => {
+      console.error("[calendar] 다가오는 일정 조회 실패", error);
+      return [];
+    }),
     listCoursesWithMaterialCount({ ownerId }),
     loadUniversityCalendar(ownerId, kstDateKeyToIso(monthStart), kstDateKeyToIso(monthEnd)).catch(
       () => ({ school: null, years: [], events: [], sourceUrl: null, checkedAt: null }),

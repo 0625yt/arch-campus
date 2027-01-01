@@ -111,7 +111,8 @@ export async function getQuizForSolving(opts: {
     .eq("owner_id", opts.ownerId)
     .maybeSingle();
 
-  if (error || !data) return null;
+  if (error) throw new Error("문제를 불러오지 못했어요.", { cause: error });
+  if (!data) return null;
 
   // questions 컬럼은 jsonb — 신뢰 X, Zod 재검증
   const parsed = QuestionsArray.safeParse(data.questions);
@@ -317,7 +318,8 @@ export async function listGeneratedQuizzes(opts: {
   const offset = opts.offset ?? 0;
   const { data: quizzes, error } = await query.range(offset, offset + limit - 1);
 
-  if (error || !quizzes || quizzes.length === 0) return [];
+  if (error) throw new Error("문제 목록을 불러오지 못했어요.", { cause: error });
+  if (quizzes.length === 0) return [];
 
   // course 정보 한 번에 — IN 쿼리. course_id가 모두 다를 수 있어 set으로 묶음.
   const courseIds = Array.from(
@@ -351,7 +353,7 @@ export async function listGeneratedQuizzes(opts: {
   // attempts 집계 — quiz_id별 count + 가장 최근 score.
   // 작은 N(<=30)이라 별도 RPC 안 만들고 클라이언트 측에서 group by.
   const quizIds = quizzes.map((q) => q.id);
-  const [{ data: attempts }, wrongByQuiz] = await Promise.all([
+  const [{ data: attempts, error: attemptError }, wrongByQuiz] = await Promise.all([
     admin
       .from("quiz_attempts")
       .select("quiz_id, score, total, created_at, results")
@@ -361,7 +363,9 @@ export async function listGeneratedQuizzes(opts: {
     countWrongByQuiz(opts.ownerId, quizIds),
   ]);
 
-  const attemptAgg = aggregateAttempts(attempts ?? []);
+  // Without this, solved quizzes would be listed as never solved.
+  if (attemptError) throw new Error("풀이 기록을 불러오지 못했어요.", { cause: attemptError });
+  const attemptAgg = aggregateAttempts(attempts);
 
   return quizzes.map((q) => {
     const course = q.course_id ? courseMap.get(q.course_id) : null;
@@ -465,10 +469,11 @@ export async function listQuizzesForMaterial(opts: {
     .order("created_at", { ascending: false })
     .limit(limit);
 
-  if (error || !quizzes || quizzes.length === 0) return [];
+  if (error) throw new Error("문제 목록을 불러오지 못했어요.", { cause: error });
+  if (quizzes.length === 0) return [];
 
   const quizIds = quizzes.map((q) => q.id);
-  const [{ data: attempts }, wrongByQuiz] = await Promise.all([
+  const [{ data: attempts, error: attemptError }, wrongByQuiz] = await Promise.all([
     admin
       .from("quiz_attempts")
       .select("quiz_id, score, total, created_at, results")
@@ -478,7 +483,9 @@ export async function listQuizzesForMaterial(opts: {
     countWrongByQuiz(opts.ownerId, quizIds),
   ]);
 
-  const attemptAgg = aggregateAttempts(attempts ?? []);
+  // Without this, solved quizzes would be listed as never solved.
+  if (attemptError) throw new Error("풀이 기록을 불러오지 못했어요.", { cause: attemptError });
+  const attemptAgg = aggregateAttempts(attempts);
 
   return quizzes.map((q) => {
     const agg = attemptAgg.get(q.id) ?? {
