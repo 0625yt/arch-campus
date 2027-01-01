@@ -717,7 +717,7 @@ export function isTranscriptFile(name: string, mime = ""): boolean {
 
 /** UTF-8 first; Korean Windows exports (CP949/EUC-KR) fall back to euc-kr. */
 export function decodeTranscriptBytes(bytes: ArrayBuffer): string {
-  return decodeKoreanText(bytes);
+  return decodeKoreanText(bytes, "euc-kr");
 }
 
 export interface ParsedTranscriptFile {

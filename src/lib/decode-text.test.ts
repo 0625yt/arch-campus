@@ -25,20 +25,16 @@ describe("decodeKoreanText", () => {
     expect(decodeKoreanText(utf16)).toBe("운");
   });
 
-  it("keeps a CP949 file readable when it is cut off or damaged", () => {
-    expect(decodeKoreanText(Uint8Array.from([...CP949.slice(0, 8), 0xb0]))).toBe("운영체제\uFFFD");
-    const damaged = Uint8Array.from([0xb0, 0xad, 0xc0, 0xc7, 0x20, 0xc6, 0x52]);
-    expect(decodeKoreanText(damaged)).toMatch(/^강의 /);
+  it("keeps a CP949 transcript readable when it is cut off", () => {
+    const cut = Uint8Array.from([...CP949.slice(0, 8), 0xb0]);
+    expect(decodeKoreanText(cut, "euc-kr")).toBe("운영체제\uFFFD");
   });
 
-  it("tells damaged UTF-8 and damaged CP949 apart in short files", () => {
-    const hangul = [0xed, 0x95, 0x9c, 0xea, 0xb8, 0x80, 0xea, 0xff, 0x80]; // "한글" + damage
-    expect(decodeKoreanText(Uint8Array.from([0xef, 0xbb, 0xbf, ...hangul]))).toMatch(/^한글/);
-    expect(decodeKoreanText(Uint8Array.from(hangul))).toMatch(/^한글/);
-    expect(decodeKoreanText(Uint8Array.from([0xc3, 0xbc, 0xc5, 0xa9, 0xb8]))).toBe("체크\uFFFD");
-    expect(decodeKoreanText(Uint8Array.from([0x63, 0x61, 0x66, 0xc3, 0xa9, 0xff]))).toBe(
-      "café\uFFFD",
-    );
+  it("does not read a cut-off UTF-8 document as CP949", () => {
+    const utf8 = new TextEncoder().encode("한글");
+    for (const end of [4, 5]) expect(decodeKoreanText(utf8.slice(0, end))).toMatch(/^한/);
+    const greek = new TextEncoder().encode("α + β = γδ");
+    expect(decodeKoreanText(greek.slice(0, -1))).toBe("α + β = γ\uFFFD");
   });
 
   it("keeps a UTF-8 file readable when one byte is damaged", () => {

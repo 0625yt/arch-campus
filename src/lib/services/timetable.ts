@@ -509,7 +509,7 @@ export async function confirmTimetable(input: {
   // 성공하기 전에는 기존 일정을 지우지 않아 네트워크/DB 오류에도 시간표가 보존된다.
   const { data: termCourses, error: termCoursesError } = await admin
     .from("courses")
-    .select("id, name")
+    .select("id, name, credits")
     .eq("owner_id", input.ownerId)
     .eq("category", "semester")
     .eq("term_start", semester.termStart);
@@ -556,20 +556,6 @@ export async function confirmTimetable(input: {
     for (const event of data ?? []) oldEventIds.add(event.id);
   }
 
-  // Every read happens before the first write, so a failed one leaves nothing half saved.
-  // Inserting after a failed read would also leave the student with the same course twice.
-  const { data: sameName, error: sameNameError } = await admin
-    .from("courses")
-    .select("id, name, credits")
-    .eq("owner_id", input.ownerId)
-    .eq("term_start", semester.termStart)
-    .in("name", [...new Set(courses.map((course) => course.name))]);
-  if (sameNameError) {
-    logServerError("[timetable] course lookup failed", sameNameError.message);
-    return { ok: false, error: "강의를 저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
-  }
-  const existingByName = new Map(sameName.map((course) => [course.name, course]));
-
   let insertedCourses = 0;
   const eventRows: Array<{
     owner_id: string;
@@ -599,11 +585,8 @@ export async function confirmTimetable(input: {
         semesterYear,
         semesterTerm,
         credits: c.credits ?? null,
-        known: existingByName.get(c.name),
+        known: termCourses?.find((course) => course.name === c.name),
       });
-      if (!existingByName.has(c.name)) {
-        existingByName.set(c.name, { id: courseId, name: c.name, credits: c.credits ?? 3 });
-      }
     } catch (error) {
       logServerError("[timetable] course upsert failed", error);
       return {
@@ -748,20 +731,20 @@ async function upsertCourse(opts: {
   semesterYear: number;
   semesterTerm: "spring" | "summer" | "fall" | "winter";
   credits: number | null;
-  /** What was there before the first write, used when the fresh look below fails. */
+  /** The course as read with the whole term, used when the look below fails. */
   known: { id: string; credits: number | null } | undefined;
 }): Promise<string> {
   const admin = getAdminSupabase();
 
-  // Look again right before writing: another save may have added or changed it meanwhile.
-  const { data: fresh, error: lookupError } = await admin
+  // A failed look must not add a course the student already has.
+  const { data: found, error: lookupError } = await admin
     .from("courses")
     .select("id, credits")
     .eq("owner_id", opts.ownerId)
     .eq("name", opts.name)
     .eq("term_start", opts.termStart)
     .maybeSingle();
-  const existing = lookupError ? opts.known : fresh;
+  const existing = lookupError ? opts.known : found;
 
   if (existing) {
     const { error } = await admin
