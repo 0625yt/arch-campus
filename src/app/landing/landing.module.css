@@ -205,15 +205,11 @@
 .story .headline {
   font-size: clamp(29px, 4.4vw, 52px);
 }
-/* On a phone the names stand beside the tower; screen readers still get the steps here. */
+/* On a phone the names on the blocks are the buttons. */
 .storySteps {
-  position: absolute;
-  width: 1px;
-  height: 1px;
+  display: none;
   margin: 0;
   padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
   list-style: none;
 }
 .storySteps button {
@@ -696,13 +692,8 @@ html[data-theme="dark"] .onDark {
   }
   .storySteps {
     display: grid;
-    position: static;
     gap: 2px;
-    width: auto;
-    height: auto;
     margin-top: 30px;
-    overflow: visible;
-    clip-path: none;
   }
   .storySteps button {
     padding: 9px 0;

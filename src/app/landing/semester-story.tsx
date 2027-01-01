@@ -33,7 +33,8 @@ const STEPS = [
 
 /**
  * The one big scene: while you scroll, the screen stays and a course's tower fills, one block
- * for each study step. The step titles are buttons, so the keyboard gets there too.
+ * for each study step. The steps are buttons: a list beside the tower on a computer, the names on
+ * the blocks on a phone.
  */
 export function SemesterStory() {
   const sectionRef = useRef<HTMLElement>(null);
@@ -107,7 +108,7 @@ export function SemesterStory() {
           </ol>
         </div>
 
-        <div className={styles.stage} data-illustration aria-hidden inert>
+        <div className={styles.stage}>
           <ClayStage
             className={styles.stageTower}
             scene={{ towers: [{ id: "story", blocks }], view: towerView(blocks, { sx: 0.4 }) }}
@@ -115,15 +116,17 @@ export function SemesterStory() {
               id: blocks[index].id,
               at: "side",
               on: index === step,
+              name: `${item.name}, ${item.title}`,
               content: item.name,
             }))}
-            label=""
+            onPick={(id) => goTo(blocks.findIndex((block) => block.id === id))}
+            label="공부 단계"
           />
           <div className={styles.now}>
             <b>{STEPS[step].title}</b>
             <span>{STEPS[step].body}</span>
           </div>
-          <div className={styles.panels}>
+          <div className={styles.panels} data-illustration aria-hidden>
             <div className={styles.panel} data-on={step === 0 || undefined}>
               <p className={styles.panelFile}>
                 <FileText size={15} />

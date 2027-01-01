@@ -57,6 +57,9 @@ test("동작 줄이기 설정에서는 블록이 움직이지 않고 바로 놓�
     names.evaluate((list) =>
       [...list.children].map((item) => (item as HTMLElement).getBoundingClientRect().top),
     );
+  // Names stand in a plain list until the picture is there.
+  await expect(week.locator('[data-state="ready"], [data-state="flat"]')).toBeVisible();
+  await page.waitForTimeout(300);
   const first = await look();
   await page.waitForTimeout(300);
   expect(await look()).toEqual(first);
