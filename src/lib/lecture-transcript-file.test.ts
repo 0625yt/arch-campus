@@ -5,6 +5,7 @@ import {
   normalizeUploadedTranscript,
   parseTranscriptFile,
 } from "./lecture-recording";
+import { maskPersonalInfo } from "./sanitize";
 
 describe("parseTranscriptFile", () => {
   it("keeps ClovaNote speaker headers as timestamps", () => {
@@ -112,6 +113,30 @@ describe("parseTranscriptFile", () => {
     );
     expect(out?.map((s) => s.text).join("")).toContain("[masked-phone]");
     expect(out?.every((s) => s.text.length <= 2000)).toBe(true);
+  });
+
+  it.each([
+    [["제 번호는 010-1234", "-5678이에요"]],
+    [["제 번호는 010", "1234", "5678이에요"]],
+    [["제 번호는 010 1234", "5678이에요"]],
+  ])("masks a phone number split over segments: %j", (pieces) => {
+    const out = normalizeUploadedTranscript(
+      pieces.map((text, i) => ({ start: i * 5, text })),
+      maskPersonalInfo,
+    );
+    const text = out?.map((s) => s.text).join(" ");
+    expect(text).toContain("[masked-phone]");
+    expect(text).toContain("이에요");
+    expect(text).not.toMatch(/\d{3}/);
+  });
+
+  it("leaves years, pages and counts next to each other alone", () => {
+    const pieces = ["이 책은 2024", "133쪽을 보세요. 답은 12", "3번이에요"];
+    const out = normalizeUploadedTranscript(
+      pieces.map((text, i) => ({ start: i * 5, text })),
+      maskPersonalInfo,
+    );
+    expect(out?.map((s) => s.text)).toEqual(pieces);
   });
 
   it("accepts a single SRT cue and a single ClovaNote speaker block as timed", () => {

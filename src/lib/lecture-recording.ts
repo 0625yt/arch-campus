@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export { audioExtension, normalizeAudioMime } from "@/lib/audio-mime";
 
+import { decodeKoreanText } from "@/lib/decode-text";
 import { BETA_FREE, PLAN_LIMITS, type PlanId } from "@/lib/plans";
 
 /** Supabase free-plan per-file ceiling; the bucket uses the same limit. */
@@ -716,11 +717,7 @@ export function isTranscriptFile(name: string, mime = ""): boolean {
 
 /** UTF-8 first; Korean Windows exports (CP949/EUC-KR) fall back to euc-kr. */
 export function decodeTranscriptBytes(bytes: ArrayBuffer): string {
-  try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    return new TextDecoder("euc-kr").decode(bytes);
-  }
+  return decodeKoreanText(bytes);
 }
 
 export interface ParsedTranscriptFile {
@@ -893,6 +890,31 @@ export function parseTranscriptFile(raw: string): ParsedTranscriptFile {
 }
 
 /**
+ * A phone number read out with a pause lands in two or three segments ("010-1234", "-5678"),
+ * and no piece looks like one on its own. Joins the digits across the break and hides them all.
+ */
+function maskSplitNumbers(groups: TranscriptSegmentT[], mask: (text: string) => string): void {
+  for (let i = 0; i < groups.length - 1; i++) {
+    const tail = /[\d][\d\s.-]{0,20}$/u.exec(groups[i].text)?.[0];
+    if (!tail) continue;
+    let joined = tail.trim();
+    for (let next = i + 1; next < groups.length && next <= i + 2; next++) {
+      const head = /^[\d\s.-]{1,20}/u.exec(groups[next].text)?.[0];
+      if (!head?.trim()) break;
+      joined += head.trim();
+      // Shorter runs are years, pages and student numbers that only happen to touch.
+      if (joined.replace(/\D/g, "").length >= 9 && mask(joined) !== joined) {
+        groups[i].text = groups[i].text.slice(0, -tail.length) + mask(joined);
+        for (let k = i + 1; k <= next; k++)
+          groups[k].text = groups[k].text.replace(/^[\d\s.-]{1,20}/u, "");
+        break;
+      }
+      if (head.length < groups[next].text.length) break;
+    }
+  }
+}
+
+/**
  * Server-side normalisation of a student transcript: masks personal info across
  * segment boundaries (same-start pieces are joined first), re-splits to the schema
  * limit and drops empty text. Returns null when the result breaks the limits.
@@ -918,6 +940,7 @@ export function normalizeUploadedTranscript(
       prev.text += prev.text.length % SEGMENT_MAX_CHARS === 0 ? seg.text : ` ${seg.text}`;
     } else groups.push({ ...seg });
   }
+  maskSplitNumbers(groups, mask);
   const out: TranscriptSegmentT[] = [];
   let chars = 0;
   for (const group of groups) {
