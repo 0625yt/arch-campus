@@ -946,8 +946,13 @@ export function normalizeUploadedTranscript(
   for (const group of groups) {
     const text = mask(group.text).replace(/\s+/g, " ").trim();
     chars += text.length;
-    for (let i = 0; i < text.length; i += SEGMENT_MAX_CHARS) {
-      out.push({ start: group.start, text: text.slice(i, i + SEGMENT_MAX_CHARS) });
+    for (let i = 0; i < text.length; ) {
+      let end = Math.min(i + SEGMENT_MAX_CHARS, text.length);
+      // Keep a "[masked-phone]" whole instead of cutting it in two.
+      const mark = end < text.length && /\[[a-z-]{0,20}$/.exec(text.slice(i, end));
+      if (mark && mark.index > 0) end = i + mark.index;
+      out.push({ start: group.start, text: text.slice(i, end) });
+      i = end;
     }
   }
   if (out.length > SEGMENT_MAX_COUNT || chars > TRANSCRIPT_MAX_CHARS) return null;

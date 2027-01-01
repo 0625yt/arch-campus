@@ -115,7 +115,16 @@ describe("parseTranscriptFile", () => {
     expect(out?.every((s) => s.text.length <= 2000)).toBe(true);
   });
 
+  it("keeps a mask whole where a long segment is cut", () => {
+    const out = normalizeUploadedTranscript(
+      [{ start: 0, text: `${"가".repeat(1995)}010-1234-5678입니다` }],
+      maskPersonalInfo,
+    );
+    expect(out?.map((s) => s.text)).toEqual(["가".repeat(1995), "[masked-phone]입니다"]);
+  });
+
   it.each([
+    [["제 번호는 010-0000", "-0000이에요"]],
     [["제 번호는 010-1234", "-5678이에요"]],
     [["제 번호는 010", "1234", "5678이에요"]],
     [["제 번호는 010 1234", "5678이에요"]],
