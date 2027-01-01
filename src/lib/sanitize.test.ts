@@ -26,6 +26,26 @@ describe("maskPersonalInfo", () => {
     expect(out).toContain("[masked-phone]");
   });
 
+  it.each(["010-0000-0000", "010-1100-0110", "01011110000", "010.1100.0110", "010 1234 5678"])(
+    "masks %s",
+    (phone) => {
+      expect(maskPersonalInfo(`번호 ${phone} 입니다`)).toBe("번호 [masked-phone] 입니다");
+    },
+  );
+
+  it("leaves binary digits grouped by spaces alone", () => {
+    expect(maskPersonalInfo("2진수 010 1011 0101 더하기")).toBe("2진수 010 1011 0101 더하기");
+  });
+
+  it("does not join a stray 010 to the number after it", () => {
+    expect(maskPersonalInfo("010 010-1234-5678")).toBe("010 [masked-phone]");
+    expect(maskPersonalInfo("010 010 1234 5678")).toBe("010 [masked-phone]");
+  });
+
+  it("masks an address that holds a phone number as one", () => {
+    expect(maskPersonalInfo("메일 hong.010.1234.5678@example.com")).toBe("메일 [masked-email]");
+  });
+
   it("masks email", () => {
     expect(maskPersonalInfo("contact: a@b.co.kr")).toContain("[masked-email]");
   });

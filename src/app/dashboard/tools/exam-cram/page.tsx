@@ -5,15 +5,10 @@ import { ToolHead } from "@/components/tool-form";
 import { currentTermFirst } from "@/lib/academic";
 import { tryGetOwnerId } from "@/lib/auth";
 import { listUpcomingEvents } from "@/lib/data/events";
+import { listToolCourses, listToolMaterials } from "@/lib/data/tool-inputs";
 import { dateKeyToDayNumber, kstDateKey } from "@/lib/kst";
-import { getAdminSupabase } from "@/lib/supabase/admin";
 import { ToolWorkbench } from "../tool-workbench";
-import {
-  type CourseOption,
-  ExamCramWizard,
-  type MaterialOption,
-  type UpcomingExam,
-} from "./wizard";
+import { type CourseOption, ExamCramWizard, type UpcomingExam } from "./wizard";
 
 export const dynamic = "force-dynamic";
 
@@ -21,20 +16,9 @@ export default async function ExamCramPage() {
   const ownerId = await tryGetOwnerId();
   if (!ownerId) redirect("/login");
 
-  const admin = getAdminSupabase();
-  const [{ data: coursesRaw }, { data: materialsRaw }, upcoming] = await Promise.all([
-    admin
-      .from("courses")
-      .select("id, name, color, semester_year, semester_term")
-      .eq("owner_id", ownerId)
-      .eq("archived", false)
-      .order("name"),
-    admin
-      .from("materials")
-      .select("id, title, type, course_id, page_count, uploaded_at")
-      .eq("owner_id", ownerId)
-      .order("uploaded_at", { ascending: false })
-      .limit(80),
+  const [coursesRaw, materials, upcoming] = await Promise.all([
+    listToolCourses(ownerId),
+    listToolMaterials(ownerId, { withTextOnly: false }),
     listUpcomingEvents({ ownerId, limit: 40 }).catch(() => []),
   ]);
   const todayNumber = dateKeyToDayNumber(kstDateKey(new Date()));
@@ -49,17 +33,10 @@ export default async function ExamCramPage() {
     });
   }
 
-  const courses: CourseOption[] = currentTermFirst(coursesRaw ?? []).map((c) => ({
+  const courses: CourseOption[] = currentTermFirst(coursesRaw).map((c) => ({
     id: c.id,
     name: c.name,
     color: c.color,
-  }));
-  const materials: MaterialOption[] = (materialsRaw ?? []).map((m) => ({
-    id: m.id,
-    title: m.title,
-    type: m.type,
-    courseId: m.course_id,
-    pageCount: m.page_count,
   }));
 
   return (

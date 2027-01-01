@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({
   deleted: [] as string[],
   scheduleCleared: false,
+  lookupFails: false,
+  added: 0,
+  changed: 0,
 }));
 
 vi.mock("@/lib/supabase/admin", () => {
@@ -21,10 +24,14 @@ vi.mock("@/lib/supabase/admin", () => {
       select: () => chain,
       insert: () => {
         op = "insert";
+        if (table === "courses") h.added++;
         return chain;
       },
       update: () => {
-        if (table === "courses") op = "update";
+        if (table === "courses") {
+          op = "update";
+          h.changed++;
+        }
         return chain;
       },
       delete: () => {
@@ -37,7 +44,11 @@ vi.mock("@/lib/supabase/admin", () => {
         if (column === "id" && op === "delete") h.deleted.push(...values);
         return chain;
       },
-      maybeSingle: async () => ({ data: { id: "math" }, error: null }),
+      order: () => chain,
+      limit: async () =>
+        h.lookupFails
+          ? { data: null, error: { message: "lost" } }
+          : { data: [{ id: "math" }], error: null },
       single: async () => ({ data: { id: "math" }, error: null }),
       // biome-ignore lint/suspicious/noThenProperty: stands in for the thenable query builder
       then: (resolve: (value: unknown) => void) => {
@@ -79,5 +90,31 @@ describe("confirmTimetable add mode", () => {
     expect(result.ok).toBe(true);
     expect(h.deleted).toEqual(["math-old"]);
     expect(h.scheduleCleared).toBe(false);
+  });
+
+  it("saves nothing when looking a course up fails", async () => {
+    h.lookupFails = true;
+    h.added = 0;
+    h.changed = 0;
+    h.deleted = [];
+    const result = await confirmTimetable({
+      ownerId: "o",
+      mode: "add",
+      sourceMaterialId: null,
+      termYear: 2026,
+      termLabel: "2학기",
+      courses: [
+        {
+          name: "수학",
+          professor: null,
+          location: null,
+          credits: null,
+          slots: [{ weekday: "MON", startTime: "09:00", endTime: "10:00", location: null }],
+        },
+      ],
+    });
+    h.lookupFails = false;
+    expect(result.ok).toBe(false);
+    expect([h.added, h.changed, h.deleted]).toEqual([0, 0, []]);
   });
 });
