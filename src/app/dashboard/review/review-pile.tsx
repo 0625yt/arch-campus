@@ -24,6 +24,7 @@ export function ReviewPile({ courses }: { courses: ReviewCourse[] }) {
       labels={courses.toReversed().map((course) => ({
         id: course.id,
         at: "side",
+        href: course.href,
         content: (
           <span className={styles.name}>
             <b>{course.name}</b>

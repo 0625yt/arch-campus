@@ -686,6 +686,8 @@ export class ClayEngine {
     this.scene.environment?.dispose();
     this.sun.dispose();
     this.gl.dispose();
+    // Browsers keep only so many contexts; give this one back now, not at garbage collection.
+    this.gl.forceContextLoss();
   }
 }
 

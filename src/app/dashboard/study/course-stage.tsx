@@ -73,6 +73,11 @@ export function CourseStage({
             onPick={(id) => setPick(id.split("/")[0])}
             label="과목 고르기"
           />
+          {/* Stays in place while the picked course below is swapped, so the change is read out. */}
+          <p className="sr-only" aria-live="polite">
+            {pick &&
+              `${picked.course.name}, ${deriveCourseSteps(picked.course.id, picked.progress).next}`}
+          </p>
           <Picked key={picked.course.id} {...picked} />
         </div>
       ) : (

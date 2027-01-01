@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   type CSSProperties,
   type ReactNode,
@@ -17,6 +18,7 @@ import { type ClayScene, spaceOut } from "./scene";
 /** Height two lines of a name need, and how far apart two names of one row may stand, in px. */
 const TWO_LINES = 35;
 const SAME_ROW = 34;
+const LATE_MS = 2500;
 
 export interface ClayLabel {
   /** The block it stands beside, or the tower it stands above (below, for a sculpture). */
@@ -26,6 +28,8 @@ export interface ClayLabel {
   on?: boolean;
   /** Read out instead of the content. */
   name?: string;
+  /** Where it leads. With this it is a link; without it, a button that picks. */
+  href?: string;
   /** Only words, even where the others are buttons. */
   plain?: boolean;
 }
@@ -162,6 +166,11 @@ export function ClayStage({
       ([entry]) => {
         if (!entry.isIntersecting) return;
         near.disconnect();
+        // On a slow line the names come first, as the list; the picture takes over when it is here.
+        const late = setTimeout(() => {
+          if (!gone) setState((now) => (now === "waiting" ? "flat" : now));
+        }, LATE_MS);
+        undo.push(() => clearTimeout(late));
         open().catch(() => {
           if (!gone) setState("flat");
         });
@@ -216,7 +225,15 @@ export function ClayStage({
                     aria-hidden="true"
                   />
                 )}
-                {onPick && !item.plain ? (
+                {item.href ? (
+                  <Link
+                    href={item.href}
+                    aria-label={item.name}
+                    aria-current={item.on ? "step" : undefined}
+                  >
+                    {item.content}
+                  </Link>
+                ) : onPick && !item.plain ? (
                   <button
                     type="button"
                     aria-label={item.name}

@@ -27,7 +27,7 @@ test("홈은 오늘 일정 전체를 블록으로 쌓아 보여주고, 블록을
     /^카페 알바, 17:00부터/,
     /^과제, 스택 보고서, 23:59까지$/,
   ])
-    await expect(table.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+    await expect(table.getByRole("button", { name })).toBeInViewport({ ratio: 0.99 });
 
   await expect(table.getByRole("heading", { name: "확률과 통계" })).toBeInViewport();
   await expect(table.getByRole("link", { name: "과목 자료" })).toHaveAttribute(

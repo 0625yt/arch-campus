@@ -106,6 +106,15 @@
 .timetable[data-view="week"] .stage {
   height: clamp(200px, calc(100dvh - 610px), 260px);
 }
+/* No 3D: the list is as tall as it needs. */
+.timetable[data-view] .stage[data-state="flat"] {
+  height: auto;
+  max-height: none;
+}
+/* The days are listed in words right below. */
+.timetable[data-view="week"] .stage[data-state="flat"] {
+  display: none;
+}
 .name,
 .free {
   display: block;

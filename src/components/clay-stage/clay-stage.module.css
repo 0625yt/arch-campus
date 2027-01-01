@@ -11,7 +11,7 @@
   height: 100%;
   opacity: 0;
   /* A sideways drag turns the blocks; up and down still scrolls the page. */
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
@@ -55,9 +55,13 @@
   letter-spacing: -0.03em;
   line-height: 20px;
 }
-.labels > li > button {
+.labels > li > :is(button, a) {
   min-height: 44px;
   pointer-events: auto;
+}
+/* Nothing unseen can be pressed. */
+.stage[data-state="waiting"] .labels > li > * {
+  pointer-events: none;
 }
 .labels > li[data-on] > * {
   color: var(--color-fg);

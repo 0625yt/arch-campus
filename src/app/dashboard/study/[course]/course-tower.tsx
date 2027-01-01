@@ -38,6 +38,7 @@ export function CourseTower({
         id: blocks[index].id,
         at: "side",
         on: step.state === "now",
+        href: step.href,
         name: `${step.label} ${step.sub}${step.state === "done" ? ", 끝남" : step.state === "now" ? ", 지금 할 단계" : ""}`,
         content: (
           <span className={styles.step}>
