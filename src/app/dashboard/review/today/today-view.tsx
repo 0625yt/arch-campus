@@ -2,7 +2,7 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { AppleShell } from "@/components/apple-shell";
-import { CourseArch } from "@/components/course-arch";
+import { CourseStack } from "@/components/course-stack";
 import ui from "@/components/group.module.css";
 import { BackLink } from "@/components/page-header";
 import { archButton } from "@/lib/course-arch";
@@ -116,7 +116,7 @@ export function TodaySessionView({
       ) : (
         session.waitingTwins === 0 && (
           <section className="grid justify-items-center pt-6 text-center">
-            <CourseArch tone="blue" stage={4} className="w-[min(300px,76vw)]" />
+            <CourseStack tone="blue" stage={4} className="w-[min(300px,76vw)]" />
             <h2 className="text-[28px] wght-700 tracking-[-0.04em] text-fg">
               오늘 복습을 다 했어요
             </h2>

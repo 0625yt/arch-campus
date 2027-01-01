@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
  */
 export default function ResetPage() {
   return (
-    <AuthShell arch title="새 비밀번호를 만들어 주세요" lead="한 번만 더 적으면 끝이에요.">
+    <AuthShell tower title="새 비밀번호를 만들어 주세요" lead="한 번만 더 적으면 끝이에요.">
       <ResetPanel />
     </AuthShell>
   );

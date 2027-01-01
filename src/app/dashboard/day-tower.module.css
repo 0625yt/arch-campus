@@ -1,0 +1,425 @@
+/* The home timetable: a clay tower for a day, seven for a week. */
+.timetable {
+  display: grid;
+  min-width: 0;
+  color: var(--color-fg);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+:where(.timetable) :where(button) {
+  color: inherit;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.head h2 {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 44px;
+  white-space: nowrap;
+}
+.range {
+  display: flex;
+  flex: none;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--color-group);
+}
+.range button {
+  position: relative;
+  min-height: 38px;
+  padding: 0 15px;
+  border-radius: 999px;
+  color: var(--color-sub);
+  font-size: 14px;
+  font-weight: 500;
+}
+/* The finger gets 44px without making the switch taller. */
+.range button::after {
+  position: absolute;
+  inset: -4px 0;
+  content: "";
+}
+.range [aria-pressed="true"] {
+  background: var(--color-tile);
+  color: var(--color-fg);
+  font-weight: 700;
+}
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin: 8px -8px 0;
+}
+.days button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  color: var(--color-sub);
+  font-size: 13px;
+  line-height: 18px;
+}
+.days b {
+  font-size: 18px;
+  font-weight: 450;
+  line-height: 25px;
+}
+.days [aria-pressed="true"] {
+  color: var(--color-fg);
+  font-weight: 700;
+}
+.days [aria-pressed="true"] b {
+  font-weight: 760;
+}
+.days [aria-current] {
+  color: var(--color-apple-action);
+}
+.range button,
+.days button,
+.week button {
+  transition:
+    scale 200ms,
+    opacity 200ms;
+}
+.range button:active,
+.days button:active,
+.week button:active {
+  opacity: 0.7;
+  scale: 0.97;
+  transition-duration: 0s;
+}
+
+/* As tall as leaves the plan and its button on the first screen, and never too low for the names. */
+.picture {
+  min-width: 0;
+  margin: 0 -20px;
+}
+.stage {
+  height: max(calc(var(--rows) * 42px), calc(100dvh - 522px));
+  max-height: 460px;
+}
+.timetable[data-view="week"] .stage {
+  height: clamp(200px, calc(100dvh - 610px), 260px);
+}
+/* No 3D: the list is as tall as it needs. */
+.timetable[data-view] .stage[data-state="flat"] {
+  height: auto;
+  max-height: none;
+}
+/* The days are listed in words right below. */
+.timetable[data-view="week"] .stage[data-state="flat"] {
+  display: none;
+}
+.name,
+.free {
+  display: block;
+  text-align: left;
+}
+.name b {
+  display: block;
+  /* What is left beside the tower on a phone. */
+  max-width: calc(50vw - 38px);
+  overflow: hidden;
+  font-weight: inherit;
+  line-height: 19px;
+  text-overflow: ellipsis;
+}
+.name small {
+  display: block;
+  color: var(--color-sub);
+  line-height: 17px;
+}
+[data-tight] .name {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+.free {
+  color: var(--color-sub);
+  font-size: 13px;
+  font-weight: 480;
+}
+.weekDay {
+  color: inherit;
+  font-size: 13px;
+  text-align: center;
+}
+.weekDay b {
+  display: block;
+  font-size: 15px;
+  font-weight: inherit;
+  line-height: 18px;
+}
+
+.say {
+  min-height: 176px;
+}
+.say h3 {
+  font-size: 26px;
+  font-weight: 760;
+  letter-spacing: -0.055em;
+  line-height: 32px;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.say p {
+  color: var(--color-sub);
+  font-size: 16px;
+  line-height: 23px;
+  word-break: keep-all;
+}
+.say h3 + p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 9px;
+}
+.say .clash,
+.say .left {
+  color: var(--color-fg);
+  font-weight: 640;
+}
+.say .count {
+  margin-top: 4px;
+  color: var(--color-fg);
+  font-size: 17px;
+  font-weight: 680;
+  line-height: 52px;
+}
+.count b {
+  margin-right: 2px;
+  font-size: 52px;
+  font-weight: 760;
+  letter-spacing: -0.055em;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 12px;
+}
+.actions > a:first-child {
+  min-height: 48px;
+  padding-inline: 24px;
+  font-size: 16px;
+}
+.actions > * + * {
+  color: var(--color-sub);
+}
+.rest {
+  display: inline-grid;
+  grid-template-columns: auto auto;
+  gap: 0 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rest a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 16px;
+  font-weight: 640;
+  line-height: 21px;
+  word-break: keep-all;
+}
+.rest span {
+  color: var(--color-sub);
+  font-weight: 450;
+}
+
+/* The same week in words: what is on, and from when to when. */
+.week {
+  display: grid;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.week button {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 0;
+  text-align: left;
+}
+.week b {
+  font-size: 16px;
+  font-weight: 640;
+}
+.week span {
+  font-size: 15px;
+  line-height: 21px;
+  word-break: keep-all;
+}
+.week small {
+  color: var(--color-sub);
+  font-size: 13px;
+}
+.week [aria-current] b {
+  color: var(--color-apple-action);
+  font-weight: 760;
+}
+
+/* With the browser's own bars showing, a phone still keeps the button above the entry field. */
+@media (max-width: 767px) and (max-height: 780px) {
+  .days {
+    margin-top: 2px;
+  }
+  .stage {
+    height: max(calc(var(--rows) * 36px), calc(100dvh - 500px));
+  }
+  .say {
+    min-height: 150px;
+  }
+  .say h3 {
+    font-size: 23px;
+    line-height: 28px;
+  }
+  .say p {
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .say .count {
+    margin-top: 0;
+    line-height: 44px;
+  }
+  .count b {
+    font-size: 42px;
+  }
+  .actions {
+    margin-top: 10px;
+  }
+}
+/* Shorter still: the time left stands beside the name instead of under it. */
+@media (max-width: 767px) and (max-height: 720px) {
+  .stage {
+    height: max(calc(var(--rows) * 30px), calc(100dvh - 480px));
+  }
+  .say {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: start;
+    min-height: 120px;
+  }
+  .say > * {
+    grid-column: 1;
+  }
+  .say .count {
+    grid-row: 1 / 3;
+    grid-column: 2;
+    align-self: center;
+  }
+  .say .clash,
+  .say .left,
+  .actions,
+  .rest {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 768px) {
+  .picture {
+    margin: 0;
+  }
+  .name b {
+    max-width: 260px;
+  }
+}
+/* On a wide screen the words stand on the left and the tower has the rest. */
+@media (min-width: 900px) {
+  .timetable {
+    grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    gap: 0 48px;
+  }
+  .picture {
+    grid-row: 1 / -1;
+    grid-column: 2;
+  }
+  .stage,
+  .timetable[data-view="week"] .stage {
+    height: clamp(400px, calc(100dvh - 250px), 600px);
+    max-height: none;
+  }
+  .say {
+    align-self: end;
+    padding-bottom: 24px;
+  }
+  .say h3 {
+    font-size: 34px;
+    line-height: 42px;
+  }
+  .say .count {
+    margin-top: 10px;
+    font-size: 20px;
+    line-height: 84px;
+  }
+  .count b {
+    font-size: 84px;
+  }
+  .week {
+    align-content: start;
+    margin-top: 14px;
+  }
+}
+/* A phone on its side has no height to spare, so the tower stands beside the words too. */
+@media (min-width: 640px) and (max-width: 899px) and (max-height: 500px) {
+  .timetable {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    gap: 0 28px;
+  }
+  .picture {
+    grid-row: 1 / -1;
+    grid-column: 2;
+  }
+  .stage,
+  .timetable[data-view="week"] .stage {
+    height: calc(100dvh - 166px);
+    min-height: 210px;
+  }
+  /* Name and time left side by side, so the button stays above the entry field. */
+  .say {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: start;
+    min-height: 0;
+  }
+  .say > * {
+    grid-column: 1;
+  }
+  .say h3 {
+    font-size: 22px;
+    line-height: 28px;
+  }
+  .say p {
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .say .count {
+    grid-row: 1 / 3;
+    grid-column: 2;
+    align-self: center;
+    margin-top: 0;
+    line-height: 40px;
+  }
+  .count b {
+    font-size: 36px;
+  }
+  .say .clash,
+  .say .left,
+  .actions,
+  .rest {
+    grid-column: 1 / -1;
+  }
+  .actions {
+    margin-top: 6px;
+  }
+}

@@ -19,7 +19,7 @@ export default function NotFound() {
         <div className="mt-7 flex justify-center">
           <Link
             href="/"
-            className="inline-flex min-h-[48px] items-center rounded-[18px] bg-action px-6 text-[16px] wght-620 text-on-action"
+            className="inline-flex min-h-[48px] items-center rounded-full bg-action px-6 text-[16px] wght-620 text-on-action"
           >
             처음으로
           </Link>

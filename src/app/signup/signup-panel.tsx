@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
-import { useAuthArch } from "@/components/auth-arch";
 import s from "@/components/auth-shell.module.css";
+import { useAuthTower } from "@/components/auth-tower";
 import { SoftLoader } from "@/components/soft-loader";
 import form from "@/components/tool-form.module.css";
 import { friendlyAuthError } from "@/lib/auth-errors";
@@ -35,8 +35,8 @@ export function SignupPanel({ next, error }: { next?: string; error?: string }) 
   const [agreed, setAgreed] = useState({ terms: false, privacy: false, age14: false });
   const allAgreed = agreed.terms && agreed.privacy && agreed.age14;
 
-  // One stone for each part of the form that is ready.
-  useAuthArch(
+  // One block for each part of the form that is ready.
+  useAuthTower(
     [
       /^\S+@\S+\.\S+$/.test(email.trim()),
       password.length >= 8,

@@ -620,7 +620,7 @@ a.installOther {
   gap: 6px;
   min-height: 52px;
   padding: 0 24px;
-  border-radius: 18px;
+  border-radius: 999px;
   font-size: 17px;
   font-weight: 640;
   letter-spacing: -0.02em;

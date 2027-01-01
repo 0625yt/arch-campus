@@ -73,7 +73,7 @@
   min-height: 44px;
   padding-top: 11px;
   border-radius: 20px;
-  background: linear-gradient(color-mix(in oklab, var(--fill), white 12%), var(--fill));
+  background: var(--fill);
   color: var(--ink);
   font-size: 17px;
   font-weight: 700;
@@ -281,7 +281,7 @@
   align-items: center;
   gap: 4px;
   padding: 0 20px;
-  border-radius: 17px;
+  border-radius: 999px;
   font-size: 15px;
   font-weight: 600;
 }
@@ -290,10 +290,7 @@
 }
 .formActions button:last-child,
 .empty button {
-  background: linear-gradient(
-    var(--color-action),
-    color-mix(in oklab, var(--color-action), black 7%)
-  );
+  background: var(--color-action);
   color: var(--color-on-action);
 }
 .formError {

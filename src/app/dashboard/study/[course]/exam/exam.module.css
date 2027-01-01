@@ -151,7 +151,7 @@
   max-inline-size: 100%;
   padding: 9px 18px;
   border: 0;
-  border-radius: 17px;
+  border-radius: 999px;
   background: var(--color-group);
   color: var(--color-fg);
   font-size: 15px;
@@ -171,10 +171,7 @@
 }
 .section .primary,
 .primaryLink {
-  background: linear-gradient(
-    var(--color-action),
-    color-mix(in oklab, var(--color-action), black 7%)
-  );
+  background: var(--color-action);
   color: var(--color-on-action);
 }
 .section .primary:disabled {

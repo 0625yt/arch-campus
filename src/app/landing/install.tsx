@@ -8,7 +8,7 @@ import styles from "./landing.module.css";
 const PATHS = [
   {
     key: "free",
-    image: "/arch/blue.webp",
+    image: "/clay/tools/report-structure.webp",
     title: "웹에서 바로",
     planId: "free",
     body: "설치 없이 이 브라우저와 휴대폰에서. 일정, 시간표, 복습 카드는 계속 무료예요.",
@@ -18,7 +18,7 @@ const PATHS = [
   },
   {
     key: "byo",
-    image: "/tools/presentation.webp",
+    image: "/clay/tools/presentation.webp",
     title: "PC 앱에서 내 AI로",
     planId: "own",
     body: "이미 쓰는 ChatGPT, Claude, Gemini를 연결해서 자료를 요약하고 문제를 만들어요.",
@@ -28,7 +28,7 @@ const PATHS = [
   },
   {
     key: "plus",
-    image: "/tools/assignment-chat.webp",
+    image: "/clay/tools/assignment-chat.webp",
     title: "AI 구독 없이 어디서나",
     planId: "plus",
     body: "arch의 AI로 휴대폰에서도 요약, 질문, 문제까지. 따로 AI를 결제하지 않아도 돼요.",

@@ -1,5 +1,5 @@
 import "server-only";
-import { weekRange } from "@/app/dashboard/day-arch-model";
+import { weekRange } from "@/app/dashboard/day-model";
 import { buildDailyReview, pickTodaysCards } from "@/lib/daily-review";
 import {
   calendarDayHref,

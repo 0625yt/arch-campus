@@ -16,7 +16,7 @@ import { useRouter } from "next/navigation";
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { AppleShell } from "@/components/apple-shell";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { CourseArch } from "@/components/course-arch";
+import { CourseStack } from "@/components/course-stack";
 import { Chevron, GlyphTile } from "@/components/group";
 import ui from "@/components/group.module.css";
 import { pingSidebarCourses } from "@/components/sidebar";
@@ -278,7 +278,7 @@ export function StudyWorkspace({
             empty={
               <div className={s.empty}>
                 {searchTerms.length === 0 && (
-                  <CourseArch tone="blue" stage={0} className={s.emptyArch} />
+                  <CourseStack tone="blue" stage={0} className={s.emptyArch} />
                 )}
                 <h3>
                   {searchTerms.length > 0

@@ -135,8 +135,8 @@
 }
 .nowArch {
   flex: none;
-  width: 230px;
-  margin: -48px -42px -40px -60px;
+  width: 158px;
+  margin: -12px -8px -8px -12px;
 }
 @media (max-width: 374px) {
   .nowHead h2 {
@@ -144,8 +144,7 @@
     line-height: 29px;
   }
   .nowArch {
-    width: 196px;
-    margin: -36px -36px -30px -56px;
+    width: 136px;
   }
 }
 .plan {
@@ -158,6 +157,36 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 2px 12px;
+}
+/* One large number for each course, straight on the page. */
+.memory {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 14px 12px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.memoryCourse {
+  display: block;
+  min-height: 44px;
+  color: var(--color-fg);
+}
+.memoryCourse b {
+  display: block;
+  font-size: 40px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  letter-spacing: -0.06em;
+  line-height: 44px;
+}
+.memoryCourse b[data-low] {
+  color: var(--color-urgent-strong);
+}
+.memoryCourse small {
+  margin-left: 2px;
+  font-size: 20px;
+  font-weight: 640;
 }
 /* The field floats over the end of the page, above the tab bar. */
 .composer {

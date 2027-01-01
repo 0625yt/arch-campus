@@ -570,7 +570,7 @@ export function TimetableImportFlow({
         <div className="mt-12 fade-up fade-up-3">
           {/* biome-ignore lint/performance/noImgElement: small pre-sized local picture */}
           <img
-            src="/arch/blue-s.webp"
+            src="/clay/blue-4.webp"
             alt=""
             width={200}
             height={200}

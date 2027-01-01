@@ -159,8 +159,8 @@ export function StudyWorkspacePanel({ compact = false }: { compact?: boolean }) 
               className={s.quickReview}
               href={`/dashboard/quiz/${data.catalog.dueReview.quizId}/review?limit=5`}
             >
-              {/* biome-ignore lint/performance/noImgElement: static 20KB webp, already sized */}
-              <img src="/arch/red-loose-s.webp" alt="" width={120} height={120} />
+              {/* biome-ignore lint/performance/noImgElement: static webp, already sized */}
+              <img src="/clay/red-due.webp" alt="" width={120} height={120} />
               <div>
                 <strong>최대 5문제 빠른 복습</strong>
                 <span>오늘 복습할 문제 {data.catalog.dueReview.count}개 중 한 묶음부터</span>

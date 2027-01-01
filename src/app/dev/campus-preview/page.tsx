@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { weekDateKeys } from "@/app/dashboard/day-arch-model";
+import { weekDateKeys } from "@/app/dashboard/day-model";
 import { AppleShell } from "@/components/apple-shell";
 import { GlobalTopbar } from "@/components/global-topbar";
 import { LectureUploadStrip } from "@/components/lecture-upload-status";

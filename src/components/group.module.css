@@ -173,8 +173,8 @@ html[data-theme="dark"] .leaf small {
   justify-content: center;
   min-height: 54px;
   padding: 0 30px;
-  border-radius: 20px;
-  background: linear-gradient(var(--fill), color-mix(in oklab, var(--fill), black 7%));
+  border-radius: 999px;
+  background: var(--fill);
   color: var(--ink);
   font-size: 17px;
   font-weight: 650;
