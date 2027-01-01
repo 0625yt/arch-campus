@@ -104,7 +104,7 @@ export function eventOnDay(event: EventView, dateKey: string): Slice | null {
       due,
     };
   if (dateKey < last) return whole;
-  return lastMinute <= NIGHT_END ? null : { start: 0, end: lastMinute, allDay: false, due };
+  return sameNight ? null : { start: 0, end: lastMinute, allDay: false, due };
 }
 
 /** Same order as the calendar's colours: the event's own, then its course, then its kind. */

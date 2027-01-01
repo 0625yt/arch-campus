@@ -150,6 +150,13 @@ describe("an event on a day", () => {
     expect(eventOnDay(untilMidnight, "2026-12-09")).toBeNull();
   });
 
+  it("shows the last small hours of an event longer than one night", () => {
+    const trip = span(["2026-12-08", "23:00"], ["2026-12-10", "02:00"]);
+    expect(eventOnDay(trip, "2026-12-08")).toMatchObject({ start: 1380, end: 1440 });
+    expect(eventOnDay(trip, "2026-12-09")).toMatchObject({ allDay: true });
+    expect(eventOnDay(trip, "2026-12-10")).toMatchObject({ start: 0, end: 120 });
+  });
+
   it("shows last night on both days until it is really over", () => {
     const party = span(["2026-12-08", "22:00"], ["2026-12-09", "02:00"]);
     const [, tuesday, today] = buildWeek([], [party], new Date(kst("2026-12-09", "01:00")));

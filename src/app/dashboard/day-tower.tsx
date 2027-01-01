@@ -289,7 +289,7 @@ function dayHours(day: Day): string {
   const timed = day.plans.filter((plan) => !plan.allDay && !plan.due);
   if (!timed.length) return "";
   const end = Math.max(...timed.map((plan) => Math.max(plan.end, plan.start)));
-  return `${clock(timed[0].start)}~${clock(end).replace("다음 날 ", "")}`;
+  return `${clock(timed[0].start)}~${clock(end).replace("다음 날", "새벽")}`;
 }
 
 function dayTitle(day: Day, dated: boolean, isTomorrow = false): string {
