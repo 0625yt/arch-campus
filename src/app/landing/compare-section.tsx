@@ -1,6 +1,5 @@
 import Link from "next/link";
-import type { CSSProperties } from "react";
-import { type ArchTone, type PileSize, pileStone } from "@/lib/course-arch";
+import { HourPiles } from "./hour-piles";
 import styles from "./landing.module.css";
 import {
   ARCH_HOURS,
@@ -11,9 +10,6 @@ import {
   PRICE_LABEL,
   SAVED_HOURS,
 } from "./offer";
-
-/** A stone is as thick as the hours it stands for. */
-const sizeOf = (hours: number): PileSize => (hours > 10 ? "thick" : hours > 5 ? "mid" : "thin");
 
 /**
  * What a student does by hand with only an AI chat, against the same term in arch: two piles of
@@ -34,28 +30,13 @@ export function CompareSection() {
         </p>
       </div>
 
-      <div className={styles.piles}>
-        <figure>
-          <Pile stones={CHORES.map((c) => ({ tone: c.tone, size: sizeOf(c.manualHours) }))} />
-          <figcaption>
-            AI 채팅만 쓸 때 <b>{MANUAL_HOURS}시간</b>
-          </figcaption>
-        </figure>
-        <figure>
-          <Pile stones={[{ tone: "blue", size: sizeOf(ARCH_HOURS) }]} />
-          <figcaption>
-            arch에서는 <b>{ARCH_HOURS}시간</b>
-          </figcaption>
-        </figure>
-      </div>
+      <HourPiles />
       <p className={styles.saved}>한 학기에 약 {SAVED_HOURS}시간을 아낄 수 있어요</p>
       <p className={styles.basis}>{ESTIMATE_BASIS}</p>
 
       <ul className={styles.chores}>
         {CHORES.map((chore) => (
           <li key={chore.task}>
-            {/* biome-ignore lint/performance/noImgElement: a small render that is already sized */}
-            <img src={pileStone(chore.tone, sizeOf(chore.manualHours))} alt="" loading="lazy" />
             <strong>{chore.task}</strong>
             <span>
               <small>AI 채팅만 쓸 때</small>
@@ -80,19 +61,5 @@ export function CompareSection() {
         </p>
       </div>
     </section>
-  );
-}
-
-/** The same stones as the review pile, first one at the bottom. */
-function Pile({ stones }: { stones: Array<{ tone: ArchTone; size: PileSize }> }) {
-  return (
-    <span className={styles.pile} aria-hidden>
-      {stones.map(({ tone, size }, i) => (
-        <span key={tone} data-size={size} style={{ "--nth": i } as CSSProperties}>
-          {/* biome-ignore lint/performance/noImgElement: a layer of the pile, sized by CSS */}
-          <img src={pileStone(tone, size)} alt="" loading="lazy" />
-        </span>
-      ))}
-    </span>
   );
 }

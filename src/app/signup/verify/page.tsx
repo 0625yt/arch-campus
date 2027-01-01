@@ -21,7 +21,7 @@ export default async function VerifyPage({
 
   return (
     <AuthShell
-      arch
+      tower
       title="메일함을 열어 주세요"
       lead={
         <>

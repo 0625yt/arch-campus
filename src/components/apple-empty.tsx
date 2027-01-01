@@ -21,7 +21,7 @@ import plain from "./plain.module.css";
 export interface AppleEmptyCta {
   href: string;
   label: string;
-  /** "ghost"만 회색 버튼, 나머지는 파란 돌 버튼. */
+  /** "ghost"만 회색 버튼, 나머지는 파란 버튼. */
   tone?: "primary" | "action" | "ghost";
 }
 

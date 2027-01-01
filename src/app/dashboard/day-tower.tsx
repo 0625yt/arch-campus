@@ -16,7 +16,7 @@ import {
   type Plan,
   planLabel,
   planTime,
-} from "./day-arch-model";
+} from "./day-model";
 import styles from "./day-tower.module.css";
 import {
   type DayPart,

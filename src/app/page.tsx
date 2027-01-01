@@ -1,9 +1,10 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import clay from "@/components/clay.module.css";
-import { type ArchTone, archFull } from "@/lib/course-arch";
+import { CourseStack } from "@/components/course-stack";
+import type { ArchTone } from "@/lib/course-arch";
 import { CompareSection } from "./landing/compare-section";
-import { HeroArch } from "./landing/hero-arch";
+import { HeroDay } from "./landing/hero-day";
 import shared from "./landing/home.module.css";
 import { StartSection } from "./landing/install";
 import styles from "./landing/landing.module.css";
@@ -28,7 +29,7 @@ export default function Home() {
       <TopNav />
       <main id="main-content">
         <section className={styles.hero} aria-labelledby="landing-title">
-          <HeroArch />
+          <HeroDay />
           <div className={styles.heroCopy}>
             <p className={styles.kicker}>AI 구독, 이미 하고 계시죠</p>
             <h1 id="landing-title">
@@ -63,8 +64,7 @@ export default function Home() {
         <section className={styles.closing} aria-labelledby="closing-title">
           <div className={styles.term} aria-hidden>
             {TERM.map((tone) => (
-              // biome-ignore lint/performance/noImgElement: a small render that is already sized
-              <img key={tone} src={archFull(tone, true)} alt="" loading="lazy" />
+              <CourseStack key={tone} tone={tone} stage={4} />
             ))}
           </div>
           <h2 id="closing-title" className={styles.headline}>

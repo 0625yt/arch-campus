@@ -158,6 +158,36 @@
   justify-content: space-between;
   gap: 2px 12px;
 }
+/* One large number for each course, straight on the page. */
+.memory {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 14px 12px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.memoryCourse {
+  display: block;
+  min-height: 44px;
+  color: var(--color-fg);
+}
+.memoryCourse b {
+  display: block;
+  font-size: 40px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  letter-spacing: -0.06em;
+  line-height: 44px;
+}
+.memoryCourse b[data-low] {
+  color: var(--color-urgent-strong);
+}
+.memoryCourse small {
+  margin-left: 2px;
+  font-size: 20px;
+  font-weight: 640;
+}
 /* The field floats over the end of the page, above the tab bar. */
 .composer {
   position: sticky;

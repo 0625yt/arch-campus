@@ -133,7 +133,7 @@ GitHub Actions의 **Desktop release** 워크플로([desktop-release.yml](../.git
 코드는 `main`에 있고 게시만 남았다. 게시하면 학생 앱에 바로 자동 업데이트되므로, 아래 첫 항목의 답을 받은 뒤 Actions의 "Desktop release"를 `0.1.8`로 실행한다.
 
 - 게시 전 법무 확인: 강의자료 PDF가 학생 본인의 Claude 계정으로 전달되는 것(교수 저작물).
-- 0.1.7 이후 바뀐 것: 강의자료 PDF를 내 Claude로 읽기(#58), Windows 삭제 때 `archcampus://` 등록 정리(#59), 앱 아이콘(그동안 Electron 기본 아이콘이었음, `scripts/arch/pal-icons.mjs`가 만든다).
+- 0.1.7 이후 바뀐 것: 강의자료 PDF를 내 Claude로 읽기(#58), Windows 삭제 때 `archcampus://` 등록 정리(#59), 앱 아이콘(그동안 Electron 기본 아이콘이었음, `scripts/pal-icons.mjs`가 만든다).
 
 - 12월 28일 실제 확인(Mac, 만든 한국어 자료): 글자층 없는 스캔 모양 5쪽은 12초에 글·수식·표 3개가 원본과 같았고, 40쪽 글 PDF는 101초에 39쪽이 같았다. 한 쪽은 숫자를 잘못 옮겼고(925를 9250으로) 한 번은 9쪽을 빠뜨려, 위 숫자 대조와 Haiku 재요청을 넣었다. `dist:mac` 빌드도 통과했다. 설치된 앱 화면에서 누르는 전체 과정과 Windows는 아직이다.
 

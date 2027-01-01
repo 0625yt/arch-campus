@@ -5,7 +5,7 @@ import {
   towerHeight,
   towerView,
 } from "@/components/clay-stage/scene";
-import { type Day, nextPlan, type Plan, type Stone, stonesOf } from "./day-arch-model";
+import { type Day, nextPlan, type Plan, type Stone, stonesOf } from "./day-model";
 import { MIN_GAP_MIN } from "./home-model";
 
 export const REST = "rest";

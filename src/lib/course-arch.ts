@@ -2,7 +2,7 @@ import { courseRgb } from "./course-palette";
 import type { CourseStepInput } from "./course-steps";
 import { deriveCourseSteps } from "./course-steps";
 
-/** The eight stone colours we have renders for (public/arch). */
+/** The eight block colours (drawn live by components/clay-stage, as pictures in public/clay). */
 export const ARCH_TONES = {
   red: "#f67878",
   orange: "#f8a650",
@@ -68,52 +68,4 @@ export function archHex(name: string, color?: string | null): string {
 export function archStage(courseId: string, progress: CourseStepInput): ArchStage {
   return deriveCourseSteps(courseId, progress).steps.filter((step) => step.state === "done")
     .length as ArchStage;
-}
-
-const ARCH_DIR = "/arch";
-const file = (name: string, small: boolean) => `${ARCH_DIR}/${name}${small ? "-s" : ""}.webp`;
-
-/** Every stone in place. On `loose` ones a stone has lifted out, waiting to be reviewed. */
-export function archFull(tone: ArchTone, small = false, loose = false): string {
-  return file(loose ? `${tone}-loose` : tone, small);
-}
-
-/** All four places still empty. */
-export function archEmpty(theme: "light" | "dark", small = false): string {
-  return file(theme, small);
-}
-
-export type PileSize = "thin" | "mid" | "thick";
-
-/** One stone of the review pile. Its picture has no perspective, so stones stack at any height. */
-export function pileStone(tone: ArchTone, size: PileSize): string {
-  return file(`pile-${tone}-${size}`, false);
-}
-
-/** A colour of the home timetable's stones: "over" is a finished one, "rest" the gathering one. */
-export type DayTone = ArchTone | "over" | "over-dark" | "rest";
-
-/** Stone `index` of a day with `count` stones (scripts/arch/day.py). */
-export function dayStone(count: number, index: number, tone: DayTone, small = false): string {
-  return file(`day/${count}-${index}-${tone}`, small);
-}
-
-/** What a day's arch throws on the floor. */
-export function dayShadow(count: number, small = false): string {
-  return file(`day/${count}-shadow`, small);
-}
-
-/** Uncovers the first `stage` stones of a finished arch. */
-export function archMask(stage: 1 | 2 | 3, small = false): string {
-  return file(`upto-${stage}`, small);
-}
-
-/** Uncovers only stone `n`, for the moment it lands. */
-export function stoneMask(n: 1 | 2 | 3 | 4, small = false): string {
-  return file(n === 1 ? "upto-1" : `stone-${n}`, small);
-}
-
-/** Arches in one row: at most `most`, filled evenly so none is left alone on the last row. */
-export function shelfColumns(count: number, most = 5): number {
-  return Math.ceil(count / Math.max(1, Math.ceil(count / most)));
 }

@@ -22,15 +22,12 @@
   margin: auto;
   padding-top: 12px;
 }
-.arch {
-  width: min(230px, 58vw);
-  margin: 0 auto;
-  -webkit-tap-highlight-color: transparent;
+.tower {
+  height: clamp(190px, 34dvh, 300px);
 }
 /* A long form keeps its first field on the first screen. */
-.page[data-arch="form"] .arch {
-  width: 168px;
-  margin-block: -22px -14px;
+.page[data-tower="form"] .tower {
+  height: 150px;
 }
 .main > h1 {
   text-wrap: balance;
@@ -55,7 +52,7 @@
   color: var(--color-fg);
   font-weight: 600;
 }
-.page[data-arch] :is(h1, .lead) {
+.page[data-tower] :is(h1, .lead) {
   text-align: center;
 }
 
@@ -210,16 +207,16 @@ html[data-theme="dark"] .form input:not([type="checkbox"]) {
   word-break: keep-all;
 }
 @media (min-width: 640px) {
-  .page[data-arch="form"] .arch {
-    width: 220px;
+  .page[data-tower="form"] .tower {
+    height: 200px;
   }
   .page {
     padding: 24px 40px 48px;
   }
 }
-/* On a computer the arch stands beside the form, as on the landing page. */
+/* On a computer the tower stands beside the form, as on the landing page. */
 @media (min-width: 1024px) {
-  .page[data-arch] .body {
+  .page[data-tower] .body {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
     align-items: center;
@@ -227,12 +224,10 @@ html[data-theme="dark"] .form input:not([type="checkbox"]) {
     max-width: 960px;
     padding-top: 0;
   }
-  .page[data-arch] .arch {
-    width: 100%;
-    max-width: 480px;
-    margin: 0 auto;
+  .page[data-tower] .tower {
+    height: min(560px, 70dvh);
   }
-  .page[data-arch] :is(h1, .lead) {
+  .page[data-tower] :is(h1, .lead) {
     text-align: left;
   }
   .main > h1 {

@@ -19,8 +19,8 @@ function archLine(arches: ProfileArch[]): string | null {
   if (!arches.length) return null;
   const done = arches.filter((a) => a.stage === 4).length;
   const close = arches.find((a) => a.stage === 3);
-  const first = `이번 학기 아치 ${arches.length}개 중 ${done}개를 다 쌓았어요.`;
-  return close ? `${first}\n${close.name} 아치는 돌 하나 남았어요.` : first;
+  const first = `이번 학기 과목 ${arches.length}개 중 ${done}개를 다 채웠어요.`;
+  return close ? `${first}\n${close.name} 과목은 한 칸 남았어요.` : first;
 }
 
 export function ProfileView({
@@ -54,10 +54,10 @@ export function ProfileView({
 
       <div className={styles.infoSide}>
         <section>
-          <h2 className={styles.h2}>이번 학기 아치</h2>
+          <h2 className={styles.h2}>이번 학기에 채운 과목</h2>
           <p className={styles.lead}>
             {arches
-              ? (line ?? "과목을 넣으면 공부 단계를 마칠 때마다 돌이 하나씩 놓여요.")
+              ? (line ?? "과목을 넣으면 공부 단계를 마칠 때마다 한 칸씩 차요.")
               : "지금은 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요."}
           </p>
           {arches && arches.length > 0 && (
@@ -72,7 +72,7 @@ export function ProfileView({
                   />
                   <span className={styles.archName}>{arch.name}</span>
                   <span className={styles.archSub}>
-                    {arch.stage === 4 ? "다 쌓음" : `돌 ${4 - arch.stage}개 남음`}
+                    {arch.stage === 4 ? "다 채움" : `${4 - arch.stage}칸 남음`}
                   </span>
                 </li>
               ))}

@@ -1,7 +1,7 @@
 /**
  * The profile pal: 몽글이, one soft squishy friend whose whole body pulls the face the student
  * picked, or the one their day asks for. It is drawn live by src/components/pal; still pictures
- * (public/pal) come from scripts/arch/pal-stills.mjs, so names here must match those files.
+ * (public/pal) come from scripts/pal-stills.mjs, so names here must match those files.
  */
 
 export type PalFace =
@@ -106,7 +106,7 @@ export const PAL_KEYS = PAL_FACE_PICKS.flatMap((face) =>
   PAL_TONE_KEYS.map((tone) => palKey({ face, tone })),
 );
 
-/** The app icon with this pal on it (scripts/arch/pal-icons.mjs). */
+/** The app icon with this pal on it (scripts/pal-icons.mjs). */
 export function palIcon(key: string, size: 180 | 512): string {
   return `/pal/icon/${key}-${size}.png`;
 }

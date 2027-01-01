@@ -1,5 +1,5 @@
 /*
- * The landing page: white paper, and the clay arch of the app as the only thing with a body.
+ * The landing page: white paper, and the clay blocks of the app as the only things with a body.
  * Colours, the bar and the footer are in home.module.css. Rules: docs/design/SOFT-MOTION.md.
  */
 
@@ -23,9 +23,7 @@
 }
 .sectionHead {
   display: grid;
-  justify-items: center;
   gap: 16px;
-  text-align: center;
 }
 .ctaRow {
   display: flex;
@@ -39,7 +37,7 @@
   justify-content: center;
   min-height: 58px;
   padding: 0 30px;
-  border-radius: 22px;
+  border-radius: 999px;
   font-size: 18px;
   font-weight: 650;
   letter-spacing: -0.03em;
@@ -66,18 +64,12 @@
   font-weight: 620;
 }
 
-/* Hero: a day, built stone by stone */
+/* Hero: a day, built block by block */
 .hero {
   display: grid;
-  justify-items: center;
   max-width: 1120px;
   margin: 0 auto;
-  padding: 10px 20px 0;
-  text-align: center;
-}
-.heroCopy {
-  display: grid;
-  justify-items: center;
+  padding: 0 20px;
 }
 .kicker {
   color: var(--muted);
@@ -94,7 +86,6 @@
   word-break: keep-all;
 }
 .hero .ctaRow {
-  justify-content: center;
   margin-top: 24px;
 }
 .heroNote {
@@ -106,81 +97,16 @@
   text-wrap: balance;
   word-break: keep-all;
 }
-/* --q is the width of the square render; the box shows only the part with the arch in it. */
-.heroArch {
-  --q: min(112vw, 62svh, 560px);
-  position: relative;
-  width: calc(var(--wide) * var(--q));
-  height: calc(var(--high) * var(--q) + 26px);
-  -webkit-tap-highlight-color: transparent;
+.heroStage {
+  height: clamp(300px, calc(100svh - 430px), 440px);
 }
-.heroArch > div {
-  position: absolute;
-  top: calc(var(--top) * var(--q) * -1);
-  left: calc(var(--left) * var(--q) * -1);
-  width: var(--q);
-  aspect-ratio: 1;
+.heroName {
+  display: block;
+  text-align: left;
 }
-.heroArch img {
-  position: absolute;
-  max-width: none;
-  height: auto;
-}
-.heroArch .heroShadow {
-  inset: 0;
-  width: 100%;
-  opacity: 0.75;
-  animation: appear 900ms ease backwards;
-}
-.heroStone {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  animation: drop 560ms cubic-bezier(0.2, 1.25, 0.4, 1) calc(120ms + var(--i) * 90ms) backwards;
-}
-.heroFace {
-  display: flex;
-  position: absolute;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  translate: -50% -50%;
-  cursor: default;
-  letter-spacing: -0.06em;
-  line-height: 1.16;
-  pointer-events: auto;
-  user-select: none;
-  white-space: nowrap;
-}
-.heroFace::after {
-  position: absolute;
-  inset: calc(var(--q) * -0.022);
-  content: "";
-}
-.heroFace small {
-  font-size: calc(var(--q) * 0.0276);
-  font-weight: 560;
-  letter-spacing: -0.03em;
-  line-height: 1.35;
-}
-.heroFace b {
-  font-size: calc(var(--q) * 0.04);
-  font-weight: 760;
-}
-@keyframes drop {
-  from {
-    opacity: 0;
-    transform: translateY(calc(-54px - var(--i) * 8px));
-  }
-  35% {
-    opacity: 1;
-  }
-}
-@keyframes appear {
-  from,
-  40% {
-    opacity: 0;
-  }
+.heroName small {
+  display: block;
+  line-height: 17px;
 }
 
 /* Three ways to start */
@@ -202,15 +128,13 @@
   display: grid;
   position: relative;
   align-content: start;
-  padding: 26px 24px 24px;
-  border-radius: 32px;
-  background: var(--color-group);
+  padding: 26px 0 24px;
 }
 .paths img {
   position: absolute;
-  top: 10px;
-  right: 8px;
-  width: 116px;
+  top: 6px;
+  right: 0;
+  width: 124px;
   height: auto;
 }
 .paths h3 {
@@ -248,17 +172,16 @@
   justify-content: center;
   min-height: 54px;
   margin-top: 20px;
-  border-radius: 20px;
+  border-radius: 999px;
   font-size: 17px;
   font-weight: 640;
   letter-spacing: -0.03em;
 }
 .startMore {
   margin-top: 12px;
-  text-align: center;
 }
 
-/* The arch that is built while you scroll */
+/* The tower that fills while you scroll */
 .story {
   position: relative;
   height: 340svh;
@@ -277,17 +200,20 @@
   padding: 0 20px;
 }
 .storyText {
-  text-align: center;
+  width: 100%;
 }
 .story .headline {
   font-size: clamp(29px, 4.4vw, 52px);
 }
+/* On a phone the names stand beside the tower; screen readers still get the steps here. */
 .storySteps {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  width: min(360px, 100%);
-  margin: clamp(4px, 1.6svh, 16px) auto 0;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
   padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
   list-style: none;
 }
 .storySteps button {
@@ -300,38 +226,18 @@
 .storySteps [aria-current] {
   color: var(--ink);
 }
-.stepName {
-  font-size: 16px;
-  font-weight: 520;
-}
-[aria-current] .stepName {
-  font-weight: 720;
-}
-/* On a phone the step's words stand under the arch; screen readers still get them here. */
-.stepTitle,
-.stepBody {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
 .stage {
   display: grid;
-  justify-items: center;
   width: 100%;
 }
-/* The render has room for its shadow, so the neighbours are pulled in. */
-.stageArch {
-  width: clamp(150px, 36svh, 320px);
-  margin: clamp(-34px, -3.6svh, -14px) 0 clamp(-30px, -3.2svh, -12px);
+.stageTower {
+  height: clamp(190px, 38svh, 340px);
 }
 .now {
   display: grid;
   gap: 4px;
   min-height: 78px;
   max-width: 24em;
-  text-align: center;
   word-break: keep-all;
 }
 .now b {
@@ -439,7 +345,7 @@
 .screensHead {
   display: flex;
   align-items: end;
-  justify-content: center;
+  justify-content: space-between;
   gap: 16px;
   max-width: 1120px;
   margin: 0 auto;
@@ -454,7 +360,6 @@
   place-items: center;
   width: 50px;
   height: 50px;
-  border-radius: 19px;
 }
 .railNav button:disabled {
   opacity: 0.4;
@@ -552,61 +457,24 @@ html[data-theme="dark"] .onDark {
 
 /* The same work in two piles */
 .piles {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: end;
-  max-width: 680px;
-  margin: 28px auto 0;
+  height: clamp(340px, 92vw, 460px);
+  max-width: 720px;
+  margin: 20px auto 0;
 }
-.piles figure {
-  display: grid;
-  justify-items: center;
-  margin: 0;
-}
-.piles figcaption {
+.hours {
+  display: block;
   color: var(--muted);
   font-size: 15px;
-  letter-spacing: -0.025em;
+  font-weight: 500;
   text-align: center;
 }
-.piles b {
+.hours b {
   display: block;
-  margin-top: 1px;
   color: var(--ink);
-  font-size: clamp(30px, 5vw, 44px);
-  font-weight: 740;
-  letter-spacing: -0.055em;
+  font-size: clamp(34px, 5vw, 48px);
+  font-weight: 750;
+  letter-spacing: -0.06em;
   line-height: 1.15;
-}
-.pile {
-  --w: min(40vw, 230px);
-  display: flex;
-  flex-direction: column-reverse;
-  width: var(--w);
-  padding: calc(var(--w) * 0.19) 0 calc(var(--w) * 0.13);
-}
-.pile > span {
-  /* The share of the square picture that the stone's own height takes. */
-  --rise: 0.178;
-  position: relative;
-  height: calc(var(--w) * var(--rise));
-}
-.pile > [data-size="mid"] {
-  --rise: 0.254;
-}
-.pile > [data-size="thick"] {
-  --rise: 0.342;
-}
-.pile img {
-  position: absolute;
-  bottom: calc(var(--w) * -0.1);
-  left: 0;
-  width: 100%;
-  max-width: none;
-  height: auto;
-}
-.pile > :nth-child(even) img {
-  left: 5px;
 }
 .saved {
   margin-top: 26px;
@@ -614,7 +482,6 @@ html[data-theme="dark"] .onDark {
   font-weight: 690;
   letter-spacing: -0.045em;
   line-height: 1.3;
-  text-align: center;
   word-break: keep-all;
 }
 .basis {
@@ -623,22 +490,19 @@ html[data-theme="dark"] .onDark {
   font-size: 14px;
   letter-spacing: -0.02em;
   line-height: 21px;
-  text-align: center;
   text-wrap: balance;
   word-break: keep-all;
 }
 .chores {
   display: grid;
   margin: 40px 0 0;
-  padding: 10px 20px;
-  border-radius: 32px;
-  background: var(--color-group);
+  padding: 0;
   list-style: none;
 }
 .chores li {
   display: grid;
   position: relative;
-  grid-template-columns: 58px 1fr 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 8px 14px;
   padding: 18px 0;
 }
@@ -646,19 +510,13 @@ html[data-theme="dark"] .onDark {
   position: absolute;
   top: 0;
   right: 0;
-  left: 72px;
+  left: 0;
   height: 1px;
   background: var(--color-rule);
   content: "";
 }
-.chores img {
-  grid-row: 1 / span 2;
-  width: 58px;
-  height: auto;
-  margin-top: -8px;
-}
 .chores strong {
-  grid-column: 2 / -1;
+  grid-column: 1 / -1;
   font-size: 17px;
   font-weight: 620;
   letter-spacing: -0.035em;
@@ -687,12 +545,11 @@ html[data-theme="dark"] .onDark {
 }
 .price {
   max-width: 620px;
-  margin: 36px auto 0;
+  margin: 36px 0 0;
   color: var(--muted);
   font-size: 15px;
   letter-spacing: -0.025em;
   line-height: 23px;
-  text-align: center;
   text-wrap: balance;
   word-break: keep-all;
 }
@@ -713,9 +570,6 @@ html[data-theme="dark"] .onDark {
 }
 
 /* What we keep */
-.promise > h2 {
-  text-align: center;
-}
 .promises {
   display: grid;
   gap: 28px 48px;
@@ -741,24 +595,17 @@ html[data-theme="dark"] .onDark {
 
 /* The end: a whole term, finished */
 .closing {
-  display: grid;
-  justify-items: center;
+  max-width: 1120px;
+  margin: 0 auto;
   padding: clamp(96px, 13vw, 160px) 20px clamp(80px, 10vw, 120px);
-  text-align: center;
 }
 .closing .ctaRow {
-  justify-content: center;
   margin-top: 26px;
 }
 .term {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 8px;
-}
-.term img {
-  width: clamp(88px, 25vw, 190px);
-  height: auto;
-  margin: 0 calc(clamp(88px, 25vw, 190px) * -0.11);
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 190px));
+  margin: 0 -8px 20px;
 }
 
 @media (min-width: 640px) {
@@ -779,21 +626,10 @@ html[data-theme="dark"] .onDark {
   .wide {
     display: block;
   }
-  .chores {
-    padding: 10px 28px;
-  }
   .chores li {
-    grid-template-columns: 72px 1.7fr 1fr 1.2fr;
+    grid-template-columns: 1.7fr 1fr 1.2fr;
     align-items: center;
     gap: 20px;
-  }
-  .chores li + li::before {
-    left: 92px;
-  }
-  .chores img {
-    grid-row: auto;
-    width: 72px;
-    margin: -14px 0;
   }
   .chores strong {
     grid-column: auto;
@@ -801,23 +637,16 @@ html[data-theme="dark"] .onDark {
 }
 @media (min-width: 900px) {
   .hero {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
     align-items: center;
     min-height: min(760px, calc(100svh - 60px));
-    padding: 0 20px;
-    text-align: left;
   }
   .heroCopy {
     grid-area: 1 / 1;
-    justify-items: start;
-    justify-self: start;
   }
-  .heroArch {
-    --q: min(56vw, 84svh, 720px);
+  .heroStage {
     grid-area: 1 / 2;
-  }
-  .hero .ctaRow {
-    justify-content: start;
+    height: min(640px, calc(100svh - 120px));
   }
   .kicker {
     font-size: 19px;
@@ -834,12 +663,12 @@ html[data-theme="dark"] .onDark {
   .paths li {
     /* One line for each part, so prices and buttons meet across the three. */
     grid-template-rows: auto auto auto 1fr auto;
-    padding: 0 26px 26px;
+    padding: 0 20px 26px 0;
   }
   .paths img {
     position: static;
     width: 190px;
-    margin: 4px auto -6px;
+    margin: 4px 0 -6px -14px;
   }
   .paths h3,
   .paths .pathPlan {
@@ -866,10 +695,14 @@ html[data-theme="dark"] .onDark {
     text-align: left;
   }
   .storySteps {
-    grid-template-columns: 1fr;
+    display: grid;
+    position: static;
     gap: 2px;
     width: auto;
+    height: auto;
     margin-top: 30px;
+    overflow: visible;
+    clip-path: none;
   }
   .storySteps button {
     padding: 9px 0;
@@ -878,13 +711,8 @@ html[data-theme="dark"] .onDark {
   .stepName {
     display: none;
   }
-  .stepTitle,
-  .stepBody {
+  .stepTitle {
     display: block;
-    position: static;
-    width: auto;
-    height: auto;
-    clip-path: none;
   }
   .stepTitle {
     font-size: 21px;
@@ -909,9 +737,8 @@ html[data-theme="dark"] .onDark {
   .now {
     display: none;
   }
-  .stageArch {
-    width: min(48svh, 420px);
-    margin: -30px 0 -34px;
+  .stageTower {
+    height: min(48svh, 440px);
   }
   .panels {
     width: min(400px, 100%);
@@ -936,10 +763,6 @@ html[data-theme="dark"] .onDark {
   .story .headline {
     font-size: 27px;
   }
-  .stageArch {
-    width: clamp(120px, 44svh, 220px);
-    margin: -18px 0 -14px;
-  }
   .now b {
     font-size: 19px;
   }
@@ -956,10 +779,6 @@ html[data-theme="dark"] .onDark {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .heroStone,
-  .heroArch .heroShadow {
-    animation: none;
-  }
   .panel {
     transition: none;
   }

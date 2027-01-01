@@ -35,7 +35,6 @@ export function ClayStage({
   scene,
   labels = [],
   onPick,
-  poster,
   fall = true,
   label,
   className,
@@ -44,9 +43,7 @@ export function ClayStage({
   scene: ClayScene;
   labels?: ClayLabel[];
   onPick?: (id: string) => void;
-  /** Stands in for the picture until the 3D code is here; drawn for the same box. */
-  poster?: ReactNode;
-  /** Let the blocks fall in. Off when a poster already shows them in place. */
+  /** Let the blocks fall in.  */
   fall?: boolean;
   label: string;
   className?: string;
@@ -65,7 +62,6 @@ export function ClayStage({
     engineRef.current?.set(scene);
   });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `life` builds the picture again after the graphics card dropped it
   useEffect(() => {
     const box = boxRef.current;
     const canvas = canvasRef.current;
@@ -175,7 +171,6 @@ export function ClayStage({
 
   return (
     <div ref={boxRef} className={cn(styles.stage, className)} data-state={state} style={style}>
-      {poster && <div className={styles.poster}>{poster}</div>}
       <div aria-hidden="true">
         <canvas ref={canvasRef} key={life} className={styles.canvas} />
       </div>
@@ -218,7 +213,7 @@ export function ClayStage({
           })}
         </ul>
       ) : (
-        <span className="sr-only">{label}</span>
+        label && <span className="sr-only">{label}</span>
       )}
     </div>
   );

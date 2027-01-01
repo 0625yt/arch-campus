@@ -2,7 +2,9 @@
 
 import { FileText } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { BuildingArch } from "@/components/course-arch";
+import { ClayStage } from "@/components/clay-stage/clay-stage";
+import { towerView } from "@/components/clay-stage/scene";
+import { stackBlocks } from "@/components/clay-stage/stack";
 import type { ArchStage } from "@/lib/course-arch";
 import styles from "./landing.module.css";
 
@@ -25,12 +27,12 @@ const STEPS = [
   {
     name: "복습",
     title: "잊을 때쯤 다시 나와요",
-    body: "틀렸거나 헷갈린 문제가 알맞은 날 복습으로 돌아오고, 아치가 완성돼요.",
+    body: "틀렸거나 헷갈린 문제가 알맞은 날 복습으로 돌아와요.",
   },
 ] as const;
 
 /**
- * The one big scene: while you scroll, the screen stays and a course's arch is built, one stone
+ * The one big scene: while you scroll, the screen stays and a course's tower fills, one block
  * for each study step. The step titles are buttons, so the keyboard gets there too.
  */
 export function SemesterStory() {
@@ -73,6 +75,12 @@ export function SemesterStory() {
     });
   }
 
+  const blocks = stackBlocks("story", "blue", (step + 1) as ArchStage).map((block, index) => ({
+    ...block,
+    h: 0.66,
+    on: index === step,
+  }));
+
   return (
     <section id="story" ref={sectionRef} className={styles.story} aria-labelledby="story-title">
       <div className={styles.storySticky}>
@@ -99,8 +107,18 @@ export function SemesterStory() {
           </ol>
         </div>
 
-        <div className={styles.stage} data-illustration aria-hidden>
-          <BuildingArch placed={(step + 1) as ArchStage} className={styles.stageArch} />
+        <div className={styles.stage} data-illustration aria-hidden inert>
+          <ClayStage
+            className={styles.stageTower}
+            scene={{ towers: [{ id: "story", blocks }], view: towerView(blocks, { sx: 0.4 }) }}
+            labels={STEPS.map((item, index) => ({
+              id: blocks[index].id,
+              at: "side",
+              on: index === step,
+              content: item.name,
+            }))}
+            label=""
+          />
           <div className={styles.now}>
             <b>{STEPS[step].title}</b>
             <span>{STEPS[step].body}</span>
