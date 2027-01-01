@@ -1,6 +1,6 @@
 /**
  * Draws the still pictures of the pal into public/pal with the app's own renderer.
- * Run from the repository root: node scripts/pal-stills.mjs
+ * Run from the repository root: node scripts/pal/pal-stills.mjs
  * (CHROMIUM_PATH picks a browser other than the one Playwright installed.)
  *
  * One picture per face and tone, in two sizes. The large one matches the live canvas exactly, so

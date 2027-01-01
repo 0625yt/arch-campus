@@ -1,6 +1,6 @@
 /**
  * Puts each still of the pal on its own colour, as the app icon a student can keep on the home
- * screen. Run after pal-stills.mjs, from the repository root: node scripts/pal-icons.mjs
+ * screen. Run after pal-stills.mjs, from the repository root: node scripts/pal/pal-icons.mjs
  *
  * Opaque squares: iOS fills transparent icons with black and rounds the corners itself. The pal
  * stays inside the middle 80%, so Android can cut the same picture into any shape.
