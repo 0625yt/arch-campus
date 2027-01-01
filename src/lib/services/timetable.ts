@@ -639,6 +639,10 @@ export async function confirmTimetable(input: {
     return { ok: false, error: "기존 시간표를 교체하지 못했어요. 잠시 후 다시 시도해 주세요." };
   }
 
+  await dropOwnDoubles(admin, input.ownerId, insertedEventIds, [
+    ...new Set(eventRows.map((row) => row.course_id)),
+  ]);
+
   // 이번 업로드에서 빠진 현재 학기 강의는 학습 자료를 보존하되 시간표 표시만 제거한다.
   const removedCourseIds = (input.mode === "add" ? [] : (termCourses ?? []))
     .filter((course) => !incomingKeys.has(normalizedCourseName(course.name)))
@@ -700,6 +704,54 @@ export function coursesLeftOut(
     .filter((course) => !incoming.has(normalizedCourseName(course.name)))
     .map((course) => course.name)
     .sort((a, b) => a.localeCompare(b, "ko"));
+}
+
+/**
+ * Two saves of one timetable at the same moment (a retry, a second tab) cannot see each
+ * other's class times as old ones. The later save takes its own copies back. It never touches
+ * the other save's rows, so the two cannot remove each other's.
+ */
+async function dropOwnDoubles(
+  admin: ReturnType<typeof getAdminSupabase>,
+  ownerId: string,
+  ownIds: string[],
+  courseIds: string[],
+): Promise<void> {
+  const { data, error } = await admin
+    .from("events")
+    .select("id, course_id, starts_at, ends_at, created_at")
+    .eq("owner_id", ownerId)
+    .eq("kind", "class")
+    .in("course_id", courseIds);
+  const doubles = error ? [] : ownDoubles(data ?? [], ownIds);
+  const failed = error?.message ?? (await deleteEventIds(admin, ownerId, doubles));
+  // The timetable itself is saved, so a leftover copy is not a failed save.
+  if (failed) logServerError("[timetable] double events check failed", failed);
+}
+
+/** The rows of `ownIds` that an earlier row already covers: same course, start and end. */
+export function ownDoubles(
+  rows: Array<{
+    id: string;
+    course_id: string | null;
+    starts_at: string;
+    ends_at: string | null;
+    created_at: string;
+  }>,
+  ownIds: string[],
+): string[] {
+  const own = new Set(ownIds);
+  const covered = new Set<string>();
+  const doubles: string[] = [];
+  const inOrder = [...rows].sort(
+    (a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),
+  );
+  for (const row of inOrder) {
+    const time = `${row.course_id} ${row.starts_at} ${row.ends_at}`;
+    if (covered.has(time) && own.has(row.id)) doubles.push(row.id);
+    covered.add(time);
+  }
+  return doubles;
 }
 
 async function deleteEventIds(

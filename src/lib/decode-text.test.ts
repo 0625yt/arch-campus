@@ -46,6 +46,12 @@ describe("decodeKoreanText", () => {
     expect(decodeKoreanText(cut)).toBe("물리 과목\n결과 1\uFFFD\r\n");
   });
 
+  it("does not count letters that were already saved as broken", () => {
+    const saved = new TextEncoder().encode(`물리결과${"\uFFFD".repeat(10)}`);
+    const text = decodeKoreanText(Uint8Array.from([...saved, 0xb0, 0xa1]));
+    expect(text).toMatch(/^물리결과\uFFFD+$/);
+  });
+
   it("keeps a UTF-8 file readable when one byte is damaged", () => {
     const bytes = Uint8Array.from([...new TextEncoder().encode("운영체제 강의 "), 0xff]);
     expect(decodeKoreanText(bytes)).toContain("운영체제 강의");
