@@ -37,8 +37,10 @@ export const PERSONAL_INFO_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = 
   // First, so that digits inside an address do not split it ("hong.010.1234.5678@…").
   [/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, "[masked-email]"],
   [/\b\d{6}-\d{7}\b/g, "[masked-rrn]"],
-  // Also "010 1234 5678" and "010.1234.5678"; binary grouped by spaces ("010 1011 0101") is not a phone number.
-  [/\b(?!01[01] [01]{3,4} [01]{4}\b)01[016789][-.\s]?\d{3,4}[-.\s]?\d{4}\b/g, "[masked-phone]"],
+  [/\b01[016789]-?\d{3,4}-?\d{4}\b/g, "[masked-phone]"],
+  // "010 1234 5678" and "010.1234.5678"; binary grouped by spaces ("010 1011 0101") is not one.
+  [/\b(?!010 [01]{4} [01]{4}\b)010[.\s]\d{4}[-.\s]?\d{4}\b/g, "[masked-phone]"],
+  [/\b(?!011 [01]{3,4} [01]{4}\b)01[16789]([.\s])\d{3,4}\1\d{4}\b/g, "[masked-phone]"],
   [/\b20\d{2}\d{4,8}\b/g, "[masked-studentid]"],
 ];
 

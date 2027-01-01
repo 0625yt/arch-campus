@@ -37,6 +37,11 @@ describe("maskPersonalInfo", () => {
     expect(maskPersonalInfo("2진수 010 1011 0101 더하기")).toBe("2진수 010 1011 0101 더하기");
   });
 
+  it("does not join a stray 010 to the number after it", () => {
+    expect(maskPersonalInfo("010 010-1234-5678")).toBe("010 [masked-phone]");
+    expect(maskPersonalInfo("010 010 1234 5678")).toBe("010 [masked-phone]");
+  });
+
   it("masks an address that holds a phone number as one", () => {
     expect(maskPersonalInfo("메일 hong.010.1234.5678@example.com")).toBe("메일 [masked-email]");
   });

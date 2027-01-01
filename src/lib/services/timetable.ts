@@ -599,7 +599,7 @@ export async function confirmTimetable(input: {
         semesterYear,
         semesterTerm,
         credits: c.credits ?? null,
-        existing: existingByName.get(c.name),
+        known: existingByName.get(c.name),
       });
       if (!existingByName.has(c.name)) {
         existingByName.set(c.name, { id: courseId, name: c.name, credits: c.credits ?? 3 });
@@ -748,10 +748,20 @@ async function upsertCourse(opts: {
   semesterYear: number;
   semesterTerm: "spring" | "summer" | "fall" | "winter";
   credits: number | null;
-  existing: { id: string; credits: number | null } | undefined;
+  /** What was there before the first write, used when the fresh look below fails. */
+  known: { id: string; credits: number | null } | undefined;
 }): Promise<string> {
   const admin = getAdminSupabase();
-  const { existing } = opts;
+
+  // Look again right before writing: another save may have added or changed it meanwhile.
+  const { data: fresh, error: lookupError } = await admin
+    .from("courses")
+    .select("id, credits")
+    .eq("owner_id", opts.ownerId)
+    .eq("name", opts.name)
+    .eq("term_start", opts.termStart)
+    .maybeSingle();
+  const existing = lookupError ? opts.known : fresh;
 
   if (existing) {
     const { error } = await admin

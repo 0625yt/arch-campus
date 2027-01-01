@@ -184,6 +184,22 @@ describe("parseTranscriptFile", () => {
       ["예제 1.", "010-1234-5678입니다"],
       ["예제 1.", "[masked-phone]입니다"],
     ],
+    [
+      ["코드 010-12", "34. 2026년 개정"],
+      ["코드 010-12", "34. 2026년 개정"],
+    ],
+    [
+      ["2진수 010 10", "11 0101을 변환"],
+      ["2진수 010 10", "11 0101을 변환"],
+    ],
+    [
+      ["계산 010123", "- 4567 = 5556"],
+      ["계산 010123", "- 4567 = 5556"],
+    ],
+    [
+      ["전화 010-1234-5", "010 010-1234-5678"],
+      ["전화 [masked-phone]", "[masked-phone]"],
+    ],
   ])("takes only the number out of %j", (pieces, expected) => {
     const out = normalizeUploadedTranscript(
       pieces.map((text, i) => ({ start: i * 5, text })),

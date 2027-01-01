@@ -890,7 +890,7 @@ export function parseTranscriptFile(raw: string): ParsedTranscriptFile {
 }
 
 /** A whole phone number at the start of a text. */
-const PHONE_AT_START = /^01[016789][-.\s]{0,3}\d{3,4}[-.\s]{0,3}\d{4}(?!\d)/;
+const PHONE_AT_START = /^(?:010[-.\s]?\d{4}|01[16789][-.\s]?\d{3,4})[-.\s]?\d{4}(?!\d)/;
 /** Digits that could begin a phone number and run to the end of a text. */
 const PHONE_TAIL = /(?<![\w@.-])0[\d\s.-]{0,16}$/;
 
@@ -912,7 +912,7 @@ function maskSplitNumbers(groups: TranscriptSegmentT[], mask: (text: string) => 
       // The pause may fall between two parts of the number or inside one.
       joins = from.flatMap((join) => [join + text.trimStart(), `${join} ${text.trimStart()}`]);
       // Binary said in groups ("010", "1011", "0101") is not a phone number.
-      if (/^01[01] [01]{3,4} [01]{4}(?!\d)/.test(joins[joins.length - 1])) break;
+      if (joins.some((join) => /^01[01] [01]{3,4} [01]{4}(?!\d)/.test(join))) break;
       for (const join of joins) {
         const found = PHONE_AT_START.exec(join)?.[0];
         const before = join.length - text.trimStart().length;

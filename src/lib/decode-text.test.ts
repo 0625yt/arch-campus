@@ -31,6 +31,16 @@ describe("decodeKoreanText", () => {
     expect(decodeKoreanText(damaged)).toMatch(/^강의 /);
   });
 
+  it("tells damaged UTF-8 and damaged CP949 apart in short files", () => {
+    const hangul = [0xed, 0x95, 0x9c, 0xea, 0xb8, 0x80, 0xea, 0xff, 0x80]; // "한글" + damage
+    expect(decodeKoreanText(Uint8Array.from([0xef, 0xbb, 0xbf, ...hangul]))).toMatch(/^한글/);
+    expect(decodeKoreanText(Uint8Array.from(hangul))).toMatch(/^한글/);
+    expect(decodeKoreanText(Uint8Array.from([0xc3, 0xbc, 0xc5, 0xa9, 0xb8]))).toBe("체크\uFFFD");
+    expect(decodeKoreanText(Uint8Array.from([0x63, 0x61, 0x66, 0xc3, 0xa9, 0xff]))).toBe(
+      "café\uFFFD",
+    );
+  });
+
   it("keeps a UTF-8 file readable when one byte is damaged", () => {
     const bytes = Uint8Array.from([...new TextEncoder().encode("운영체제 강의 "), 0xff]);
     expect(decodeKoreanText(bytes)).toContain("운영체제 강의");
