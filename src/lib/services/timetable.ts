@@ -509,7 +509,7 @@ export async function confirmTimetable(input: {
   // 성공하기 전에는 기존 일정을 지우지 않아 네트워크/DB 오류에도 시간표가 보존된다.
   const { data: termCourses, error: termCoursesError } = await admin
     .from("courses")
-    .select("id, name, credits")
+    .select("id, name")
     .eq("owner_id", input.ownerId)
     .eq("category", "semester")
     .eq("term_start", semester.termStart);
@@ -585,7 +585,6 @@ export async function confirmTimetable(input: {
         semesterYear,
         semesterTerm,
         credits: c.credits ?? null,
-        known: termCourses?.find((course) => course.name === c.name),
       });
     } catch (error) {
       logServerError("[timetable] course upsert failed", error);
@@ -731,20 +730,25 @@ async function upsertCourse(opts: {
   semesterYear: number;
   semesterTerm: "spring" | "summer" | "fall" | "winter";
   credits: number | null;
-  /** The course as read with the whole term, used when the look below fails. */
-  known: { id: string; credits: number | null } | undefined;
 }): Promise<string> {
   const admin = getAdminSupabase();
 
-  // A failed look must not add a course the student already has.
+  // A failed look must not add a course the student already has, so nothing is saved then.
   const { data: found, error: lookupError } = await admin
     .from("courses")
     .select("id, credits")
     .eq("owner_id", opts.ownerId)
     .eq("name", opts.name)
     .eq("term_start", opts.termStart)
-    .maybeSingle();
-  const existing = lookupError ? opts.known : found;
+    .order("created_at")
+    .limit(1);
+  if (lookupError) {
+    logServerError("[timetable] course lookup failed", lookupError.message);
+    throw new Error("강의를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.", {
+      cause: lookupError,
+    });
+  }
+  const existing = found[0];
 
   if (existing) {
     const { error } = await admin

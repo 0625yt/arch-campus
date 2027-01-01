@@ -102,6 +102,13 @@ describe("parseTranscriptFile", () => {
     expect(decodeTranscriptBytes(eucKr.buffer)).toBe("강의");
   });
 
+  it("never cuts an emoji between two segments", () => {
+    const text = `${"가".repeat(1999)}[x]${"나".repeat(1996)}📚`;
+    const out = normalizeUploadedTranscript([{ start: 0, text }], (value) => value);
+    expect(out?.map((s) => s.text).join("")).toBe(text);
+    for (const s of out ?? []) expect(s.text).not.toMatch(/[\uD800-\uDBFF]$/);
+  });
+
   it("masks phone numbers split across segment boundaries and re-splits", () => {
     const head = `${"가".repeat(1995)}010-1`;
     const out = normalizeUploadedTranscript(

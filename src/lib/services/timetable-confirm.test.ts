@@ -5,6 +5,7 @@ const h = vi.hoisted(() => ({
   scheduleCleared: false,
   lookupFails: false,
   added: 0,
+  changed: 0,
 }));
 
 vi.mock("@/lib/supabase/admin", () => {
@@ -27,7 +28,10 @@ vi.mock("@/lib/supabase/admin", () => {
         return chain;
       },
       update: () => {
-        if (table === "courses") op = "update";
+        if (table === "courses") {
+          op = "update";
+          h.changed++;
+        }
         return chain;
       },
       delete: () => {
@@ -40,10 +44,11 @@ vi.mock("@/lib/supabase/admin", () => {
         if (column === "id" && op === "delete") h.deleted.push(...values);
         return chain;
       },
-      maybeSingle: async () =>
+      order: () => chain,
+      limit: async () =>
         h.lookupFails
           ? { data: null, error: { message: "lost" } }
-          : { data: { id: "math" }, error: null },
+          : { data: [{ id: "math" }], error: null },
       single: async () => ({ data: { id: "math" }, error: null }),
       // biome-ignore lint/suspicious/noThenProperty: stands in for the thenable query builder
       then: (resolve: (value: unknown) => void) => {
@@ -87,9 +92,11 @@ describe("confirmTimetable add mode", () => {
     expect(h.scheduleCleared).toBe(false);
   });
 
-  it("does not add a course again when looking it up fails", async () => {
+  it("saves nothing when looking a course up fails", async () => {
     h.lookupFails = true;
     h.added = 0;
+    h.changed = 0;
+    h.deleted = [];
     const result = await confirmTimetable({
       ownerId: "o",
       mode: "add",
@@ -107,7 +114,7 @@ describe("confirmTimetable add mode", () => {
       ],
     });
     h.lookupFails = false;
-    expect(result.ok).toBe(true);
-    expect(h.added).toBe(0);
+    expect(result.ok).toBe(false);
+    expect([h.added, h.changed, h.deleted]).toEqual([0, 0, []]);
   });
 });

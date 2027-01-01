@@ -18,14 +18,17 @@ export function decodeKoreanText(
   } catch {}
   if (damaged === "euc-kr") return new TextDecoder("euc-kr").decode(bytes);
   const utf8 = new TextDecoder("utf-8").decode(bytes);
-  // A cut-off UTF-8 file can pass as CP949 by chance: without its last letter it is whole.
-  const all = new Uint8Array(bytes);
-  for (let cut = 1; cut <= 3; cut++) {
-    try {
-      const start = new TextDecoder("utf-8", { fatal: true }).decode(all.subarray(0, -cut));
-      if (/[^\0-\x7F]/.test(start)) return utf8;
-    } catch {}
+  // A UTF-8 file with a few damaged bytes can pass as CP949 by chance. It is UTF-8 when the
+  // letters that did read outweigh the broken ones. A Korean letter is three bytes that fit
+  // together, which CP949 text almost never shows, so it counts three times.
+  let read = 0;
+  let broken = 0;
+  for (const letter of utf8) {
+    if (letter === "\uFFFD") broken += 1;
+    else if (/[가-힣]/.test(letter)) read += 3;
+    else if (letter > "\x7F") read += 1;
   }
+  if (read > broken) return utf8;
   try {
     return new TextDecoder("euc-kr", { fatal: true }).decode(bytes);
   } catch {

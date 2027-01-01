@@ -973,6 +973,8 @@ export function normalizeUploadedTranscript(
       // Keep a "[masked-phone]" whole instead of cutting it in two.
       const mark = end < text.length && /\[[a-z-]{0,20}$/.exec(text.slice(i, end));
       if (mark && mark.index > 0) end = i + mark.index;
+      // Nor an emoji, which is two characters long.
+      if (end < text.length && end - i > 1 && /[\uD800-\uDBFF]/.test(text[end - 1])) end -= 1;
       out.push({ start: group.start, text: text.slice(i, end) });
       i = end;
     }

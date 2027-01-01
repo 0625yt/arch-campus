@@ -37,6 +37,15 @@ describe("decodeKoreanText", () => {
     expect(decodeKoreanText(greek.slice(0, -1))).toBe("α + β = γ\uFFFD");
   });
 
+  it("does not read a damaged UTF-8 document as CP949", () => {
+    const utf8 = new TextEncoder().encode("물리 과목\n결과 1");
+    const middle = Uint8Array.from([0xef, 0xbb, 0xbf, 0xa1, ...utf8]);
+    expect(decodeKoreanText(middle)).toBe("\uFFFD물리 과목\n결과 1");
+    const line = new TextEncoder().encode("물리 과목\n결과 1조");
+    const cut = Uint8Array.from([...line.slice(0, -1), 0x0d, 0x0a]);
+    expect(decodeKoreanText(cut)).toBe("물리 과목\n결과 1\uFFFD\r\n");
+  });
+
   it("keeps a UTF-8 file readable when one byte is damaged", () => {
     const bytes = Uint8Array.from([...new TextEncoder().encode("운영체제 강의 "), 0xff]);
     expect(decodeKoreanText(bytes)).toContain("운영체제 강의");
