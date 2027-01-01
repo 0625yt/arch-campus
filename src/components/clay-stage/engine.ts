@@ -526,6 +526,8 @@ export class ClayEngine {
 
   private paint() {
     this.floor.material.opacity = this.dark ? 0.5 : 0.17;
+    // Ink blue on white paper, but on a dark page a blue shadow would glow.
+    this.floor.material.color.set(this.dark ? "#000000" : "#1a2140");
     this.sun.intensity = this.dark ? 0.95 : 1.05;
     this.scene.traverse((node) => {
       if (node instanceof Mesh && node.material instanceof MeshPhysicalMaterial)
