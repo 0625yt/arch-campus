@@ -4,9 +4,11 @@
 UI·콘텐츠·프롬프트 한국어 우선. 변수명·함수명·주석은 영어. 사용자에게 보이는 모든 문자열은 한국어.
 
 ## SQL 마이그레이션은 두 곳에
-`scripts/run-migration.mjs`로만 돌리지 X. 반드시 `supabase/migrations/000N_<name>.sql` 파일로 커밋, 사용자에게 "Supabase 대시보드에서 실행하세요" 안내.
+반드시 `supabase/migrations/00NN_<name>.sql` 파일로 커밋하고, 운영 DB 적용은 사용자 확인 뒤에 한다. 파일과 DB 이력이 같은지는 `npm run verify:migrations`로 본다.
 
-## 테스트 없음 — 골든패스 수동 확인
+## 자동 테스트와 골든패스 수동 확인
+로직은 `npm run test -- --reporter=dot`(Vitest), 화면은 `npm run test:e2e`(Playwright)로 먼저 확인한다.
+
 UI 작업 후 `npm run dev`:
 1. 골든패스(자료 업로드 → 요약 → 문제 → 풀이) 끝까지
 2. 엣지: 빈 상태, 너무 긴 입력, 한자·이모지 섞인 입력

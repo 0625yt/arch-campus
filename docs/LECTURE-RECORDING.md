@@ -7,13 +7,13 @@
 > - 남은 일: 서버에서 실제 미디어 길이 검증(ffprobe), 업로드 전 Google 처리·보관 고지(법무), 시각을 어림한 글의 상세 화면 시각 버튼, 서로 다른 발화에 걸친 전화번호는 가려지지 않음.
 
 
-과목 화면의 **강의 녹음**에서 수업을 녹음하거나 녹음 파일을 올리면 받아쓰기, 핵심 요약, 교수님 강조 포인트, 강의자료 연결을 만든다. 기존 과목 화면 진입 외에 홈의 수업 카드(수업 중 또는 10분 안에 시작)에서 **녹음 시작**, 일정의 수업 상세에서 녹음 버튼으로 바로 진입할 수 있다. 코드는 `src/lib/lecture-recording.ts`(순수 로직), `src/lib/services/lecture-recording.ts`(처리), `src/app/api/lectures/*`, `src/app/dashboard/study/[course]/lectures/*`에 있다.
+과목 화면의 **강의 녹음**에서 수업을 녹음하거나 녹음 파일을 올리면 받아쓰기, 핵심 요약, 교수님 강조 포인트, 강의자료 연결을 만든다. 기존 과목 화면 진입 외에 홈의 수업 카드(수업 중 또는 10분 안에 시작)에서 **녹음 올리기**, 일정의 수업 상세에서 **이 수업 녹음 올리기**로 바로 진입할 수 있다. 코드는 `src/lib/lecture-recording.ts`(순수 로직), `src/lib/services/lecture-recording.ts`(처리), `src/app/api/lectures/*`, `src/app/dashboard/study/[course]/lectures/*`에 있다.
 
 ## 학생 흐름
 
 1. 첫 녹음 전 동의 3개: 교수님 허락 또는 학교 규정상 허용, 개인 복습용·공유 금지, 다른 학생 음성 포함 가능성.
-2. 녹음: 브라우저 `MediaRecorder`(32kbps, 75분 ≈ 18MB). 5초마다 조각을 받고 10초마다 IndexedDB에 임시저장해 탭이 닫혀도 녹음이 남는다. 화면 꺼짐 방지(Wake Lock), 일시정지, **지금 중요** 버튼, 시각이 붙는 메모. 선택하면 브라우저 음성 인식으로 무료 실시간 받아쓰기도 같이 받는다.
-3. 파일 올리기: 클로바노트·음성 메모 등 m4a·mp3·webm·wav, 50MB·4시간 이하.
+2. 앱 안 녹음(지금은 숨김, 60분에 자동 정지): 브라우저 `MediaRecorder`(32kbps, 60분 ≈ 14MB). 5초마다 조각을 받고 10초마다 IndexedDB에 임시저장해 탭이 닫혀도 녹음이 남는다. 화면 꺼짐 방지(Wake Lock), 일시정지, **지금 중요** 버튼, 시각이 붙는 메모. 선택하면 브라우저 음성 인식으로 무료 실시간 받아쓰기도 같이 받는다.
+3. 파일 올리기: 클로바노트·음성 메모 등 m4a·mp3·webm·wav, 50MB·1시간 이하. 받아쓴 글은 더 길어도 된다.
 4. 정리 방식: **정확한 받아쓰기**(Gemini, 월 한도 차감) 또는 **실시간 받아쓰기로 정리**(무료, 정확도 낮음).
 5. 결과 화면: 파형 재생(중요 표시·강조 위치 표시, 배속, 10초 이동), 문장을 누르면 그 시각으로 이동, 받아쓰기 검색, 3줄 요약, 교수님 강조 포인트, 강의자료에 없는 내용, 구간별 자료 쪽수 연결, 핵심 개념, 복습 질문. 연결할 자료를 바꿔 다시 정리해도 받아쓰기 시간은 차감하지 않는다.
 
@@ -42,7 +42,7 @@
 |---|---|---|
 | 업로드 | Supabase Storage `lecture-audio` | 서명 URL로 브라우저가 직접 올린다. 경로는 `<ownerId>/<recordingId>.<ext>` |
 | 받아쓰기 | `lecture-transcribe` → `gemini-transcribe-1` | Gemini Files API로 올리고 `countTokens`로 실제 길이를 확인한 뒤 `generateContent`에 `audioTranscriptionConfig`(`ko-KR`, 단어 시각, VERBATIM)를 붙여 한 번에 받는다. 단어 시각을 `wordsToSegments()`가 문장 단위로 묶는다. `LECTURE_TRANSCRIBE_MODEL_ID`를 Flash-Lite로 바꾸면 예전 `[MM:SS]` 줄 방식(90분 구간·이어 받기)으로 돈다 |
-| 정리 | `lecture-notes` → `gemini-3.5-flash-lite` | 받아쓰기 + 같은 과목 자료(`=== Page N ===` 쪽 표시) + 강조 후보. 구조화 출력 |
+| 정리 | `lecture-notes` → `claude-haiku-5-5`(긴 입력은 `gemini-3.5-flash-lite`) | 받아쓰기 + 같은 과목 자료(`=== Page N ===` 쪽 표시) + 강조 후보. 구조화 출력 |
 | 근거 확인 | `groundLectureNotes()` | 강조·자료 밖 내용은 인용문이 받아쓰기의 ±2분 안에 있어야 남긴다. 자료 쪽수는 실제 쪽 수 안이어야 한다. 버린 항목 수는 화면에 표시 |
 | 실패 대비 | `fallbackLectureNotes()` | 정리 호출이 실패하면 받아쓰기와 강조 발언·중요 표시만 보여 주고 다시 정리 버튼을 띄운다 |
 
