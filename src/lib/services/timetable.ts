@@ -733,13 +733,20 @@ async function upsertCourse(opts: {
 }): Promise<string> {
   const admin = getAdminSupabase();
 
-  const { data: existing } = await admin
+  const { data: existing, error: lookupError } = await admin
     .from("courses")
     .select("id, credits")
     .eq("owner_id", opts.ownerId)
     .eq("name", opts.name)
     .eq("term_start", opts.termStart)
     .maybeSingle();
+  // Inserting after a failed read would leave the student with the same course twice.
+  if (lookupError) {
+    logServerError("[timetable] course lookup failed", lookupError.message);
+    throw new Error("강의를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.", {
+      cause: lookupError,
+    });
+  }
 
   if (existing?.id) {
     const { error } = await admin

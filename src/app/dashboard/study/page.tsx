@@ -12,7 +12,7 @@ export default async function StudyIndexPage() {
   if (!ownerId) redirect("/login");
   const [grouped, recent, unassigned, progress] = await Promise.all([
     listCoursesGrouped({ ownerId }),
-    getRecentActivities({ ownerId, limit: 6 }),
+    getRecentActivities({ ownerId, limit: 6 }).catch(() => []),
     listOrphanMaterials({ ownerId, limit: 1 }),
     getStudyProgress(ownerId).catch(() => ({})),
   ]);

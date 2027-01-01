@@ -3,9 +3,9 @@ import { AppleHeroTopBar } from "@/components/apple-hero";
 import { AppleShell } from "@/components/apple-shell";
 import { ToolHead } from "@/components/tool-form";
 import { tryGetOwnerId } from "@/lib/auth";
-import { getAdminSupabase } from "@/lib/supabase/admin";
+import { listToolCourses, listToolMaterials } from "@/lib/data/tool-inputs";
 import { ToolWorkbench } from "../tool-workbench";
-import { type CourseOption, type MaterialOption, Wizard } from "./wizard";
+import { type CourseOption, Wizard } from "./wizard";
 
 export const dynamic = "force-dynamic";
 
@@ -13,34 +13,15 @@ export default async function PresentationWizardPage() {
   const ownerId = await tryGetOwnerId();
   if (!ownerId) redirect("/login");
 
-  const admin = getAdminSupabase();
-  const [{ data: coursesRaw }, { data: materialsRaw }] = await Promise.all([
-    admin
-      .from("courses")
-      .select("id, name, color")
-      .eq("owner_id", ownerId)
-      .eq("archived", false)
-      .order("name"),
-    admin
-      .from("materials")
-      .select("id, title, type, course_id, page_count, uploaded_at")
-      .eq("owner_id", ownerId)
-      .not("full_text", "is", null)
-      .order("uploaded_at", { ascending: false })
-      .limit(80),
+  const [coursesRaw, materials] = await Promise.all([
+    listToolCourses(ownerId),
+    listToolMaterials(ownerId),
   ]);
 
-  const courses: CourseOption[] = (coursesRaw ?? []).map((c) => ({
+  const courses: CourseOption[] = coursesRaw.map((c) => ({
     id: c.id,
     name: c.name,
     color: c.color,
-  }));
-  const materials: MaterialOption[] = (materialsRaw ?? []).map((m) => ({
-    id: m.id,
-    title: m.title,
-    type: m.type,
-    courseId: m.course_id,
-    pageCount: m.page_count,
   }));
 
   return (

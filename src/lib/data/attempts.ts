@@ -486,7 +486,7 @@ export async function listRecentAttempts(opts: {
   limit?: number;
 }): Promise<RecentAttempt[]> {
   const attempts = await loadAttemptRows({ ownerId: opts.ownerId });
-  if (!attempts) return [];
+  if (!attempts) throw new Error("푼 문제를 불러오지 못했어요.");
 
   const ordered = attempts
     .map((attempt) => ({

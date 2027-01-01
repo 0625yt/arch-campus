@@ -92,7 +92,7 @@ export async function getRecentActivities(opts: {
   const limit = opts.limit ?? 20;
   const admin = getAdminSupabase();
 
-  const [{ data: gens }, attempts] = await Promise.all([
+  const [{ data: gens, error }, attempts] = await Promise.all([
     admin
       .from("generations")
       .select(
@@ -109,6 +109,8 @@ export async function getRecentActivities(opts: {
       .limit(limit),
     listRecentAttempts({ ownerId: opts.ownerId, limit }),
   ]);
+  // An unreadable history must not look like a student who has done nothing yet.
+  if (error) throw new Error("활동 기록을 불러오지 못했어요.", { cause: error });
 
   const list: Activity[] = [];
 

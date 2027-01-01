@@ -105,7 +105,14 @@ export async function POST(req: Request): Promise<NextResponse<CreateOk | ErrRes
       .eq("semester_year", body.semesterYear as number)
       .eq("semester_term", body.semesterTerm!);
   }
-  const { data: existing } = await duplicateQuery.limit(1).maybeSingle();
+  const { data: existing, error: duplicateError } = await duplicateQuery.limit(1).maybeSingle();
+  if (duplicateError) {
+    logServerError("[courses] duplicate lookup failed", duplicateError);
+    return NextResponse.json(
+      { ok: false, error: "같은 과목이 있는지 확인하지 못했어요. 잠시 후 다시 시도해 주세요." },
+      { status: 503 },
+    );
+  }
 
   if (existing) {
     return NextResponse.json(

@@ -10,6 +10,7 @@ import {
   updateLectureRow,
 } from "@/lib/data/lecture-recordings";
 import { LECTURE_TITLE_MAX, LectureBookmarks, MAX_LINKED_MATERIALS } from "@/lib/lecture-recording";
+import { logServerError } from "@/lib/server-log";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -63,12 +64,20 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   if (linked?.length && !row.course_id) linked = [];
   if (linked?.length && row.course_id) {
     // Only materials the user owns in the same course can be linked.
-    const { data } = await getAdminSupabase()
+    const { data, error } = await getAdminSupabase()
       .from("materials")
       .select("id")
       .eq("owner_id", ownerId)
       .eq("course_id", row.course_id)
       .in("id", linked);
+    // Without this, a failed read would save the recording with every link removed.
+    if (error) {
+      logServerError("[lectures] linked material lookup failed", error);
+      return NextResponse.json(
+        { ok: false, error: "연결할 자료를 확인하지 못했어요. 잠시 후 다시 시도해 주세요." },
+        { status: 503 },
+      );
+    }
     const owned = new Set((data ?? []).map((m) => m.id));
     linked = linked.filter((m) => owned.has(m));
   }
