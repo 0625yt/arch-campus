@@ -150,9 +150,10 @@ export class ClayEngine {
 
     const { sun } = this;
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    // A softer shadow costs the most on a device without a graphics card.
+    sun.shadow.mapSize.setScalar(this.slow ? 512 : 1024);
     sun.shadow.radius = 16;
-    sun.shadow.blurSamples = 25;
+    sun.shadow.blurSamples = this.slow ? 8 : 25;
     sun.shadow.bias = -0.0006;
     sun.shadow.normalBias = 0.03;
     Object.assign(sun.shadow.camera, {
