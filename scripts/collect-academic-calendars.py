@@ -164,6 +164,8 @@ def discover_one(school):
         return {**result, "status": "no_homepage"}
     try:
         homepage, html = landing(homepage)
+        if school["name"] in os.environ.get("DEBUG_SCHOOLS", "").split(","):
+            print("HTML", school["name"], homepage, len(html), json.dumps(html[:3000], ensure_ascii=False), file=sys.stderr)
         pages = [(homepage, html)]
         soup = BeautifulSoup(html, "html.parser")
         links = []
