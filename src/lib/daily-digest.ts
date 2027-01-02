@@ -41,3 +41,14 @@ export function buildDigestBody(input: DigestInput): string | null {
   }
   return `오늘 ${pieces.join(", ")}`;
 }
+
+/** Seconds one review card takes, the same estimate the home study rows use. */
+const SECONDS_PER_REVIEW = 90;
+
+/** Evening review nudge: only when some of today's review is still left. Counts only. */
+export function buildReviewNudgeBody(leftReviews: number): string | null {
+  if (leftReviews <= 0) return null;
+  const count = leftReviews > 999 ? "999+" : String(leftReviews);
+  const minutes = Math.max(1, Math.ceil((Math.min(leftReviews, 999) * SECONDS_PER_REVIEW) / 60));
+  return `오늘 복습 ${count}문제가 남았어요. 약 ${minutes}분이면 끝나요`;
+}

@@ -25,12 +25,19 @@ type Mutation = StudyAction extends infer A
     : never
   : never;
 
-export function StudyWorkspacePanel({ compact = false }: { compact?: boolean }) {
+export function StudyWorkspacePanel({
+  compact = false,
+  initialExamId = null,
+}: {
+  compact?: boolean;
+  /** From the home exam row: open the form with this registered exam picked. */
+  initialExamId?: string | null;
+}) {
   const [data, setData] = useState<Loaded | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showForm, setShowForm] = useState(false);
+  const [showForm, setShowForm] = useState(Boolean(initialExamId));
   const [focusId, setFocusId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [removeId, setRemoveId] = useState<string | null>(null);
@@ -309,6 +316,7 @@ export function StudyWorkspacePanel({ compact = false }: { compact?: boolean }) 
               {(showForm || activePlans.length === 0) && (
                 <PlanForm
                   catalog={data.catalog}
+                  initialExamId={initialExamId}
                   busy={busy}
                   onCreate={async (action) => {
                     const ok = await mutate(action);
@@ -384,18 +392,27 @@ export function StudyWorkspacePanel({ compact = false }: { compact?: boolean }) 
 
 function PlanForm({
   catalog,
+  initialExamId = null,
   busy,
   onCreate,
 }: {
   catalog: StudyCatalog;
+  initialExamId?: string | null;
   busy: boolean;
   onCreate: (action: Extract<Mutation, { action: "create" }>) => Promise<boolean>;
 }) {
-  const [courseId, setCourseId] = useState(catalog.courses[0]?.id ?? "");
-  const [title, setTitle] = useState("");
-  const [date, setDate] = useState(addDaysToDateKey(kstDateKey(new Date()), 7));
-  const [scope, setScope] = useState("");
-  const [eventId, setEventId] = useState<string | null>(null);
+  const initialExam = initialExamId
+    ? catalog.events.find((exam) => exam.id === initialExamId)
+    : undefined;
+  const [courseId, setCourseId] = useState(initialExam?.courseId ?? catalog.courses[0]?.id ?? "");
+  const [title, setTitle] = useState(initialExam?.title ?? "");
+  const [date, setDate] = useState(
+    initialExam?.date ?? addDaysToDateKey(kstDateKey(new Date()), 7),
+  );
+  const [scope, setScope] = useState(
+    initialExam && initialExam.notes.length <= STUDY_SCOPE_MAX ? initialExam.notes : "",
+  );
+  const [eventId, setEventId] = useState<string | null>(initialExam?.id ?? null);
   const [materialIds, setMaterialIds] = useState<string[]>([]);
   const materials = catalog.materials.filter((material) => material.courseId === courseId);
   const events = catalog.events.filter((event) => event.courseId === courseId);

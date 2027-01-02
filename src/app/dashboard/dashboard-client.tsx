@@ -10,12 +10,15 @@ import type { CourseListItem } from "@/lib/data/materials";
 import type { SafetySignal } from "@/lib/data/semester-safety";
 import { kstDateKey } from "@/lib/kst";
 import type { MemorySummary } from "@/lib/memory-curve";
+import type { StudyWorkspace } from "@/lib/study-plan";
 import { buildTimetable } from "@/lib/timetable-grid";
 import { CourseSheet } from "./course-sheet";
 import { DayFlow } from "./day-flow";
 import { DayTower } from "./day-tower";
 import { DeadlinesCard } from "./deadlines-card";
 import { EmptyTimetable } from "./empty-timetable";
+import { buildExamFocus } from "./exam-focus";
+import { ExamFocusRow } from "./exam-focus-row";
 import styles from "./home.module.css";
 import { buildDeadlines, deriveNowState, type NowState } from "./home-model";
 import { DayHeader, HomeLinks } from "./home-parts";
@@ -48,6 +51,7 @@ export function DashboardClient({
   currentTerm = true,
   timetableImportHref = "/dashboard/calendar/import?kind=timetable",
   gradesHref = "/dashboard/grades",
+  studyWorkspace = null,
 }: {
   courses: CourseListItem[];
   hasTimetable: boolean;
@@ -69,6 +73,8 @@ export function DashboardClient({
   currentTerm?: boolean;
   timetableImportHref?: string;
   gradesHref?: string;
+  /** Exam study plans, for today's share of the nearest exam. */
+  studyWorkspace?: StudyWorkspace | null;
 }) {
   const [openCourse, setOpenCourse] = useState<CourseListItem | null>(null);
   const now = useNow(initialNow);
@@ -94,6 +100,10 @@ export function DashboardClient({
     () => buildDeadlines(events, now, 3, { afterToday: true }),
     [events, now],
   );
+  const examFocus = useMemo(
+    () => buildExamFocus(events, studyWorkspace, now),
+    [events, studyWorkspace, now],
+  );
 
   return (
     <>
@@ -110,6 +120,7 @@ export function DashboardClient({
         )}
         <div className={styles.columns}>
           <div className={styles.column}>
+            {examFocus && <ExamFocusRow focus={examFocus} />}
             <NowCard
               state={state}
               dueReviewCount={todayReviewCount ?? memory.totalDue}

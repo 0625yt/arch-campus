@@ -34,13 +34,20 @@ export async function sendReminderPush(
   });
 }
 
-/** Morning digest: the body carries counts only, never course names or event titles. */
+/** Morning digest or evening review nudge: counts only, never course names or event titles. */
 export async function sendDigestPush(
   subscription: { endpoint: string; p256dh: string; auth: string },
   deliveryId: string,
   body: string,
+  kind: "morning" | "review" = "morning",
 ) {
-  await sendPush(subscription, deliveryId, { body, url: "/dashboard", tag: "daily-digest" });
+  await sendPush(
+    subscription,
+    deliveryId,
+    kind === "review"
+      ? { body, url: "/dashboard/review/today", tag: "review-nudge" }
+      : { body, url: "/dashboard", tag: "daily-digest" },
+  );
 }
 
 async function sendPush(

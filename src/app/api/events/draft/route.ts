@@ -25,7 +25,8 @@ export const maxDuration = 30;
 
 const ReqBody = z
   .object({
-    text: z.string().trim().min(1).max(2000),
+    // A pasted course notice (LMS announcement) is often a few thousand characters.
+    text: z.string().trim().min(1).max(6000),
   })
   .strict();
 
