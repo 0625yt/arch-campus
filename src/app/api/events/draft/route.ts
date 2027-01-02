@@ -77,6 +77,10 @@ function shiftIso(value: string, days: number): string {
   return days ? new Date(Date.parse(value) + days * 86_400_000).toISOString() : value;
 }
 
+/** A month/day ("3월 22일", "3/22", "3.22") followed within a few characters by 자정. */
+const MIDNIGHT_MENTION =
+  /(?<!\d)(\d{1,2})\s*(?:월\s*(\d{1,2})\s*일|[/.]\s*(\d{1,2})(?!\d))[^\n.,;0-9]{0,12}자정/g;
+
 /**
  * "22일 자정까지" ends the 22nd. A model that puts a deadline at 00:00 of that day would
  * show it a whole day early, so a deadline at exactly midnight moves to 23:59 the same day.
@@ -88,10 +92,10 @@ function midnightDeadline(event: ModelEvent, sourceText: string): ModelEvent {
   // so an exact "22일 오전 0시" next to another 자정 deadline stays as it is.
   const dateKey = kstDateKey(event.starts_at);
   const [, month, day] = dateKey.split("-").map(Number);
-  const mention = new RegExp(
-    `(?<!\\d)(?:${month}\\s*월\\s*${day}\\s*일|${month}\\s*[/.]\\s*${day}(?!\\d))[^\\n.,;0-9]{0,12}자정`,
+  const named = [...sourceText.matchAll(MIDNIGHT_MENTION)].some(
+    (match) => Number(match[1]) === month && Number(match[2] ?? match[3]) === day,
   );
-  if (!mention.test(sourceText)) return event;
+  if (!named) return event;
   return { ...event, starts_at: kstDateKeyToIso(dateKey, "23:59") };
 }
 
