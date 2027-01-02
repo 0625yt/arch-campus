@@ -2,7 +2,11 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
 const { logGenerationMock } = vi.hoisted(() => ({
-  logGenerationMock: vi.fn(async (_row: Record<string, unknown>) => ({ error: null })),
+  // generation-log inserts with .select("id").single(); plain awaits still resolve too.
+  logGenerationMock: vi.fn((_row: Record<string, unknown>) => {
+    const done = Promise.resolve({ data: { id: "synthetic" }, error: null });
+    return Object.assign(done, { select: () => ({ single: () => done }) });
+  }),
 }));
 
 // Real model calls; only persistence is replaced. Synthetic inputs only, no student data.

@@ -3,7 +3,11 @@ import { MODELS } from "@/lib/claude";
 import { PROMPT_QUALITY_FIXTURES } from "./fixtures/prompt-quality";
 
 const { logGenerationMock } = vi.hoisted(() => ({
-  logGenerationMock: vi.fn(async (_row: Record<string, unknown>) => ({ error: null })),
+  // generation-log inserts with .select("id").single(); plain awaits still resolve too.
+  logGenerationMock: vi.fn((_row: Record<string, unknown>) => {
+    const done = Promise.resolve({ data: { id: "synthetic" }, error: null });
+    return Object.assign(done, { select: () => ({ single: () => done }) });
+  }),
 }));
 
 // Real generation and service validation; replace only persistence. Synthetic inputs only.
