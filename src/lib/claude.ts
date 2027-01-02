@@ -359,6 +359,7 @@ type ModelTier =
   | "geminiPro"
   | "gemini31Pro"
   | "sonnet55"
+  | "sonnet56"
   | "hydrogen"
   | "transcribe";
 
@@ -383,7 +384,7 @@ const MODEL_TIER: Record<string, ModelTier> = {
   [MODELS.geminiPro]: "geminiPro",
   [MODELS.gemini31Pro]: "gemini31Pro",
   [MODELS.sonnet55]: "sonnet55",
-  [MODELS.sonnet56]: "sonnet55",
+  [MODELS.sonnet56]: "sonnet56",
   [MODELS.gemini4Hydrogen]: "hydrogen",
   // Same price, thinking levels and output-budget rules as Hydrogen.
   [MODELS.geminiHelium]: "hydrogen",
@@ -1315,8 +1316,10 @@ export function streamChatReply(input: StreamChatInput): StreamChatResult {
  */
 const PRICING = {
   sonnet: { input: 3, cacheWrite1h: 6, cacheRead: 0.3, output: 15 },
-  // Sonnet 5.5 and 5.6 ($2 / $10, platform.claude.com models overview, rechecked 2027-01-02).
+  // Sonnet 5.5 ($2 / $10, platform.claude.com models overview, 2026-12-18).
   sonnet55: { input: 2, cacheWrite1h: 4, cacheRead: 0.2, output: 10 },
+  // Sonnet 5.6: same $2 / $10, but cache reads are $0.10 (platform.claude.com, 2027-01-02).
+  sonnet56: { input: 2, cacheWrite1h: 4, cacheRead: 0.1, output: 10 },
   haiku55: { input: 0.1, cacheWrite1h: 0.2, cacheRead: 0.01, output: 0.5 },
   haiku: { input: 1, cacheWrite1h: 2, cacheRead: 0.1, output: 5 },
   // Gemini cacheRead = published cached input rate (ai.google.dev pricing, 2026-12-13).
@@ -1393,7 +1396,9 @@ export function estimateCost(usage: GenerateUsage, modelId: string): number {
                         ? PRICING.transcribe
                         : tier === "sonnet55"
                           ? PRICING.sonnet55
-                          : PRICING.sonnet; // opus는 단가가 sonnet과 같거나 더 비싸지만 우리 라우팅에 없음
+                          : tier === "sonnet56"
+                            ? PRICING.sonnet56
+                            : PRICING.sonnet; // opus는 단가가 sonnet과 같거나 더 비싸지만 우리 라우팅에 없음
   const M = 1_000_000;
   // AI SDK v6 inputTokens includes cache reads/writes. Do not bill them twice.
   const uncached = Math.max(

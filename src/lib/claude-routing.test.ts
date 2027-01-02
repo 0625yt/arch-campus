@@ -63,6 +63,17 @@ describe("model routing", () => {
     expect(estimateCost(usage, MODELS.sonnet56)).toBe(12);
   });
 
+  it("prices Sonnet 5.6 cache reads at $0.10", () => {
+    const usage = {
+      inputTokens: 1_000_000,
+      outputTokens: 0,
+      cacheReadTokens: 1_000_000,
+      cacheCreationTokens: 0,
+    };
+    expect(estimateCost(usage, MODELS.sonnet56)).toBeCloseTo(0.1);
+    expect(estimateCost(usage, MODELS.sonnet55)).toBeCloseTo(0.2);
+  });
+
   it("allows a pinned, priced model in production and supports rollback", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("LLM_VENDOR", "google");
