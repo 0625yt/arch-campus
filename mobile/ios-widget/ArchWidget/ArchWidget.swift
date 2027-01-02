@@ -148,7 +148,7 @@ private struct MediumView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text("오늘 복습").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
             if let due = state.reviewDue {
-                Text("\(due)개").font(.title3.weight(.semibold)).foregroundStyle(due > 0 ? cobalt : .primary)
+                Text("\(due)문제").font(.title3.weight(.semibold)).foregroundStyle(due > 0 ? cobalt : .primary)
             } else {
                 Text("앱을 열어 새로고침").font(.caption).foregroundStyle(.secondary)
             }

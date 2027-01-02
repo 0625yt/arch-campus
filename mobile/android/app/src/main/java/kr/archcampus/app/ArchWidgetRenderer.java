@@ -253,7 +253,7 @@ final class ArchWidgetRenderer {
         }
 
         if (medium) {
-            views.setTextViewText(R.id.review_value, st.reviewDue == null ? "앱을 열어 새로고침" : st.reviewDue + "개");
+            views.setTextViewText(R.id.review_value, st.reviewDue == null ? "앱을 열어 새로고침" : st.reviewDue + "문제");
             if (st.dDay != null) {
                 views.setTextViewText(R.id.extra_label, st.examTitle == null ? "시험" : st.examTitle);
                 views.setTextViewText(R.id.extra_value, st.dDay);
