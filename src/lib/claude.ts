@@ -26,6 +26,7 @@ export const MODELS = {
   sonnet: "claude-sonnet-4-6",
   sonnet5: "claude-sonnet-5",
   sonnet55: "claude-sonnet-5-5",
+  sonnet56: "claude-sonnet-5-6",
   haiku: "claude-haiku-4-5",
   haiku55: "claude-haiku-5-5",
   geminiFlash: "gemini-2.5-flash",
@@ -36,6 +37,8 @@ export const MODELS = {
   geminiPro: "gemini-2.5-pro",
   gemini31Pro: "gemini-3.1-pro-preview",
   gemini4Hydrogen: "gemini-4-hydrogen",
+  // Hydrogen's GA successor (2026-12-18), same price, higher index, fewer tokens and faster.
+  geminiHelium: "gemini-helium",
   // Dedicated speech-to-text model (stable 2026-12-10); not a chat model.
   geminiTranscribe1: "gemini-transcribe-1",
 } as const;
@@ -68,22 +71,23 @@ export type ToolKind =
 /** Actual defaults, before environment overrides. See docs/AI-MODELS.md. */
 export const TOOL_MODEL: Record<ToolKind, string> = {
   summarize: MODELS.haiku55,
-  // Gemini 4 Hydrogen (GA 2026-11-12) costs the same as 3.6/3.8 Flash from 2027-01-01 and
-  // scores higher with fewer tokens. Google stays the independent checker of Haiku output.
-  "summary-verify": MODELS.gemini4Hydrogen,
+  // Gemini Helium (GA 2026-12-18) replaces Hydrogen at the same $1.50/$7.50: Intelligence
+  // Index 55 vs 51, faster first token. Google stays the independent checker of Haiku output.
+  "summary-verify": MODELS.geminiHelium,
   "classify-material": MODELS.geminiFlashLite,
   quiz: MODELS.haiku55,
   "quiz-grade": MODELS.geminiFlashLite,
   "quiz-verify": MODELS.geminiFlashLite,
   // Independent re-solver for generated questions: another vendor than the Haiku generator.
   "quiz-resolve": MODELS.geminiFlashLite,
-  presentation: MODELS.gemini4Hydrogen,
-  "wizard-assignment": MODELS.gemini4Hydrogen,
-  "wizard-exam": MODELS.gemini4Hydrogen,
-  "wizard-cram": MODELS.gemini4Hydrogen,
+  presentation: MODELS.geminiHelium,
+  "wizard-assignment": MODELS.geminiHelium,
+  "wizard-exam": MODELS.geminiHelium,
+  "wizard-cram": MODELS.geminiHelium,
   "report-structure": MODELS.geminiFlashLite,
   // GA Hydrogen replaces the 3.1 Pro preview: lower price and no preview shutdown risk.
-  "syllabus-extract": MODELS.gemini4Hydrogen,
+  "syllabus-extract": MODELS.geminiHelium,
+  // Timetable reading is owned by its own fix; it keeps Hydrogen until that work decides.
   "timetable-extract": MODELS.gemini4Hydrogen,
   "post-mortem": MODELS.haiku55,
   "event-parse": MODELS.geminiFlashLite,
@@ -183,13 +187,13 @@ function resolveModel(tool: ToolKind): string {
   // QUIZ_MODEL historically selects an Anthropic tier only with its vendor switch enabled.
   if (vendor === "anthropic" || tool !== "quiz") {
     if (legacy === "haiku") return MODELS.haiku55;
-    if (legacy === "sonnet") return MODELS.sonnet55;
+    if (legacy === "sonnet") return MODELS.sonnet56;
   }
   if (vendor === "anthropic") {
     return ["quiz", "presentation", "wizard-assignment", "wizard-exam", "wizard-cram"].includes(
       tool,
     )
-      ? MODELS.sonnet55
+      ? MODELS.sonnet56
       : MODELS.haiku55;
   }
   return TOOL_MODEL[tool];
@@ -278,7 +282,7 @@ const GOOGLE_31_PRO_THINKING_LOW: ProviderOptions = {
 };
 
 /**
- * Gemini 4 Hydrogen defaults to high thinking and rejects "minimal". Medium keeps most of the
+ * Gemini 4 Hydrogen and Helium default to high thinking. Medium keeps most of the
  * quality (Artificial Analysis index 41 at medium vs 51 at high, 3.8 Flash 31) at about half
  * the thinking tokens of high, which are billed as output.
  */
@@ -379,7 +383,10 @@ const MODEL_TIER: Record<string, ModelTier> = {
   [MODELS.geminiPro]: "geminiPro",
   [MODELS.gemini31Pro]: "gemini31Pro",
   [MODELS.sonnet55]: "sonnet55",
+  [MODELS.sonnet56]: "sonnet55",
   [MODELS.gemini4Hydrogen]: "hydrogen",
+  // Same price, thinking levels and output-budget rules as Hydrogen.
+  [MODELS.geminiHelium]: "hydrogen",
   [MODELS.geminiTranscribe1]: "transcribe",
 };
 
@@ -394,7 +401,7 @@ function modelTier(modelId: string): ModelTier {
   if (known) return known;
   // --- unknown id 폴백 (레거시·raw override 전용) ---
   if (modelId.includes("haiku")) return "haiku";
-  if (modelId.includes("gemini-4-hydrogen")) return "hydrogen";
+  if (modelId.includes("gemini-4-hydrogen") || modelId.includes("gemini-helium")) return "hydrogen";
   if (modelId.includes("opus")) return "opus";
   if (modelId.includes("gemini") && modelId.includes("pro")) {
     return modelId.includes("3.1") ? "gemini31Pro" : "geminiPro";
@@ -559,8 +566,13 @@ function callProviderOptions(
   // Anthropic — adaptive-thinking 모델(Sonnet 5·Opus 4.8)에서 effort로 thinking 깊이를 조절.
   //   기본 high는 퀴즈처럼 실시간 UX 작업엔 느림 → low로 내려 속도 확보.
   //   1h 캐시와 함께 붙인다(순서 무관, 별도 키).
-  // Sonnet 5.5 (rollback tier) would otherwise run at its default high effort.
-  if (effort || modelId === MODELS.haiku55 || modelId === MODELS.sonnet55) {
+  // Sonnet 5.5/5.6 (rollback tier) would otherwise run at its default high effort.
+  if (
+    effort ||
+    modelId === MODELS.haiku55 ||
+    modelId === MODELS.sonnet55 ||
+    modelId === MODELS.sonnet56
+  ) {
     return { anthropic: { ...ANTHROPIC_CACHE_1H.anthropic, effort: effort ?? "medium" } };
   }
   return undefined;
@@ -1303,7 +1315,7 @@ export function streamChatReply(input: StreamChatInput): StreamChatResult {
  */
 const PRICING = {
   sonnet: { input: 3, cacheWrite1h: 6, cacheRead: 0.3, output: 15 },
-  // Sonnet 5.5 ($2 / $10, platform.claude.com models overview, 2026-12-18).
+  // Sonnet 5.5 and 5.6 ($2 / $10, platform.claude.com models overview, rechecked 2027-01-02).
   sonnet55: { input: 2, cacheWrite1h: 4, cacheRead: 0.2, output: 10 },
   haiku55: { input: 0.1, cacheWrite1h: 0.2, cacheRead: 0.01, output: 0.5 },
   haiku: { input: 1, cacheWrite1h: 2, cacheRead: 0.1, output: 5 },
@@ -1322,7 +1334,8 @@ const PRICING = {
   geminiPro: { input: 1.25, cacheWrite1h: 0, cacheRead: 0.125, output: 10 },
   // Gemini 3.1 Pro ($2 입력 / $12 출력, ≤200k). Vision(시간표·강계) 담당. 명시 캐시 안 쓰면 0.
   gemini31Pro: { input: 2, cacheWrite1h: 0, cacheRead: 0.2, output: 12 },
-  // Gemini 4 Hydrogen ($1.50 / $7.50 flat to 1M, cached $0.075; thinking billed as output).
+  // Gemini 4 Hydrogen and Gemini Helium ($1.50 / $7.50 flat to 1M, cached $0.075; thinking
+  // billed as output; aistudio.google.com/docs/pricing, checked 2027-01-02).
   hydrogen: { input: 1.5, cacheWrite1h: 0, cacheRead: 0.075, output: 7.5 },
   // Gemini Transcribe 1 ($1.25 audio input / $7.50 text output; no caching or batch tier).
   transcribe: { input: 1.25, cacheWrite1h: 0, cacheRead: 1.25, output: 7.5 },
