@@ -285,6 +285,9 @@ def read_source(source, year):
 
 def discover(schools_path, sources_path):
     schools = json.load(open(schools_path, encoding="utf-8"))
+    only = os.environ.get("ONLY_SCHOOLS")
+    if only:
+        schools = [school for school in schools if school["name"] in only.split(",")]
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
         results = list(pool.map(discover_one, schools))
     json.dump(results, open(sources_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
@@ -292,6 +295,8 @@ def discover(schools_path, sources_path):
     for row in results:
         summary[row["status"]] = summary.get(row["status"], 0) + 1
     print(json.dumps(summary, ensure_ascii=False), file=sys.stderr)
+    for row in results:  # one line per school so a run can be reviewed from its log alone
+        print("SRC", json.dumps({k: row.get(k) for k in ("school", "campus", "status", "error", "calendar_page", "source", "events")}, ensure_ascii=False), file=sys.stderr)
 
 
 def fetch(sources_path, feeds_path, report_path):
