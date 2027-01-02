@@ -3,8 +3,10 @@ import { BackLink } from "@/components/page-header";
 import { tryGetOwnerId } from "@/lib/auth";
 import { getAttemptReflection } from "@/lib/data/attempt-reflections";
 import { getAttemptSummary } from "@/lib/data/attempts";
+import { isLectureMaterial } from "@/lib/data/lecture-recordings";
 import { kstParts } from "@/lib/kst";
 import { getAdminSupabase } from "@/lib/supabase/admin";
+import { LectureSource } from "../../lecture-source";
 import { QuizResultView, type ResultQuestion } from "../../quiz-result-view";
 import { AttemptReflectionCard } from "./attempt-reflection-card";
 
@@ -98,18 +100,20 @@ export default async function AttemptReviewPage({
           </>
         ) : (
           <>
-            <QuizResultView
-              title={summary.quizTitle}
-              score={summary.score}
-              total={summary.total}
-              questions={questions}
-              watermark={summary.watermark}
-              materialId={summary.materialId}
-              courseName={courseName}
-              quizId={summary.quizId}
-              pageTitle
-              durationLabel={summary.durationMs ? formatDuration(summary.durationMs) : undefined}
-            />
+            <LectureSource lecture={await isLectureMaterial(ownerId, summary.materialId)}>
+              <QuizResultView
+                title={summary.quizTitle}
+                score={summary.score}
+                total={summary.total}
+                questions={questions}
+                watermark={summary.watermark}
+                materialId={summary.materialId}
+                courseName={courseName}
+                quizId={summary.quizId}
+                pageTitle
+                durationLabel={summary.durationMs ? formatDuration(summary.durationMs) : undefined}
+              />
+            </LectureSource>
             <AttemptReflectionCard
               attemptId={summary.attemptId}
               initial={reflection}

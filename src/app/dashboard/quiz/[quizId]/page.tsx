@@ -4,7 +4,9 @@ import { ExtractExamView } from "@/app/dashboard/study/[course]/[material]/extra
 import { AppleShell } from "@/components/apple-shell";
 import { OfflineQuizSaver } from "@/components/offline/offline-savers";
 import { tryGetOwnerId } from "@/lib/auth";
+import { isLectureMaterial } from "@/lib/data/lecture-recordings";
 import { getExtractedExam, getQuizForSolving } from "@/lib/data/quizzes";
+import { LectureSource } from "./lecture-source";
 import { QuizSolver } from "./quiz-solver";
 
 export default async function QuizSolvePage({ params }: { params: Promise<{ quizId: string }> }) {
@@ -60,52 +62,54 @@ export default async function QuizSolvePage({ params }: { params: Promise<{ quiz
           </section>
         )}
         <OfflineQuizSaver ownerId={ownerId} quizId={quiz.id} />
-        <QuizSolver
-          quiz={quiz}
-          practiceNotes={
-            quiz.examReport ? (
-              <details className="mb-5 rounded-[20px] border-black/10 p-4 text-sm leading-relaxed bg-group">
-                <summary className="cursor-pointer py-2 font-medium">
-                  깊이 공부할 내용과 답안 점검 기준 보기
-                </summary>
-                <p>아래 기준은 AI 학습 안내이며 교수님의 공식 채점표가 아닙니다.</p>
-                {quiz.questions
-                  .filter((q) => q.exam)
-                  .map((q) => (
-                    <div key={q.id} className="mt-4 border-t border-black/10 pt-4">
-                      <h3 className="font-semibold">
-                        {q.exam?.number}번 {q.exam?.label}
-                      </h3>
-                      <ul className="my-2 list-[''] space-y-1.5">
-                        {q.exam?.focus.map((f) => (
-                          <li key={f}>{f}</li>
+        <LectureSource lecture={await isLectureMaterial(ownerId, quiz.materialId)}>
+          <QuizSolver
+            quiz={quiz}
+            practiceNotes={
+              quiz.examReport ? (
+                <details className="mb-5 rounded-[20px] border-black/10 p-4 text-sm leading-relaxed bg-group">
+                  <summary className="cursor-pointer py-2 font-medium">
+                    깊이 공부할 내용과 답안 점검 기준 보기
+                  </summary>
+                  <p>아래 기준은 AI 학습 안내이며 교수님의 공식 채점표가 아닙니다.</p>
+                  {quiz.questions
+                    .filter((q) => q.exam)
+                    .map((q) => (
+                      <div key={q.id} className="mt-4 border-t border-black/10 pt-4">
+                        <h3 className="font-semibold">
+                          {q.exam?.number}번 {q.exam?.label}
+                        </h3>
+                        <ul className="my-2 list-[''] space-y-1.5">
+                          {q.exam?.focus.map((f) => (
+                            <li key={f}>{f}</li>
+                          ))}
+                        </ul>
+                        <p className="font-medium">답안 점검</p>
+                        <ul className="my-2 list-[''] space-y-1.5">
+                          {q.exam?.checks.map((f) => (
+                            <li key={f}>{f}</li>
+                          ))}
+                        </ul>
+                        {q.exam?.sources.map((s) => (
+                          <p key={s.id} className="mt-2">
+                            <Link
+                              className="underline"
+                              href={`/dashboard/study/${quiz.courseId}/${s.id}`}
+                            >
+                              {s.title}
+                              {s.page ? `, ${s.page}쪽` : ""}
+                            </Link>
+                            <br />
+                            <q>{s.quote}</q>
+                          </p>
                         ))}
-                      </ul>
-                      <p className="font-medium">답안 점검</p>
-                      <ul className="my-2 list-[''] space-y-1.5">
-                        {q.exam?.checks.map((f) => (
-                          <li key={f}>{f}</li>
-                        ))}
-                      </ul>
-                      {q.exam?.sources.map((s) => (
-                        <p key={s.id} className="mt-2">
-                          <Link
-                            className="underline"
-                            href={`/dashboard/study/${quiz.courseId}/${s.id}`}
-                          >
-                            {s.title}
-                            {s.page ? `, ${s.page}쪽` : ""}
-                          </Link>
-                          <br />
-                          <q>{s.quote}</q>
-                        </p>
-                      ))}
-                    </div>
-                  ))}
-              </details>
-            ) : undefined
-          }
-        />
+                      </div>
+                    ))}
+                </details>
+              ) : undefined
+            }
+          />
+        </LectureSource>
       </AppleShell>
     </div>
   );

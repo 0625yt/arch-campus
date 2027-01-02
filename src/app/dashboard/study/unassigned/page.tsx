@@ -86,6 +86,7 @@ export default async function UnassignedMaterialsPage({
                   initialTitle={item.title}
                   currentCourseId={null}
                   courses={moveTargets}
+                  isLecture={item.isLecture}
                 />
               </li>
             ))}

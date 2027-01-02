@@ -1,7 +1,8 @@
 "use client";
 
-import { FileAudio, Pause, Play } from "lucide-react";
+import { Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import plain from "@/components/plain.module.css";
 import { SoftLoader } from "@/components/soft-loader";
 import { formatClock, type LectureBookmarkT, type LectureNotes } from "@/lib/lecture-recording";
 import { loadLectureAudio, loadLecturePeaks, saveLectureAudio } from "@/lib/lecture-store";
@@ -24,8 +25,6 @@ export interface LecturePlayerApi {
   rate: number;
   duration: number;
   peaks: number[] | null;
-  /** Counts taps on a time while there is no audio here, so the bar can point at the fix. */
-  missed: number;
   getTime: () => number;
   /** Called every frame while playing, so the page itself does not re-render. */
   onTime: (listener: (time: number) => void) => () => void;
@@ -57,7 +56,6 @@ export function useLecturePlayer(recordingId: string, durationSeconds: number): 
   const [rate, setRate] = useState(1);
   const [peaks, setPeaks] = useState<number[] | null>(null);
   const [mediaDuration, setMediaDuration] = useState<number | null>(null);
-  const [missed, setMissed] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
   const duration = mediaDuration ?? durationSeconds;
   const durationRef = useRef(duration);
@@ -151,7 +149,6 @@ export function useLecturePlayer(recordingId: string, durationSeconds: number): 
       ]);
       if (cancelled) return;
       if (!blob) {
-        if (pending.current) setMissed((n) => n + 1);
         pending.current = null;
         return setStatus("missing");
       }
@@ -190,10 +187,7 @@ export function useLecturePlayer(recordingId: string, durationSeconds: number): 
   const seek = useCallback(
     (time: number) => {
       const audio = audioRef.current;
-      if (statusRef.current === "missing" || statusRef.current === "error") {
-        setMissed((n) => n + 1);
-        return;
-      }
+      if (statusRef.current === "missing" || statusRef.current === "error") return;
       if (!audio) return;
       const target = Math.max(0, Math.min(time, durationRef.current));
       pending.current = { time: target, tries: 0 };
@@ -281,7 +275,7 @@ export function useLecturePlayer(recordingId: string, durationSeconds: number): 
   const attach = useCallback(
     async (file: File) => {
       await saveLectureAudio(recordingId, file);
-      setMissed(0);
+
       setMediaDuration(null);
       setReloadKey((k) => k + 1);
     },
@@ -301,7 +295,6 @@ export function useLecturePlayer(recordingId: string, durationSeconds: number): 
       rate,
       duration,
       peaks,
-      missed,
       getTime,
       onTime,
       playFrom,
@@ -319,7 +312,6 @@ export function useLecturePlayer(recordingId: string, durationSeconds: number): 
       rate,
       duration,
       peaks,
-      missed,
       getTime,
       onTime,
       playFrom,
@@ -494,19 +486,85 @@ function SeekBar({
   );
 }
 
+/** Offered where the audio is not on this device: the text still works without it. */
+export function AttachAudio({ player }: { player: LecturePlayerApi }) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const noticeId = useId();
+  const [error, setError] = useState<string | null>(null);
+  const [attaching, setAttaching] = useState(false);
+
+  async function attach(file: File | undefined) {
+    if (!file) return;
+    setError(null);
+    setAttaching(true);
+    try {
+      await player.attach(file);
+    } catch {
+      setError("파일을 저장하지 못했어요. 기기 저장 공간을 확인해 주세요.");
+    } finally {
+      setAttaching(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <p id={noticeId} role="status" className={`${plain.lead} mt-0! min-w-0 flex-1 basis-56`}>
+        {error ??
+          (player.status === "error"
+            ? "이 녹음은 여기서 재생할 수 없어요. 다른 파일을 연결해 주세요."
+            : "녹음은 올린 기기에만 있어요. 여기서는 글로 볼 수 있어요.")}
+      </p>
+      <button
+        type="button"
+        disabled={attaching}
+        onClick={() => fileRef.current?.click()}
+        aria-describedby={noticeId}
+        className={plain.plainButton}
+      >
+        {attaching ? "연결하는 중" : "녹음 파일 연결"}
+      </button>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg,.aac,.flac"
+        className="sr-only"
+        tabIndex={-1}
+        aria-label="녹음 파일 고르기"
+        onChange={(e) => {
+          void attach(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+    </div>
+  );
+}
+
+const CONTROL = "h-11 min-w-11 rounded-[12px] px-1.5 active:bg-fg/5";
+
 export function LecturePlayer({
   player,
   bookmarks,
   emphasis,
+  slim = false,
+  onMark,
+  onUnmark,
 }: {
   player: LecturePlayerApi;
   bookmarks: LectureBookmarkT[];
   emphasis: LectureNotes["emphasis"] | undefined;
+  /** While reading on a phone the bar is one line; the rest returns when it plays. */
+  slim?: boolean;
+  /** Marks this moment, like the button while recording. */
+  onMark: (time: number) => void;
+  onUnmark: (time: number) => void;
 }) {
-  const fileRef = useRef<HTMLInputElement>(null);
-  const noticeId = useId();
-  const [attachError, setAttachError] = useState<string | null>(null);
-  const [attaching, setAttaching] = useState(false);
+  /** The mark just made, offered for undo for a few seconds. */
+  const [fresh, setFresh] = useState<number | null>(null);
+  useEffect(() => {
+    if (fresh === null) return;
+    const timer = setTimeout(() => setFresh(null), 5000);
+    return () => clearTimeout(timer);
+  }, [fresh]);
   const marks = useMemo(
     () => [
       ...[...new Set(bookmarks.map((b) => b.at))].map((at) => ({ at, kind: "mine" as const })),
@@ -517,107 +575,73 @@ export function LecturePlayer({
     ],
     [bookmarks, emphasis],
   );
-
-  async function attach(file: File | undefined) {
-    if (!file) return;
-    setAttachError(null);
-    setAttaching(true);
-    try {
-      await player.attach(file);
-    } catch {
-      setAttachError("파일을 저장하지 못했어요. 휴대폰 저장 공간을 확인해 주세요.");
-    } finally {
-      setAttaching(false);
-    }
-  }
-
-  const unavailable = player.status === "missing" || player.status === "error";
   return (
     <section
       aria-label="녹음 재생"
-      className={`rounded-[26px] bg-[var(--color-tile)] py-2.5 pr-2 pl-2.5 text-fg shadow-[0_0_0_1px_var(--color-rule),0_12px_32px_-14px_rgb(0_0_0/0.28)] ${unavailable && player.missed ? "outline-2 outline-accent" : ""}`}
+      className="flex flex-wrap items-center gap-x-3 rounded-[26px] bg-[var(--color-tile)] p-2.5 text-fg shadow-[0_0_0_1px_var(--color-rule),0_12px_32px_-14px_rgb(0_0_0/0.28)]"
     >
-      {unavailable ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-1 pr-1 pl-2 text-[15px]">
-          <FileAudio size={18} className="shrink-0 text-fg-muted" aria-hidden />
-          <p id={noticeId} role="status" className="min-w-0 flex-1 basis-52 break-keep text-fg">
-            {attachError ??
-              (player.status === "error"
-                ? "이 파일은 여기서 재생할 수 없어요. 다른 녹음 파일을 연결해 주세요."
-                : player.missed
-                  ? "그 부분을 들으려면 녹음 파일이 필요해요. 이 기기에 있는 파일을 연결해 주세요."
-                  : "이 기기에는 녹음 파일이 없어서 글만 볼 수 있어요. 파일을 연결하면 들을 수 있어요.")}
-          </p>
-          <button
-            type="button"
-            disabled={attaching}
-            onClick={() => fileRef.current?.click()}
-            aria-describedby={noticeId}
-            className="min-h-11 rounded-[16px] bg-fg/[0.07] px-4 text-[15px] wght-600 disabled:opacity-60"
-          >
-            {attaching ? "연결하는 중" : "녹음 파일 연결"}
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg,.aac,.flac"
-            className="sr-only"
-            tabIndex={-1}
-            aria-label="녹음 파일 고르기"
-            onChange={(e) => {
-              void attach(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
-        </div>
-      ) : (
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={player.toggle}
-            disabled={player.status === "loading"}
-            className="grid h-12 w-12 shrink-0 place-items-center rounded-[18px] bg-action text-on-action"
-            aria-label={player.playing ? "일시정지" : "재생"}
-          >
-            {player.status === "loading" ? (
-              <SoftLoader size={20} />
-            ) : player.playing ? (
-              <Pause size={20} fill="currentColor" strokeWidth={0} aria-hidden />
-            ) : (
-              <Play size={20} fill="currentColor" strokeWidth={0} className="ml-0.5" aria-hidden />
-            )}
-          </button>
-          <div className="min-w-0 flex-1">
-            <SeekBar player={player} marks={marks} />
-          </div>
-          <div className="flex shrink-0 text-[14px] wght-600 tabular-nums">
-            <button
-              type="button"
-              onClick={() => player.moveTo(player.getTime() - 10)}
-              className="h-12 w-11 rounded-[12px] active:bg-fg/5"
-              aria-label="10초 뒤로"
-            >
-              -10
-            </button>
-            <button
-              type="button"
-              onClick={() => player.moveTo(player.getTime() + 10)}
-              className="hidden h-12 w-11 rounded-[12px] active:bg-fg/5 sm:block"
-              aria-label="10초 앞으로"
-            >
-              +10
-            </button>
-            <button
-              type="button"
-              onClick={player.nextRate}
-              aria-label={`재생 속도 ${player.rate}배`}
-              className="h-12 min-w-11 rounded-[12px] active:bg-fg/5"
-            >
-              {player.rate}배
-            </button>
-          </div>
-        </div>
-      )}
+      <button
+        type="button"
+        onClick={player.toggle}
+        disabled={player.status === "loading"}
+        className="grid h-12 w-12 shrink-0 place-items-center rounded-[18px] bg-action text-on-action"
+        aria-label={player.playing ? "일시정지" : "재생"}
+      >
+        {player.status === "loading" ? (
+          <SoftLoader size={20} />
+        ) : player.playing ? (
+          <Pause size={20} fill="currentColor" strokeWidth={0} aria-hidden />
+        ) : (
+          <Play size={20} fill="currentColor" strokeWidth={0} className="ml-0.5" aria-hidden />
+        )}
+      </button>
+      <div className="min-w-0 flex-1">
+        <SeekBar player={player} marks={marks} />
+      </div>
+      <div
+        className={`${slim && !player.playing ? "hidden sm:flex" : "flex"} w-full shrink-0 justify-between text-[14px] wght-600 tabular-nums sm:w-auto lg:w-full`}
+      >
+        <button
+          type="button"
+          onClick={() => player.moveTo(player.getTime() - 10)}
+          className={CONTROL}
+          aria-label="10초 뒤로"
+        >
+          -10초
+        </button>
+        <button
+          type="button"
+          onClick={() => player.moveTo(player.getTime() + 10)}
+          className={CONTROL}
+          aria-label="10초 앞으로"
+        >
+          +10초
+        </button>
+        <button
+          type="button"
+          onClick={player.nextRate}
+          aria-label={`재생 속도 ${player.rate}배`}
+          className={CONTROL}
+        >
+          {player.rate}배
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            if (fresh !== null) {
+              onUnmark(fresh);
+              setFresh(null);
+              return;
+            }
+            const at = Math.floor(player.getTime());
+            onMark(at);
+            setFresh(at);
+          }}
+          className={CONTROL}
+        >
+          {fresh === null ? "여기 표시" : "표시 취소"}
+        </button>
+      </div>
     </section>
   );
 }

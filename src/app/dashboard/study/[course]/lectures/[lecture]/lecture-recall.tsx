@@ -1,24 +1,30 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import plain from "@/components/plain.module.css";
 import form from "@/components/tool-form.module.css";
 import { formatClock } from "@/lib/lecture-recording";
 
-/** Recall first, then hear the professor's own answer: one question at a time. */
+/** Recall first, then check with the professor's own words. What did not come back is marked. */
 export function LectureRecall({
   questions,
   onPlay,
+  isForgotten,
+  onForgot,
 }: {
   questions: { question: string; at: number }[];
   onPlay: (time: number) => void;
+  isForgotten: (question: { question: string; at: number }) => boolean;
+  /** Adds the moment to the student's marks, so it comes back in the short replay. */
+  onForgot: (question: { question: string; at: number }) => void;
 }) {
   const [index, setIndex] = useState(0);
   const current = questions[Math.min(index, questions.length - 1)];
   if (!current) return null;
   const step = (delta: number) =>
     setIndex((i) => (i + delta + questions.length) % questions.length);
+  const marked = isForgotten(current);
   return (
     <section aria-labelledby="recall-title" className="text-fg">
       <div className="flex items-center justify-between gap-3">
@@ -53,15 +59,24 @@ export function LectureRecall({
       >
         {current.question}
       </p>
-      <p className={plain.note}>먼저 머릿속으로 답해 보고, 교수님 설명으로 확인해 보세요.</p>
-      <button
-        type="button"
-        onClick={() => onPlay(current.at)}
-        className={`${form.soft} mt-4 w-full sm:w-auto`}
-      >
-        <Play size={16} fill="currentColor" strokeWidth={0} aria-hidden />
-        설명 듣기 {formatClock(current.at)}
-      </button>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => onPlay(current.at)}
+          className={`${form.soft} flex-1 sm:flex-none`}
+        >
+          {formatClock(current.at)} 설명 확인
+        </button>
+        <button
+          type="button"
+          disabled={marked}
+          onClick={() => onForgot(current)}
+          className={`${form.soft} flex-1 sm:flex-none`}
+        >
+          {marked ? "표시했어요" : "아직 몰라요"}
+        </button>
+      </div>
+      <p className={plain.note}>아직 모르는 건 표시해 두면 중요한 곳에 같이 모여요.</p>
     </section>
   );
 }

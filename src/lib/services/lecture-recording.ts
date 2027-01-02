@@ -20,6 +20,7 @@ import {
   LECTURE_AUDIO_BUCKET,
   listCourseMaterialsForLecture,
   removeLectureAudio,
+  syncLectureMaterial,
   updateLectureRow,
 } from "@/lib/data/lecture-recordings";
 import {
@@ -28,6 +29,7 @@ import {
   measureGeminiAudioSeconds,
   uploadGeminiFile,
 } from "@/lib/gemini-files";
+import { kstDateKey, weekdayOfDateKey } from "@/lib/kst";
 import {
   audioInputTokens,
   fallbackLectureNotes,
@@ -70,6 +72,8 @@ import { textToEvenSegments, wordsToSegments } from "@/lib/stt-segments";
 import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 
+const WEEKDAYS = "일월화수목금토";
+
 type Logged = { costUsd: number };
 
 async function logGeneration(opts: {
@@ -81,6 +85,7 @@ async function logGeneration(opts: {
   status: "ok" | "error";
   payload: Record<string, unknown>;
   errorMessage?: string;
+  createdAt?: string;
 }): Promise<Logged> {
   const row = {
     owner_id: opts.ownerId,
@@ -95,9 +100,10 @@ async function logGeneration(opts: {
     cost_usd: opts.costUsd,
     error_message: opts.errorMessage?.slice(0, 500) ?? null,
     payload: opts.payload,
+    ...(opts.createdAt ? { created_at: opts.createdAt } : {}),
   };
-  // This row is what the monthly minutes count, so a fallback row keeps billedSeconds.
-  await logGenerationUsage(row, { keepPayloadKeys: ["billedSeconds"] });
+  // The monthly minutes are counted from this row, so a fallback row keeps what they read.
+  await logGenerationUsage(row, { keepPayloadKeys: ["billedSeconds", "recordingId"] });
   return { costUsd: opts.costUsd };
 }
 
@@ -105,6 +111,57 @@ function userMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   if (/abort|timeout/i.test(message)) return "처리 시간이 너무 오래 걸렸어요. 다시 시도해 주세요.";
   return studentMessage(error, "녹음을 정리하지 못했어요. 잠시 후 다시 시도해 주세요.");
+}
+
+/**
+ * A run the platform killed mid-transcription never logged its cost, but Google may have
+ * billed it. Logged when the run is replaced (its minutes move to the new run) or when the
+ * recording is deleted (`keepMinutes`, so deleting does not give the minutes back).
+ * A run that logged its bill before it was killed is left alone.
+ */
+export async function logKilledTranscription(opts: {
+  ownerId: string;
+  recordingId: string;
+  durationSeconds: number;
+  keepMinutes: boolean;
+  /** When the run began: finds its own bill, and keeps its minutes in the month they were used. */
+  startedAt?: string | null;
+}): Promise<void> {
+  if (opts.startedAt) {
+    const { data } = await getAdminSupabase()
+      .from("generations")
+      .select("id")
+      .eq("owner_id", opts.ownerId)
+      .eq("tool", "lecture-transcribe")
+      .eq("payload->>recordingId", opts.recordingId)
+      .gt("payload->billedSeconds", 0)
+      .gte("created_at", opts.startedAt)
+      .limit(1);
+    if (data?.length) return;
+  }
+  const modelId = getAudioModelIdFor("lecture-transcribe");
+  const audioTokens = audioInputTokens(opts.durationSeconds);
+  const usage = {
+    inputTokens: audioTokens,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+    cacheCreationTokens: 0,
+  };
+  await logGeneration({
+    ownerId: opts.ownerId,
+    tool: "lecture-transcribe",
+    modelId,
+    usage,
+    costUsd: estimateAudioCost(usage, modelId, audioTokens),
+    status: "error",
+    payload: {
+      recordingId: opts.recordingId,
+      billedSeconds: opts.keepMinutes ? Math.ceil(opts.durationSeconds) : 0,
+      assumedBilled: true,
+    },
+    errorMessage: "function killed while transcribing",
+    createdAt: opts.startedAt ?? undefined,
+  });
 }
 
 /** Transcribes with Gemini; each window bills the whole file, so windows are rare (>90 min). */
@@ -374,6 +431,7 @@ export async function organizeLectureNotes(opts: {
   courseId: string | null;
   title: string;
   durationSeconds: number;
+  recordedAt: string;
   segments: TranscriptSegmentT[];
   bookmarks: LectureBookmarkT[];
   linkedMaterialIds: string[];
@@ -414,6 +472,7 @@ export async function organizeLectureNotes(opts: {
     ),
   }));
 
+  const recordedDay = kstDateKey(opts.recordedAt);
   /** One set of notes, or one for each half. They are merged once, at the end. */
   type PartResult = { notes: LectureNotes[]; costUsd: number; complete: boolean };
   const organizePart = async (
@@ -436,6 +495,7 @@ export async function organizeLectureNotes(opts: {
         rulePrompt: loadStandalonePrompt("lecture-notes"),
         dynamicContext: [
           `강의 제목: ${opts.title}`,
+          `녹음한 날: ${recordedDay} (${WEEKDAYS[weekdayOfDateKey(recordedDay)]}요일)`,
           `녹음 길이: ${formatClock(opts.durationSeconds)} (${Math.ceil(opts.durationSeconds)}초)`,
           ...(whole
             ? []
@@ -462,6 +522,7 @@ export async function organizeLectureNotes(opts: {
         notes = groundLectureNotes(readLectureNotes(parseModelJson(z.unknown(), result.text)), {
           segments: opts.segments,
           durationSeconds: opts.durationSeconds,
+          recordedAt: opts.recordedAt,
           materials,
         });
       } catch {
@@ -599,6 +660,7 @@ export async function processLectureRecording(opts: {
       courseId: row.course_id,
       title: row.title,
       durationSeconds: row.duration_seconds,
+      recordedAt: row.recorded_at,
       segments,
       bookmarks: bookmarks.success ? bookmarks.data : [],
       linkedMaterialIds: row.linked_material_ids,
@@ -618,6 +680,10 @@ export async function processLectureRecording(opts: {
             ? "녹음 뒷부분 일부가 받아쓰기에서 빠졌을 수 있어요. 필요하면 나눠서 다시 올려 주세요."
             : null,
     });
+    // Questions and AI chat work on a material; the page makes it later if this fails.
+    await syncLectureMaterial(ownerId, recordingId).catch((e) =>
+      logServerError("[lecture] study material failed", e),
+    );
     return !organized.failed && !organized.partial;
   } catch (error) {
     logServerError("[lecture] processing failed", error);

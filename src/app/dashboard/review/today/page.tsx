@@ -4,6 +4,7 @@ import { AppleShell } from "@/components/apple-shell";
 import { tryGetOwnerId } from "@/lib/auth";
 import type { DailyReview, DailyReviewBlock } from "@/lib/daily-review";
 import { loadDailyReview } from "@/lib/data/daily-review";
+import { isLectureMaterial } from "@/lib/data/lecture-recordings";
 import { getQuizForSolving } from "@/lib/data/quizzes";
 import { kstDateKey } from "@/lib/kst";
 import { shuffledOrder } from "@/lib/wrong-loop";
@@ -89,12 +90,13 @@ export default async function ReviewTodayPage({
           ),
         }
       : current?.quiz;
+  const lecture = await isLectureMaterial(ownerId, current?.quiz.materialId ?? null);
   const others = current ? ordered.filter((block) => block !== current.block) : [];
 
   return (
     <TodaySessionView
       session={session}
-      current={current && quiz ? { block: current.block, quiz } : null}
+      current={current && quiz ? { block: current.block, quiz, lecture } : null}
       others={others}
     />
   );

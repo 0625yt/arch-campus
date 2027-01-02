@@ -3,8 +3,12 @@ import { z } from "zod";
 import { AppleShell } from "@/components/apple-shell";
 import { BackLink } from "@/components/page-header";
 import { tryGetOwnerId } from "@/lib/auth";
+import { eventIdsAmong } from "@/lib/data/events";
+import { getLatestJob } from "@/lib/data/jobs";
 import { getLectureRecording, listCourseMaterialsForLecture } from "@/lib/data/lecture-recordings";
 import { getCourseByRouteKey } from "@/lib/data/materials";
+import { listQuizzesForMaterial } from "@/lib/data/quizzes";
+import { announcementEventIds } from "@/lib/lecture-notes-text";
 import { LectureView } from "./lecture-view";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +18,7 @@ export default async function LectureDetailPage({
   searchParams,
 }: {
   params: Promise<{ course: string; lecture: string }>;
-  searchParams: Promise<{ notice?: string }>;
+  searchParams: Promise<{ notice?: string; t?: string }>;
 }) {
   const ownerId = await tryGetOwnerId();
   if (!ownerId) redirect("/login");
@@ -25,10 +29,18 @@ export default async function LectureDetailPage({
   if (!course) notFound();
   const recording = await getLectureRecording({ ownerId, id: id.data });
   if (!recording || recording.courseId !== course.id) notFound();
-  const materials = (await listCourseMaterialsForLecture(ownerId, course.id)).map((m) => ({
-    id: m.id,
-    title: m.title,
-  }));
+  const { materialId } = recording;
+  const [materials, quizzes, job, calendarIds, query] = await Promise.all([
+    listCourseMaterialsForLecture(ownerId, course.id),
+    materialId ? listQuizzesForMaterial({ ownerId, materialId, limit: 10 }) : [],
+    materialId ? getLatestJob({ ownerId, materialId, tool: "quiz" }) : null,
+    eventIdsAmong(
+      ownerId,
+      announcementEventIds(recording.id, recording.notes?.announcements ?? []),
+    ),
+    searchParams,
+  ]);
+  const startAt = Number(query.t);
 
   return (
     <AppleShell width="wide">
@@ -38,10 +50,19 @@ export default async function LectureDetailPage({
         className="mb-5"
       />
       <LectureView
-        courseId={course.id}
+        course={{ id: course.id, name: course.name, color: course.color }}
         initial={recording}
-        materials={materials}
-        notice={(await searchParams).notice === "retry" ? "retry" : null}
+        materials={materials.map((m) => ({ id: m.id, title: m.title }))}
+        quizzes={quizzes.map(({ id, questionCount, attemptCount, wrongCount }) => ({
+          id,
+          questionCount,
+          attemptCount,
+          wrongCount,
+        }))}
+        quizJobId={job && (job.status === "pending" || job.status === "running") ? job.id : null}
+        calendarIds={calendarIds}
+        startAt={query.t && startAt >= 0 ? startAt : null}
+        notice={query.notice === "retry" ? "retry" : null}
       />
     </AppleShell>
   );

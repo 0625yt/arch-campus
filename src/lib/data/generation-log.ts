@@ -53,6 +53,7 @@ export function usageOnlyRow(row: GenerationInsert, keepPayloadKeys: readonly st
     cache_creation_tokens: nonNegativeInt(row.cache_creation_tokens),
     cost_usd: Number.isFinite(cost) && cost > 0 ? Math.min(cost, 9_999) : 0,
     payload: { ...kept, usage_only: true, log_fallback: true },
+    ...(row.created_at ? { created_at: row.created_at } : {}),
   } satisfies GenerationInsert;
 }
 

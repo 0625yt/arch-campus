@@ -21,13 +21,15 @@ import { ReplaceFailedMaterial } from "../../dashboard/study/[course]/[material]
 import { CourseSpace } from "../../dashboard/study/[course]/course-space";
 import { ExamEditor } from "../../dashboard/study/[course]/exam/exam-editor";
 import { LectureView } from "../../dashboard/study/[course]/lectures/[lecture]/lecture-view";
+import { LectureExamPoints } from "../../dashboard/study/[course]/lectures/lecture-exam-points";
+import { LectureList } from "../../dashboard/study/[course]/lectures/lecture-list";
 import { LectureRecorder } from "../../dashboard/study/[course]/lectures/lecture-recorder";
 import { UploadZone } from "../../dashboard/study/[course]/upload-zone";
 import { StudyWorkspace } from "../../dashboard/study/study-workspace";
 import { TodayOverview } from "../../dashboard/today/today-overview";
 import ToolsPage from "../../dashboard/tools/page";
 import { ToolWorkbench } from "../../dashboard/tools/tool-workbench";
-import { demoLecture } from "../lecture-fixture";
+import { demoLecture, demoLectureList } from "../lecture-fixture";
 import { demoQuiz } from "../material-fixtures";
 
 export const dynamic = "force-dynamic";
@@ -599,12 +601,24 @@ export default async function CampusPreviewPage({
             {view === "quiz" ? (
               <QuizSolver quiz={demoQuiz} />
             ) : (
-              <LectureRecorder
-                courseId="preview-structures"
-                courseName="자료구조"
-                usage={{ usedMinutes: 42, limitMinutes: 300, remainingMinutes: 258 }}
-                inApp={params.step === "record"}
-              />
+              <>
+                <LectureRecorder
+                  courseId="preview-structures"
+                  courseName="자료구조"
+                  usage={{ usedMinutes: 42, limitMinutes: 300, remainingMinutes: 258 }}
+                  inApp={params.step === "record"}
+                  compact={params.step === "list"}
+                />
+                {params.step === "list" ? (
+                  <>
+                    <LectureExamPoints
+                      courseId="preview-structures"
+                      recordings={demoLectureList()}
+                    />
+                    <LectureList courseId="preview-structures" recordings={demoLectureList()} />
+                  </>
+                ) : null}
+              </>
             )}
           </AppleShell>
         </main>
@@ -624,9 +638,16 @@ export default async function CampusPreviewPage({
         >
           <AppleShell width="wide">
             <LectureView
-              courseId="preview-structures"
-              initial={demoLecture(params.step === "processing")}
+              course={{ id: "preview-structures", name: "자료구조", color: "#7aa6d6" }}
+              initial={demoLecture(
+                params.step === "processing" || params.step === "organizing" ? params.step : null,
+              )}
               materials={[]}
+              quizzes={
+                params.step === "wrong"
+                  ? [{ id: "preview-quiz", questionCount: 8, attemptCount: 1, wrongCount: 2 }]
+                  : []
+              }
               notice={null}
             />
           </AppleShell>

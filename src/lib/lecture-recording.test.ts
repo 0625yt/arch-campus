@@ -265,6 +265,7 @@ describe("grounding", () => {
       { at: 300, quote: "실제 리눅스는 클럭 알고리즘 변형을 씁니다", point: "리눅스는 클럭 변형" },
     ],
     reviewQuestions: [{ question: "LRU와 FIFO의 차이는?", at: 60 }],
+    announcements: [],
   };
 
   it("keeps grounded items and drops invented quotes, bad pages and out-of-range times", () => {
@@ -280,6 +281,28 @@ describe("grounding", () => {
     expect(notes.beyondMaterial).toHaveLength(1);
     // 1 section + 2 refs + 1 invented emphasis
     expect(notes.droppedItems).toBe(4);
+  });
+
+  it("keeps class notices that were really said, with a day only when it can be true", () => {
+    const quote = "이 부분은 시험에 꼭 나와요";
+    const notice = { at: 120, quote, kind: "exam" as const, title: "중간고사", detail: "" };
+    const { announcements } = groundLectureNotes(
+      {
+        ...model,
+        announcements: [
+          { ...notice, date: "2026-12-15", time: "14:00" },
+          { ...notice, title: "기말고사", date: "2025-12-15", time: "오후 2시" },
+          { ...notice, title: "퀴즈", date: "2026-13-40", time: "" },
+          { ...notice, quote: "교수님이 하지 않은 공지입니다", date: "2026-12-15", time: "" },
+        ],
+      },
+      { segments, durationSeconds: 600, materials: [], recordedAt: "2026-12-05T00:00:00Z" },
+    );
+    expect(announcements?.map((item) => `${item.date} ${item.time}`.trim())).toEqual([
+      "2026-12-15 14:00",
+      "",
+      "",
+    ]);
   });
 
   it("marks a section without valid references as not in material", () => {

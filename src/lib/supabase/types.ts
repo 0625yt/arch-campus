@@ -311,6 +311,15 @@ export interface Database {
         };
         Returns: number;
       };
+      delete_lecture_recording: {
+        Args: { p_owner_id: string; p_recording_id: string; p_stale_before: string };
+        Returns: Array<{
+          result: "deleted" | "missing" | "busy";
+          was_transcribing: boolean;
+          duration_seconds: number | null;
+          processing_started_at: string | null;
+        }>;
+      };
       claim_lecture_transcription: {
         Args: {
           p_owner_id: string;
@@ -320,7 +329,7 @@ export interface Database {
           p_stale_before: string;
         };
         Returns: Array<{
-          result: "claimed" | "busy" | "limit";
+          result: "claimed" | "busy" | "limit" | "stalled";
           claimed_at: string | null;
           used_minutes: number | null;
         }>;
@@ -436,6 +445,8 @@ export interface Database {
           consent_at: string;
           cost_usd: number;
           processing_started_at: string | null;
+          material_id: string | null;
+          stalled_runs: number;
           created_at: string;
           updated_at: string;
         };
@@ -463,6 +474,8 @@ export interface Database {
           consent_at: string;
           cost_usd?: number;
           processing_started_at?: string | null;
+          material_id?: string | null;
+          stalled_runs?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -964,6 +977,7 @@ export interface Database {
           owner_id: string;
           course_id?: string | null;
           title: string;
+          uploaded_at?: string;
           type: Database["public"]["Tables"]["materials"]["Row"]["type"];
           original_filename?: string | null;
           mime_type?: string | null;
@@ -1016,6 +1030,7 @@ export interface Database {
           status?: "ok" | "rejected" | "error";
           error_message?: string | null;
           payload?: Record<string, unknown>;
+          created_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["generations"]["Insert"]>;
         Relationships: [];

@@ -10,6 +10,7 @@ import plain from "@/components/plain.module.css";
 import { pingSidebarCourses } from "@/components/sidebar";
 import form from "@/components/tool-form.module.css";
 import { clientErrorMessage } from "@/lib/client-error";
+import { LECTURE_TITLE_MAX } from "@/lib/lecture-recording";
 
 interface CoursePick {
   id: string;
@@ -27,6 +28,7 @@ export function MaterialActionsMenu({
   initialTitle,
   currentCourseId,
   courses,
+  isLecture = false,
   onDeleteOptimistic,
   onDeleteFailed,
 }: {
@@ -34,6 +36,8 @@ export function MaterialActionsMenu({
   initialTitle: string;
   currentCourseId?: string | null;
   courses?: CoursePick[];
+  /** The transcript of a recording, which stays when this copy is deleted. */
+  isLecture?: boolean;
   /** 호출하면 grid에서 즉시 숨김 — 서버 응답 기다리지 않음 */
   onDeleteOptimistic?: (id: string) => void;
   /** 서버 삭제 실패 시 다시 보이게 복구 */
@@ -189,14 +193,17 @@ export function MaterialActionsMenu({
               }}
             />
           )}
-          <MenuItem
-            label="삭제"
-            destructive
-            onClick={() => {
-              setOpen(false);
-              setConfirmDelete(true);
-            }}
-          />
+          {/* Outside a course this copy is the only way back to the recording. */}
+          {isLecture && !currentCourseId ? null : (
+            <MenuItem
+              label="삭제"
+              destructive
+              onClick={() => {
+                setOpen(false);
+                setConfirmDelete(true);
+              }}
+            />
+          )}
         </div>
       )}
 
@@ -206,7 +213,7 @@ export function MaterialActionsMenu({
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            maxLength={160}
+            maxLength={isLecture ? LECTURE_TITLE_MAX : 160}
             className={`${form.field} w-full`}
           />
           {error && (
@@ -234,7 +241,11 @@ export function MaterialActionsMenu({
         open={moving}
         onClose={() => setMoving(false)}
         title="강의 변경"
-        description="이 자료를 다른 강의로 옮겨요. '미분류'로도 옮길 수 있어요."
+        description={
+          isLecture
+            ? "이 수업의 녹음과 정리도 함께 옮겨요."
+            : "이 자료를 다른 강의로 옮겨요. '미분류'로도 옮길 수 있어요."
+        }
       >
         <form onSubmit={handleMove} className="flex flex-col gap-4">
           <select
@@ -242,7 +253,13 @@ export function MaterialActionsMenu({
             onChange={(e) => setTargetCourse(e.target.value)}
             className={`${form.field} w-full`}
           >
-            <option value="">미분류 (강의 없음)</option>
+            {isLecture ? (
+              targetCourse ? null : (
+                <option value="">과목 고르기</option>
+              )
+            ) : (
+              <option value="">미분류 (강의 없음)</option>
+            )}
             {(courses ?? []).map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -273,7 +290,11 @@ export function MaterialActionsMenu({
       <ConfirmDialog
         open={confirmDelete}
         title="자료 삭제"
-        description={`"${initialTitle}"\n\n자료와 원본 파일이 같이 사라져요. 되돌릴 수 없어요.`}
+        description={
+          isLecture
+            ? `"${initialTitle}"\n\n이 수업에 질문한 대화가 함께 사라져요. 녹음과 정리는 강의 녹음에 남아 있어요.`
+            : `"${initialTitle}"\n\n자료와 원본 파일이 같이 사라져요. 되돌릴 수 없어요.`
+        }
         confirmLabel="삭제"
         destructive
         onConfirm={handleDelete}

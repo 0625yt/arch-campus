@@ -1,5 +1,6 @@
 import { logServerError } from "@/lib/server-log";
 import "server-only";
+import { LECTURE_MATERIAL_MIME, lectureMaterialText } from "@/lib/lecture-material";
 import {
   kstMonthStartIso,
   LectureBookmarks,
@@ -10,6 +11,7 @@ import {
   type TranscriptSegmentT,
 } from "@/lib/lecture-recording";
 import { getAccountPlan, planLimitsEnforced } from "@/lib/plan-quota";
+import { maskPersonalInfo } from "@/lib/sanitize";
 import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
@@ -32,6 +34,8 @@ export interface LectureRecordingSummary {
   errorMessage: string | null;
   hasServerAudio: boolean;
   headline: string | null;
+  /** What the professor said would be on the exam. */
+  examPoints: { at: number; point: string; quote: string }[];
 }
 
 export interface LectureRecordingView extends LectureRecordingSummary {
@@ -40,6 +44,8 @@ export interface LectureRecordingView extends LectureRecordingSummary {
   transcript: TranscriptSegmentT[];
   notes: LectureNotes | null;
   linkedMaterialIds: string[];
+  /** The transcript as study material, once questions or chat can use it. */
+  materialId: string | null;
 }
 
 const SUMMARY_COLUMNS =
@@ -62,6 +68,14 @@ function effectiveStatus(row: Pick<Row, "status" | "processing_started_at">): Ro
 function headlineOf(notes: Row["notes"]): string | null {
   const summary = (notes as { summary?: unknown } | null)?.summary;
   return Array.isArray(summary) && typeof summary[0] === "string" ? summary[0] : null;
+}
+
+function examPointsOf(notes: Row["notes"]): LectureRecordingSummary["examPoints"] {
+  const emphasis = (notes as Partial<LectureNotes> | null)?.emphasis;
+  if (!Array.isArray(emphasis)) return [];
+  return emphasis
+    .filter((item) => item.reason === "exam")
+    .map(({ at, point, quote }) => ({ at, point, quote }));
 }
 
 function toSummary(
@@ -99,6 +113,7 @@ function toSummary(
         : null,
     hasServerAudio: Boolean(row.storage_path) && !row.audio_deleted_at,
     headline: headlineOf(row.notes),
+    examPoints: examPointsOf(row.notes),
   };
 }
 
@@ -145,6 +160,7 @@ export async function getLectureRecording(opts: {
     transcript: transcript.success ? transcript.data : [],
     notes: (data.notes as LectureNotes | null) ?? null,
     linkedMaterialIds: data.linked_material_ids,
+    materialId: data.material_id,
   };
 }
 
@@ -269,6 +285,8 @@ export async function lectureMinutesAllowance(
 export type LectureTranscriptionClaim =
   | { kind: "claimed"; claimedAt: string }
   | { kind: "busy" }
+  /** The server was killed three times on this recording; another run would only cost more. */
+  | { kind: "stalled" }
   | { kind: "limit"; usage: LectureMinutesUsage };
 
 /**
@@ -308,7 +326,7 @@ export async function claimLectureTranscription(
       },
     };
   }
-  return { kind: "busy" };
+  return { kind: row?.result === "stalled" ? "stalled" : "busy" };
 }
 
 export async function removeLectureAudio(storagePath: string, ownerId: string): Promise<boolean> {
@@ -411,6 +429,8 @@ export async function listCourseMaterialsForLecture(ownerId: string, courseId: s
     .eq("owner_id", ownerId)
     .eq("course_id", courseId)
     .in("type", ["lecture", "syllabus", "notice"])
+    // Another class's transcript is not a slide to cite.
+    .or(`mime_type.is.null,mime_type.neq."${LECTURE_MATERIAL_MIME}"`)
     .order("uploaded_at", { ascending: false })
     .limit(40);
   if (error) {
@@ -418,4 +438,152 @@ export async function listCourseMaterialsForLecture(ownerId: string, courseId: s
     throw new Error("강의자료를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.", { cause: error });
   }
   return data ?? [];
+}
+
+/**
+ * Keeps one `materials` row holding this lecture's transcript, and returns its id.
+ * Null when there is no transcript yet. Safe to call again: it refreshes the same row.
+ */
+export async function syncLectureMaterial(ownerId: string, id: string): Promise<string | null> {
+  const row = await getLectureRow(ownerId, id);
+  const transcript = TranscriptSegment.array().safeParse(row?.transcript);
+  if (!row || !transcript.success || !transcript.data.length) return null;
+  const admin = getAdminSupabase();
+  const { fullText, pageCount } = lectureMaterialText(transcript.data);
+  const terms = (row.notes as LectureNotes | null)?.keyConcepts?.map((concept) => concept.term);
+  const content = {
+    title: row.title,
+    full_text: maskPersonalInfo(fullText),
+    page_count: pageCount,
+    // The lecture page is the summary. This marker only tells lists there is one to read.
+    summary_payload: { lectureId: row.id },
+    summary_keywords: terms?.length ? terms : null,
+  };
+  if (row.material_id) {
+    const { data, error } = await admin
+      .from("materials")
+      .update(content)
+      .eq("id", row.material_id)
+      .eq("owner_id", ownerId)
+      .select("id");
+    if (error) throw error;
+    if (data.length) return row.material_id;
+  }
+  const { data: created, error } = await admin
+    .from("materials")
+    .insert({
+      ...content,
+      owner_id: ownerId,
+      course_id: row.course_id,
+      type: "lecture",
+      mime_type: LECTURE_MATERIAL_MIME,
+      uploaded_at: row.recorded_at,
+    })
+    .select("id")
+    .single();
+  if (error) throw error;
+  // Two requests can get here together; the first link wins and the other copy goes.
+  const { data: linked, error: linkError } = await admin
+    .from("lecture_recordings")
+    .update({ material_id: created.id })
+    .eq("owner_id", ownerId)
+    .eq("id", id)
+    .is("material_id", null)
+    .select("id");
+  if (!linkError && linked.length) return created.id;
+  await deleteLectureMaterial(ownerId, created.id);
+  if (linkError) throw linkError;
+  return (await getLectureRow(ownerId, id))?.material_id ?? null;
+}
+
+/**
+ * A recording whose course is gone is reached only through its copy in 과목 미분류, so one that
+ * lost its copy first (deleted by the student, then the course) gets it back.
+ */
+export async function restoreLectureCopies(ownerId: string): Promise<void> {
+  const { data } = await getAdminSupabase()
+    .from("lecture_recordings")
+    .select("id")
+    .eq("owner_id", ownerId)
+    .is("course_id", null)
+    .is("material_id", null)
+    .not("transcript", "is", null)
+    .limit(20);
+  await Promise.all(
+    (data ?? []).map((row) =>
+      syncLectureMaterial(ownerId, row.id).catch((e) =>
+        logServerError("[lecture] copy restore failed", e),
+      ),
+    ),
+  );
+}
+
+/** Deletes a recording and its transcript copy together, unless a run holds it. */
+export async function deleteLectureRecording(
+  ownerId: string,
+  id: string,
+): Promise<{
+  result: "deleted" | "missing" | "busy";
+  /** A transcription the platform killed, whose cost may still have to be logged. */
+  killedRun: { durationSeconds: number; startedAt: string | null } | null;
+}> {
+  const { data, error } = await getAdminSupabase().rpc("delete_lecture_recording", {
+    p_owner_id: ownerId,
+    p_recording_id: id,
+    p_stale_before: staleBefore(),
+  });
+  if (error) throw error;
+  const row = data[0];
+  return {
+    result: row.result,
+    killedRun: row.was_transcribing
+      ? { durationSeconds: row.duration_seconds ?? 0, startedAt: row.processing_started_at }
+      : null,
+  };
+}
+
+/** Removes the transcript copy with its AI chats. Questions made from it stay. */
+async function deleteLectureMaterial(ownerId: string, materialId: string): Promise<void> {
+  const { error } = await getAdminSupabase()
+    .from("materials")
+    .delete()
+    .eq("id", materialId)
+    .eq("owner_id", ownerId)
+    .eq("mime_type", LECTURE_MATERIAL_MIME);
+  if (error) throw error;
+}
+
+/** The lecture a transcript material belongs to, with what is needed to find a moment in it. */
+export async function findLectureByMaterial(
+  ownerId: string,
+  materialId: string,
+): Promise<{ id: string; courseId: string | null; transcript: TranscriptSegmentT[] } | null> {
+  const { data, error } = await getAdminSupabase()
+    .from("lecture_recordings")
+    .select("id, course_id, transcript")
+    .eq("owner_id", ownerId)
+    .eq("material_id", materialId)
+    .maybeSingle();
+  if (error || !data) return null;
+  const transcript = TranscriptSegment.array().safeParse(data.transcript ?? []);
+  return {
+    id: data.id,
+    courseId: data.course_id,
+    transcript: transcript.success ? transcript.data : [],
+  };
+}
+
+/** Whether questions on this material came from a class rather than a file. */
+export async function isLectureMaterial(
+  ownerId: string,
+  materialId: string | null,
+): Promise<boolean> {
+  if (!materialId) return false;
+  const { data } = await getAdminSupabase()
+    .from("materials")
+    .select("mime_type")
+    .eq("id", materialId)
+    .eq("owner_id", ownerId)
+    .maybeSingle();
+  return data?.mime_type === LECTURE_MATERIAL_MIME;
 }
