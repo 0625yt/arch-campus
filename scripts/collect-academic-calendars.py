@@ -294,7 +294,7 @@ def read_k2web(source, year):
     rows = list(k2web_rows(source, year))
     # Some sites print only the first day of multi-day periods; a page with no range at all
     # cannot be trusted for durations, so short dates are read only when ranges appear.
-    periods_shown = any("~" in when or "∼" in when for _, when, _ in rows)
+    periods_shown = any(re.search(r"\d\s*[.)]?\s*[~∼〜～–-]\s*\d", when) for _, when, _ in rows)
     events, bad_months, skipped = [], set(), 0
     for month, when, title in rows:
         dates = stated_dates(when, year, month, periods_shown)
@@ -314,7 +314,7 @@ def read_k2web(source, year):
             else:
                 skipped += 1
     if skipped and skipped > len(events) * 0.2:
-        raise ValueError(f"{skipped} rows without full dates")
+        raise ValueError(f"{skipped} rows without full dates, e.g. {[when for _, when, _ in rows[:3]]}")
     return events
 
 
