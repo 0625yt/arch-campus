@@ -26,12 +26,14 @@
 
 [나이스 학사 일정](https://www.data.go.kr/data/15137088/openapi.do)은 대학 목록의 일정 공급원으로 쓰지 않는다. 대학 학사 일정은 학교별 HTML 구조와 게시 기간이 다르므로, 아래 수집기에서 날짜와 캠퍼스를 검증한 출처를 연결한다. 학사 일정은 학교 공용 데이터로 저장하고 해당 학교를 선택한 계정에서 읽는다. 캘린더의 ‘내 일정’, ‘시간표’, ‘학사 일정’은 서로 독립적으로 조합할 수 있다.
 
+2027학년도(2027-01-02 확인): 삼육대 83건, 이화여대 59건, 성균관대 88건, 경북대 100건을 공식 게시 원문에서 받았다. 연세대·경희대는 아직 2026학년도만 게시했다. 서울대·고려대·전남대는 자동 접속을 막아 확인하지 못했다. 클라우드와 Mac VM은 학교 사이트에 접속할 수 없어, 이번에는 Mac 앱의 내장 브라우저로 원문 표를 읽고 수집기와 같은 해석 함수로 변환했다. 이웃한 두 학년도의 게시 기간이 겹치면(1~2월) 같은 날짜·제목의 일정은 캘린더에 한 번만 보인다.
+
 ### 출처 자료 갱신
 
 Python 환경에 Beautiful Soup 4를 설치한 뒤 수집한다. 수집에 실패한 학교와 해석할 수 없는 표현은 터미널에 표시한다. 학교별 학년도, 시작일·종료일, 학사 주요 항목을 공식 원문과 대조한 후 등록한다. 갱신 작업은 등록된 항목과 같은 학교·학년도·날짜·제목을 중복 추가하지 않는다. 학교가 취소하거나 날짜를 변경한 항목의 기존 행은 별도로 확인한다. 단일 학교를 조회할 때는 수집기 출력 경로 뒤에 등록된 학교명을 추가한다.
 
 ```sh
 python3 scripts/fetch-universities.py /tmp/arch-universities.json
-python3 scripts/fetch-academic-calendars.py /tmp/arch-academic-events.json
+ACADEMIC_YEAR=2027 python3 scripts/fetch-academic-calendars.py /tmp/arch-academic-events.json
 node --env-file=.env.local scripts/seed-university-data.mjs /tmp/arch-universities.json /tmp/arch-academic-events.json
 ```

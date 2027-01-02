@@ -15,6 +15,7 @@ import { loadDailyReview } from "@/lib/data/daily-review";
 import { listCoursesGrouped } from "@/lib/data/materials";
 import { getCourseMemory } from "@/lib/data/reviews";
 import { getTodayOverview } from "@/lib/data/semester-safety";
+import { getStudyWorkspace } from "@/lib/data/study-plans";
 import { getStudyProgress } from "@/lib/data/study-progress";
 import type { MemorySummary } from "@/lib/memory-curve";
 import { buildTimetable } from "@/lib/timetable-grid";
@@ -35,12 +36,13 @@ export default async function DashboardHomePage({
 
   const emptyMemory: MemorySummary = { courses: [], totalCards: 0, totalDue: 0 };
   const memoryRead = getCourseMemory(ownerId).catch(() => emptyMemory);
-  const [grouped, today, memory, dailyReview, progress] = await Promise.all([
+  const [grouped, today, memory, dailyReview, progress, studyWorkspace] = await Promise.all([
     listCoursesGrouped({ ownerId }),
     getTodayOverview(ownerId),
     memoryRead,
     loadDailyReview(ownerId).catch(() => null),
     getStudyProgress(ownerId, memoryRead).catch(() => ({})),
+    getStudyWorkspace(ownerId).catch(() => null),
   ]);
 
   const inferred = inferAcademicTerm();
@@ -86,6 +88,7 @@ export default async function DashboardHomePage({
           timetableImportHref={timetableImportHref}
           todayReviewCount={dailyReview?.total}
           gradesHref={`/dashboard/grades?term=${selectedKey}`}
+          studyWorkspace={currentTerm ? studyWorkspace : null}
         />
       </div>
     </div>

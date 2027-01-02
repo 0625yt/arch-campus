@@ -6,8 +6,15 @@ import { tryGetOwnerId } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-export default async function StudyPlansPage() {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export default async function StudyPlansPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ exam?: string }>;
+}) {
   if (!(await tryGetOwnerId())) redirect("/login");
+  const exam = (await searchParams).exam;
   return (
     <AppleShell>
       <header className="mb-6">
@@ -18,7 +25,7 @@ export default async function StudyPlansPage() {
           description="시험 범위와 자료를 묶고 오늘 할 수 있는 만큼만 공부해요. 미룬 내용은 다음 계획으로 이어져요"
         />
       </header>
-      <StudyWorkspacePanel />
+      <StudyWorkspacePanel initialExamId={exam && UUID.test(exam) ? exam : null} />
     </AppleShell>
   );
 }

@@ -185,7 +185,7 @@ export function EventAIDraftPanel({
           week_end_time: d.week_end_time ?? null,
           confidence: d.confidence ?? 0.5,
           editorId: crypto.randomUUID(),
-          course_id: guessCourseId(d.title ?? "", courses),
+          course_id: guessCourseId(d.title ?? "", courses) ?? guessCourseFromText(trimmed, courses),
           selected: true,
         })),
       );
@@ -440,7 +440,7 @@ export function EventAIDraftPanel({
           </h3>
         </div>
         <p className="mt-1.5 text-[16px] wght-450 text-[var(--color-apple-muted)]">
-          한 줄에 일정 하나씩 적으면 날짜와 시간을 찾아요.
+          한 줄에 일정 하나씩 적거나, 수업 공지를 통째로 붙여 넣으면 마감일을 찾아요.
         </p>
 
         {/* textarea 그릇 — 12px rounded + border + focus-within cobalt ring + 패딩.
@@ -452,7 +452,7 @@ export function EventAIDraftPanel({
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={4}
-            maxLength={2000}
+            maxLength={NOTICE_MAX_CHARS}
             readOnly={busy}
             placeholder={EXAMPLE_PLACEHOLDER}
             className="w-full resize-none border-0 bg-transparent p-0 text-base leading-[1.55] wght-450 text-[var(--color-apple-ink)] outline-none placeholder:text-[var(--color-apple-muted)]"
@@ -936,6 +936,12 @@ function guessCourseId(title: string, courses: CourseOption[]): string | null {
   return null;
 }
 
+/** A pasted course notice names its course once (header or body); link it only when exactly one course matches. */
+function guessCourseFromText(text: string, courses: CourseOption[]): string | null {
+  const hits = courses.filter((c) => c.name.length >= 2 && text.includes(c.name));
+  return hits.length === 1 ? hits[0].id : null;
+}
+
 function eventTimeInputValue(iso: string | null, allDay: boolean): string {
   if (!iso || !Number.isFinite(Date.parse(iso))) return "";
   const date = kstDateKey(iso);
@@ -994,4 +1000,7 @@ const EXAMPLES = [
   "다음 주 금요일 기말고사 20%",
 ];
 
-const EXAMPLE_PLACEHOLDER = EXAMPLES.join("\n");
+const EXAMPLE_PLACEHOLDER = `${EXAMPLES.join("\n")}\n(수업 공지를 그대로 붙여 넣어도 돼요)`;
+
+/** Matches the draft API limit so a whole LMS notice fits. */
+const NOTICE_MAX_CHARS = 6000;

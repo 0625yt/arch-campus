@@ -836,12 +836,16 @@ export interface Database {
           owner_id: string;
           enabled: boolean;
           send_hour: number;
+          review_enabled: boolean;
+          review_hour: number;
           updated_at: string;
         };
         Insert: {
           owner_id: string;
           enabled?: boolean;
           send_hour?: number;
+          review_enabled?: boolean;
+          review_hour?: number;
           updated_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["daily_digest_settings"]["Insert"]>;
@@ -853,6 +857,7 @@ export interface Database {
           owner_id: string;
           subscription_id: string;
           digest_date: string;
+          kind: "morning" | "review";
           status: "pending" | "sending" | "sent" | "skipped" | "failed";
           attempts: number;
           available_at: string;
@@ -865,6 +870,7 @@ export interface Database {
           owner_id: string;
           subscription_id: string;
           digest_date: string;
+          kind?: "morning" | "review";
         };
         Update: Partial<Database["public"]["Tables"]["daily_digest_deliveries"]["Row"]>;
         Relationships: [];

@@ -1,7 +1,7 @@
 import "server-only";
 import { todaySlots } from "@/app/dashboard/home-model";
 import { inferAcademicTerm } from "@/lib/academic";
-import { buildDigestBody, DIGEST_DEADLINE_DAYS } from "@/lib/daily-digest";
+import { buildDigestBody, buildReviewNudgeBody, DIGEST_DEADLINE_DAYS } from "@/lib/daily-digest";
 import { DAILY_MEMORY_LIMIT } from "@/lib/daily-review";
 import { addDaysToDateKey, dateKeyToDayNumber, kstDateKey, kstDateKeyToIso } from "@/lib/kst";
 import { sendDigestPush } from "@/lib/push";
@@ -94,7 +94,18 @@ export async function loadDigestInput(ownerId: string, now = new Date()) {
   };
 }
 
-/** Sends due morning lines. Returns zero counts when migration 0059 is not applied yet. */
+/** Cards still due right now: reviewing one moves its due time past today. */
+export async function loadLeftReviews(ownerId: string, now = new Date()) {
+  const { count, error } = await getAdminSupabase()
+    .from("review_cards")
+    .select("quiz_id", { count: "exact", head: true })
+    .eq("owner_id", ownerId)
+    .lt("due_at", now.toISOString());
+  if (error) throw new Error("Could not read review count");
+  return Math.min(count ?? 0, DAILY_MEMORY_LIMIT);
+}
+
+/** Sends due morning lines and evening review nudges. Zero counts before 0059 is applied. */
 export async function dispatchDailyDigests(ownerId?: string) {
   const admin = getAdminSupabase();
   const counts = { sent: 0, skipped: 0, retried: 0, closed: 0 };
@@ -106,16 +117,23 @@ export async function dispatchDailyDigests(ownerId?: string) {
   // Each owner's line is read once; pushes run together so a slow provider cannot
   // spend the route's time budget one 5-second timeout at a time.
   const bodies = new Map<string, Promise<string | null>>();
-  const bodyFor = (owner: string) => {
-    let body = bodies.get(owner);
+  const bodyFor = (owner: string, kind: Delivery["kind"]) => {
+    const key = `${kind}:${owner}`;
+    let body = bodies.get(key);
     if (!body) {
-      body = loadDigestInput(owner).then(buildDigestBody);
-      bodies.set(owner, body);
+      body =
+        kind === "review"
+          ? loadLeftReviews(owner).then(buildReviewNudgeBody)
+          : loadDigestInput(owner).then(buildDigestBody);
+      bodies.set(key, body);
     }
     return body;
   };
   const outcomes = await Promise.all(
-    data.map((delivery) => settleDelivery(delivery, () => bodyFor(delivery.owner_id))),
+    data.map((delivery) =>
+      // Rows claimed by the pre-0074 function carry no kind: they are morning lines.
+      settleDelivery(delivery, () => bodyFor(delivery.owner_id, delivery.kind ?? "morning")),
+    ),
   );
   for (const outcome of outcomes) counts[outcome]++;
   return counts;
@@ -150,7 +168,7 @@ async function settleDelivery(
     return "skipped";
   }
   try {
-    await sendDigestPush(subscription, delivery.id, line);
+    await sendDigestPush(subscription, delivery.id, line, delivery.kind ?? "morning");
   } catch (sendError) {
     const status =
       typeof sendError === "object" && sendError !== null && "statusCode" in sendError

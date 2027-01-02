@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDigestBody, formatClock } from "./daily-digest";
+import { buildDigestBody, buildReviewNudgeBody, formatClock } from "./daily-digest";
 
 describe("formatClock", () => {
   it.each([
@@ -61,5 +61,15 @@ describe("buildDigestBody", () => {
     expect(buildDigestBody({ dueReviews, deadlineDays: [], firstClassMinute: null })).toBe(
       expected,
     );
+  });
+});
+
+describe("buildReviewNudgeBody", () => {
+  it("stays quiet when nothing is left", () => {
+    expect(buildReviewNudgeBody(0)).toBeNull();
+  });
+  it("gives the count and a rough time", () => {
+    expect(buildReviewNudgeBody(1)).toBe("오늘 복습 1문제가 남았어요. 약 2분이면 끝나요");
+    expect(buildReviewNudgeBody(1200)).toContain("999+문제");
   });
 });
