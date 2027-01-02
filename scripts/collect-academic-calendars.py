@@ -103,13 +103,22 @@ def landing(url):
     """Follow the script or meta redirects many school homepages use instead of HTTP ones."""
     html = get_text(url)
     for _ in range(3):
-        move = SCRIPT_MOVE.search(html) if len(html) < 20000 else None
-        if not move:
+        if len(html) >= 20000:
             break
-        target = urllib.parse.urljoin(url, move[1])
-        if target == url or not same_school(target, url):
+        moved = False
+        for match in SCRIPT_MOVE.finditer(html):
+            target = urllib.parse.urljoin(url, match[1])
+            if target == url or not same_school(target, url):
+                continue
+            try:
+                url, html, moved = target, get_text(target), True
+                break
+            except Refused:
+                raise
+            except Exception:
+                continue
+        if not moved:
             break
-        url, html = target, get_text(target)
     return url, html
 
 
@@ -191,7 +200,7 @@ def discover_one(school):
     except Refused as error:
         return {**result, "status": "refused", "error": str(error)}
     except Exception as error:
-        return {**result, "status": "unreachable", "error": str(error)[:160]}
+        return {**result, "status": "unreachable", "error": str(error)[:160], "calendar_page": homepage}
 
 
 def clean(value):
