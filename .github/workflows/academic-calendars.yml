@@ -23,7 +23,6 @@ jobs:
     timeout-minutes: 60
     env:
       ACADEMIC_YEAR: ${{ inputs.year || '2027' }}
-      ONLY_SCHOOLS: 연세대학교,서울여자대학교,고려대학교
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
