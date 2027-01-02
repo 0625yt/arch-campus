@@ -165,7 +165,9 @@ def discover_one(school):
     try:
         homepage, html = landing(homepage)
         if school["name"] in os.environ.get("DEBUG_SCHOOLS", "").split(","):
-            print("HTML", school["name"], homepage, len(html), json.dumps(html[:3000], ensure_ascii=False), file=sys.stderr)
+            print("HTML", school["name"], homepage, len(html), json.dumps(html[1000:6000], ensure_ascii=False), file=sys.stderr)
+            if "getMoveUri" in html:
+                print("DOMAINS", json.dumps(get_text(site_of(homepage) + "/domains/js/domains.js")[:4000], ensure_ascii=False), file=sys.stderr)
         pages = [(homepage, html)]
         soup = BeautifulSoup(html, "html.parser")
         links = []
