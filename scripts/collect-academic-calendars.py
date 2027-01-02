@@ -71,7 +71,7 @@ def raw_get(url, data=None, check_robots=True):
     body = urllib.parse.urlencode(data).encode() if data else None
     request = urllib.request.Request(url, data=body, headers={"User-Agent": AGENT, "Accept-Language": "ko"})
     try:
-        with urllib.request.urlopen(request, timeout=20) as response:
+        with urllib.request.urlopen(request, timeout=30) as response:
             payload = response.read(MAX_BYTES + 1)
             if len(payload) > MAX_BYTES:
                 raise ValueError("response too large")
@@ -91,6 +91,26 @@ def get_text(url, data=None):
         raise Refused("challenge page")
     time.sleep(0.4)
     return text
+
+
+SCRIPT_MOVE = re.compile(
+    r"""(?:location(?:\.href)?\s*=|location\.(?:replace|assign)\(|http-equiv=["']?refresh["']?[^>]*url=)\s*["']?([^"'<>;)\s]+)""",
+    re.I,
+)
+
+
+def landing(url):
+    """Follow the script or meta redirects many school homepages use instead of HTTP ones."""
+    html = get_text(url)
+    for _ in range(3):
+        move = SCRIPT_MOVE.search(html) if len(html) < 20000 else None
+        if not move:
+            break
+        target = urllib.parse.urljoin(url, move[1])
+        if target == url or not same_school(target, url):
+            break
+        url, html = target, get_text(target)
+    return url, html
 
 
 def same_school(url, homepage):
@@ -134,7 +154,7 @@ def discover_one(school):
     if not homepage:
         return {**result, "status": "no_homepage"}
     try:
-        html = get_text(homepage)
+        homepage, html = landing(homepage)
         pages = [(homepage, html)]
         soup = BeautifulSoup(html, "html.parser")
         links = []
