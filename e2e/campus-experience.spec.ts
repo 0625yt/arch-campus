@@ -11,9 +11,14 @@ test("가입 전 소개에서 단계 버튼으로 요약·문제·복습 장면�
     "잊을 때쯤 다시 나와요",
   ];
   for (const name of steps) {
-    const button = story.getByRole("button", { name: new RegExp(name) });
+    // The list on a computer, the names on the blocks on a phone.
+    const button = story.getByRole("button", { name: new RegExp(name) }).first();
     await button.click();
-    await expect(button).toHaveAttribute("aria-current", "step");
+    await expect
+      .poll(() =>
+        button.evaluate((node) => node.ariaCurrent === "step" || node.ariaPressed === "true"),
+      )
+      .toBe(true);
   }
   await expect(page.getByRole("link", { name: "무료로 시작하기" }).first()).toHaveAttribute(
     "href",

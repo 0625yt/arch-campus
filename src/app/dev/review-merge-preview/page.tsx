@@ -3,6 +3,7 @@ import { DailyReviewHero } from "@/app/dashboard/review/daily-review-hero";
 import { ReviewCourses } from "@/app/dashboard/review/review-courses";
 import { QuizAsk } from "@/app/dashboard/study/[course]/[material]/quiz-ask";
 import { AppleShell } from "@/components/apple-shell";
+import { MobileTabBar, MobileTopbar } from "@/components/mobile-nav";
 import { PageHeader, ReviewSectionTabs } from "@/components/page-header";
 import plain from "@/components/plain.module.css";
 import { TimetableDialogPreview } from "./timetable-dialog-preview";
@@ -16,10 +17,10 @@ export const dynamic = "force-dynamic";
 export default async function ReviewMergePreviewPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string }>;
+  searchParams: Promise<{ view?: string; chrome?: string }>;
 }) {
   if (process.env.NODE_ENV === "production") notFound();
-  const view = (await searchParams).view ?? "review";
+  const { view = "review", chrome } = await searchParams;
 
   if (view === "ask")
     return (
@@ -57,7 +58,7 @@ export default async function ReviewMergePreviewPage({
     { id: "ds", name: "자료구조", color: "#3b82f6", today: 1, wrong: 2, upcoming: 0 },
     { id: "la", name: "선형대수", color: "#34a37a", today: 0, wrong: 0, upcoming: 8 },
   ].map((course) => ({ ...course, href: "#" }));
-  return (
+  const page = (
     <AppleShell width="wide">
       <ReviewSectionTabs current="review" />
       <PageHeader title="복습" />
@@ -97,5 +98,16 @@ export default async function ReviewMergePreviewPage({
         <ReviewCourses courses={courses.slice(3)} />
       </section>
     </AppleShell>
+  );
+  if (!chrome) return page;
+  // With the app's bars, for the landing page's picture.
+  return (
+    <div className="flex h-screen-safe flex-col overflow-hidden">
+      <MobileTopbar />
+      <main data-dashboard-scroll className="min-h-0 flex-1 overflow-y-auto">
+        {page}
+      </main>
+      <MobileTabBar />
+    </div>
   );
 }

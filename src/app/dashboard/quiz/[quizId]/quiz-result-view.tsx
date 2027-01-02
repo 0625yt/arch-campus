@@ -3,7 +3,7 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { type CSSProperties, useState } from "react";
-import { CourseArch } from "@/components/course-arch";
+import { CourseStack } from "@/components/course-stack";
 import { ExamFigure } from "@/components/exam-figure";
 import { PaperSolution } from "@/components/exam-paper-question";
 import { ExamRubricFeedback } from "@/components/exam-rubric-feedback";
@@ -179,7 +179,11 @@ export function QuizResultView({
       {attemptId && <StudyTaskCompletion materialId={materialId} weakTopics={weakTopics} />}
       <header className={styles.result}>
         <Title className="break-keep text-[17px] wght-560 text-sub">{title}</Title>
-        <CourseArch tone="blue" stage={4} loose={missedCount > 0} className={styles.resultArch} />
+        <CourseStack
+          tone="blue"
+          stage={missedCount > 0 ? "due" : 4}
+          className={styles.resultArch}
+        />
         <p className={styles.score}>
           {score}
           <span>/{total}</span>

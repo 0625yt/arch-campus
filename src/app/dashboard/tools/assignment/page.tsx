@@ -4,7 +4,7 @@ import { AppleHeroTopBar } from "@/components/apple-hero";
 import { AppleShell } from "@/components/apple-shell";
 import { ToolHead } from "@/components/tool-form";
 import { tryGetOwnerId } from "@/lib/auth";
-import { getAdminSupabase } from "@/lib/supabase/admin";
+import { listToolMaterials } from "@/lib/data/tool-inputs";
 import { ToolWorkbench } from "../tool-workbench";
 import { AssignmentWorkspace } from "./workspace";
 
@@ -16,17 +16,11 @@ export default async function AssignmentPage({
   const project = z.uuid().safeParse((await searchParams).project);
   const ownerId = await tryGetOwnerId();
   if (!ownerId) redirect("/login");
-  const { data } = await getAdminSupabase()
-    .from("materials")
-    .select("id, title")
-    .eq("owner_id", ownerId)
-    .not("full_text", "is", null)
-    .order("uploaded_at", { ascending: false })
-    .limit(80);
+  const materials = await listToolMaterials(ownerId);
   return (
     <AppleShell width="wide" pb="tall">
       <AppleHeroTopBar back={{ href: "/dashboard/tools", label: "도구" }} />
-      <ToolWorkbench tool="assignment" materials={data ?? []} ownerId={ownerId}>
+      <ToolWorkbench tool="assignment" materials={materials} ownerId={ownerId}>
         <ToolHead
           tool="assignment"
           title="과제 도우미"
@@ -34,7 +28,7 @@ export default async function AssignmentPage({
         />
         <AssignmentWorkspace
           key={project.data ?? "latest"}
-          materials={data ?? []}
+          materials={materials}
           ownerId={ownerId}
           initialProject={project.data}
         />

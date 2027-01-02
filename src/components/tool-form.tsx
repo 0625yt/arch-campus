@@ -21,7 +21,7 @@ export function ToolHead({ tool, title, sub }: { tool: string; title: string; su
         <p>{sub}</p>
       </div>
       <Image
-        src={`/tools/${tool}.webp`}
+        src={`/clay/tools/${tool}.webp`}
         alt=""
         width={480}
         height={480}

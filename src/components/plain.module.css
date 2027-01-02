@@ -59,7 +59,7 @@
   min-width: 10px;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(color-mix(in oklab, var(--fill), white 10%), var(--fill));
+  background: var(--fill);
 }
 .meter[data-full] {
   --fill: #e5484d;

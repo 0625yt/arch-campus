@@ -17,7 +17,7 @@ export default async function SignupPage({
 
   return (
     <AuthShell
-      arch="form"
+      tower="form"
       title={
         <>
           한 학기,

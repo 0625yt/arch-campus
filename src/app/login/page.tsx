@@ -17,7 +17,7 @@ export default async function LoginPage({
 
   return (
     <AuthShell
-      arch
+      tower
       title={
         <>
           한 학기,

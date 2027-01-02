@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { AiSourceToggle } from "@/components/ai-source-toggle";
-import { CourseArch } from "@/components/course-arch";
+import { ClayStage } from "@/components/clay-stage/clay-stage";
+import { towerView } from "@/components/clay-stage/scene";
+import { stackBlocks } from "@/components/clay-stage/stack";
 import ui from "@/components/group.module.css";
 import plain from "@/components/plain.module.css";
 import { SoftLoader } from "@/components/soft-loader";
@@ -23,12 +25,58 @@ export interface LectureQuiz {
 
 const QUESTIONS = 8;
 
-/** Four stones: recorded, organised, questions solved, nothing left to review. */
+/** Four blocks: recorded, organised, questions solved, nothing left to review. */
 export function lectureStage(organised: boolean, quizzes: LectureQuiz[]): ArchStage {
   if (!organised) return 1;
   const solved = quizzes.filter((quiz) => quiz.attemptCount > 0);
   if (!solved.length) return 2;
   return solved.some((quiz) => quiz.wrongCount > 0) ? 3 : 4;
+}
+
+/** How far this class has come, in the same blocks as its course. */
+function LectureTower({
+  lectureId,
+  course,
+  quizzes,
+}: {
+  lectureId: string;
+  course: { name: string; color: string | null };
+  quizzes: LectureQuiz[];
+}) {
+  const stage = lectureStage(true, quizzes);
+  const questions = quizzes.reduce((sum, quiz) => sum + quiz.questionCount, 0);
+  const wrong = quizzes.reduce((sum, quiz) => sum + quiz.wrongCount, 0);
+  const steps = [
+    { label: "받아쓰기", sub: "" },
+    { label: "정리", sub: "" },
+    { label: "문제", sub: questions ? `${questions}개` : "" },
+    { label: "복습", sub: wrong ? `${wrong}개 남음` : "" },
+  ];
+  const blocks = stackBlocks(lectureId, archTone(course.name, course.color), stage).map(
+    (block, index) => ({ ...block, h: 0.72, on: index === stage }),
+  );
+  return (
+    <div className="-mx-5 h-[230px] sm:mx-0 sm:h-[250px] sm:w-[290px] sm:shrink-0">
+      <ClayStage
+        className="h-full"
+        scene={{ towers: [{ id: lectureId, blocks }], view: towerView(blocks, { sx: 0.32 }) }}
+        label="이 수업의 공부 단계"
+        labels={steps.map(({ label, sub }, index) => ({
+          id: blocks[index].id,
+          at: "side",
+          on: index === stage,
+          content: (
+            <span className="whitespace-nowrap text-[17px]">
+              {label} {sub ? <small>{sub}</small> : null}
+              <span className="sr-only">
+                {index < stage ? ", 끝남" : index === stage ? ", 지금 할 단계" : ""}
+              </span>
+            </span>
+          ),
+        }))}
+      />
+    </div>
+  );
 }
 
 /** What to do with this class next: one button that follows how far the student has come. */
@@ -164,15 +212,9 @@ export function LectureStudy({
   return (
     <section
       aria-label="이 수업 공부하기"
-      className="flex flex-col items-center text-center sm:flex-row sm:gap-8 sm:text-left"
+      className="flex flex-col sm:flex-row sm:items-center sm:gap-6"
     >
-      <CourseArch
-        name={course.name}
-        color={course.color}
-        stage={lectureStage(true, quizzes)}
-        courseId={`lecture-${lectureId}`}
-        className="-mt-3 -mb-4 w-[170px] shrink-0 sm:-ml-6 sm:w-[230px]"
-      />
+      <LectureTower lectureId={lectureId} course={course} quizzes={quizzes} />
       <div className="w-full min-w-0 sm:flex-1">
         <h2 className="break-keep text-[24px] leading-[30px] wght-700 tracking-[-0.045em] text-fg">
           {making ? "문제를 만들고 있어요" : next.title}
@@ -184,7 +226,7 @@ export function LectureStudy({
               ? "틀린 문제는 복습에 저절로 들어가요."
               : "교수님이 강조한 내용부터 문제로 내요."}
         </p>
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 sm:justify-start">
+        <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1">
           {making ? (
             <span role="status" className={`${plain.button} w-full sm:w-auto`}>
               <SoftLoader size={18} /> 만드는 중
@@ -222,7 +264,7 @@ export function LectureStudy({
             </button>
           ) : null}
         </div>
-        <AiSourceToggle disabled={making} className="mt-3 text-left" />
+        <AiSourceToggle disabled={making} className="mt-3" />
         {problem ? (
           <p role="alert" className={plain.alert}>
             {problem}

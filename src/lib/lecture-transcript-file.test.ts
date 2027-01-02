@@ -5,6 +5,7 @@ import {
   normalizeUploadedTranscript,
   parseTranscriptFile,
 } from "./lecture-recording";
+import { maskPersonalInfo } from "./sanitize";
 
 describe("parseTranscriptFile", () => {
   it("keeps ClovaNote speaker headers as timestamps", () => {
@@ -114,6 +115,13 @@ describe("parseTranscriptFile", () => {
     expect(decodeTranscriptBytes(eucKr.buffer)).toBe("강의");
   });
 
+  it("never cuts an emoji between two segments", () => {
+    const text = `${"가".repeat(1999)}[x]${"나".repeat(1996)}📚`;
+    const out = normalizeUploadedTranscript([{ start: 0, text }], (value) => value);
+    expect(out?.map((s) => s.text).join("")).toBe(text);
+    for (const s of out ?? []) expect(s.text).not.toMatch(/[\uD800-\uDBFF]$/);
+  });
+
   it("masks phone numbers split across segment boundaries and re-splits", () => {
     const head = `${"가".repeat(1995)}010-1`;
     const out = normalizeUploadedTranscript(
@@ -125,6 +133,108 @@ describe("parseTranscriptFile", () => {
     );
     expect(out?.map((s) => s.text).join("")).toContain("[masked-phone]");
     expect(out?.every((s) => s.text.length <= 2000)).toBe(true);
+  });
+
+  it("keeps a mask whole where a long segment is cut", () => {
+    const out = normalizeUploadedTranscript(
+      [{ start: 0, text: `${"가".repeat(1995)}010-1234-5678입니다` }],
+      maskPersonalInfo,
+    );
+    expect(out?.map((s) => s.text)).toEqual(["가".repeat(1995), "[masked-phone]입니다"]);
+  });
+
+  it.each([
+    [["제 번호는 010-0000", "-0000이에요"]],
+    [["제 번호는 010-1234", "-5678이에요"]],
+    [["제 번호는 010", "1234", "5678이에요"]],
+    [["제 번호는 010 1234", "5678이에요"]],
+  ])("masks a phone number split over segments: %j", (pieces) => {
+    const out = normalizeUploadedTranscript(
+      pieces.map((text, i) => ({ start: i * 5, text })),
+      maskPersonalInfo,
+    );
+    const text = out?.map((s) => s.text).join(" ");
+    expect(text).toContain("[masked-phone]");
+    expect(text).toContain("이에요");
+    expect(text).not.toMatch(/\d{3}/);
+  });
+
+  it.each<[string[], string[]]>([
+    [
+      ["번호 010-1234", "-5678. 990230-1234567입니다"],
+      ["번호 [masked-phone]", ". [masked-rrn]입니다"],
+    ],
+    [
+      ["번호 010-1234", "-5678 1. 010-9876-5432입니다"],
+      ["번호 [masked-phone]", "1. [masked-phone]입니다"],
+    ],
+    [
+      ["연락처 010-1234-5678.", "123@example.com으로"],
+      ["연락처 [masked-phone].", "[masked-email]으로"],
+    ],
+    [
+      ["전화 010-1234", "-5678. 010-2222", "-3333입니다"],
+      ["전화 [masked-phone]", ". [masked-phone]", "입니다"],
+    ],
+    [
+      ["전화 010-12", "34-56", "78입니다"],
+      ["전화 [masked-phone]", "입니다"],
+    ],
+    [
+      ["연도 2026", "2027", "123쪽입니다"],
+      ["연도 2026", "2027", "123쪽입니다"],
+    ],
+    [
+      ["학번 2027123456", "3번"],
+      ["학번 [masked-studentid]", "3번"],
+    ],
+    [
+      ["2진수 010", "1011", "0101 더하기"],
+      ["2진수 010", "1011", "0101 더하기"],
+    ],
+    [
+      ["번호 010-1234", "-5678 10:30 시작"],
+      ["번호 [masked-phone]", "10:30 시작"],
+    ],
+    [
+      ["번호 010-1234", "-5678 1,000,000원"],
+      ["번호 [masked-phone]", "1,000,000원"],
+    ],
+    [
+      ["예제 1.", "010-1234-5678입니다"],
+      ["예제 1.", "[masked-phone]입니다"],
+    ],
+    [
+      ["코드 010-12", "34. 2026년 개정"],
+      ["코드 010-12", "34. 2026년 개정"],
+    ],
+    [
+      ["2진수 010 10", "11 0101을 변환"],
+      ["2진수 010 10", "11 0101을 변환"],
+    ],
+    [
+      ["계산 010123", "- 4567 = 5556"],
+      ["계산 010123", "- 4567 = 5556"],
+    ],
+    [
+      ["전화 010-1234-5", "010 010-1234-5678"],
+      ["전화 [masked-phone]", "[masked-phone]"],
+    ],
+  ])("takes only the number out of %j", (pieces, expected) => {
+    const out = normalizeUploadedTranscript(
+      pieces.map((text, i) => ({ start: i * 5, text })),
+      maskPersonalInfo,
+    );
+    expect(out?.map((s) => s.text)).toEqual(expected);
+  });
+
+  it("leaves years, pages and counts next to each other alone", () => {
+    const pieces = ["이 책은 2024", "133쪽을 보세요. 답은 12", "3번이에요"];
+    const out = normalizeUploadedTranscript(
+      pieces.map((text, i) => ({ start: i * 5, text })),
+      maskPersonalInfo,
+    );
+    expect(out?.map((s) => s.text)).toEqual(pieces);
   });
 
   it("accepts a single SRT cue and a single ClovaNote speaker block as timed", () => {

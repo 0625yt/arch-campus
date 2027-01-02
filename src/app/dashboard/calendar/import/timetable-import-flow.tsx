@@ -3,7 +3,7 @@
 import { CloudUpload, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ask } from "@/components/ask";
 import { JobCheckError } from "@/components/job-check-error";
 import plain from "@/components/plain.module.css";
@@ -105,6 +105,7 @@ export function TimetableImportFlow({
 }) {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>("upload");
+  const sending = useRef(false);
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [extracted, setExtracted] = useState<ExtractedResponse | null>(null);
@@ -318,6 +319,9 @@ export function TimetableImportFlow({
       if (!ok) return;
     }
 
+    // A second tap can arrive before the screen changes.
+    if (sending.current) return;
+    sending.current = true;
     setPhase("saving");
     setError(null);
     try {
@@ -356,6 +360,8 @@ export function TimetableImportFlow({
     } catch (e) {
       setError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));
       setPhase("review");
+    } finally {
+      sending.current = false;
     }
   }
 
@@ -570,7 +576,7 @@ export function TimetableImportFlow({
         <div className="mt-12 fade-up fade-up-3">
           {/* biome-ignore lint/performance/noImgElement: small pre-sized local picture */}
           <img
-            src="/arch/blue-s.webp"
+            src="/clay/blue-4.webp"
             alt=""
             width={200}
             height={200}

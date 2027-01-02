@@ -683,7 +683,7 @@ export function LectureRecorder({
             className="relative grid place-items-center rounded-[80px] disabled:opacity-60"
           >
             <Image
-              src="/tools/record.webp"
+              src="/clay/tools/record.webp"
               alt=""
               width={240}
               height={240}
@@ -729,7 +729,7 @@ export function LectureRecorder({
           }
         >
           <Image
-            src="/tools/record.webp"
+            src="/clay/tools/record.webp"
             alt=""
             width={240}
             height={240}

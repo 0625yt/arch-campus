@@ -11,7 +11,7 @@ export default async function ForgotPage() {
 
   return (
     <AuthShell
-      arch
+      tower
       title="비밀번호를 잊으셨나요?"
       lead="가입한 이메일을 적으면 다시 만들 링크를 보내 드려요."
     >

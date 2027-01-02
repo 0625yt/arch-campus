@@ -138,18 +138,15 @@ textarea.field {
   gap: 8px;
   min-height: 54px;
   padding: 0 28px;
-  border-radius: 20px;
-  background: linear-gradient(
-    var(--fill, var(--color-action)),
-    color-mix(in oklab, var(--fill, var(--color-action)), black 7%)
-  );
+  border-radius: 999px;
+  background: var(--fill, var(--color-action));
   color: var(--ink, var(--color-on-action));
   font-size: 17px;
   font-weight: 620;
   letter-spacing: -0.025em;
   white-space: nowrap;
 }
-/* Not ready yet: the same stone, still pale. */
+/* Not ready yet: the same button, still pale. */
 .go:disabled {
   background: color-mix(in oklab, var(--fill, var(--color-action)) 13%, var(--color-bg));
   color: color-mix(in oklab, var(--fill, var(--color-action)) 45%, var(--color-sub));
@@ -162,7 +159,7 @@ textarea.field {
   gap: 8px;
   min-height: 54px;
   padding: 0 22px;
-  border-radius: 20px;
+  border-radius: 999px;
   background: var(--color-group);
   color: var(--color-fg);
   font-size: 16px;

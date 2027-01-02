@@ -116,13 +116,24 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
   }
 
   // 시간표(반복 class)가 이미 있는 과목이면, 강의계획서 class는 중복으로 간주하고 스킵.
-  const { data: classProbe } = await admin
+  // A failed read must stop here: treating it as "nothing there" would save every event twice.
+  const { data: classProbe, error: classProbeError } = await admin
     .from("events")
     .select("id")
     .eq("owner_id", ownerId)
     .eq("course_id", body.courseId)
     .eq("kind", "class")
     .limit(1);
+  if (classProbeError) {
+    logServerError("[syllabus.confirm] existing class lookup failed", classProbeError);
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "이미 있는 일정을 확인하지 못해 저장하지 않았어요. 잠시 후 다시 시도해 주세요.",
+      },
+      { status: 503 },
+    );
+  }
   const hasTimetableClass = (classProbe?.length ?? 0) > 0;
 
   const afterClassPolicy = hasTimetableClass
@@ -141,7 +152,7 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
 
   let existing: Array<{ kind: string; title: string; starts_at: string }> = [];
   if (fromDate && toDate) {
-    const { data } = await admin
+    const { data, error: existingError } = await admin
       .from("events")
       .select("kind, title, starts_at")
       .eq("owner_id", ownerId)
@@ -149,6 +160,16 @@ export async function POST(req: Request): Promise<NextResponse<OkResponse | ErrR
       .gte("starts_at", `${fromDate}T00:00:00+09:00`)
       .lte("starts_at", `${toDate}T23:59:59+09:00`)
       .in("kind", Array.from(new Set(afterClassPolicy.map((e) => e.kind))));
+    if (existingError) {
+      logServerError("[syllabus.confirm] existing event lookup failed", existingError);
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "이미 있는 일정을 확인하지 못해 저장하지 않았어요. 잠시 후 다시 시도해 주세요.",
+        },
+        { status: 503 },
+      );
+    }
     existing = data ?? [];
   }
 

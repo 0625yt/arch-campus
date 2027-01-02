@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import { CourseArch } from "@/components/course-arch";
+import { CourseStack } from "@/components/course-stack";
 import ui from "@/components/group.module.css";
 import { archButton, archTone } from "@/lib/course-arch";
 import type { DailyReview } from "@/lib/daily-review";
@@ -64,43 +64,53 @@ export function DailyReviewHero({
       {due && pile.length > 0 ? (
         <ReviewPile courses={pile} />
       ) : (
-        // With the pile cleared, the stones stand as an arch again.
-        <CourseArch tone={tone} stage={4} loose={due || !!nextWrong} className={styles.arch} />
+        // With the pile cleared, one finished stack stands here.
+        <CourseStack tone={tone} stage={due || nextWrong ? "due" : 4} className={styles.arch} />
       )}
-      <h2 id="daily-review-title">
-        {due ? `오늘 복습 ${daily.total}문제` : nextWrong ? nextWrong.title : "오늘 복습 끝"}
-      </h2>
-      <p>
-        {due ? (
-          <>
-            {dailyMix(daily).map((part) => (
-              <span key={part.label}>
-                {part.label} <b>{part.count}</b>
-              </span>
-            ))}
-            {allCoursesNote && <span>모든 과목이 함께 나와요</span>}
-          </>
-        ) : nextWrong ? (
-          `다시 풀 오답 ${wrongCount}문제`
-        ) : daily.nextDueAt ? (
-          <>
-            다음 복습{" "}
-            <time dateTime={daily.nextDueAt}>{dateFormat.format(new Date(daily.nextDueAt))}</time>
-          </>
-        ) : (
-          "새로 틀린 문제가 생기면 여기에 모여요"
+      <div className={styles.say}>
+        <h2 id="daily-review-title">
+          {due ? (
+            <>
+              오늘 복습 <b>{daily.total}</b>문제
+            </>
+          ) : nextWrong ? (
+            nextWrong.title
+          ) : (
+            "오늘 복습 끝"
+          )}
+        </h2>
+        <p>
+          {due ? (
+            <>
+              {dailyMix(daily).map((part) => (
+                <span key={part.label}>
+                  {part.label} <b>{part.count}</b>
+                </span>
+              ))}
+              {allCoursesNote && <span>모든 과목이 함께 나와요</span>}
+            </>
+          ) : nextWrong ? (
+            `다시 풀 오답 ${wrongCount}문제`
+          ) : daily.nextDueAt ? (
+            <>
+              다음 복습{" "}
+              <time dateTime={daily.nextDueAt}>{dateFormat.format(new Date(daily.nextDueAt))}</time>
+            </>
+          ) : (
+            "새로 틀린 문제가 생기면 여기에 모여요"
+          )}
+        </p>
+        {daily.held > 0 && <p>밀린 복습 {daily.held}문제는 내일부터 나눠서 나와요</p>}
+        {action && (
+          <Link
+            href={action.href}
+            className={`${ui.stone} ${styles.go}`}
+            style={archButton(tone) as CSSProperties}
+          >
+            {action.label}
+          </Link>
         )}
-      </p>
-      {daily.held > 0 && <p>밀린 복습 {daily.held}문제는 내일부터 나눠서 나와요</p>}
-      {action && (
-        <Link
-          href={action.href}
-          className={`${ui.stone} ${styles.go}`}
-          style={archButton(tone) as CSSProperties}
-        >
-          {action.label}
-        </Link>
-      )}
+      </div>
     </section>
   );
 }

@@ -38,6 +38,10 @@ export const PERSONAL_INFO_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = 
   [/\b01[016789]-?\d{3,4}-?\d{4}\b/g, "[masked-phone]"],
   [/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, "[masked-email]"],
   [/\b20\d{2}\d{4,8}\b/g, "[masked-studentid]"],
+  // Last, so that they never split what the rules above hide whole: "010 1234 5678" and
+  // "010.1234.5678". Binary grouped by spaces ("010 1011 0101") is not a phone number.
+  [/\b(?!010 [01]{4} [01]{4}\b)010[.\s]\d{4}[-.\s]?\d{4}\b/g, "[masked-phone]"],
+  [/\b(?!011 [01]{3,4} [01]{4}\b)01[16789]([.\s])\d{3,4}\1\d{4}\b/g, "[masked-phone]"],
 ];
 
 export function maskPersonalInfo(text: string): string {

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export { audioExtension, normalizeAudioMime } from "@/lib/audio-mime";
 
+import { decodeKoreanText } from "@/lib/decode-text";
 import { kstDateKey } from "@/lib/kst";
 import { BETA_FREE, PLAN_LIMITS, type PlanId } from "@/lib/plans";
 
@@ -832,11 +833,7 @@ export function isTranscriptFile(name: string, mime = ""): boolean {
 
 /** UTF-8 first; Korean Windows exports (CP949/EUC-KR) fall back to euc-kr. */
 export function decodeTranscriptBytes(bytes: ArrayBuffer): string {
-  try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    return new TextDecoder("euc-kr").decode(bytes);
-  }
+  return decodeKoreanText(bytes, "euc-kr");
 }
 
 export interface ParsedTranscriptFile {
@@ -1031,6 +1028,51 @@ export function parseTranscriptFile(raw: string): ParsedTranscriptFile {
   };
 }
 
+/** A whole phone number at the start of a text. */
+const PHONE_AT_START = /^(?:010[-.\s]?\d{4}|01[16789][-.\s]?\d{3,4})[-.\s]?\d{4}(?!\d)/;
+/** Digits that could begin a phone number and run to the end of a text. */
+const PHONE_TAIL = /(?<![\w@.-])0[\d\s.-]{0,16}$/;
+
+/**
+ * A phone number read out with a pause lands in two or three segments ("010-1234", "-5678"),
+ * and no piece looks like one on its own. Takes exactly the number out of those segments and
+ * leaves every other digit where it was said.
+ */
+function maskSplitNumbers(groups: TranscriptSegmentT[], mask: (text: string) => string): void {
+  for (let i = 0; i < groups.length - 1; i++) {
+    const tail = PHONE_TAIL.exec(groups[i].text);
+    if (!tail) continue;
+    // [digits found, segments touched, letters taken from the last one]
+    let best: [string, number, number] | null = null;
+    let joins = [tail[0].trimEnd()];
+    for (let next = i + 1; next < groups.length && next <= i + 2; next++) {
+      const text = groups[next].text;
+      const from = joins;
+      // The pause may fall between two parts of the number or inside one.
+      joins = from.flatMap((join) => [join + text.trimStart(), `${join} ${text.trimStart()}`]);
+      // Binary said in groups ("010", "1011", "0101") is not a phone number.
+      if (joins.some((join) => /^01[01] [01]{3,4} [01]{4}(?!\d)/.test(join))) break;
+      for (const join of joins) {
+        const found = PHONE_AT_START.exec(join)?.[0];
+        const before = join.length - text.trimStart().length;
+        if (!found || found.length <= before) continue;
+        const digits = found.replace(/\D/g, "");
+        if (!best || digits.length > best[0].length) {
+          best = [digits, next, found.length - before + (text.length - text.trimStart().length)];
+        }
+      }
+      if (!/^[\d\s.-]+$/.test(text)) break;
+    }
+    if (!best) continue;
+    const [digits, last, taken] = best;
+    const hidden = mask(digits);
+    if (hidden === digits) continue;
+    groups[i].text = groups[i].text.slice(0, tail.index) + hidden;
+    for (let k = i + 1; k < last; k++) groups[k].text = "";
+    groups[last].text = groups[last].text.slice(taken);
+  }
+}
+
 /**
  * Server-side normalisation of a student transcript: masks personal info across
  * segment boundaries (same-start pieces are joined first), re-splits to the schema
@@ -1057,13 +1099,23 @@ export function normalizeUploadedTranscript(
       prev.text += prev.text.length % SEGMENT_MAX_CHARS === 0 ? seg.text : ` ${seg.text}`;
     } else groups.push({ ...seg });
   }
+  // Whole numbers and addresses first, so that joining segments never cuts into one.
+  for (const group of groups) group.text = mask(group.text);
+  maskSplitNumbers(groups, mask);
   const out: TranscriptSegmentT[] = [];
   let chars = 0;
   for (const group of groups) {
     const text = mask(group.text).replace(/\s+/g, " ").trim();
     chars += text.length;
-    for (let i = 0; i < text.length; i += SEGMENT_MAX_CHARS) {
-      out.push({ start: group.start, text: text.slice(i, i + SEGMENT_MAX_CHARS) });
+    for (let i = 0; i < text.length; ) {
+      let end = Math.min(i + SEGMENT_MAX_CHARS, text.length);
+      // Keep a "[masked-phone]" whole instead of cutting it in two.
+      const mark = end < text.length && /\[[a-z-]{0,20}$/.exec(text.slice(i, end));
+      if (mark && mark.index > 0) end = i + mark.index;
+      // Nor an emoji, which is two characters long.
+      if (end < text.length && end - i > 1 && /[\uD800-\uDBFF]/.test(text[end - 1])) end -= 1;
+      out.push({ start: group.start, text: text.slice(i, end) });
+      i = end;
     }
   }
   if (out.length > SEGMENT_MAX_COUNT || chars > TRANSCRIPT_MAX_CHARS) return null;

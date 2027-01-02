@@ -5,7 +5,7 @@ import { AppleShell } from "@/components/apple-shell";
 import { Chevron } from "@/components/group";
 import ui from "@/components/group.module.css";
 import { PageHeader } from "@/components/page-header";
-import { archButton, archFull } from "@/lib/course-arch";
+import { archButton } from "@/lib/course-arch";
 import { cn } from "@/lib/utils";
 import { TOOL_CATALOG } from "./tool-catalog";
 import styles from "./tools.module.css";
@@ -179,16 +179,16 @@ export default async function ToolsPage({
 
 const toolAt = (href: Tool["href"]) => TOOL_CATALOG.find((tool) => tool.href === href);
 
-/** Every tool is a thing on the table. Making and reviewing questions are the arch itself. */
+/** Every tool is a thing on the table. Making and reviewing questions are a course's own stack. */
 const objects: Partial<Record<Tool["href"], string>> = {
-  "/dashboard/study": archFull("pink"),
-  "/dashboard/review": archFull("pink", false, true),
+  "/dashboard/study": "/clay/pink-4.webp",
+  "/dashboard/review": "/clay/pink-due.webp",
 };
 
 function ToolObject({ href, className }: { href: Tool["href"]; className?: string }) {
-  const src = objects[href] ?? `/tools/${href.split("/").at(-1)}.webp`;
+  const src = objects[href] ?? `/clay/tools/${href.split("/").at(-1)}.webp`;
   // biome-ignore lint/performance/noImgElement: small pre-sized local pictures
-  return <img src={src} alt="" width={480} height={480} className={className} />;
+  return <img src={src} alt="" width={400} height={400} className={className} />;
 }
 
 function ToolList({ label, tools }: { label: string; tools: ReadonlyArray<Tool> }) {

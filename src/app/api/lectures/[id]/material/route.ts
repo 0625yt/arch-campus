@@ -6,7 +6,7 @@ import { logServerError } from "@/lib/server-log";
 
 export const runtime = "nodejs";
 
-/** Makes the lecture usable for questions and AI chat; lectures from before 0072 have none yet. */
+/** Makes the lecture usable for questions and AI chat; lectures from before 0073 have none yet. */
 export async function POST(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   let ownerId: string;
   try {

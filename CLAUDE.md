@@ -22,7 +22,7 @@
 
 `npm run dev` · `build` · `typecheck` · `check`(Biome) · `check:fix` · `test`(Vitest) · `test:e2e` · `check:docs` · `verify:env` · `verify:migrations`
 
-로그인 없이 화면 확인: `/dev/campus-preview`, `/dev/campus-preview?view=calendar&scale=week|month`. UI 검증은 [ARCHITECTURE.md §10](docs/ARCHITECTURE.md#10-디자인-검증-워크플로-ui-작업-끝낼-때마다).
+로그인 없이 화면 확인: `/dev/campus-preview`, `/dev/campus-preview?view=calendar&scale=week|month`. UI 검증은 [DESIGN.md §13-8](docs/design/DESIGN.md#13-8-검증-워크플로--새-페이지-끝낼-때마다).
 
 ## 3. 배포
 

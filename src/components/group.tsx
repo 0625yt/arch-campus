@@ -1,6 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
-import { CourseArch } from "./course-arch";
+import { CourseStack } from "./course-stack";
 import ui from "./group.module.css";
 
 /** A course's own icon: its finished arch. */
@@ -15,7 +15,7 @@ export function CourseTile({
 }) {
   return (
     <span className={ui.courseTile} data-size={large ? "large" : undefined} aria-hidden="true">
-      <CourseArch name={name} color={color} stage={4} small />
+      <CourseStack name={name} color={color} stage={4} />
     </span>
   );
 }

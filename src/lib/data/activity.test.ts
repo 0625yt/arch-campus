@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
-const h = vi.hoisted(() => ({ rows: [] as unknown[], tools: [] as string[], orExpr: "" }));
+const h = vi.hoisted(() => ({
+  rows: [] as unknown[],
+  tools: [] as string[],
+  orExpr: "",
+  error: null as unknown,
+}));
 
 vi.mock("@/lib/data/attempts", () => ({ listRecentAttempts: async () => [] }));
 vi.mock("@/lib/supabase/admin", () => {
@@ -19,6 +24,7 @@ vi.mock("@/lib/supabase/admin", () => {
     },
     // Mirrors PostgREST: filters first, then the row limit.
     limit: async (n: number) => {
+      if (h.error) return { data: null, error: h.error };
       const materialTools = /tool\.not\.in\.\(([^)]*)\)/.exec(h.orExpr)?.[1].split(",") ?? [];
       return {
         data: (h.rows as { tool: string; materials: unknown }[])
@@ -44,6 +50,12 @@ function row(id: string, tool: string, payload: Record<string, unknown> = {}, ma
 }
 
 describe("getRecentActivities", () => {
+  it("does not show an unreadable history as an empty one", async () => {
+    h.error = { message: "connection lost" };
+    await expect(getRecentActivities({ ownerId: "o" })).rejects.toThrow("활동 기록을");
+    h.error = null;
+  });
+
   it("leaves out internal AI steps and material work with nothing to open", async () => {
     h.rows = [
       row("1", "summary-verify", {}, true),

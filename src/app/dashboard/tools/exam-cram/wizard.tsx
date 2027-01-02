@@ -375,7 +375,7 @@ function StepTwo({
           <SecondaryButton onClick={onBack}>이전</SecondaryButton>
           <Link
             href="/dashboard/study"
-            className="inline-flex h-11 w-fit items-center rounded-[16px] bg-action px-5 text-[15px] wght-560 text-on-action hover:opacity-90"
+            className="inline-flex h-11 w-fit items-center rounded-full bg-action px-5 text-[15px] wght-560 text-on-action hover:opacity-90"
           >
             자료 올리러 가기
           </Link>

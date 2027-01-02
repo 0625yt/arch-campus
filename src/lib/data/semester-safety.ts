@@ -1,5 +1,5 @@
 import "server-only";
-import { weekRange } from "@/app/dashboard/day-arch-model";
+import { weekRange } from "@/app/dashboard/day-model";
 import { buildDailyReview, pickTodaysCards } from "@/lib/daily-review";
 import {
   calendarDayHref,
@@ -129,7 +129,7 @@ export async function getCourseSafetyDetail(
 }
 
 async function latestMaterialWithoutSummary(ownerId: string) {
-  const { data } = await getAdminSupabase()
+  const { data, error } = await getAdminSupabase()
     .from("materials")
     .select("id, title, course_id")
     .eq("owner_id", ownerId)
@@ -138,6 +138,7 @@ async function latestMaterialWithoutSummary(ownerId: string) {
     .order("uploaded_at", { ascending: false })
     .limit(1)
     .maybeSingle();
+  if (error) throw new Error("자료를 불러오지 못했어요.", { cause: error });
   return data;
 }
 

@@ -124,12 +124,19 @@ export async function PATCH(
 
   const admin = getAdminSupabase();
 
-  const { data: current } = await admin
+  const { data: current, error: currentError } = await admin
     .from("courses")
     .select("name, category, semester_year, semester_term")
     .eq("id", id)
     .eq("owner_id", ownerId)
     .maybeSingle();
+  if (currentError) {
+    logServerError("[courses] lookup failed", currentError);
+    return NextResponse.json(
+      { ok: false, error: "과목을 불러오지 못했어요. 잠시 후 다시 시도해 주세요." },
+      { status: 503 },
+    );
+  }
   if (!current) {
     return NextResponse.json({ ok: false, error: "강의를 찾을 수 없어요" }, { status: 404 });
   }
@@ -157,7 +164,14 @@ export async function PATCH(
           ? duplicateQuery.is("semester_term", null)
           : duplicateQuery.eq("semester_term", nextTerm);
     }
-    const { data: dup } = await duplicateQuery.limit(1).maybeSingle();
+    const { data: dup, error: dupError } = await duplicateQuery.limit(1).maybeSingle();
+    if (dupError) {
+      logServerError("[courses] duplicate lookup failed", dupError);
+      return NextResponse.json(
+        { ok: false, error: "같은 과목이 있는지 확인하지 못했어요. 잠시 후 다시 시도해 주세요." },
+        { status: 503 },
+      );
+    }
     if (dup) {
       return NextResponse.json(
         { ok: false, error: `이 학기에 "${nextName}" 과목이 이미 있어요` },

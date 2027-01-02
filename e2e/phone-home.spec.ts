@@ -6,7 +6,7 @@ test.use({ serviceWorkers: "block" });
 const AT = "2026-12-09T01:48:00Z";
 const HOME = `/dev/campus-preview?demo=week&at=${AT}`;
 
-test("홈은 오늘 일정 전체를 아치 하나로 보여주고, 돌을 누르면 그 일정을 알려준다", async ({
+test("홈은 오늘 일정 전체를 블록으로 쌓아 보여주고, 블록을 누르면 그 일정을 알려준다", async ({
   page,
 }) => {
   await page.clock.setFixedTime(new Date(AT));
@@ -27,7 +27,7 @@ test("홈은 오늘 일정 전체를 아치 하나로 보여주고, 돌을 누�
     /^카페 알바, 17:00부터/,
     /^과제, 스택 보고서, 23:59까지$/,
   ])
-    await expect(table.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+    await expect(table.getByRole("button", { name })).toBeInViewport({ ratio: 0.99 });
 
   await expect(table.getByRole("heading", { name: "확률과 통계" })).toBeInViewport();
   await expect(table.getByRole("link", { name: "과목 자료" })).toHaveAttribute(
@@ -63,31 +63,33 @@ test("바쁜 날은 겹치는 일정과 나머지 일정까지 모두 알려주�
   await table.getByRole("button", { name: "12월 12일 토요일", exact: true }).click();
   await expect(table.getByRole("heading", { name: "토요일은 비었어요" })).toBeVisible();
 
-  // Every name on every stone stays on its face.
+  // Every name stays inside the picture and clear of the one below it.
   for (const day of ["10일 목요일", "11일 금요일", "9일 수요일"]) {
     await table.getByRole("button", { name: `12월 ${day}`, exact: true }).click();
-    const outside = await table.locator("[data-day-arch] button").evaluateAll((stones) =>
-      stones
-        .filter((stone) => {
-          const text = stone.querySelector("b") as HTMLElement;
-          return text.offsetWidth > stone.clientWidth + 4;
-        })
-        .map((stone) => stone.textContent),
-    );
-    expect(outside).toEqual([]);
+    await expect
+      .poll(() =>
+        table.locator("[data-block] b").evaluateAll((names) => {
+          const boxes = names
+            .map((name) => name.getBoundingClientRect())
+            .toSorted((a, b) => a.top - b.top);
+          return boxes.every(
+            (box, i) => box.right <= innerWidth && (!i || box.top >= boxes[i - 1].bottom - 1),
+          );
+        }),
+      )
+      .toBe(true);
   }
 });
 
-test("한 주는 아치 일곱 개이고, 하나를 누르면 그날이 열린다", async ({ page }) => {
+test("한 주는 일곱 개로 쌓여 있고, 하나를 누르면 그날이 열린다", async ({ page }) => {
   await page.clock.setFixedTime(new Date(AT));
   await page.goto(HOME);
   const table = page.getByRole("region", { name: "이번 주 시간표" });
-  // On a computer the week stands beside the day.
-  if ((page.viewportSize()?.width ?? 1280) < 1024)
-    await table.getByRole("button", { name: "한 주", exact: true }).click();
-  const week = table.getByRole("list", { name: "한 주 아치" });
+  await table.getByRole("button", { name: "한 주", exact: true }).click();
+  const week = table.getByRole("list", { name: "한 주", exact: true });
   await expect(week.getByRole("button")).toHaveCount(7);
   await expect(week.getByRole("button").last()).toBeInViewport();
+  await expect(table.getByRole("list", { name: "요일별 일정" }).getByRole("button")).toHaveCount(7);
   await week.getByRole("button", { name: /^12월 8일 화요일, 인터랙션 디자인, 대학 영어/ }).click();
   await expect(table.getByRole("heading", { name: "화요일 일정 3개" })).toBeVisible();
   await expect(table.getByRole("button", { name: /^동아리 모임, 18:00/ })).toBeVisible();

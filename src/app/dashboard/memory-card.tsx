@@ -10,19 +10,22 @@ export function MemoryCard({ courses }: { courses: CourseMemory[] }) {
   const due = rows.reduce((sum, c) => sum + c.dueCount, 0);
 
   return (
-    <section aria-labelledby="memory-title" className={ui.panel}>
+    <section aria-labelledby="memory-title">
       <div className={styles.memoryHead}>
         <h2 id="memory-title" className={ui.rowTitle}>
           기억하고 있는 양
         </h2>
         <span className={ui.rowEnd}>{due > 0 ? `카드 ${due}장 복습할 때` : "모두 복습했어요"}</span>
       </div>
-      <ul className={ui.stats}>
+      <ul className={styles.memory}>
         {rows.map((course) => {
           const pct = course.retention ?? 0;
           const body = (
             <>
-              <b data-low={pct < 50 || undefined}>{pct}%</b>
+              <b data-low={pct < 50 || undefined}>
+                {pct}
+                <small>%</small>
+              </b>
               <span className={ui.rowSub}>{course.courseName}</span>
             </>
           );
@@ -32,12 +35,12 @@ export function MemoryCard({ courses }: { courses: CourseMemory[] }) {
                 <Link
                   href={`/dashboard/review?course=${encodeURIComponent(course.courseId)}`}
                   aria-label={`${course.courseName} ${pct}%, ${course.dueCount}장 복습하기`}
-                  className={ui.stat}
+                  className={styles.memoryCourse}
                 >
                   {body}
                 </Link>
               ) : (
-                <div className={ui.stat}>{body}</div>
+                <div className={styles.memoryCourse}>{body}</div>
               )}
             </li>
           );

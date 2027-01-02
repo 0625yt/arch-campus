@@ -24,7 +24,7 @@ export default async function MfaPage({
     .filter((f) => f.status === "verified" && f.factor_type === "totp")
     .map((f) => ({ id: f.id, name: f.friendly_name || "인증 앱" }));
   return (
-    <AuthShell arch title="2단계 인증" lead="등록한 인증 앱의 6자리 코드를 입력해 주세요.">
+    <AuthShell tower title="2단계 인증" lead="등록한 인증 앱의 6자리 코드를 입력해 주세요.">
       <MfaChallenge factors={factors} next={next} />
     </AuthShell>
   );
