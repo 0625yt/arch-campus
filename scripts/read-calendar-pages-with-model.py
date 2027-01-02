@@ -16,6 +16,7 @@ import os
 import pathlib
 import re
 import sys
+import threading
 import urllib.request
 
 from bs4 import BeautifulSoup
@@ -30,6 +31,7 @@ YEAR = collector.YEAR
 MODEL = os.environ.get("CALENDAR_MODEL_ID", "gemini-3.5-flash-lite")
 MAX_PAGES = int(os.environ.get("CALENDAR_MODEL_MAX_PAGES", "250"))
 MAX_CHARS = 30000
+MAX_OUTPUT_TOKENS = 8192
 # Estimate with the prices docs/AI-MODELS.md uses for Flash-Lite ($ per 1M tokens).
 PRICE_IN, PRICE_OUT = 0.30, 2.50
 MAX_COST_USD = float(os.environ.get("CALENDAR_MODEL_MAX_USD", "5"))
@@ -75,7 +77,8 @@ def ask_model(text):
     key = os.environ["GOOGLE_GENERATIVE_AI_API_KEY"]
     body = {
         "contents": [{"role": "user", "parts": [{"text": PROMPT + "\n---\n" + text}]}],
-        "generationConfig": {"responseMimeType": "application/json", "responseSchema": SCHEMA, "temperature": 0},
+        "generationConfig": {"responseMimeType": "application/json", "responseSchema": SCHEMA, "temperature": 0,
+                             "maxOutputTokens": MAX_OUTPUT_TOKENS},
     }
     request = urllib.request.Request(
         f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent",
@@ -103,11 +106,27 @@ def written_on_page(date, flat):
     return any(re.search(rf"(?<!\d){re.escape(form)}(?!\d)", flat) for form in forms)
 
 
-def near_title(title, date, flat, reach=120):
-    """The date must be printed close to the title, so a model cannot pair a title with another row's date."""
+FULL_DATE = re.compile(r"(20\d\d)[.\-/년](\d{1,2})[.\-/월](\d{1,2})")
+
+
+def single_year_page(text):
+    """Every 학년도 the page names is YEAR, so a month-day without a year belongs to YEAR."""
+    named = {int(y) for y in re.findall(r"(20\d\d)\s*학년도", text)}
+    return named <= {YEAR}
+
+
+def near_title(title, date, flat, single_year, reach=120):
+    """The date must be printed close to the title, so a model cannot pair a title with another row's date.
+
+    A date printed with its year must carry the right year; a month-day alone counts only on a page
+    that names no other 학년도, so a model cannot move last year's dates into YEAR.
+    """
     for match in re.finditer(re.escape(title), flat):
         window = flat[max(0, match.start() - reach): match.end() + reach]
-        if written_on_page(date, window):
+        years = {int(y) for y, m, d in FULL_DATE.findall(window) if (int(m), int(d)) == (date.month, date.day)}
+        if date.year in years:
+            return True
+        if not years and single_year and written_on_page(date, window):
             return True
     return False
 
@@ -116,6 +135,7 @@ def validated(answer, text):
     flat = squash(text)
     if answer.get("stated_year") != YEAR or not re.search(rf"{YEAR}\s*(학년도|년)", text):
         return []
+    single_year = single_year_page(text)
     first, after = datetime.date(YEAR, 3, 1), datetime.date(YEAR + 1, 3, 1)
     events = {}
     for event in answer.get("events", []):
@@ -126,7 +146,8 @@ def validated(answer, text):
         title = collector.clean(event.get("title", ""))
         if (not title or len(title) > 180 or end < start or (end - start).days > 200
                 or not (first <= start < after) or squash(title) not in flat
-                or not near_title(squash(title), start, flat) or not near_title(squash(title), end, flat)):
+                or not near_title(squash(title), start, flat, single_year)
+                or not near_title(squash(title), end, flat, single_year)):
             continue
         events[(start, end, title)] = {"start": start.isoformat(), "end": end.isoformat(), "title": title}
     return [events[key] for key in sorted(events)]
@@ -143,6 +164,9 @@ def main(sources_path, feeds_path):
              if row["status"] == "unknown_format" and row.get("calendar_page")
              and (row["school"], row["campus"]) not in have][:MAX_PAGES]
 
+    lock = threading.Lock()
+    budget = {"spent": 0.0, "reserved": 0.0}
+
     def read(row):
         try:
             text = page_text(collector.get_text(row["calendar_page"]))
@@ -150,17 +174,28 @@ def main(sources_path, feeds_path):
             return row, "unreadable", [], 0.0, str(error)[:120]
         if not re.search(rf"{YEAR}\s*(학년도|년)", text):
             return row, "not_published", [], 0.0, None
+        # Reserve the worst case (about one token per character in, the output cap out) before calling,
+        # so calls already running can never push the total past MAX_COST_USD.
+        worst = ((len(PROMPT) + len(text)) * PRICE_IN + MAX_OUTPUT_TOKENS * PRICE_OUT) / 1e6
+        with lock:
+            if budget["spent"] + budget["reserved"] + worst > MAX_COST_USD:
+                return row, "budget", [], 0.0, None
+            budget["reserved"] += worst
+        cost = worst
         try:
             answer, cost = ask_model(text)
         except Exception as error:
             return row, "model_failed", [], 0.0, str(error)[:120]
+        finally:
+            with lock:
+                budget["reserved"] -= worst
+                budget["spent"] += cost
         events = validated(answer, text)
         return row, ("ok" if len(events) >= 10 else "too_few"), events, cost, None
 
-    spent, added = 0.0, []
+    added = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         for row, status, events, cost, error in pool.map(read, pages):
-            spent += cost
             print("MODEL", json.dumps({"school": row["school"], "campus": row["campus"], "status": status,
                                        "events": len(events), "usd": round(cost, 5), "error": error},
                                       ensure_ascii=False), file=sys.stderr)
@@ -169,13 +204,13 @@ def main(sources_path, feeds_path):
                         "url": row["calendar_page"], "events": events, "read_by": MODEL}
                 added.append(feed)
                 print("FEED", json.dumps(feed, ensure_ascii=False), file=sys.stderr)
-            if spent > MAX_COST_USD:
+            if status == "budget":
                 print(f"cost cap ${MAX_COST_USD} reached; stopping", file=sys.stderr)
                 pool.shutdown(cancel_futures=True)
                 break
     json.dump(feeds + added, open(feeds_path, "w", encoding="utf-8"), ensure_ascii=False)
     print(f"model: {len(pages)} pages, {len(added)} feeds, {sum(len(f['events']) for f in added)} events, "
-          f"estimated ${spent:.3f}", file=sys.stderr)
+          f"estimated ${budget['spent']:.3f}", file=sys.stderr)
 
 
 if __name__ == "__main__":
