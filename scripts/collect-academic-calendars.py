@@ -32,7 +32,7 @@ YEAR = int(os.environ.get("ACADEMIC_YEAR", "2027"))
 AGENT = "ArchCampusCalendarBot/1.0 (+https://archcampus.kr)"
 MAX_BYTES = 3 * 1024 * 1024
 LINK_TEXT = re.compile(r"학사\s*(일정|력|달력|캘린더)")
-K2WEB = re.compile(r"/(schdulMng|haksaSchdule)/([A-Za-z0-9_-]+)/(?:(\d+)/)?")
+K2WEB = re.compile(r"(?<!fnct)/(schdulMng|haksaSchdule)/([A-Za-z0-9_-]+)/(?:(\d+)/)?")
 K2WEB_FNCT = re.compile(r"fnctId=schdulMng,fnctNo=(\d+)")
 GOOGLE = re.compile(r"calendar\.google\.com/calendar/(?:embed\?[^\"'<>\s]*?src=|ical/)([A-Za-z0-9_.%@-]+)")
 ICS_LINK = re.compile(r"https://[^\"'<>\s]+\.ics\b")
@@ -210,6 +210,7 @@ def discover_one(school):
             for found in endpoints_in(page, url):
                 if found not in candidates:
                     candidates.append(found)
+        candidates.sort(key=lambda found: found["kind"] == "k2web" and not found["no"])
         if not candidates:
             return {**result, "status": "unknown_format", "calendar_page": links[0] if links else None}
         errors = []
@@ -270,10 +271,33 @@ def in_month(dates, year, month):
     return first <= last and first < end and last >= start
 
 
+SHORT_DATE = re.compile(r"(?<![\d.])(\d{1,2})\s*[.-/]\s*(\d{1,2})(?![\d])")
+
+
+def stated_dates(when, year, month, periods_shown):
+    """Dates as the row states them; a row without the year takes the page's year."""
+    dates = full_dates(when)
+    if dates or not periods_shown:
+        return dates
+    found = []
+    for m, d in SHORT_DATE.findall(re.sub(r"\([^)]*\)", "", when)):
+        base = found[-1] if found else datetime.date(year, month, 1)
+        candidate_year = base.year + int(int(m) < base.month)
+        try:
+            found.append(datetime.date(candidate_year, int(m), int(d)))
+        except ValueError:
+            return []
+    return found if found and found[0].month == month else []
+
+
 def read_k2web(source, year):
+    rows = list(k2web_rows(source, year))
+    # Some sites print only the first day of multi-day periods; a page with no range at all
+    # cannot be trusted for durations, so short dates are read only when ranges appear.
+    periods_shown = any("~" in when or "∼" in when for _, when, _ in rows)
     events, bad_months, skipped = [], set(), 0
-    for month, when, title in k2web_rows(source, year):
-        dates = full_dates(when)
+    for month, when, title in rows:
+        dates = stated_dates(when, year, month, periods_shown)
         if 1 <= len(dates) <= 2 and title and in_month(dates, year, month):
             events.append((dates[0], dates[-1], title))
         elif dates:
@@ -284,7 +308,7 @@ def read_k2web(source, year):
         # The annual view of some sites prints the wrong year for late rows; the month view does not.
         events = [event for event in events if not (event[0].year == year and event[0].month == month)]
         for _, when, title in k2web_rows(source, year, month):
-            dates = full_dates(when)
+            dates = stated_dates(when, year, month, periods_shown)
             if 1 <= len(dates) <= 2 and title and in_month(dates, year, month):
                 events.append((dates[0], dates[-1], title))
             else:
