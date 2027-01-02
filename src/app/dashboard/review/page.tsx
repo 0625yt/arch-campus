@@ -304,11 +304,11 @@ export default async function ReviewPage({
       {hasItems && !termKey && sortedTerms.length > 1 && (
         <nav
           aria-label="학기별로 보기"
-          className="mt-6 flex flex-wrap items-center gap-x-1 gap-y-1 px-1 text-[16px] text-fg-muted"
+          className="mt-6 flex flex-wrap items-center gap-2 px-1 text-[16px] text-fg-muted"
         >
           <span className="mr-1">학기별로 보기</span>
           {sortedTerms.map((key) => (
-            <Link key={key} href={reviewHref(key)} className={textAction}>
+            <Link key={key} href={reviewHref(key)} className={plain.chip}>
               {termName(key)}
             </Link>
           ))}

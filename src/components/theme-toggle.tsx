@@ -17,7 +17,10 @@ import { chooseTheme } from "@/lib/theme";
 export function ThemeToggle({ className = "" }: { className?: string }) {
   const [theme, setTheme] = useState<"light" | "dark">("light");
 
+  const [mounted, setMounted] = useState(false);
+
   useEffect(() => {
+    setMounted(true);
     const root = document.documentElement;
     const sync = () => setTheme(root.dataset.theme === "dark" ? "dark" : "light");
     sync();
@@ -31,6 +34,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
   return (
     <button
       type="button"
+      data-theme-boot={mounted ? undefined : ""}
       onClick={toggle}
       aria-label={theme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환"}
       className={`spring-press inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--color-apple-hairline-soft)] bg-[var(--color-apple-pearl)]/70 text-[var(--color-apple-muted)] backdrop-blur-md transition-colors hover:bg-[var(--color-surface-cream)] hover:text-[var(--color-apple-ink)] ${className}`}

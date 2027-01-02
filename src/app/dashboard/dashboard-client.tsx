@@ -17,7 +17,7 @@ import { DayTower } from "./day-tower";
 import { DeadlinesCard } from "./deadlines-card";
 import { EmptyTimetable } from "./empty-timetable";
 import styles from "./home.module.css";
-import { buildDeadlines, deriveNowState } from "./home-model";
+import { buildDeadlines, deriveNowState, type NowState } from "./home-model";
 import { DayHeader, HomeLinks } from "./home-parts";
 import { MemoryCard } from "./memory-card";
 import { NowCard } from "./now-card";
@@ -80,7 +80,11 @@ export function DashboardClient({
     if (newDay) router.refresh();
   }, [newDay, router]);
 
-  const state = useMemo(() => deriveNowState(courses, now), [courses, now]);
+  // Another term's classes are not happening now; its timetable still counts as registered.
+  const state = useMemo<NowState>(
+    () => (currentTerm ? deriveNowState(courses, now) : { kind: "none" }),
+    [courses, now, currentTerm],
+  );
   const hasWeek = useMemo(
     () => buildTimetable(courses.filter((c) => c.category === "semester")).slots.length > 0,
     [courses],
@@ -110,7 +114,7 @@ export function DashboardClient({
               state={state}
               dueReviewCount={todayReviewCount ?? memory.totalDue}
               dueCourses={memory.dueCourses}
-              hasTimetable={hasTimetable && currentTerm}
+              hasTimetable={hasTimetable}
               timetableImportHref={timetableImportHref}
               courses={courses}
               progress={progress}

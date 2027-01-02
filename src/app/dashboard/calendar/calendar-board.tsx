@@ -291,6 +291,9 @@ export function CalendarBoard({
   }, [scale]);
   const [creating, setCreating] = useState(false);
   const [saveNotice, setSaveNotice] = useState("");
+  /** Start time of a just-added event, waiting for the week/day grid to scroll to it. */
+  const [scrollMinute, setScrollMinute] = useState<number | null>(null);
+  const clearScrollMinute = useCallback(() => setScrollMinute(null), []);
   // 날짜 셀 클릭 시 그 날의 일정을 우측에 모아 봄. 일정 클릭이 우선이면 selected가 덮어씀.
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   // 새 일정 추가 시 prefill할 날짜 (YYYY-MM-DD). null이면 기본 오늘.
@@ -432,6 +435,7 @@ export function CalendarBoard({
     }
     const snapshotMonth = monthState;
     const snapshotUpcoming = upcomingState;
+    setSaveNotice("");
     removeFromState((e) => targetIds.has(e.id));
     if (selected && targetIds.has(selected.id)) setSelected(null);
 
@@ -439,6 +443,7 @@ export function CalendarBoard({
       const res = await fetch(`/api/events/${ev.id}?scope=${scope}`, { method: "DELETE" });
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json.error ?? "일정을 삭제하지 못했어요.");
+      setSaveNotice("일정을 지웠어요.");
       refreshCalendar();
     } catch (error) {
       setMonthState(snapshotMonth);
@@ -867,13 +872,15 @@ export function CalendarBoard({
     router.refresh();
   }
 
-  function handleEventsSaved({ startsAt, count, complete }: DraftSaveResult) {
+  function handleEventsSaved({ startsAt, allDay, count, complete }: DraftSaveResult) {
     refreshCalendar();
     if (!complete) return;
 
     closeCreateForm();
     const date = kstDateKey(startsAt);
-    const { year, month, day } = kstParts(startsAt);
+    const { year, month, day, hour, minute } = kstParts(startsAt);
+    // Only the time grids scroll; other views must not keep a target for later.
+    if (!allDay && (scale === "week" || scale === "day")) setScrollMinute(hour * 60 + minute);
     setFocusDate(date);
     setView({ year, month: month - 1 });
     if (!layers.includes("personal")) updateLayers([...layers, "personal"]);
@@ -1277,6 +1284,8 @@ export function CalendarBoard({
 
             {scale === "week" && (
               <WeekView
+                scrollToMinute={scrollMinute}
+                onScrolledToMinute={clearScrollMinute}
                 weekStart={startOfWeekKst(focusDate)}
                 todayKey={todayKey}
                 focusDate={focusDate}
@@ -1302,6 +1311,8 @@ export function CalendarBoard({
 
             {scale === "day" && (
               <DayView
+                scrollToMinute={scrollMinute}
+                onScrolledToMinute={clearScrollMinute}
                 dateKey={focusDate}
                 todayKey={todayKey}
                 events={visibleEvents}
@@ -3646,6 +3657,7 @@ function EventCreateForm({
       reset();
       onSaved({
         startsAt: json.event?.startsAt ?? startsIso,
+        allDay,
         count: json.count ?? 1,
         complete: true,
       });

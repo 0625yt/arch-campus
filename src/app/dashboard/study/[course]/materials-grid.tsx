@@ -11,9 +11,11 @@ import form from "@/components/tool-form.module.css";
 import { clientErrorMessage } from "@/lib/client-error";
 import type { CourseMaterialItem } from "@/lib/data/materials";
 import { useActiveJobs } from "@/lib/hooks/use-active-jobs";
+import { searchText } from "@/lib/search-text";
 import { type StudyPeriodView, studyPeriodLabels } from "@/lib/study-period";
 import styles from "./course.module.css";
 import { MaterialActionsMenu } from "./material-actions-menu";
+import { sortByTitle } from "./sort-materials";
 
 const TYPE_LABEL = {
   lecture: "강의",
@@ -73,17 +75,16 @@ export function MaterialsGrid({
     if (job.courseId && job.courseId !== currentCourseId) continue;
     pendingMaterials.set(job.materialId, job.materialTitle ?? "새 자료");
   }
-  const visibleMaterials = materials.filter((m) => !hiddenIds.has(m.id));
-  const normalizedQuery = query.trim().toLocaleLowerCase("ko-KR");
+  const visibleMaterials = sortByTitle(materials.filter((m) => !hiddenIds.has(m.id)));
+  const normalizedQuery = searchText(query);
   const filteredMaterials = visibleMaterials.filter(
     (m) =>
-      m.title.toLocaleLowerCase("ko-KR").includes(normalizedQuery) &&
+      searchText(m.title).includes(normalizedQuery) &&
       (filter === "all" || filter === materialStatus(m)),
   );
   const filteredPending = Array.from(pendingMaterials.entries()).filter(
     ([, title]) =>
-      (filter === "all" || filter === "processing") &&
-      title.toLocaleLowerCase("ko-KR").includes(normalizedQuery),
+      (filter === "all" || filter === "processing") && searchText(title).includes(normalizedQuery),
   );
   const allSelected =
     filteredMaterials.length > 0 && filteredMaterials.every((m) => selected.has(m.id));

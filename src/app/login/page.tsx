@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AuthShell } from "@/components/auth-shell";
 import { safeAuthRedirect } from "@/lib/auth-redirect";
@@ -5,6 +6,8 @@ import { getCurrentUser } from "@/lib/supabase/server";
 import { LoginPanel } from "./login-panel";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "로그인" };
 
 export default async function LoginPage({
   searchParams,

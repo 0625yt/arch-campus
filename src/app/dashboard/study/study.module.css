@@ -101,6 +101,8 @@
   font-weight: 500;
 }
 .termPicker select {
+  /* Sized to the picked term, not to the note at the end of the list. */
+  field-sizing: content;
   padding: 0 38px 0 18px;
   appearance: none;
   font-size: 15px;

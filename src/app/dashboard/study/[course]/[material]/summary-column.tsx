@@ -126,7 +126,7 @@ function CoreSummaryArticle({
   materialId: string;
 }) {
   return (
-    <article data-summary-view="core" className="arch-print-target max-w-[720px] break-keep bg-bg">
+    <article data-summary-view="core" className="arch-print-target max-w-[68ch] break-keep bg-bg">
       <p className="text-[19px] leading-[29px] tracking-[-0.03em] wght-560">{core.overview}</p>
       {keyedItems(core.sections).map(({ item: section, key }) => (
         <section key={key} className="mt-10">
@@ -195,7 +195,7 @@ export function SummaryColumn({
   generationId?: string;
 }) {
   return (
-    <article data-summary-view="full" className="arch-print-target max-w-[720px] break-keep bg-bg">
+    <article data-summary-view="full" className="arch-print-target max-w-[68ch] break-keep bg-bg">
       <p className="text-[19px] leading-[29px] tracking-[-0.03em] wght-500 text-fg">
         {summary.leadSentence}
       </p>

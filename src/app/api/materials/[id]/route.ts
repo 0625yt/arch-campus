@@ -72,7 +72,7 @@ export async function PATCH(
 
   const update: Pick<MaterialUpdate, "title" | "course_id"> = {};
   if (body.title !== undefined) {
-    const t = body.title.trim();
+    const t = body.title.normalize("NFC").trim();
     if (!t) {
       return NextResponse.json({ ok: false, error: "제목은 비울 수 없어요" }, { status: 400 });
     }

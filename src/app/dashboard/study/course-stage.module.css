@@ -7,16 +7,25 @@
   height: clamp(190px + var(--rows) * 38px, calc(100dvh - 560px + (var(--rows) - 1) * 90px), 440px);
   margin: 0 -20px;
 }
-/* Long names take a second line; the towers stand in two depths, so neighbours do not touch. */
+/*
+ * A name stays within the way to its neighbour, takes two lines at most, then ends in an
+ * ellipsis. The side padding keeps two neighbouring names apart.
+ */
 .name {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   max-width: 88px;
-  font-size: 14px;
-  line-height: 17px;
+  padding: 0 2px;
+  font-size: 13px;
+  letter-spacing: -0.04em;
+  line-height: 16px;
   text-align: center;
   white-space: normal;
   word-break: keep-all;
-  overflow-wrap: break-word;
+  /* Unlike break-word, this also lets the label box shrink below a long word. */
+  overflow-wrap: anywhere;
 }
 .head {
   display: flex;
@@ -112,8 +121,9 @@
   }
   .name {
     max-width: 130px;
-    font-size: 15px;
-    line-height: 19px;
+    padding: 0 3px;
+    font-size: 14px;
+    line-height: 18px;
   }
 }
 /* On a wide screen the words stand beside the towers. */
@@ -143,10 +153,6 @@
 }
 /* A short phone: the next step's button still clears the menu. */
 @media (max-width: 767px) and (max-height: 740px) {
-  .name {
-    font-size: 13px;
-    line-height: 16px;
-  }
   .say h3 {
     font-size: 24px;
     line-height: 34px;

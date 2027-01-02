@@ -7,6 +7,7 @@ import {
   isLongTimedEvent,
   layoutDayEvents,
   layoutEventSpans,
+  nowPillTop,
   weekDateKeys,
 } from "./time-grid";
 
@@ -120,5 +121,16 @@ describe("calendar spans", () => {
     expect(gridMinuteAtOffset(24, 6, false)).toBe(390);
     expect(gridMinuteAtOffset(-1, 6, false)).toBe(360);
     expect(gridMinuteAtOffset(24, 6, true)).toBe(480);
+  });
+});
+
+describe("nowPillTop", () => {
+  it("stays on the current time when clear of the hour labels", () => {
+    expect(nowPillTop(9 * 60 + 29, 0)).toBeCloseTo(9 * 48 + 23.2);
+  });
+
+  it("is nudged off a nearby hour label on either side", () => {
+    expect(nowPillTop(9 * 60 + 5, 0)).toBe(9 * 48 + 17);
+    expect(nowPillTop(9 * 60 + 55, 6)).toBe(4 * 48 - 17);
   });
 });

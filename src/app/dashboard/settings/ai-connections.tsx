@@ -16,7 +16,14 @@ export function AiConnections() {
         AI 연결
       </h2>
       <p className={styles.lead}>
-        쓰고 있는 AI 계정으로 로그인만 하면 연결돼요. API 키는 필요 없어요.
+        웹에서 AI 계정을 연결하는 기능은 준비 중이에요. 지금은 PC 앱의{" "}
+        <a href="#desktop-ai-heading" className="underline">
+          내 PC의 AI
+        </a>
+        에서 내 AI를 쓸 수 있어요.{" "}
+        <Link href="/plans#install" className="underline">
+          PC 앱 받기
+        </Link>
       </p>
       <ul className={styles.rows}>
         {AI_PROVIDERS.map((provider) => {

@@ -143,7 +143,12 @@ export function InstallPanel() {
         </p>
       )}
 
-      <DownloadButtons os={os} />
+      {/* Both stay in the server HTML; the detected or chosen system is the one shown. */}
+      {(["mac", "windows"] as const).map((key) => (
+        <div key={key} hidden={os !== key}>
+          <DownloadButtons os={key} />
+        </div>
+      ))}
 
       <p className={styles.installFoot}>
         설치가 어렵거나 학교 PC라면 <Link href={webHref}>웹에서 계속</Link>할 수 있어요.
