@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Modal } from "@/components/modal";
 import plain from "@/components/plain.module.css";
 import { UniversityPicker } from "@/components/university-picker";
+import type { CalendarSubmissionEvent } from "@/lib/academic-calendar-submission";
 import { kstDateKey } from "@/lib/kst";
 import type { UniversityOption } from "@/lib/university";
 
@@ -14,6 +15,7 @@ export type AcademicCalendarInfo = {
   years: number[];
   sourceUrl?: string | null;
   checkedAt?: string | null;
+  submission?: { year: number; events: CalendarSubmissionEvent[] } | null;
 };
 
 export function AcademicCalendarStatus({

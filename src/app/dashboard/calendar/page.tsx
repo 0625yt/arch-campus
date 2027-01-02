@@ -42,7 +42,14 @@ export default async function CalendarPage() {
     }),
     listCoursesWithMaterialCount({ ownerId }),
     loadUniversityCalendar(ownerId, kstDateKeyToIso(monthStart), kstDateKeyToIso(monthEnd)).catch(
-      () => ({ school: null, years: [], events: [], sourceUrl: null, checkedAt: null }),
+      () => ({
+        school: null,
+        years: [],
+        events: [],
+        sourceUrl: null,
+        checkedAt: null,
+        submission: null,
+      }),
     ),
   ]);
 
@@ -65,6 +72,7 @@ export default async function CalendarPage() {
             years: academic.years,
             sourceUrl: academic.sourceUrl,
             checkedAt: academic.checkedAt,
+            submission: academic.submission,
           }}
           upcoming={upcoming}
           kindLabel={KIND_LABEL}

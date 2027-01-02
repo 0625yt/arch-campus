@@ -50,6 +50,21 @@ export interface Database {
       };
     };
     Functions: {
+      replace_calendar_submission: {
+        Args: {
+          p_university_id: string;
+          p_academic_year: number;
+          p_user_id: string;
+          p_source_url: string | null;
+          p_source_kind: "url" | "file";
+          p_events: Json;
+        };
+        Returns: string;
+      };
+      review_calendar_submission: {
+        Args: { p_id: string; p_reviewer: string; p_approve: boolean };
+        Returns: "ok" | "not_found" | "no_source";
+      };
       claim_plan_usage: {
         Args: {
           p_owner_id: string;
@@ -576,6 +591,31 @@ export interface Database {
           id?: string;
         };
         Update: Partial<Database["public"]["Tables"]["university_academic_events"]["Insert"]>;
+        Relationships: [];
+      };
+      university_calendar_submissions: {
+        Row: {
+          id: string;
+          university_id: string;
+          academic_year: number;
+          submitted_by: string | null;
+          source_url: string | null;
+          source_kind: "url" | "file";
+          events: Json;
+          status: "pending" | "approved" | "rejected";
+          reviewed_by: string | null;
+          reviewed_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          university_id: string;
+          academic_year: number;
+          submitted_by: string | null;
+          source_url?: string | null;
+          source_kind: "url" | "file";
+          events: Json;
+        };
+        Update: Partial<Database["public"]["Tables"]["university_calendar_submissions"]["Row"]>;
         Relationships: [];
       };
       calendar_subscriptions: {

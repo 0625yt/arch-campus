@@ -10,7 +10,7 @@ type EventRow = Database["public"]["Tables"]["events"]["Row"];
 export interface EventView {
   id: string;
   assignmentProjectId?: string | null;
-  academicSource?: { school: string; url: string };
+  academicSource?: { school: string; url: string | null };
   courseId: string | null;
   courseName: string | null;
   courseColor: string | null;
