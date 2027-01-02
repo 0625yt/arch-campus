@@ -17,7 +17,10 @@ export interface ResolvedTimeAxis {
   labelNumbers: number[];
 }
 
+/** The hour a label names: "09:00" and "1 09:00" give 9, "오후 2시" and "2" give 2. */
 function labelNumber(label: string): number | null {
+  const clock = /(\d{1,2}):(\d{2})/.exec(label);
+  if (clock) return Number(clock[1]);
   const match = /(\d{1,2})/.exec(label);
   return match ? Number(match[1]) : null;
 }
@@ -35,7 +38,9 @@ export function resolveTimeAxis(
   const nums = numbers as number[];
   const text = clean.join(" ");
   const hasPeriodWord = /교시|period/i.test(text);
-  const hasClockMark = /:\d{2}|시\b|오전|오후|AM|PM/i.test(text) && !hasPeriodWord;
+  const hasClockMark = /:\d{2}|\d\s*시|오전|오후|AM|PM/i.test(text) && !hasPeriodWord;
+  // Rows that start at :30 or :10 cannot be mapped to whole hours.
+  const offHour = clean.some((label) => /\d:(?!00)\d{2}/.test(label));
   let wraps = false;
   let increasing = true;
   for (let i = 1; i < nums.length; i++) {
@@ -55,10 +60,12 @@ export function resolveTimeAxis(
   else kind = modelKind === "clock" ? "clock" : "period";
 
   if (kind !== "clock") return { kind, rowHours: [], labelNumbers: nums };
-  if (!increasing) return { kind, rowHours: [], labelNumbers: nums };
+  if (!increasing || offHour) return { kind, rowHours: [], labelNumbers: nums };
 
-  // First label: nobody has class before 07:00, so 1–6 is afternoon.
-  let hour = nums[0] <= 6 ? nums[0] + 12 : nums[0];
+  // First label: nobody has class before 07:00, so a bare 1–6 is afternoon.
+  // A written 24-hour clock ("13:00") is taken as it is.
+  const pm = /오후|PM/i.test(clean[0]);
+  let hour = (nums[0] <= 6 || pm) && nums[0] < 12 ? nums[0] + 12 : nums[0];
   const rowHours = [hour];
   for (let i = 1; i < nums.length; i++) {
     hour += 1;
@@ -86,7 +93,7 @@ function hourOfLabel(axis: ResolvedTimeAxis, label: number): number | null {
  * and clear the period so no school period table is applied afterwards.
  */
 export function applyClockAxis(output: TimetableOutputT, axis: ResolvedTimeAxis): number {
-  if (axis.kind !== "clock") return 0;
+  if (axis.kind !== "clock" || axis.rowHours.length === 0) return 0;
   let converted = 0;
   for (const course of output.courses) {
     course.slots = course.slots.map((slot) => {

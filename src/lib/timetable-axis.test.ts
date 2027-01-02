@@ -29,4 +29,18 @@ describe("resolveTimeAxis", () => {
     expect(resolveTimeAxis([], "clock").kind).toBe("clock");
     expect(resolveTimeAxis(undefined, null).kind).toBe("none");
   });
+
+  it("takes the hour from a written clock, not from a row number beside it", () => {
+    const axis = resolveTimeAxis(["1 09:00", "2 10:00", "3 11:00"]);
+    expect(axis.kind).toBe("clock");
+    expect(axis.rowHours).toEqual([9, 10, 11]);
+    expect(resolveTimeAxis(["9시", "10시", "11시"]).rowHours).toEqual([9, 10, 11]);
+    expect(resolveTimeAxis(["13:00", "14:00"]).rowHours).toEqual([13, 14]);
+  });
+
+  it("does not map rows that start off the hour", () => {
+    const axis = resolveTimeAxis(["09:30", "10:30", "11:30"]);
+    expect(axis.kind).toBe("clock");
+    expect(axis.rowHours).toEqual([]);
+  });
 });

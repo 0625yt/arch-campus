@@ -373,4 +373,23 @@ describe("Everytime screenshot times from pixels", () => {
     expect(got).toEqual(expected(cells));
     expect(report.unreadBlocks).toEqual([]);
   });
+
+  it("refuses to measure when the grid and the labels disagree by an hour", async () => {
+    const bytes = await everytime({ cells: REPORTED, firstHour: 9, rows: 9 });
+    const model = wrongModel(REPORTED, 9, 9);
+    // The model read every class one hour later than the picture shows.
+    model.timeAxis = { kind: "clock", labels: labelsFor(10, 9), dayHeaders: KO.slice(0, 5) };
+    const axis = resolveTimeAxis(model.timeAxis.labels, "clock");
+    applyClockAxis(model, axis);
+    const grid = detectTimetableGrid(await decodeTimetableImage(bytes), 5, 9);
+    expect(grid).not.toBeNull();
+    expect(
+      snapSlotsToPixelGrid(
+        model,
+        grid as NonNullable<typeof grid>,
+        axis,
+        weekdaysFromHeaders(KO.slice(0, 5)),
+      ),
+    ).toBeNull();
+  });
 });

@@ -331,9 +331,11 @@ export async function runTimetableExtraction(
   // Decide clock vs period from the transcribed axis labels, not the school
   // setting: an Everytime grid is labelled in hours even at a period school.
   const axis = resolveTimeAxis(parsed.timeAxis?.labels, parsed.timeAxis?.kind);
-  const clockAxis = axis.kind === "clock";
+  // Only a clock axis read from real labels switches off the period table.
+  const clockAxis = axis.kind === "clock" && axis.rowHours.length > 0;
   const periodSchedule = clockAxis ? undefined : input.periodSchedule;
   const clockWarnings: TimetableOutputT["warnings"] = [];
+  let measureFailed = false;
   if (clockAxis) {
     applyClockAxis(parsed, axis);
     if (input.fileMediaType?.startsWith("image/") && fileBytesForPixels) {
@@ -364,18 +366,19 @@ export async function runTimetableExtraction(
               "사진의 칸과 맞춰 보지 못한 수업이 있어요. 요일과 시간을 원본과 비교해 주세요.",
           });
         }
-        if (!snap) {
-          for (const course of parsed.courses)
-            course.confidence = Math.min(course.confidence, 0.69);
-          clockWarnings.push({
-            code: "invalid-time",
-            courseNames: [],
-            message:
-              "사진의 칸 위치로 시간을 재지 못했어요. 저장 전에 수업 시간을 원본과 비교해 주세요.",
-          });
-        }
+        if (!snap) measureFailed = true;
       } catch {
         pixelCheck = { measured: false };
+        measureFailed = true;
+      }
+      if (measureFailed) {
+        for (const course of parsed.courses) course.confidence = Math.min(course.confidence, 0.69);
+        clockWarnings.push({
+          code: "invalid-time",
+          courseNames: [],
+          message:
+            "사진의 칸 위치로 시간을 재지 못했어요. 저장 전에 수업 시간을 원본과 비교해 주세요.",
+        });
       }
     }
   }

@@ -77,7 +77,7 @@ describe("resolveModel — vendor 분기 (via getModelIdFor)", () => {
       expect(getModelIdFor("quiz")).toBe(MODELS.geminiFlashLite);
       // 위저드 생성 — TOOL_MODEL대로 3.8 Flash
       expect(getModelIdFor("presentation")).toBe(MODELS.gemini4Hydrogen);
-      // Vision — TOOL_MODEL대로 3.1 Pro
+      // 시간표 Vision은 기본이 Sonnet 5.5, Google 전환 때는 Flash-Lite가 아니라 Hydrogen
       expect(getModelIdFor("timetable-extract")).toBe(MODELS.gemini4Hydrogen);
     });
 
