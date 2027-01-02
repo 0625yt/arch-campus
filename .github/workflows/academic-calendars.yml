@@ -29,8 +29,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install beautifulsoup4==4.12.3
-      - run: for i in 1 2 3; do python scripts/fetch-universities.py out-schools.json && break; sleep 30; done; test -s out-schools.json
-      - run: python scripts/collect-academic-calendars.py discover out-schools.json out-sources.json
+      - run: python scripts/collect-academic-calendars.py discover scripts/data/universities.json out-sources.json
       - run: python scripts/collect-academic-calendars.py fetch out-sources.json out-feeds.json out-report.json
       - uses: actions/upload-artifact@v4
         with:
