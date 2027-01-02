@@ -1,0 +1,17 @@
+{
+  "appId": "kr.archcampus.app",
+  "appName": "arch-campus",
+  "webDir": "www",
+  "server": {
+    "url": "https://archcampus.kr/dashboard",
+    "cleartext": false,
+    "allowNavigation": ["archcampus.kr", "www.archcampus.kr"]
+  },
+  "ios": {
+    "contentInset": "never",
+    "scheme": "arch-campus"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

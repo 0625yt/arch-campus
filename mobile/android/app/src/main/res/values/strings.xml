@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">arch-campus</string>
+    <string name="title_activity_main">arch-campus</string>
+    <string name="package_name">kr.archcampus.app</string>
+    <string name="custom_url_scheme">kr.archcampus.app</string>
+    <string name="widget_small_description">지금 수업과 다음 수업, 강의실</string>
+    <string name="widget_medium_description">수업, 오늘 복습, 가까운 마감</string>
+    <string name="widget_review_description">오늘 풀 복습 문제 수와 첫 문제. 누르면 바로 풀어요</string>
+</resources>

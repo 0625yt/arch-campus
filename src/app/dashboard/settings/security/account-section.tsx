@@ -4,6 +4,7 @@ import { useState } from "react";
 import plain from "@/components/plain.module.css";
 import form from "@/components/tool-form.module.css";
 import { clientErrorMessage } from "@/lib/client-error";
+import { clearNativeWidget } from "@/lib/native-shell";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
 /**
@@ -48,6 +49,7 @@ export function AccountSection({
       }
       // 세션 종료 후 redirect
       await supabase.auth.signOut();
+      await clearNativeWidget();
       window.location.href = "/login";
     } catch (e) {
       setError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));

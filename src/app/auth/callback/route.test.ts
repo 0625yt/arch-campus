@@ -24,6 +24,13 @@ describe("desktop sign-in handoff", () => {
     expect(mocks.supabase).not.toHaveBeenCalled();
   });
 
+  it("hands off for the native mobile shell with the same desktop=1 flag", async () => {
+    const response = await call("code=native-code-123&desktop=1");
+    const html = await response.text();
+    expect(html).toContain("archcampus://auth/callback?code=native-code-123&#38;next=%2Fdashboard");
+    expect(mocks.supabase).not.toHaveBeenCalled();
+  });
+
   it("drops an unsafe next path", async () => {
     const html = await (await call("code=abcdefgh123&desktop=1&next=https://evil.example")).text();
     expect(html).toContain("next=%2Fdashboard");
