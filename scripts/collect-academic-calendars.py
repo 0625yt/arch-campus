@@ -1,0 +1,325 @@
+"""Find and read universities' official academic calendars without a model.
+
+Most Korean university sites run one of a few CMS products. This script looks for the
+calendar module of the most common one (K2Web "schdulMng"), Google Calendar embeds and
+published .ics links on each school's own site, then reads the chosen year through the
+same public endpoints the school's calendar page uses.
+
+  discover SCHOOLS_JSON SOURCES_JSON   find each school's calendar endpoint (slow, yearly)
+  fetch SOURCES_JSON FEEDS_JSON REPORT_JSON   read ACADEMIC_YEAR from known endpoints
+
+Rules: only the school's own domain (or the Google Calendar the school embeds), robots.txt
+is honoured, a refused or challenged request is recorded and never retried another way,
+and a date is kept only when the page states it in full. Nothing is filled in from another
+year: a school that has not published the year is reported as "not_published".
+"""
+import base64
+import concurrent.futures
+import datetime
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import urllib.robotparser
+
+from bs4 import BeautifulSoup
+
+YEAR = int(os.environ.get("ACADEMIC_YEAR", "2027"))
+AGENT = "ArchCampusCalendarBot/1.0 (+https://archcampus.kr)"
+MAX_BYTES = 3 * 1024 * 1024
+LINK_TEXT = re.compile(r"학사\s*(일정|력|달력|캘린더)")
+K2WEB = re.compile(r"/(schdulMng|haksaSchdule)/([A-Za-z0-9_-]+)/(\d+)/")
+K2WEB_FNCT = re.compile(r"fnctId=schdulMng,fnctNo=(\d+)")
+GOOGLE = re.compile(r"calendar\.google\.com/calendar/(?:embed\?[^\"'<>\s]*?src=|ical/)([A-Za-z0-9_.%@-]+)")
+ICS_LINK = re.compile(r"https://[^\"'<>\s]+\.ics\b")
+FULL_DATE = re.compile(r"(\d{4})\s*[.-]\s*(\d{1,2})\s*[.-]\s*(\d{1,2})")
+
+_robots = {}
+
+
+class Refused(Exception):
+    """The site declined the request (status, robots.txt or a challenge page)."""
+
+
+def site_of(url):
+    parts = urllib.parse.urlsplit(url)
+    return f"{parts.scheme}://{parts.netloc}"
+
+
+def allowed(url):
+    base = site_of(url)
+    if base not in _robots:
+        parser = urllib.robotparser.RobotFileParser()
+        try:
+            status, body = raw_get(base + "/robots.txt", check_robots=False)
+            parser.parse(body.decode("utf-8", "replace").splitlines() if status == 200 else [])
+        except Exception:
+            parser.parse([])
+        _robots[base] = parser
+    return _robots[base].can_fetch(AGENT, url)
+
+
+def raw_get(url, data=None, check_robots=True):
+    if not url.startswith("https://") and not url.startswith("http://"):
+        raise ValueError(url)
+    if check_robots and not allowed(url):
+        raise Refused("robots.txt")
+    body = urllib.parse.urlencode(data).encode() if data else None
+    request = urllib.request.Request(url, data=body, headers={"User-Agent": AGENT, "Accept-Language": "ko"})
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            payload = response.read(MAX_BYTES + 1)
+            if len(payload) > MAX_BYTES:
+                raise ValueError("response too large")
+            return response.status, payload
+    except urllib.error.HTTPError as error:
+        if error.code in (401, 403, 429, 503):
+            raise Refused(f"HTTP {error.code}") from error
+        return error.code, b""
+
+
+def get_text(url, data=None):
+    status, payload = raw_get(url, data)
+    if status != 200:
+        raise ValueError(f"HTTP {status}")
+    text = payload.decode("utf-8", "replace")
+    if "cf-chl" in text or "captcha" in text.lower():
+        raise Refused("challenge page")
+    time.sleep(0.4)
+    return text
+
+
+def same_school(url, homepage):
+    host = urllib.parse.urlsplit(url).hostname or ""
+    home = (urllib.parse.urlsplit(homepage).hostname or "").removeprefix("www.")
+    root = ".".join(home.split(".")[-3:]) if home.endswith(".ac.kr") else home
+    return host == home or host.endswith("." + root)
+
+
+def decoded_enc(html):
+    """K2Web menus hide the module path in base64 `enc` parameters."""
+    found = []
+    for value in re.findall(r"enc=([A-Za-z0-9%+/=]{16,})", html):
+        try:
+            raw = urllib.parse.unquote(value)
+            found.append(urllib.parse.unquote(base64.b64decode(raw + "=" * (-len(raw) % 4)).decode("utf-8", "replace")))
+        except Exception:
+            continue
+    return "\n".join(found)
+
+
+def endpoints_in(html, page_url):
+    hay = html + "\n" + decoded_enc(html)
+    base = site_of(page_url)
+    for module, site, number in K2WEB.findall(hay):
+        yield {"kind": "k2web", "module": module, "base": base, "site": site, "no": number, "page": page_url}
+    path = re.match(r"/([A-Za-z0-9_-]+)/\d+/subview\.do", urllib.parse.urlsplit(page_url).path)
+    for number in K2WEB_FNCT.findall(hay):
+        if path:
+            yield {"kind": "k2web", "module": "schdulMng", "base": base, "site": path[1], "no": number, "page": page_url}
+    for calendar in GOOGLE.findall(hay):
+        calendar = urllib.parse.unquote(calendar)
+        yield {"kind": "ics", "url": f"https://calendar.google.com/calendar/ical/{urllib.parse.quote(calendar)}/public/basic.ics", "page": page_url}
+    for link in ICS_LINK.findall(hay):
+        yield {"kind": "ics", "url": link, "page": page_url}
+
+
+def discover_one(school):
+    homepage = school.get("homepage")
+    result = {"id": school["id"], "school": school["name"], "campus": school["campus"], "homepage": homepage}
+    if not homepage:
+        return {**result, "status": "no_homepage"}
+    try:
+        html = get_text(homepage)
+        pages = [(homepage, html)]
+        soup = BeautifulSoup(html, "html.parser")
+        links = []
+        for anchor in soup.find_all("a", href=True):
+            label = " ".join(anchor.get_text(" ", strip=True).split())
+            if LINK_TEXT.search(label) and "대학원" not in label and not anchor["href"].startswith(("javascript", "#")):
+                link = urllib.parse.urljoin(homepage, anchor["href"])
+                if link.startswith("https://") and same_school(link, homepage) and link not in links:
+                    links.append(link)
+        for link in links[:3]:
+            try:
+                pages.append((link, get_text(link)))
+            except Refused:
+                raise
+            except Exception:
+                continue
+        candidates = []
+        for url, page in reversed(pages):
+            for found in endpoints_in(page, url):
+                if found not in candidates:
+                    candidates.append(found)
+        if not candidates:
+            return {**result, "status": "unknown_format", "calendar_page": links[0] if links else None}
+        errors = []
+        for candidate in candidates[:4]:
+            try:
+                events = read_source(candidate, YEAR)
+                return {**result, "status": "ok" if events else "not_published", "source": candidate, "events": len(events)}
+            except Refused:
+                raise
+            except Exception as error:
+                errors.append(str(error)[:120])
+        return {**result, "status": "parse_failed", "source": candidates[0], "error": "; ".join(errors)}
+    except Refused as error:
+        return {**result, "status": "refused", "error": str(error)}
+    except Exception as error:
+        return {**result, "status": "unreachable", "error": str(error)[:160]}
+
+
+def clean(value):
+    return " ".join(BeautifulSoup(value, "html.parser").get_text(" ", strip=True).split()) if "<" in value else " ".join(value.split())
+
+
+def full_dates(value):
+    dates = []
+    for year, month, day in FULL_DATE.findall(value):
+        try:
+            dates.append(datetime.date(int(year), int(month), int(day)))
+        except ValueError:
+            return []
+    return dates
+
+
+def k2web_rows(source, year, month=None):
+    module_url = f"{source['base']}/{source['module']}/{source['site']}/{source['no']}/"
+    if month is None:
+        soup = BeautifulSoup(get_text(module_url + "yearSchdul.do", {"year": year, "kind": ""}), "html.parser")
+        year_input = soup.select_one("#year")
+        if year_input and year_input.get("value") not in (None, str(year)):
+            raise ValueError("page answered another year")
+        for section in soup.select(".box-sch"):
+            label = section.select_one(".num p, h3 span, .month, strong")
+            match = re.search(r"(\d{1,2})\s*월", label.get_text() if label else "")
+            if not match:
+                continue
+            for row in section.select(".desc dl, dl"):
+                yield int(match[1]), row.find("dt").get_text(" ", strip=True) if row.find("dt") else "", row.find("dd").get_text(" ", strip=True) if row.find("dd") else ""
+        return
+    soup = BeautifulSoup(get_text(module_url + "monthSchdul.do", {"year": year, "month": month, "kind": ""}), "html.parser")
+    for row in soup.select("tr"):
+        head, cell = row.find("th"), row.find("td")
+        if head and cell:
+            yield month, head.get_text(" ", strip=True), cell.get_text(" ", strip=True)
+
+
+def in_month(dates, year, month):
+    first, last = dates[0], dates[-1]
+    start, end = datetime.date(year, month, 1), datetime.date(year + month // 12, month % 12 + 1, 1)
+    return first <= last and first < end and last >= start
+
+
+def read_k2web(source, year):
+    events, bad_months, skipped = [], set(), 0
+    for month, when, title in k2web_rows(source, year):
+        dates = full_dates(when)
+        if 1 <= len(dates) <= 2 and title and in_month(dates, year, month):
+            events.append((dates[0], dates[-1], title))
+        elif dates:
+            bad_months.add(month)
+        else:
+            skipped += 1
+    for month in sorted(bad_months):
+        # The annual view of some sites prints the wrong year for late rows; the month view does not.
+        events = [event for event in events if not (event[0].year == year and event[0].month == month)]
+        for _, when, title in k2web_rows(source, year, month):
+            dates = full_dates(when)
+            if 1 <= len(dates) <= 2 and title and in_month(dates, year, month):
+                events.append((dates[0], dates[-1], title))
+            else:
+                skipped += 1
+    if skipped and skipped > len(events) * 0.2:
+        raise ValueError(f"{skipped} rows without full dates")
+    return events
+
+
+def read_ics(source, year):
+    text = get_text(source["url"]).replace("\r\n ", "").replace("\n ", "")
+    events = []
+    for block in text.split("BEGIN:VEVENT")[1:]:
+        fields = {}
+        for line in block.splitlines():
+            key, _, value = line.partition(":")
+            fields.setdefault(key.split(";")[0], value.strip())
+        try:
+            start = datetime.datetime.strptime(fields["DTSTART"][:8], "%Y%m%d").date()
+            end = datetime.datetime.strptime(fields.get("DTEND", fields["DTSTART"])[:8], "%Y%m%d").date()
+        except (KeyError, ValueError):
+            continue
+        if "VALUE=DATE" in block.split("DTEND", 1)[-1][:20] and end > start:
+            end -= datetime.timedelta(days=1)  # all-day DTEND is exclusive
+        title = fields.get("SUMMARY", "").replace("\\,", ",").replace("\\n", " ")
+        if fields.get("RRULE") or not title:
+            continue
+        events.append((start, max(start, end), title))
+    return events
+
+
+def read_source(source, year):
+    """Events of the academic year `year`: March of that year to February of the next."""
+    first, last = datetime.date(year, 3, 1), datetime.date(year + 1, 2, 28)
+    if source["kind"] == "ics":
+        rows = read_ics(source, year)
+    else:
+        rows = read_k2web(source, year)
+        try:
+            rows += read_k2web(source, year + 1)
+        except Refused:
+            raise
+        except Exception:
+            pass  # January and February of the next year are often published later
+    events = {}
+    for start, end, title in rows:
+        title = clean(title)
+        if title and len(title) <= 180 and end >= first and start <= last + datetime.timedelta(days=1):
+            events[(start, end, title)] = {"start": start.isoformat(), "end": end.isoformat(), "title": title}
+    return [events[key] for key in sorted(events)]
+
+
+def discover(schools_path, sources_path):
+    schools = json.load(open(schools_path, encoding="utf-8"))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(discover_one, schools))
+    json.dump(results, open(sources_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    summary = {}
+    for row in results:
+        summary[row["status"]] = summary.get(row["status"], 0) + 1
+    print(json.dumps(summary, ensure_ascii=False), file=sys.stderr)
+
+
+def fetch(sources_path, feeds_path, report_path):
+    sources = json.load(open(sources_path, encoding="utf-8"))
+    known = [row for row in sources if row.get("source")]
+
+    def one(row):
+        try:
+            events = read_source(row["source"], YEAR)
+            return row, ("ok" if len(events) >= 10 else "not_published"), events, None
+        except Refused as error:
+            return row, "refused", [], str(error)
+        except Exception as error:
+            return row, "failed", [], str(error)[:160]
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(one, known))
+    feeds, report = [], []
+    for row, status, events, error in results:
+        report.append({"school": row["school"], "campus": row["campus"], "status": status, "events": len(events), "error": error})
+        if status == "ok":
+            page = row["source"].get("page") or row["homepage"]
+            feeds.append({"school": row["school"], "campus": row["campus"], "year": YEAR, "url": page, "events": events})
+    json.dump(feeds, open(feeds_path, "w", encoding="utf-8"), ensure_ascii=False)
+    json.dump(report, open(report_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    print(f"{len(feeds)} feeds for {YEAR}, {sum(len(f['events']) for f in feeds)} events", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    command, *paths = sys.argv[1:]
+    {"discover": discover, "fetch": fetch}[command](*paths)

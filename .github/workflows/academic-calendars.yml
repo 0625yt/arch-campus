@@ -1,0 +1,38 @@
+name: academic-calendars
+
+# Finds and reads official academic calendars with fixed code (no model, no database
+# writes). The output is uploaded as an artifact for review before it is seeded.
+on:
+  workflow_dispatch:
+    inputs:
+      year:
+        description: Academic year
+        default: "2027"
+  push:
+    branches: [claude/project-thread-hcvvt1]
+    paths: [scripts/collect-academic-calendars.py, .github/workflows/academic-calendars.yml]
+  schedule:
+    - cron: "0 0 1 * *" # monthly, 09:00 KST
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ACADEMIC_YEAR: ${{ inputs.year || '2027' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install beautifulsoup4==4.12.3
+      - run: python scripts/fetch-universities.py out-schools.json
+      - run: python scripts/collect-academic-calendars.py discover out-schools.json out-sources.json
+      - run: python scripts/collect-academic-calendars.py fetch out-sources.json out-feeds.json out-report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: academic-calendars-${{ env.ACADEMIC_YEAR }}
+          path: out-*.json
