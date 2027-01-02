@@ -1,13 +1,15 @@
-// Cache only the public offline notice, the opening screen, their icons and the pal pictures. Account pages, RSC and APIs stay on the network.
+// Cache only the public offline notice, the offline reader, the opening screen, their icons and the pal pictures. Account pages, RSC and APIs stay on the network.
 const CACHE_PREFIX = "arch-public-offline-";
-const CACHE_NAME = `${CACHE_PREFIX}v3`;
+const CACHE_NAME = `${CACHE_PREFIX}v4`;
 // Raise the version when the pictures in /pal change: they are kept until then.
 const PAL_PREFIX = "arch-pal-";
 const PAL_CACHE = `${PAL_PREFIX}v1`;
 // Holds one empty entry once the app itself (not a browser tab) has shown a pal here: see
 // src/components/pal/opening.tsx.
 const OPENING_FLAG = "arch-opening-v1";
-const PUBLIC_ASSETS = ["/offline.html", "/opening.html", "/pwa/icon-192.png", "/pwa/icon-512.png", "/pwa/apple-icon.png"];
+// offline-study reads what the student chose to keep on this device (IndexedDB); the page itself
+// holds no data.
+const PUBLIC_ASSETS = ["/offline.html", "/offline-study.html", "/offline-study.js", "/opening.html", "/pwa/icon-192.png", "/pwa/icon-512.png", "/pwa/apple-icon.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -73,6 +75,13 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
+    // The offline reader must open with no network at all: from the device first.
+    if (url.pathname === "/offline-study.html") {
+      event.respondWith(
+        (async () => (await (await caches.open(CACHE_NAME)).match("/offline-study.html")) ?? orOffline(fetch(request)))(),
+      );
+      return;
+    }
     if (url.pathname === "/dashboard") {
       const key = url.searchParams.get("opened");
       const kept = key && takeHeld(key);

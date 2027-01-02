@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { AccountSection } from "@/app/dashboard/settings/security/account-section";
+import { clearAccountDataOnDevice } from "@/lib/offline/device";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
 /** Declining must be possible: sign out, or delete the account without agreeing first. */
@@ -22,6 +23,7 @@ export function ConsentExit({ userEmail, userId }: { userEmail: string | null; u
       setBusy(false);
       return;
     }
+    await clearAccountDataOnDevice();
     window.location.href = "/login";
   }
 

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ExtractExamView } from "@/app/dashboard/study/[course]/[material]/extract-exam-view";
 import { AppleShell } from "@/components/apple-shell";
+import { OfflineQuizSaver } from "@/components/offline/offline-savers";
 import { tryGetOwnerId } from "@/lib/auth";
 import { getExtractedExam, getQuizForSolving } from "@/lib/data/quizzes";
 import { QuizSolver } from "./quiz-solver";
@@ -58,6 +59,7 @@ export default async function QuizSolvePage({ params }: { params: Promise<{ quiz
             )}
           </section>
         )}
+        <OfflineQuizSaver ownerId={ownerId} quizId={quiz.id} />
         <QuizSolver
           quiz={quiz}
           practiceNotes={

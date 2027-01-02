@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { OfflineSummarySaver } from "@/components/offline/offline-savers";
 import { OperationReport } from "@/components/operation-report";
 import { BackLink } from "@/components/page-header";
 import plain from "@/components/plain.module.css";
@@ -129,6 +130,15 @@ export default async function MaterialDetailPage({
               : materialSteps(Boolean(detail.summary), materialQuizzes.length, summarizeJob?.status)
           }
         />
+        {!isExamType && detail.summary && (
+          <OfflineSummarySaver
+            ownerId={ownerId}
+            materialId={detail.id}
+            title={detail.title}
+            course={detail.course?.name ?? null}
+            version={detail.lastSummarizedAt ?? detail.summary.requestedScope ?? "full"}
+          />
+        )}
         {!isExamType && detail.summary && (
           <SummaryScrollButtons bottomTargetId="generate" phoneBar={Boolean(isPdf && pdfUrl)} />
         )}

@@ -4,6 +4,7 @@ import { type FormEvent, useState } from "react";
 import s from "@/components/auth-shell.module.css";
 import form from "@/components/tool-form.module.css";
 import { safeAuthRedirect } from "@/lib/auth-redirect";
+import { clearAccountDataOnDevice } from "@/lib/offline/device";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
 export function MfaChallenge({
@@ -45,6 +46,7 @@ export function MfaChallenge({
     try {
       const { error } = await getBrowserSupabase().auth.signOut({ scope: "local" });
       if (error) throw error;
+      await clearAccountDataOnDevice();
       router.replace("/login");
       router.refresh();
     } catch {

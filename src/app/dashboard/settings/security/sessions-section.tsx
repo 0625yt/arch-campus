@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import plain from "@/components/plain.module.css";
+import { clearAccountDataOnDevice } from "@/lib/offline/device";
 import { studentMessage } from "@/lib/student-error";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
@@ -30,6 +31,7 @@ export function SessionsSection({ className }: { className?: string }) {
       setBusy(false);
       return;
     }
+    await clearAccountDataOnDevice();
     window.location.href = "/login";
   }
 

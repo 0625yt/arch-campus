@@ -9,6 +9,7 @@ import { JobsDock } from "@/components/jobs-dock";
 import { LectureUploadStrip } from "@/components/lecture-upload-status";
 import { MobileTabBar, MobileTopbar } from "@/components/mobile-nav";
 import { NavigationProgress } from "@/components/navigation-progress";
+import { DeviceGuard } from "@/components/offline/device-guard";
 import { OpeningScreen } from "@/components/pal/opening";
 import { RouteMotion } from "@/components/soft-motion";
 import { tryGetOwnerId } from "@/lib/auth";
@@ -54,6 +55,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   return (
     <div className="flex h-screen-safe flex-col overflow-hidden">
       <OpeningScreen tone={pal.tone} face={pal.face} />
+      <DeviceGuard ownerId={ownerId} />
       <Suspense fallback={null}>
         <NavigationProgress />
       </Suspense>

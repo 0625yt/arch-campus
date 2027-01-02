@@ -18,6 +18,7 @@ import { profileName } from "../profile/load";
 import { AiConnections } from "./ai-connections";
 import { DesktopAi } from "./desktop-ai";
 import { LocalChatGptSettings } from "./local-chatgpt-settings";
+import { OfflineSettings } from "./offline-settings";
 import { PlanUsage } from "./plan-usage";
 import { PushSettings } from "./push-settings";
 import { ThemeSettings } from "./theme-settings";
@@ -117,6 +118,7 @@ export default async function SettingsPage() {
       <AiConnections />
       {localChatGptEnabled() && <LocalChatGptSettings ownerId={ownerId} />}
       <PushSettings />
+      <OfflineSettings ownerId={ownerId} />
       <ThemeSettings />
 
       <section className={`${styles.section} fade-up fade-up-3`}>
