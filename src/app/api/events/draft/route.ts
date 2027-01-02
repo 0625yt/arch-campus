@@ -77,7 +77,18 @@ function shiftIso(value: string, days: number): string {
   return days ? new Date(Date.parse(value) + days * 86_400_000).toISOString() : value;
 }
 
-function normalizeEvent(event: ModelEvent, sourceText: string, now: Date): DraftEvent {
+/**
+ * "22일 자정까지" ends the 22nd. A model that puts a deadline at 00:00 of that day would
+ * show it a whole day early, so a deadline at exactly midnight moves to 23:59 the same day.
+ */
+function midnightDeadline(event: ModelEvent, sourceText: string): ModelEvent {
+  if (event.all_day || event.kind !== "assignment" || !sourceText.includes("자정")) return event;
+  if (kstTimeLabel(event.starts_at) !== "00:00") return event;
+  return { ...event, starts_at: kstDateKeyToIso(kstDateKey(event.starts_at), "23:59") };
+}
+
+function normalizeEvent(raw: ModelEvent, sourceText: string, now: Date): DraftEvent {
+  const event = midnightDeadline(raw, sourceText);
   const weekOnly = event.week_only === true;
   const passedShift = weekOnly
     ? 0
