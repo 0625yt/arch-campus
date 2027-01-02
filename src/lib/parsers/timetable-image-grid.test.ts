@@ -355,7 +355,18 @@ describe("Everytime screenshot times from pixels", () => {
     const model = wrongModel(cells, 9, 10);
     model.timeAxis = {
       kind: "clock",
-      labels: ["9:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00"],
+      labels: [
+        "9:00",
+        "10:00",
+        "11:00",
+        "12:00",
+        "13:00",
+        "14:00",
+        "15:00",
+        "16:00",
+        "17:00",
+        "18:00",
+      ],
       dayHeaders: ["월", "화", "수", "목", "금"],
     };
     const { got, report } = await readBack(bytes, model);
