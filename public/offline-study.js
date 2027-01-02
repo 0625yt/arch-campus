@@ -86,7 +86,7 @@
                 .sort((a, b) => b.openedAt - a.openedAt)
                 .map((item) =>
                   el("li", null, [
-                    el("button", { class: "item", type: "button", on: () => open(item, items) }, [
+                    el("button", { class: "item", type: "button", on: () => open(item) }, [
                       el("b", { text: item.title }),
                       el("span", {
                         text: [item.course, item.kind === "quiz" ? `${item.questions.length}문제` : null].filter(Boolean).join(" · "),
@@ -99,9 +99,33 @@
     page("저장한 요약과 문제", "인터넷이 없어도 이 기기에 저장한 것은 볼 수 있어요.", [group("요약", summaries), group("문제", quizzes)]);
   }
 
-  function open(item, items) {
-    if (item.kind === "summary") showSummary(item, items);
-    else showQuiz(item, items, 0);
+  function currentOwner() {
+    try {
+      return localStorage.getItem(OWNER_KEY);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // The account this screen was drawn for. Sign-out or another account in any tab changes the
+  // key, and then nothing read earlier may be shown again.
+  let shownFor = null;
+
+  async function open(item) {
+    const owner = currentOwner();
+    if (!owner || owner !== shownFor || item.ownerId !== owner) {
+      start();
+      return;
+    }
+    // Read it again: it may have been deleted (switched off, signed out) since the list was drawn.
+    const fresh = (await readAll()).find((other) => other.key === item.key && other.ownerId === owner);
+    if (!fresh) {
+      start();
+      return;
+    }
+    const items = (await readAll()).filter((other) => other.ownerId === owner);
+    if (fresh.kind === "summary") showSummary(fresh, items);
+    else showQuiz(fresh, items, 0);
   }
 
   function showSummary(item, items) {
@@ -123,7 +147,7 @@
         doc.append(el("table", null, block.rows.map((row) => el("tr", null, row.map((cell) => el("td", { text: cell }))))));
       }
     }
-    page(item.title, item.course || null, [doc], () => showList(items));
+    page(item.title, item.course || null, [doc], () => start());
   }
 
   function showQuiz(item, items, index) {
@@ -160,10 +184,12 @@
       index > 0 ? el("button", { class: "soft", type: "button", text: "이전", on: () => showQuiz(item, items, index - 1) }) : el("span"),
       index < total - 1 ? el("button", { class: "soft", type: "button", text: "다음", on: () => showQuiz(item, items, index + 1) }) : el("span"),
     ]);
-    page(item.title, item.course || null, [el("section", { class: "question" }, body), nav, el("p", { class: "note", text: "여기서 푼 결과는 기록되지 않아요. 인터넷에 연결되면 arch에서 다시 풀어 기록을 남겨 보세요." })], () => showList(items));
+    page(item.title, item.course || null, [el("section", { class: "question" }, body), nav, el("p", { class: "note", text: "여기서 푼 결과는 기록되지 않아요. 인터넷에 연결되면 arch에서 다시 풀어 기록을 남겨 보세요." })], () => start());
   }
 
   async function start() {
+    shownFor = null;
+    app.replaceChildren(el("p", { text: "불러오는 중…" }));
     let owner = null;
     let seen = NaN;
     try {
@@ -186,8 +212,24 @@
       localStorage.setItem(SEEN_KEY, String(Date.now()));
     } catch (_) {}
     const items = (await readAll()).filter((item) => item.ownerId === owner);
+    // Signed out while reading.
+    if (currentOwner() !== owner) {
+      showList([]);
+      return;
+    }
+    shownFor = owner;
     showList(items);
   }
+
+  // Another tab signed out, switched account or turned saving off: drop what is on screen.
+  window.addEventListener("storage", (event) => {
+    if (event.key === null || event.key === OWNER_KEY) start();
+  });
+  const recheck = () => {
+    if (document.visibilityState === "visible" && currentOwner() !== shownFor) start();
+  };
+  document.addEventListener("visibilitychange", recheck);
+  window.addEventListener("pageshow", recheck);
 
   start();
 })();
