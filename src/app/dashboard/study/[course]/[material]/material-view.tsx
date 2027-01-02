@@ -302,6 +302,7 @@ export function MaterialView({
             onPageClick={jumpFromChat}
             materialId={materialId}
             materialTitle={materialTitle}
+            className="mx-auto max-w-[68ch]"
           />
         </div>
       </div>

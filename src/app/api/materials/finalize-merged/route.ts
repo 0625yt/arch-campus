@@ -233,8 +233,9 @@ export async function POST(
       );
   }
   const primary = body.sources[0];
-  const title =
-    (body.title ?? "").trim() || `${stripExt(primary.filename)} 외 ${body.sources.length - 1}개`;
+  const title = (
+    (body.title ?? "").trim() || `${stripExt(primary.filename)} 외 ${body.sources.length - 1}개`
+  ).normalize("NFC");
   const type: MaterialType = body.type ?? "lecture";
   const summaryScope = type === "exam" ? undefined : body.summaryScope;
   const uploadFingerprint = materialUploadFingerprint({

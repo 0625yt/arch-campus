@@ -16,6 +16,7 @@ import { getExtractedExam, listQuizzesForMaterial } from "@/lib/data/quizzes";
 import { getDefaultStyles, type SummaryStyle } from "@/lib/material-policy";
 import { createSignedReadUrl } from "@/lib/storage";
 import { detectSubject } from "@/lib/subject-detector";
+import { sortByTitle } from "../sort-materials";
 import { ExtractExamView } from "./extract-exam-view";
 import { GenerateButton, type SiblingMaterialOption } from "./generate-button";
 import { MaterialTabs } from "./material-tabs";
@@ -99,12 +100,12 @@ export default async function MaterialDetailPage({
   // 같은 과목의 다른 자료들 — 상단 chip rail로 바로 전환 (사용자 요청 2026-05-30).
   // course 없는 개인 공부 자료(orphan)는 nav 안 띄움 (의미 없음).
   const siblingMaterials: MaterialListItem[] = detail.course?.id
-    ? await listMaterialsByCourse({ ownerId, courseId: detail.course.id })
+    ? sortByTitle(await listMaterialsByCourse({ ownerId, courseId: detail.course.id }))
     : [];
 
   return (
     <div>
-      <div className="mx-auto w-full max-w-[920px] px-5 pb-24 pt-3 sm:px-8 sm:pb-28 sm:pt-8 md:max-w-[1880px] md:px-6 xl:px-8">
+      <div className="mx-auto w-full max-w-[920px] px-5 pb-24 pt-3 sm:px-8 sm:pb-28 sm:pt-8 md:max-w-[1600px] md:px-6 xl:px-8">
         {/* Phones keep the way back and the sibling materials on one line that scrolls sideways. */}
         <div className="flex items-center gap-2 max-md:-mx-5 max-md:overflow-x-auto max-md:px-5 max-md:[scrollbar-width:none] max-md:sm:-mx-8 max-md:sm:px-8 md:block">
           <BackLink

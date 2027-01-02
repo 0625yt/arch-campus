@@ -208,30 +208,35 @@ export function Gradebook({
   );
 }
 
-/** Decoration for the rows below, which carry the same numbers as text. */
+/** One stone per course, named underneath so colour is not the only way to tell them apart. */
 function GradeStones({ courses }: { courses: CourseListItem[] }) {
   // A row of blank stones says nothing; the row appears with the first grade.
   if (!courses.some((course) => course.grade)) return null;
   return (
-    <div className={styles.stones} aria-hidden>
+    <ul className={styles.stones} aria-label="과목별 성적">
       {courses.map((course) => {
         const points = course.grade ? GRADE_POINTS[course.grade] : undefined;
         return (
-          <span
-            key={course.id}
-            data-empty={points === undefined || undefined}
-            style={
-              {
-                ...archButton(archTone(course.name, course.color)),
-                "--h": points === undefined ? 0.22 : 0.3 + (points / 4.5) * 0.7,
-              } as React.CSSProperties
-            }
-          >
-            {course.grade}
-          </span>
+          <li key={course.id} title={course.name}>
+            <div className={styles.stoneTrack}>
+              <div
+                className={styles.stoneBar}
+                data-empty={points === undefined || undefined}
+                style={
+                  {
+                    ...archButton(archTone(course.name, course.color)),
+                    "--h": points === undefined ? 0.22 : 0.3 + (points / 4.5) * 0.7,
+                  } as React.CSSProperties
+                }
+              >
+                {course.grade}
+              </div>
+            </div>
+            <span className={styles.stoneName}>{course.name}</span>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 }
 

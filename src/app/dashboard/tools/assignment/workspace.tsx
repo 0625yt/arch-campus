@@ -34,6 +34,7 @@ import { clientErrorMessage } from "@/lib/client-error";
 import { useJob } from "@/lib/hooks/use-job";
 import { keyedItems } from "@/lib/keyed-items";
 import type { PresentationOutputT, ReportStructureOutputT } from "@/lib/schemas";
+import { searchText } from "@/lib/search-text";
 import { WIZARD_MATERIAL_LIMIT, WIZARD_NOTES_LIMIT } from "@/lib/wizard-limits";
 import { PresentationResultCard } from "../presentation/wizard";
 import { ReportStructureResultCard } from "../report-structure/wizard";
@@ -786,8 +787,7 @@ export function AssignmentWorkspace({
 
   const visibleMaterials = materials.filter(
     (material) =>
-      library.includes(material.id) ||
-      material.title.toLowerCase().includes(search.trim().toLowerCase()),
+      library.includes(material.id) || searchText(material.title).includes(searchText(search)),
   );
 
   return (

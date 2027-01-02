@@ -82,11 +82,14 @@ export default async function SettingsPage() {
             )}
             <p className={styles.note}>
               {usage.limitReached
-                ? "이번 달 한도를 다 썼어요. "
+                ? "이번 달 한도를 다 썼어요. 매달 1일에 다시 채워져요."
                 : usage.usagePercent !== null
-                  ? `이번 달 한도의 ${Math.round(usage.usagePercent)}%를 썼어요. `
-                  : ""}
-              매달 1일에 다시 채워져요.
+                  ? `이번 달 한도의 ${Math.round(usage.usagePercent)}%를 썼어요. 매달 1일에 다시 채워져요.`
+                  : planUsage
+                    ? "남은 횟수는 아래 요금제 한도에서 볼 수 있어요."
+                    : planLimitsEnforced()
+                      ? "남은 한도를 불러오지 못했어요. 새로고침해서 다시 확인해 주세요."
+                      : "베타 기간에는 요금제의 월 한도를 적용하지 않아요."}
             </p>
             {usage.breakdown.length > 0 && (
               <ul className={styles.rows}>

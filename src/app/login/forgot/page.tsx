@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AuthShell } from "@/components/auth-shell";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { ForgotPanel } from "./forgot-panel";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "비밀번호 찾기" };
 
 export default async function ForgotPage() {
   const user = await getCurrentUser();

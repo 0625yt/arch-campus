@@ -15,6 +15,8 @@ import {
   HOUR_HEIGHT_PX,
   isLongTimedEvent,
   layoutDayEvents,
+  nowPillTop,
+  scrollTopForMinute,
   shortDate,
   TIME_AXIS_WIDTH_DAY,
 } from "./shared/time-grid";
@@ -42,6 +44,9 @@ interface DayViewProps {
   viewMode?: "all" | "timetable";
   onSelectEvent?: (event: EventView, anchorRect: DOMRect) => void;
   onSelectEmpty?: (dateKey: string, minute: number) => void;
+  /** Minute of day to bring into view once, e.g. the start of a just-added event. */
+  scrollToMinute?: number | null;
+  onScrolledToMinute?: () => void;
 }
 
 export function DayView({
@@ -51,6 +56,8 @@ export function DayView({
   viewMode = "all",
   onSelectEvent,
   onSelectEmpty,
+  scrollToMinute,
+  onScrolledToMinute,
 }: DayViewProps) {
   const isDark = useIsDark();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -94,8 +101,15 @@ export function DayView({
     scrolledDate.current = `${dateKey}:${startHour}`;
     // 진입 시 08시로 스크롤 — startHour 보정 후. 보통은 06시 시작이라 약간만 내림.
     const targetHour = startHour === 0 ? 0 : 8;
-    scrollRef.current.scrollTop = Math.max(0, (targetHour - startHour) * HOUR_HEIGHT_PX - 24);
+    scrollRef.current.scrollTop = scrollTopForMinute(targetHour * 60, startHour);
   }, [mounted, dateKey, startHour]);
+
+  // Declared after the entry scroll so it wins when both run on mount.
+  useEffect(() => {
+    if (!mounted || !scrollRef.current || scrollToMinute == null) return;
+    scrollRef.current.scrollTop = scrollTopForMinute(scrollToMinute, startHour);
+    onScrolledToMinute?.();
+  }, [mounted, scrollToMinute, startHour, onScrolledToMinute]);
 
   return (
     <div className="mt-4">
@@ -159,8 +173,6 @@ export function DayView({
           {/* 시간축 — startHour부터, 현재 시각 슬롯엔 빨간 박스 */}
           <div style={{ width: TIME_AXIS_WIDTH_DAY }} className="relative shrink-0 ">
             {Array.from({ length: visibleHours }, (_, i) => startHour + i).map((h) => {
-              const nowInSlot = nowMin >= h * 60 && nowMin < (h + 1) * 60;
-              if (nowInSlot && isToday) return null;
               return (
                 <div
                   key={h}
@@ -177,7 +189,7 @@ export function DayView({
                 aria-hidden
                 className="absolute right-1 -translate-y-1/2 rounded-full bg-action px-1.5 py-[1px] text-[10px] wght-600 tabular-nums text-on-action"
                 style={{
-                  top: (nowMin / 60 - startHour) * HOUR_HEIGHT_PX,
+                  top: nowPillTop(nowMin, startHour),
                   letterSpacing: "-0.006em",
                 }}
               >

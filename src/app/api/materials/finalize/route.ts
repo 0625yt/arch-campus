@@ -210,7 +210,8 @@ export async function POST(
         { status: 404 },
       );
   }
-  const title = (body.title ?? "").trim() || stripExt(body.filename);
+  // macOS file names arrive decomposed (NFD); store NFC so Korean search and sorting match.
+  const title = ((body.title ?? "").trim() || stripExt(body.filename)).normalize("NFC");
   const type: MaterialType = body.type ?? "lecture";
   const summaryScope = type === "exam" ? undefined : body.summaryScope;
   const uploadFingerprint = materialUploadFingerprint({

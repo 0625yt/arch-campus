@@ -30,11 +30,17 @@ const TABS: { id: Kind; label: string; hint: string }[] = [
 export function ImportTabs({
   initialKind,
   existingCourseCount,
+  termCourseCount,
+  termLabel,
+  defaultPeriodSchedule,
   defaultTerm,
   ownerId,
 }: {
   initialKind: Kind;
   existingCourseCount: number;
+  termCourseCount: number;
+  termLabel: string;
+  defaultPeriodSchedule: string;
   defaultTerm: { year: number; term: SemesterTerm } | null;
   ownerId?: string;
 }) {
@@ -81,7 +87,7 @@ export function ImportTabs({
 
   return (
     <>
-      <Header existingCourseCount={existingCourseCount} />
+      <Header termCourseCount={termCourseCount} termLabel={termLabel} />
 
       <div className="mt-6 fade-up fade-up-2 sm:mt-8">
         <div
@@ -116,7 +122,11 @@ export function ImportTabs({
 
       {/* Both stay mounted so a look at the other tab keeps the file, the result and the edits. */}
       <div hidden={kind !== "timetable"}>
-        <TimetableImportFlow defaultTerm={defaultTerm} ownerId={ownerId} />
+        <TimetableImportFlow
+          defaultTerm={defaultTerm}
+          defaultPeriodSchedule={defaultPeriodSchedule}
+          ownerId={ownerId}
+        />
       </div>
       <div hidden={kind !== "syllabus"}>
         <SyllabusImportFlow ownerId={ownerId} />
@@ -178,7 +188,7 @@ function ResetPanel({
   );
 }
 
-function Header({ existingCourseCount }: { existingCourseCount: number }) {
+function Header({ termCourseCount, termLabel }: { termCourseCount: number; termLabel: string }) {
   return (
     <header className="fade-up">
       <BackLink href="/dashboard/calendar" label="일정" />
@@ -186,8 +196,8 @@ function Header({ existingCourseCount }: { existingCourseCount: number }) {
         className="mt-3"
         title="학교 자료 넣기"
         description={
-          existingCourseCount > 0
-            ? `지금 ${existingCourseCount}과목이 있어요. 새 시간표를 올리면 확인한 뒤 이 학기 시간표 전체가 바뀌고, 새 시간표에 없는 과목은 수업 일정이 빠져요.`
+          termCourseCount > 0
+            ? `${termLabel}에 ${termCourseCount}과목이 있어요. 새 시간표를 올리면 확인한 뒤 이 학기 시간표 전체가 바뀌고, 새 시간표에 없는 과목은 수업 일정이 빠져요.`
             : "파일을 올리면 수업 시간과 시험, 과제 날짜를 읽어 와요."
         }
       />
