@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { AccountSection } from "@/app/dashboard/settings/security/account-section";
+import { clearNativeWidget } from "@/lib/native-shell";
 import { clearAccountDataOnDevice } from "@/lib/offline/device";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
@@ -24,6 +25,7 @@ export function ConsentExit({ userEmail, userId }: { userEmail: string | null; u
       return;
     }
     await clearAccountDataOnDevice();
+    await clearNativeWidget();
     window.location.href = "/login";
   }
 

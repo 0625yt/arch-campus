@@ -17,6 +17,7 @@ import { PalPicture } from "@/components/pal/pal-picture";
 import { SearchTrigger } from "@/components/search-trigger";
 import { SoftIndicator, useTappedPath } from "@/components/soft-indicator";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { clearNativeWidget } from "@/lib/native-shell";
 import { clearAccountDataOnDevice } from "@/lib/offline/device";
 import { PAL_SAVED_EVENT, type Pal, parsePal } from "@/lib/pal";
 import { useFresh } from "@/lib/use-fresh";
@@ -305,7 +306,10 @@ export function ProfileMenu() {
             action="/auth/signout"
             method="post"
             className={styles.signout}
-            onSubmit={() => void clearAccountDataOnDevice()}
+            onSubmit={() => {
+              void clearAccountDataOnDevice();
+              void clearNativeWidget();
+            }}
           >
             <button type="submit" className={styles.menuLink}>
               <LogOut aria-hidden size={17} strokeWidth={1.7} />

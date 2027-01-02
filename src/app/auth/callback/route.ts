@@ -26,9 +26,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.redirect(new URL("/login?error=인증+코드가+없어요", url.origin));
   }
 
-  // Started in the desktop app: this page is open in the system browser, but the
-  // PKCE verifier cookie lives in the app window. Hand the code to the app instead
-  // of exchanging it here; without that cookie the code is useless to anyone else.
+  // Started in the desktop app or the native mobile app (both send desktop=1): this page is
+  // open in the system browser, but the PKCE verifier cookie lives in the app window/WebView.
+  // Hand the code to the app instead of exchanging it here; without that cookie the code is
+  // useless to anyone else.
   if (url.searchParams.get("desktop") === "1") return desktopHandoff(code, next);
 
   const supabase = await getServerSupabase();
