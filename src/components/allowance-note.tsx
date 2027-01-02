@@ -16,8 +16,23 @@ let loadedAt = 0;
 let loading: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 
+/** The first moment a shown count stops being true: a month or today's chat cap refills. */
+function nextReset(): number {
+  let soonest = Number.POSITIVE_INFINITY;
+  for (const allowance of Object.values(meters ?? {})) {
+    const at = Date.parse(allowance?.resetsAt ?? "");
+    if (Number.isFinite(at)) soonest = Math.min(soonest, at);
+  }
+  return soonest;
+}
+
+function fresh(): boolean {
+  const now = Date.now();
+  return meters !== null && now - loadedAt < STALE_MS && now < nextReset();
+}
+
 function load(force = false) {
-  if (loading || (!force && meters && Date.now() - loadedAt < STALE_MS)) return;
+  if (loading || (!force && fresh())) return;
   loading = fetch("/api/plan-usage", { cache: "no-store" })
     .then(async (response) => {
       if (!response.ok) return;
@@ -45,12 +60,36 @@ function subscribe(listener: () => void) {
 }
 
 export function useAllowance(meter: PlanMeter): Allowance | null {
-  useEffect(() => load(), []);
-  return useSyncExternalStore(
+  useEffect(() => {
+    load();
+    // A page left open past midnight or the 1st, or while another tab spent some, reads again
+    // when the student comes back to it.
+    const onReturn = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    window.addEventListener("focus", onReturn);
+    document.addEventListener("visibilitychange", onReturn);
+    return () => {
+      window.removeEventListener("focus", onReturn);
+      document.removeEventListener("visibilitychange", onReturn);
+    };
+  }, []);
+  const allowance = useSyncExternalStore(
     subscribe,
     () => meters?.[meter] ?? null,
     () => null,
   );
+  // On screen at the moment it refills: read again then.
+  const resetsAt = allowance ? Date.parse(allowance.resetsAt) : Number.NaN;
+  useEffect(() => {
+    if (!Number.isFinite(resetsAt)) return;
+    const wait = resetsAt - Date.now() + 1000;
+    // setTimeout cannot wait past ~24.8 days; a month reset that far away is caught on return.
+    if (wait > 2 ** 31 - 1) return;
+    const timer = window.setTimeout(() => load(true), Math.max(5000, wait));
+    return () => window.clearTimeout(timer);
+  }, [resetsAt]);
+  return allowance;
 }
 
 export function AllowanceNote({ meter, className }: { meter: PlanMeter; className?: string }) {
