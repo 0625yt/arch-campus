@@ -165,7 +165,7 @@ def main(sources_path, feeds_path):
              and (row["school"], row["campus"]) not in have][:MAX_PAGES]
 
     lock = threading.Lock()
-    budget = {"spent": 0.0, "reserved": 0.0}
+    budget = {"spent": 0.0, "reserved": 0.0, "closed": False}
 
     def read(row):
         try:
@@ -178,7 +178,9 @@ def main(sources_path, feeds_path):
         # so calls already running can never push the total past MAX_COST_USD.
         worst = ((len(PROMPT) + len(text)) * PRICE_IN + MAX_OUTPUT_TOKENS * PRICE_OUT) / 1e6
         with lock:
-            if budget["spent"] + budget["reserved"] + worst > MAX_COST_USD:
+            # Once one page is turned away, no later page may start a call.
+            if budget["closed"] or budget["spent"] + budget["reserved"] + worst > MAX_COST_USD:
+                budget["closed"] = True
                 return row, "budget", [], 0.0, None
             budget["reserved"] += worst
         cost = worst
@@ -204,10 +206,8 @@ def main(sources_path, feeds_path):
                         "url": row["calendar_page"], "events": events, "read_by": MODEL}
                 added.append(feed)
                 print("FEED", json.dumps(feed, ensure_ascii=False), file=sys.stderr)
-            if status == "budget":
-                print(f"cost cap ${MAX_COST_USD} reached; stopping", file=sys.stderr)
-                pool.shutdown(cancel_futures=True)
-                break
+    if budget["closed"]:
+        print(f"cost cap ${MAX_COST_USD} reached; later pages skipped", file=sys.stderr)
     json.dump(feeds + added, open(feeds_path, "w", encoding="utf-8"), ensure_ascii=False)
     print(f"model: {len(pages)} pages, {len(added)} feeds, {sum(len(f['events']) for f in added)} events, "
           f"estimated ${budget['spent']:.3f}", file=sys.stderr)
