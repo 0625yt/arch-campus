@@ -2,6 +2,6 @@
 <resources>
     <color name="arch_widget_bg">#1C1C1E</color>
     <color name="arch_primary">#F5F5F7</color>
-    <color name="arch_secondary">#A1A1A6</color>
-    <color name="arch_accent">#7C98FF</color>
+    <color name="arch_secondary">#AEB4C0</color>
+    <color name="arch_accent">#8FB0FF</color>
 </resources>

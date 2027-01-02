@@ -7,14 +7,15 @@
 ### 위젯 스냅샷 API
 
 - `GET /api/widget/snapshot` — 세션 인증(`tryGetOwnerId`). 로그아웃 상태는 401 JSON, DB 읽기 실패는 503(빈 스냅샷을 주지 않는다). 항상 `cache-control: private, no-store`.
-- 응답은 v1 스냅샷이다: `version`, `generatedAt`, `dateKey`(KST), `termLabel`, `classes`(현재 학기 정규 수업만, 최대 60), `reviewDue`(오늘 KST까지 복습 기한인 카드 수), `deadlines`(수업 제외, 시각이 있는 일정, 14일 안, 가까운 순 최대 3), `exam`(60일 안 가장 가까운 시험).
+- 응답은 v1 스냅샷이다: `version`, `generatedAt`, `dateKey`(KST), `termLabel`, `classes`(현재 학기 정규 수업만, 최대 60), `reviewDue`("오늘 복습" 화면과 같은 `loadDailyReview`의 `total`: 어제 틀린 문제, 비슷한 새 문제, 기한이 된 기억 카드), `reviewQuestion`(오늘 복습의 첫 문제: `topic`과 줄인 문제 글 `text`, 최대 90자. 보기·정답·해설은 절대 담지 않는다. 풀 문제가 없으면 `null`), `deadlines`(수업 제외, 14일 안, 가까운 순 최대 3), `exam`(60일 안 가장 가까운 시험).
 - id·토큰·자료 본문은 담지 않는다. 변환은 순수 함수 `src/lib/widget-snapshot.ts`의 `buildWidgetSnapshot`, 학기는 대시보드와 같은 `inferAcademicTerm`으로 고른다.
-- 종일 일정은 마감 시각이 없어 `deadlines`에서 뺀다.
+- 종일 일정은 그날(KST) 23:59 마감으로 센다.
+- `reviewQuestion`은 v1에 나중에 더한 선택 필드다. 예전 앱은 모르는 키라 무시하고, 새 위젯은 없으면 문제 글 없이 숫자만 보인다. 문제를 못 읽어도(퀴즈 삭제 등) 스냅샷은 그대로 주고 `reviewQuestion`만 `null`이다.
 
 ### 동기화 컴포넌트
 
 - `src/lib/native-shell.ts`: `getNativeShell()`(`window.Capacitor.isNativePlatform()`), `getArchWidget()`(`Capacitor.Plugins.ArchWidget`), `clearNativeWidget()`.
-- `src/components/native-widget-sync.tsx`는 대시보드 레이아웃에 한 번 붙는다. 앱 안에서만 동작하고, 마운트·`visibilitychange`(visible) 때 최대 5분에 한 번 스냅샷을 받아 `ArchWidget.save({ snapshot })`을 부른다. 401이면 `ArchWidget.clear()`. 오류는 조용히 넘긴다.
+- `src/components/native-widget-sync.tsx`는 대시보드 레이아웃에 한 번 붙는다. 앱 안에서만 동작하고, 마운트·`visibilitychange`(visible) 때 최대 5분에 한 번, 그리고 복습 화면(`/dashboard/review…`)에서 다른 화면으로 나갈 때는 바로 스냅샷을 받아 `ArchWidget.save({ snapshot })`을 부른다. 401이면 `ArchWidget.clear()`. 오류는 조용히 넘긴다.
 - 로그아웃 경로(상단 메뉴, 전체 로그아웃, 계정 삭제, 동의 거부, MFA 화면)에서도 `clear()`를 부른다.
 
 ### 구글 로그인(시스템 브라우저 핸드오프)
@@ -46,9 +47,11 @@
 
 - 저장 위치: iOS는 App Group `group.kr.archcampus.app`의 UserDefaults 키 `widgetSnapshot`, Android는 SharedPreferences `arch_widget`의 키 `snapshot`. 저장하면 각각 `WidgetCenter.reloadAllTimelines()`와 AppWidget 갱신을 부른다. 64KB 넘거나 JSON 객체가 아니면 거부한다.
 - "지금·다음 수업"은 위젯이 `classes`와 기기 시계(Asia/Seoul)로 직접 계산한다. 앱을 열지 않아도 한 주 내내 맞는다. 오늘 수업이 끝났으면 다음 수업일(내일·요일)을 보여준다. `reviewDue`는 `dateKey`가 오늘(KST)일 때만 보이고 아니면 "앱을 열어 새로고침". D-day는 `exam.date`와 오늘의 차이(`D-3`, `D-day`). 스냅샷이 없으면 "앱을 열어 시간표를 불러오세요".
-- 디자인: 흰색·그래파이트에 코발트(#2F5BFF) 하나, 왼쪽 세로 색 막대 없음, 수업명은 2줄까지.
-- iOS([ios-widget/](../mobile/ios-widget/ArchWidget/)): systemSmall(수업+강의실), systemMedium(수업 + 오늘 복습 + 가까운 시험 D-day 또는 마감), accessoryRectangular(잠금 화면: 다음 수업 또는 D-day). 타임라인 항목은 오늘의 수업 시작·종료 시각과 자정에 만들고, 자정 뒤 새로 받는다. 탭하면 `archcampus://open/dashboard`.
-- Android(`ArchWidgetSmallProvider` 2x2, `ArchWidgetMediumProvider` 4x2, RemoteViews): 스냅샷 저장 때, `updatePeriodMillis` 30분마다, 그리고 다음 수업 경계(시작·종료·자정)에 `AlarmManager.set`(비정확 알람)으로 갱신한다. 한계: 절전(Doze) 중에는 경계 알람이 몇 분 늦을 수 있고, 30분 주기가 안전망이다. 정확 알람 권한(`SCHEDULE_EXACT_ALARM`)은 심사 부담이라 일부러 쓰지 않았다. 재부팅 직후에는 다음 갱신(최대 30분)까지 이전 화면이 남는다.
+- 디자인(docs/design/SOFT-MOTION.md): 흰 바탕과 글자, 상태 글자만 로고 파랑 #3a69e4(흰 바탕 대비 4.86:1, 어두운 화면은 #8FB0FF). 그림은 "오늘 복습"의 점토 블록 하나뿐이다(`public/clay/blue-due`: 남았을 때, `blue-4`: 다 했을 때). 점, 왼쪽 세로 색 막대, 가운뎃점 메타는 쓰지 않는다. 수업명은 2줄까지.
+- iOS([ios-widget/](../mobile/ios-widget/ArchWidget/))는 위젯 두 개를 한 번들(`ArchWidgetBundle`)로 낸다. 타임라인 항목은 오늘의 수업 시작·종료 시각과 자정에 만들고, 자정 뒤 새로 받는다.
+  - "수업과 마감"(kind `ArchWidget`, 이미 놓인 위젯이 살도록 그대로): systemSmall(수업+강의실), systemMedium(수업 + 오늘 복습 + 가까운 시험 D-day 또는 마감), accessoryRectangular(잠금 화면: 다음 수업 또는 D-day). 탭하면 `archcampus://open/dashboard`.
+  - "오늘 복습"(kind `ArchReviewWidget`): systemSmall(점토 블록 + 남은 수 + 주제), systemMedium(점토 블록 + 남은 수 + 첫 문제 3줄), 잠금 화면 accessoryRectangular("오늘 복습 N문제" + 첫 문제 2줄), accessoryCircular(남은 수), accessoryInline. 탭하면 `archcampus://open/dashboard/review/today`로 바로 푼다. 잠금 화면에서도 문제 글이 보이는 것은 의도다(홈 화면 medium만 `privacySensitive`). 다 했으면 "오늘 복습을 다 했어요", 스냅샷이 다른 날이면 "앱을 열어 새로고침".
+- Android(`ArchWidgetSmallProvider` 2x2, `ArchWidgetMediumProvider` 4x2, `ArchWidgetReviewProvider` 2x2 "오늘 복습": 점토 블록 + 남은 수 + 첫 문제 3줄, 탭하면 복습 화면. RemoteViews). Android 폰에는 잠금 화면 위젯이 없어서 홈 화면 위젯만 있다. 갱신: 스냅샷 저장 때, `updatePeriodMillis` 30분마다, 그리고 다음 수업 경계(시작·종료·자정)에 `AlarmManager.set`(비정확 알람)으로 갱신한다. 한계: 절전(Doze) 중에는 경계 알람이 몇 분 늦을 수 있고, 30분 주기가 안전망이다. 정확 알람 권한(`SCHEDULE_EXACT_ALARM`)은 심사 부담이라 일부러 쓰지 않았다. 재부팅 직후에는 다음 갱신(최대 30분)까지 이전 화면이 남는다.
 
 ## 빌드·배포
 

@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { inferAcademicTerm, type SemesterTerm } from "@/lib/academic";
 import { tryGetOwnerId } from "@/lib/auth";
+import type { DailyReviewBlock } from "@/lib/daily-review";
+import { loadDailyReview } from "@/lib/data/daily-review";
 import { listUpcomingEvents } from "@/lib/data/events";
-import { listReviewQueue } from "@/lib/data/reviews";
+import { getQuizForSolving } from "@/lib/data/quizzes";
 import { getAdminSupabase } from "@/lib/supabase/admin";
 import {
   buildWidgetSnapshot,
-  endOfKstDayIso,
   type WidgetCourseInput,
   widgetTermLabel,
 } from "@/lib/widget-snapshot";
@@ -25,17 +26,18 @@ export async function GET() {
   try {
     const now = new Date();
     const term = inferAcademicTerm(now);
-    const [courses, events, queue] = await Promise.all([
+    const [courses, events, review] = await Promise.all([
       loadSemesterCourses(ownerId, term.year, term.term),
-      listUpcomingEvents({ ownerId, limit: 100, strict: true, excludeClasses: true }),
-      listReviewQueue(ownerId, { strict: true }),
+      listUpcomingEvents({ ownerId, limit: 100, excludeClasses: true }),
+      // Same queue as the "오늘 복습" page, so the widget count matches what the page asks.
+      loadDailyReview(ownerId, { strict: true, now }),
     ]);
-    const endOfToday = Date.parse(endOfKstDayIso(now));
-    const reviewDue = queue.filter((item) => Date.parse(item.dueAt) < endOfToday).length;
+    const reviewQuestion = await firstReviewQuestion(ownerId, review.blocks);
     const snapshot = buildWidgetSnapshot({
       courses,
       events,
-      reviewDue,
+      reviewDue: review.total,
+      reviewQuestion,
       now,
       termLabel: widgetTermLabel(term.year, term.term),
     });
@@ -46,6 +48,33 @@ export async function GET() {
       { status: 503, headers: HEADERS },
     );
   }
+}
+
+/** Maximum quizzes read to find a question to show; a deleted quiz is skipped. */
+const QUESTION_LOOKUPS = 3;
+
+/**
+ * The question the review page would ask first: question text and topic only. A failure here
+ * leaves the question out rather than failing the whole widget.
+ */
+async function firstReviewQuestion(
+  ownerId: string,
+  blocks: DailyReviewBlock[],
+): Promise<{ topic: string; stem: string } | null> {
+  for (const block of blocks.slice(0, QUESTION_LOOKUPS)) {
+    try {
+      const quiz = await getQuizForSolving({
+        ownerId,
+        quizId: block.quizId,
+        onlyQuestionIds: block.questionIds,
+      });
+      const question = quiz?.questions[0];
+      if (question) return { topic: question.topic, stem: question.stem };
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }
 
 async function loadSemesterCourses(

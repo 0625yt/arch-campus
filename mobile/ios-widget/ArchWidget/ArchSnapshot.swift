@@ -18,6 +18,12 @@ struct ArchSnapshot: Codable {
         let kind: String?
     }
 
+    /// First question of today's review: question text only, never choices or answers.
+    struct ReviewQuestion: Codable {
+        let topic: String
+        let text: String
+    }
+
     struct Exam: Codable {
         let title: String
         let date: String // yyyy-MM-dd, KST
@@ -29,6 +35,7 @@ struct ArchSnapshot: Codable {
     let termLabel: String?
     let classes: [ClassItem]
     let reviewDue: Int
+    let reviewQuestion: ReviewQuestion? // added later in v1; older snapshots leave it out
     let deadlines: [Deadline]
     let exam: Exam?
 
@@ -102,6 +109,7 @@ struct ArchState {
 
     let slot: Slot
     let reviewDue: Int? // nil when the snapshot is not from today
+    let reviewQuestion: ArchSnapshot.ReviewQuestion? // nil when none is due or the snapshot is old
     let deadline: ArchSnapshot.Deadline?
     let dDay: String? // "D-3", "D-day"
     let examTitle: String?
@@ -133,6 +141,7 @@ struct ArchState {
         }
 
         let dueNow = snapshot.dateKey == Kst.dateKey(now) ? snapshot.reviewDue : nil
+        let questionNow = (dueNow ?? 0) > 0 ? snapshot.reviewQuestion : nil
 
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -146,7 +155,7 @@ struct ArchState {
             dDay = days == 0 ? "D-day" : "D-\(days)"
             examTitle = exam.title
         }
-        return ArchState(slot: slot, reviewDue: dueNow, deadline: upcoming, dDay: dDay, examTitle: examTitle)
+        return ArchState(slot: slot, reviewDue: dueNow, reviewQuestion: questionNow, deadline: upcoming, dDay: dDay, examTitle: examTitle)
     }
 
     /// Moments today (KST) when the display changes: each class start/end, then midnight.

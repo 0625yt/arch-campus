@@ -10,8 +10,15 @@ export interface WidgetSnapshot {
   termLabel: string | null;
   classes: WidgetClass[];
   reviewDue: number;
+  /** First question of today's review, question text only (never choices or answers). */
+  reviewQuestion: WidgetReviewQuestion | null;
   deadlines: WidgetDeadline[];
   exam: { title: string; date: string } | null;
+}
+
+export interface WidgetReviewQuestion {
+  topic: string;
+  text: string;
 }
 
 export interface WidgetClass {
@@ -44,6 +51,35 @@ export const WIDGET_MAX_CLASSES = 60;
 export const WIDGET_MAX_DEADLINES = 3;
 export const WIDGET_DEADLINE_WINDOW_DAYS = 14;
 export const WIDGET_EXAM_WINDOW_DAYS = 60;
+export const WIDGET_QUESTION_MAX = 90;
+export const WIDGET_TOPIC_MAX = 20;
+
+/**
+ * Question text short enough for a lock-screen widget: math delimiters and markdown marks
+ * dropped, whitespace collapsed, cut at a word with an ellipsis.
+ */
+export function widgetQuestionText(stem: string, max = WIDGET_QUESTION_MAX): string {
+  const plain = stem
+    .replace(/\$\$?|\\[()[\]]/g, "")
+    .replace(/\*\*|__|`|^[#>]+\s*/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const chars = Array.from(plain);
+  if (chars.length <= max) return plain;
+  const cut = chars.slice(0, max - 1).join("");
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+function widgetReviewQuestion(
+  input: { topic: string; stem: string } | null | undefined,
+): WidgetReviewQuestion | null {
+  if (!input) return null;
+  const text = widgetQuestionText(input.stem);
+  if (!text) return null;
+  const topic = widgetQuestionText(input.topic, WIDGET_TOPIC_MAX);
+  return { topic: topic || "오늘 복습", text };
+}
 
 const WEEKDAY_ORDER: Record<Weekday, number> = {
   MON: 0,
@@ -80,6 +116,8 @@ export function buildWidgetSnapshot(input: {
   events: WidgetEventInput[];
   /** Number of review cards due today (KST), already counted by the caller. */
   reviewDue: number;
+  /** First question of today's review, if any. */
+  reviewQuestion?: { topic: string; stem: string } | null;
   now: Date;
   termLabel: string | null;
 }): WidgetSnapshot {
@@ -145,6 +183,7 @@ export function buildWidgetSnapshot(input: {
     termLabel: input.termLabel,
     classes,
     reviewDue: Math.max(0, Math.floor(input.reviewDue)),
+    reviewQuestion: input.reviewDue > 0 ? widgetReviewQuestion(input.reviewQuestion) : null,
     deadlines,
     exam,
   };

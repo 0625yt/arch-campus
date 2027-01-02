@@ -59,6 +59,8 @@ final class ArchWidgetRenderer {
     static final class Snapshot {
         String dateKey = "";
         int reviewDue;
+        String reviewTopic; // first question of today's review; text only, never answers
+        String reviewText;
         final List<ClassItem> classes = new ArrayList<>();
         final List<String> deadlineTitles = new ArrayList<>();
         final List<Instant> deadlineDue = new ArrayList<>();
@@ -72,6 +74,11 @@ final class ArchWidgetRenderer {
                 Snapshot s = new Snapshot();
                 s.dateKey = root.optString("dateKey");
                 s.reviewDue = root.optInt("reviewDue");
+                JSONObject question = root.optJSONObject("reviewQuestion");
+                if (question != null) {
+                    s.reviewTopic = question.optString("topic", null);
+                    s.reviewText = question.optString("text", null);
+                }
                 JSONArray classes = root.optJSONArray("classes");
                 for (int i = 0; classes != null && i < classes.length(); i++) {
                     s.classes.add(new ClassItem(classes.getJSONObject(i)));
@@ -100,6 +107,7 @@ final class ArchWidgetRenderer {
         boolean current;
         String dayLabel; // null = today, otherwise "내일" / "수요일"
         Integer reviewDue; // null when the snapshot is not from today
+        String reviewText; // null when nothing is due or the snapshot is old
         String deadlineTitle;
         String dDay;
         String examTitle;
@@ -141,7 +149,10 @@ final class ArchWidgetRenderer {
             }
         }
 
-        if (s.dateKey.equals(now.toLocalDate().toString())) st.reviewDue = s.reviewDue;
+        if (s.dateKey.equals(now.toLocalDate().toString())) {
+            st.reviewDue = s.reviewDue;
+            if (s.reviewDue > 0 && s.reviewText != null && !s.reviewText.isEmpty()) st.reviewText = s.reviewText;
+        }
 
         Instant nowInstant = now.toInstant();
         for (int i = 0; i < s.deadlineDue.size(); i++) {
@@ -202,13 +213,17 @@ final class ArchWidgetRenderer {
         for (int id : manager.getAppWidgetIds(medium)) {
             manager.updateAppWidget(id, render(context, R.layout.widget_medium, state, true));
         }
+        ComponentName review = new ComponentName(context, ArchWidgetReviewProvider.class);
+        for (int id : manager.getAppWidgetIds(review)) {
+            manager.updateAppWidget(id, renderReview(context, snapshot == null, state));
+        }
         scheduleNext(context, snapshot, now, manager.getAppWidgetIds(small).length
-            + manager.getAppWidgetIds(medium).length > 0);
+            + manager.getAppWidgetIds(medium).length + manager.getAppWidgetIds(review).length > 0);
     }
 
     private static RemoteViews render(Context context, int layout, State st, boolean medium) {
         RemoteViews views = new RemoteViews(context.getPackageName(), layout);
-        views.setOnClickPendingIntent(R.id.widget_root, openAppIntent(context));
+        views.setOnClickPendingIntent(R.id.widget_root, openAppIntent(context, "dashboard", 0));
 
         if (st == null) {
             views.setViewVisibility(R.id.content, View.GONE);
@@ -259,16 +274,34 @@ final class ArchWidgetRenderer {
         return views;
     }
 
+    private static RemoteViews renderReview(Context context, boolean signedOut, State st) {
+        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_review);
+        views.setOnClickPendingIntent(R.id.widget_root, openAppIntent(context, "dashboard/review/today", 2));
+        boolean due = st != null && st.reviewDue != null && st.reviewDue > 0;
+        boolean done = st != null && st.reviewDue != null && st.reviewDue == 0;
+        views.setImageViewResource(R.id.review_clay, done ? R.drawable.arch_review_clay_done : R.drawable.arch_review_clay_due);
+        if (due) {
+            views.setViewVisibility(R.id.review_count, View.VISIBLE);
+            views.setTextViewText(R.id.review_count, String.valueOf(st.reviewDue));
+            views.setTextViewText(R.id.review_text, st.reviewText != null ? st.reviewText : "문제 남았어요");
+        } else {
+            views.setViewVisibility(R.id.review_count, View.GONE);
+            String message = signedOut ? "앱에서 로그인해 주세요" : done ? "오늘 복습을 다 했어요" : "앱을 열어 새로고침";
+            views.setTextViewText(R.id.review_text, message);
+        }
+        return views;
+    }
+
     private static String clock(int minute) {
         return String.format(java.util.Locale.KOREA, "%d:%02d", minute / 60, minute % 60);
     }
 
-    /** Tapping a widget opens the app on the dashboard (handled by MainActivity.onNewIntent). */
-    private static PendingIntent openAppIntent(Context context) {
-        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("archcampus://open/dashboard"));
+    /** Tapping a widget opens the app on `path` (handled by MainActivity.onNewIntent). */
+    private static PendingIntent openAppIntent(Context context, String path, int requestCode) {
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("archcampus://open/" + path));
         intent.setClass(context, MainActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        return PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
     private static void scheduleNext(Context context, Snapshot snapshot, ZonedDateTime now, boolean anyWidget) {

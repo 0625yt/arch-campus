@@ -17,9 +17,9 @@ import { PalPicture } from "@/components/pal/pal-picture";
 import { SearchTrigger } from "@/components/search-trigger";
 import { SoftIndicator, useTappedPath } from "@/components/soft-indicator";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { clearNativeWidget } from "@/lib/native-shell";
 import { PAL_SAVED_EVENT, type Pal, parsePal } from "@/lib/pal";
 import { useFresh } from "@/lib/use-fresh";
-import { clearNativeWidget } from "@/lib/native-shell";
 import { cn } from "@/lib/utils";
 import styles from "./navigation.module.css";
 

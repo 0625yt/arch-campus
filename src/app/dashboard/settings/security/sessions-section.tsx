@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import plain from "@/components/plain.module.css";
-import { studentMessage } from "@/lib/student-error";
 import { clearNativeWidget } from "@/lib/native-shell";
+import { studentMessage } from "@/lib/student-error";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
 /**

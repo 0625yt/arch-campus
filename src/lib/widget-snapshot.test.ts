@@ -4,6 +4,7 @@ import {
   endOfKstDayIso,
   type WidgetCourseInput,
   type WidgetEventInput,
+  widgetQuestionText,
   widgetTermLabel,
 } from "./widget-snapshot";
 
@@ -134,6 +135,7 @@ describe("buildWidgetSnapshot", () => {
         "exam",
         "generatedAt",
         "reviewDue",
+        "reviewQuestion",
         "termLabel",
         "version",
       ].sort(),
@@ -147,5 +149,33 @@ describe("buildWidgetSnapshot", () => {
   it("labels terms", () => {
     expect(widgetTermLabel(2026, "fall")).toBe("2026 2학기");
     expect(widgetTermLabel(2026, "spring")).toBe("2026 1학기");
+  });
+});
+
+describe("review question", () => {
+  it("carries the first question text and topic only while questions are due", () => {
+    const snap = buildWidgetSnapshot({
+      ...base,
+      reviewDue: 3,
+      reviewQuestion: { topic: "교착 상태", stem: "교착   상태의\n네 가지 **조건**은?  $P$" },
+    });
+    expect(snap.reviewQuestion).toEqual({
+      topic: "교착 상태",
+      text: "교착 상태의 네 가지 조건은? P",
+    });
+    expect(
+      buildWidgetSnapshot({ ...base, reviewQuestion: { topic: "t", stem: "아무 문제나 하나" } })
+        .reviewQuestion,
+    ).toBeNull();
+    expect(buildWidgetSnapshot({ ...base, reviewDue: 2 }).reviewQuestion).toBeNull();
+  });
+
+  it("cuts long text at a word with an ellipsis and keeps Hangul whole", () => {
+    const long = "가나다 ".repeat(40);
+    const text = widgetQuestionText(long);
+    expect(Array.from(text).length).toBeLessThanOrEqual(90);
+    expect(text.endsWith("…")).toBe(true);
+    expect(text).not.toMatch(/\s…$/);
+    expect(widgetQuestionText("짧은 문제")).toBe("짧은 문제");
   });
 });
