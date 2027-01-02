@@ -87,23 +87,40 @@ def allowed(url):
     return not matches or max(matches)[1]
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None  # each hop is checked by raw_get before it is requested
+
+
+_opener = urllib.request.build_opener(_NoRedirect)
+
+
 def raw_get(url, data=None, check_robots=True):
-    if not url.startswith("https://") and not url.startswith("http://"):
-        raise ValueError(url)
-    if check_robots and not allowed(url):
-        raise Refused("robots.txt")
+    origin = url
     body = urllib.parse.urlencode(data).encode() if data else None
-    request = urllib.request.Request(url, data=body, headers={"User-Agent": AGENT, "Accept-Language": "ko"})
-    try:
-        with urllib.request.urlopen(request, timeout=30) as response:
-            payload = response.read(MAX_BYTES + 1)
-            if len(payload) > MAX_BYTES:
-                raise ValueError("response too large")
-            return response.status, payload
-    except urllib.error.HTTPError as error:
-        if error.code in (401, 403, 429, 503):
-            raise Refused(f"HTTP {error.code}") from error
-        return error.code, b""
+    for _ in range(5):
+        if not url.startswith(("https://", "http://")):
+            raise ValueError(url)
+        if url != origin and not (same_school(url, origin) or urllib.parse.urlsplit(url).hostname == "calendar.google.com"):
+            raise ValueError(f"redirect to another site: {url}")
+        if check_robots and not allowed(url):
+            raise Refused("robots.txt")
+        request = urllib.request.Request(url, data=body, headers={"User-Agent": AGENT, "Accept-Language": "ko"})
+        try:
+            with _opener.open(request, timeout=30) as response:
+                payload = response.read(MAX_BYTES + 1)
+                if len(payload) > MAX_BYTES:
+                    raise ValueError("response too large")
+                return response.status, payload
+        except urllib.error.HTTPError as error:
+            if error.code in (301, 302, 303, 307, 308) and error.headers.get("Location"):
+                url = urllib.parse.urljoin(url, error.headers["Location"])
+                body = body if error.code in (307, 308) else None
+                continue
+            if error.code in (401, 403, 429, 503):
+                raise Refused(f"HTTP {error.code}") from error
+            return error.code, b""
+    raise ValueError("too many redirects")
 
 
 def get_text(url, data=None):
@@ -259,12 +276,25 @@ def clean(value):
 
 
 def full_dates(value):
+    """Both ends of `2027.03.02 ~ 2027.03.05`, or of `2027.03.02 ~ 03.05` (end year from the start)."""
     dates = []
     for year, month, day in FULL_DATE.findall(value):
         try:
             dates.append(datetime.date(int(year), int(month), int(day)))
         except ValueError:
             return []
+    if len(dates) == 1:
+        parts = re.split(r"\s[~∼〜～–-]\s|[~∼〜～–]", value, maxsplit=1)
+        if len(parts) == 2 and not FULL_DATE.search(parts[1]):
+            end = SHORT_DATE.search(re.sub(r"\([^)]*\)", "", parts[1]))
+            if not end:
+                return []
+            start = dates[0]
+            try:
+                end_date = datetime.date(start.year + int(int(end[1]) < start.month), int(end[1]), int(end[2]))
+            except ValueError:
+                return []
+            dates.append(end_date)
     return dates
 
 
@@ -381,7 +411,7 @@ def read_ics(source, year):
 
 def read_source(source, year):
     """Events of the academic year `year`: March of that year to February of the next."""
-    first, last = datetime.date(year, 3, 1), datetime.date(year + 1, 2, 28)
+    first, after = datetime.date(year, 3, 1), datetime.date(year + 1, 3, 1)
     if source["kind"] == "ics":
         rows = read_ics(source, year)
     else:
@@ -395,7 +425,7 @@ def read_source(source, year):
     events = {}
     for start, end, title in rows:
         title = clean(title)
-        if title and len(title) <= 180 and end >= first and start <= last + datetime.timedelta(days=1):
+        if title and len(title) <= 180 and end >= first and start < after:
             events[(start, end, title)] = {"start": start.isoformat(), "end": end.isoformat(), "title": title}
     return [events[key] for key in sorted(events)]
 

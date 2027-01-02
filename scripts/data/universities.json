@@ -1,2654 +1,2654 @@
 [
-{
-"id": "7d8bdf79e19c7841c613029c",
-"name": "ICT폴리텍대학",
-"campus": "본교",
-"homepage": "https://www.ict.ac.kr"
-},
-{
-"id": "2ba47c83e8f1bc1e9ed11b13",
-"name": "가야대학교(고령)",
-"campus": "제2캠퍼",
-"homepage": "https://www.kaya.ac.kr"
-},
-{
-"id": "4999fa7d51194cd719c6c980",
-"name": "가야대학교(김해)",
-"campus": "본교",
-"homepage": "https://www.kaya.ac.kr"
-},
-{
-"id": "16473a5797ee1a15fe5b329d",
-"name": "가천대학교",
-"campus": "본교",
-"homepage": "https://www.gachon.ac.kr"
-},
-{
-"id": "240ad5dbc2d9793303e3c723",
-"name": "가톨릭관동대학교",
-"campus": "본교",
-"homepage": "https://www.cku.ac.kr"
-},
-{
-"id": "6ee95a78802210b92c90a3c3",
-"name": "가톨릭꽃동네대학교",
-"campus": "본교",
-"homepage": "https://www.kkot.ac.kr"
-},
-{
-"id": "e624c1ba18edadefd7842d9e",
-"name": "가톨릭대학교",
-"campus": "본교",
-"homepage": "https://www.catholic.ac.kr"
-},
-{
-"id": "5136515f8929503ee31d31ca",
-"name": "가톨릭대학교",
-"campus": "제2캠퍼",
-"homepage": "https://www.catholic.ac.kr"
-},
-{
-"id": "edca4458f8e1415696f52ba5",
-"name": "가톨릭대학교",
-"campus": "제3캠퍼",
-"homepage": "https://www.catholic.ac.kr"
-},
-{
-"id": "8accaf1071bc29004dfd6ac8",
-"name": "가톨릭상지대학교",
-"campus": "본교",
-"homepage": "https://www.csj.ac.kr"
-},
-{
-"id": "4e87e9f1669ec56f8168a2d7",
-"name": "감리교신학대학교",
-"campus": "본교",
-"homepage": "https://www.mtu.ac.kr"
-},
-{
-"id": "224f50bff5a0618d874fa4ca",
-"name": "강남대학교",
-"campus": "본교",
-"homepage": "https://www.kangnam.ac.kr"
-},
-{
-"id": "ee789048b423712adeddb592",
-"name": "강동대학교",
-"campus": "본교",
-"homepage": "https://www.gangdong.ac.kr"
-},
-{
-"id": "5d294b854cabe9e73911f167",
-"name": "강릉영동대학교",
-"campus": "본교",
-"homepage": "https://www.gyu.ac.kr"
-},
-{
-"id": "d946a25c48c572de1346dda8",
-"name": "강서대학교",
-"campus": "본교",
-"homepage": "https://gangseo.ac.kr"
-},
-{
-"id": "0e62d8ec5518b8265acf6e3b",
-"name": "강원관광대학교",
-"campus": "본교",
-"homepage": "https://www.kt.ac.kr"
-},
-{
-"id": "426194a77c0f73d138c4aed9",
-"name": "강원대학교",
-"campus": "본교",
-"homepage": "https://www.kangwon.ac.kr"
-},
-{
-"id": "971385a3d16a69e145a08e2d",
-"name": "강원대학교",
-"campus": "제2캠퍼",
-"homepage": "https://www.kangwon.ac.kr"
-},
-{
-"id": "155f92ac3b5be38c80d2f2c2",
-"name": "강원도립대학교",
-"campus": "본교",
-"homepage": "https://www.gw.ac.kr"
-},
-{
-"id": "dd9b7da9401a964868042cc8",
-"name": "거제대학교",
-"campus": "본교",
-"homepage": "https://www.koje.ac.kr"
-},
-{
-"id": "b8d3828cae0c289e8d7ca8c3",
-"name": "건국대학교",
-"campus": "본교",
-"homepage": "https://www.konkuk.ac.kr"
-},
-{
-"id": "9972228e87d2ee33c0eb3d4b",
-"name": "건국대학교(글로컬)",
-"campus": "분교",
-"homepage": "https://www.kku.ac.kr"
-},
-{
-"id": "bc514bcbd7e909e2ecc169ce",
-"name": "건양대학교",
-"campus": "본교",
-"homepage": "https://www.konyang.ac.kr"
-},
-{
-"id": "7498d2e0863503f8ab918012",
-"name": "건양대학교",
-"campus": "제2캠퍼",
-"homepage": "https://www.konyang.ac.kr"
-},
-{
-"id": "e7e42774684019e618d02007",
-"name": "건양사이버대학교",
-"campus": "본교",
-"homepage": "https://www.kycu.ac.kr"
-},
-{
-"id": "37167bce8f8a75f47fdfd860",
-"name": "경기과학기술대학교",
-"campus": "본교",
-"homepage": "https://www.gtec.ac.kr"
-},
-{
-"id": "eb322a9162423fb6b9aba9fb",
-"name": "경기대학교",
-"campus": "본교",
-"homepage": "https://www.kyonggi.ac.kr"
-},
-{
-"id": "cbbf8cb64b3ae716bd5f8b56",
-"name": "경기대학교",
-"campus": "제2캠퍼",
-"homepage": "https://www.kyonggi.ac.kr"
-},
-{
-"id": "016f45da8609f5f9faffcb25",
-"name": "경남과학기술대학교",
-"campus": "본교",
-"homepage": "https://www.gntech.ac.kr"
-},
-{
-"id": "79769769c80a658481e5c000",
-"name": "경남대학교",
-"campus": "본교",
-"homepage": "https://www.kyungnam.ac.kr"
-},
-{
-"id": "d53617bfaddc92782bc707d4",
-"name": "경남도립거창대학",
-"campus": "본교",
-"homepage": "https://www.gc.ac.kr"
-},
-{
-"id": "2917dd252931cf87e13f89b5",
-"name": "경남도립남해대학",
-"campus": "본교",
-"homepage": "https://www.namhae.ac.kr"
-},
-{
-"id": "68d14a012a9b3ffa3814ca2c",
-"name": "경남정보대학교",
-"campus": "본교",
-"homepage": "https://www.kit.ac.kr"
-},
-{
-"id": "7a3de6221faee946fa50d6dd",
-"name": "경동대학교",
-"campus": "본교",
-"homepage": "https://www.kduniv.ac.kr"
-},
-{
-"id": "b1039433234739a8fb4e356d",
-"name": "경동대학교",
-"campus": "제2캠퍼",
-"homepage": "https://www.kduniv.ac.kr"
-},
-{
-"id": "4ce294bc0fcffc87161dca50",
-"name": "경동대학교",
-"campus": "제3캠퍼",
-"homepage": "https://www.kduniv.ac.kr"
-},
-{
-"id": "97265affd6e2226e5dab29e7",
-"name": "경동대학교",
-"campus": "제4캠퍼",
-"homepage": "https://www.kduniv.ac.kr"
-},
-{
-"id": "acb02155edabc0bdd866608b",
-"name": "경민대학교",
-"campus": "본교",
-"homepage": "https://www.kyungmin.ac.kr"
-},
-{
-"id": "4bd3e68ee234a47e02a246cd",
-"name": "경복대학교",
-"campus": "본교",
-"homepage": "https://www.kbu.ac.kr"
-},
-{
-"id": "ec640392ed56a154258cb521",
-"name": "경북과학대학교",
-"campus": "본교",
-"homepage": "https://www.kbsu.ac.kr"
-},
-{
-"id": "06a8a328b96f8cd7ece3b995",
-"name": "경북대학교",
-"campus": "본교",
-"homepage": "https://www.knu.ac.kr"
-},
-{
-"id": "14304cc5048b226883191444",
-"name": "경북도립대학교",
-"campus": "본교",
-"homepage": "https://www.gpc.ac.kr"
-},
-{
-"id": "9108c4a44bf4b1d977ce2dba",
-"name": "경북보건대학교",
-"campus": "본교",
-"homepage": "https://www.gch.ac.kr"
-},
-{
-"id": "d064149a2b09bb8b002e09b5",
-"name": "경북전문대학교",
-"campus": "본교",
-"homepage": "https://www.kbc.ac.kr"
-},
-{
-"id": "d5d12c463b34d6a9def0a916",
-"name": "경상국립대학교",
-"campus": "본교",
-"homepage": "https://www.gnu.ac.kr"
-},
-{
-"id": "979fe4df7b11c45533c74398",
-"name": "경성대학교",
-"campus": "본교",
-"homepage": "https://www.ks.ac.kr"
-},
-{
-"id": "faf547a4feb4af7f1acd44ba",
-"name": "경운대학교",
-"campus": "본교",
-"homepage": "https://www.ikw.ac.kr"
-},
-{
-"id": "3f4ca1eaf7e7fbea1413f312",
-"name": "경운대학교(산업대)",
-"campus": "본교",
-"homepage": "https://www.ikw.ac.kr"
-},
-{
-"id": "1073b2640e0da2ed1a5e698f",
-"name": "경인교육대학교",
-"campus": "본교",
-"homepage": "https://www.ginue.ac.kr"
-},
-{
-"id": "1ebcabd4b1afb30d878876c1",
-"name": "경인교육대학교",
-"campus": "제2캠퍼",
-"homepage": "https://www.ginue.ac.kr"
-},
-{
-"id": "18707439ef58e2bbd4960515",
-"name": "경인여자대학교",
-"campus": "본교",
-"homepage": "https://www.kiwu.ac.kr"
-},
-{
-"id": "6f88b7d138d84f415e78ea56",
-"name": "경일대학교",
-"campus": "본교",
-"homepage": "https://www.kiu.ac.kr"
-},
-{
-"id": "2284a9d26f7482f9dfb44d69",
-"name": "경희대학교",
-"campus": "본교",
-"homepage": "https://www.khu.ac.kr"
-},
-{
-"id": "c44cdc118833ad54157dcaf4",
-"name": "경희사이버대학교",
-"campus": "본교",
-"homepage": "https://www.khcu.ac.kr"
-},
-{
-"id": "970984fb7e7b611e4ffa7608",
-"name": "계명대학교",
-"campus": "본교",
-"homepage": "https://www.kmu.ac.kr"
-},
-{
-"id": "ad351debe8dd5500d5ce3d5e",
-"name": "계명문화대학교",
-"campus": "본교",
-"homepage": "https://www.kmcu.ac.kr"
-},
-{
-"id": "d0ed0a8494a039db4efba963",
-"name": "계원예술대학교",
-"campus": "본교",
-"homepage": "https://www.kaywon.ac.kr"
-},
-{
-"id": "e7297f8e3b3e7386b92763f3",
-"name": "고려대학교",
-"campus": "본교",
-"homepage": "https://www.korea.ac.kr"
-},
-{
-"id": "ed54d4bb69de1b8ce5650f21",
-"name": "고려대학교(세종)",
-"campus": "분교",
-"homepage": "https://sejong.korea.ac.kr"
-},
-{
-"id": "5d5502aadbcbe840ae4870f3",
-"name": "고려사이버대학교",
-"campus": "본교",
-"homepage": "https://www.koreacu.ac.kr"
-},
-{
-"id": "02e9be65989165f5cbcf99a8",
-"name": "고신대학교",
-"campus": "본교",
-"homepage": "https://www.kosin.ac.kr"
-},
-{
-"id": "e56dc5b7ccdf4a07d762e1fd",
-"name": "공주교육대학교",
-"campus": "본교",
-"homepage": "https://www.gjue.ac.kr"
-},
-{
-"id": "c45eab78cb4de9a2190c1a94",
-"name": "광신대학교",
-"campus": "본교",
-"homepage": "https://www.kwangshin.ac.kr"
-},
-{
-"id": "a1388b75ec262082723e99ed",
-"name": "광양보건대학교",
-"campus": "본교",
-"homepage": "https://www.gy.ac.kr"
-},
-{
-"id": "f74a9c4bac79edda68f4d606",
-"name": "광운대학교",
-"campus": "본교",
-"homepage": "https://www.kw.ac.kr"
-},
-{
-"id": "5dcdc44f09be9bcd74d56fc9",
-"name": "광주가톨릭대학교",
-"campus": "본교",
-"homepage": "https://www.gjc.ac.kr"
-},
-{
-"id": "ad4c5e1186b1a187554eede9",
-"name": "광주과학기술원",
-"campus": "본교",
-"homepage": "https://www.gist.ac.kr"
-},
-{
-"id": "47aca50581c9eb73410ff1f9",
-"name": "광주교육대학교",
-"campus": "본교",
-"homepage": "https://www.gnue.ac.kr"
-},
-{
-"id": "c8cde36fa706f530185dc139",
-"name": "광주대학교",
-"campus": "본교",
-"homepage": "https://www.gwangju.ac.kr"
-},
-{
-"id": "c985a03c8e0bdb2fc204aae8",
-"name": "광주보건대학교",
-"campus": "본교",
-"homepage": "https://www.ghu.ac.kr"
-},
-{
-"id": "9f6af012c5223c538abcebc0",
-"name": "광주여자대학교",
-"campus": "본교",
-"homepage": "https://www.kwu.ac.kr"
-},
-{
-"id": "83d0f6d9ff44b7fc1c50944a",
-"name": "구미대학교",
-"campus": "본교",
-"homepage": "https://www.gumi.ac.kr"
-},
-{
-"id": "0451da80f22842830c4350e9",
-"name": "구세군사관학교",
-"campus": "본교",
-"homepage": null
-},
-{
-"id": "02c1f78c8b85b45d1a8348f8",
-"name": "국립강릉원주대학교",
-"campus": "본교",
-"homepage": "https://www.gwnu.ac.kr"
-},
-{
-"id": "8572adbb6c167da513fc210e",
-"name": "국립강릉원주대학교",
-"campus": "제2캠퍼",
-"homepage": "https://www.gwnu.ac.kr"
-},
-{
-"id": "9d0116bf5756d11f02ee6a1b",
-"name": "국립경국대학교",
-"campus": "본교",
-"homepage": "https://www.andong.ac.kr"
-},
-{
-"id": "60082eaf0f3bb4e80577101f",
-"name": "국립공주대학교",
-"campus": "본교",
-"homepage": "https://www.kongju.ac.kr"
-},
-{
-"id": "79c4461e8d3e60ca2297e009",
-"name": "국립군산대학교",
-"campus": "본교",
-"homepage": "https://www.kunsan.ac.kr"
-},
-{
-"id": "78a89dd380c2d2b0f19a3895",
-"name": "국립금오공과대학교",
-"campus": "본교",
-"homepage": "https://www.kumoh.ac.kr"
-},
-{
-"id": "106fd04525d064b8b4fb1bf5",
-"name": "국립목포대학교",
-"campus": "본교",
-"homepage": "https://www.mokpo.ac.kr"
-},
-{
-"id": "aa7e6b8086f6b216a8962f7f",
-"name": "국립목포해양대학교",
-"campus": "본교",
-"homepage": "https://www.mmu.ac.kr"
-},
-{
-"id": "9ec293063e59c0454a2bdf26",
-"name": "국립부경대학교",
-"campus": "본교",
-"homepage": "https://www.pknu.ac.kr"
-},
-{
-"id": "4a51c8b1fe87c632dce1c0cb",
-"name": "국립순천대학교",
-"campus": "본교",
-"homepage": "https://www.scnu.ac.kr"
-},
-{
-"id": "68d8df0880ac98b5332b23df",
-"name": "국립창원대학교",
-"campus": "본교",
-"homepage": "https://www.changwon.ac.kr"
-},
-{
-"id": "599c7dc01e1e154def7bec6d",
-"name": "국립창원대학교(거창캠퍼스)",
-"campus": "제2캠퍼",
-"homepage": "https://www.changwon.ac.kr"
-},
-{
-"id": "3b21070fa5ad072c02109946",
-"name": "국립창원대학교(남해캠퍼스)",
-"campus": "제3캠퍼",
-"homepage": "https://www.changwon.ac.kr"
-},
-{
-"id": "aa732fdb5bd12c5bb64fbf34",
-"name": "국립한국교통대학교",
-"campus": "본교",
-"homepage": "https://www.ut.ac.kr"
-},
-{
-"id": "f372322142d99b9e2b56d531",
-"name": "국립한국해양대학교",
-"campus": "본교",
-"homepage": "https://www.kmou.ac.kr"
-},
-{
-"id": "0b563c95027db9e6fd5b2e7f",
-"name": "국립한밭대학교",
-"campus": "본교",
-"homepage": "https://www.hanbat.ac.kr"
-},
-{
-"id": "e82c19c545e4cd404ef99be3",
-"name": "국민대학교",
-"campus": "본교",
-"homepage": "https://www.kookmin.ac.kr"
-},
-{
-"id": "357829be8199758d72f93df5",
-"name": "국제대학교",
-"campus": "본교",
-"homepage": "https://www.kookje.ac.kr"
-},
-{
-"id": "ffb35f496c3ab1c41c1e3d98",
-"name": "국제사이버대학교",
-"campus": "본교",
-"homepage": "https://www.gjcu.ac.kr"
-},
-{
-"id": "c99240066bd172ce434c5b54",
-"name": "군산간호대학교",
-"campus": "본교",
-"homepage": "https://www.kcn.ac.kr"
-},
-{
-"id": "042f0f9dc3843fa2b89ce8a0",
-"name": "군장대학교",
-"campus": "본교",
-"homepage": "https://www.kunjang.ac.kr"
-},
-{
-"id": "ac45d27257fff6216d31b5aa",
-"name": "극동대학교",
-"campus": "본교",
-"homepage": "https://www.kdu.ac.kr"
-},
-{
-"id": "e7564ae4db6ef96b2b4720a1",
-"name": "글로벌사이버대학교",
-"campus": "본교",
-"homepage": "https://www.global.ac.kr"
-},
-{
-"id": "6d09d2d35aeed14f42b8b5b6",
-"name": "금강대학교",
-"campus": "본교",
-"homepage": "https://www.ggu.ac.kr"
-},
-{
-"id": "c27d88b78f2eef94dc63f3f2",
-"name": "기독간호대학교",
-"campus": "본교",
-"homepage": "https://ccn.ac.kr"
-},
-{
-"id": "4b78117f555854b96da0df9c",
-"name": "김천대학교",
-"campus": "본교",
-"homepage": "https://www.gimcheon.ac.kr"
-},
-{
-"id": "7af38f8c000f71112314bfcc",
-"name": "김포대학교",
-"campus": "본교",
-"homepage": "https://ukp.ac.kr"
-},
-{
-"id": "5b04b12bd32412bd928d18da",
-"name": "김해대학교",
-"campus": "본교",
-"homepage": "https://www.gimhae.ac.kr"
-},
-{
-"id": "6b44e146d89700da149f43bd",
-"name": "나사렛대학교",
-"campus": "본교",
-"homepage": "https://www.kornu.ac.kr"
-},
-{
-"id": "9310f4357ec9b69872d74dce",
-"name": "나주대학교",
-"campus": "본교",
-"homepage": "https://www.naju.ac.kr"
-},
-{
-"id": "41e04d1be9fdb9fb35d88547",
-"name": "남부대학교",
-"campus": "본교",
-"homepage": "https://www.nambu.ac.kr"
-},
-{
-"id": "2652eb8c0f342a34d3aa8cd1",
-"name": "남서울대학교",
-"campus": "본교",
-"homepage": "https://www.nsu.ac.kr/"
-},
-{
-"id": "7d2f0169b89e266a91376f37",
-"name": "남서울대학교(산업대)",
-"campus": "본교",
-"homepage": "https://www.nsu.ac.kr"
-},
-{
-"id": "1de6172266e21e4046317079",
-"name": "농협대학교",
-"campus": "본교",
-"homepage": "https://www.nonghyup.ac.kr"
-},
-{
-"id": "bef02684bebcc363cdc24894",
-"name": "단국대학교",
-"campus": "본교",
-"homepage": "https://www.dankook.ac.kr"
-},
-{
-"id": "c3f7d4891c2b529a2d149f00",
-"name": "단국대학교",
-"campus": "제2캠퍼",
-"homepage": "https://www.dankook.ac.kr"
-},
-{
-"id": "11a658afa00e0ab3d48572cb",
-"name": "대경대학교",
-"campus": "본교",
-"homepage": "https://www.tk.ac.kr"
-},
-{
-"id": "bd2f75aec6eced84b2a67246",
-"name": "대구가톨릭대학교",
-"campus": "본교",
-"homepage": "https://www.cu.ac.kr"
-},
-{
-"id": "680f3ecd08606873147230b3",
-"name": "대구경북과학기술원",
-"campus": "본교",
-"homepage": "https://www.dgist.ac.kr"
-},
-{
-"id": "acb32db945e0dfc60645dcf6",
-"name": "대구공업대학교",
-"campus": "본교",
-"homepage": "https://www.ttc.ac.kr"
-},
-{
-"id": "599bf221216f4256270f3924",
-"name": "대구과학대학교",
-"campus": "본교",
-"homepage": "https://www.tsu.ac.kr"
-},
-{
-"id": "d5506d8c40656e2661aaac23",
-"name": "대구교육대학교",
-"campus": "본교",
-"homepage": "https://www.dnue.ac.kr"
-},
-{
-"id": "057d4f73a50f6c28581c86fa",
-"name": "대구대학교",
-"campus": "본교",
-"homepage": "https://www.daegu.ac.kr"
-},
-{
-"id": "b6088525dbc3183f739e8e8d",
-"name": "대구미래대학교",
-"campus": "본교",
-"homepage": null
-},
-{
-"id": "87cec07ea7e12801ecf08158",
-"name": "대구보건대학교",
-"campus": "본교",
-"homepage": "https://www.dhc.ac.kr"
-},
-{
-"id": "1dfda28a8334063eb10502dd",
-"name": "대구사이버대학교",
-"campus": "본교",
-"homepage": "https://www.dcu.ac.kr"
-},
-{
-"id": "c2773ab82cdabcea781b3ce1",
-"name": "대구예술대학교",
-"campus": "본교",
-"homepage": "https://www.dgau.ac.kr"
-},
-{
-"id": "8c72ca01e4232335f3cd510f",
-"name": "대구외국어대학교",
-"campus": "본교",
-"homepage": null
-},
-{
-"id": "b60b814af78e660dcc5650b8",
-"name": "대구한의대학교",
-"campus": "본교",
-"homepage": "https://www.dhu.ac.kr"
-},
-{
-"id": "0345ec9de1c9c37772a67690",
-"name": "대덕대학교",
-"campus": "본교",
-"homepage": "https://www.ddu.ac.kr"
-},
-{
-"id": "7bbad68bd1d1efe353ae6486",
-"name": "대동대학교",
-"campus": "본교",
-"homepage": "https://www.daedong.ac.kr"
-},
-{
-"id": "b5874207e9c101ad63eb419c",
-"name": "대림대학교",
-"campus": "본교",
-"homepage": "https://www.daelim.ac.kr"
-},
-{
-"id": "902526be667191d586a3d3f8",
-"name": "대신대학교",
-"campus": "본교",
-"homepage": "https://www.daeshin.ac.kr"
-},
-{
-"id": "851a122abe4d319ed9b95630",
-"name": "대원대학교",
-"campus": "본교",
-"homepage": "https://www.daewon.ac.kr"
-},
-{
-"id": "6cf6bf72f73fa5beb3f4e28a",
-"name": "대전가톨릭대학교",
-"campus": "본교",
-"homepage": "https://www.dcatholic.ac.kr"
-},
-{
-"id": "7e7cd8f6530c7698c01f443c",
-"name": "대전과학기술대학교",
-"campus": "본교",
-"homepage": "https://www.dst.ac.kr"
-},
-{
-"id": "a55c150f2e8a7378a9751d42",
-"name": "대전대학교",
-"campus": "본교",
-"homepage": "https://www.dju.ac.kr"
-},
-{
-"id": "3eda6fb0a4a286322cb11192",
-"name": "대전보건대학교",
-"campus": "본교",
-"homepage": "https://www.hit.ac.kr"
-},
-{
-"id": "7f336587692540daae6aad29",
-"name": "대전신학대학교",
-"campus": "본교",
-"homepage": "https://www.daejeon.ac.kr"
-},
-{
-"id": "7094311b31f41873bb67ca00",
-"name": "대진대학교",
-"campus": "본교",
-"homepage": "https://www.daejin.ac.kr"
-},
-{
-"id": "bee533105ca5c115329f937a",
-"name": "덕성여자대학교",
-"campus": "본교",
-"homepage": "https://www.duksung.ac.kr"
-},
-{
-"id": "c5a2263af6c1fff2ec9ecffe",
-"name": "동강대학교",
-"campus": "본교",
-"homepage": "https://www.dkc.ac.kr"
-},
-{
-"id": "f1ed9b7a4d6cb665f7e496c6",
-"name": "동국대학교",
-"campus": "본교",
-"homepage": "https://www.dongguk.edu"
-},
-{
-"id": "1279ec8b24aa14ae7a8d37b5",
-"name": "동국대학교(WISE)",
-"campus": "분교",
-"homepage": "https://wise.dongguk.ac.kr"
-},
-{
-"id": "af4e75e63e59bfca053afdb6",
-"name": "동남보건대학교",
-"campus": "본교",
-"homepage": "https://www.dongnam.ac.kr"
-},
-{
-"id": "f249fece0ce2e6017fdffe52",
-"name": "동덕여자대학교",
-"campus": "본교",
-"homepage": "https://www.dongduk.ac.kr"
-},
-{
-"id": "41729b26b435d490744a9712",
-"name": "동명대학교",
-"campus": "본교",
-"homepage": "https://www.tu.ac.kr"
-},
-{
-"id": "06765b13009529a4c537641d",
-"name": "동부산대학교",
-"campus": "본교",
-"homepage": null
-},
-{
-"id": "7a3107bf2c604ffa7e44df82",
-"name": "동서대학교",
-"campus": "본교",
-"homepage": "https://www.dongseo.ac.kr"
-},
-{
-"id": "ebfeee347c2161b2ab7acd2a",
-"name": "동서울대학교",
-"campus": "본교",
-"homepage": "https://www.du.ac.kr"
-},
-{
-"id": "9fd26f5cd553119e337bc1d6",
-"name": "동신대학교",
-"campus": "본교",
-"homepage": "https://www.dsu.ac.kr"
-},
-{
-"id": "c6a3a61845d8787efb637a16",
-"name": "동아대학교",
-"campus": "본교",
-"homepage": "https://www.donga.ac.kr"
-},
-{
-"id": "a06ca9a16fa28e4ade9a460d",
-"name": "동아방송예술대학교",
-"campus": "본교",
-"homepage": "https://www.dima.ac.kr"
-},
-{
-"id": "5f55b60e9fe5abd649ce29c6",
-"name": "동아보건대학교",
-"campus": "본교",
-"homepage": "https://www.duh.ac.kr"
-},
-{
-"id": "d7d35f6135b9f259bbbc0151",
-"name": "동양대학교",
-"campus": "본교",
-"homepage": "https://www.dyu.ac.kr"
-},
-{
-"id": "83d1f242c8a14ba9ec5a47cb",
-"name": "동양미래대학교",
-"campus": "본교",
-"homepage": "https://www.dongyang.ac.kr/"
-},
-{
-"id": "9304973252d8c4f9b0c1f482",
-"name": "동우대학",
-"campus": "본교",
-"homepage": null
-},
-{
-"id": "f492bbdb3a1be71643d6a90c",
-"name": "동원과학기술대학교",
-"campus": "본교",
-"homepage": "https://www.dist.ac.kr"
-},
-{
-"id": "0975cc5d5f3ad7837c27fb09",
-"name": "동원대학교",
-"campus": "본교",
-"homepage": "https://www.tw.ac.kr"
-},
-{
-"id": "5505131ba95be3433315c296",
-"name": "동의과학대학교",
-"campus": "본교",
-"homepage": "https://www.dit.ac.kr"
-},
-{
-"id": "7d9d578dffe397a8f75164fc",
-"name": "동의대학교",
-"campus": "본교",
-"homepage": "https://www.deu.ac.kr"
-},
-{
-"id": "d75bd60a8c39984ca87df77c",
-"name": "두원공과대학교",
-"campus": "본교",
-"homepage": "https://www.doowon.ac.kr"
-},
-{
-"id": "7b7d8c92d45a761104375901",
-"name": "디지털서울문화예술대학교",
-"campus": "본교",
-"homepage": "https://www.scau.ac.kr"
-},
-{
-"id": "b9a1bc1a0ab7176206a72d13",
-"name": "루터대학교",
-"campus": "본교",
-"homepage": "https://www.ltu.ac.kr"
-},
-{
-"id": "d4f9e50f8803af175ddb5029",
-"name": "마산대학교",
-"campus": "본교",
-"homepage": "https://www.masan.ac.kr"
-},
-{
-"id": "f3574c42a3d890c0bba60351",
-"name": "명지대학교",
-"campus": "본교",
-"homepage": "https://www.mju.ac.kr"
-},
-{
-"id": "12be591e93fadcb952efb9ae",
-"name": "명지대학교",
-"campus": "제2캠퍼",
-"homepage": "https://www.mju.ac.kr"
-},
-{
-"id": "673c964d0228fa97bd7241f9",
-"name": "명지전문대학",
-"campus": "본교",
-"homepage": "https://www.mjc.ac.kr"
-},
-{
-"id": "34a6e71e40743cc65fd67dc5",
-"name": "목원대학교",
-"campus": "본교",
-"homepage": "https://www.mokwon.ac.kr"
-},
-{
-"id": "3aa3e0b37f51f0876611f4b6",
-"name": "목포가톨릭대학교",
-"campus": "본교",
-"homepage": "https://www.mcu.ac.kr"
-},
-{
-"id": "2b06f6172a567c822df468ef",
-"name": "목포과학대학교",
-"campus": "본교",
-"homepage": "https://www.msu.ac.kr"
-},
-{
-"id": "63b6e9f27e09de79621396fd",
-"name": "문경대학교",
-"campus": "본교",
-"homepage": "https://www.mkc.ac.kr"
-},
-{
-"id": "48c2ead3e0f4fa2c63d5ebab",
-"name": "배재대학교",
-"campus": "본교",
-"homepage": "https://www.pcu.ac.kr"
-},
-{
-"id": "fac24ad8c72634228d487ec5",
-"name": "배화여자대학교",
-"campus": "본교",
-"homepage": "https://www.baewha.ac.kr"
-},
-{
-"id": "38371aba9179a9f03cb25f83",
-"name": "백석대학교",
-"campus": "본교",
-"homepage": "https://www.bu.ac.kr"
-},
-{
-"id": "2f1a62de3801245776202943",
-"name": "백석문화대학교",
-"campus": "본교",
-"homepage": "https://www.bscu.ac.kr"
-},
-{
-"id": "3fe60f1f6a942dba9f7dc8de",
-"name": "백제예술대학교",
-"campus": "본교",
-"homepage": "https://www.paekche.ac.kr"
-},
-{
-"id": "732bc960d19110fa7a6906ff",
-"name": "부산가톨릭대학교",
-"campus": "본교",
-"homepage": "https://www.cup.ac.kr"
-},
-{
-"id": "c534798ad49eb78c04a2ccb6",
-"name": "부산경상대학교",
-"campus": "본교",
-"homepage": "https://www.bsks.ac.kr"
-},
-{
-"id": "024c0b9ce0168a08097ee12f",
-"name": "부산과학기술대학교",
-"campus": "본교",
-"homepage": "https://bist.ac.kr"
-},
-{
-"id": "399d4050a8857f15c809ae7a",
-"name": "부산교육대학교",
-"campus": "본교",
-"homepage": "https://www.bnue.ac.kr"
-},
-{
-"id": "9a431ac77e32eb00da9558b0",
-"name": "부산대학교",
-"campus": "본교",
-"homepage": "https://www.pusan.ac.kr"
-},
-{
-"id": "1d2af3d94d4856e1b24a9dde",
-"name": "부산디지털대학교",
-"campus": "본교",
-"homepage": "https://www.bdu.ac.kr"
-},
-{
-"id": "ba778471367eb7a76e3f9a93",
-"name": "부산보건대학교",
-"campus": "본교",
-"homepage": "https://www.bhu.ac.kr/"
-},
-{
-"id": "c6d9dc84f73fef6ed8d57315",
-"name": "부산여자대학교",
-"campus": "본교",
-"homepage": "https://www.bwc.ac.kr"
-},
-{
-"id": "f54fb56dd9510dd67b348ed1",
-"name": "부산예술대학교",
-"campus": "본교",
-"homepage": "https://www.busanarts.ac.kr"
-},
-{
-"id": "e2ed254358c8515dcc36da1c",
-"name": "부산외국어대학교",
-"campus": "본교",
-"homepage": "https://www.bufs.ac.kr"
-},
-{
-"id": "f08898804e251aa76534cef4",
-"name": "부산장신대학교",
-"campus": "본교",
-"homepage": "https://www.bpu.ac.kr"
-},
-{
-"id": "82480ebf89b1e14738ee6067",
-"name": "부천대학교",
-"campus": "본교",
-"homepage": "https://www.bc.ac.kr"
-},
-{
-"id": "1cdc8fa3b9f6134cb29c2ecf",
-"name": "사이버한국외국어대학교",
-"campus": "본교",
-"homepage": "https://www.cufs.ac.kr"
-},
-{
-"id": "2c9bcf5ec7b3d270201aa5fe",
-"name": "삼육대학교",
-"campus": "본교",
-"homepage": "https://www.syu.ac.kr"
-},
-{
-"id": "2c32512fb9daa4022ae50d8f",
-"name": "삼육보건대학교",
-"campus": "본교",
-"homepage": "https://www.shu.ac.kr"
-},
-{
-"id": "23136c498728f4bd4a96e4e2",
-"name": "상명대학교",
-"campus": "본교",
-"homepage": "https://www.smu.ac.kr"
-},
-{
-"id": "0427d642b980de850107b184",
-"name": "상명대학교",
-"campus": "제2캠퍼",
-"homepage": "https://www.smuc.ac.kr"
-},
-{
-"id": "8fcc4459ff4e29357ada09ff",
-"name": "상지대학교",
-"campus": "본교",
-"homepage": "https://www.sangji.ac.kr"
-},
-{
-"id": "dba03465fa018d5e9584498c",
-"name": "상지영서대학교",
-"campus": "본교",
-"homepage": null
-},
-{
-"id": "65da3f0ff91efade0ae9e28c",
-"name": "서강대학교",
-"campus": "본교",
-"homepage": "https://www.sogang.ac.kr"
-},
-{
-"id": "9d13655f7a3555cd9f9952a1",
-"name": "서경대학교",
-"campus": "본교",
-"homepage": "https://www.skuniv.ac.kr"
-},
-{
-"id": "523ee78d6a056141eb713068",
-"name": "서남대학교",
-"campus": "본교",
-"homepage": "https://www.seonam.ac.kr"
-},
-{
-"id": "b2ca87442c6c85aaf06bb687",
-"name": "서남대학교",
-"campus": "제2캠퍼",
-"homepage": null
-},
-{
-"id": "ca96fda75ee4f82b373dda80",
-"name": "서라벌대학교",
-"campus": "본교",
-"homepage": null
-},
-{
-"id": "6845c3493f4768daf0faeba9",
-"name": "서영대학교",
-"campus": "본교",
-"homepage": "https://www.seoyeong.ac.kr"
-},
-{
-"id": "9727795d1b825de26bba3caa",
-"name": "서울과학기술대학교",
-"campus": "본교",
-"homepage": "https://www.seoultech.ac.kr"
-},
-{
-"id": "95eab7bd3a8cfff6eb8db3e4",
-"name": "서울교육대학교",
-"campus": "본교",
-"homepage": "https://www.snue.ac.kr"
-},
-{
-"id": "567411ec214b05018996a07f",
-"name": "서울기독대학교",
-"campus": "본교",
-"homepage": "https://www.scu.ac.kr"
-},
-{
-"id": "d846da43995eb39b9bd1ad88",
-"name": "서울대학교",
-"campus": "본교",
-"homepage": "https://www.snu.ac.kr"
-},
-{
-"id": "638ee627a06e7f2f3c7303dc",
-"name": "서울디지털대학교",
-"campus": "본교",
-"homepage": "https://www.sdu.ac.kr"
-},
-{
-"id": "ec3ac97b0ae828d5988aecb6",
-"name": "서울사이버대학교",
-"campus": "본교",
-"homepage": "https://www.iscu.ac.kr"
-},
-{
-"id": "3b27116c0e0d1397a3d79887",
-"name": "서울시립대학교",
-"campus": "본교",
-"homepage": "https://www.uos.ac.kr"
-},
-{
-"id": "c2ca0d4fa7a97028f5d94c00",
-"name": "서울신학대학교",
-"campus": "본교",
-"homepage": "https://www.stu.ac.kr"
-},
-{
-"id": "ef8606943d89275ac0df90e5",
-"name": "서울여자간호대학교",
-"campus": "본교",
-"homepage": "https://www.snjc.ac.kr"
-},
-{
-"id": "53c39bcf86152402e62c6dce",
-"name": "서울여자대학교",
-"campus": "본교",
-"homepage": "https://www.swu.ac.kr"
-},
-{
-"id": "28af0340a090083cedbf8f78",
-"name": "서울예술대학교",
-"campus": "본교",
-"homepage": "https://www.seoularts.ac.kr"
-},
-{
-"id": "7467fdbfcaf61cfb79acfe3d",
-"name": "서울장신대학교",
-"campus": "본교",
-"homepage": "https://www.sjs.ac.kr"
-},
-{
-"id": "8408a9ae9603bc8c692997a7",
-"name": "서울한영대학교",
-"campus": "본교",
-"homepage": "https://shyu.ac.kr"
-},
-{
-"id": "06e93790da1126d0513e23ca",
-"name": "서원대학교",
-"campus": "본교",
-"homepage": "https://www.seowon.ac.kr"
-},
-{
-"id": "798aeeb251a7baa7325055f0",
-"name": "서일대학교",
-"campus": "본교",
-"homepage": "https://www.seoil.ac.kr"
-},
-{
-"id": "761e1d91004865a721c295c2",
-"name": "서정대학교",
-"campus": "본교",
-"homepage": "https://www.seojeong.ac.kr"
-},
-{
-"id": "f64d6e79eabbe8feab48f60d",
-"name": "서해대학",
-"campus": "본교",
-"homepage": null
-},
-{
-"id": "f4ba7b454ff4be0e77439b4d",
-"name": "선린대학교",
-"campus": "본교",
-"homepage": "https://www.sunlin.ac.kr"
-},
-{
-"id": "2788e67643c4d9505de0f2f9",
-"name": "선문대학교",
-"campus": "본교",
-"homepage": "https://www.sunmoon.ac.kr"
-},
-{
-"id": "f01410780778a86b0d87c8f0",
-"name": "성결대학교",
-"campus": "본교",
-"homepage": "https://www.sungkyul.ac.kr"
-},
-{
-"id": "65914e13ff303da1b5ca4e9f",
-"name": "성공회대학교",
-"campus": "본교",
-"homepage": "https://www.skhu.ac.kr"
-},
-{
-"id": "27c910270509f82d3a7818db",
-"name": "성균관대학교",
-"campus": "본교",
-"homepage": "https://www.skku.edu"
-},
-{
-"id": "7617481d5cf20688aaf9d0cc",
-"name": "성신여자대학교",
-"campus": "본교",
-"homepage": "https://www.sungshin.ac.kr"
-},
-{
-"id": "7b22fca79c428babd14fb444",
-"name": "성심외국어대학",
-"campus": "본교",
-"homepage": "https://www.sungsim.ac.kr"
-},
-{
-"id": "a8f1cb7668c1daeb1612ef62",
-"name": "성운대학교",
-"campus": "본교",
-"homepage": "https://www.sw.ac.kr"
-},
-{
-"id": "e96e8f67fa7b5a4d9db86550",
-"name": "세경대학교",
-"campus": "본교",
-"homepage": "https://www.saekyung.ac.kr"
-},
-{
-"id": "b9200f18f89e1511728509d3",
-"name": "세명대학교",
-"campus": "본교",
-"homepage": "https://www.semyung.ac.kr"
-},
-{
-"id": "9e2b30d012548d89b155105b",
-"name": "세종대학교",
-"campus": "본교",
-"homepage": "https://www.sejong.ac.kr"
-},
-{
-"id": "3226a6b847ae3488b634d96a",
-"name": "세종사이버대학교",
-"campus": "본교",
-"homepage": "https://home.sjcu.ac.kr/ko/index.do"
-},
-{
-"id": "c8d72cf610f8dec09375594a",
-"name": "세한대학교",
-"campus": "본교",
-"homepage": "https://www.sehan.ac.kr"
-},
-{
-"id": "92d1ceeb12f8705dc8695234",
-"name": "송곡대학교",
-"campus": "본교",
-"homepage": "https://www.songgok.ac.kr"
-},
-{
-"id": "a0b8a5c72f1d71c0f9d7c6a6",
-"name": "송원대학교",
-"campus": "본교",
-"homepage": "https://www.songwon.ac.kr"
-},
-{
-"id": "97ce600b649a948c597c4e68",
-"name": "송호대학교",
-"campus": "본교",
-"homepage": "https://www.songho.ac.kr"
-},
-{
-"id": "3613607a8ee920e637871c92",
-"name": "수성대학교",
-"campus": "본교",
-"homepage": "https://www.sc.ac.kr"
-},
-{
-"id": "ccb818a62db942abcb045dac",
-"name": "수원가톨릭대학교",
-"campus": "본교",
-"homepage": "https://www.suwoncatholic.ac.kr"
-},
-{
-"id": "d575fec858fc4bcbac383ac4",
-"name": "수원과학대학교",
-"campus": "본교",
-"homepage": "https://www.ssc.ac.kr"
-},
-{
-"id": "7374ddde66de7f32e7beaca3",
-"name": "수원대학교",
-"campus": "본교",
-"homepage": "https://www.suwon.ac.kr"
-},
-{
-"id": "cdb2cb6e9a7bb361ff7ddb62",
-"name": "수원여자대학교",
-"campus": "본교",
-"homepage": "https://www.swc.ac.kr"
-},
-{
-"id": "60ad53048df6a5a153562899",
-"name": "숙명여자대학교",
-"campus": "본교",
-"homepage": "https://www.sookmyung.ac.kr"
-},
-{
-"id": "d9179ed073180357514941f7",
-"name": "순복음총회신학교",
-"campus": "본교",
-"homepage": "https://www.kcc.ac.kr"
-},
-{
-"id": "e5a6e8f78edfaf5335e612d7",
-"name": "순천제일대학교",
-"campus": "본교",
-"homepage": "https://www.suncheon.ac.kr"
-},
-{
-"id": "71e945bcc8c5019d19499291",
-"name": "순천향대학교",
-"campus": "본교",
-"homepage": "https://www.sch.ac.kr"
-},
-{
-"id": "b365972a947d899ca07931f0",
-"name": "숭실대학교",
-"campus": "본교",
-"homepage": "https://www.ssu.ac.kr"
-},
-{
-"id": "7041e37fec93fbbf3f2a096b",
-"name": "숭실사이버대학교",
-"campus": "본교",
-"homepage": "https://www.kcu.ac"
-},
-{
-"id": "30dd2c74c9bde0be5de6e63a",
-"name": "숭의여자대학교",
-"campus": "본교",
-"homepage": "https://www.sewu.ac.kr"
-},
-{
-"id": "d10827e5cecedf2093567135",
-"name": "신경주대학교",
-"campus": "본교",
-"homepage": "https://sgu.ac.kr/ko/main.php"
-},
-{
-"id": "f9a11a1e27c07a66a002c26e",
-"name": "신구대학교",
-"campus": "본교",
-"homepage": "https://www.shingu.ac.kr"
-},
-{
-"id": "bbbaa64563940fd1126cc9a7",
-"name": "신라대학교",
-"campus": "본교",
-"homepage": "https://www.silla.ac.kr"
-},
-{
-"id": "bff459995cb667901961a56c",
-"name": "신성대학교",
-"campus": "본교",
-"homepage": "https://www.shinsung.ac.kr"
-},
-{
-"id": "6423f6cc8b9d6416e769129f",
-"name": "신안산대학교",
-"campus": "본교",
-"homepage": "https://www.sau.ac.kr"
-},
-{
-"id": "f879e61d7f5c99a348861dc5",
-"name": "신한대학교",
-"campus": "본교",
-"homepage": "https://www.shinhan.ac.kr/"
-},
-{
-"id": "82973fa840fc1bf33feb82a1",
-"name": "신한대학교",
-"campus": "제2캠퍼",
-"homepage": "https://www.shinhan.ac.kr/"
-},
-{
-"id": "169ef6f447d0b9d83a664179",
-"name": "신흥대학교",
-"campus": "본교",
-"homepage": null
-},
-{
-"id": "3f2a34a40e011282eae97d2d",
-"name": "아신대학교",
-"campus": "본교",
-"homepage": "https://www.acts.ac.kr"
-},
-{
-"id": "0f3663d99e610fbc7db15c89",
-"name": "아주대학교",
-"campus": "본교",
-"homepage": "https://www.ajou.ac.kr"
-},
-{
-"id": "bad3fc79df27a6e31c468cc5",
-"name": "아주자동차대학교",
-"campus": "본교",
-"homepage": "https://www.motor.ac.kr"
-},
-{
-"id": "5da3e1b48eb2d4334522618a",
-"name": "안동과학대학교",
-"campus": "본교",
-"homepage": "https://www.asc.ac.kr"
-},
-{
-"id": "566166f5c66b2f0a76f68439",
-"name": "안산대학교",
-"campus": "본교",
-"homepage": "https://www.ansan.ac.kr"
-},
-{
-"id": "76512f02a761222a5da5c60f",
-"name": "안양대학교",
-"campus": "본교",
-"homepage": "https://www.anyang.ac.kr/main/index.do"
-},
-{
-"id": "0d31040db5d3c21e1df79a00",
-"name": "안양대학교",
-"campus": "제2캠퍼",
-"homepage": "https://www.anyang.ac.kr/main/index.do"
-},
-{
-"id": "8c146b31aa29c9e5e367f3d9",
-"name": "여주대학교",
-"campus": "본교",
-"homepage": "https://www.yit.ac.kr"
-},
-{
-"id": "1ca594ef0a3a00cae4557ef7",
-"name": "연성대학교",
-"campus": "본교",
-"homepage": "https://www.yeonsung.ac.kr"
-},
-{
-"id": "72291a5aa40a2afd7e961e34",
-"name": "연세대학교",
-"campus": "본교",
-"homepage": "https://www.yonsei.ac.kr"
-},
-{
-"id": "e2b8d2a927a4c4246008cdb8",
-"name": "연세대학교(미래)",
-"campus": "분교",
-"homepage": "https://mirae.yonsei.ac.kr/wj/index.do"
-},
-{
-"id": "cbcebe139dc9e2f760747791",
-"name": "연암공과대학교",
-"campus": "본교",
-"homepage": "https://www.yc.ac.kr"
-},
-{
-"id": "33259fa532ff83df7580ed6a",
-"name": "연암대학교",
-"campus": "본교",
-"homepage": "https://www.yonam.ac.kr"
-},
-{
-"id": "958c21664f2fd4b87987412f",
-"name": "영남대학교",
-"campus": "본교",
-"homepage": "https://www.yu.ac.kr"
-},
-{
-"id": "0e712deddda7b0ecdd384a3b",
-"name": "영남신학대학교",
-"campus": "본교",
-"homepage": "https://www.ytus.ac.kr"
-},
-{
-"id": "02a977bd985dc3deb308c03c",
-"name": "영남외국어대학",
-"campus": "본교",
-"homepage": "https://www.yflc.ac.kr"
-},
-{
-"id": "75bf8702dc87f131c717da12",
-"name": "영남이공대학교",
-"campus": "본교",
-"homepage": "https://www.ync.ac.kr"
-},
-{
-"id": "46012f943ee17d7d6139c173",
-"name": "영산대학교(양산)",
-"campus": "본교",
-"homepage": "https://www.ysu.ac.kr"
-},
-{
-"id": "e7d7b8499555ad7bebe9c662",
-"name": "영산대학교(해운대)",
-"campus": "제2캠퍼",
-"homepage": "https://www.ysu.ac.kr"
-},
-{
-"id": "982f65bd374d74b9f50fe518",
-"name": "영산선학대학교",
-"campus": "본교",
-"homepage": "https://www.youngsan.ac.kr"
-},
-{
-"id": "34dd594d8537f1aecdf2dcd0",
-"name": "영진사이버대학교",
-"campus": "본교",
-"homepage": "https://www.ycu.ac.kr"
-},
-{
-"id": "1b5b08b50bb4d16068eb97af",
-"name": "영진전문대학교",
-"campus": "본교",
-"homepage": "https://www.yju.ac.kr"
-},
-{
-"id": "cb5c2e029afbb7fb5bb8b5b8",
-"name": "예수대학교",
-"campus": "본교",
-"homepage": "https://www.jesus.ac.kr"
-},
-{
-"id": "bf3e15b198f83c786a38503f",
-"name": "예원예술대학교",
-"campus": "본교",
-"homepage": "https://www.yewon.ac.kr"
-},
-{
-"id": "b63bd11df32ce5305430a0ad",
-"name": "예원예술대학교",
-"campus": "제2캠퍼",
-"homepage": "https://www.yewon.ac.kr"
-},
-{
-"id": "2b13dc140be9f20afb41c569",
-"name": "오산대학교",
-"campus": "본교",
-"homepage": "https://www.osan.ac.kr"
-},
-{
-"id": "1bf5785436020822454eb57f",
-"name": "용인대학교",
-"campus": "본교",
-"homepage": "https://www.yongin.ac.kr"
-},
-{
-"id": "0e490975b4aff38f0abb9e3e",
-"name": "용인예술과학대학교",
-"campus": "본교",
-"homepage": "https://www.ysc.ac.kr"
-},
-{
-"id": "4039e5d4b09ac29d6f79f2ca",
-"name": "우석대학교",
-"campus": "본교",
-"homepage": "https://www.woosuk.ac.kr"
-},
-{
-"id": "a0fbc5d6dfa34afb8cca7d56",
-"name": "우송대학교",
-"campus": "본교",
-"homepage": "https://www.wsu.ac.kr"
-},
-{
-"id": "1915067b477e93e418147988",
-"name": "우송대학교(산업대)",
-"campus": "본교",
-"homepage": "https://www.wsu.ac.kr"
-},
-{
-"id": "3a1c381ce93137cb567a2def",
-"name": "우송정보대학",
-"campus": "본교",
-"homepage": "https://www.wsi.ac.kr"
-},
-{
-"id": "bd14ac0a660979e40a840f9a",
-"name": "울산과학기술원",
-"campus": "본교",
-"homepage": "https://www.unist.ac.kr"
-},
-{
-"id": "0f1c84870803b3ab91af93a3",
-"name": "울산과학대학교",
-"campus": "본교",
-"homepage": "https://www.uc.ac.kr"
-},
-{
-"id": "8384edf99124bdbdce1ec743",
-"name": "울산대학교",
-"campus": "본교",
-"homepage": "https://www.ulsan.ac.kr"
-},
-{
-"id": "864b8c6f132591221f820768",
-"name": "웅지세무대학교",
-"campus": "본교",
-"homepage": "https://www.wat.ac.kr"
-},
-{
-"id": "1f8bda7503d59ba3bbf48924",
-"name": "원광대학교",
-"campus": "본교",
-"homepage": "https://www.wku.ac.kr"
-},
-{
-"id": "8efc9145cb89efddf72f5373",
-"name": "원광디지털대학교",
-"campus": "본교",
-"homepage": "https://www.wdu.ac.kr"
-},
-{
-"id": "3265201568b8629a47dd18e7",
-"name": "원광보건대학교",
-"campus": "본교",
-"homepage": "https://www.wu.ac.kr"
-},
-{
-"id": "202767b47cf19308d03ac0d3",
-"name": "위덕대학교",
-"campus": "본교",
-"homepage": "https://www.uu.ac.kr"
-},
-{
-"id": "60167b32af824105c50ab10f",
-"name": "유원대학교",
-"campus": "본교",
-"homepage": "https://www.U1.ac.kr"
-},
-{
-"id": "90bbd30ba1e1c1ef66e64b99",
-"name": "유한대학교",
-"campus": "본교",
-"homepage": "https://www.yuhan.ac.kr"
-},
-{
-"id": "5899568dcd738879a9d53009",
-"name": "을지대학교",
-"campus": "본교",
-"homepage": "https://www.eulji.ac.kr"
-},
-{
-"id": "2f877fb2d2f3fda2d7462577",
-"name": "을지대학교",
-"campus": "제2캠퍼",
-"homepage": "https://www.eulji.ac.kr"
-},
-{
-"id": "7b591ed351857ace16c825f9",
-"name": "을지대학교",
-"campus": "제3캠퍼",
-"homepage": "https://www.eulji.ac.kr"
-},
-{
-"id": "f7d9b959fe7239f5452869bf",
-"name": "이화여자대학교",
-"campus": "본교",
-"homepage": "https://www.ewha.ac.kr"
-},
-{
-"id": "eb8a63534cf52fa4f92da0a0",
-"name": "인덕대학교",
-"campus": "본교",
-"homepage": "https://www.induk.ac.kr"
-},
-{
-"id": "1511e66b4ca7ee1dd895362b",
-"name": "인제대학교",
-"campus": "본교",
-"homepage": "https://www.inje.ac.kr"
-},
-{
-"id": "7ece9bff2e631a6cab113c52",
-"name": "인제대학교",
-"campus": "제2캠퍼",
-"homepage": "https://www.inje.ac.kr"
-},
-{
-"id": "1cc33edc8209197189026de4",
-"name": "인천가톨릭대학교",
-"campus": "본교",
-"homepage": "https://www.iccu.ac.kr"
-},
-{
-"id": "c239e670b04c2ca9fb6636fd",
-"name": "인천가톨릭대학교",
-"campus": "제2캠퍼",
-"homepage": "https://www.iccu.ac.kr"
-},
-{
-"id": "674684ab46f4032ead7292ba",
-"name": "인천대학교",
-"campus": "본교",
-"homepage": "https://www.inu.ac.kr/"
-},
-{
-"id": "5d7ef45cc0a20291a071ced5",
-"name": "인하공업전문대학",
-"campus": "본교",
-"homepage": "https://www.inhatc.ac.kr"
-},
-{
-"id": "05a6f17fcab3c8e9cea8257b",
-"name": "인하대학교",
-"campus": "본교",
-"homepage": "https://www.inha.ac.kr"
-},
-{
-"id": "e490235b0180013900f9079e",
-"name": "장로회신학대학교",
-"campus": "본교",
-"homepage": "https://www.puts.ac.kr"
-},
-{
-"id": "eafe12eacfa07469274b05c2",
-"name": "장안대학교",
-"campus": "본교",
-"homepage": "https://www.jangan.ac.kr"
-},
-{
-"id": "557cfd77badfc08be7b8c5c5",
-"name": "재능대학교",
-"campus": "본교",
-"homepage": "https://www.jeiu.ac.kr"
-},
-{
-"id": "cb90ea97a4f8a235136acb5f",
-"name": "적십자간호대학",
-"campus": "본교",
-"homepage": null
-},
-{
-"id": "e76f326dfee4266e2e42a3a6",
-"name": "전남과학대학교",
-"campus": "본교",
-"homepage": "https://www.cntu.ac.kr"
-},
-{
-"id": "d0656f3f01fb5eccdd9cf5bc",
-"name": "전남대학교",
-"campus": "본교",
-"homepage": "https://www.chonnam.ac.kr"
-},
-{
-"id": "4a6153561d4380a1b094f88e",
-"name": "전남대학교",
-"campus": "제2캠퍼",
-"homepage": "https://www.chonnam.ac.kr"
-},
-{
-"id": "8a285bd5bfd13571afb05d9c",
-"name": "전남도립대학교",
-"campus": "본교",
-"homepage": "https://www.dorip.ac.kr"
-},
-{
-"id": "947efe44e82f283e1f1f1620",
-"name": "전북과학대학교",
-"campus": "본교",
-"homepage": "https://www.jbsc.ac.kr"
-},
-{
-"id": "1271f254b8f58b2d37609574",
-"name": "전북대학교",
-"campus": "본교",
-"homepage": "https://www.jbnu.ac.kr"
-},
-{
-"id": "3d631c1a29ef770709d6d798",
-"name": "전주교육대학교",
-"campus": "본교",
-"homepage": "https://www.jnue.kr"
-},
-{
-"id": "571818fc1d56f59c88a62769",
-"name": "전주기전대학",
-"campus": "본교",
-"homepage": "https://www.kijeon.ac.kr"
-},
-{
-"id": "b4662129eccb4e49d7a4e67e",
-"name": "전주대학교",
-"campus": "본교",
-"homepage": "https://www.jj.ac.kr"
-},
-{
-"id": "e0ef9a588c303e57ea7836cd",
-"name": "전주비전대학교",
-"campus": "본교",
-"homepage": "https://www.jvision.ac.kr"
-},
-{
-"id": "edb8847760809c66c50aa668",
-"name": "정석대학",
-"campus": "본교",
-"homepage": null
-},
-{
-"id": "aac92632bafa07ba69f0fc93",
-"name": "제주관광대학교",
-"campus": "본교",
-"homepage": "https://www.jtu.ac.kr"
-},
-{
-"id": "4006df446adf13fa83b406e4",
-"name": "제주국제대학교",
-"campus": "본교",
-"homepage": "https://www.jeju.ac.kr"
-},
-{
-"id": "eca369f42017a0d742ecda55",
-"name": "제주대학교",
-"campus": "본교",
-"homepage": "https://www.jejunu.ac.kr"
-},
-{
-"id": "ebc6b9348864f43e809f790f",
-"name": "제주산업정보대학",
-"campus": "본교",
-"homepage": "https://www.jeju.ac.kr"
-},
-{
-"id": "70543aa6f8f7d7e78b9fcac9",
-"name": "제주한라대학교",
-"campus": "본교",
-"homepage": "https://www.chu.ac.kr"
-},
-{
-"id": "4e35e468342956d170d11856",
-"name": "조선간호대학교",
-"campus": "본교",
-"homepage": "https://www.cnc.ac.kr"
-},
-{
-"id": "f1b82085621a8ac77c12d25b",
-"name": "조선대학교",
-"campus": "본교",
-"homepage": "https://www.chosun.ac.kr"
-},
-{
-"id": "4036faa0e5872d779253fec6",
-"name": "조선이공대학교",
-"campus": "본교",
-"homepage": "https://www.cst.ac.kr"
-},
-{
-"id": "958383643ecb5a35bd383b5c",
-"name": "중부대학교",
-"campus": "본교",
-"homepage": "https://www.joongbu.ac.kr"
-},
-{
-"id": "147fee29cc3d2cb8e7fac374",
-"name": "중앙대학교",
-"campus": "본교",
-"homepage": "https://www.cau.ac.kr"
-},
-{
-"id": "dae1bc322f65b9709a63a520",
-"name": "중앙대학교",
-"campus": "제2캠퍼",
-"homepage": "https://www.cau.ac.kr"
-},
-{
-"id": "0891054f9e9cda28f0afdcd7",
-"name": "중앙승가대학교",
-"campus": "본교",
-"homepage": "https://admission.sangha.ac.kr"
-},
-{
-"id": "52bb3db81d1947d26afa613a",
-"name": "중원대학교",
-"campus": "본교",
-"homepage": "https://www.jwu.ac.kr"
-},
-{
-"id": "2d2396271292d160b6b171db",
-"name": "진주교육대학교",
-"campus": "본교",
-"homepage": "https://www.cue.ac.kr"
-},
-{
-"id": "01133863521d2474608d9352",
-"name": "진주보건대학교",
-"campus": "본교",
-"homepage": "https://www.jhc.ac.kr"
-},
-{
-"id": "4f5d548a061bf6f2dd8ab1ca",
-"name": "진주산업대학교(산업대)",
-"campus": "본교",
-"homepage": null
-},
-{
-"id": "7bd5a3ff8f8c9fe941f6a5b0",
-"name": "차의과학대학교",
-"campus": "본교",
-"homepage": "https://www.cha.ac.kr"
-},
-{
-"id": "28965c9f5343524db5d7eab7",
-"name": "창신대학",
-"campus": "본교",
-"homepage": null
-},
-{
-"id": "9d5edc7a5a15f615ef92cfc4",
-"name": "창신대학교",
-"campus": "본교",
-"homepage": "https://www.cs.ac.kr"
-},
-{
-"id": "e0ea22ac7d98b90843c06a74",
-"name": "창원문성대학교",
-"campus": "본교",
-"homepage": "https://www.cmu.ac.kr"
-},
-{
-"id": "3ffdde9f97ab30c73fbd25de",
-"name": "청강문화산업대학교",
-"campus": "본교",
-"homepage": "https://www.ck.ac.kr"
-},
-{
-"id": "c7af44a62d3617bd3ecd950f",
-"name": "청암대학교",
-"campus": "본교",
-"homepage": "https://ca.ac.kr"
-},
-{
-"id": "111e09a6803279a666e7e7ac",
-"name": "청운대학교",
-"campus": "본교",
-"homepage": "https://www.chungwoon.ac.kr"
-},
-{
-"id": "ad430072392da2d1f1b5755c",
-"name": "청주교육대학교",
-"campus": "본교",
-"homepage": "https://www.cje.ac.kr"
-},
-{
-"id": "01a3ad4176ed063186072965",
-"name": "청주대학교",
-"campus": "본교",
-"homepage": "https://www.cju.ac.kr"
-},
-{
-"id": "b1f39391b83a1cf1acbdcb60",
-"name": "초당대학교",
-"campus": "본교",
-"homepage": "https://www.cdu.ac.kr"
-},
-{
-"id": "ee28594935263fbd686d4719",
-"name": "총신대학교",
-"campus": "본교",
-"homepage": "https://www.chongshin.ac.kr"
-},
-{
-"id": "dd09ed74669dfc79312a89ea",
-"name": "추계예술대학교",
-"campus": "본교",
-"homepage": "https://www.chugye.ac.kr"
-},
-{
-"id": "84f8582a97c131856b026792",
-"name": "춘천교육대학교",
-"campus": "본교",
-"homepage": "https://www.cnue.ac.kr"
-},
-{
-"id": "991ddf7bcdb2fb7dfbaf8215",
-"name": "춘해보건대학교",
-"campus": "본교",
-"homepage": "https://www.ch.ac.kr"
-},
-{
-"id": "29fde808ff2aa94e6ee38e2f",
-"name": "충남대학교",
-"campus": "본교",
-"homepage": "https://www.cnu.ac.kr"
-},
-{
-"id": "036decf929cb7647013060fb",
-"name": "충남도립대학교",
-"campus": "본교",
-"homepage": "https://www.cnsu.ac.kr/univ/main.do"
-},
-{
-"id": "a7ab6acaa2ac8d8ff793cd30",
-"name": "충북대학교",
-"campus": "본교",
-"homepage": "https://www.chungbuk.ac.kr"
-},
-{
-"id": "ded2fe17ae344cc06a86316f",
-"name": "충북도립대학교",
-"campus": "본교",
-"homepage": "https://www.cpu.ac.kr"
-},
-{
-"id": "328769199d3511e4d2d65cf2",
-"name": "충북보건과학대학교",
-"campus": "본교",
-"homepage": "https://www.chsu.ac.kr"
-},
-{
-"id": "69bc4078afee60ea6213d5b1",
-"name": "충청대학교",
-"campus": "본교",
-"homepage": "https://www.ok.ac.kr"
-},
-{
-"id": "f4fbf755edb3027fdd5b1ee6",
-"name": "칼빈대학교",
-"campus": "본교",
-"homepage": "https://www.calvin.ac.kr"
-},
-{
-"id": "9eafa1db08023d7cdfe352b2",
-"name": "탐라대학교",
-"campus": "본교",
-"homepage": null
-},
-{
-"id": "0669e224ad9c0e4658d4e8bb",
-"name": "태재대학교",
-"campus": "본교",
-"homepage": "https://www.taejae.ac.kr"
-},
-{
-"id": "6742b16eb33bd293843de799",
-"name": "평택대학교",
-"campus": "본교",
-"homepage": "https://www.ptu.ac.kr"
-},
-{
-"id": "dc2081e27a4c3d2107ec00df",
-"name": "포항공과대학교",
-"campus": "본교",
-"homepage": "https://www.postech.ac.kr"
-},
-{
-"id": "84fe554b591ad1bd96fa3cd4",
-"name": "포항대학교",
-"campus": "본교",
-"homepage": "https://www.pohang.ac.kr"
-},
-{
-"id": "561bc88900a1913f6dd3b580",
-"name": "한경국립대학교",
-"campus": "본교",
-"homepage": "https://www.hknu.ac.kr"
-},
-{
-"id": "cfbcc42dca36f63807ac5d94",
-"name": "한국골프과학기술대학교",
-"campus": "본교",
-"homepage": "https://www.kg.ac.kr"
-},
-{
-"id": "af9edfa9f7f80fe43c6d96a5",
-"name": "한국공학대학교",
-"campus": "본교",
-"homepage": "https://www.tukorea.ac.kr"
-},
-{
-"id": "298a5e443eac5a3fc587e707",
-"name": "한국과학기술원",
-"campus": "본교",
-"homepage": "https://www.kaist.ac.kr"
-},
-{
-"id": "2bbb89eb3ea03e36caeba98a",
-"name": "한국관광대학교",
-"campus": "본교",
-"homepage": "https://www.ktc.ac.kr"
-},
-{
-"id": "3f2ee445cbfecd5711bc0ef4",
-"name": "한국교원대학교",
-"campus": "본교",
-"homepage": "https://www.knue.ac.kr"
-},
-{
-"id": "06e82d7c4f15bfc0716be402",
-"name": "한국기술교육대학교",
-"campus": "본교",
-"homepage": "https://www.koreatech.ac.kr"
-},
-{
-"id": "d755a2d248b9c93c678db10c",
-"name": "한국농수산대학교",
-"campus": "본교",
-"homepage": "https://www.af.ac.kr"
-},
-{
-"id": "5cf2d2959c7fcd89b3f29323",
-"name": "한국방송통신대학교",
-"campus": "본교",
-"homepage": "https://www.knou.ac.kr"
-},
-{
-"id": "a436eacaecf774fb848b6f35",
-"name": "한국복지대학교",
-"campus": "본교",
-"homepage": null
-},
-{
-"id": "c86a305d26518a7161618350",
-"name": "한국복지사이버대학교",
-"campus": "본교",
-"homepage": "https://www.corea.ac.kr"
-},
-{
-"id": "efbeb3414dc755057719a164",
-"name": "한국성서대학교",
-"campus": "본교",
-"homepage": "https://www.bible.ac.kr"
-},
-{
-"id": "9fa39bedcfaf3ad2dfae837c",
-"name": "한국승강기대학교",
-"campus": "본교",
-"homepage": "https://www.klc.ac.kr"
-},
-{
-"id": "ec073130e03236ae832fa113",
-"name": "한국에너지공과대학교",
-"campus": "본교",
-"homepage": "https://www.kentech.ac.kr/"
-},
-{
-"id": "4cdf55a49cc8dc1c775ce6c2",
-"name": "한국열린사이버대학교",
-"campus": "본교",
-"homepage": "https://www.ocu.ac.kr"
-},
-{
-"id": "5ae81edd7884736596f66373",
-"name": "한국영상대학교",
-"campus": "본교",
-"homepage": "https://www.pro.ac.kr"
-},
-{
-"id": "84f659ae43e09d9de28b5736",
-"name": "한국예술종합학교",
-"campus": "본교",
-"homepage": "https://Karts.ac.kr/"
-},
-{
-"id": "8e01105e923055c0c1135813",
-"name": "한국외국어대학교",
-"campus": "본교",
-"homepage": "https://www.hufs.ac.kr"
-},
-{
-"id": "20a9a5a88380729109c6ab2d",
-"name": "한국전통문화대학교",
-"campus": "본교",
-"homepage": "https://www.knuh.ac.kr"
-},
-{
-"id": "67f65f859f34505e011893a5",
-"name": "한국체육대학교",
-"campus": "본교",
-"homepage": "https://www.knsu.ac.kr/"
-},
-{
-"id": "1f1d9bdfeebc19f86ce67a3d",
-"name": "한국침례신학대학교",
-"campus": "본교",
-"homepage": "https://www.kbtus.ac.kr"
-},
-{
-"id": "41126b26f9b1710fd9c2aab5",
-"name": "한국폴리텍 I 대학 서울강서캠퍼스",
-"campus": "본교",
-"homepage": "https://kangseo.kopo.ac.kr"
-},
-{
-"id": "82e8f68ea0773c36ffc15eea",
-"name": "한국폴리텍 I 대학 서울정수캠퍼스",
-"campus": "본교",
-"homepage": "https://www.kopo.ac.kr/jungsu/index.do"
-},
-{
-"id": "2f66f0e4ccc177cc1096f5bd",
-"name": "한국폴리텍 I 대학 성남캠퍼스",
-"campus": "본교",
-"homepage": "https://seongnam.kopo.ac.kr/"
-},
-{
-"id": "25f9e55ddd892df6bc4cc54b",
-"name": "한국폴리텍 I 대학 제주캠퍼스",
-"campus": "본교",
-"homepage": "https://jeju.kopo.ac.kr"
-},
-{
-"id": "362f3e4db1c79cdc78f6d53e",
-"name": "한국폴리텍 II 대학 남인천캠퍼스",
-"campus": "본교",
-"homepage": "https://www.kopo.ac.kr/namincheon/index.do"
-},
-{
-"id": "33cb91b77e55738304bf9817",
-"name": "한국폴리텍 II 대학 인천캠퍼스",
-"campus": "본교",
-"homepage": "https://www.kopo.ac.kr/incheon"
-},
-{
-"id": "60cee04b551ec69544017e80",
-"name": "한국폴리텍 II 대학 화성캠퍼스",
-"campus": "본교",
-"homepage": "https://www.kopo.ac.kr/hwaseong"
-},
-{
-"id": "a29c17901c8558b5719c9afc",
-"name": "한국폴리텍 III 대학 강릉캠퍼스",
-"campus": "본교",
-"homepage": "https://kopo.ac.kr/gangneung"
-},
-{
-"id": "6e0e9abc6eeefe7944777c08",
-"name": "한국폴리텍 III 대학 원주캠퍼스",
-"campus": "본교",
-"homepage": "https://kopo.ac.kr/wonju"
-},
-{
-"id": "35d39fdba6173a3443fa11d0",
-"name": "한국폴리텍 III 대학 춘천캠퍼스",
-"campus": "본교",
-"homepage": "https://www.kopo.ac.kr/chuncheon/index.do"
-},
-{
-"id": "45cd9e8e9ebecbacf570378e",
-"name": "한국폴리텍 IV 대학 대전캠퍼스",
-"campus": "본교",
-"homepage": "https://www.kopo.ac.kr/daejeon"
-},
-{
-"id": "c104226b9a9217a885b1dad3",
-"name": "한국폴리텍 IV 대학 아산캠퍼스",
-"campus": "본교",
-"homepage": "https://kopo.ac.kr/asan"
-},
-{
-"id": "21a22493cbd9af6fda0b3cf4",
-"name": "한국폴리텍 IV 대학 청주캠퍼스",
-"campus": "본교",
-"homepage": "https://kopo.ac.kr/cheongju"
-},
-{
-"id": "d554b75a8a285333c2c4203a",
-"name": "한국폴리텍 IV 대학 충남캠퍼스",
-"campus": "본교",
-"homepage": "https://www.kopo.ac.kr/chungnam"
-},
-{
-"id": "59b9a87d83b6b889c409ae61",
-"name": "한국폴리텍 V 대학 광주캠퍼스",
-"campus": "본교",
-"homepage": "https://www.kopo.ac.kr/gwangju"
-},
-{
-"id": "34e5d6a730bf038245ae2955",
-"name": "한국폴리텍 V 대학 순천캠퍼스",
-"campus": "본교",
-"homepage": "https://kopo.ac.kr/suncheon"
-},
-{
-"id": "e13e340c70a70b817f9c0395",
-"name": "한국폴리텍 V 대학 익산캠퍼스",
-"campus": "본교",
-"homepage": "https://www.kopo.ac.kr/iksan"
-},
-{
-"id": "aecf98116d782e3d4da03a46",
-"name": "한국폴리텍 V 대학 전남캠퍼스",
-"campus": "본교",
-"homepage": "https://www.kopo.ac.kr/jeonnam"
-},
-{
-"id": "4d398aeaaf35d56ca883f890",
-"name": "한국폴리텍 V 대학 전북캠퍼스",
-"campus": "본교",
-"homepage": "https://www.kopo.ac.kr/jb/index.do"
-},
-{
-"id": "e599dd638315ca46b5f10ed0",
-"name": "한국폴리텍 VI 대학 구미캠퍼스",
-"campus": "본교",
-"homepage": "https://kopo.ac.kr/gumi"
-},
-{
-"id": "d242fcfb4c0556298e0a661b",
-"name": "한국폴리텍 VI 대학 대구캠퍼스",
-"campus": "본교",
-"homepage": "https://daegu.kopo.ac.kr"
-},
-{
-"id": "c4249a235eda20dcb65066ed",
-"name": "한국폴리텍 VI 대학 영남융합기술캠퍼",
-"campus": "본교",
-"homepage": "https://kopo.ac.kr/yct"
-},
-{
-"id": "5874baae0fddf70415555c64",
-"name": "한국폴리텍 VI 대학 영주캠퍼스",
-"campus": "본교",
-"homepage": "https://www.kopo.ac.kr/yeongju"
-},
-{
-"id": "9eca0b0c8df5d83ac6af2838",
-"name": "한국폴리텍 VII 대학 동부산캠퍼스",
-"campus": "본교",
-"homepage": "https://www.kopo.ac.kr/dongbusan"
-},
-{
-"id": "fe024a3571abe8af1404a6ab",
-"name": "한국폴리텍 VII 대학 부산캠퍼스",
-"campus": "본교",
-"homepage": "https://www.kopo.ac.kr/busan"
-},
-{
-"id": "3021ff6d0074fa7cb324202a",
-"name": "한국폴리텍 VII 대학 울산캠퍼스",
-"campus": "본교",
-"homepage": "https://kopo.ac.kr/ulsan"
-},
-{
-"id": "dd441b61a51bf0919be9cabe",
-"name": "한국폴리텍 VII 대학 진주캠퍼스",
-"campus": "본교",
-"homepage": "https://jinju.kopo.ac.kr"
-},
-{
-"id": "934459ab6b2be737c64fa938",
-"name": "한국폴리텍 VII 대학 창원캠퍼스",
-"campus": "본교",
-"homepage": "https://changwon.kopo.ac.kr"
-},
-{
-"id": "167c7fa15571abf08e1ec2af",
-"name": "한국폴리텍 특성화대학 로봇캠퍼스",
-"campus": "본교",
-"homepage": "https://www.kopo.ac.kr/robot/index.do"
-},
-{
-"id": "10060e5c42858e31f8f8bb74",
-"name": "한국폴리텍 특성화대학 바이오캠퍼스",
-"campus": "본교",
-"homepage": "https://kopo.ac.kr/bio"
-},
-{
-"id": "6816b403fe64515a016df992",
-"name": "한국폴리텍 특성화대학 반도체융합캠퍼스",
-"campus": "본교",
-"homepage": "https://www.kopo.ac.kr/semi"
-},
-{
-"id": "5f24152774662316e8f5c093",
-"name": "한국폴리텍 특성화대학 항공캠퍼스",
-"campus": "본교",
-"homepage": "https://www.kopo.ac.kr/kapc"
-},
-{
-"id": "363cfe128b35c42761a2966c",
-"name": "한국항공대학교",
-"campus": "본교",
-"homepage": "https://www.kau.ac.kr"
-},
-{
-"id": "825172f6900e4973d43bd9c0",
-"name": "한남대학교",
-"campus": "본교",
-"homepage": "https://www.hannam.ac.kr"
-},
-{
-"id": "c3ed2d7ae4a239747e800193",
-"name": "한동대학교",
-"campus": "본교",
-"homepage": "https://www.handong.edu"
-},
-{
-"id": "302b84b8ff93ef78bf6fd7d1",
-"name": "한라대학교",
-"campus": "본교",
-"homepage": "https://www.halla.ac.kr"
-},
-{
-"id": "0fc583b65b0dafd54bafbf81",
-"name": "한려대학교",
-"campus": "본교",
-"homepage": null
-},
-{
-"id": "18610bd3244fa425cd08cf0b",
-"name": "한림대학교",
-"campus": "본교",
-"homepage": "https://www.hallym.ac.kr"
-},
-{
-"id": "06690267c589d45c92af8b55",
-"name": "한림성심대학교",
-"campus": "본교",
-"homepage": "https://www.hsc.ac.kr"
-},
-{
-"id": "126055c1b136460062c5c061",
-"name": "한밭대학교(산업대)",
-"campus": "본교",
-"homepage": "https://www.hanbat.ac.kr"
-},
-{
-"id": "08c3b3d5f2976b3ddf476295",
-"name": "한서대학교",
-"campus": "본교",
-"homepage": "https://www.hanseo.ac.kr"
-},
-{
-"id": "dff6c15e364f958e9227f8e9",
-"name": "한성대학교",
-"campus": "본교",
-"homepage": "https://www.hansung.ac.kr"
-},
-{
-"id": "b47393ba43f2f05462f28bef",
-"name": "한세대학교",
-"campus": "본교",
-"homepage": "https://www.hansei.ac.kr"
-},
-{
-"id": "3728191f223bef2a40804f64",
-"name": "한신대학교",
-"campus": "본교",
-"homepage": "https://www.hs.ac.kr"
-},
-{
-"id": "01876136be512e0652952427",
-"name": "한양대학교",
-"campus": "본교",
-"homepage": "https://www.hanyang.ac.kr"
-},
-{
-"id": "c82e275efa51e431e7d55f34",
-"name": "한양대학교(ERICA)",
-"campus": "분교",
-"homepage": "https://www.hanyang.ac.kr"
-},
-{
-"id": "154e3ba34a2c456360fe9c3b",
-"name": "한양사이버대학교",
-"campus": "본교",
-"homepage": "https://www.hycu.ac.kr"
-},
-{
-"id": "b6b9955a1fe50df4c556d41a",
-"name": "한양여자대학교",
-"campus": "본교",
-"homepage": "https://www.hywoman.ac.kr"
-},
-{
-"id": "9247de4bf89a4c328c89554c",
-"name": "한영대학교",
-"campus": "본교",
-"homepage": "https://www.hanyeong.ac.kr"
-},
-{
-"id": "766dc9e9e7b96f83907464ee",
-"name": "한일장신대학교",
-"campus": "본교",
-"homepage": "https://www.hanil.ac.kr"
-},
-{
-"id": "94beae44a579ec4c2712b092",
-"name": "한중대학교",
-"campus": "본교",
-"homepage": null
-},
-{
-"id": "ac3aed1cc0c189b382d075ae",
-"name": "협성대학교",
-"campus": "본교",
-"homepage": "https://www.uhs.ac.kr"
-},
-{
-"id": "113ca186a6cc8c416a7fd79a",
-"name": "혜전대학교",
-"campus": "본교",
-"homepage": "https://www.hj.ac.kr"
-},
-{
-"id": "385d30805afd2a2f5ff46660",
-"name": "호남대학교",
-"campus": "본교",
-"homepage": "https://www.honam.ac.kr"
-},
-{
-"id": "f7796814a67c5a0a2be80d54",
-"name": "호남신학대학교",
-"campus": "본교",
-"homepage": "https://www.htus.ac.kr"
-},
-{
-"id": "d22fe87ce1f06e11180e8092",
-"name": "호산대학교",
-"campus": "본교",
-"homepage": "https://www.hosan.ac.kr"
-},
-{
-"id": "c57e691cb31dcb563c2270dc",
-"name": "호서대학교",
-"campus": "본교",
-"homepage": "https://www.hoseo.ac.kr"
-},
-{
-"id": "46ce9fb62a32059f1fba84f4",
-"name": "호원대학교",
-"campus": "본교",
-"homepage": "https://www.howon.ac.kr"
-},
-{
-"id": "181104691e203625c200143b",
-"name": "홍익대학교",
-"campus": "본교",
-"homepage": "https://www.hongik.ac.kr/"
-},
-{
-"id": "61fc8a1e17208be907b82f29",
-"name": "홍익대학교",
-"campus": "제2캠퍼",
-"homepage": "https://www.hongik.ac.kr"
-},
-{
-"id": "ec3d392fe83173e30795254f",
-"name": "화성의과학대학교",
-"campus": "본교",
-"homepage": "https://www.hsmu.ac.kr/"
-},
-{
-"id": "0f7bfc84cb27af22cadc299b",
-"name": "화신사이버대학교",
-"campus": "본교",
-"homepage": "https://www.hscu.ac.kr"
-}
+  {
+    "id": "7d8bdf79e19c7841c613029c",
+    "name": "ICT폴리텍대학",
+    "campus": "본교",
+    "homepage": "https://www.ict.ac.kr"
+  },
+  {
+    "id": "2ba47c83e8f1bc1e9ed11b13",
+    "name": "가야대학교(고령)",
+    "campus": "제2캠퍼",
+    "homepage": "https://www.kaya.ac.kr"
+  },
+  {
+    "id": "4999fa7d51194cd719c6c980",
+    "name": "가야대학교(김해)",
+    "campus": "본교",
+    "homepage": "https://www.kaya.ac.kr"
+  },
+  {
+    "id": "16473a5797ee1a15fe5b329d",
+    "name": "가천대학교",
+    "campus": "본교",
+    "homepage": "https://www.gachon.ac.kr"
+  },
+  {
+    "id": "240ad5dbc2d9793303e3c723",
+    "name": "가톨릭관동대학교",
+    "campus": "본교",
+    "homepage": "https://www.cku.ac.kr"
+  },
+  {
+    "id": "6ee95a78802210b92c90a3c3",
+    "name": "가톨릭꽃동네대학교",
+    "campus": "본교",
+    "homepage": "https://www.kkot.ac.kr"
+  },
+  {
+    "id": "e624c1ba18edadefd7842d9e",
+    "name": "가톨릭대학교",
+    "campus": "본교",
+    "homepage": "https://www.catholic.ac.kr"
+  },
+  {
+    "id": "5136515f8929503ee31d31ca",
+    "name": "가톨릭대학교",
+    "campus": "제2캠퍼",
+    "homepage": "https://www.catholic.ac.kr"
+  },
+  {
+    "id": "edca4458f8e1415696f52ba5",
+    "name": "가톨릭대학교",
+    "campus": "제3캠퍼",
+    "homepage": "https://www.catholic.ac.kr"
+  },
+  {
+    "id": "8accaf1071bc29004dfd6ac8",
+    "name": "가톨릭상지대학교",
+    "campus": "본교",
+    "homepage": "https://www.csj.ac.kr"
+  },
+  {
+    "id": "4e87e9f1669ec56f8168a2d7",
+    "name": "감리교신학대학교",
+    "campus": "본교",
+    "homepage": "https://www.mtu.ac.kr"
+  },
+  {
+    "id": "224f50bff5a0618d874fa4ca",
+    "name": "강남대학교",
+    "campus": "본교",
+    "homepage": "https://www.kangnam.ac.kr"
+  },
+  {
+    "id": "ee789048b423712adeddb592",
+    "name": "강동대학교",
+    "campus": "본교",
+    "homepage": "https://www.gangdong.ac.kr"
+  },
+  {
+    "id": "5d294b854cabe9e73911f167",
+    "name": "강릉영동대학교",
+    "campus": "본교",
+    "homepage": "https://www.gyu.ac.kr"
+  },
+  {
+    "id": "d946a25c48c572de1346dda8",
+    "name": "강서대학교",
+    "campus": "본교",
+    "homepage": "https://gangseo.ac.kr"
+  },
+  {
+    "id": "0e62d8ec5518b8265acf6e3b",
+    "name": "강원관광대학교",
+    "campus": "본교",
+    "homepage": "https://www.kt.ac.kr"
+  },
+  {
+    "id": "426194a77c0f73d138c4aed9",
+    "name": "강원대학교",
+    "campus": "본교",
+    "homepage": "https://www.kangwon.ac.kr"
+  },
+  {
+    "id": "971385a3d16a69e145a08e2d",
+    "name": "강원대학교",
+    "campus": "제2캠퍼",
+    "homepage": "https://www.kangwon.ac.kr"
+  },
+  {
+    "id": "155f92ac3b5be38c80d2f2c2",
+    "name": "강원도립대학교",
+    "campus": "본교",
+    "homepage": "https://www.gw.ac.kr"
+  },
+  {
+    "id": "dd9b7da9401a964868042cc8",
+    "name": "거제대학교",
+    "campus": "본교",
+    "homepage": "https://www.koje.ac.kr"
+  },
+  {
+    "id": "b8d3828cae0c289e8d7ca8c3",
+    "name": "건국대학교",
+    "campus": "본교",
+    "homepage": "https://www.konkuk.ac.kr"
+  },
+  {
+    "id": "9972228e87d2ee33c0eb3d4b",
+    "name": "건국대학교(글로컬)",
+    "campus": "분교",
+    "homepage": "https://www.kku.ac.kr"
+  },
+  {
+    "id": "bc514bcbd7e909e2ecc169ce",
+    "name": "건양대학교",
+    "campus": "본교",
+    "homepage": "https://www.konyang.ac.kr"
+  },
+  {
+    "id": "7498d2e0863503f8ab918012",
+    "name": "건양대학교",
+    "campus": "제2캠퍼",
+    "homepage": "https://www.konyang.ac.kr"
+  },
+  {
+    "id": "e7e42774684019e618d02007",
+    "name": "건양사이버대학교",
+    "campus": "본교",
+    "homepage": "https://www.kycu.ac.kr"
+  },
+  {
+    "id": "37167bce8f8a75f47fdfd860",
+    "name": "경기과학기술대학교",
+    "campus": "본교",
+    "homepage": "https://www.gtec.ac.kr"
+  },
+  {
+    "id": "eb322a9162423fb6b9aba9fb",
+    "name": "경기대학교",
+    "campus": "본교",
+    "homepage": "https://www.kyonggi.ac.kr"
+  },
+  {
+    "id": "cbbf8cb64b3ae716bd5f8b56",
+    "name": "경기대학교",
+    "campus": "제2캠퍼",
+    "homepage": "https://www.kyonggi.ac.kr"
+  },
+  {
+    "id": "016f45da8609f5f9faffcb25",
+    "name": "경남과학기술대학교",
+    "campus": "본교",
+    "homepage": "https://www.gntech.ac.kr"
+  },
+  {
+    "id": "79769769c80a658481e5c000",
+    "name": "경남대학교",
+    "campus": "본교",
+    "homepage": "https://www.kyungnam.ac.kr"
+  },
+  {
+    "id": "d53617bfaddc92782bc707d4",
+    "name": "경남도립거창대학",
+    "campus": "본교",
+    "homepage": "https://www.gc.ac.kr"
+  },
+  {
+    "id": "2917dd252931cf87e13f89b5",
+    "name": "경남도립남해대학",
+    "campus": "본교",
+    "homepage": "https://www.namhae.ac.kr"
+  },
+  {
+    "id": "68d14a012a9b3ffa3814ca2c",
+    "name": "경남정보대학교",
+    "campus": "본교",
+    "homepage": "https://www.kit.ac.kr"
+  },
+  {
+    "id": "7a3de6221faee946fa50d6dd",
+    "name": "경동대학교",
+    "campus": "본교",
+    "homepage": "https://www.kduniv.ac.kr"
+  },
+  {
+    "id": "b1039433234739a8fb4e356d",
+    "name": "경동대학교",
+    "campus": "제2캠퍼",
+    "homepage": "https://www.kduniv.ac.kr"
+  },
+  {
+    "id": "4ce294bc0fcffc87161dca50",
+    "name": "경동대학교",
+    "campus": "제3캠퍼",
+    "homepage": "https://www.kduniv.ac.kr"
+  },
+  {
+    "id": "97265affd6e2226e5dab29e7",
+    "name": "경동대학교",
+    "campus": "제4캠퍼",
+    "homepage": "https://www.kduniv.ac.kr"
+  },
+  {
+    "id": "acb02155edabc0bdd866608b",
+    "name": "경민대학교",
+    "campus": "본교",
+    "homepage": "https://www.kyungmin.ac.kr"
+  },
+  {
+    "id": "4bd3e68ee234a47e02a246cd",
+    "name": "경복대학교",
+    "campus": "본교",
+    "homepage": "https://www.kbu.ac.kr"
+  },
+  {
+    "id": "ec640392ed56a154258cb521",
+    "name": "경북과학대학교",
+    "campus": "본교",
+    "homepage": "https://www.kbsu.ac.kr"
+  },
+  {
+    "id": "06a8a328b96f8cd7ece3b995",
+    "name": "경북대학교",
+    "campus": "본교",
+    "homepage": "https://www.knu.ac.kr"
+  },
+  {
+    "id": "14304cc5048b226883191444",
+    "name": "경북도립대학교",
+    "campus": "본교",
+    "homepage": "https://www.gpc.ac.kr"
+  },
+  {
+    "id": "9108c4a44bf4b1d977ce2dba",
+    "name": "경북보건대학교",
+    "campus": "본교",
+    "homepage": "https://www.gch.ac.kr"
+  },
+  {
+    "id": "d064149a2b09bb8b002e09b5",
+    "name": "경북전문대학교",
+    "campus": "본교",
+    "homepage": "https://www.kbc.ac.kr"
+  },
+  {
+    "id": "d5d12c463b34d6a9def0a916",
+    "name": "경상국립대학교",
+    "campus": "본교",
+    "homepage": "https://www.gnu.ac.kr"
+  },
+  {
+    "id": "979fe4df7b11c45533c74398",
+    "name": "경성대학교",
+    "campus": "본교",
+    "homepage": "https://www.ks.ac.kr"
+  },
+  {
+    "id": "faf547a4feb4af7f1acd44ba",
+    "name": "경운대학교",
+    "campus": "본교",
+    "homepage": "https://www.ikw.ac.kr"
+  },
+  {
+    "id": "3f4ca1eaf7e7fbea1413f312",
+    "name": "경운대학교(산업대)",
+    "campus": "본교",
+    "homepage": "https://www.ikw.ac.kr"
+  },
+  {
+    "id": "1073b2640e0da2ed1a5e698f",
+    "name": "경인교육대학교",
+    "campus": "본교",
+    "homepage": "https://www.ginue.ac.kr"
+  },
+  {
+    "id": "1ebcabd4b1afb30d878876c1",
+    "name": "경인교육대학교",
+    "campus": "제2캠퍼",
+    "homepage": "https://www.ginue.ac.kr"
+  },
+  {
+    "id": "18707439ef58e2bbd4960515",
+    "name": "경인여자대학교",
+    "campus": "본교",
+    "homepage": "https://www.kiwu.ac.kr"
+  },
+  {
+    "id": "6f88b7d138d84f415e78ea56",
+    "name": "경일대학교",
+    "campus": "본교",
+    "homepage": "https://www.kiu.ac.kr"
+  },
+  {
+    "id": "2284a9d26f7482f9dfb44d69",
+    "name": "경희대학교",
+    "campus": "본교",
+    "homepage": "https://www.khu.ac.kr"
+  },
+  {
+    "id": "c44cdc118833ad54157dcaf4",
+    "name": "경희사이버대학교",
+    "campus": "본교",
+    "homepage": "https://www.khcu.ac.kr"
+  },
+  {
+    "id": "970984fb7e7b611e4ffa7608",
+    "name": "계명대학교",
+    "campus": "본교",
+    "homepage": "https://www.kmu.ac.kr"
+  },
+  {
+    "id": "ad351debe8dd5500d5ce3d5e",
+    "name": "계명문화대학교",
+    "campus": "본교",
+    "homepage": "https://www.kmcu.ac.kr"
+  },
+  {
+    "id": "d0ed0a8494a039db4efba963",
+    "name": "계원예술대학교",
+    "campus": "본교",
+    "homepage": "https://www.kaywon.ac.kr"
+  },
+  {
+    "id": "e7297f8e3b3e7386b92763f3",
+    "name": "고려대학교",
+    "campus": "본교",
+    "homepage": "https://www.korea.ac.kr"
+  },
+  {
+    "id": "ed54d4bb69de1b8ce5650f21",
+    "name": "고려대학교(세종)",
+    "campus": "분교",
+    "homepage": "https://sejong.korea.ac.kr"
+  },
+  {
+    "id": "5d5502aadbcbe840ae4870f3",
+    "name": "고려사이버대학교",
+    "campus": "본교",
+    "homepage": "https://www.koreacu.ac.kr"
+  },
+  {
+    "id": "02e9be65989165f5cbcf99a8",
+    "name": "고신대학교",
+    "campus": "본교",
+    "homepage": "https://www.kosin.ac.kr"
+  },
+  {
+    "id": "e56dc5b7ccdf4a07d762e1fd",
+    "name": "공주교육대학교",
+    "campus": "본교",
+    "homepage": "https://www.gjue.ac.kr"
+  },
+  {
+    "id": "c45eab78cb4de9a2190c1a94",
+    "name": "광신대학교",
+    "campus": "본교",
+    "homepage": "https://www.kwangshin.ac.kr"
+  },
+  {
+    "id": "a1388b75ec262082723e99ed",
+    "name": "광양보건대학교",
+    "campus": "본교",
+    "homepage": "https://www.gy.ac.kr"
+  },
+  {
+    "id": "f74a9c4bac79edda68f4d606",
+    "name": "광운대학교",
+    "campus": "본교",
+    "homepage": "https://www.kw.ac.kr"
+  },
+  {
+    "id": "5dcdc44f09be9bcd74d56fc9",
+    "name": "광주가톨릭대학교",
+    "campus": "본교",
+    "homepage": "https://www.gjc.ac.kr"
+  },
+  {
+    "id": "ad4c5e1186b1a187554eede9",
+    "name": "광주과학기술원",
+    "campus": "본교",
+    "homepage": "https://www.gist.ac.kr"
+  },
+  {
+    "id": "47aca50581c9eb73410ff1f9",
+    "name": "광주교육대학교",
+    "campus": "본교",
+    "homepage": "https://www.gnue.ac.kr"
+  },
+  {
+    "id": "c8cde36fa706f530185dc139",
+    "name": "광주대학교",
+    "campus": "본교",
+    "homepage": "https://www.gwangju.ac.kr"
+  },
+  {
+    "id": "c985a03c8e0bdb2fc204aae8",
+    "name": "광주보건대학교",
+    "campus": "본교",
+    "homepage": "https://www.ghu.ac.kr"
+  },
+  {
+    "id": "9f6af012c5223c538abcebc0",
+    "name": "광주여자대학교",
+    "campus": "본교",
+    "homepage": "https://www.kwu.ac.kr"
+  },
+  {
+    "id": "83d0f6d9ff44b7fc1c50944a",
+    "name": "구미대학교",
+    "campus": "본교",
+    "homepage": "https://www.gumi.ac.kr"
+  },
+  {
+    "id": "0451da80f22842830c4350e9",
+    "name": "구세군사관학교",
+    "campus": "본교",
+    "homepage": null
+  },
+  {
+    "id": "02c1f78c8b85b45d1a8348f8",
+    "name": "국립강릉원주대학교",
+    "campus": "본교",
+    "homepage": "https://www.gwnu.ac.kr"
+  },
+  {
+    "id": "8572adbb6c167da513fc210e",
+    "name": "국립강릉원주대학교",
+    "campus": "제2캠퍼",
+    "homepage": "https://www.gwnu.ac.kr"
+  },
+  {
+    "id": "9d0116bf5756d11f02ee6a1b",
+    "name": "국립경국대학교",
+    "campus": "본교",
+    "homepage": "https://www.andong.ac.kr"
+  },
+  {
+    "id": "60082eaf0f3bb4e80577101f",
+    "name": "국립공주대학교",
+    "campus": "본교",
+    "homepage": "https://www.kongju.ac.kr"
+  },
+  {
+    "id": "79c4461e8d3e60ca2297e009",
+    "name": "국립군산대학교",
+    "campus": "본교",
+    "homepage": "https://www.kunsan.ac.kr"
+  },
+  {
+    "id": "78a89dd380c2d2b0f19a3895",
+    "name": "국립금오공과대학교",
+    "campus": "본교",
+    "homepage": "https://www.kumoh.ac.kr"
+  },
+  {
+    "id": "106fd04525d064b8b4fb1bf5",
+    "name": "국립목포대학교",
+    "campus": "본교",
+    "homepage": "https://www.mokpo.ac.kr"
+  },
+  {
+    "id": "aa7e6b8086f6b216a8962f7f",
+    "name": "국립목포해양대학교",
+    "campus": "본교",
+    "homepage": "https://www.mmu.ac.kr"
+  },
+  {
+    "id": "9ec293063e59c0454a2bdf26",
+    "name": "국립부경대학교",
+    "campus": "본교",
+    "homepage": "https://www.pknu.ac.kr"
+  },
+  {
+    "id": "4a51c8b1fe87c632dce1c0cb",
+    "name": "국립순천대학교",
+    "campus": "본교",
+    "homepage": "https://www.scnu.ac.kr"
+  },
+  {
+    "id": "68d8df0880ac98b5332b23df",
+    "name": "국립창원대학교",
+    "campus": "본교",
+    "homepage": "https://www.changwon.ac.kr"
+  },
+  {
+    "id": "599c7dc01e1e154def7bec6d",
+    "name": "국립창원대학교(거창캠퍼스)",
+    "campus": "제2캠퍼",
+    "homepage": "https://www.changwon.ac.kr"
+  },
+  {
+    "id": "3b21070fa5ad072c02109946",
+    "name": "국립창원대학교(남해캠퍼스)",
+    "campus": "제3캠퍼",
+    "homepage": "https://www.changwon.ac.kr"
+  },
+  {
+    "id": "aa732fdb5bd12c5bb64fbf34",
+    "name": "국립한국교통대학교",
+    "campus": "본교",
+    "homepage": "https://www.ut.ac.kr"
+  },
+  {
+    "id": "f372322142d99b9e2b56d531",
+    "name": "국립한국해양대학교",
+    "campus": "본교",
+    "homepage": "https://www.kmou.ac.kr"
+  },
+  {
+    "id": "0b563c95027db9e6fd5b2e7f",
+    "name": "국립한밭대학교",
+    "campus": "본교",
+    "homepage": "https://www.hanbat.ac.kr"
+  },
+  {
+    "id": "e82c19c545e4cd404ef99be3",
+    "name": "국민대학교",
+    "campus": "본교",
+    "homepage": "https://www.kookmin.ac.kr"
+  },
+  {
+    "id": "357829be8199758d72f93df5",
+    "name": "국제대학교",
+    "campus": "본교",
+    "homepage": "https://www.kookje.ac.kr"
+  },
+  {
+    "id": "ffb35f496c3ab1c41c1e3d98",
+    "name": "국제사이버대학교",
+    "campus": "본교",
+    "homepage": "https://www.gjcu.ac.kr"
+  },
+  {
+    "id": "c99240066bd172ce434c5b54",
+    "name": "군산간호대학교",
+    "campus": "본교",
+    "homepage": "https://www.kcn.ac.kr"
+  },
+  {
+    "id": "042f0f9dc3843fa2b89ce8a0",
+    "name": "군장대학교",
+    "campus": "본교",
+    "homepage": "https://www.kunjang.ac.kr"
+  },
+  {
+    "id": "ac45d27257fff6216d31b5aa",
+    "name": "극동대학교",
+    "campus": "본교",
+    "homepage": "https://www.kdu.ac.kr"
+  },
+  {
+    "id": "e7564ae4db6ef96b2b4720a1",
+    "name": "글로벌사이버대학교",
+    "campus": "본교",
+    "homepage": "https://www.global.ac.kr"
+  },
+  {
+    "id": "6d09d2d35aeed14f42b8b5b6",
+    "name": "금강대학교",
+    "campus": "본교",
+    "homepage": "https://www.ggu.ac.kr"
+  },
+  {
+    "id": "c27d88b78f2eef94dc63f3f2",
+    "name": "기독간호대학교",
+    "campus": "본교",
+    "homepage": "https://ccn.ac.kr"
+  },
+  {
+    "id": "4b78117f555854b96da0df9c",
+    "name": "김천대학교",
+    "campus": "본교",
+    "homepage": "https://www.gimcheon.ac.kr"
+  },
+  {
+    "id": "7af38f8c000f71112314bfcc",
+    "name": "김포대학교",
+    "campus": "본교",
+    "homepage": "https://ukp.ac.kr"
+  },
+  {
+    "id": "5b04b12bd32412bd928d18da",
+    "name": "김해대학교",
+    "campus": "본교",
+    "homepage": "https://www.gimhae.ac.kr"
+  },
+  {
+    "id": "6b44e146d89700da149f43bd",
+    "name": "나사렛대학교",
+    "campus": "본교",
+    "homepage": "https://www.kornu.ac.kr"
+  },
+  {
+    "id": "9310f4357ec9b69872d74dce",
+    "name": "나주대학교",
+    "campus": "본교",
+    "homepage": "https://www.naju.ac.kr"
+  },
+  {
+    "id": "41e04d1be9fdb9fb35d88547",
+    "name": "남부대학교",
+    "campus": "본교",
+    "homepage": "https://www.nambu.ac.kr"
+  },
+  {
+    "id": "2652eb8c0f342a34d3aa8cd1",
+    "name": "남서울대학교",
+    "campus": "본교",
+    "homepage": "https://www.nsu.ac.kr/"
+  },
+  {
+    "id": "7d2f0169b89e266a91376f37",
+    "name": "남서울대학교(산업대)",
+    "campus": "본교",
+    "homepage": "https://www.nsu.ac.kr"
+  },
+  {
+    "id": "1de6172266e21e4046317079",
+    "name": "농협대학교",
+    "campus": "본교",
+    "homepage": "https://www.nonghyup.ac.kr"
+  },
+  {
+    "id": "bef02684bebcc363cdc24894",
+    "name": "단국대학교",
+    "campus": "본교",
+    "homepage": "https://www.dankook.ac.kr"
+  },
+  {
+    "id": "c3f7d4891c2b529a2d149f00",
+    "name": "단국대학교",
+    "campus": "제2캠퍼",
+    "homepage": "https://www.dankook.ac.kr"
+  },
+  {
+    "id": "11a658afa00e0ab3d48572cb",
+    "name": "대경대학교",
+    "campus": "본교",
+    "homepage": "https://www.tk.ac.kr"
+  },
+  {
+    "id": "bd2f75aec6eced84b2a67246",
+    "name": "대구가톨릭대학교",
+    "campus": "본교",
+    "homepage": "https://www.cu.ac.kr"
+  },
+  {
+    "id": "680f3ecd08606873147230b3",
+    "name": "대구경북과학기술원",
+    "campus": "본교",
+    "homepage": "https://www.dgist.ac.kr"
+  },
+  {
+    "id": "acb32db945e0dfc60645dcf6",
+    "name": "대구공업대학교",
+    "campus": "본교",
+    "homepage": "https://www.ttc.ac.kr"
+  },
+  {
+    "id": "599bf221216f4256270f3924",
+    "name": "대구과학대학교",
+    "campus": "본교",
+    "homepage": "https://www.tsu.ac.kr"
+  },
+  {
+    "id": "d5506d8c40656e2661aaac23",
+    "name": "대구교육대학교",
+    "campus": "본교",
+    "homepage": "https://www.dnue.ac.kr"
+  },
+  {
+    "id": "057d4f73a50f6c28581c86fa",
+    "name": "대구대학교",
+    "campus": "본교",
+    "homepage": "https://www.daegu.ac.kr"
+  },
+  {
+    "id": "b6088525dbc3183f739e8e8d",
+    "name": "대구미래대학교",
+    "campus": "본교",
+    "homepage": null
+  },
+  {
+    "id": "87cec07ea7e12801ecf08158",
+    "name": "대구보건대학교",
+    "campus": "본교",
+    "homepage": "https://www.dhc.ac.kr"
+  },
+  {
+    "id": "1dfda28a8334063eb10502dd",
+    "name": "대구사이버대학교",
+    "campus": "본교",
+    "homepage": "https://www.dcu.ac.kr"
+  },
+  {
+    "id": "c2773ab82cdabcea781b3ce1",
+    "name": "대구예술대학교",
+    "campus": "본교",
+    "homepage": "https://www.dgau.ac.kr"
+  },
+  {
+    "id": "8c72ca01e4232335f3cd510f",
+    "name": "대구외국어대학교",
+    "campus": "본교",
+    "homepage": null
+  },
+  {
+    "id": "b60b814af78e660dcc5650b8",
+    "name": "대구한의대학교",
+    "campus": "본교",
+    "homepage": "https://www.dhu.ac.kr"
+  },
+  {
+    "id": "0345ec9de1c9c37772a67690",
+    "name": "대덕대학교",
+    "campus": "본교",
+    "homepage": "https://www.ddu.ac.kr"
+  },
+  {
+    "id": "7bbad68bd1d1efe353ae6486",
+    "name": "대동대학교",
+    "campus": "본교",
+    "homepage": "https://www.daedong.ac.kr"
+  },
+  {
+    "id": "b5874207e9c101ad63eb419c",
+    "name": "대림대학교",
+    "campus": "본교",
+    "homepage": "https://www.daelim.ac.kr"
+  },
+  {
+    "id": "902526be667191d586a3d3f8",
+    "name": "대신대학교",
+    "campus": "본교",
+    "homepage": "https://www.daeshin.ac.kr"
+  },
+  {
+    "id": "851a122abe4d319ed9b95630",
+    "name": "대원대학교",
+    "campus": "본교",
+    "homepage": "https://www.daewon.ac.kr"
+  },
+  {
+    "id": "6cf6bf72f73fa5beb3f4e28a",
+    "name": "대전가톨릭대학교",
+    "campus": "본교",
+    "homepage": "https://www.dcatholic.ac.kr"
+  },
+  {
+    "id": "7e7cd8f6530c7698c01f443c",
+    "name": "대전과학기술대학교",
+    "campus": "본교",
+    "homepage": "https://www.dst.ac.kr"
+  },
+  {
+    "id": "a55c150f2e8a7378a9751d42",
+    "name": "대전대학교",
+    "campus": "본교",
+    "homepage": "https://www.dju.ac.kr"
+  },
+  {
+    "id": "3eda6fb0a4a286322cb11192",
+    "name": "대전보건대학교",
+    "campus": "본교",
+    "homepage": "https://www.hit.ac.kr"
+  },
+  {
+    "id": "7f336587692540daae6aad29",
+    "name": "대전신학대학교",
+    "campus": "본교",
+    "homepage": "https://www.daejeon.ac.kr"
+  },
+  {
+    "id": "7094311b31f41873bb67ca00",
+    "name": "대진대학교",
+    "campus": "본교",
+    "homepage": "https://www.daejin.ac.kr"
+  },
+  {
+    "id": "bee533105ca5c115329f937a",
+    "name": "덕성여자대학교",
+    "campus": "본교",
+    "homepage": "https://www.duksung.ac.kr"
+  },
+  {
+    "id": "c5a2263af6c1fff2ec9ecffe",
+    "name": "동강대학교",
+    "campus": "본교",
+    "homepage": "https://www.dkc.ac.kr"
+  },
+  {
+    "id": "f1ed9b7a4d6cb665f7e496c6",
+    "name": "동국대학교",
+    "campus": "본교",
+    "homepage": "https://www.dongguk.edu"
+  },
+  {
+    "id": "1279ec8b24aa14ae7a8d37b5",
+    "name": "동국대학교(WISE)",
+    "campus": "분교",
+    "homepage": "https://wise.dongguk.ac.kr"
+  },
+  {
+    "id": "af4e75e63e59bfca053afdb6",
+    "name": "동남보건대학교",
+    "campus": "본교",
+    "homepage": "https://www.dongnam.ac.kr"
+  },
+  {
+    "id": "f249fece0ce2e6017fdffe52",
+    "name": "동덕여자대학교",
+    "campus": "본교",
+    "homepage": "https://www.dongduk.ac.kr"
+  },
+  {
+    "id": "41729b26b435d490744a9712",
+    "name": "동명대학교",
+    "campus": "본교",
+    "homepage": "https://www.tu.ac.kr"
+  },
+  {
+    "id": "06765b13009529a4c537641d",
+    "name": "동부산대학교",
+    "campus": "본교",
+    "homepage": null
+  },
+  {
+    "id": "7a3107bf2c604ffa7e44df82",
+    "name": "동서대학교",
+    "campus": "본교",
+    "homepage": "https://www.dongseo.ac.kr"
+  },
+  {
+    "id": "ebfeee347c2161b2ab7acd2a",
+    "name": "동서울대학교",
+    "campus": "본교",
+    "homepage": "https://www.du.ac.kr"
+  },
+  {
+    "id": "9fd26f5cd553119e337bc1d6",
+    "name": "동신대학교",
+    "campus": "본교",
+    "homepage": "https://www.dsu.ac.kr"
+  },
+  {
+    "id": "c6a3a61845d8787efb637a16",
+    "name": "동아대학교",
+    "campus": "본교",
+    "homepage": "https://www.donga.ac.kr"
+  },
+  {
+    "id": "a06ca9a16fa28e4ade9a460d",
+    "name": "동아방송예술대학교",
+    "campus": "본교",
+    "homepage": "https://www.dima.ac.kr"
+  },
+  {
+    "id": "5f55b60e9fe5abd649ce29c6",
+    "name": "동아보건대학교",
+    "campus": "본교",
+    "homepage": "https://www.duh.ac.kr"
+  },
+  {
+    "id": "d7d35f6135b9f259bbbc0151",
+    "name": "동양대학교",
+    "campus": "본교",
+    "homepage": "https://www.dyu.ac.kr"
+  },
+  {
+    "id": "83d1f242c8a14ba9ec5a47cb",
+    "name": "동양미래대학교",
+    "campus": "본교",
+    "homepage": "https://www.dongyang.ac.kr/"
+  },
+  {
+    "id": "9304973252d8c4f9b0c1f482",
+    "name": "동우대학",
+    "campus": "본교",
+    "homepage": null
+  },
+  {
+    "id": "f492bbdb3a1be71643d6a90c",
+    "name": "동원과학기술대학교",
+    "campus": "본교",
+    "homepage": "https://www.dist.ac.kr"
+  },
+  {
+    "id": "0975cc5d5f3ad7837c27fb09",
+    "name": "동원대학교",
+    "campus": "본교",
+    "homepage": "https://www.tw.ac.kr"
+  },
+  {
+    "id": "5505131ba95be3433315c296",
+    "name": "동의과학대학교",
+    "campus": "본교",
+    "homepage": "https://www.dit.ac.kr"
+  },
+  {
+    "id": "7d9d578dffe397a8f75164fc",
+    "name": "동의대학교",
+    "campus": "본교",
+    "homepage": "https://www.deu.ac.kr"
+  },
+  {
+    "id": "d75bd60a8c39984ca87df77c",
+    "name": "두원공과대학교",
+    "campus": "본교",
+    "homepage": "https://www.doowon.ac.kr"
+  },
+  {
+    "id": "7b7d8c92d45a761104375901",
+    "name": "디지털서울문화예술대학교",
+    "campus": "본교",
+    "homepage": "https://www.scau.ac.kr"
+  },
+  {
+    "id": "b9a1bc1a0ab7176206a72d13",
+    "name": "루터대학교",
+    "campus": "본교",
+    "homepage": "https://www.ltu.ac.kr"
+  },
+  {
+    "id": "d4f9e50f8803af175ddb5029",
+    "name": "마산대학교",
+    "campus": "본교",
+    "homepage": "https://www.masan.ac.kr"
+  },
+  {
+    "id": "f3574c42a3d890c0bba60351",
+    "name": "명지대학교",
+    "campus": "본교",
+    "homepage": "https://www.mju.ac.kr"
+  },
+  {
+    "id": "12be591e93fadcb952efb9ae",
+    "name": "명지대학교",
+    "campus": "제2캠퍼",
+    "homepage": "https://www.mju.ac.kr"
+  },
+  {
+    "id": "673c964d0228fa97bd7241f9",
+    "name": "명지전문대학",
+    "campus": "본교",
+    "homepage": "https://www.mjc.ac.kr"
+  },
+  {
+    "id": "34a6e71e40743cc65fd67dc5",
+    "name": "목원대학교",
+    "campus": "본교",
+    "homepage": "https://www.mokwon.ac.kr"
+  },
+  {
+    "id": "3aa3e0b37f51f0876611f4b6",
+    "name": "목포가톨릭대학교",
+    "campus": "본교",
+    "homepage": "https://www.mcu.ac.kr"
+  },
+  {
+    "id": "2b06f6172a567c822df468ef",
+    "name": "목포과학대학교",
+    "campus": "본교",
+    "homepage": "https://www.msu.ac.kr"
+  },
+  {
+    "id": "63b6e9f27e09de79621396fd",
+    "name": "문경대학교",
+    "campus": "본교",
+    "homepage": "https://www.mkc.ac.kr"
+  },
+  {
+    "id": "48c2ead3e0f4fa2c63d5ebab",
+    "name": "배재대학교",
+    "campus": "본교",
+    "homepage": "https://www.pcu.ac.kr"
+  },
+  {
+    "id": "fac24ad8c72634228d487ec5",
+    "name": "배화여자대학교",
+    "campus": "본교",
+    "homepage": "https://www.baewha.ac.kr"
+  },
+  {
+    "id": "38371aba9179a9f03cb25f83",
+    "name": "백석대학교",
+    "campus": "본교",
+    "homepage": "https://www.bu.ac.kr"
+  },
+  {
+    "id": "2f1a62de3801245776202943",
+    "name": "백석문화대학교",
+    "campus": "본교",
+    "homepage": "https://www.bscu.ac.kr"
+  },
+  {
+    "id": "3fe60f1f6a942dba9f7dc8de",
+    "name": "백제예술대학교",
+    "campus": "본교",
+    "homepage": "https://www.paekche.ac.kr"
+  },
+  {
+    "id": "732bc960d19110fa7a6906ff",
+    "name": "부산가톨릭대학교",
+    "campus": "본교",
+    "homepage": "https://www.cup.ac.kr"
+  },
+  {
+    "id": "c534798ad49eb78c04a2ccb6",
+    "name": "부산경상대학교",
+    "campus": "본교",
+    "homepage": "https://www.bsks.ac.kr"
+  },
+  {
+    "id": "024c0b9ce0168a08097ee12f",
+    "name": "부산과학기술대학교",
+    "campus": "본교",
+    "homepage": "https://bist.ac.kr"
+  },
+  {
+    "id": "399d4050a8857f15c809ae7a",
+    "name": "부산교육대학교",
+    "campus": "본교",
+    "homepage": "https://www.bnue.ac.kr"
+  },
+  {
+    "id": "9a431ac77e32eb00da9558b0",
+    "name": "부산대학교",
+    "campus": "본교",
+    "homepage": "https://www.pusan.ac.kr"
+  },
+  {
+    "id": "1d2af3d94d4856e1b24a9dde",
+    "name": "부산디지털대학교",
+    "campus": "본교",
+    "homepage": "https://www.bdu.ac.kr"
+  },
+  {
+    "id": "ba778471367eb7a76e3f9a93",
+    "name": "부산보건대학교",
+    "campus": "본교",
+    "homepage": "https://www.bhu.ac.kr/"
+  },
+  {
+    "id": "c6d9dc84f73fef6ed8d57315",
+    "name": "부산여자대학교",
+    "campus": "본교",
+    "homepage": "https://www.bwc.ac.kr"
+  },
+  {
+    "id": "f54fb56dd9510dd67b348ed1",
+    "name": "부산예술대학교",
+    "campus": "본교",
+    "homepage": "https://www.busanarts.ac.kr"
+  },
+  {
+    "id": "e2ed254358c8515dcc36da1c",
+    "name": "부산외국어대학교",
+    "campus": "본교",
+    "homepage": "https://www.bufs.ac.kr"
+  },
+  {
+    "id": "f08898804e251aa76534cef4",
+    "name": "부산장신대학교",
+    "campus": "본교",
+    "homepage": "https://www.bpu.ac.kr"
+  },
+  {
+    "id": "82480ebf89b1e14738ee6067",
+    "name": "부천대학교",
+    "campus": "본교",
+    "homepage": "https://www.bc.ac.kr"
+  },
+  {
+    "id": "1cdc8fa3b9f6134cb29c2ecf",
+    "name": "사이버한국외국어대학교",
+    "campus": "본교",
+    "homepage": "https://www.cufs.ac.kr"
+  },
+  {
+    "id": "2c9bcf5ec7b3d270201aa5fe",
+    "name": "삼육대학교",
+    "campus": "본교",
+    "homepage": "https://www.syu.ac.kr"
+  },
+  {
+    "id": "2c32512fb9daa4022ae50d8f",
+    "name": "삼육보건대학교",
+    "campus": "본교",
+    "homepage": "https://www.shu.ac.kr"
+  },
+  {
+    "id": "23136c498728f4bd4a96e4e2",
+    "name": "상명대학교",
+    "campus": "본교",
+    "homepage": "https://www.smu.ac.kr"
+  },
+  {
+    "id": "0427d642b980de850107b184",
+    "name": "상명대학교",
+    "campus": "제2캠퍼",
+    "homepage": "https://www.smuc.ac.kr"
+  },
+  {
+    "id": "8fcc4459ff4e29357ada09ff",
+    "name": "상지대학교",
+    "campus": "본교",
+    "homepage": "https://www.sangji.ac.kr"
+  },
+  {
+    "id": "dba03465fa018d5e9584498c",
+    "name": "상지영서대학교",
+    "campus": "본교",
+    "homepage": null
+  },
+  {
+    "id": "65da3f0ff91efade0ae9e28c",
+    "name": "서강대학교",
+    "campus": "본교",
+    "homepage": "https://www.sogang.ac.kr"
+  },
+  {
+    "id": "9d13655f7a3555cd9f9952a1",
+    "name": "서경대학교",
+    "campus": "본교",
+    "homepage": "https://www.skuniv.ac.kr"
+  },
+  {
+    "id": "523ee78d6a056141eb713068",
+    "name": "서남대학교",
+    "campus": "본교",
+    "homepage": "https://www.seonam.ac.kr"
+  },
+  {
+    "id": "b2ca87442c6c85aaf06bb687",
+    "name": "서남대학교",
+    "campus": "제2캠퍼",
+    "homepage": null
+  },
+  {
+    "id": "ca96fda75ee4f82b373dda80",
+    "name": "서라벌대학교",
+    "campus": "본교",
+    "homepage": null
+  },
+  {
+    "id": "6845c3493f4768daf0faeba9",
+    "name": "서영대학교",
+    "campus": "본교",
+    "homepage": "https://www.seoyeong.ac.kr"
+  },
+  {
+    "id": "9727795d1b825de26bba3caa",
+    "name": "서울과학기술대학교",
+    "campus": "본교",
+    "homepage": "https://www.seoultech.ac.kr"
+  },
+  {
+    "id": "95eab7bd3a8cfff6eb8db3e4",
+    "name": "서울교육대학교",
+    "campus": "본교",
+    "homepage": "https://www.snue.ac.kr"
+  },
+  {
+    "id": "567411ec214b05018996a07f",
+    "name": "서울기독대학교",
+    "campus": "본교",
+    "homepage": "https://www.scu.ac.kr"
+  },
+  {
+    "id": "d846da43995eb39b9bd1ad88",
+    "name": "서울대학교",
+    "campus": "본교",
+    "homepage": "https://www.snu.ac.kr"
+  },
+  {
+    "id": "638ee627a06e7f2f3c7303dc",
+    "name": "서울디지털대학교",
+    "campus": "본교",
+    "homepage": "https://www.sdu.ac.kr"
+  },
+  {
+    "id": "ec3ac97b0ae828d5988aecb6",
+    "name": "서울사이버대학교",
+    "campus": "본교",
+    "homepage": "https://www.iscu.ac.kr"
+  },
+  {
+    "id": "3b27116c0e0d1397a3d79887",
+    "name": "서울시립대학교",
+    "campus": "본교",
+    "homepage": "https://www.uos.ac.kr"
+  },
+  {
+    "id": "c2ca0d4fa7a97028f5d94c00",
+    "name": "서울신학대학교",
+    "campus": "본교",
+    "homepage": "https://www.stu.ac.kr"
+  },
+  {
+    "id": "ef8606943d89275ac0df90e5",
+    "name": "서울여자간호대학교",
+    "campus": "본교",
+    "homepage": "https://www.snjc.ac.kr"
+  },
+  {
+    "id": "53c39bcf86152402e62c6dce",
+    "name": "서울여자대학교",
+    "campus": "본교",
+    "homepage": "https://www.swu.ac.kr"
+  },
+  {
+    "id": "28af0340a090083cedbf8f78",
+    "name": "서울예술대학교",
+    "campus": "본교",
+    "homepage": "https://www.seoularts.ac.kr"
+  },
+  {
+    "id": "7467fdbfcaf61cfb79acfe3d",
+    "name": "서울장신대학교",
+    "campus": "본교",
+    "homepage": "https://www.sjs.ac.kr"
+  },
+  {
+    "id": "8408a9ae9603bc8c692997a7",
+    "name": "서울한영대학교",
+    "campus": "본교",
+    "homepage": "https://shyu.ac.kr"
+  },
+  {
+    "id": "06e93790da1126d0513e23ca",
+    "name": "서원대학교",
+    "campus": "본교",
+    "homepage": "https://www.seowon.ac.kr"
+  },
+  {
+    "id": "798aeeb251a7baa7325055f0",
+    "name": "서일대학교",
+    "campus": "본교",
+    "homepage": "https://www.seoil.ac.kr"
+  },
+  {
+    "id": "761e1d91004865a721c295c2",
+    "name": "서정대학교",
+    "campus": "본교",
+    "homepage": "https://www.seojeong.ac.kr"
+  },
+  {
+    "id": "f64d6e79eabbe8feab48f60d",
+    "name": "서해대학",
+    "campus": "본교",
+    "homepage": null
+  },
+  {
+    "id": "f4ba7b454ff4be0e77439b4d",
+    "name": "선린대학교",
+    "campus": "본교",
+    "homepage": "https://www.sunlin.ac.kr"
+  },
+  {
+    "id": "2788e67643c4d9505de0f2f9",
+    "name": "선문대학교",
+    "campus": "본교",
+    "homepage": "https://www.sunmoon.ac.kr"
+  },
+  {
+    "id": "f01410780778a86b0d87c8f0",
+    "name": "성결대학교",
+    "campus": "본교",
+    "homepage": "https://www.sungkyul.ac.kr"
+  },
+  {
+    "id": "65914e13ff303da1b5ca4e9f",
+    "name": "성공회대학교",
+    "campus": "본교",
+    "homepage": "https://www.skhu.ac.kr"
+  },
+  {
+    "id": "27c910270509f82d3a7818db",
+    "name": "성균관대학교",
+    "campus": "본교",
+    "homepage": "https://www.skku.edu"
+  },
+  {
+    "id": "7617481d5cf20688aaf9d0cc",
+    "name": "성신여자대학교",
+    "campus": "본교",
+    "homepage": "https://www.sungshin.ac.kr"
+  },
+  {
+    "id": "7b22fca79c428babd14fb444",
+    "name": "성심외국어대학",
+    "campus": "본교",
+    "homepage": "https://www.sungsim.ac.kr"
+  },
+  {
+    "id": "a8f1cb7668c1daeb1612ef62",
+    "name": "성운대학교",
+    "campus": "본교",
+    "homepage": "https://www.sw.ac.kr"
+  },
+  {
+    "id": "e96e8f67fa7b5a4d9db86550",
+    "name": "세경대학교",
+    "campus": "본교",
+    "homepage": "https://www.saekyung.ac.kr"
+  },
+  {
+    "id": "b9200f18f89e1511728509d3",
+    "name": "세명대학교",
+    "campus": "본교",
+    "homepage": "https://www.semyung.ac.kr"
+  },
+  {
+    "id": "9e2b30d012548d89b155105b",
+    "name": "세종대학교",
+    "campus": "본교",
+    "homepage": "https://www.sejong.ac.kr"
+  },
+  {
+    "id": "3226a6b847ae3488b634d96a",
+    "name": "세종사이버대학교",
+    "campus": "본교",
+    "homepage": "https://home.sjcu.ac.kr/ko/index.do"
+  },
+  {
+    "id": "c8d72cf610f8dec09375594a",
+    "name": "세한대학교",
+    "campus": "본교",
+    "homepage": "https://www.sehan.ac.kr"
+  },
+  {
+    "id": "92d1ceeb12f8705dc8695234",
+    "name": "송곡대학교",
+    "campus": "본교",
+    "homepage": "https://www.songgok.ac.kr"
+  },
+  {
+    "id": "a0b8a5c72f1d71c0f9d7c6a6",
+    "name": "송원대학교",
+    "campus": "본교",
+    "homepage": "https://www.songwon.ac.kr"
+  },
+  {
+    "id": "97ce600b649a948c597c4e68",
+    "name": "송호대학교",
+    "campus": "본교",
+    "homepage": "https://www.songho.ac.kr"
+  },
+  {
+    "id": "3613607a8ee920e637871c92",
+    "name": "수성대학교",
+    "campus": "본교",
+    "homepage": "https://www.sc.ac.kr"
+  },
+  {
+    "id": "ccb818a62db942abcb045dac",
+    "name": "수원가톨릭대학교",
+    "campus": "본교",
+    "homepage": "https://www.suwoncatholic.ac.kr"
+  },
+  {
+    "id": "d575fec858fc4bcbac383ac4",
+    "name": "수원과학대학교",
+    "campus": "본교",
+    "homepage": "https://www.ssc.ac.kr"
+  },
+  {
+    "id": "7374ddde66de7f32e7beaca3",
+    "name": "수원대학교",
+    "campus": "본교",
+    "homepage": "https://www.suwon.ac.kr"
+  },
+  {
+    "id": "cdb2cb6e9a7bb361ff7ddb62",
+    "name": "수원여자대학교",
+    "campus": "본교",
+    "homepage": "https://www.swc.ac.kr"
+  },
+  {
+    "id": "60ad53048df6a5a153562899",
+    "name": "숙명여자대학교",
+    "campus": "본교",
+    "homepage": "https://www.sookmyung.ac.kr"
+  },
+  {
+    "id": "d9179ed073180357514941f7",
+    "name": "순복음총회신학교",
+    "campus": "본교",
+    "homepage": "https://www.kcc.ac.kr"
+  },
+  {
+    "id": "e5a6e8f78edfaf5335e612d7",
+    "name": "순천제일대학교",
+    "campus": "본교",
+    "homepage": "https://www.suncheon.ac.kr"
+  },
+  {
+    "id": "71e945bcc8c5019d19499291",
+    "name": "순천향대학교",
+    "campus": "본교",
+    "homepage": "https://www.sch.ac.kr"
+  },
+  {
+    "id": "b365972a947d899ca07931f0",
+    "name": "숭실대학교",
+    "campus": "본교",
+    "homepage": "https://www.ssu.ac.kr"
+  },
+  {
+    "id": "7041e37fec93fbbf3f2a096b",
+    "name": "숭실사이버대학교",
+    "campus": "본교",
+    "homepage": "https://www.kcu.ac"
+  },
+  {
+    "id": "30dd2c74c9bde0be5de6e63a",
+    "name": "숭의여자대학교",
+    "campus": "본교",
+    "homepage": "https://www.sewu.ac.kr"
+  },
+  {
+    "id": "d10827e5cecedf2093567135",
+    "name": "신경주대학교",
+    "campus": "본교",
+    "homepage": "https://sgu.ac.kr/ko/main.php"
+  },
+  {
+    "id": "f9a11a1e27c07a66a002c26e",
+    "name": "신구대학교",
+    "campus": "본교",
+    "homepage": "https://www.shingu.ac.kr"
+  },
+  {
+    "id": "bbbaa64563940fd1126cc9a7",
+    "name": "신라대학교",
+    "campus": "본교",
+    "homepage": "https://www.silla.ac.kr"
+  },
+  {
+    "id": "bff459995cb667901961a56c",
+    "name": "신성대학교",
+    "campus": "본교",
+    "homepage": "https://www.shinsung.ac.kr"
+  },
+  {
+    "id": "6423f6cc8b9d6416e769129f",
+    "name": "신안산대학교",
+    "campus": "본교",
+    "homepage": "https://www.sau.ac.kr"
+  },
+  {
+    "id": "f879e61d7f5c99a348861dc5",
+    "name": "신한대학교",
+    "campus": "본교",
+    "homepage": "https://www.shinhan.ac.kr/"
+  },
+  {
+    "id": "82973fa840fc1bf33feb82a1",
+    "name": "신한대학교",
+    "campus": "제2캠퍼",
+    "homepage": "https://www.shinhan.ac.kr/"
+  },
+  {
+    "id": "169ef6f447d0b9d83a664179",
+    "name": "신흥대학교",
+    "campus": "본교",
+    "homepage": null
+  },
+  {
+    "id": "3f2a34a40e011282eae97d2d",
+    "name": "아신대학교",
+    "campus": "본교",
+    "homepage": "https://www.acts.ac.kr"
+  },
+  {
+    "id": "0f3663d99e610fbc7db15c89",
+    "name": "아주대학교",
+    "campus": "본교",
+    "homepage": "https://www.ajou.ac.kr"
+  },
+  {
+    "id": "bad3fc79df27a6e31c468cc5",
+    "name": "아주자동차대학교",
+    "campus": "본교",
+    "homepage": "https://www.motor.ac.kr"
+  },
+  {
+    "id": "5da3e1b48eb2d4334522618a",
+    "name": "안동과학대학교",
+    "campus": "본교",
+    "homepage": "https://www.asc.ac.kr"
+  },
+  {
+    "id": "566166f5c66b2f0a76f68439",
+    "name": "안산대학교",
+    "campus": "본교",
+    "homepage": "https://www.ansan.ac.kr"
+  },
+  {
+    "id": "76512f02a761222a5da5c60f",
+    "name": "안양대학교",
+    "campus": "본교",
+    "homepage": "https://www.anyang.ac.kr/main/index.do"
+  },
+  {
+    "id": "0d31040db5d3c21e1df79a00",
+    "name": "안양대학교",
+    "campus": "제2캠퍼",
+    "homepage": "https://www.anyang.ac.kr/main/index.do"
+  },
+  {
+    "id": "8c146b31aa29c9e5e367f3d9",
+    "name": "여주대학교",
+    "campus": "본교",
+    "homepage": "https://www.yit.ac.kr"
+  },
+  {
+    "id": "1ca594ef0a3a00cae4557ef7",
+    "name": "연성대학교",
+    "campus": "본교",
+    "homepage": "https://www.yeonsung.ac.kr"
+  },
+  {
+    "id": "72291a5aa40a2afd7e961e34",
+    "name": "연세대학교",
+    "campus": "본교",
+    "homepage": "https://www.yonsei.ac.kr"
+  },
+  {
+    "id": "e2b8d2a927a4c4246008cdb8",
+    "name": "연세대학교(미래)",
+    "campus": "분교",
+    "homepage": "https://mirae.yonsei.ac.kr/wj/index.do"
+  },
+  {
+    "id": "cbcebe139dc9e2f760747791",
+    "name": "연암공과대학교",
+    "campus": "본교",
+    "homepage": "https://www.yc.ac.kr"
+  },
+  {
+    "id": "33259fa532ff83df7580ed6a",
+    "name": "연암대학교",
+    "campus": "본교",
+    "homepage": "https://www.yonam.ac.kr"
+  },
+  {
+    "id": "958c21664f2fd4b87987412f",
+    "name": "영남대학교",
+    "campus": "본교",
+    "homepage": "https://www.yu.ac.kr"
+  },
+  {
+    "id": "0e712deddda7b0ecdd384a3b",
+    "name": "영남신학대학교",
+    "campus": "본교",
+    "homepage": "https://www.ytus.ac.kr"
+  },
+  {
+    "id": "02a977bd985dc3deb308c03c",
+    "name": "영남외국어대학",
+    "campus": "본교",
+    "homepage": "https://www.yflc.ac.kr"
+  },
+  {
+    "id": "75bf8702dc87f131c717da12",
+    "name": "영남이공대학교",
+    "campus": "본교",
+    "homepage": "https://www.ync.ac.kr"
+  },
+  {
+    "id": "46012f943ee17d7d6139c173",
+    "name": "영산대학교(양산)",
+    "campus": "본교",
+    "homepage": "https://www.ysu.ac.kr"
+  },
+  {
+    "id": "e7d7b8499555ad7bebe9c662",
+    "name": "영산대학교(해운대)",
+    "campus": "제2캠퍼",
+    "homepage": "https://www.ysu.ac.kr"
+  },
+  {
+    "id": "982f65bd374d74b9f50fe518",
+    "name": "영산선학대학교",
+    "campus": "본교",
+    "homepage": "https://www.youngsan.ac.kr"
+  },
+  {
+    "id": "34dd594d8537f1aecdf2dcd0",
+    "name": "영진사이버대학교",
+    "campus": "본교",
+    "homepage": "https://www.ycu.ac.kr"
+  },
+  {
+    "id": "1b5b08b50bb4d16068eb97af",
+    "name": "영진전문대학교",
+    "campus": "본교",
+    "homepage": "https://www.yju.ac.kr"
+  },
+  {
+    "id": "cb5c2e029afbb7fb5bb8b5b8",
+    "name": "예수대학교",
+    "campus": "본교",
+    "homepage": "https://www.jesus.ac.kr"
+  },
+  {
+    "id": "bf3e15b198f83c786a38503f",
+    "name": "예원예술대학교",
+    "campus": "본교",
+    "homepage": "https://www.yewon.ac.kr"
+  },
+  {
+    "id": "b63bd11df32ce5305430a0ad",
+    "name": "예원예술대학교",
+    "campus": "제2캠퍼",
+    "homepage": "https://www.yewon.ac.kr"
+  },
+  {
+    "id": "2b13dc140be9f20afb41c569",
+    "name": "오산대학교",
+    "campus": "본교",
+    "homepage": "https://www.osan.ac.kr"
+  },
+  {
+    "id": "1bf5785436020822454eb57f",
+    "name": "용인대학교",
+    "campus": "본교",
+    "homepage": "https://www.yongin.ac.kr"
+  },
+  {
+    "id": "0e490975b4aff38f0abb9e3e",
+    "name": "용인예술과학대학교",
+    "campus": "본교",
+    "homepage": "https://www.ysc.ac.kr"
+  },
+  {
+    "id": "4039e5d4b09ac29d6f79f2ca",
+    "name": "우석대학교",
+    "campus": "본교",
+    "homepage": "https://www.woosuk.ac.kr"
+  },
+  {
+    "id": "a0fbc5d6dfa34afb8cca7d56",
+    "name": "우송대학교",
+    "campus": "본교",
+    "homepage": "https://www.wsu.ac.kr"
+  },
+  {
+    "id": "1915067b477e93e418147988",
+    "name": "우송대학교(산업대)",
+    "campus": "본교",
+    "homepage": "https://www.wsu.ac.kr"
+  },
+  {
+    "id": "3a1c381ce93137cb567a2def",
+    "name": "우송정보대학",
+    "campus": "본교",
+    "homepage": "https://www.wsi.ac.kr"
+  },
+  {
+    "id": "bd14ac0a660979e40a840f9a",
+    "name": "울산과학기술원",
+    "campus": "본교",
+    "homepage": "https://www.unist.ac.kr"
+  },
+  {
+    "id": "0f1c84870803b3ab91af93a3",
+    "name": "울산과학대학교",
+    "campus": "본교",
+    "homepage": "https://www.uc.ac.kr"
+  },
+  {
+    "id": "8384edf99124bdbdce1ec743",
+    "name": "울산대학교",
+    "campus": "본교",
+    "homepage": "https://www.ulsan.ac.kr"
+  },
+  {
+    "id": "864b8c6f132591221f820768",
+    "name": "웅지세무대학교",
+    "campus": "본교",
+    "homepage": "https://www.wat.ac.kr"
+  },
+  {
+    "id": "1f8bda7503d59ba3bbf48924",
+    "name": "원광대학교",
+    "campus": "본교",
+    "homepage": "https://www.wku.ac.kr"
+  },
+  {
+    "id": "8efc9145cb89efddf72f5373",
+    "name": "원광디지털대학교",
+    "campus": "본교",
+    "homepage": "https://www.wdu.ac.kr"
+  },
+  {
+    "id": "3265201568b8629a47dd18e7",
+    "name": "원광보건대학교",
+    "campus": "본교",
+    "homepage": "https://www.wu.ac.kr"
+  },
+  {
+    "id": "202767b47cf19308d03ac0d3",
+    "name": "위덕대학교",
+    "campus": "본교",
+    "homepage": "https://www.uu.ac.kr"
+  },
+  {
+    "id": "60167b32af824105c50ab10f",
+    "name": "유원대학교",
+    "campus": "본교",
+    "homepage": "https://www.U1.ac.kr"
+  },
+  {
+    "id": "90bbd30ba1e1c1ef66e64b99",
+    "name": "유한대학교",
+    "campus": "본교",
+    "homepage": "https://www.yuhan.ac.kr"
+  },
+  {
+    "id": "5899568dcd738879a9d53009",
+    "name": "을지대학교",
+    "campus": "본교",
+    "homepage": "https://www.eulji.ac.kr"
+  },
+  {
+    "id": "2f877fb2d2f3fda2d7462577",
+    "name": "을지대학교",
+    "campus": "제2캠퍼",
+    "homepage": "https://www.eulji.ac.kr"
+  },
+  {
+    "id": "7b591ed351857ace16c825f9",
+    "name": "을지대학교",
+    "campus": "제3캠퍼",
+    "homepage": "https://www.eulji.ac.kr"
+  },
+  {
+    "id": "f7d9b959fe7239f5452869bf",
+    "name": "이화여자대학교",
+    "campus": "본교",
+    "homepage": "https://www.ewha.ac.kr"
+  },
+  {
+    "id": "eb8a63534cf52fa4f92da0a0",
+    "name": "인덕대학교",
+    "campus": "본교",
+    "homepage": "https://www.induk.ac.kr"
+  },
+  {
+    "id": "1511e66b4ca7ee1dd895362b",
+    "name": "인제대학교",
+    "campus": "본교",
+    "homepage": "https://www.inje.ac.kr"
+  },
+  {
+    "id": "7ece9bff2e631a6cab113c52",
+    "name": "인제대학교",
+    "campus": "제2캠퍼",
+    "homepage": "https://www.inje.ac.kr"
+  },
+  {
+    "id": "1cc33edc8209197189026de4",
+    "name": "인천가톨릭대학교",
+    "campus": "본교",
+    "homepage": "https://www.iccu.ac.kr"
+  },
+  {
+    "id": "c239e670b04c2ca9fb6636fd",
+    "name": "인천가톨릭대학교",
+    "campus": "제2캠퍼",
+    "homepage": "https://www.iccu.ac.kr"
+  },
+  {
+    "id": "674684ab46f4032ead7292ba",
+    "name": "인천대학교",
+    "campus": "본교",
+    "homepage": "https://www.inu.ac.kr/"
+  },
+  {
+    "id": "5d7ef45cc0a20291a071ced5",
+    "name": "인하공업전문대학",
+    "campus": "본교",
+    "homepage": "https://www.inhatc.ac.kr"
+  },
+  {
+    "id": "05a6f17fcab3c8e9cea8257b",
+    "name": "인하대학교",
+    "campus": "본교",
+    "homepage": "https://www.inha.ac.kr"
+  },
+  {
+    "id": "e490235b0180013900f9079e",
+    "name": "장로회신학대학교",
+    "campus": "본교",
+    "homepage": "https://www.puts.ac.kr"
+  },
+  {
+    "id": "eafe12eacfa07469274b05c2",
+    "name": "장안대학교",
+    "campus": "본교",
+    "homepage": "https://www.jangan.ac.kr"
+  },
+  {
+    "id": "557cfd77badfc08be7b8c5c5",
+    "name": "재능대학교",
+    "campus": "본교",
+    "homepage": "https://www.jeiu.ac.kr"
+  },
+  {
+    "id": "cb90ea97a4f8a235136acb5f",
+    "name": "적십자간호대학",
+    "campus": "본교",
+    "homepage": null
+  },
+  {
+    "id": "e76f326dfee4266e2e42a3a6",
+    "name": "전남과학대학교",
+    "campus": "본교",
+    "homepage": "https://www.cntu.ac.kr"
+  },
+  {
+    "id": "d0656f3f01fb5eccdd9cf5bc",
+    "name": "전남대학교",
+    "campus": "본교",
+    "homepage": "https://www.chonnam.ac.kr"
+  },
+  {
+    "id": "4a6153561d4380a1b094f88e",
+    "name": "전남대학교",
+    "campus": "제2캠퍼",
+    "homepage": "https://www.chonnam.ac.kr"
+  },
+  {
+    "id": "8a285bd5bfd13571afb05d9c",
+    "name": "전남도립대학교",
+    "campus": "본교",
+    "homepage": "https://www.dorip.ac.kr"
+  },
+  {
+    "id": "947efe44e82f283e1f1f1620",
+    "name": "전북과학대학교",
+    "campus": "본교",
+    "homepage": "https://www.jbsc.ac.kr"
+  },
+  {
+    "id": "1271f254b8f58b2d37609574",
+    "name": "전북대학교",
+    "campus": "본교",
+    "homepage": "https://www.jbnu.ac.kr"
+  },
+  {
+    "id": "3d631c1a29ef770709d6d798",
+    "name": "전주교육대학교",
+    "campus": "본교",
+    "homepage": "https://www.jnue.kr"
+  },
+  {
+    "id": "571818fc1d56f59c88a62769",
+    "name": "전주기전대학",
+    "campus": "본교",
+    "homepage": "https://www.kijeon.ac.kr"
+  },
+  {
+    "id": "b4662129eccb4e49d7a4e67e",
+    "name": "전주대학교",
+    "campus": "본교",
+    "homepage": "https://www.jj.ac.kr"
+  },
+  {
+    "id": "e0ef9a588c303e57ea7836cd",
+    "name": "전주비전대학교",
+    "campus": "본교",
+    "homepage": "https://www.jvision.ac.kr"
+  },
+  {
+    "id": "edb8847760809c66c50aa668",
+    "name": "정석대학",
+    "campus": "본교",
+    "homepage": null
+  },
+  {
+    "id": "aac92632bafa07ba69f0fc93",
+    "name": "제주관광대학교",
+    "campus": "본교",
+    "homepage": "https://www.jtu.ac.kr"
+  },
+  {
+    "id": "4006df446adf13fa83b406e4",
+    "name": "제주국제대학교",
+    "campus": "본교",
+    "homepage": "https://www.jeju.ac.kr"
+  },
+  {
+    "id": "eca369f42017a0d742ecda55",
+    "name": "제주대학교",
+    "campus": "본교",
+    "homepage": "https://www.jejunu.ac.kr"
+  },
+  {
+    "id": "ebc6b9348864f43e809f790f",
+    "name": "제주산업정보대학",
+    "campus": "본교",
+    "homepage": "https://www.jeju.ac.kr"
+  },
+  {
+    "id": "70543aa6f8f7d7e78b9fcac9",
+    "name": "제주한라대학교",
+    "campus": "본교",
+    "homepage": "https://www.chu.ac.kr"
+  },
+  {
+    "id": "4e35e468342956d170d11856",
+    "name": "조선간호대학교",
+    "campus": "본교",
+    "homepage": "https://www.cnc.ac.kr"
+  },
+  {
+    "id": "f1b82085621a8ac77c12d25b",
+    "name": "조선대학교",
+    "campus": "본교",
+    "homepage": "https://www.chosun.ac.kr"
+  },
+  {
+    "id": "4036faa0e5872d779253fec6",
+    "name": "조선이공대학교",
+    "campus": "본교",
+    "homepage": "https://www.cst.ac.kr"
+  },
+  {
+    "id": "958383643ecb5a35bd383b5c",
+    "name": "중부대학교",
+    "campus": "본교",
+    "homepage": "https://www.joongbu.ac.kr"
+  },
+  {
+    "id": "147fee29cc3d2cb8e7fac374",
+    "name": "중앙대학교",
+    "campus": "본교",
+    "homepage": "https://www.cau.ac.kr"
+  },
+  {
+    "id": "dae1bc322f65b9709a63a520",
+    "name": "중앙대학교",
+    "campus": "제2캠퍼",
+    "homepage": "https://www.cau.ac.kr"
+  },
+  {
+    "id": "0891054f9e9cda28f0afdcd7",
+    "name": "중앙승가대학교",
+    "campus": "본교",
+    "homepage": "https://admission.sangha.ac.kr"
+  },
+  {
+    "id": "52bb3db81d1947d26afa613a",
+    "name": "중원대학교",
+    "campus": "본교",
+    "homepage": "https://www.jwu.ac.kr"
+  },
+  {
+    "id": "2d2396271292d160b6b171db",
+    "name": "진주교육대학교",
+    "campus": "본교",
+    "homepage": "https://www.cue.ac.kr"
+  },
+  {
+    "id": "01133863521d2474608d9352",
+    "name": "진주보건대학교",
+    "campus": "본교",
+    "homepage": "https://www.jhc.ac.kr"
+  },
+  {
+    "id": "4f5d548a061bf6f2dd8ab1ca",
+    "name": "진주산업대학교(산업대)",
+    "campus": "본교",
+    "homepage": null
+  },
+  {
+    "id": "7bd5a3ff8f8c9fe941f6a5b0",
+    "name": "차의과학대학교",
+    "campus": "본교",
+    "homepage": "https://www.cha.ac.kr"
+  },
+  {
+    "id": "28965c9f5343524db5d7eab7",
+    "name": "창신대학",
+    "campus": "본교",
+    "homepage": null
+  },
+  {
+    "id": "9d5edc7a5a15f615ef92cfc4",
+    "name": "창신대학교",
+    "campus": "본교",
+    "homepage": "https://www.cs.ac.kr"
+  },
+  {
+    "id": "e0ea22ac7d98b90843c06a74",
+    "name": "창원문성대학교",
+    "campus": "본교",
+    "homepage": "https://www.cmu.ac.kr"
+  },
+  {
+    "id": "3ffdde9f97ab30c73fbd25de",
+    "name": "청강문화산업대학교",
+    "campus": "본교",
+    "homepage": "https://www.ck.ac.kr"
+  },
+  {
+    "id": "c7af44a62d3617bd3ecd950f",
+    "name": "청암대학교",
+    "campus": "본교",
+    "homepage": "https://ca.ac.kr"
+  },
+  {
+    "id": "111e09a6803279a666e7e7ac",
+    "name": "청운대학교",
+    "campus": "본교",
+    "homepage": "https://www.chungwoon.ac.kr"
+  },
+  {
+    "id": "ad430072392da2d1f1b5755c",
+    "name": "청주교육대학교",
+    "campus": "본교",
+    "homepage": "https://www.cje.ac.kr"
+  },
+  {
+    "id": "01a3ad4176ed063186072965",
+    "name": "청주대학교",
+    "campus": "본교",
+    "homepage": "https://www.cju.ac.kr"
+  },
+  {
+    "id": "b1f39391b83a1cf1acbdcb60",
+    "name": "초당대학교",
+    "campus": "본교",
+    "homepage": "https://www.cdu.ac.kr"
+  },
+  {
+    "id": "ee28594935263fbd686d4719",
+    "name": "총신대학교",
+    "campus": "본교",
+    "homepage": "https://www.chongshin.ac.kr"
+  },
+  {
+    "id": "dd09ed74669dfc79312a89ea",
+    "name": "추계예술대학교",
+    "campus": "본교",
+    "homepage": "https://www.chugye.ac.kr"
+  },
+  {
+    "id": "84f8582a97c131856b026792",
+    "name": "춘천교육대학교",
+    "campus": "본교",
+    "homepage": "https://www.cnue.ac.kr"
+  },
+  {
+    "id": "991ddf7bcdb2fb7dfbaf8215",
+    "name": "춘해보건대학교",
+    "campus": "본교",
+    "homepage": "https://www.ch.ac.kr"
+  },
+  {
+    "id": "29fde808ff2aa94e6ee38e2f",
+    "name": "충남대학교",
+    "campus": "본교",
+    "homepage": "https://www.cnu.ac.kr"
+  },
+  {
+    "id": "036decf929cb7647013060fb",
+    "name": "충남도립대학교",
+    "campus": "본교",
+    "homepage": "https://www.cnsu.ac.kr/univ/main.do"
+  },
+  {
+    "id": "a7ab6acaa2ac8d8ff793cd30",
+    "name": "충북대학교",
+    "campus": "본교",
+    "homepage": "https://www.chungbuk.ac.kr"
+  },
+  {
+    "id": "ded2fe17ae344cc06a86316f",
+    "name": "충북도립대학교",
+    "campus": "본교",
+    "homepage": "https://www.cpu.ac.kr"
+  },
+  {
+    "id": "328769199d3511e4d2d65cf2",
+    "name": "충북보건과학대학교",
+    "campus": "본교",
+    "homepage": "https://www.chsu.ac.kr"
+  },
+  {
+    "id": "69bc4078afee60ea6213d5b1",
+    "name": "충청대학교",
+    "campus": "본교",
+    "homepage": "https://www.ok.ac.kr"
+  },
+  {
+    "id": "f4fbf755edb3027fdd5b1ee6",
+    "name": "칼빈대학교",
+    "campus": "본교",
+    "homepage": "https://www.calvin.ac.kr"
+  },
+  {
+    "id": "9eafa1db08023d7cdfe352b2",
+    "name": "탐라대학교",
+    "campus": "본교",
+    "homepage": null
+  },
+  {
+    "id": "0669e224ad9c0e4658d4e8bb",
+    "name": "태재대학교",
+    "campus": "본교",
+    "homepage": "https://www.taejae.ac.kr"
+  },
+  {
+    "id": "6742b16eb33bd293843de799",
+    "name": "평택대학교",
+    "campus": "본교",
+    "homepage": "https://www.ptu.ac.kr"
+  },
+  {
+    "id": "dc2081e27a4c3d2107ec00df",
+    "name": "포항공과대학교",
+    "campus": "본교",
+    "homepage": "https://www.postech.ac.kr"
+  },
+  {
+    "id": "84fe554b591ad1bd96fa3cd4",
+    "name": "포항대학교",
+    "campus": "본교",
+    "homepage": "https://www.pohang.ac.kr"
+  },
+  {
+    "id": "561bc88900a1913f6dd3b580",
+    "name": "한경국립대학교",
+    "campus": "본교",
+    "homepage": "https://www.hknu.ac.kr"
+  },
+  {
+    "id": "cfbcc42dca36f63807ac5d94",
+    "name": "한국골프과학기술대학교",
+    "campus": "본교",
+    "homepage": "https://www.kg.ac.kr"
+  },
+  {
+    "id": "af9edfa9f7f80fe43c6d96a5",
+    "name": "한국공학대학교",
+    "campus": "본교",
+    "homepage": "https://www.tukorea.ac.kr"
+  },
+  {
+    "id": "298a5e443eac5a3fc587e707",
+    "name": "한국과학기술원",
+    "campus": "본교",
+    "homepage": "https://www.kaist.ac.kr"
+  },
+  {
+    "id": "2bbb89eb3ea03e36caeba98a",
+    "name": "한국관광대학교",
+    "campus": "본교",
+    "homepage": "https://www.ktc.ac.kr"
+  },
+  {
+    "id": "3f2ee445cbfecd5711bc0ef4",
+    "name": "한국교원대학교",
+    "campus": "본교",
+    "homepage": "https://www.knue.ac.kr"
+  },
+  {
+    "id": "06e82d7c4f15bfc0716be402",
+    "name": "한국기술교육대학교",
+    "campus": "본교",
+    "homepage": "https://www.koreatech.ac.kr"
+  },
+  {
+    "id": "d755a2d248b9c93c678db10c",
+    "name": "한국농수산대학교",
+    "campus": "본교",
+    "homepage": "https://www.af.ac.kr"
+  },
+  {
+    "id": "5cf2d2959c7fcd89b3f29323",
+    "name": "한국방송통신대학교",
+    "campus": "본교",
+    "homepage": "https://www.knou.ac.kr"
+  },
+  {
+    "id": "a436eacaecf774fb848b6f35",
+    "name": "한국복지대학교",
+    "campus": "본교",
+    "homepage": null
+  },
+  {
+    "id": "c86a305d26518a7161618350",
+    "name": "한국복지사이버대학교",
+    "campus": "본교",
+    "homepage": "https://www.corea.ac.kr"
+  },
+  {
+    "id": "efbeb3414dc755057719a164",
+    "name": "한국성서대학교",
+    "campus": "본교",
+    "homepage": "https://www.bible.ac.kr"
+  },
+  {
+    "id": "9fa39bedcfaf3ad2dfae837c",
+    "name": "한국승강기대학교",
+    "campus": "본교",
+    "homepage": "https://www.klc.ac.kr"
+  },
+  {
+    "id": "ec073130e03236ae832fa113",
+    "name": "한국에너지공과대학교",
+    "campus": "본교",
+    "homepage": "https://www.kentech.ac.kr/"
+  },
+  {
+    "id": "4cdf55a49cc8dc1c775ce6c2",
+    "name": "한국열린사이버대학교",
+    "campus": "본교",
+    "homepage": "https://www.ocu.ac.kr"
+  },
+  {
+    "id": "5ae81edd7884736596f66373",
+    "name": "한국영상대학교",
+    "campus": "본교",
+    "homepage": "https://www.pro.ac.kr"
+  },
+  {
+    "id": "84f659ae43e09d9de28b5736",
+    "name": "한국예술종합학교",
+    "campus": "본교",
+    "homepage": "https://Karts.ac.kr/"
+  },
+  {
+    "id": "8e01105e923055c0c1135813",
+    "name": "한국외국어대학교",
+    "campus": "본교",
+    "homepage": "https://www.hufs.ac.kr"
+  },
+  {
+    "id": "20a9a5a88380729109c6ab2d",
+    "name": "한국전통문화대학교",
+    "campus": "본교",
+    "homepage": "https://www.knuh.ac.kr"
+  },
+  {
+    "id": "67f65f859f34505e011893a5",
+    "name": "한국체육대학교",
+    "campus": "본교",
+    "homepage": "https://www.knsu.ac.kr/"
+  },
+  {
+    "id": "1f1d9bdfeebc19f86ce67a3d",
+    "name": "한국침례신학대학교",
+    "campus": "본교",
+    "homepage": "https://www.kbtus.ac.kr"
+  },
+  {
+    "id": "41126b26f9b1710fd9c2aab5",
+    "name": "한국폴리텍 I 대학 서울강서캠퍼스",
+    "campus": "본교",
+    "homepage": "https://kangseo.kopo.ac.kr"
+  },
+  {
+    "id": "82e8f68ea0773c36ffc15eea",
+    "name": "한국폴리텍 I 대학 서울정수캠퍼스",
+    "campus": "본교",
+    "homepage": "https://www.kopo.ac.kr/jungsu/index.do"
+  },
+  {
+    "id": "2f66f0e4ccc177cc1096f5bd",
+    "name": "한국폴리텍 I 대학 성남캠퍼스",
+    "campus": "본교",
+    "homepage": "https://seongnam.kopo.ac.kr/"
+  },
+  {
+    "id": "25f9e55ddd892df6bc4cc54b",
+    "name": "한국폴리텍 I 대학 제주캠퍼스",
+    "campus": "본교",
+    "homepage": "https://jeju.kopo.ac.kr"
+  },
+  {
+    "id": "362f3e4db1c79cdc78f6d53e",
+    "name": "한국폴리텍 II 대학 남인천캠퍼스",
+    "campus": "본교",
+    "homepage": "https://www.kopo.ac.kr/namincheon/index.do"
+  },
+  {
+    "id": "33cb91b77e55738304bf9817",
+    "name": "한국폴리텍 II 대학 인천캠퍼스",
+    "campus": "본교",
+    "homepage": "https://www.kopo.ac.kr/incheon"
+  },
+  {
+    "id": "60cee04b551ec69544017e80",
+    "name": "한국폴리텍 II 대학 화성캠퍼스",
+    "campus": "본교",
+    "homepage": "https://www.kopo.ac.kr/hwaseong"
+  },
+  {
+    "id": "a29c17901c8558b5719c9afc",
+    "name": "한국폴리텍 III 대학 강릉캠퍼스",
+    "campus": "본교",
+    "homepage": "https://kopo.ac.kr/gangneung"
+  },
+  {
+    "id": "6e0e9abc6eeefe7944777c08",
+    "name": "한국폴리텍 III 대학 원주캠퍼스",
+    "campus": "본교",
+    "homepage": "https://kopo.ac.kr/wonju"
+  },
+  {
+    "id": "35d39fdba6173a3443fa11d0",
+    "name": "한국폴리텍 III 대학 춘천캠퍼스",
+    "campus": "본교",
+    "homepage": "https://www.kopo.ac.kr/chuncheon/index.do"
+  },
+  {
+    "id": "45cd9e8e9ebecbacf570378e",
+    "name": "한국폴리텍 IV 대학 대전캠퍼스",
+    "campus": "본교",
+    "homepage": "https://www.kopo.ac.kr/daejeon"
+  },
+  {
+    "id": "c104226b9a9217a885b1dad3",
+    "name": "한국폴리텍 IV 대학 아산캠퍼스",
+    "campus": "본교",
+    "homepage": "https://kopo.ac.kr/asan"
+  },
+  {
+    "id": "21a22493cbd9af6fda0b3cf4",
+    "name": "한국폴리텍 IV 대학 청주캠퍼스",
+    "campus": "본교",
+    "homepage": "https://kopo.ac.kr/cheongju"
+  },
+  {
+    "id": "d554b75a8a285333c2c4203a",
+    "name": "한국폴리텍 IV 대학 충남캠퍼스",
+    "campus": "본교",
+    "homepage": "https://www.kopo.ac.kr/chungnam"
+  },
+  {
+    "id": "59b9a87d83b6b889c409ae61",
+    "name": "한국폴리텍 V 대학 광주캠퍼스",
+    "campus": "본교",
+    "homepage": "https://www.kopo.ac.kr/gwangju"
+  },
+  {
+    "id": "34e5d6a730bf038245ae2955",
+    "name": "한국폴리텍 V 대학 순천캠퍼스",
+    "campus": "본교",
+    "homepage": "https://kopo.ac.kr/suncheon"
+  },
+  {
+    "id": "e13e340c70a70b817f9c0395",
+    "name": "한국폴리텍 V 대학 익산캠퍼스",
+    "campus": "본교",
+    "homepage": "https://www.kopo.ac.kr/iksan"
+  },
+  {
+    "id": "aecf98116d782e3d4da03a46",
+    "name": "한국폴리텍 V 대학 전남캠퍼스",
+    "campus": "본교",
+    "homepage": "https://www.kopo.ac.kr/jeonnam"
+  },
+  {
+    "id": "4d398aeaaf35d56ca883f890",
+    "name": "한국폴리텍 V 대학 전북캠퍼스",
+    "campus": "본교",
+    "homepage": "https://www.kopo.ac.kr/jb/index.do"
+  },
+  {
+    "id": "e599dd638315ca46b5f10ed0",
+    "name": "한국폴리텍 VI 대학 구미캠퍼스",
+    "campus": "본교",
+    "homepage": "https://kopo.ac.kr/gumi"
+  },
+  {
+    "id": "d242fcfb4c0556298e0a661b",
+    "name": "한국폴리텍 VI 대학 대구캠퍼스",
+    "campus": "본교",
+    "homepage": "https://daegu.kopo.ac.kr"
+  },
+  {
+    "id": "c4249a235eda20dcb65066ed",
+    "name": "한국폴리텍 VI 대학 영남융합기술캠퍼",
+    "campus": "본교",
+    "homepage": "https://kopo.ac.kr/yct"
+  },
+  {
+    "id": "5874baae0fddf70415555c64",
+    "name": "한국폴리텍 VI 대학 영주캠퍼스",
+    "campus": "본교",
+    "homepage": "https://www.kopo.ac.kr/yeongju"
+  },
+  {
+    "id": "9eca0b0c8df5d83ac6af2838",
+    "name": "한국폴리텍 VII 대학 동부산캠퍼스",
+    "campus": "본교",
+    "homepage": "https://www.kopo.ac.kr/dongbusan"
+  },
+  {
+    "id": "fe024a3571abe8af1404a6ab",
+    "name": "한국폴리텍 VII 대학 부산캠퍼스",
+    "campus": "본교",
+    "homepage": "https://www.kopo.ac.kr/busan"
+  },
+  {
+    "id": "3021ff6d0074fa7cb324202a",
+    "name": "한국폴리텍 VII 대학 울산캠퍼스",
+    "campus": "본교",
+    "homepage": "https://kopo.ac.kr/ulsan"
+  },
+  {
+    "id": "dd441b61a51bf0919be9cabe",
+    "name": "한국폴리텍 VII 대학 진주캠퍼스",
+    "campus": "본교",
+    "homepage": "https://jinju.kopo.ac.kr"
+  },
+  {
+    "id": "934459ab6b2be737c64fa938",
+    "name": "한국폴리텍 VII 대학 창원캠퍼스",
+    "campus": "본교",
+    "homepage": "https://changwon.kopo.ac.kr"
+  },
+  {
+    "id": "167c7fa15571abf08e1ec2af",
+    "name": "한국폴리텍 특성화대학 로봇캠퍼스",
+    "campus": "본교",
+    "homepage": "https://www.kopo.ac.kr/robot/index.do"
+  },
+  {
+    "id": "10060e5c42858e31f8f8bb74",
+    "name": "한국폴리텍 특성화대학 바이오캠퍼스",
+    "campus": "본교",
+    "homepage": "https://kopo.ac.kr/bio"
+  },
+  {
+    "id": "6816b403fe64515a016df992",
+    "name": "한국폴리텍 특성화대학 반도체융합캠퍼스",
+    "campus": "본교",
+    "homepage": "https://www.kopo.ac.kr/semi"
+  },
+  {
+    "id": "5f24152774662316e8f5c093",
+    "name": "한국폴리텍 특성화대학 항공캠퍼스",
+    "campus": "본교",
+    "homepage": "https://www.kopo.ac.kr/kapc"
+  },
+  {
+    "id": "363cfe128b35c42761a2966c",
+    "name": "한국항공대학교",
+    "campus": "본교",
+    "homepage": "https://www.kau.ac.kr"
+  },
+  {
+    "id": "825172f6900e4973d43bd9c0",
+    "name": "한남대학교",
+    "campus": "본교",
+    "homepage": "https://www.hannam.ac.kr"
+  },
+  {
+    "id": "c3ed2d7ae4a239747e800193",
+    "name": "한동대학교",
+    "campus": "본교",
+    "homepage": "https://www.handong.edu"
+  },
+  {
+    "id": "302b84b8ff93ef78bf6fd7d1",
+    "name": "한라대학교",
+    "campus": "본교",
+    "homepage": "https://www.halla.ac.kr"
+  },
+  {
+    "id": "0fc583b65b0dafd54bafbf81",
+    "name": "한려대학교",
+    "campus": "본교",
+    "homepage": null
+  },
+  {
+    "id": "18610bd3244fa425cd08cf0b",
+    "name": "한림대학교",
+    "campus": "본교",
+    "homepage": "https://www.hallym.ac.kr"
+  },
+  {
+    "id": "06690267c589d45c92af8b55",
+    "name": "한림성심대학교",
+    "campus": "본교",
+    "homepage": "https://www.hsc.ac.kr"
+  },
+  {
+    "id": "126055c1b136460062c5c061",
+    "name": "한밭대학교(산업대)",
+    "campus": "본교",
+    "homepage": "https://www.hanbat.ac.kr"
+  },
+  {
+    "id": "08c3b3d5f2976b3ddf476295",
+    "name": "한서대학교",
+    "campus": "본교",
+    "homepage": "https://www.hanseo.ac.kr"
+  },
+  {
+    "id": "dff6c15e364f958e9227f8e9",
+    "name": "한성대학교",
+    "campus": "본교",
+    "homepage": "https://www.hansung.ac.kr"
+  },
+  {
+    "id": "b47393ba43f2f05462f28bef",
+    "name": "한세대학교",
+    "campus": "본교",
+    "homepage": "https://www.hansei.ac.kr"
+  },
+  {
+    "id": "3728191f223bef2a40804f64",
+    "name": "한신대학교",
+    "campus": "본교",
+    "homepage": "https://www.hs.ac.kr"
+  },
+  {
+    "id": "01876136be512e0652952427",
+    "name": "한양대학교",
+    "campus": "본교",
+    "homepage": "https://www.hanyang.ac.kr"
+  },
+  {
+    "id": "c82e275efa51e431e7d55f34",
+    "name": "한양대학교(ERICA)",
+    "campus": "분교",
+    "homepage": "https://www.hanyang.ac.kr"
+  },
+  {
+    "id": "154e3ba34a2c456360fe9c3b",
+    "name": "한양사이버대학교",
+    "campus": "본교",
+    "homepage": "https://www.hycu.ac.kr"
+  },
+  {
+    "id": "b6b9955a1fe50df4c556d41a",
+    "name": "한양여자대학교",
+    "campus": "본교",
+    "homepage": "https://www.hywoman.ac.kr"
+  },
+  {
+    "id": "9247de4bf89a4c328c89554c",
+    "name": "한영대학교",
+    "campus": "본교",
+    "homepage": "https://www.hanyeong.ac.kr"
+  },
+  {
+    "id": "766dc9e9e7b96f83907464ee",
+    "name": "한일장신대학교",
+    "campus": "본교",
+    "homepage": "https://www.hanil.ac.kr"
+  },
+  {
+    "id": "94beae44a579ec4c2712b092",
+    "name": "한중대학교",
+    "campus": "본교",
+    "homepage": null
+  },
+  {
+    "id": "ac3aed1cc0c189b382d075ae",
+    "name": "협성대학교",
+    "campus": "본교",
+    "homepage": "https://www.uhs.ac.kr"
+  },
+  {
+    "id": "113ca186a6cc8c416a7fd79a",
+    "name": "혜전대학교",
+    "campus": "본교",
+    "homepage": "https://www.hj.ac.kr"
+  },
+  {
+    "id": "385d30805afd2a2f5ff46660",
+    "name": "호남대학교",
+    "campus": "본교",
+    "homepage": "https://www.honam.ac.kr"
+  },
+  {
+    "id": "f7796814a67c5a0a2be80d54",
+    "name": "호남신학대학교",
+    "campus": "본교",
+    "homepage": "https://www.htus.ac.kr"
+  },
+  {
+    "id": "d22fe87ce1f06e11180e8092",
+    "name": "호산대학교",
+    "campus": "본교",
+    "homepage": "https://www.hosan.ac.kr"
+  },
+  {
+    "id": "c57e691cb31dcb563c2270dc",
+    "name": "호서대학교",
+    "campus": "본교",
+    "homepage": "https://www.hoseo.ac.kr"
+  },
+  {
+    "id": "46ce9fb62a32059f1fba84f4",
+    "name": "호원대학교",
+    "campus": "본교",
+    "homepage": "https://www.howon.ac.kr"
+  },
+  {
+    "id": "181104691e203625c200143b",
+    "name": "홍익대학교",
+    "campus": "본교",
+    "homepage": "https://www.hongik.ac.kr/"
+  },
+  {
+    "id": "61fc8a1e17208be907b82f29",
+    "name": "홍익대학교",
+    "campus": "제2캠퍼",
+    "homepage": "https://www.hongik.ac.kr"
+  },
+  {
+    "id": "ec3d392fe83173e30795254f",
+    "name": "화성의과학대학교",
+    "campus": "본교",
+    "homepage": "https://www.hsmu.ac.kr/"
+  },
+  {
+    "id": "0f7bfc84cb27af22cadc299b",
+    "name": "화신사이버대학교",
+    "campus": "본교",
+    "homepage": "https://www.hscu.ac.kr"
+  }
 ]
