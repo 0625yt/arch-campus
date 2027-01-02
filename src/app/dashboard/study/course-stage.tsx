@@ -55,7 +55,11 @@ export function CourseStage({
       id: course.id,
       at: "top",
       on: course.id === picked?.course.id,
-      content: <span className={s.name}>{course.name}</span>,
+      content: (
+        <span className={s.name} title={course.name}>
+          {course.name}
+        </span>
+      ),
     }),
   );
 

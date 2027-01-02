@@ -13,11 +13,13 @@
 }
 .name {
   display: block;
+  /* Keeps the words off the block's edge. */
+  padding-left: 6px;
   text-align: left;
 }
 .name b {
   display: block;
-  max-width: calc(50vw - 30px);
+  max-width: calc(50vw - 36px);
   color: var(--color-fg);
   font-size: 16px;
   font-weight: 640;

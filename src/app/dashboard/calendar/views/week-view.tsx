@@ -17,6 +17,8 @@ import {
   isLongTimedEvent,
   layoutDayEvents,
   layoutEventSpans,
+  nowPillTop,
+  scrollTopForMinute,
   weekDateKeys,
 } from "./shared/time-grid";
 
@@ -24,8 +26,8 @@ import {
  * 주 뷰 — 시간×요일 그리드 (macOS Calendar 톤).
  *
  * 레이아웃:
- *   [             종일 띠 (allDay 이벤트, 가변 높이)              ]
- *   [시간축 | 일 | 월 | 화 | 수 | 목 | 금 | 토 ]
+ *   [시간축 | 일 | 월 | 화 | 수 | 목 | 금 | 토 ]  ← sticky
+ *   [             종일 띠 (allDay 이벤트, 가변 높이)              ]  ← sticky
  *   [ 00:00 |    ...                              ] ← 48px/시간 × 24
  *   ...
  *   [ 23:00 |                                     ]
@@ -51,6 +53,9 @@ interface WeekViewProps {
   onSelectEvent?: (event: EventView, anchorRect: DOMRect) => void;
   onSelectEmpty?: (dateKey: string, minute: number) => void;
   onSelectDate?: (dateKey: string) => void;
+  /** Minute of day to bring into view once, e.g. the start of a just-added event. */
+  scrollToMinute?: number | null;
+  onScrolledToMinute?: () => void;
 }
 
 /** Whole words of the title that the block has room for, then the time if a line is left. */
@@ -72,6 +77,8 @@ export function WeekView({
   onSelectEvent,
   onSelectEmpty,
   onSelectDate,
+  scrollToMinute,
+  onScrolledToMinute,
 }: WeekViewProps) {
   const isDark = useIsDark();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -90,10 +97,16 @@ export function WeekView({
   const startHourForScroll = viewMode === "timetable" ? 6 : 0;
   useEffect(() => {
     if (!mounted || !scrollRef.current) return;
-    const target =
-      viewMode === "timetable" ? 0 : Math.max(0, (8 - startHourForScroll) * HOUR_HEIGHT_PX - 24);
+    const target = viewMode === "timetable" ? 0 : scrollTopForMinute(8 * 60, startHourForScroll);
     scrollRef.current.scrollTop = target;
   }, [mounted, viewMode, startHourForScroll]);
+
+  // Declared after the entry scroll so it wins when both run on mount.
+  useEffect(() => {
+    if (!mounted || !scrollRef.current || scrollToMinute == null) return;
+    scrollRef.current.scrollTop = scrollTopForMinute(scrollToMinute, startHourForScroll);
+    onScrolledToMinute?.();
+  }, [mounted, scrollToMinute, startHourForScroll, onScrolledToMinute]);
 
   const dateKeys = useMemo(() => weekDateKeys(weekStart), [weekStart]);
 
@@ -144,11 +157,11 @@ export function WeekView({
     // sm+: the track is the full width and only vertical scrolling happens.
     <div
       ref={scrollRef}
-      className="relative mt-3 max-h-[max(420px,calc(100dvh-260px))] snap-x snap-mandatory scroll-pl-11 overflow-auto overscroll-x-contain sm:mt-4 sm:max-h-[640px] sm:snap-none sm:scroll-pl-0"
+      className="relative mt-3 max-h-[max(420px,calc(100dvh-260px))] snap-x snap-mandatory scroll-pl-11 overflow-auto overscroll-x-contain [overflow-anchor:none] sm:mt-4 sm:max-h-[640px] sm:snap-none sm:scroll-pl-0"
     >
       <div className="w-[calc(2.75rem+(100%-2.75rem)*7/3)] sm:w-full">
-        {/* Only the weekday/date row is pinned. The all-day band scrolls away with the grid,
-            so an expanded band with many lanes can never cover the timed hours. */}
+        {/* The weekday row and the all-day band stay pinned. An expanded band scrolls inside
+            a capped height, so many lanes can never cover the timed hours. */}
         <div className={`sticky top-0 z-[6] ${pinnedSurface}`}>
           <div className="flex border-b border-rule">
             <div className={`sticky left-0 z-[7] shrink-0 ${axisWidth} ${pinnedSurface}`} />
@@ -189,44 +202,43 @@ export function WeekView({
               );
             })}
           </div>
-        </div>
 
-        {spans.length > 0 && (
-          <div className="flex border-b border-rule py-1">
-            <div
-              className={`sticky left-0 z-[7] shrink-0 pr-2 pt-1.5 text-right text-[11px] text-[var(--color-apple-muted)] ${axisWidth} ${pinnedSurface}`}
-            >
-              종일
+          {spans.length > 0 && (
+            <div className="flex border-b border-rule py-1">
+              <div
+                className={`sticky left-0 z-[7] shrink-0 pr-2 pt-1.5 text-right text-[11px] text-[var(--color-apple-muted)] ${axisWidth} ${pinnedSurface}`}
+              >
+                종일
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className={expanded ? "max-h-40 overflow-y-auto" : undefined}>
+                  <EventSpanGrid
+                    view="week"
+                    spans={expanded ? spans : spans.filter((span) => span.lane < 3)}
+                    dark={isDark}
+                    onSelect={onSelectEvent}
+                  />
+                </div>
+                {hiddenCount > 0 && (
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    onClick={() => setExpandedWeek(expanded ? null : weekStart)}
+                    className="sticky left-11 mx-1 inline-flex min-h-11 items-center px-2 text-[13px] wght-500 text-sub hover:underline sm:left-14"
+                  >
+                    {expanded ? "기간 일정 접기" : `기간 일정 ${hiddenCount}개 더 보기`}
+                  </button>
+                )}
+              </div>
             </div>
-            <div className="min-w-0 flex-1">
-              <EventSpanGrid
-                view="week"
-                spans={expanded ? spans : spans.filter((span) => span.lane < 3)}
-                dark={isDark}
-                onSelect={onSelectEvent}
-              />
-              {hiddenCount > 0 && (
-                <button
-                  type="button"
-                  aria-expanded={expanded}
-                  onClick={() => setExpandedWeek(expanded ? null : weekStart)}
-                  className="sticky left-11 mx-1 inline-flex min-h-11 items-center px-2 text-[13px] wght-500 text-sub hover:underline sm:left-14"
-                >
-                  {expanded ? "기간 일정 접기" : `기간 일정 ${hiddenCount}개 더 보기`}
-                </button>
-              )}
-            </div>
-          </div>
-        )}
+          )}
+        </div>
 
         {/* 시간 그리드 — 24시간 */}
         <div className="flex" style={{ height: gridHeight }}>
-          {/* 시간축 — 가로로 밀어도 왼쪽에 고정. 현재 시각은 파란 알약이 라벨을 대신한다. */}
+          {/* 시간축 — 가로로 밀어도 왼쪽에 고정. 현재 시각 알약은 라벨을 피해 놓는다. */}
           <div className={`sticky left-0 z-[5] shrink-0 ${axisWidth} ${pinnedSurface}`}>
             {Array.from({ length: visibleHours }, (_, i) => startHour + i).map((h) => {
-              // 현재 시각이 이 1시간 슬롯 안에 있으면 라벨 숨김 (알약이 자리 가져감)
-              const nowInSlot = nowMin >= h * 60 && nowMin < (h + 1) * 60;
-              if (nowInSlot && dateKeys.includes(todayKey)) return null;
               if (h === startHour && startHour === 0) return null;
               return (
                 <div
@@ -244,7 +256,7 @@ export function WeekView({
                 aria-hidden
                 className="absolute right-0.5 -translate-y-1/2 rounded-full bg-action px-1.5 py-[1px] text-[10px] wght-600 tabular-nums text-on-action sm:right-1"
                 style={{
-                  top: (nowMin / 60 - startHour) * HOUR_HEIGHT_PX,
+                  top: nowPillTop(nowMin, startHour),
                   letterSpacing: "-0.006em",
                 }}
               >

@@ -104,6 +104,15 @@ const themeBootstrap = `
     };
     try { choice = localStorage.getItem('arch-theme'); } catch (e) {}
     apply();
+    // The toggle is in the server HTML before React listens to it; a tap in that gap lands here.
+    addEventListener('click', function (event) {
+      var target = event.target;
+      if (!target.closest || !target.closest('[data-theme-boot]')) return;
+      event.stopPropagation();
+      var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('arch-theme', next); } catch (e) {}
+      dispatchEvent(new CustomEvent('arch-theme', { detail: next }));
+    }, true);
     device.addEventListener('change', apply);
     addEventListener('arch-theme', function (event) { choice = event.detail; apply(); });
     addEventListener('storage', function (event) {

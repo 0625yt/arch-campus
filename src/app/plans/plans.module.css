@@ -983,3 +983,11 @@ a.installOther {
   color: var(--muted);
   word-break: keep-all;
 }
+
+/* Inline links: a 44px tap area. Padding on an inline box leaves the lines where they are. */
+.warn a,
+.installMeta a,
+.installFoot a {
+  position: relative;
+  padding-block: 14px;
+}

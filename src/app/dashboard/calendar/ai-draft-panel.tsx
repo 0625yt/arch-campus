@@ -72,6 +72,7 @@ const WEEKDAY_SHORT = ["일", "월", "화", "수", "목", "금", "토"];
 
 export interface DraftSaveResult {
   startsAt: string;
+  allDay: boolean;
   count: number;
   complete: boolean;
 }
@@ -266,6 +267,7 @@ export function EventAIDraftPanel({
       if (saved.size) {
         onDone({
           startsAt: picked[0].starts_at,
+          allDay: picked[0].all_day,
           count: savedCount + saved.size,
           complete: failure === null,
         });

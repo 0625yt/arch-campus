@@ -32,6 +32,7 @@ import { archButton } from "@/lib/course-arch";
 import type { CourseStepInput } from "@/lib/course-steps";
 import type { Activity } from "@/lib/data/activity";
 import type { CourseListItem } from "@/lib/data/materials";
+import { searchText } from "@/lib/search-text";
 import { cn } from "@/lib/utils";
 import { AddPersonalButton } from "./add-personal-button";
 import { CourseStage } from "./course-stage";
@@ -169,6 +170,8 @@ export function StudyWorkspace({
                     {label}
                   </option>
                 ))}
+                {/* Says why the running term can be missing from the list. */}
+                <option disabled>과목이 있는 학기만 보여요</option>
               </select>
               <ChevronDown size={16} strokeWidth={2.2} aria-hidden />
             </label>
@@ -470,10 +473,6 @@ function courseTermKey(course: CourseListItem) {
   return course.semesterYear && course.semesterTerm
     ? academicTermKey(course.semesterYear, course.semesterTerm)
     : "undated";
-}
-
-function searchText(value: string) {
-  return value.normalize("NFC").trim().toLocaleLowerCase("ko-KR");
 }
 
 function collectCourseTerms(courses: CourseListItem[]) {

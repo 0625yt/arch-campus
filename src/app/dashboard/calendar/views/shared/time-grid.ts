@@ -216,3 +216,19 @@ export function startOfWeekKst(dateKey: string): string {
 export function weekDateKeys(weekStart: string): string[] {
   return Array.from({ length: 7 }, (_, index) => addDaysToDateKey(weekStart, index));
 }
+
+/** Scroll offset that puts `minute` just below the top of a time grid starting at `startHour`. */
+export function scrollTopForMinute(minute: number, startHour: number): number {
+  return Math.max(0, (minute / 60 - startHour) * HOUR_HEIGHT_PX - 24);
+}
+
+/** Closest the now pill's centre may sit to an hour label's centre without covering it. */
+const NOW_PILL_CLEARANCE_PX = 17;
+
+/** Vertical centre of the "now" pill, nudged off the nearest hour label. */
+export function nowPillTop(nowMinute: number, startHour: number): number {
+  const top = (nowMinute / 60 - startHour) * HOUR_HEIGHT_PX;
+  const nearest = Math.round(top / HOUR_HEIGHT_PX) * HOUR_HEIGHT_PX;
+  if (Math.abs(top - nearest) >= NOW_PILL_CLEARANCE_PX) return top;
+  return top < nearest ? nearest - NOW_PILL_CLEARANCE_PX : nearest + NOW_PILL_CLEARANCE_PX;
+}

@@ -98,8 +98,10 @@ const WEEKDAY_ORDER: Weekday[] = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN
 
 export function TimetableImportFlow({
   defaultTerm,
+  defaultPeriodSchedule = "",
   ownerId,
 }: {
+  defaultPeriodSchedule?: string;
   defaultTerm?: { year: number; term: SemesterTerm } | null;
   ownerId?: string;
 }) {
@@ -113,7 +115,7 @@ export function TimetableImportFlow({
   const [jobId, setJobId] = useState<string | null>(null);
   const { job, error: jobPollError, retry } = useJob(jobId);
 
-  const [periodSchedule, setPeriodSchedule] = useState("");
+  const [periodSchedule, setPeriodSchedule] = useState(defaultPeriodSchedule);
   const [manual, setManual] = useState(false);
   const [manualTerm, setManualTerm] = useState(() => {
     const current = inferSemester();

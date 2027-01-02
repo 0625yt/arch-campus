@@ -1,7 +1,7 @@
 {
   "name": "arch-campus-desktop",
   "productName": "arch-campus",
-  "version": "0.1.0",
+  "version": "0.1.8",
   "private": true,
   "description": "arch-campus 설치형 앱 (Windows·Mac). 학생 PC의 Claude Code로 요약·질문·문제 만들기",
   "main": "src/main.cjs",
