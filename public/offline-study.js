@@ -111,19 +111,25 @@
   // key, and then nothing read earlier may be shown again.
   let shownFor = null;
 
+  // Bumped by every start(): a read begun for an older screen must not draw anything.
+  let generation = 0;
+
   async function open(item) {
     const owner = currentOwner();
+    const mine = generation;
     if (!owner || owner !== shownFor || item.ownerId !== owner) {
       start();
       return;
     }
     // Read it again: it may have been deleted (switched off, signed out) since the list was drawn.
-    const fresh = (await readAll()).find((other) => other.key === item.key && other.ownerId === owner);
+    const items = (await readAll()).filter((other) => other.ownerId === owner);
+    // Signed out, switched account or redrawn while reading: drop this result.
+    if (mine !== generation || currentOwner() !== owner || shownFor !== owner) return;
+    const fresh = items.find((other) => other.key === item.key);
     if (!fresh) {
       start();
       return;
     }
-    const items = (await readAll()).filter((other) => other.ownerId === owner);
     if (fresh.kind === "summary") showSummary(fresh, items);
     else showQuiz(fresh, items, 0);
   }
@@ -188,6 +194,7 @@
   }
 
   async function start() {
+    const mine = ++generation;
     shownFor = null;
     app.replaceChildren(el("p", { text: "불러오는 중…" }));
     let owner = null;
@@ -212,7 +219,8 @@
       localStorage.setItem(SEEN_KEY, String(Date.now()));
     } catch (_) {}
     const items = (await readAll()).filter((item) => item.ownerId === owner);
-    // Signed out while reading.
+    // A newer start() took over, or signed out while reading.
+    if (mine !== generation) return;
     if (currentOwner() !== owner) {
       showList([]);
       return;

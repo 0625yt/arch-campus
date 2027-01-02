@@ -50,7 +50,7 @@ export function AccountSection({
       // 세션 종료 후 redirect
       await supabase.auth.signOut();
       // The account is gone: nothing of it, its own drafts included, stays on this device.
-      await clearAllAccountDataOnDevice();
+      await clearAllAccountDataOnDevice(userId);
       window.location.href = "/login";
     } catch (e) {
       setError(clientErrorMessage(e, "연결이 잠깐 끊겼어요. 다시 시도해 주세요."));

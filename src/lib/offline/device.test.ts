@@ -24,6 +24,7 @@ beforeEach(() => {
     "arch-theme": "dark",
     "arch.material.splitRatio": "0.5",
     "arch-campus:own-words:v1:u1:report:abc": "내가 고친 글",
+    "arch-campus:own-words:v1:u9:report:def": "다른 계정의 글",
     "arch-needed-score:c1": "{}",
     "arch-quiz-draft:q1": "{}",
     "arch.offline.owner": "u1",
@@ -40,15 +41,20 @@ describe("device data", () => {
     await clearAccountDataOnDevice();
     expect([...local.map.keys()].sort()).toEqual([
       "arch-campus:own-words:v1:u1:report:abc",
+      "arch-campus:own-words:v1:u9:report:def",
       "arch-theme",
       "arch.material.splitRatio",
     ]);
     expect(session.map.size).toBe(0);
   });
 
-  it("clearing everything also drops the account's own writing", async () => {
-    await clearAllAccountDataOnDevice();
-    expect([...local.map.keys()].sort()).toEqual(["arch-theme", "arch.material.splitRatio"]);
+  it("clearing everything drops this account's writing, never another account's", async () => {
+    await clearAllAccountDataOnDevice("u1");
+    expect([...local.map.keys()].sort()).toEqual([
+      "arch-campus:own-words:v1:u9:report:def",
+      "arch-theme",
+      "arch.material.splitRatio",
+    ]);
   });
 
   it("another account signing in here wipes what the last one left", async () => {

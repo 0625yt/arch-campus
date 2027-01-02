@@ -62,9 +62,12 @@ export function clearAccountDataOnDevice(): Promise<void> {
   return deleteOfflineData();
 }
 
-/** Everything the account left here, its own writing included. Preferences stay. */
-export function clearAllAccountDataOnDevice(): Promise<void> {
-  removeWhere((key) => !DEVICE_PREFERENCES.has(key));
+/**
+ * Everything this account left here, its own writing included. Other accounts' writing on the
+ * same device is theirs and stays. Preferences stay.
+ */
+export function clearAllAccountDataOnDevice(ownerId: string): Promise<void> {
+  removeWhere((key) => isAccountWriting(key) && key.includes(ownerId));
   return clearAccountDataOnDevice();
 }
 

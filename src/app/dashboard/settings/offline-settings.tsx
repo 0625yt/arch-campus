@@ -64,7 +64,7 @@ export function OfflineSettings({ ownerId }: { ownerId: string }) {
     });
     if (!yes) return;
     setBusy(true);
-    await clearAllAccountDataOnDevice();
+    await clearAllAccountDataOnDevice(ownerId);
     await refresh();
     setBusy(false);
   }
