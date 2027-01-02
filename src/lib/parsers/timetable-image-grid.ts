@@ -109,6 +109,48 @@ function backgroundLum(img: RawImage): number {
   return mode;
 }
 
+/** Left and right end of the hour lines (median over the lines). */
+function hourLineSpan(kinds: Uint8Array, width: number, rows: number[]): [number, number] | null {
+  const lefts: number[] = [];
+  const rights: number[] = [];
+  for (const line of rows) {
+    const y = Math.round(line);
+    let bestStart = -1;
+    let bestLen = 0;
+    let start = -1;
+    let gap = 0;
+    for (let x = 0; x <= width; x++) {
+      const on =
+        x < width &&
+        (kinds[y * width + x] === 1 ||
+          kinds[(y + 1) * width + x] === 1 ||
+          kinds[(y - 1) * width + x] === 1);
+      if (on) {
+        if (start < 0) start = x;
+        gap = 0;
+      } else if (start >= 0) {
+        gap++;
+        if (gap > 3 || x === width) {
+          const len = x - gap - start + 1;
+          if (len > bestLen) {
+            bestLen = len;
+            bestStart = start;
+          }
+          start = -1;
+          gap = 0;
+        }
+      }
+    }
+    if (bestLen >= width * 0.4) {
+      lefts.push(bestStart);
+      rights.push(bestStart + bestLen);
+    }
+  }
+  if (lefts.length < 2) return null;
+  const median = (v: number[]) => v.sort((a, b) => a - b)[Math.floor(v.length / 2)];
+  return [median(lefts), median(rights)];
+}
+
 function colLineShare(kinds: Uint8Array, width: number, x: number, top: number, bottom: number) {
   let line = 0;
   let open = 0;
@@ -257,7 +299,8 @@ export function detectTimetableGrid(
 ): PixelGrid | null {
   const { width, height } = img;
   if (width < 200 || height < 200 || dayCount < 1 || dayCount > 7) return null;
-  const kinds = classify(img, backgroundLum(img));
+  const paper = backgroundLum(img);
+  const kinds = classify(img, paper);
 
   // 1) Horizontal hour lines.
   const rowFlags: boolean[] = [];
@@ -314,10 +357,23 @@ export function detectTimetableGrid(
     width / Math.max(1, dayCount - 1) + 4,
     Math.min(dayCount, 3),
   );
-  if (!cols || cols.length < 2) return null;
+  // Without vertical lines (many portal and hand-made grids), split the
+  // stretch the hour lines cover into equal day columns.
+  const fallback = cols && cols.length >= 2 ? null : hourLineSpan(kinds, width, rows);
+  if (!cols && !fallback) return null;
+  let columnLines =
+    cols && cols.length >= 2
+      ? cols
+      : Array.from(
+          { length: dayCount + 1 },
+          (_, i) =>
+            (fallback as [number, number])[0] +
+            (((fallback as [number, number])[1] - (fallback as [number, number])[0]) * i) /
+              dayCount,
+        );
   // Day columns are the last `dayCount` intervals; the time axis sits on the left.
-  let columnLines = cols;
-  if (cols.length - 1 > dayCount) columnLines = cols.slice(cols.length - 1 - dayCount);
+  if (columnLines.length - 1 > dayCount)
+    columnLines = columnLines.slice(columnLines.length - 1 - dayCount);
   if (columnLines.length - 1 < dayCount) {
     // An outer border can be missing, lighter or rounded: extend evenly,
     // preferring the side where a faint line is actually found.
@@ -344,7 +400,7 @@ export function detectTimetableGrid(
     const x0 = Math.round(columnLines[c]) + 3;
     const x1 = Math.round(columnLines[c + 1]) - 3;
     if (x1 - x0 < 8) continue;
-    const samples = columnRows(img, kinds, x0, x1, first, limit);
+    const samples = columnRows(img, paper, x0, x1, first, limit);
     for (const run of segmentRuns(samples, rowHeight)) {
       blocks.push({
         column: c,
@@ -365,7 +421,7 @@ interface RowSample {
 
 function columnRows(
   img: RawImage,
-  kinds: Uint8Array,
+  paper: number,
   x0: number,
   x1: number,
   y0: number,
@@ -373,6 +429,20 @@ function columnRows(
 ): RowSample[] {
   const { width, channels, data } = img;
   const out: RowSample[] = [];
+  // A cell is any tint that is not the paper: strong Everytime colours and the
+  // pale pastels of portal timetables alike.
+  const isFill = (p: number) => {
+    const r = data[p];
+    const g = data[p + 1];
+    const b = data[p + 2];
+    const sat = Math.max(r, g, b) - Math.min(r, g, b);
+    const lum = (r + g + b) / 3;
+    if (sat >= 38 && lum > 60) return true;
+    return (
+      Math.abs(r - paper) + Math.abs(g - paper) + Math.abs(b - paper) >= 30 &&
+      Math.abs(lum - paper) < 90
+    );
+  };
   for (let y = y0; y < y1; y++) {
     const buckets = new Map<number, { n: number; r: number; g: number; b: number }>();
     let blockPixels = 0;
@@ -380,18 +450,16 @@ function columnRows(
     // most saturated pixels of the row are the cell's own colour.
     let maxSat = 0;
     for (let x = x0; x < x1; x++) {
-      const i = y * width + x;
-      if (kinds[i] !== 2) continue;
+      const p = (y * width + x) * channels;
+      if (!isFill(p)) continue;
       blockPixels++;
-      const p = i * channels;
       const sat =
         Math.max(data[p], data[p + 1], data[p + 2]) - Math.min(data[p], data[p + 1], data[p + 2]);
       if (sat > maxSat) maxSat = sat;
     }
     for (let x = x0; x < x1; x++) {
-      const i = y * width + x;
-      if (kinds[i] !== 2) continue;
-      const p = i * channels;
+      const p = (y * width + x) * channels;
+      if (!isFill(p)) continue;
       const sat =
         Math.max(data[p], data[p + 1], data[p + 2]) - Math.min(data[p], data[p + 1], data[p + 2]);
       if (sat < maxSat * 0.75) continue;

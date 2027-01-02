@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { decodeTimetableImage, detectTimetableGrid } from "@/lib/parsers/timetable-image-grid";
@@ -337,4 +338,28 @@ describe("Everytime screenshot times from pixels", () => {
     }
     expect(failures).toEqual([]);
   }, 60_000);
+
+  it("reads the pastel portal fixture that has no vertical lines", async () => {
+    const bytes = new Uint8Array(readFileSync("src/lib/eval/fixtures/timetable-synthetic.png"));
+    const cells: Cell[] = [
+      { name: "이산수학", day: "MON", start: "09:00", end: "10:15", color: "" },
+      { name: "이산수학", day: "WED", start: "09:00", end: "10:15", color: "" },
+      { name: "자료구조", day: "TUE", start: "10:30", end: "11:45", color: "" },
+      { name: "자료구조", day: "THU", start: "10:30", end: "11:45", color: "" },
+      { name: "대학영어", day: "FRI", start: "09:00", end: "10:50", color: "" },
+      { name: "선형대수", day: "MON", start: "13:00", end: "14:15", color: "" },
+      { name: "선형대수", day: "WED", start: "13:00", end: "14:15", color: "" },
+      { name: "운영체제", day: "TUE", start: "15:00", end: "16:15", color: "" },
+      { name: "운영체제", day: "THU", start: "15:00", end: "16:15", color: "" },
+    ];
+    const model = wrongModel(cells, 9, 10);
+    model.timeAxis = {
+      kind: "clock",
+      labels: ["9:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00"],
+      dayHeaders: ["월", "화", "수", "목", "금"],
+    };
+    const { got, report } = await readBack(bytes, model);
+    expect(got).toEqual(expected(cells));
+    expect(report.unreadBlocks).toEqual([]);
+  });
 });
