@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { AllowanceNote, refreshAllowance } from "@/components/allowance-note";
 import { ChatText } from "@/components/chat-text";
 import { BackLink } from "@/components/page-header";
 import plain from "@/components/plain.module.css";
@@ -143,6 +144,7 @@ export function ChatView() {
       } finally {
         inFlight.current = false;
         setSubmitting(false);
+        refreshAllowance();
       }
     },
     [messages],
@@ -243,6 +245,7 @@ export function ChatView() {
             )}
             <p className="mt-2 text-center text-[13px] wght-450 text-[var(--color-apple-muted)]">
               학습을 돕는 AI예요. 답은 직접 확인하고 고쳐서 쓰세요.
+              <AllowanceNote meter="chat" className="block tabular-nums sm:ml-2 sm:inline" />
             </p>
           </div>
         </form>

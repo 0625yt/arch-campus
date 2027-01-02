@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AiSourceToggle } from "@/components/ai-source-toggle";
+import { AllowanceNote, refreshAllowance } from "@/components/allowance-note";
 import { JobCheckError } from "@/components/job-check-error";
 import { OperationReport } from "@/components/operation-report";
 import plain from "@/components/plain.module.css";
@@ -384,6 +385,7 @@ export function GenerateForm({
           // body는 있는데 JSON이 아닌 케이스 — 에러 페이지 HTML 등
         }
       }
+      refreshAllowance();
       if (!res.ok || !json.ok || !json.jobId) {
         const fallbackByStatus =
           res.status === 401
@@ -900,18 +902,27 @@ export function GenerateForm({
             이어집니다
           </span>
         ) : (
-          <span className="ml-auto hidden items-center gap-1.5 text-[16px] wght-450 text-[var(--color-apple-muted)] sm:inline-flex">
-            {ownActive ? (
-              "걸리는 시간은 내 AI에 따라 달라요"
-            ) : (
-              <>
-                평균{" "}
-                <span className="tabular-nums text-[var(--color-apple-ink)]">
-                  {isExamMaterial ? "30~60초" : expectedGenerationTime(count)}
-                </span>{" "}
-                소요
-              </>
+          <span className="ml-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-[16px] wght-450 text-[var(--color-apple-muted)]">
+            {/* Own AI runs on the student's plan, not arch's allowance. */}
+            {!ownActive && (
+              <AllowanceNote
+                meter={isExamMaterial ? "summary" : "question"}
+                className="tabular-nums data-[allowance-empty]:text-[var(--color-apple-ink)]"
+              />
             )}
+            <span className="hidden items-center gap-1.5 sm:inline-flex">
+              {ownActive ? (
+                "걸리는 시간은 내 AI에 따라 달라요"
+              ) : (
+                <>
+                  평균{" "}
+                  <span className="tabular-nums text-[var(--color-apple-ink)]">
+                    {isExamMaterial ? "30~60초" : expectedGenerationTime(count)}
+                  </span>{" "}
+                  소요
+                </>
+              )}
+            </span>
           </span>
         )}
       </div>

@@ -280,6 +280,8 @@ export interface PlanUsageRow {
   used: number;
   limit: number;
   unit: string;
+  /** Chat only: today's use against the daily cap. */
+  day?: { used: number; limit: number };
 }
 
 export interface PlanUsageOverview {
@@ -298,6 +300,7 @@ export async function getPlanUsage(ownerId: string, now = new Date()): Promise<P
   });
   if (error) throw new Error("이번 달 사용량을 불러오지 못했어요.", { cause: error });
   const used = new Map((data ?? []).map((row) => [row.meter, Number(row.month_units) || 0]));
+  const today = new Map((data ?? []).map((row) => [row.meter, Number(row.day_units) || 0]));
   return {
     account,
     rows: (Object.keys(METER_COPY) as PlanMeter[])
@@ -308,8 +311,40 @@ export async function getPlanUsage(ownerId: string, now = new Date()): Promise<P
         unit: METER_COPY[meter].unit,
         used: used.get(meter) ?? 0,
         limit: limits.month[meter],
+        ...(meter === "chat" && limits.chatPerDay !== null
+          ? { day: { used: today.get(meter) ?? 0, limit: limits.chatPerDay } }
+          : {}),
       })),
   };
+}
+
+/** What a button that spends an allowance can say. Null while limits are off (the beta). */
+export interface AllowanceLeft {
+  meter: PlanMeter;
+  unit: string;
+  left: number;
+  /** "day" when today's chat cap, not the month, is what runs out first. */
+  scope: "month" | "day";
+  resetsAt: string;
+}
+
+export function allowanceLeft(
+  overview: PlanUsageOverview,
+): Partial<Record<PlanMeter, AllowanceLeft>> {
+  const out: Partial<Record<PlanMeter, AllowanceLeft>> = {};
+  for (const row of overview.rows) {
+    const month = Math.max(0, row.limit - row.used);
+    const day = row.day ? Math.max(0, row.day.limit - row.day.used) : null;
+    const byDay = day !== null && day < month;
+    out[row.meter] = {
+      meter: row.meter,
+      unit: row.unit,
+      left: byDay ? day : month,
+      scope: byDay ? "day" : "month",
+      resetsAt: byDay ? overview.account.dayResetsAt : overview.account.resetsAt,
+    };
+  }
+  return out;
 }
 
 /** Read-only check before a file is sent, so a refused upload never reaches storage. */

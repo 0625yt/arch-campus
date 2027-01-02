@@ -62,12 +62,34 @@ const courses: CourseListItem[] = [
   },
 ];
 
-export default function GradesPreviewPage() {
+/**
+ * ?case=open: two fall courses still open, one with a target (expected GPA shows).
+ * ?case=no-target: the same two without targets (it asks for one).
+ */
+function previewCourses(kind: string | undefined): CourseListItem[] {
+  if (kind !== "open" && kind !== "no-target") return courses;
+  return courses.map((course) =>
+    course.id === "preview-psychology" || course.id === "preview-design"
+      ? {
+          ...course,
+          grade: null,
+          targetGrade: kind === "open" && course.id === "preview-psychology" ? "A" : null,
+        }
+      : course,
+  );
+}
+
+export default async function GradesPreviewPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ case?: string }>;
+}) {
   if (process.env.NODE_ENV === "production") notFound();
+  const { case: kind } = await searchParams;
   return (
     <div className="dashboard-canvas relative isolate min-h-dvh">
       <GlobalTopbar activePath="/dashboard/grades" />
-      <Gradebook initialCourses={courses} selectedKey="2026-fall" />
+      <Gradebook initialCourses={previewCourses(kind)} selectedKey="2026-fall" />
     </div>
   );
 }

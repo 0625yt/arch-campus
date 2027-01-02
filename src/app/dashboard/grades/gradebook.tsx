@@ -38,6 +38,7 @@ import {
 } from "./grade-save-queue";
 import styles from "./grades.module.css";
 import { NeededScoreCalculator } from "./needed-score";
+import { projectSemester, type SemesterProjection } from "./projection";
 
 export function Gradebook({
   initialCourses,
@@ -80,12 +81,7 @@ export function Gradebook({
   );
   const semester = calculateGpa(termCourses);
   const cumulative = calculateGpa(courses);
-  const projected = calculateGpa(
-    termCourses.map((course) => ({
-      ...course,
-      grade: course.grade ?? targetToGrade(course.targetGrade),
-    })),
-  );
+  const projected = projectSemester(termCourses);
 
   return (
     <AppleShell>
@@ -126,12 +122,13 @@ export function Gradebook({
               ? "성적을 고르면 4.5 만점으로 계산해요"
               : `4.5 만점, ${semester.gradedCredits}학점 반영`}
           </span>
+          <Forecast projection={projected} />
         </div>
         <GradeStones courses={termCourses} />
         <dl className={styles.stats}>
           <Stat label="누적 평점" value={cumulative.gpa?.toFixed(2) ?? "없음"} />
           <Stat label="신청 학점" value={`${semester.registeredCredits}`} />
-          {projected.gpa !== null && <Stat label="목표 달성 시" value={projected.gpa.toFixed(2)} />}
+          <Stat label="취득 학점" value={`${semester.earnedCredits}`} />
         </dl>
       </section>
 
@@ -240,6 +237,47 @@ function GradeStones({ courses }: { courses: CourseListItem[] }) {
   );
 }
 
+/**
+ * The semester if every open course ends at its target. Without any target it asks for one, since
+ * that is the only input it needs; once every grade is in there is nothing left to predict.
+ */
+function Forecast({ projection }: { projection: SemesterProjection }) {
+  if (projection.open === 0) return null;
+  if (projection.gpa === null) {
+    return (
+      <div className={styles.forecast} data-empty>
+        <p>
+          <b>예상 평점</b>
+          과목마다 목표 등급을 고르면 이번 학기 예상 평점을 보여드려요.
+        </p>
+        <button
+          type="button"
+          className={styles.softButton}
+          onClick={() => {
+            const select = document.querySelector<HTMLSelectElement>("[data-target-select]");
+            select?.scrollIntoView({ block: "center", behavior: "smooth" });
+            select?.focus({ preventScroll: true });
+          }}
+        >
+          목표 고르기
+        </button>
+      </div>
+    );
+  }
+  const missing = projection.open - projection.targeted;
+  return (
+    <div className={styles.forecast}>
+      <p>
+        <b>예상 평점</b>
+        {missing > 0
+          ? `목표대로 받으면, 목표 없는 ${missing}과목은 빼고 계산했어요`
+          : "남은 과목을 목표대로 받으면"}
+      </p>
+      <strong>{projection.gpa?.toFixed(2)}</strong>
+    </div>
+  );
+}
+
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
@@ -309,6 +347,7 @@ function GradeRow({ course }: { course: CourseListItem }) {
         <span className={styles.fieldLabel}>목표</span>
         <select
           aria-label={`${course.name} 목표 등급`}
+          data-target-select={course.grade ? undefined : ""}
           value={values.targetGrade}
           onChange={(event) => change({ targetGrade: event.target.value as TargetGrade | "" })}
         >
@@ -377,8 +416,8 @@ function SemesterGoalPanel({
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const goalValue = targetGpa === "" ? null : Number(targetGpa);
   const comparison =
-    (currentGpa ?? projectedGpa) !== null && goalValue !== null
-      ? Math.round(((currentGpa ?? projectedGpa ?? 0) - goalValue) * 100) / 100
+    (projectedGpa ?? currentGpa) !== null && goalValue !== null
+      ? Math.round(((projectedGpa ?? currentGpa ?? 0) - goalValue) * 100) / 100
       : null;
 
   async function save() {
@@ -476,12 +515,6 @@ function applySavedGrades(course: CourseListItem, saved: Partial<GradeValues>): 
     ...(saved.grade !== undefined && { grade: saved.grade || null }),
     ...(saved.targetGrade !== undefined && { targetGrade: saved.targetGrade || null }),
   };
-}
-
-function targetToGrade(target: CourseListItem["targetGrade"]): CourseGrade | null {
-  if (target === "A") return "A0";
-  if (target === "B") return "B0";
-  return target ?? null;
 }
 
 function AddCourseForm({

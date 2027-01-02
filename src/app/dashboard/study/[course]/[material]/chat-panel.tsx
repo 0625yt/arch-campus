@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AiSourceToggle } from "@/components/ai-source-toggle";
+import { AllowanceNote, refreshAllowance } from "@/components/allowance-note";
 import { readChatResponse } from "@/lib/chat-client";
 import { clientErrorMessage } from "@/lib/client-error";
 import {
@@ -339,6 +340,7 @@ export function ChatPanel({
       } finally {
         setPendingAssistant("");
         setBusy(false);
+        refreshAllowance();
       }
     },
     [answering, hydrated, materialId, threadId, ownAi.active, ownAi.checking],
@@ -441,6 +443,12 @@ export function ChatPanel({
         )}
 
         <AiSourceToggle disabled={busy} className="px-5 pb-2" />
+        {!ownAi.active && (
+          <AllowanceNote
+            meter="chat"
+            className="block px-5 pb-2 text-[14px] tabular-nums text-[var(--color-apple-muted)]"
+          />
+        )}
         <ChatComposer
           disabled={answering || ownAi.checking || !hydrated}
           onSubmit={send}

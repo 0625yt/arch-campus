@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AiSourceToggle } from "@/components/ai-source-toggle";
+import { AllowanceNote, refreshAllowance } from "@/components/allowance-note";
 import { JobCheckError } from "@/components/job-check-error";
 import { OperationReport } from "@/components/operation-report";
 import plain from "@/components/plain.module.css";
@@ -93,11 +94,14 @@ export function SummarizeNowButton({
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
+      refreshAllowance();
     }
   }
 
   useEffect(() => {
     if (job?.status === "done") router.refresh();
+    // A failed job gives its unit back.
+    if (job?.status === "done" || job?.status === "error") refreshAllowance();
   }, [job?.status, router]);
 
   const ownTaskId = ownTask?.id;
@@ -146,6 +150,12 @@ export function SummarizeNowButton({
         {isRunning && <Spinner />}
         {label}
       </button>
+      {!ownAi.active && !isRunning && (
+        <AllowanceNote
+          meter="summary"
+          className="text-[15px] wght-450 tabular-nums text-[var(--color-apple-muted)]"
+        />
+      )}
       <JobCheckError
         error={pollError}
         onRetry={retry}
