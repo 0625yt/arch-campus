@@ -386,7 +386,7 @@ struct ArchTimetableWidget: Widget {
             ArchWidgetEntryView(entry: entry).widgetURL(openURL)
         }
         .configurationDisplayName("수업과 마감")
-        .description("지금·다음 수업, 오늘 복습, 가까운 마감을 한눈에 봐요.")
+        .description("지금 수업과 다음 수업, 오늘 복습, 가까운 마감을 한눈에 봐요.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
     }
 }

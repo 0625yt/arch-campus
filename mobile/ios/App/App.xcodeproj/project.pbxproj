@@ -21,7 +21,37 @@
 		A1C0DE220000000000000000 /* ArchShellPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE120000000000000000 /* ArchShellPlugin.swift */; };
 		A1C0DE230000000000000000 /* ArchWidgetPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE130000000000000000 /* ArchWidgetPlugin.swift */; };
 		A1C0DE240000000000000000 /* ArchBridgeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE140000000000000000 /* ArchBridgeViewController.swift */; };
+		B2D0E100000000000000000A /* ArchSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2D0E1000000000000000002 /* ArchSnapshot.swift */; };
+		B2D0E100000000000000000B /* ArchWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2D0E1000000000000000003 /* ArchWidget.swift */; };
+		B2D0E100000000000000000C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B2D0E1000000000000000004 /* Assets.xcassets */; };
+		B2D0E100000000000000000D /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B2D0E1000000000000000008 /* WidgetKit.framework */; };
+		B2D0E100000000000000000E /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B2D0E1000000000000000009 /* SwiftUI.framework */; };
+		B2D0E100000000000000000F /* ArchWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B2D0E1000000000000000007 /* ArchWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		B2D0E1000000000000000015 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B2D0E1000000000000000014;
+			remoteInfo = ArchWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		B2D0E1000000000000000013 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				B2D0E100000000000000000F /* ArchWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
@@ -40,6 +70,14 @@
 		A1C0DE130000000000000000 /* ArchWidgetPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchWidgetPlugin.swift; sourceTree = "<group>"; };
 		A1C0DE140000000000000000 /* ArchBridgeViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchBridgeViewController.swift; sourceTree = "<group>"; };
 		A1C0DE310000000000000000 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
+		B2D0E1000000000000000002 /* ArchSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchSnapshot.swift; sourceTree = "<group>"; };
+		B2D0E1000000000000000003 /* ArchWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchWidget.swift; sourceTree = "<group>"; };
+		B2D0E1000000000000000004 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B2D0E1000000000000000005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B2D0E1000000000000000006 /* ArchWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ArchWidget.entitlements; sourceTree = "<group>"; };
+		B2D0E1000000000000000007 /* ArchWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ArchWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B2D0E1000000000000000008 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
+		B2D0E1000000000000000009 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -51,6 +89,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B2D0E1000000000000000011 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B2D0E100000000000000000D /* WidgetKit.framework in Frameworks */,
+				B2D0E100000000000000000E /* SwiftUI.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -58,6 +105,8 @@
 			isa = PBXGroup;
 			children = (
 				504EC3061FED79650016851F /* App */,
+				B2D0E1000000000000000001 /* ArchWidget */,
+				B2D0E100000000000000001A /* Frameworks */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -66,6 +115,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				B2D0E1000000000000000007 /* ArchWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -92,6 +142,28 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		B2D0E1000000000000000001 /* ArchWidget */ = {
+			isa = PBXGroup;
+			children = (
+				B2D0E1000000000000000002 /* ArchSnapshot.swift */,
+				B2D0E1000000000000000003 /* ArchWidget.swift */,
+				B2D0E1000000000000000004 /* Assets.xcassets */,
+				B2D0E1000000000000000005 /* Info.plist */,
+				B2D0E1000000000000000006 /* ArchWidget.entitlements */,
+			);
+			name = ArchWidget;
+			path = "../../ios-widget/ArchWidget";
+			sourceTree = "<group>";
+		};
+		B2D0E100000000000000001A /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				B2D0E1000000000000000008 /* WidgetKit.framework */,
+				B2D0E1000000000000000009 /* SwiftUI.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -102,10 +174,12 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				B2D0E1000000000000000013 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				B2D0E1000000000000000016 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -114,6 +188,23 @@
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
+		};
+		B2D0E1000000000000000014 /* ArchWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B2D0E1000000000000000017 /* Build configuration list for PBXNativeTarget "ArchWidget" */;
+			buildPhases = (
+				B2D0E1000000000000000010 /* Sources */,
+				B2D0E1000000000000000011 /* Frameworks */,
+				B2D0E1000000000000000012 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ArchWidget;
+			productName = ArchWidget;
+			productReference = B2D0E1000000000000000007 /* ArchWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -128,6 +219,9 @@
 						CreatedOnToolsVersion = 9.2;
 						LastSwiftMigration = 1100;
 						ProvisioningStyle = Automatic;
+					};
+					B2D0E1000000000000000014 = {
+						CreatedOnToolsVersion = 16.0;
 					};
 				};
 			};
@@ -148,6 +242,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				B2D0E1000000000000000014 /* ArchWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -162,6 +257,14 @@
 				504EC30F1FED79650016851F /* Assets.xcassets in Resources */,
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B2D0E1000000000000000012 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B2D0E100000000000000000C /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -183,7 +286,24 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B2D0E1000000000000000010 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B2D0E100000000000000000A /* ArchSnapshot.swift in Sources */,
+				B2D0E100000000000000000B /* ArchWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B2D0E1000000000000000016 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B2D0E1000000000000000014 /* ArchWidget */;
+			targetProxy = B2D0E1000000000000000015 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC3101FED79650016851F /* LaunchScreen.storyboard */ = {
@@ -350,6 +470,56 @@
 			};
 			name = Release;
 		};
+		B2D0E1000000000000000018 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "../../ios-widget/ArchWidget/ArchWidget.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "../../ios-widget/ArchWidget/Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = kr.archcampus.app.ArchWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		B2D0E1000000000000000019 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "../../ios-widget/ArchWidget/ArchWidget.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "../../ios-widget/ArchWidget/Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = kr.archcampus.app.ArchWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -367,6 +537,15 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B2D0E1000000000000000017 /* Build configuration list for PBXNativeTarget "ArchWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B2D0E1000000000000000018 /* Debug */,
+				B2D0E1000000000000000019 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
