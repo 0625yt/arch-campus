@@ -95,8 +95,7 @@ export function validateCalendarAnswer(
     const event = { ...parsed.data, title: parsed.data.title.replace(/\s+/g, " ").trim() };
     const span = dateKeyToDayNumber(event.end) - dateKeyToDayNumber(event.start);
     if (!event.title || event.title.length > 180) continue;
-    if (event.start < first || event.end > last || span < 0 || span > MAX_EVENT_SPAN_DAYS)
-      continue;
+    if (event.start < first || event.end > last || span < 0 || span > MAX_EVENT_SPAN_DAYS) continue;
     if (flat !== null && !nearInText(flat, event)) continue;
     kept.set(`${event.start}|${event.end}|${event.title}`, event);
   }
