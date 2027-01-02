@@ -230,6 +230,7 @@ def discover_one(school):
 
 
 def clean(value):
+    value = value.replace("\\,", ",")
     return " ".join(BeautifulSoup(value, "html.parser").get_text(" ", strip=True).split()) if "<" in value else " ".join(value.split())
 
 
