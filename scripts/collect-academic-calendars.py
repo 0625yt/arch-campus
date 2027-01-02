@@ -217,7 +217,7 @@ def discover_one(school):
         for candidate in candidates[:4]:
             try:
                 events = read_source(candidate, YEAR)
-                return {**result, "status": "ok" if events else "not_published", "source": candidate, "events": len(events)}
+                return {**result, "status": "ok" if events else "not_published", "source": candidate, "events": len(events), "sample": events[:2] + events[-1:]}
             except Refused:
                 raise
             except Exception as error:
@@ -243,13 +243,23 @@ def full_dates(value):
     return dates
 
 
+def stated_year(soup, year):
+    """Refuse a page that does not itself say it is showing `year` (some return the latest year)."""
+    field = soup.select_one("#year, input[name=year], select[name=year] option[selected]")
+    if field is not None and field.get("value"):
+        if field.get("value") != str(year):
+            raise ValueError(f"page answered year {field.get('value')}")
+        return
+    heading = " ".join(node.get_text(" ", strip=True) for node in soup.select("caption, h2, h3, h4, .year, .tit, strong")[:40])
+    if not re.search(rf"{year}\s*(년|학년도|\.)", heading):
+        raise ValueError("page does not state the year")
+
+
 def k2web_rows(source, year, month=None):
     module_url = "/".join(filter(None, [source["base"], source["module"], source["site"], source["no"]])) + "/"
     if month is None:
         soup = BeautifulSoup(get_text(module_url + "yearSchdul.do", {"year": year, "kind": ""}), "html.parser")
-        year_input = soup.select_one("#year")
-        if year_input and year_input.get("value") not in (None, str(year)):
-            raise ValueError("page answered another year")
+        stated_year(soup, year)
         for section in soup.select(".box-sch"):
             label = section.select_one(".num p, h3 span, .month, strong")
             match = re.search(r"(\d{1,2})\s*월", label.get_text() if label else "")
@@ -259,6 +269,7 @@ def k2web_rows(source, year, month=None):
                 yield int(match[1]), row.find("dt").get_text(" ", strip=True) if row.find("dt") else "", row.find("dd").get_text(" ", strip=True) if row.find("dd") else ""
         return
     soup = BeautifulSoup(get_text(module_url + "monthSchdul.do", {"year": year, "month": month, "kind": ""}), "html.parser")
+    stated_year(soup, year)
     for row in soup.select("tr"):
         head, cell = row.find("th"), row.find("td")
         if head and cell:
@@ -377,7 +388,7 @@ def discover(schools_path, sources_path):
         summary[row["status"]] = summary.get(row["status"], 0) + 1
     print(json.dumps(summary, ensure_ascii=False), file=sys.stderr)
     for row in results:  # one line per school so a run can be reviewed from its log alone
-        print("SRC", json.dumps({k: row.get(k) for k in ("school", "campus", "status", "error", "calendar_page", "source", "events")}, ensure_ascii=False), file=sys.stderr)
+        print("SRC", json.dumps({k: row.get(k) for k in ("school", "campus", "status", "error", "calendar_page", "source", "events", "sample")}, ensure_ascii=False), file=sys.stderr)
 
 
 def fetch(sources_path, feeds_path, report_path):
