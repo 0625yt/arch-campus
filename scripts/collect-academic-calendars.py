@@ -32,7 +32,7 @@ YEAR = int(os.environ.get("ACADEMIC_YEAR", "2027"))
 AGENT = "ArchCampusCalendarBot/1.0 (+https://archcampus.kr)"
 MAX_BYTES = 3 * 1024 * 1024
 LINK_TEXT = re.compile(r"학사\s*(일정|력|달력|캘린더)")
-K2WEB = re.compile(r"/(schdulMng|haksaSchdule)/([A-Za-z0-9_-]+)/(\d+)/")
+K2WEB = re.compile(r"/(schdulMng|haksaSchdule)/([A-Za-z0-9_-]+)/(?:(\d+)/)?")
 K2WEB_FNCT = re.compile(r"fnctId=schdulMng,fnctNo=(\d+)")
 GOOGLE = re.compile(r"calendar\.google\.com/calendar/(?:embed\?[^\"'<>\s]*?src=|ical/)([A-Za-z0-9_.%@-]+)")
 ICS_LINK = re.compile(r"https://[^\"'<>\s]+\.ics\b")
@@ -99,16 +99,37 @@ SCRIPT_MOVE = re.compile(
 )
 
 
+def k2web_site_pages(url, html):
+    """K2Web homepages pick their site id in script; read it the way that script does."""
+    base = site_of(url)
+    if "getMoveUri" in html:
+        host = urllib.parse.urlsplit(url).hostname
+        for name in (host, "default"):
+            try:
+                status, payload = raw_get(f"{base}/domains/json/{name}.json", {"_": ""})
+                info = json.loads(payload) if status == 200 and payload else {}
+            except (ValueError, Refused):
+                info = {}
+            if info.get("siteId") and info.get("siteId") != "topLogin" and info.get("useYn", "Y") == "Y":
+                yield f"{base}/{info['siteId']}/index.do"
+    for site in reversed(re.findall(r'"([A-Za-z0-9_]+)"\s*:\s*"en_\1"', html)):
+        yield f"{base}/{site}/index.do"
+
+
 def landing(url):
     """Follow the script or meta redirects many school homepages use instead of HTTP ones."""
     html = get_text(url)
     for _ in range(3):
-        if len(html) >= 20000:
+        if LINK_TEXT.search(html) or len(html) >= 200000:
             break
+        targets = list(k2web_site_pages(url, html))
+        targets += [urllib.parse.urljoin(url, match[1]) for match in SCRIPT_MOVE.finditer(html)]
+        soup = BeautifulSoup(html, "html.parser")
+        targets += [urllib.parse.urljoin(url, a["href"]) for a in soup.find_all("a", href=True)
+                    if re.search(r"(대학|메인|국문|한국어)\s*홈페이지|^/?[a-z_]+/(index|main)\.do$", a.get_text(strip=True) + " " + a["href"].split("//")[-1].split("/", 1)[-1])]
         moved = False
-        for match in SCRIPT_MOVE.finditer(html):
-            target = urllib.parse.urljoin(url, match[1])
-            if target == url or not same_school(target, url):
+        for target in dict.fromkeys(targets):
+            if target == url or not target.startswith("http") or not same_school(target, url):
                 continue
             try:
                 url, html, moved = target, get_text(target), True
@@ -222,7 +243,7 @@ def full_dates(value):
 
 
 def k2web_rows(source, year, month=None):
-    module_url = f"{source['base']}/{source['module']}/{source['site']}/{source['no']}/"
+    module_url = "/".join(filter(None, [source["base"], source["module"], source["site"], source["no"]])) + "/"
     if month is None:
         soup = BeautifulSoup(get_text(module_url + "yearSchdul.do", {"year": year, "kind": ""}), "html.parser")
         year_input = soup.select_one("#year")

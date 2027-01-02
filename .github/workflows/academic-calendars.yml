@@ -23,8 +23,8 @@ jobs:
     timeout-minutes: 60
     env:
       ACADEMIC_YEAR: ${{ inputs.year || '2027' }}
-      ONLY_SCHOOLS: 한성대학교,연세대학교,명지대학교
-      DEBUG_SCHOOLS: 한성대학교,연세대학교,명지대학교,동양미래대학교
+      ONLY_SCHOOLS: 한성대학교,연세대학교,명지대학교,동양미래대학교,숭실대학교
+      DEBUG_SCHOOLS: 동양미래대학교
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
