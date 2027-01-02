@@ -1,0 +1,54 @@
+name: academic-calendars
+
+# Finds and reads official academic calendars with fixed code, no database writes. The
+# cheapest model reads the pages fixed code cannot, only when asked (use_model or
+# "[model]" in the pushed commit message). Output is uploaded for review before seeding.
+on:
+  workflow_dispatch:
+    inputs:
+      year:
+        description: Academic year
+        default: "2027"
+      use_model:
+        description: Read pages fixed code cannot parse with the cheapest model (costs a few dollars)
+        type: boolean
+        default: false
+  push:
+    branches: [claude/project-thread-hcvvt1]
+    paths:
+      [
+        scripts/collect-academic-calendars.py,
+        scripts/read-calendar-pages-with-model.py,
+        .github/workflows/academic-calendars.yml,
+      ]
+  schedule:
+    - cron: "0 0 1 * *" # monthly, 09:00 KST
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ACADEMIC_YEAR: ${{ inputs.year || '2027' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - run: pip install beautifulsoup4==4.12.3
+      - run: python scripts/collect-academic-calendars.py discover scripts/data/universities.json out-sources.json
+      - run: python scripts/collect-academic-calendars.py fetch out-sources.json out-feeds.json out-report.json
+      - name: Read remaining calendar pages with the cheapest model
+        if: ${{ inputs.use_model || contains(github.event.head_commit.message, '[model]') }}
+        env:
+          GOOGLE_GENERATIVE_AI_API_KEY: ${{ secrets.GOOGLE_GENERATIVE_AI_API_KEY }}
+        run: python scripts/read-calendar-pages-with-model.py out-sources.json out-feeds.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: academic-calendars-${{ env.ACADEMIC_YEAR }}
+          path: out-*.json
