@@ -15,7 +15,12 @@ on:
         default: false
   push:
     branches: [claude/project-thread-hcvvt1]
-    paths: [scripts/collect-academic-calendars.py, scripts/read-calendar-pages-with-model.py, .github/workflows/academic-calendars.yml]
+    paths:
+      [
+        scripts/collect-academic-calendars.py,
+        scripts/read-calendar-pages-with-model.py,
+        .github/workflows/academic-calendars.yml,
+      ]
   schedule:
     - cron: "0 0 1 * *" # monthly, 09:00 KST
 
