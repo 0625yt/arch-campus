@@ -295,8 +295,6 @@ def read_k2web(source, year):
     if rows and not any(full_dates(when) for _, when, _ in rows):
         # The annual view shows only first days here; each month view states whole periods.
         rows = [row for month in range(1, 13) for row in k2web_rows(source, year, month)]
-        if not any(full_dates(when) for _, when, _ in rows):
-            raise ValueError(f"no full dates in month views, e.g. {[when for _, when, _ in rows[:2]]}")
     # Some sites print only the first day of multi-day periods; a page with no range at all
     # cannot be trusted for durations, so short dates are read only when ranges appear.
     periods_shown = any(re.search(r"\d\s*[.)]?\s*[~∼〜～–-]\s*\d", when) for _, when, _ in rows)
