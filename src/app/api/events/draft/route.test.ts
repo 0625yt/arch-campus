@@ -122,6 +122,17 @@ it("moves a deadline the model put at the start of a 자정 day to its end", asy
   expect(Date.parse(json.events[0].starts_at)).toBe(Date.parse("2027-03-22T23:59:00+09:00"));
 });
 
+it("keeps an exact midnight deadline when 자정 belongs to another date", async () => {
+  modelAnswer([
+    { ...base, title: "A 과제 마감", kind: "assignment", starts_at: "2027-03-22T00:00:00+09:00" },
+    { ...base, title: "B 과제 마감", kind: "assignment", starts_at: "2027-03-23T23:59:00+09:00" },
+  ]);
+  const json = await (
+    await POST(request("A 과제는 3월 22일 오전 0시까지 제출. B 과제는 3월 23일 자정까지 제출."))
+  ).json();
+  expect(Date.parse(json.events[0].starts_at)).toBe(Date.parse("2027-03-22T00:00:00+09:00"));
+});
+
 it("passes location, repeat and reminder through with safe values", async () => {
   modelAnswer([
     {

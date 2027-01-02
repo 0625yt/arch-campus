@@ -84,7 +84,15 @@ function shiftIso(value: string, days: number): string {
 function midnightDeadline(event: ModelEvent, sourceText: string): ModelEvent {
   if (event.all_day || event.kind !== "assignment" || !sourceText.includes("자정")) return event;
   if (kstTimeLabel(event.starts_at) !== "00:00") return event;
-  return { ...event, starts_at: kstDateKeyToIso(kstDateKey(event.starts_at), "23:59") };
+  // Only when this very date is followed by 자정 ("3/22(월) 자정", "3월 22일 자정까지"),
+  // so an exact "22일 오전 0시" next to another 자정 deadline stays as it is.
+  const dateKey = kstDateKey(event.starts_at);
+  const [, month, day] = dateKey.split("-").map(Number);
+  const mention = new RegExp(
+    `(?<!\\d)(?:${month}\\s*월\\s*${day}\\s*일|${month}\\s*[/.]\\s*${day}(?!\\d))[^\\n.,;0-9]{0,12}자정`,
+  );
+  if (!mention.test(sourceText)) return event;
+  return { ...event, starts_at: kstDateKeyToIso(dateKey, "23:59") };
 }
 
 function normalizeEvent(raw: ModelEvent, sourceText: string, now: Date): DraftEvent {
