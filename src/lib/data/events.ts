@@ -118,6 +118,17 @@ function mapEvent(
 const SELECT_COLS =
   "id, course_id, assignment_project_id, kind, title, notes, starts_at, ends_at, all_day, weight_percent, confidence, confirmed, source_material_id, color, location, recurrence_rule, repeat_group_id, repeat_index, repeat_frequency, repeat_until, reminder_minutes, courses(id, name, color, term_start, term_end)";
 
+/** Which of these entries are on the calendar. */
+export async function eventIdsAmong(ownerId: string, ids: string[]): Promise<string[]> {
+  if (!ids.length) return [];
+  const { data } = await getAdminSupabase()
+    .from("events")
+    .select("id")
+    .eq("owner_id", ownerId)
+    .in("id", ids);
+  return (data ?? []).map((row) => row.id);
+}
+
 export async function listEventsBetween(opts: {
   ownerId: string;
   fromIso: string;

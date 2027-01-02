@@ -33,6 +33,7 @@ import { itemFigure } from "@/lib/exam-paper/view";
 import { isImeComposing } from "@/lib/ime";
 import { clearDraft, draftForQuestions, readDraft, writeDraft } from "@/lib/quiz-draft";
 import { explainRequest } from "@/lib/quiz-question-text";
+import { EvidencePlace } from "./lecture-source";
 import styles from "./quiz.module.css";
 import { choiceLabel, QuizResultView, type ResultQuestion } from "./quiz-result-view";
 import { QuizSourceActions } from "./quiz-source-actions";
@@ -1446,7 +1447,8 @@ function GradeFeedback({
       {graded.evidence && (
         <div className="mt-3 rounded-[12px] bg-white/70 px-3 py-2.5">
           <p className="text-[13px] wght-560 text-[var(--color-apple-muted)]">
-            자료 근거{graded.evidencePage ? `, ${graded.evidencePage}쪽` : ""}
+            근거
+            <EvidencePlace page={graded.evidencePage} />
           </p>
           <p
             className="mt-1.5 text-[12.5px] leading-[1.55] wght-450 text-[var(--color-apple-muted)]"

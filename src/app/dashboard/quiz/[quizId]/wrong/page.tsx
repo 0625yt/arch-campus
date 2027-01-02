@@ -7,7 +7,9 @@ import { BackLink } from "@/components/page-header";
 import plain from "@/components/plain.module.css";
 import { tryGetOwnerId } from "@/lib/auth";
 import { listWrongItems } from "@/lib/data/attempts";
+import { isLectureMaterial } from "@/lib/data/lecture-recordings";
 import { getExtractedExam, getQuizForSolving } from "@/lib/data/quizzes";
+import { LectureSource } from "../lecture-source";
 import { QuizSolver } from "../quiz-solver";
 
 export const dynamic = "force-dynamic";
@@ -75,7 +77,9 @@ export default async function QuizWrongOnlyPage({
           <BackLink href="/dashboard/review" label="복습" />
           <h1 className="text-[17px] wght-620 text-fg">오답만 {quiz.questions.length}문제</h1>
         </header>
-        <QuizSolver quiz={quiz} scope="wrong" />
+        <LectureSource lecture={await isLectureMaterial(ownerId, quiz.materialId)}>
+          <QuizSolver quiz={quiz} scope="wrong" />
+        </LectureSource>
       </AppleShell>
     </div>
   );

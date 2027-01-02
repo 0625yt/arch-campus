@@ -2,6 +2,8 @@ import "server-only";
 import { z } from "zod";
 import type { CourseGrade, SemesterTerm } from "@/lib/academic";
 import { type CoreSummaryT, readCoreSummary } from "@/lib/core-summary";
+import { restoreLectureCopies } from "@/lib/data/lecture-recordings";
+import { LECTURE_MATERIAL_MIME } from "@/lib/lecture-material";
 import { SummarizeOutput, type SummarizeOutputT } from "@/lib/schemas";
 import type { StudyPeriod } from "@/lib/study-period";
 import { getAdminSupabase } from "@/lib/supabase/admin";
@@ -45,6 +47,8 @@ export interface MaterialListItem {
   uploadedAt: string;
   hasSummary: boolean;
   courseId: string | null;
+  /** The transcript of a recorded class, which opens the lecture page. */
+  isLecture?: boolean;
 }
 
 export interface CourseMaterialItem extends MaterialListItem {
@@ -154,10 +158,19 @@ export async function listMaterialsByCourse(opts: {
   courseId: string;
 }): Promise<CourseMaterialItem[]> {
   const admin = getAdminSupabase();
-  const { data, error } = await admin.rpc("list_course_material_library", {
-    p_owner: opts.ownerId,
-    p_course: opts.courseId,
-  });
+  const [{ data, error }, { data: lectures }] = await Promise.all([
+    admin.rpc("list_course_material_library", {
+      p_owner: opts.ownerId,
+      p_course: opts.courseId,
+    }),
+    admin
+      .from("materials")
+      .select("id")
+      .eq("owner_id", opts.ownerId)
+      .eq("course_id", opts.courseId)
+      .eq("mime_type", LECTURE_MATERIAL_MIME),
+  ]);
+  const lectureIds = new Set(lectures?.map((row) => row.id));
   if (error) throw error;
   return (data ?? []).map((row) => ({
     id: row.id,
@@ -167,6 +180,7 @@ export async function listMaterialsByCourse(opts: {
     uploadedAt: row.uploaded_at,
     courseId: row.course_id,
     hasSummary: row.has_summary,
+    isLecture: lectureIds.has(row.id),
     period: row.study_period,
     summaryStatus:
       row.has_summary || row.job_status === "done"
@@ -186,9 +200,10 @@ export async function listOrphanMaterials(opts: {
 }): Promise<MaterialListItem[]> {
   const admin = getAdminSupabase();
   const offset = opts.offset ?? 0;
+  if (offset === 0) await restoreLectureCopies(opts.ownerId);
   const { data, error } = await admin
     .from("materials")
-    .select("id, title, type, page_count, uploaded_at, summary_payload, course_id")
+    .select("id, title, type, page_count, uploaded_at, summary_payload, course_id, mime_type")
     .eq("owner_id", opts.ownerId)
     .is("course_id", null)
     .neq("type", "syllabus")
@@ -384,6 +399,7 @@ function toListItem(row: {
   uploaded_at: string;
   summary_payload: unknown;
   course_id: string | null;
+  mime_type?: string | null;
 }): MaterialListItem {
   return {
     id: row.id,
@@ -393,6 +409,7 @@ function toListItem(row: {
     uploadedAt: row.uploaded_at,
     hasSummary: row.summary_payload !== null && typeof row.summary_payload === "object",
     courseId: row.course_id,
+    isLecture: row.mime_type === LECTURE_MATERIAL_MIME,
   };
 }
 

@@ -42,6 +42,19 @@ describe("parseTranscriptFile", () => {
     expect(out.durationSeconds).toBe(20);
   });
 
+  it("does not read a ratio at the start of a line as a time", () => {
+    const out = parseTranscriptFile(
+      "용액은 이렇게 섞어요.\n1:30 비율로 물을 넣습니다.\n그다음은\n1:30 비율로 다시 희석해요.",
+    );
+    expect(out.timed).toBe(false);
+    expect(out.segments.map((s) => s.text).join(" ")).toContain("1:30 비율로 다시");
+  });
+
+  it("still reads lines that each start with a bare time", () => {
+    const out = parseTranscriptFile("0:05 큐를 볼게요\n0:40 먼저 들어온 게\n1:30 비율로 섞어요");
+    expect(out.segments.map((s) => s.start)).toEqual([5, 40, 90]);
+  });
+
   it("splits long text into 2000-char segments", () => {
     const out = parseTranscriptFile("다".repeat(4500));
     expect(out.segments.map((s) => s.text.length)).toEqual([2000, 2000, 500]);

@@ -3,6 +3,7 @@ import { z } from "zod";
 export { audioExtension, normalizeAudioMime } from "@/lib/audio-mime";
 
 import { decodeKoreanText } from "@/lib/decode-text";
+import { kstDateKey } from "@/lib/kst";
 import { BETA_FREE, PLAN_LIMITS, type PlanId } from "@/lib/plans";
 
 /** Supabase free-plan per-file ceiling; the bucket uses the same limit. */
@@ -428,6 +429,18 @@ const NoteItems = {
     point: z.string().min(1).max(300),
   }),
   reviewQuestions: z.object({ question: z.string().min(1).max(200), at: Seconds }),
+  announcements: z.object({
+    at: Seconds,
+    quote: z.string().min(1).max(300),
+    kind: z.enum(["exam", "assignment", "presentation", "etc"]),
+    title: z.string().min(1).max(120),
+    /** YYYY-MM-DD, or empty when the date was not said clearly. */
+    date: z.string().max(10),
+    /** HH:MM, or empty when only the day was said. */
+    time: z.string().max(5).default(""),
+    /** Place, range, length: what a student writes next to the date. */
+    detail: z.string().max(200).default(""),
+  }),
 };
 /** How many of each fit in one lecture's notes. An 85-minute class has about 20 concepts. */
 const NOTE_LIMITS = {
@@ -437,6 +450,7 @@ const NOTE_LIMITS = {
   emphasis: 20,
   beyondMaterial: 15,
   reviewQuestions: 8,
+  announcements: 8,
 } satisfies Record<keyof typeof NoteItems, number>;
 
 export const LectureNotesModel = z.object({
@@ -446,6 +460,7 @@ export const LectureNotesModel = z.object({
   emphasis: z.array(NoteItems.emphasis).max(NOTE_LIMITS.emphasis),
   beyondMaterial: z.array(NoteItems.beyondMaterial).max(NOTE_LIMITS.beyondMaterial),
   reviewQuestions: z.array(NoteItems.reviewQuestions).max(NOTE_LIMITS.reviewQuestions),
+  announcements: z.array(NoteItems.announcements).max(NOTE_LIMITS.announcements).default([]),
 });
 export type LectureNotesModelT = z.infer<typeof LectureNotesModel>;
 
@@ -456,7 +471,11 @@ export interface LinkedMaterialView {
   pageCount: number;
 }
 
-export interface LectureNotes extends LectureNotesModelT {
+export type LectureAnnouncement = LectureNotesModelT["announcements"][number];
+
+export interface LectureNotes extends Omit<LectureNotesModelT, "announcements"> {
+  /** Missing on notes made before 2026-12-28. */
+  announcements?: LectureAnnouncement[];
   materials: LinkedMaterialView[];
   droppedItems: number;
   generatedAt: string;
@@ -544,6 +563,86 @@ export function quoteMatchesTranscript(
   return target.length >= 12 && nearby.includes(target.slice(0, 12));
 }
 
+/** A date said in class lies between that day and about a semester later; anything else is a guess. */
+function plausibleDate(date: string, recordedAt?: string): string {
+  if (!recordedAt || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return "";
+  const day = Date.parse(`${date}T00:00:00+09:00`);
+  const from = Date.parse(`${kstDateKey(recordedAt)}T00:00:00+09:00`);
+  if (!Number.isFinite(day) || kstDateKey(day) !== date) return "";
+  return day >= from && day <= from + 200 * 24 * 60 * 60 * 1000 ? date : "";
+}
+
+/** Numbers and exam names that tell two notices apart, such as "과제 2" and "과제 3". */
+function noticeMarks(title: string): string[] {
+  const named = title
+    // A range or a day describes the notice; it does not name it.
+    .replace(/\d+\s*[~-]\s*\d+\s*(?:장|쪽|주차?|과|단원)?/g, " ")
+    .replace(/\d+\s*(?:장|쪽|주차?|과|단원|월|일|시|분)/g, " ");
+  return named.match(/\d+|중간|기말|퀴즈|쪽지/g) ?? [];
+}
+
+/** What is left of an exam title without the words any exam notice can have: "실습 시험" → "실습". */
+function examSubject(title: string): string {
+  return title
+    .replace(/\d+\s*(?:[~-]\s*\d+\s*)?(?:장|쪽|주차?|과|단원|월|일|시|분|차)?/g, "")
+    .replace(
+      /중간|기말|시험|고사|범위|일정|날짜|시간|장소|안내|공지|까지|부터|[월화수목금토일]요일/g,
+      "",
+    )
+    .replace(/[^\p{L}]/gu, "")
+    .toLowerCase();
+}
+
+/** Two exams on one day, such as "이론 시험" at 9:00 and "실습 시험" at 14:00. */
+function areDifferentExams(a: LectureAnnouncement, b: LectureAnnouncement): boolean {
+  if (a.date && a.date === b.date && a.time && b.time && a.time !== b.time) return true;
+  const [subjectA, subjectB] = [examSubject(a.title), examSubject(b.title)];
+  return (
+    subjectA !== "" &&
+    subjectB !== "" &&
+    !subjectA.includes(subjectB) &&
+    !subjectB.includes(subjectA)
+  );
+}
+
+/** Seconds within which an undated remark still belongs to the dated notice beside it. */
+const NOTICE_NEAR_SECONDS = 180;
+
+function isSameNotice(a: LectureAnnouncement, b: LectureAnnouncement): boolean {
+  if (a.kind !== b.kind) return false;
+  if (a.kind === "exam" && areDifferentExams(a, b)) return false;
+  const [markA, markB] = [noticeMarks(a.title), noticeMarks(b.title)];
+  const within = (part: string[], whole: string[]) => part.every((mark) => whole.includes(mark));
+  if (!within(markA, markB) && !within(markB, markA)) return false;
+  const [nameA, nameB] = [a.title, b.title].map((title) =>
+    title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""),
+  );
+  if (a.date && b.date) return a.date === b.date && (nameA === nameB || a.kind === "exam");
+  if (nameA === nameB) return true;
+  // Being close in time is not enough: a make-up class often follows a cancelled one.
+  const alike =
+    a.kind === "exam" ||
+    nameA.includes(nameB) ||
+    nameB.includes(nameA) ||
+    (markA.length > 0 && markA.join() === markB.join());
+  return alike && Math.abs(a.at - b.at) <= NOTICE_NEAR_SECONDS;
+}
+
+/** One entry per exam or assignment: the AI sometimes lists its date and its scope separately. */
+export function joinNotices(items: LectureAnnouncement[]): LectureAnnouncement[] {
+  const joined: LectureAnnouncement[] = [];
+  // Dated notices first, so an undated remark joins the one that says when.
+  for (const item of [...items].sort((a, b) => Number(!a.date) - Number(!b.date) || a.at - b.at)) {
+    const same = joined.find((other) => isSameNotice(other, item));
+    if (!same) joined.push({ ...item });
+    else {
+      same.time ||= item.time;
+      same.detail ||= item.detail;
+    }
+  }
+  return joined.sort((a, b) => a.at - b.at);
+}
+
 /** Drops anything the transcript or the linked materials cannot back up. */
 export function groundLectureNotes(
   model: LectureNotesModelT,
@@ -551,6 +650,7 @@ export function groundLectureNotes(
     segments: TranscriptSegmentT[];
     durationSeconds: number;
     materials: LinkedMaterialView[];
+    recordedAt?: string;
     now?: Date;
   },
 ): LectureNotes {
@@ -593,6 +693,16 @@ export function groundLectureNotes(
       (b) => inRange(b.at) && quoteMatchesTranscript(b.quote, b.at, ctx.segments),
     ).sort((a, b) => a.at - b.at),
     reviewQuestions: keep(model.reviewQuestions, (q) => inRange(q.at)),
+    announcements: joinNotices(
+      keep(
+        model.announcements,
+        (a) => inRange(a.at) && quoteMatchesTranscript(a.quote, a.at, ctx.segments),
+      ).map((a) => ({
+        ...a,
+        date: plausibleDate(a.date, ctx.recordedAt),
+        time: /^([01]\d|2[0-3]):[0-5]\d$/.test(a.time) ? a.time : "",
+      })),
+    ),
     materials: ctx.materials,
     droppedItems: dropped,
     generatedAt: (ctx.now ?? new Date()).toISOString(),
@@ -653,6 +763,11 @@ export function mergeLectureNotes(parts: LectureNotes[]): LectureNotes {
       parts.map((part) => part.reviewQuestions),
       NOTE_LIMITS.reviewQuestions,
     ),
+    // Over the limit, a notice with a day matters more than one without.
+    announcements: joinNotices(parts.flatMap((part) => part.announcements ?? []))
+      .sort((a, b) => Number(!a.date) - Number(!b.date))
+      .slice(0, NOTE_LIMITS.announcements)
+      .sort((a, b) => a.at - b.at),
     droppedItems: parts.reduce((sum, part) => sum + part.droppedItems, 0),
   };
 }
@@ -678,6 +793,7 @@ export function fallbackLectureNotes(
     emphasis,
     beyondMaterial: [],
     reviewQuestions: [],
+    announcements: [],
     materials: [],
     droppedItems: 0,
     generatedAt: now.toISOString(),
@@ -770,6 +886,28 @@ function clockStart(match: RegExpExecArray | null, ...groups: number[]): number 
 }
 
 /**
+ * "1:30 비율로" at the start of a line looks like a time. Bare clocks count only when nothing
+ * clearer marks the times, many lines have one, and they move forward like a recording does.
+ */
+function bareClocksAreTimes(lines: string[]): boolean {
+  const filled = lines.filter(Boolean);
+  const bare: number[] = [];
+  for (const line of filled) {
+    if (CUE_RE.test(line) || SPEAKER_TIME_RE.test(line)) return false;
+    const inline = INLINE_TIME_RE.exec(line);
+    if (inline?.[1]) return false;
+    const at = clockStart(inline, 2);
+    if (at !== null) bare.push(at);
+  }
+  return (
+    bare.length >= 2 &&
+    bare.length / filled.length >= 0.25 &&
+    bare.every((at, i) => i === 0 || at >= bare[i - 1]) &&
+    bare[bare.length - 1] > bare[0]
+  );
+}
+
+/**
  * Turns an exported transcript into segments. Timestamps are kept when present
  * (inline, speaker header, or subtitle cues); lines before the first timestamp are
  * treated as a title/date header and dropped. Plain text without times is split into
@@ -792,6 +930,7 @@ export function parseTranscriptFile(raw: string): ParsedTranscriptFile {
   let subtitles = false;
   // Cue timings and speaker headers are strong signals; one is enough to trust the times.
   let strongTimes = false;
+  const bareTimes = bareClocksAreTimes(lines);
 
   const flush = () => {
     if (pendingStart !== null && buffer.length && fits) {
@@ -842,7 +981,7 @@ export function parseTranscriptFile(raw: string): ParsedTranscriptFile {
       continue;
     }
     const inline = INLINE_TIME_RE.exec(line);
-    const inlineAt = clockStart(inline, 1, 2);
+    const inlineAt = bareTimes ? clockStart(inline, 1, 2) : clockStart(inline, 1);
     if (inline && inlineAt !== null) {
       startAt(inlineAt);
       if (inline[3]?.trim()) buffer.push(inline[3].trim());

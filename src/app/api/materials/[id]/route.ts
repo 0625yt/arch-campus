@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { ZodError, z } from "zod";
 import { pickRequestContext, recordAudit } from "@/lib/audit";
 import { tryGetOwnerId } from "@/lib/auth";
+import { findLectureByMaterial, isLectureMaterial } from "@/lib/data/lecture-recordings";
+import { LECTURE_TITLE_MAX } from "@/lib/lecture-recording";
 import { forgetExtractions } from "@/lib/parsers/cache";
 import { logServerError } from "@/lib/server-log";
 import { deleteMaterialFile } from "@/lib/storage";
@@ -68,7 +70,7 @@ export async function PATCH(
     );
   }
 
-  const update: MaterialUpdate = {};
+  const update: Pick<MaterialUpdate, "title" | "course_id"> = {};
   if (body.title !== undefined) {
     const t = body.title.normalize("NFC").trim();
     if (!t) {
@@ -84,6 +86,24 @@ export async function PATCH(
 
   const admin = getAdminSupabase();
 
+  // A class page lives inside a course, and its title is shorter than a file's.
+  const limited =
+    update.course_id === null || (update.title?.length ?? 0) > LECTURE_TITLE_MAX
+      ? await isLectureMaterial(ownerId, id)
+      : false;
+  if (limited) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error:
+          update.course_id === null
+            ? "녹음한 수업은 과목 안에만 둘 수 있어요."
+            : `녹음한 수업 제목은 ${LECTURE_TITLE_MAX}자까지 쓸 수 있어요.`,
+      },
+      { status: 400 },
+    );
+  }
+
   // course_id 옮길 때는 그 강의가 본인 소유인지 확인
   if (typeof update.course_id === "string") {
     const { data: course } = await admin
@@ -95,6 +115,20 @@ export async function PATCH(
     if (!course) {
       return NextResponse.json({ ok: false, error: "옮길 강의를 찾을 수 없어요" }, { status: 404 });
     }
+  }
+
+  // A class transcript is shown through its recording, so the two are renamed and moved together.
+  const { error: lectureError } = await admin
+    .from("lecture_recordings")
+    .update(update)
+    .eq("material_id", id)
+    .eq("owner_id", ownerId);
+  if (lectureError) {
+    logServerError("[materials] lecture update failed", lectureError);
+    return NextResponse.json(
+      { ok: false, error: "자료를 수정하지 못했어요. 잠시 후 다시 시도해 주세요." },
+      { status: 500 },
+    );
   }
 
   const { data, error } = await admin
@@ -142,6 +176,15 @@ export async function DELETE(
   }
 
   const admin = getAdminSupabase();
+
+  // Without a course, this copy is the only way back to the recording it came from.
+  const lecture = await findLectureByMaterial(ownerId, id);
+  if (lecture && !lecture.courseId) {
+    return NextResponse.json(
+      { ok: false, error: "과목으로 옮긴 뒤 강의 녹음에서 지워 주세요." },
+      { status: 409 },
+    );
+  }
 
   // Storage path 미리 조회 — DB 지운 다음엔 못 찾음
   const { data: row, error: fetchErr } = await admin

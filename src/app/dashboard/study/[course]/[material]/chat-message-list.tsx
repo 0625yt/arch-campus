@@ -15,15 +15,17 @@ export function ChatMessageList({
   messages,
   pendingAssistant,
   onJumpPage,
+  pageLabel = (page) => `${page}쪽`,
 }: {
   messages: ChatBubble[];
   pendingAssistant: string;
   onJumpPage: (page: number) => void;
+  pageLabel?: (page: number) => string;
 }) {
   return (
     <div className="flex flex-col gap-4">
       {messages.map((m) => (
-        <Bubble key={m.id} message={m} onJumpPage={onJumpPage} />
+        <Bubble key={m.id} message={m} onJumpPage={onJumpPage} pageLabel={pageLabel} />
       ))}
       {pendingAssistant && (
         <Bubble
@@ -35,6 +37,7 @@ export function ChatMessageList({
             created_at: new Date().toISOString(),
           }}
           onJumpPage={onJumpPage}
+          pageLabel={pageLabel}
           pending
         />
       )}
@@ -45,10 +48,12 @@ export function ChatMessageList({
 function Bubble({
   message,
   onJumpPage,
+  pageLabel,
   pending = false,
 }: {
   message: ChatBubble;
   onJumpPage: (page: number) => void;
+  pageLabel: (page: number) => string;
   pending?: boolean;
 }) {
   if (message.role === "user") {
@@ -81,7 +86,7 @@ function Bubble({
                 title={c.quote}
                 className={plain.button}
               >
-                {c.page}쪽
+                {pageLabel(c.page)}
               </button>
             ))}
           </div>

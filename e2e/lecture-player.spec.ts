@@ -47,7 +47,7 @@ const position = async (page: Page) =>
 
 test("문장이나 시각을 누르면 그 위치로 옮겨 재생하고 지금 문장을 표시한다", async ({ page }) => {
   await page.goto("/dev/campus-preview?view=lecture");
-  await expect(page.getByRole("button", { name: "녹음 파일 연결" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "10:12 받아쓰기 보기" })).toBeVisible();
   await seedAudio(page);
   await page.reload();
   await expect(page.getByRole("button", { name: "재생", exact: true })).toBeEnabled();
@@ -73,7 +73,7 @@ test("문장이나 시각을 누르면 그 위치로 옮겨 재생하고 지금 
 
 test("재생 막대를 끌면 놓은 자리로 간다", async ({ page }) => {
   await page.goto("/dev/campus-preview?view=lecture");
-  await expect(page.getByRole("button", { name: "녹음 파일 연결" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "10:12 받아쓰기 보기" })).toBeVisible();
   await seedAudio(page);
   await page.reload();
   await expect(page.getByRole("button", { name: "재생", exact: true })).toBeEnabled();
@@ -92,7 +92,7 @@ test("재생 막대를 끌면 놓은 자리로 간다", async ({ page }) => {
 
 test("중요한 곳만 이어 들으면 한 곳이 끝난 뒤 다음 곳으로 넘어간다", async ({ page }) => {
   await page.goto("/dev/campus-preview?view=lecture");
-  await expect(page.getByRole("button", { name: "녹음 파일 연결" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "10:12 받아쓰기 보기" })).toBeVisible();
   await seedAudio(page);
   // Sixteen times faster, so a stretch of about 24 seconds ends in two seconds.
   await page.addInitScript(() => {
@@ -112,11 +112,70 @@ test("중요한 곳만 이어 들으면 한 곳이 끝난 뒤 다음 곳으로 �
   expect(await position(page)).toBeGreaterThanOrEqual(864);
 });
 
-test("이 기기에 녹음이 없으면 누른 자리에서 파일 연결을 안내한다", async ({ page }) => {
+test("이 기기에 녹음이 없으면 시각을 눌렀을 때 받아쓰기의 그 문장을 보여준다", async ({ page }) => {
   await page.goto("/dev/campus-preview?view=lecture");
-  await expect(page.getByText("글만 볼 수 있어요")).toBeVisible();
-  await page.getByRole("button", { name: "10:12부터 듣기" }).click();
-  await expect(page.getByText("그 부분을 들으려면 녹음 파일이 필요해요")).toBeVisible();
+  await page.getByRole("button", { name: "10:12 받아쓰기 보기" }).click();
+  const line = page.locator('li[data-index="51"] button');
+  await expect(line).toHaveAttribute("aria-current", "true");
+  await expect(line).toBeInViewport();
+  await expect(page.getByText("녹음은 올린 기기에만 있어요")).toBeVisible();
+  await expect(page.getByRole("button", { name: "녹음 파일 연결" })).toBeVisible();
+});
+
+test("듣다가 표시하면 중요한 곳에 들어가고 바로 취소할 수 있다", async ({ page }) => {
+  const saved: number[] = [];
+  await page.route("**/api/lectures/preview-lecture", (route) => {
+    saved.push(route.request().postDataJSON().bookmarks.length);
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.goto("/dev/campus-preview?view=lecture");
+  await expect(page.getByRole("button", { name: "10:12 받아쓰기 보기" })).toBeVisible();
+  await seedAudio(page);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "재생", exact: true })).toBeEnabled();
+  await page.getByRole("button", { name: "재생", exact: true }).click();
+  await page.getByRole("button", { name: "여기 표시" }).click();
+  await page.getByRole("button", { name: "표시 취소" }).click();
+  await expect(page.getByRole("button", { name: "여기 표시" })).toBeVisible();
+  await page.getByRole("button", { name: "아직 몰라요" }).click();
+  await expect(page.getByRole("button", { name: "표시했어요" })).toBeDisabled();
+  // Two marks to begin with: one more, back to two, then the question.
+  expect(saved).toEqual([3, 2, 3]);
+});
+
+test("수업에서 나온 일정은 날짜를 확인한 뒤 캘린더에 들어간다", async ({ page }) => {
+  let sent: Record<string, unknown> | null = null;
+  await page.route("**/api/events", (route) => {
+    sent = route.request().postDataJSON();
+    return route.fulfill({ json: { ok: true, event: {}, count: 1 } });
+  });
+  await page.goto("/dev/campus-preview?view=lecture");
+  const notices = page.getByRole("region", { name: "수업에서 나온 일정" });
+  // The second one has no date, so it cannot be saved until the student picks one.
+  await notices.getByRole("button", { name: "캘린더에 넣기" }).nth(1).click();
+  const save = notices.getByRole("button", { name: "넣기", exact: true });
+  await expect(save).toBeDisabled();
+  await notices.getByLabel("날짜가 맞나요?").fill("2027-01-08");
+  await save.click();
+  await expect(notices.getByRole("link", { name: "캘린더에서 보기" })).toBeVisible();
+  expect(sent).toMatchObject({
+    kind: "assignment",
+    title: "원형 큐 구현 과제",
+    starts_at: "2027-01-07T15:00:00.000Z",
+    all_day: true,
+  });
+});
+
+test("받아쓴 글을 붙여넣어 정리할 수 있다", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("arch:lecture-recording-consent:v1", "yes"));
+  await page.goto("/dev/campus-preview?view=lectures");
+  await page.getByRole("button", { name: "받아쓴 글 붙여넣기" }).click();
+  await page
+    .getByLabel("받아쓴 글", { exact: true })
+    .fill("00:05 큐를 볼게요\n01:10 먼저 들어온 게");
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  await expect(page.getByText("받아쓴 글 2문장")).toBeVisible();
+  await expect(page.getByRole("button", { name: "정리하기" })).toBeEnabled();
 });
 
 test("녹음을 올리는 동안 진행 상황을 보여주고 실패하면 다시 올릴 수 있다", async ({ page }) => {

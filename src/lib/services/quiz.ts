@@ -1,3 +1,4 @@
+import { isLectureText } from "@/lib/lecture-material";
 import { logServerError } from "@/lib/server-log";
 import "server-only";
 import { randomUUID } from "node:crypto";
@@ -1408,6 +1409,11 @@ export function buildQuizContext(meta: {
     "먼저 범위 안의 서로 다른 학습 목표와 근거 구간을 고르고, 목표 하나당 문항 하나를 만든다.",
     "생성 순서는 근거 → 문항 → 정답 → 해설. 정답을 가린 상태에서 보기별 참/거짓을 다시 확인한다.",
     "설명·힌트는 보기 내용으로 작성한다. A/B/C/D 또는 첫째·둘째 같은 보기 위치로 설명하지 않는다.",
+    ...(isLectureText(meta.fullText)
+      ? [
+          '본문은 학생이 직접 들은 수업의 받아쓰기다. stem·explanation·hint에서 본문을 가리킬 때 "자료에서", "자료에 나온", "자료는"이라고 쓰지 말고 "수업에서", "수업에 나온", "교수님은"이라고 쓴다. "자료구조" 같은 용어는 그대로 둔다. [수업 시작~끝] 줄은 시각 표시라 문제와 evidence에 넣지 않는다.',
+        ]
+      : []),
     "",
   );
 

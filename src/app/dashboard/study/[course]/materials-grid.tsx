@@ -33,6 +33,7 @@ interface MaterialItem {
   pageCount: number | null;
   uploadedAt: string;
   hasSummary: boolean;
+  isLecture?: boolean;
   summaryStatus?: CourseMaterialItem["summaryStatus"];
 }
 
@@ -365,6 +366,7 @@ export function MaterialsGrid({
                       initialTitle={material.title}
                       currentCourseId={currentCourseId}
                       courses={moveTargets}
+                      isLecture={material.isLecture}
                       onDeleteOptimistic={hideMaterial}
                       onDeleteFailed={unhideMaterial}
                     />
@@ -447,11 +449,13 @@ function CardInner({
                 : status === "ready"
                   ? material.type === "exam"
                     ? "기출 처리 완료"
-                    : "요약 완료"
+                    : material.isLecture
+                      ? "정리 완료"
+                      : "요약 완료"
                   : "요약 전"}
           </span>
-          <span>{TYPE_LABEL[material.type]}</span>
-          {material.pageCount != null && <span>{material.pageCount}쪽</span>}
+          <span>{material.isLecture ? "녹음" : TYPE_LABEL[material.type]}</span>
+          {material.pageCount != null && !material.isLecture && <span>{material.pageCount}쪽</span>}
           <time dateTime={material.uploadedAt} suppressHydrationWarning>
             {formatRelative(material.uploadedAt)}
           </time>

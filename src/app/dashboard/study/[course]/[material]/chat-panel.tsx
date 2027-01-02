@@ -40,6 +40,7 @@ export function ChatPanel({
   materialTitle,
   onJumpPage,
   initialText,
+  pageLabel,
 }: {
   open: boolean;
   onClose: () => void;
@@ -48,6 +49,8 @@ export function ChatPanel({
   onJumpPage: (page: number) => void;
   /** Fills the box, in a new conversation. The student reads it and sends it. */
   initialText?: string;
+  /** Set for a class: a cited page is a moment in the recording. */
+  pageLabel?: (page: number) => string;
 }) {
   const [threadId, setThreadId] = useState<string | null>(null);
   const [threads, setThreads] = useState<ChatThreadSummary[]>([]);
@@ -369,7 +372,7 @@ export function ChatPanel({
           <div className="flex items-start justify-between">
             <div className="min-w-0">
               <p className="text-[16px] wght-560 text-[var(--color-apple-muted)]">
-                이 자료 같이 보기
+                {pageLabel ? "이 수업에 질문하기" : "이 자료 같이 보기"}
               </p>
               <h2
                 className="mt-0.5 break-keep [overflow-wrap:anywhere] text-[16px] wght-620 text-[var(--color-apple-ink)]"
@@ -406,18 +409,23 @@ export function ChatPanel({
             </p>
           )}
           {hydrated && messages.length === 0 && !pendingAssistant && (
-            <ChatEmptyState onPickPrompt={send} />
+            <ChatEmptyState onPickPrompt={send} lecture={Boolean(pageLabel)} />
           )}
           {(messages.length > 0 || pendingAssistant) && (
             <ChatMessageList
               messages={messages}
               pendingAssistant={pendingAssistant}
               onJumpPage={onJumpPage}
+              pageLabel={pageLabel}
             />
           )}
           {answering && !pendingAssistant && (
             <p role="status" className="mt-4 text-[16px] text-[var(--color-apple-muted)]">
-              {ownTask ? ownAiStageLabel(ownTask) : "자료를 살펴보고 있어요…"}
+              {ownTask
+                ? ownAiStageLabel(ownTask)
+                : pageLabel
+                  ? "수업 내용을 살펴보고 있어요…"
+                  : "자료를 살펴보고 있어요…"}
               {ownTask && (
                 <button
                   type="button"
@@ -445,6 +453,7 @@ export function ChatPanel({
           disabled={answering || ownAi.checking || !hydrated}
           onSubmit={send}
           initialText={initialText}
+          placeholder={pageLabel ? "수업에 대해 물어보기…" : undefined}
         />
       </aside>
     </>
