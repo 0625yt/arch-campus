@@ -413,6 +413,8 @@ def fetch(sources_path, feeds_path, report_path):
             page = row["source"].get("page") or row["homepage"]
             feeds.append({"school": row["school"], "campus": row["campus"], "year": YEAR, "url": page, "events": events})
     json.dump(feeds, open(feeds_path, "w", encoding="utf-8"), ensure_ascii=False)
+    for feed in feeds:  # public data; lets a run be reviewed and seeded from its log alone
+        print("FEED", json.dumps(feed, ensure_ascii=False), file=sys.stderr)
     json.dump(report, open(report_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"{len(feeds)} feeds for {YEAR}, {sum(len(f['events']) for f in feeds)} events", file=sys.stderr)
 
