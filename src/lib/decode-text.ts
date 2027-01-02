@@ -28,6 +28,11 @@ export function decodeKoreanText(
     else if (/[가-힣]/.test(letter)) read += 3;
     else if (letter > "\x7F") read += 1;
   }
+  // Broken letters that were saved as such are sound UTF-8, so they do not speak for CP949.
+  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  for (let i = 2; i < view.length; i += 1) {
+    if (view[i - 2] === 0xef && view[i - 1] === 0xbf && view[i] === 0xbd) broken -= 1;
+  }
   if (read > broken) return utf8;
   try {
     return new TextDecoder("euc-kr", { fatal: true }).decode(bytes);
