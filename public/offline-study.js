@@ -10,6 +10,8 @@
   const app = document.getElementById("app");
 
   function el(tag, props, children) {
+    // Tag names are literals in this file; text goes in through textContent only.
+    // bearer:disable javascript_lang_dangerous_insert_html
     const node = document.createElement(tag);
     if (props) {
       for (const [name, value] of Object.entries(props)) {
@@ -58,6 +60,8 @@
   }
 
   function page(title, lead, children, back) {
+    // Only elements built by el() above, never parsed markup.
+    // bearer:disable javascript_lang_dangerous_insert_html
     app.replaceChildren(
       back ? el("button", { class: "back", type: "button", text: "‹ 목록", on: back }) : el("a", { class: "back", href: "/dashboard", text: "‹ arch 열기" }),
       el("h1", { text: title }),

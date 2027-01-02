@@ -18,6 +18,8 @@ function readText(node: Element): string {
   const copy = node.cloneNode(true) as Element;
   for (const math of Array.from(copy.querySelectorAll(".katex"))) {
     const tex = math.querySelector('annotation[encoding="application/x-tex"]')?.textContent;
+    // A text node is inert: the TeX source is never parsed as markup.
+    // bearer:disable javascript_lang_dangerous_insert_html
     math.replaceWith(copy.ownerDocument.createTextNode(tex ? ` ${tex} ` : ""));
   }
   for (const hidden of Array.from(copy.querySelectorAll("[aria-hidden='true'], button, svg")))
