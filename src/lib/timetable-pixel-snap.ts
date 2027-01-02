@@ -92,7 +92,9 @@ export function snapSlotsToPixelGrid(
     });
     slots.sort((a, b) => (a.start ?? 9999) - (b.start ?? 9999));
     const pairs: [SlotRef, number][] = [];
-    if (slots.length === cells.length) {
+    // Order pairing only when every slot's start is known: an unread start is
+    // sorted last and would shift every class after it onto the wrong cell.
+    if (slots.length === cells.length && slots.every((slot) => slot.start != null)) {
       slots.forEach((slot, i) => {
         pairs.push([slot, i]);
       });

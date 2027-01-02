@@ -25,6 +25,12 @@ describe("resolveTimeAxis", () => {
     expect(resolveTimeAxis(["1:00", "2:00"]).rowHours).toEqual([13, 14]);
   });
 
+  it("lets the model decide bare numbers that neither wrap nor say 교시", () => {
+    expect(resolveTimeAxis(["7", "8", "9", "10", "11"], "period").kind).toBe("period");
+    expect(resolveTimeAxis(["9", "10", "11", "12"], "clock").rowHours).toEqual([9, 10, 11, 12]);
+    expect(resolveTimeAxis(["9", "10", "11", "12"]).kind).toBe("clock");
+  });
+
   it("falls back to the model's kind when there are no labels", () => {
     expect(resolveTimeAxis([], "clock").kind).toBe("clock");
     expect(resolveTimeAxis(undefined, null).kind).toBe("none");

@@ -353,6 +353,20 @@ describe("Everytime screenshot times from pixels", () => {
       { name: "운영체제", day: "THU", start: "15:00", end: "16:15", color: "" },
     ];
     const model = wrongModel(cells, 9, 10);
+    // The model read whole hours only; the picture gives the minutes.
+    model.courses.forEach((course) => {
+      course.slots = course.slots.map((slot, i) => {
+        const cell = cells.filter((c) => c.name === course.name)[i];
+        const h = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:00`;
+        return {
+          ...slot,
+          startPeriod: null,
+          endPeriod: null,
+          startTime: h(minutes(cell.start)),
+          endTime: h(minutes(cell.end) + 59),
+        };
+      });
+    });
     model.timeAxis = {
       kind: "clock",
       labels: [
@@ -403,5 +417,27 @@ describe("Everytime screenshot times from pixels", () => {
     const { got } = await readBack(bytes, wrongModel(cells, 9, 9));
     expect(got).toContain("A MON 09:00-10:00");
     expect(got).toContain("B MON 10:00-11:00");
+  });
+
+  it("does not pair by order when a class's start was not read", async () => {
+    const cells: Cell[] = [
+      { name: "A", day: "MON", start: "09:00", end: "10:00", color: "#86a6e6" },
+      { name: "B", day: "MON", start: "10:00", end: "11:00", color: "#e5897a" },
+    ];
+    const bytes = await everytime({ cells, firstHour: 9, rows: 9 });
+    const model = wrongModel(cells, 9, 9);
+    const a = model.courses.find((c) => c.name === "A");
+    if (a)
+      a.slots[0] = {
+        ...a.slots[0],
+        startPeriod: null,
+        endPeriod: null,
+        startTime: "",
+        endTime: "",
+      };
+    const { got, report } = await readBack(bytes, model);
+    expect(got).toContain("B MON 10:00-11:00");
+    expect(got).not.toContain("A MON 10:00-11:00");
+    expect(report.unmatchedCourses).toContain("A");
   });
 });

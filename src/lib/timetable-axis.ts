@@ -55,9 +55,11 @@ export function resolveTimeAxis(
   let kind: TimeAxisKind;
   if (hasPeriodWord) kind = "period";
   else if (hasClockMark || wraps) kind = "clock";
+  // Bare numbers without a 12→1 turn: a portal cropped to periods 7–11 looks
+  // like a clock grid from 7. Only the model saw the picture, so it decides.
+  else if (modelKind === "clock" || modelKind === "period") kind = modelKind;
   else if (nums[0] >= 7 && nums[0] <= 12) kind = "clock";
-  else if (nums[0] <= 3) kind = "period";
-  else kind = modelKind === "clock" ? "clock" : "period";
+  else kind = "period";
 
   if (kind !== "clock") return { kind, rowHours: [], labelNumbers: nums };
   if (!increasing || offHour) return { kind, rowHours: [], labelNumbers: nums };
