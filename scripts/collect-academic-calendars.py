@@ -24,7 +24,6 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-import urllib.robotparser
 
 from bs4 import BeautifulSoup
 
@@ -50,17 +49,42 @@ def site_of(url):
     return f"{parts.scheme}://{parts.netloc}"
 
 
+def robots_rules(text):
+    """Allow/Disallow rules for our agent or `*`, with `*` and `$` wildcards (RFC 9309)."""
+    groups, agents, rules, in_rules = {}, [], [], False
+    for line in text.splitlines():
+        key, _, value = line.split("#", 1)[0].partition(":")
+        key, value = key.strip().lower(), value.strip()
+        if key == "user-agent":
+            if in_rules:
+                agents, rules, in_rules = [], [], False
+            agents.append(value.lower())
+            for agent in agents:
+                groups[agent] = rules
+        elif key in ("allow", "disallow") and agents:
+            in_rules = True
+            if value:
+                pattern = re.escape(value).replace(r"\*", ".*")
+                pattern = pattern[:-2] + "$" if pattern.endswith(r"\$") else pattern
+                rules.append((len(value), key == "allow", re.compile(pattern)))
+    return groups.get("archcampuscalendarbot") or groups.get("*") or []
+
+
 def allowed(url):
     base = site_of(url)
     if base not in _robots:
-        parser = urllib.robotparser.RobotFileParser()
         try:
             status, body = raw_get(base + "/robots.txt", check_robots=False)
-            parser.parse(body.decode("utf-8", "replace").splitlines() if status == 200 else [])
+            text = body.decode("utf-8", "replace") if status == 200 else ""
+        except Refused:
+            text = "User-agent: *\nDisallow: /"  # a site that refuses robots.txt refuses us
         except Exception:
-            parser.parse([])
-        _robots[base] = parser
-    return _robots[base].can_fetch(AGENT, url)
+            text = ""
+        _robots[base] = robots_rules(text)
+    parts = urllib.parse.urlsplit(url)
+    path = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
+    matches = [(length, allow) for length, allow, rule in _robots[base] if rule.match(path)]
+    return not matches or max(matches)[1]
 
 
 def raw_get(url, data=None, check_robots=True):
