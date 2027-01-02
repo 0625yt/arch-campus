@@ -11,7 +11,13 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-import { claimPlanUsage, limitMessage, withPlanUsage } from "./plan-quota";
+import {
+  allowanceLeft,
+  claimPlanUsage,
+  getPlanUsage,
+  limitMessage,
+  withPlanUsage,
+} from "./plan-quota";
 
 const now = new Date("2026-12-25T03:00:00Z");
 const enforced = { now, enforced: true };
@@ -130,5 +136,38 @@ describe("limitMessage", () => {
     expect(
       limitMessage({ ...base, meter: "chat", scope: "day", limit: 40, used: 40, asked: 1 }),
     ).toBe("오늘 AI 질문 40회를 다 썼어요. 내일 다시 쓸 수 있어요.");
+  });
+});
+
+describe("allowance hints", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.plan.mockResolvedValue({
+      data: { plan: "plus", own_ai: false, started_at: "2026-12-20T00:00:00Z", ends_at: null },
+      error: null,
+    });
+  });
+
+  it("counts today's chat cap when it runs out before the month", async () => {
+    mocks.rpc.mockReturnValue({
+      data: [
+        { meter: "chat", month_units: 100, day_units: 38 },
+        { meter: "question", month_units: 280, day_units: 0 },
+      ],
+      error: null,
+    });
+    const left = allowanceLeft(await getPlanUsage("u", now));
+    expect(left.chat).toMatchObject({ left: 2, scope: "day" });
+    expect(left.question).toMatchObject({ left: 20, scope: "month", unit: "개" });
+    // Helpers the plan has (5) but were never used still show their full allowance.
+    expect(left.helper).toMatchObject({ left: 5 });
+  });
+
+  it("never goes below zero", async () => {
+    mocks.rpc.mockReturnValue({
+      data: [{ meter: "summary", month_units: 60, day_units: 0 }],
+      error: null,
+    });
+    expect(allowanceLeft(await getPlanUsage("u", now)).summary?.left).toBe(0);
   });
 });

@@ -5,6 +5,7 @@ import s from "@/components/auth-shell.module.css";
 import form from "@/components/tool-form.module.css";
 import { safeAuthRedirect } from "@/lib/auth-redirect";
 import { clearNativeWidget } from "@/lib/native-shell";
+import { clearAccountDataOnDevice } from "@/lib/offline/device";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
 export function MfaChallenge({
@@ -46,6 +47,7 @@ export function MfaChallenge({
     try {
       const { error } = await getBrowserSupabase().auth.signOut({ scope: "local" });
       if (error) throw error;
+      await clearAccountDataOnDevice();
       await clearNativeWidget();
       router.replace("/login");
       router.refresh();

@@ -196,6 +196,61 @@ export async function getQuizForSolving(opts: {
 }
 
 /**
+ * A question set with its answers, for the copy a student keeps on their own device (offline
+ * study, owner decision 1/2). The result page already shows the same answers after a try.
+ * Extracted past exams are left out: they are the professor's paper, not arch's questions.
+ */
+export async function getQuizForOffline(opts: { ownerId: string; quizId: string }): Promise<{
+  id: string;
+  title: string;
+  courseName: string | null;
+  questions: {
+    id: number;
+    stem: string;
+    passage: string | null;
+    choices: { key: string; text: string }[] | null;
+    answer: string;
+    explanation: string;
+  }[];
+} | null> {
+  const admin = getAdminSupabase();
+  const { data, error } = await admin
+    .from("quizzes")
+    .select("id, course_id, title, questions, mode")
+    .eq("id", opts.quizId)
+    .eq("owner_id", opts.ownerId)
+    .maybeSingle();
+  if (error) throw new Error("문제를 불러오지 못했어요.", { cause: error });
+  if (!data) return null;
+  if (data.mode === "extracted") return null;
+  const parsed = QuestionsArray.safeParse(data.questions);
+  if (!parsed.success) return null;
+  let courseName: string | null = null;
+  if (data.course_id) {
+    const { data: course } = await admin
+      .from("courses")
+      .select("name")
+      .eq("id", data.course_id)
+      .eq("owner_id", opts.ownerId)
+      .maybeSingle();
+    courseName = course?.name ?? null;
+  }
+  return {
+    id: data.id,
+    title: data.title,
+    courseName,
+    questions: parsed.data.map((q) => ({
+      id: q.id,
+      stem: q.stem,
+      passage: q.passage ?? null,
+      choices: q.choices ?? null,
+      answer: q.answer,
+      explanation: q.explanation,
+    })),
+  };
+}
+
+/**
  * 사용자가 만든 모든 퀴즈 목록 — /dashboard/quiz 인덱스용.
  *
  * 만든 직후 페이지를 떠나면 다시 찾아갈 길이 없던 동선 결함을 메우는 진입점.

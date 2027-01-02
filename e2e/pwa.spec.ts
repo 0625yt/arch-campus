@@ -9,6 +9,8 @@ async function waitForWorker(page: Page) {
 }
 
 const cachedPaths = [
+  "/offline-study.html",
+  "/offline-study.js",
   "/offline.html",
   "/opening.html",
   "/pwa/apple-icon.png",
