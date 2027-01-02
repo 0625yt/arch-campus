@@ -43,4 +43,10 @@ describe("resolveTimeAxis", () => {
     expect(axis.kind).toBe("clock");
     expect(axis.rowHours).toEqual([]);
   });
+
+  it("follows a written 오전/오후 on the first label", () => {
+    expect(resolveTimeAxis(["오후 7시", "오후 8시", "오후 9시"]).rowHours).toEqual([19, 20, 21]);
+    expect(resolveTimeAxis(["오전 6시", "오전 7시"]).rowHours).toEqual([6, 7]);
+    expect(resolveTimeAxis(["PM 1", "PM 2"]).rowHours).toEqual([13, 14]);
+  });
 });

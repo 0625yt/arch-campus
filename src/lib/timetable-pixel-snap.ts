@@ -126,7 +126,7 @@ export function snapSlotsToPixelGrid(
       .filter(([slot]) => slot.start != null)
       .map(([slot, cell]) => (slot.start as number) - day.cells[cell].start),
   );
-  if (diffs.length >= 2) {
+  if (diffs.length >= 1) {
     const sorted = [...diffs].sort((a, b) => a - b);
     const median = sorted[Math.floor(sorted.length / 2)];
     if (Math.abs(median) >= 45) return null;
@@ -135,10 +135,22 @@ export function snapSlotsToPixelGrid(
   for (const day of days) {
     const usedCells = new Set<number>();
     const usedSlots = new Set<SlotRef>();
+    const paired = new Set(day.pairs.map(([ref]) => ref));
     for (const [ref, index] of day.pairs) {
       const cell = day.cells[index];
       // Paired by order but far from what the model read: leave it to the student.
       if (ref.start != null && Math.abs(ref.start - cell.start) > 90) continue;
+      // One coloured run that spans the start of another class that day is two
+      // same-coloured cells read as one: do not stretch this class over the other.
+      const swallows = day.slots.some(
+        (other) =>
+          other !== ref &&
+          !paired.has(other) &&
+          other.start != null &&
+          other.start > cell.start + 10 &&
+          other.start < cell.end - 10,
+      );
+      if (swallows) continue;
       const course = output.courses[ref.courseIndex];
       const slot = course.slots[ref.slotIndex];
       const startTime = minutesToClock(cell.start);

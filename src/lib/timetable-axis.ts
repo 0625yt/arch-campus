@@ -65,7 +65,10 @@ export function resolveTimeAxis(
   // First label: nobody has class before 07:00, so a bare 1–6 is afternoon.
   // A written 24-hour clock ("13:00") is taken as it is.
   const pm = /오후|PM/i.test(clean[0]);
-  let hour = (nums[0] <= 6 || pm) && nums[0] < 12 ? nums[0] + 12 : nums[0];
+  const am = /오전|AM/i.test(clean[0]);
+  const written24 = /\d{1,2}:\d{2}/.test(clean[0]) && !pm && !am && nums[0] >= 13;
+  let hour = nums[0];
+  if (!written24 && nums[0] < 12 && (pm || (!am && nums[0] <= 6))) hour += 12;
   const rowHours = [hour];
   for (let i = 1; i < nums.length; i++) {
     hour += 1;

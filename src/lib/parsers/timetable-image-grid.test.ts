@@ -392,4 +392,16 @@ describe("Everytime screenshot times from pixels", () => {
       ),
     ).toBeNull();
   });
+
+  it("does not stretch a class over a same-coloured class right after it", async () => {
+    const cells: Cell[] = [
+      { name: "A", day: "MON", start: "09:00", end: "10:00", color: "#86a6e6" },
+      { name: "B", day: "MON", start: "10:00", end: "11:00", color: "#86a6e6" },
+      { name: "C", day: "TUE", start: "13:00", end: "15:00", color: "#e5897a" },
+    ];
+    const bytes = await everytime({ cells, firstHour: 9, rows: 9 });
+    const { got } = await readBack(bytes, wrongModel(cells, 9, 9));
+    expect(got).toContain("A MON 09:00-10:00");
+    expect(got).toContain("B MON 10:00-11:00");
+  });
 });
