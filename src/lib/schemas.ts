@@ -502,6 +502,16 @@ export const TimetableOutput = z.object({
   // 모델 값은 서비스 후처리에서 덮어쓴다. 기본값은 이전 출력과의 호환용.
   warnings: z.array(TimetableReviewWarning).max(30).default([]),
   watermark: z.string().min(10),
+  // What the grid's left axis and header say, copied verbatim by the model.
+  // The server decides clock vs period from these labels (timetable-axis.ts).
+  timeAxis: z
+    .object({
+      kind: z.enum(["clock", "period", "none"]).catch("none"),
+      labels: z.array(z.string().max(20)).max(30).catch([]),
+      dayHeaders: z.array(z.string().max(12)).max(7).catch([]),
+    })
+    .nullish()
+    .catch(null),
 });
 export type TimetableOutputT = z.infer<typeof TimetableOutput>;
 

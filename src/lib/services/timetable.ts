@@ -12,6 +12,7 @@ import {
 import { logGenerationUsage } from "@/lib/data/generation-log";
 import { ProviderBillingError } from "@/lib/llm-efficiency";
 import { extractSahmyookTimetable, extractTimetableGrid } from "@/lib/parsers/pdf-grid";
+import { decodeTimetableImage, detectTimetableGrid } from "@/lib/parsers/timetable-image-grid";
 import { extractTimetableGridFromXlsx, extractXlsxLayout } from "@/lib/parsers/xlsx-grid";
 import { sanitizePromptField } from "@/lib/prompt-safety";
 import { loadPrompt } from "@/lib/prompts";
@@ -29,7 +30,9 @@ import {
 } from "@/lib/services/timetable-image-check";
 import { studentMessage } from "@/lib/student-error";
 import { getAdminSupabase } from "@/lib/supabase/admin";
+import { applyClockAxis, resolveTimeAxis } from "@/lib/timetable-axis";
 import { formatScheduleString } from "@/lib/timetable-grid";
+import { snapSlotsToPixelGrid, weekdaysFromHeaders } from "@/lib/timetable-pixel-snap";
 import {
   normalizeTimetableOutput,
   prepareTimetableReview,
@@ -126,6 +129,8 @@ export async function runTimetableExtraction(
   // → 좌표 파서·vision 각각에 독립적인 복사본을 미리 만들어둔다.
   const fileBytesForGrid = input.fileBytes ? input.fileBytes.slice() : undefined;
   const fileBytesForVision = input.fileBytes ? input.fileBytes.slice() : undefined;
+  const fileBytesForPixels = input.fileBytes ? input.fileBytes.slice() : undefined;
+  let pixelCheck: Record<string, unknown> | null = null;
 
   // 1) 좌표 기반 그리드 재구성 — PDF/Excel은 좌표가 사실로 박혀있어 99% 정확.
   let gridMarkdown: string | null = null;
@@ -223,8 +228,9 @@ export async function runTimetableExtraction(
           "각 셀의 강의명/강의실/교수를 시각적으로 정확히 분리하고,",
           "같은 강의·요일·강의실의 연속 교시만 합치세요. 교시 번호만 보이면 startTime과 endTime은 반드시 null, startPeriod와 endPeriod에 실제 번호를 넣으세요.",
           "빈 칸은 제외. 셀에 사람 이름만 있으면 그건 강의가 아니라 교수명 누수입니다.",
+          "timeAxis에 왼쪽 시간축 라벨과 요일 헤더를 보이는 그대로 옮겨 적으세요.",
           input.periodSchedule === "syu"
-            ? "사용자가 교시 번호표 모드를 선택했어요. 왼쪽 시간 열이 숫자이면 반드시 각 슬롯의 startPeriod와 endPeriod를 채우고 시각은 null로 둡니다."
+            ? "사용자 학교는 교시 번호표를 쓸 수 있어요. 시간축이 교시(1교시, 1·2·3…)일 때만 startPeriod와 endPeriod를 채우고 시각은 null로 둡니다. 에브리타임처럼 시간축이 시각(9 10 11 12 1 2…)이면 교시로 바꾸지 말고 startTime과 endTime에 시각을 씁니다."
             : "",
           gridMarkdown ? "부록의 좌표 표는 요일/셀 묶음 검증용 — 시간은 그림 본문이 진실." : "",
         ]
@@ -322,8 +328,60 @@ export async function runTimetableExtraction(
     };
   }
 
+  // Decide clock vs period from the transcribed axis labels, not the school
+  // setting: an Everytime grid is labelled in hours even at a period school.
+  const axis = resolveTimeAxis(parsed.timeAxis?.labels, parsed.timeAxis?.kind);
+  const clockAxis = axis.kind === "clock";
+  const periodSchedule = clockAxis ? undefined : input.periodSchedule;
+  const clockWarnings: TimetableOutputT["warnings"] = [];
+  if (clockAxis) {
+    applyClockAxis(parsed, axis);
+    if (input.fileMediaType?.startsWith("image/") && fileBytesForPixels) {
+      try {
+        const weekdays = weekdaysFromHeaders(parsed.timeAxis?.dayHeaders);
+        const image = weekdays.length > 0 ? await decodeTimetableImage(fileBytesForPixels) : null;
+        const grid = image
+          ? detectTimetableGrid(image, weekdays.length, axis.rowHours.length)
+          : null;
+        const snap = grid ? snapSlotsToPixelGrid(parsed, grid, axis, weekdays) : null;
+        pixelCheck = snap ? { ...snap, measured: true } : { measured: false };
+        if (snap && snap.unreadBlocks.length > 0) {
+          clockWarnings.push({
+            code: "missing-time",
+            courseNames: [],
+            message:
+              `사진에서 수업 칸 ${snap.unreadBlocks.length}개를 더 찾았는데 과목을 읽지 못했어요 (${snap.unreadBlocks
+                .slice(0, 3)
+                .map((b) => `${WEEKDAY_KO[b.weekday]} ${b.startTime}–${b.endTime}`)
+                .join(", ")}). 빠진 과목이 없는지 확인해 주세요.`.slice(0, 240),
+          });
+        }
+        if (snap && snap.unmatchedCourses.length > 0) {
+          clockWarnings.push({
+            code: "invalid-time",
+            courseNames: snap.unmatchedCourses.slice(0, 6),
+            message:
+              "사진의 칸과 맞춰 보지 못한 수업이 있어요. 요일과 시간을 원본과 비교해 주세요.",
+          });
+        }
+        if (!snap) {
+          for (const course of parsed.courses)
+            course.confidence = Math.min(course.confidence, 0.69);
+          clockWarnings.push({
+            code: "invalid-time",
+            courseNames: [],
+            message:
+              "사진의 칸 위치로 시간을 재지 못했어요. 저장 전에 수업 시간을 원본과 비교해 주세요.",
+          });
+        }
+      } catch {
+        pixelCheck = { measured: false };
+      }
+    }
+  }
+
   const target =
-    input.periodSchedule === "syu" && input.fileMediaType?.startsWith("image/")
+    periodSchedule === "syu" && input.fileMediaType?.startsWith("image/")
       ? roomAuditTarget(parsed)
       : undefined;
   if (target && fileBytesForVision && input.fileMediaType) {
@@ -365,15 +423,18 @@ Trace each of its classroom text boxes to its weekday header. Follow the vertica
   }
   // When the user explicitly chose a numbered school template, a model-supplied
   // clock without period evidence is only a suggestion and requires verification.
-  if (input.periodSchedule === "syu") {
+  if (periodSchedule === "syu") {
     for (const course of parsed.courses) {
       if (course.slots.some((slot) => slot.startPeriod == null)) {
         course.confidence = Math.min(course.confidence, 0.69);
       }
     }
   }
-  const normalized = prepareTimetableReview(parsed, input.periodSchedule);
+  const normalized = prepareTimetableReview(parsed, periodSchedule);
   parsed = normalized.output;
+  if (clockWarnings.length > 0) {
+    parsed.warnings = [...clockWarnings, ...parsed.warnings].slice(0, 30);
+  }
   if (target && hasSameDayRoomAmbiguity(target)) {
     parsed.warnings.unshift({
       code: "school-period-times",
@@ -381,7 +442,7 @@ Trace each of its classroom text boxes to its weekday header. Follow the vertica
       message: `${target.name}: 같은 요일에 서로 다른 강의실이 읽혔어요. 사진의 요일 열 경계와 각 강의실을 확인해 주세요.`,
     });
   }
-  if (input.periodSchedule === "syu" && parsed.courses.some((course) => course.confidence < 0.7)) {
+  if (periodSchedule === "syu" && parsed.courses.some((course) => course.confidence < 0.7)) {
     parsed.warnings.unshift({
       code: "school-period-times",
       courseNames: [],
@@ -419,6 +480,15 @@ Trace each of its classroom text boxes to its weekday header. Follow the vertica
       warningCount: parsed.warnings.length,
       droppedCourseCount: normalized.droppedCourseCount,
       droppedSlotCount: normalized.droppedSlotCount,
+      timeAxis: axis.kind,
+      pixelCheck: pixelCheck
+        ? {
+            measured: pixelCheck.measured,
+            matched: pixelCheck.matched ?? 0,
+            changed: pixelCheck.changed ?? 0,
+            unread: Array.isArray(pixelCheck.unreadBlocks) ? pixelCheck.unreadBlocks.length : 0,
+          }
+        : null,
     },
   });
 
