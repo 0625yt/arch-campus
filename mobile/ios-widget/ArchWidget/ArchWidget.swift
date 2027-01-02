@@ -1,9 +1,14 @@
 import SwiftUI
+import UIKit
 import WidgetKit
 
 // Palette follows docs/design/SOFT-MOTION.md: white, ink text, the logo blue (#3a69e4, 4.86:1 on
 // white) for state words only. One clay block is the only picture. No dots, no colored side bars.
-private let cobalt = Color(red: 0x3A / 255, green: 0x69 / 255, blue: 0xE4 / 255)
+private let cobalt = Color(UIColor { traits in
+    traits.userInterfaceStyle == .dark
+        ? UIColor(red: 0x8F / 255, green: 0xB0 / 255, blue: 0xFF / 255, alpha: 1) // #8FB0FF on dark
+        : UIColor(red: 0x3A / 255, green: 0x69 / 255, blue: 0xE4 / 255, alpha: 1) // #3a69e4 on white
+})
 private let openURL = URL(string: "archcampus://open/dashboard")!
 private let reviewURL = URL(string: "archcampus://open/dashboard/review/today")!
 private let emptyText = "앱을 열어 시간표를 불러오세요"
