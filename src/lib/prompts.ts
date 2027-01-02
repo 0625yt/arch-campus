@@ -51,7 +51,7 @@ export function loadPrompt(name: PromptName): string {
 }
 
 export function loadStandalonePrompt(
-  name: "exam-instructions" | "lecture-transcribe" | "lecture-notes",
+  name: "exam-instructions" | "lecture-transcribe" | "lecture-notes" | "academic-calendar",
 ): string {
   return read(join(PROMPT_DIR, `${name}.md`));
 }

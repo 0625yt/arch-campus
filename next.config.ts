@@ -94,6 +94,7 @@ const nextConfig: NextConfig = {
     "/api/tools/conversations/*/turns": ["./src/prompts/**/*.md"],
     "/api/courses/*/exam-instructions": ["./src/prompts/exam-instructions.md"],
     "/api/lectures/**/*": ["./src/prompts/lecture-*.md"],
+    "/api/universities/calendar-submissions": ["./src/prompts/academic-calendar.md"],
   },
 
   async headers() {

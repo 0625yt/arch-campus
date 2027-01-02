@@ -69,6 +69,7 @@ import {
 import { particle } from "@/lib/particle";
 import { useIsDark } from "../use-mobile";
 import { type AcademicCalendarInfo, AcademicCalendarStatus } from "./academic-calendar-status";
+import { AcademicCalendarSubmit } from "./academic-calendar-submit";
 import { type DraftSaveResult, EventAIDraftPanel } from "./ai-draft-panel";
 import { AiEntryCard } from "./ai-entry-card";
 import { AGENDA_DAYS, AgendaView } from "./calendar-agenda";
@@ -1041,6 +1042,16 @@ export function CalendarBoard({
         </div>
         {layers.length === 0 && (
           <p className="mt-2 text-xs text-fg-muted">표시할 일정 종류를 선택해 주세요.</p>
+        )}
+
+        {academicInfo?.school && academicInfo.submission && layers.includes("academic") && (
+          <AcademicCalendarSubmit
+            key={academicInfo.school.id}
+            school={academicInfo.school.name}
+            year={academicInfo.submission.year}
+            events={academicInfo.submission.events}
+            onSubmitted={() => void loadVisibleRange()}
+          />
         )}
 
         {scale !== "agenda" && upcomingStudy.length > 0 && (
@@ -2459,14 +2470,16 @@ function EventDetailPanel({
             ? ` – ${end.month}월 ${end.day}일`
             : ""}
         </p>
-        <a
-          href={event.academicSource.url}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-accent)] hover:underline"
-        >
-          학교 공식 일정 보기
-        </a>
+        {event.academicSource.url && (
+          <a
+            href={event.academicSource.url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--color-accent)] hover:underline"
+          >
+            학교 공식 일정 보기
+          </a>
+        )}
       </article>
     );
   }
