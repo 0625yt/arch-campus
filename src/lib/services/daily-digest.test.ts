@@ -119,6 +119,22 @@ describe("daily digest", () => {
     expect(mocks.removed).toEqual(["push_subscriptions"]);
   });
 
+  it("sends the evening nudge to the review page only while review is left", async () => {
+    mocks.rpc.mockImplementation(async (name: string) =>
+      name === "claim_daily_digests"
+        ? { data: [{ ...delivery, kind: "review" }], error: null }
+        : { data: true, error: null },
+    );
+    expect(await dispatchDailyDigests()).toMatchObject({ sent: 1 });
+    expect(mocks.send.mock.calls[0][2]).toBe("오늘 복습 12문제가 남았어요. 약 18분이면 끝나요");
+    expect(mocks.send.mock.calls[0][3]).toBe("review");
+
+    mocks.send.mockClear();
+    mocks.results.review_cards = { count: 0, error: null };
+    expect(await dispatchDailyDigests()).toMatchObject({ sent: 0, skipped: 1 });
+    expect(mocks.send).not.toHaveBeenCalled();
+  });
+
   it("does nothing before migration 0059 is applied", async () => {
     mocks.rpc.mockResolvedValue({ data: null, error: { code: "PGRST202", message: "x" } });
     expect(await dispatchDailyDigests()).toEqual({ sent: 0, skipped: 0, retried: 0, closed: 0 });

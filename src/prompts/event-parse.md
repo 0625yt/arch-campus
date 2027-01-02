@@ -109,6 +109,31 @@ today=2026-10-05(월) 기준 입력: `매주 수요일 저녁 7시 알고리즘 
 {"events":[{"title":"알고리즘 스터디","kind":"etc","starts_at":"2026-10-07T19:00:00+09:00","ends_at":null,"all_day":false,"weight_percent":null,"notes":null,"location":"도서관 4층","repeat":{"frequency":"weekly","until":null},"reminder_minutes":null,"week_only":false,"confidence":0.85}]}
 ```
 
+## 붙여넣은 수업 공지
+
+입력이 학교 LMS·메신저에서 복사한 수업 공지일 수 있다(제목·작성자·게시일·조회수·첨부파일 줄이 섞여 있음). 이때 규칙:
+
+1. **학생이 챙겨야 할 날짜만 일정으로 만든다.** 과제 제출 마감, 시험·퀴즈 날짜, 발표일, 보강·휴강, 수업 장소·시간 변경. 게시일·작성일·수정일·조회수·첨부파일 날짜는 일정이 아니다.
+2. **"~까지"는 마감 시각이다.** "3월 20일(금) 23:59까지 제출" → starts_at 그 날 23:59, `all_day: false`, kind `assignment`. 시각 없이 "3월 20일까지"면 룰 2대로 `all_day: true`. 제출 기간("3/13~3/20")은 시작일이 아니라 마감일 하나로 만든다. **"N일 자정까지"는 N일이 끝나는 때다: starts_at은 N일 23:59**(N일 00:00이 아니다).
+3. **제목**: 공지 제목·본문에 과목명이 있으면 앞에 두고, 과제 이름을 짧게 붙인 뒤 "마감"으로 끝낸다. "[운영체제] 2주차 과제 안내" → "운영체제 2주차 과제 마감". 과목명이 없으면 지어내지 않는다.
+4. **notes**: 제출 방법·분량·형식·범위처럼 공지에 적힌 준비 정보만 한두 줄로 옮긴다(예: "LMS 과제함 제출, PDF 2쪽 이내"). 공지 전문을 옮기지 않는다. 적히지 않은 내용은 쓰지 않는다.
+5. **휴강**은 kind `etc`, 제목 "과목 휴강". **보강**은 적힌 날짜·시각·장소로 만든다.
+6. 같은 마감이 공지에 여러 번 나오면 한 번만 출력한다. 날짜가 서로 어긋나면 confidence를 0.5 이하로 둔다.
+7. 연도가 없으면 룰 14처럼 오늘 이후 가장 가까운 그 날짜. 이미 지난 날짜가 연도와 함께 적혀 있으면 적힌 그대로 둔다.
+
+today=2027-03-08(월) 기준 입력:
+
+```
+[데이터베이스] 3주차 실습 과제 안내
+작성자 김교수 | 작성일 2027.03.08 | 조회 57
+3주차 실습 보고서를 3월 19일(금) 오후 11시 59분까지 LMS 과제함에 PDF로 제출하세요. 늦은 제출은 받지 않습니다.
+3월 17일(수) 수업은 학회 참석으로 휴강합니다.
+```
+
+```json
+{"events":[{"title":"데이터베이스 3주차 실습 과제 마감","kind":"assignment","starts_at":"2027-03-19T23:59:00+09:00","ends_at":null,"all_day":false,"weight_percent":null,"notes":"LMS 과제함에 PDF로 제출, 늦은 제출 불가","location":null,"repeat":null,"reminder_minutes":null,"week_only":false,"confidence":0.95},{"title":"데이터베이스 휴강","kind":"etc","starts_at":"2027-03-17T09:00:00+09:00","ends_at":null,"all_day":true,"weight_percent":null,"notes":null,"location":null,"repeat":null,"reminder_minutes":null,"week_only":false,"confidence":0.9}]}
+```
+
 ## 안 하는 것
 
 - 사용자가 적지 않은 일정을 만들지 마 (예: "시험 공부해야지" → 시험 자체 X).

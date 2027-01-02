@@ -84,7 +84,18 @@ export async function loadUniversityCalendar(ownerId: string, fromIso: string, t
   if (feeds.error || range.error) throw feeds.error ?? range.error;
   const sources = new Map(feeds.data.map((feed) => [feed.academic_year, feed.source_url]));
   const schoolName = school.name;
-  const events: EventView[] = range.data.flatMap((entry) => {
+  // Feeds of adjacent school years overlap (e.g. Jan–Feb); keep one copy, newest year first.
+  const seen = new Set<string>();
+  const entries = [...range.data]
+    .sort((a, b) => b.academic_year - a.academic_year)
+    .filter((entry) => {
+      const key = `${entry.starts_on}|${entry.ends_on}|${entry.title}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort((a, b) => a.starts_on.localeCompare(b.starts_on) || a.title.localeCompare(b.title));
+  const events: EventView[] = entries.flatMap((entry) => {
     const url = sources.get(entry.academic_year);
     if (!url) return [];
     return [

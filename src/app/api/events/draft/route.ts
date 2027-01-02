@@ -25,7 +25,8 @@ export const maxDuration = 30;
 
 const ReqBody = z
   .object({
-    text: z.string().trim().min(1).max(2000),
+    // A pasted course notice (LMS announcement) is often a few thousand characters.
+    text: z.string().trim().min(1).max(6000),
   })
   .strict();
 
@@ -76,7 +77,26 @@ function shiftIso(value: string, days: number): string {
   return days ? new Date(Date.parse(value) + days * 86_400_000).toISOString() : value;
 }
 
-function normalizeEvent(event: ModelEvent, sourceText: string, now: Date): DraftEvent {
+/**
+ * "22일 자정까지" ends the 22nd. A model that puts a deadline at 00:00 of that day would
+ * show it a whole day early, so a deadline at exactly midnight moves to 23:59 the same day.
+ */
+function midnightDeadline(event: ModelEvent, sourceText: string): ModelEvent {
+  if (event.all_day || event.kind !== "assignment" || !sourceText.includes("자정")) return event;
+  if (kstTimeLabel(event.starts_at) !== "00:00") return event;
+  // Only when this very date is followed by 자정 ("3/22(월) 자정", "3월 22일 자정까지"),
+  // so an exact "22일 오전 0시" next to another 자정 deadline stays as it is.
+  const dateKey = kstDateKey(event.starts_at);
+  const [, month, day] = dateKey.split("-").map(Number);
+  const mention = new RegExp(
+    `(?<!\\d)(?:${month}\\s*월\\s*${day}\\s*일|${month}\\s*[/.]\\s*${day}(?!\\d))[^\\n.,;0-9]{0,12}자정`,
+  );
+  if (!mention.test(sourceText)) return event;
+  return { ...event, starts_at: kstDateKeyToIso(dateKey, "23:59") };
+}
+
+function normalizeEvent(raw: ModelEvent, sourceText: string, now: Date): DraftEvent {
+  const event = midnightDeadline(raw, sourceText);
   const weekOnly = event.week_only === true;
   const passedShift = weekOnly
     ? 0

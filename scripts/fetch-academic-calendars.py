@@ -2,27 +2,28 @@
 import concurrent.futures
 import datetime
 import json
+import os
 import re
 import subprocess
 import sys
 
 from bs4 import BeautifulSoup
 
-YEAR = 2026
+YEAR = int(os.environ.get("ACADEMIC_YEAR", "2026"))
 SOURCES = {
-    "서울대학교": ("snu", ["https://new.snu.ac.kr/academics/resources/calendar?year=2026"]),
+    "서울대학교": ("snu", [f"https://new.snu.ac.kr/academics/resources/calendar?year={YEAR}"]),
     "연세대학교": ("yonsei", ["https://www.yonsei.ac.kr/sc/373/subview.do"]),
     "고려대학교": ("korea", [
-        "https://registrar.korea.ac.kr/eduinfo/affairs/schedule.do?cYear=2026&hakGi=1",
-        "https://registrar.korea.ac.kr/eduinfo/affairs/schedule.do?cYear=2026&hakGi=2",
+        f"https://registrar.korea.ac.kr/eduinfo/affairs/schedule.do?cYear={YEAR}&hakGi=1",
+        f"https://registrar.korea.ac.kr/eduinfo/affairs/schedule.do?cYear={YEAR}&hakGi=2",
     ]),
     "성균관대학교": ("skku", ["https://www.skku.edu/skku/edu/bachelor/ca_de_schedule.do"]),
     "경북대학교": ("knu", ["https://www.knu.ac.kr/wbbs/wbbs/user/yearSchedule/index.action?menu_idx=43"]),
     "부산대학교": ("pnu", ["https://m.pusan.ac.kr/ko/notice/haksa"]),
     "전남대학교": ("jnu", ["https://events.jnu.ac.kr/Schedule.aspx?mode=1"]),
-    "이화여자대학교": ("ewha", ["https://ewha.ac.kr/ewha/bachelor/calendar2026.do"]),
+    "이화여자대학교": ("ewha", [f"https://ewha.ac.kr/ewha/bachelor/calendar{YEAR}.do"]),
     "경희대학교": ("khu", ["https://haksa.khu.ac.kr/nhaksa/user/contents/view.do?menuNo=21200042"]),
-    "삼육대학교": ("syu", ["https://www.syu.ac.kr/academic/major-schedule/?c=2026"]),
+    "삼육대학교": ("syu", [f"https://www.syu.ac.kr/academic/major-schedule/?c={YEAR}"]),
 }
 
 # Public key dates from the campus homepage. The complete monthly calendar has a separate format.
@@ -240,7 +241,7 @@ if __name__ == "__main__":
         feeds = [feed for feed in pool.map(safe_fetch, items) if feed]
     if not feeds:
         raise RuntimeError("No live source snapshot was validated")
-    if not school:
+    if not school and YEAR == 2026:
         feeds.append({"school": "건국대학교(글로컬)", "year": YEAR,
                       "url": "https://www.kku.ac.kr/index.do", "events": normalize(GLOCAL)})
     with open(sys.argv[1], "w", encoding="utf-8") as output:
