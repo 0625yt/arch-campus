@@ -76,7 +76,7 @@ describe("resolveModel — vendor 분기 (via getModelIdFor)", () => {
       // GEMINI_BY_TOOL 제거 후 TOOL_MODEL 직접 사용 → 두 테이블 드리프트 없음.
       expect(getModelIdFor("quiz")).toBe(MODELS.geminiFlashLite);
       // 위저드 생성 — TOOL_MODEL대로 3.8 Flash
-      expect(getModelIdFor("presentation")).toBe(MODELS.gemini4Hydrogen);
+      expect(getModelIdFor("presentation")).toBe(MODELS.geminiHelium);
       // 시간표 Vision은 기본이 Sonnet 5.5, Google 전환 때는 Flash-Lite가 아니라 Hydrogen
       expect(getModelIdFor("timetable-extract")).toBe(MODELS.gemini4Hydrogen);
     });
@@ -99,15 +99,15 @@ describe("resolveModel — vendor 분기 (via getModelIdFor)", () => {
     it("gemini 별칭도 동작 — quiz는 Flash-Lite", () => {
       process.env.LLM_VENDOR = "gemini";
       expect(getModelIdFor("quiz")).toBe(MODELS.geminiFlashLite);
-      expect(getModelIdFor("presentation")).toBe(MODELS.gemini4Hydrogen);
+      expect(getModelIdFor("presentation")).toBe(MODELS.geminiHelium);
     });
 
     it("도구별 *_MODEL_VENDOR=anthropic으로 그 도구만 Anthropic 유지", () => {
       process.env.LLM_VENDOR = "google";
       process.env.QUIZ_MODEL_VENDOR = "anthropic";
       // quiz만 다시 Anthropic(강제 원복 시 기본 Sonnet), 나머지는 Gemini 유지
-      expect(getModelIdFor("quiz")).toBe(MODELS.sonnet55);
-      expect(getModelIdFor("presentation")).toBe(MODELS.gemini4Hydrogen);
+      expect(getModelIdFor("quiz")).toBe(MODELS.sonnet56);
+      expect(getModelIdFor("presentation")).toBe(MODELS.geminiHelium);
     });
 
     it("LLM_VENDOR 미설정이면 quiz는 Haiku 5.5", () => {
@@ -129,17 +129,17 @@ describe("resolveModel — vendor 분기 (via getModelIdFor)", () => {
     expect(getModelIdFor("quiz")).toBe(MODELS.haiku55);
     expect(getModelIdFor("summarize")).toBe(MODELS.haiku55);
     // 위저드는 2026-07-24 실측으로 3.8 Flash로 변경(Flash-Lite는 발표 슬라이드 감각 약해 탈락).
-    expect(getModelIdFor("presentation")).toBe(MODELS.gemini4Hydrogen);
+    expect(getModelIdFor("presentation")).toBe(MODELS.geminiHelium);
   });
 
   it("QUIZ_MODEL_VENDOR=anthropic → quiz를 Anthropic으로 원복 (기본 Sonnet)", () => {
     process.env.QUIZ_MODEL_VENDOR = "anthropic";
-    expect(getModelIdFor("quiz")).toBe(MODELS.sonnet55);
+    expect(getModelIdFor("quiz")).toBe(MODELS.sonnet56);
   });
 
   it("QUIZ_MODEL_VENDOR=claude 별칭도 원복 동작", () => {
     process.env.QUIZ_MODEL_VENDOR = "claude";
-    expect(getModelIdFor("quiz")).toBe(MODELS.sonnet55);
+    expect(getModelIdFor("quiz")).toBe(MODELS.sonnet56);
   });
 
   it("SUMMARY_MODEL_VENDOR=google은 summarize만 Gemini로 변경", () => {
@@ -171,7 +171,7 @@ describe("resolveModel — vendor 분기 (via getModelIdFor)", () => {
   it("한 도구 vendor 플래그가 다른 도구에 영향 X", () => {
     process.env.QUIZ_MODEL_VENDOR = "anthropic";
     // quiz만 Anthropic 원복(Sonnet), 나머진 각자 기본 유지
-    expect(getModelIdFor("quiz")).toBe(MODELS.sonnet55);
+    expect(getModelIdFor("quiz")).toBe(MODELS.sonnet56);
     // 채점·검수는 2026-07-24 실측(3모델 정확도 동일)으로 Flash-Lite. QUIZ_MODEL_VENDOR과 무관.
     expect(getModelIdFor("quiz-grade")).toBe(MODELS.geminiFlashLite);
     expect(getModelIdFor("quiz-verify")).toBe(MODELS.geminiFlashLite);
@@ -193,7 +193,7 @@ describe("resolveModel — vendor 분기 (via getModelIdFor)", () => {
   it("prod에서도 QUIZ_MODEL_VENDOR=anthropic이면 Sonnet으로 원복", () => {
     process.env.VERCEL_ENV = "production";
     process.env.QUIZ_MODEL_VENDOR = "anthropic";
-    expect(getModelIdFor("quiz")).toBe(MODELS.sonnet55);
+    expect(getModelIdFor("quiz")).toBe(MODELS.sonnet56);
   });
 
   it("production에서도 summarize는 Haiku 5.5", () => {
@@ -217,10 +217,10 @@ describe("resolveModel — vendor 분기 (via getModelIdFor)", () => {
     process.env.SYLLABUS_MODEL = "haiku";
     expect(getModelIdFor("syllabus-extract")).toBe(MODELS.haiku55);
     process.env.EXTRACT_MODEL = "sonnet";
-    expect(getModelIdFor("exam-extract")).toBe(MODELS.sonnet55);
+    expect(getModelIdFor("exam-extract")).toBe(MODELS.sonnet56);
     process.env.CHAT_MODEL = "sonnet";
-    expect(getModelIdFor("chat")).toBe(MODELS.sonnet55);
+    expect(getModelIdFor("chat")).toBe(MODELS.sonnet56);
     process.env.CHAT_FREE_MODEL = "sonnet";
-    expect(getModelIdFor("chat-free")).toBe(MODELS.sonnet55);
+    expect(getModelIdFor("chat-free")).toBe(MODELS.sonnet56);
   });
 });

@@ -163,7 +163,7 @@ describe("native structured generation", () => {
     generateTextMock.mockResolvedValue({ text: '{"ok":true}', usage, finishReason: "stop" });
     await generate({ ...input, responseSchema: z.object({ ok: z.boolean() }) });
     expect(generateTextMock.mock.lastCall?.[0]).toMatchObject({
-      model: { modelId: MODELS.sonnet55 },
+      model: { modelId: MODELS.sonnet56 },
       temperature: undefined,
       providerOptions: { anthropic: { effort: "medium" } },
     });

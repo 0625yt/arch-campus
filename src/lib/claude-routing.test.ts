@@ -59,6 +59,19 @@ describe("model routing", () => {
     };
     expect(estimateCost(usage, MODELS.gemini4Hydrogen)).toBe(9);
     expect(estimateCost(usage, MODELS.sonnet55)).toBe(12);
+    expect(estimateCost(usage, MODELS.geminiHelium)).toBe(9);
+    expect(estimateCost(usage, MODELS.sonnet56)).toBe(12);
+  });
+
+  it("prices Sonnet 5.6 cache reads at $0.10", () => {
+    const usage = {
+      inputTokens: 1_000_000,
+      outputTokens: 0,
+      cacheReadTokens: 1_000_000,
+      cacheCreationTokens: 0,
+    };
+    expect(estimateCost(usage, MODELS.sonnet56)).toBeCloseTo(0.1);
+    expect(estimateCost(usage, MODELS.sonnet55)).toBeCloseTo(0.2);
   });
 
   it("allows a pinned, priced model in production and supports rollback", () => {
@@ -80,9 +93,9 @@ describe("model routing", () => {
     vi.stubEnv("EXTRACT_MODEL", "sonnet");
     vi.stubEnv("PDF_OCR_VENDOR", "anthropic");
     vi.stubEnv("CHAT_MODEL", "sonnet");
-    expect(getModelIdFor("exam-extract")).toBe(MODELS.sonnet55);
+    expect(getModelIdFor("exam-extract")).toBe(MODELS.sonnet56);
     expect(getModelIdFor("pdf-ocr")).toBe(MODELS.haiku55);
-    expect(getModelIdFor("chat")).toBe(MODELS.sonnet55);
+    expect(getModelIdFor("chat")).toBe(MODELS.sonnet56);
     vi.stubEnv("LLM_VENDOR", "google");
     expect(getModelIdFor("chat")).toBe(MODELS.geminiFlashLite);
     expect(getModelIdFor("pdf-ocr")).toBe(MODELS.haiku55);

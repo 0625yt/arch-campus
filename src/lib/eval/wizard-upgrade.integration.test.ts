@@ -3,7 +3,11 @@ import { MODELS } from "@/lib/claude";
 import { PROMPT_QUALITY_FIXTURES } from "./fixtures/prompt-quality";
 
 const { logGenerationMock } = vi.hoisted(() => ({
-  logGenerationMock: vi.fn(async (_row: Record<string, unknown>) => ({ error: null })),
+  // generation-log inserts with .select("id").single(); plain awaits still resolve too.
+  logGenerationMock: vi.fn((_row: Record<string, unknown>) => {
+    const done = Promise.resolve({ data: { id: "synthetic" }, error: null });
+    return Object.assign(done, { select: () => ({ single: () => done }) });
+  }),
 }));
 
 // Real generation and service validation; replace only persistence. Synthetic inputs only.
@@ -106,7 +110,7 @@ describe.skipIf(process.env.RUN_WIZARD_UPGRADE_EVAL !== "1")(
         }),
       ).toMatchObject({
         ok: true,
-        modelId: MODELS.gemini4Hydrogen,
+        modelId: MODELS.geminiHelium,
       });
       if (result.ok) expect(result.output.rejected).not.toBe(true);
     }, 120_000);
@@ -124,7 +128,7 @@ describe.skipIf(process.env.RUN_WIZARD_UPGRADE_EVAL !== "1")(
       });
       expect(result, JSON.stringify(result)).toMatchObject({
         ok: true,
-        modelId: MODELS.gemini4Hydrogen,
+        modelId: MODELS.geminiHelium,
       });
     }, 120_000);
   },
