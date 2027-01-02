@@ -10,7 +10,7 @@
 | 요약 내용 검수 | `gemini-helium` (thinking medium) | 2027-01-02 Hydrogen에서 교체. 같은 단가($1.50/$7.50)에 성능 지수 55(Hydrogen 51), 첫 글자가 더 빠름. 생성(Claude)과 다른 회사가 검수 |
 | 발표·과제 체크리스트·독후감·벼락치기 | `gemini-helium` (thinking medium) | 같은 이유로 Hydrogen에서 교체. 실제 평가는 `test:wizard-upgrade-live` |
 | 강의계획서 Vision | `gemini-helium` (thinking medium) | Hydrogen에서 교체(같은 단가) |
-| 시간표 Vision | `gemini-4-hydrogen` (thinking medium) | 시간표 인식 수정 작업이 따로 판단할 때까지 유지. `TIMETABLE_MODEL_ID=gemini-helium`으로 바꿀 수 있음 |
+| 시간표 Vision | `claude-sonnet-5-5` | 2027-01-02 실제 에브리타임 캡처 2회 9/9 정확, 장당 약 $0.05(Hydrogen $0.047과 비슷). Google 전환 시 Hydrogen |
 | 자료 채팅·자유 채팅 | `claude-haiku-5-5` (effort low) | Flash-Lite보다 입력 1/3, 출력 1/5 가격에 성능 지수가 높음. 입력이 9만 자를 넘으면 Haiku 5.5의 100K 할증 구간이라 `gemini-3.5-flash-lite`로 자동 전환 |
 | 강의 녹음 정리 | `claude-haiku-5-5` | 텍스트 단계. 위와 같은 긴 입력 자동 전환 |
 | 강의 받아쓰기 | `gemini-transcribe-1` | 2026-12-18 교체. Google 받아쓰기 전용 모델(12/10 정식). 단어별 시각, 요청당 8시간, 출력 잘림 없음. 오디오 $1.25/1M(초당 25토큰)·출력 $7.50/1M, 1시간 약 $0.19. 한국어 TTS 실측 글자 오류 0%(3.5 Flash-Lite 5.7%). REST `audioTranscriptionConfig`로 직접 호출. 비교는 [STT 비교](audit/2026-12-18-stt-comparison.md). Google 모델만 허용. [강의 녹음](LECTURE-RECORDING.md) |

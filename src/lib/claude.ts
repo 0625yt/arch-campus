@@ -87,8 +87,9 @@ export const TOOL_MODEL: Record<ToolKind, string> = {
   "report-structure": MODELS.geminiFlashLite,
   // GA Hydrogen replaces the 3.1 Pro preview: lower price and no preview shutdown risk.
   "syllabus-extract": MODELS.geminiHelium,
-  // Timetable reading is owned by its own fix; it keeps Hydrogen until that work decides.
-  "timetable-extract": MODELS.gemini4Hydrogen,
+  // 2027-01-02 live check on a real Everytime screenshot: Sonnet 5.5 read all 9 meetings and
+  // rooms exactly in two runs (~$0.05 per image, about the same as Hydrogen's $0.047).
+  "timetable-extract": MODELS.sonnet55,
   "post-mortem": MODELS.haiku55,
   "event-parse": MODELS.geminiFlashLite,
   "exam-extract": MODELS.geminiFlashLite,
@@ -177,9 +178,9 @@ function resolveModel(tool: ToolKind): string {
   const globalGoogle = parseVendor(process.env.LLM_VENDOR) === "google";
   const vendor = perToolVendor ?? (globalGoogle ? "google" : undefined);
   if (vendor === "google") {
-    return getModelVendor(TOOL_MODEL[tool]) === "google"
-      ? TOOL_MODEL[tool]
-      : MODELS.geminiFlashLite;
+    if (getModelVendor(TOOL_MODEL[tool]) === "google") return TOOL_MODEL[tool];
+    // Reading a timetable picture needs a strong vision model, not Flash-Lite.
+    return tool === "timetable-extract" ? MODELS.gemini4Hydrogen : MODELS.geminiFlashLite;
   }
 
   const legacyKey = tool === "exam-extract" ? "EXTRACT_MODEL" : `${prefix}_MODEL`;
